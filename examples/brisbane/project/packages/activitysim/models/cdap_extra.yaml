@@ -1,0 +1,12 @@
+# The day of the members beyond the fifth: the shares in the survey's households of six or more.
+model: cdap_extra
+type: mnl
+unit: persons
+coefficients: cdap.csv
+alternatives: [M, N, H]
+keys:
+  ptype: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
+utilities:
+- log(p.share[ptype, alt])
+availability:
+  M: chooser.ptype != 4 and chooser.ptype != 5

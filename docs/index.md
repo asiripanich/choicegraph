@@ -22,6 +22,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
 | see how close a real region comes to its counts and surveys | [The Bay Area, step by step](bay-area.md) |
+| build a model of your own city from open data | [Brisbane, step by step](brisbane.md) |
 | change a model | [Writing a model](models/index.md) |
 | read and edit a project in the browser (experimental) | [The browser app](ui.md) |
 | calibrate coefficients to observed targets | [Calibration](calibration.md) |
@@ -168,6 +169,17 @@ bay-area
 bay-area-counts
 bay-area-targets
 bay-area-calibration
+```
+
+```{toctree}
+:hidden:
+:caption: Build a model from open data
+
+brisbane
+brisbane-survey
+brisbane-network
+brisbane-estimates
+brisbane-reproduce
 ```
 
 ```{toctree}

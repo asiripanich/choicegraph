@@ -9,6 +9,7 @@ then `uv sync`), because the example folders are not in the pip package.
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
 | [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
+| [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted models | [Brisbane, step by step](brisbane.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
@@ -112,6 +113,33 @@ trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
 ```
 
 `WORK/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after.
+
+## brisbane
+
+**What it shows.** How a city that has no model gets one, from files that anyone can download: a household travel survey, the
+street map and a transit timetable of South East Queensland. The models are fitted and not yet run, because the people and jobs of each zone
+come from the census, which is not in yet.
+
+**What to look at.** `build.py`, which downloads and checks the files (`sources.csv`) and makes the zones, the network, the travel times
+and the survey's tables. `survey.py` turns a survey's trips into tours and finds who travelled together. `project/` has the models'
+specs, eight `estimations/` and the fitted `coefficients/`. [These pages](brisbane.md) explain each step.
+
+**How to run it.**
+
+```console
+$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \
+    python examples/brisbane/build.py
+$ uv run choicegraph estimate modes examples/brisbane/project
+```
+
+**Expected output.** The build downloads 420 MB and takes about 6 minutes on 4 cores, and the estimation about a minute and a half. Its first model:
+
+```text
+tour_mode_choice and atwork_subtour_mode_choice: MODESN of MODESM coefficients fitted to 63,528 choosers
+  log-likelihood -124,657.1 now, MODESLL fitted; 8 steps, MODESS s
+```
+
+"Now" is what `project.yaml` holds. Take its `coefficients:` block out to start where we started.
 
 ## own_code
 

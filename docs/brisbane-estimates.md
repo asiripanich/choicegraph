@@ -1,0 +1,78 @@
+# The estimates
+
+**The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
+fitted 25 models on the years 2017 to 2024, in eight estimations.
+
+![The mode choice models are fitted first, then the models of where people go and when they work, which read how easy each zone is to reach. The others can be fitted at any time](_static/brisbane/order.svg)
+
+The order matters in one place. Where people go depends on how easy a zone is to reach, and the mode choice model works that out. So `modes`
+is fitted and accepted first:
+
+```console
+$ choicegraph estimate modes project
+$ choicegraph estimate modes project --accept
+$ choicegraph estimate destinations project
+```
+
+## Does it look like Brisbane?
+
+![Share of tours by car, on foot, by bike and by transit for five distances, in the survey and in the model](_static/brisbane/modes-by-distance.svg)
+
+![Share of workers by distance to work, in the survey and in the model](_static/brisbane/to-work.svg)
+
+**Draw this before you believe a fit.** The first version had the right number of transit tours and a good log-likelihood. The
+picture showed that it gave tours under 2 km four times too many, and long ones too few. Two terms put it right: hardly anyone takes a bus for a very short
+trip, and every kilometre by car costs money.
+
+## What the numbers say
+
+A coefficient by itself says little. Divided by the one of a minute on board, it becomes minutes, for tours to work here:
+
+| For a tour to work | feels like | likely between |
+| --- | ---: | ---: |
+| a minute walking to a stop or waiting there | 1.5 minutes on board | 1.1 and 1.9 |
+| a minute walking the whole way | 2.3 minutes | 1.8 and 2.9 |
+| 10 km of driving, beside its time | 5 minutes | 4 and 7 |
+| transit since Covid, to someone who walks to the stop | 24 minutes **more** | 17 and 32 |
+| fares of 50 cents, since August 2024 | 14 minutes **less** | 4 and 25 |
+
+- **Some of these are uncertain.** The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
+  year will tell more.
+- **Working from home** depends most on the industry: common in IT and finance, rare in transport, hotels and restaurants.
+
+## How well each model fits
+
+<details>
+<summary>All 25 models</summary>
+
+Rho-squared is against equal shares: 0 is no better than a throw of the dice, and 1 is a perfect guess. A model with one common answer, such as "no tours from work",
+gets a high one easily, so compare it only between versions of the same model.
+
+FITS
+
+</details>
+
+## When a fit looks wrong
+
+`report.md` in `runs/NAME/estimation/` has every coefficient with its standard error. These are the faults we met, and what we did.
+
+| What the report shows | Why | What we did |
+| --- | --- | --- |
+| More minutes make a mode better, for one purpose | too few tours of that purpose to tell | one coefficient for several purposes |
+| A constant runs far below zero | almost nobody in the survey chose it | made it unavailable, or held it at a small share |
+| "Too few choices tell" | under 10 people chose it, or could have | left it at its starting value |
+| "Only moves together with others" | two terms say the same thing | took one out |
+| How easy a place is to reach counts more than 1, or less than 0 | the model would react the wrong way to a new road | held it at 1 |
+| A nest's scale is 0 or 1 | the options are the same, or have nothing in common | took the nest out |
+
+## What is not right yet
+
+- **Waiting in the trip mode model.** It counts for less than a minute on board there, and in the tour mode model for more.
+- **Two terms of the stops model** say nothing: how much a stop adds to the way, on top of how far it is from both ends.
+
+## What was left out
+
+- **Models that need a population**: nothing runs, is calibrated or tested before the census is in.
+- **Vehicle type and which car a tour takes**, and **children escorted to school**: left out on purpose.
+- **Free parking at work and transit passes**: the survey does not ask.
+- **Money**: the survey has no fares and no fuel, so distance stands for them. Income was asked from 2021 only, and half of the people or more did not say.

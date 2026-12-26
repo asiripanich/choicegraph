@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 426" width="720" height="426" role="img" aria-label="Share of car, walk, bike and transit tours by distance, survey and model" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="426" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Share of tours by how far they go (62,661 tours)</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">Survey, 2017 to 2024</text>
+<rect x="184" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="201.0" y="48.0" text-anchor="start">Model</text>
+<text x="16.0" y="80.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">By car</text>
+<path d="M16,206h332" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M19.0,206.0V139.6q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.6" y="132.6" text-anchor="middle" font-size="10.5">63%</text>
+<path d="M50.2,206.0V141.5q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="64.8" y="134.5" text-anchor="middle" font-size="10.5">62%</text>
+<text x="49.2" y="222.0" text-anchor="middle" font-size="11">under 2</text>
+<path d="M85.4,206.0V114.6q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="100.0" y="107.6" text-anchor="middle" font-size="10.5">86%</text>
+<path d="M116.6,206.0V117.1q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="131.2" y="110.1" text-anchor="middle" font-size="10.5">84%</text>
+<text x="115.6" y="222.0" text-anchor="middle" font-size="11">2 to 5</text>
+<path d="M151.8,206.0V111.7q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="166.4" y="104.7" text-anchor="middle" font-size="10.5">89%</text>
+<path d="M183.0,206.0V110.6q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="197.6" y="103.6" text-anchor="middle" font-size="10.5">90%</text>
+<text x="182.0" y="222.0" text-anchor="middle" font-size="11">5 to 10</text>
+<path d="M218.2,206.0V110.6q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="232.8" y="103.6" text-anchor="middle" font-size="10.5">90%</text>
+<path d="M249.4,206.0V109.0q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="264.0" y="102.0" text-anchor="middle" font-size="10.5">91%</text>
+<text x="248.4" y="222.0" text-anchor="middle" font-size="11">10 to 20</text>
+<path d="M284.6,206.0V112.6q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="299.2" y="105.6" text-anchor="middle" font-size="10.5">88%</text>
+<path d="M315.8,206.0V109.4q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="330.4" y="102.4" text-anchor="middle" font-size="10.5">91%</text>
+<text x="314.8" y="222.0" text-anchor="middle" font-size="11">over 20 km</text>
+<text x="372.0" y="80.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">On foot</text>
+<path d="M372,206h332" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M375.0,206.0V109.0q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="389.6" y="102.0" text-anchor="middle" font-size="10.5">32%</text>
+<path d="M406.2,206.0V111.2q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="420.8" y="104.2" text-anchor="middle" font-size="10.5">31%</text>
+<text x="405.2" y="222.0" text-anchor="middle" font-size="11">under 2</text>
+<path d="M441.4,206.0V188.9q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="456.0" y="181.9" text-anchor="middle" font-size="10.5">6.4%</text>
+<path d="M472.6,206.0V187.0q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="487.2" y="180.0" text-anchor="middle" font-size="10.5">7.0%</text>
+<text x="471.6" y="222.0" text-anchor="middle" font-size="11">2 to 5</text>
+<path d="M507.8,206.0V206.0q0,-2.0,2.0,-2.0h25.2q2.0,0,2.0,2.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="522.4" y="200.0" text-anchor="middle" font-size="10.5">0.6%</text>
+<path d="M539.0,206.0V206.0q0,-1.6,1.6,-1.6h26.0q1.6,0,1.6,1.6V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="553.6" y="200.4" text-anchor="middle" font-size="10.5">0.5%</text>
+<text x="538.0" y="222.0" text-anchor="middle" font-size="11">5 to 10</text>
+<path d="M574.2,206.0V206.0q0,-0.2,0.2,-0.2h28.8q0.2,0,0.2,0.2V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="588.8" y="201.8" text-anchor="middle" font-size="10.5">0.1%</text>
+<path d="M605.4,206.0V206.0q0,-0.1,0.1,-0.1h29.0q0.1,0,0.1,0.1V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="620.0" y="201.9" text-anchor="middle" font-size="10.5">0.0%</text>
+<text x="604.4" y="222.0" text-anchor="middle" font-size="11">10 to 20</text>
+<path d="M640.6,206.0V206.0q0,-0.0,0.0,-0.0h29.2q0.0,0,0.0,0.0V206.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="655.2" y="202.0" text-anchor="middle" font-size="10.5">0.0%</text>
+<path d="M671.8,206.0V206.0q0,-0.0,0.0,-0.0h29.2q0.0,0,0.0,0.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="686.4" y="202.0" text-anchor="middle" font-size="10.5">0.0%</text>
+<text x="670.8" y="222.0" text-anchor="middle" font-size="11">over 20 km</text>
+<text x="16.0" y="256.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">By bike</text>
+<path d="M16,382h332" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M19.0,382.0V285.0q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.6" y="278.0" text-anchor="middle" font-size="10.5">3.4%</text>
+<path d="M50.2,382.0V294.3q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="64.8" y="287.3" text-anchor="middle" font-size="10.5">3.1%</text>
+<text x="49.2" y="398.0" text-anchor="middle" font-size="11">under 2</text>
+<path d="M85.4,382.0V304.8q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="100.0" y="297.8" text-anchor="middle" font-size="10.5">2.7%</text>
+<path d="M116.6,382.0V301.6q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="131.2" y="294.6" text-anchor="middle" font-size="10.5">2.8%</text>
+<text x="115.6" y="398.0" text-anchor="middle" font-size="11">2 to 5</text>
+<path d="M151.8,382.0V341.1q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="166.4" y="334.1" text-anchor="middle" font-size="10.5">1.5%</text>
+<path d="M183.0,382.0V333.3q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="197.6" y="326.3" text-anchor="middle" font-size="10.5">1.7%</text>
+<text x="182.0" y="398.0" text-anchor="middle" font-size="11">5 to 10</text>
+<path d="M218.2,382.0V362.5q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="232.8" y="355.5" text-anchor="middle" font-size="10.5">0.8%</text>
+<path d="M249.4,382.0V365.1q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="264.0" y="358.1" text-anchor="middle" font-size="10.5">0.7%</text>
+<text x="248.4" y="398.0" text-anchor="middle" font-size="11">10 to 20</text>
+<path d="M284.6,382.0V380.5q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="299.2" y="373.5" text-anchor="middle" font-size="10.5">0.2%</text>
+<path d="M315.8,382.0V382.0q0,-2.6,2.6,-2.6h24.0q2.6,0,2.6,2.6V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="330.4" y="375.4" text-anchor="middle" font-size="10.5">0.1%</text>
+<text x="314.8" y="398.0" text-anchor="middle" font-size="11">over 20 km</text>
+<text x="372.0" y="256.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">By transit</text>
+<path d="M372,382h332" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M375.0,382.0V379.2q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="389.6" y="372.2" text-anchor="middle" font-size="10.5">0.6%</text>
+<path d="M406.2,382.0V363.1q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="420.8" y="356.1" text-anchor="middle" font-size="10.5">2.3%</text>
+<text x="405.2" y="398.0" text-anchor="middle" font-size="11">under 2</text>
+<path d="M441.4,382.0V360.5q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="456.0" y="353.5" text-anchor="middle" font-size="10.5">2.6%</text>
+<path d="M472.6,382.0V350.1q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="487.2" y="343.1" text-anchor="middle" font-size="10.5">3.7%</text>
+<text x="471.6" y="398.0" text-anchor="middle" font-size="11">2 to 5</text>
+<path d="M507.8,382.0V333.1q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="522.4" y="326.1" text-anchor="middle" font-size="10.5">5.5%</text>
+<path d="M539.0,382.0V335.4q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="553.6" y="328.4" text-anchor="middle" font-size="10.5">5.2%</text>
+<text x="538.0" y="398.0" text-anchor="middle" font-size="11">5 to 10</text>
+<path d="M574.2,382.0V324.0q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="588.8" y="317.0" text-anchor="middle" font-size="10.5">6.4%</text>
+<path d="M605.4,382.0V331.1q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="620.0" y="324.1" text-anchor="middle" font-size="10.5">5.7%</text>
+<text x="604.4" y="398.0" text-anchor="middle" font-size="11">10 to 20</text>
+<path d="M640.6,382.0V285.0q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="655.2" y="278.0" text-anchor="middle" font-size="10.5">11%</text>
+<path d="M671.8,382.0V309.3q0,-3.0,3.0,-3.0h23.2q3.0,0,3.0,3.0V382.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="686.4" y="302.3" text-anchor="middle" font-size="10.5">8.0%</text>
+<text x="670.8" y="398.0" text-anchor="middle" font-size="11">over 20 km</text>
+</svg>

@@ -1,0 +1,44 @@
+# Where a pupil or student goes: 0 child care, 1 primary school, 2 high school, 3 university or college.
+model: school_location
+unit: persons
+filter: where(chooser.school_segment >= 0, True, False)
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+coefficients: school_location.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: school_location_sample.yaml, cap_at_available: true}
+prepare:
+  derived:   # what the mode choice logsum reads
+    purpose: where(school_segment == 3, 'univ', 'school')
+    origin: home_zone_id
+    out_period: "'AM'"
+    in_period: "'MD'"
+    joint: "False"
+    party: 1
+    parent_mode: "''"
+    hhsize: household.hhsize
+    no_cars: household.no_cars
+    few_cars: household.few_cars
+    after_covid: household.after_covid
+    cheap_fares: household.cheap_fares
+    destination: home_zone_id   # replaced by each zone in turn
+
+alternatives: [zone]
+keys:
+  segment: {from: chooser.school_segment, values: [0, 1, 2, 3]}
+attributes:
+  km: od.CAR_DIST
+utilities:
+  - p.km_0_2[segment] * min(km, 2)
+  - p.km_2_10[segment] * clip(km - 2, 0, 8)
+  - p.km_10_25[segment] * clip(km - 10, 0, 15)
+  - p.km_25_up[segment] * max(km - 25, 0)
+  - p.same_zone[segment] * (chooser.home_zone_id == dest.zone_id)
+  - >-
+    log(1 + p.size_schools[segment] * dest.schools + p.size_colleges[segment] * dest.colleges + p.size_residents[segment] * dest.residents)
+  - p.mode_logsum * logsum.tour_mode_choice
+labels:
+  distance: [CAR_DIST]
+  ease of travel: [mode_logsum]
+availability:
+  zone: dest.residents > 0

@@ -1,0 +1,304 @@
+"""Draw the charts of docs/brisbane*.md, from what examples/brisbane/build.py makes.
+
+    python docs/capture_brisbane.py [WORK]
+
+WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The docs build has none of
+it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change.
+"""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import openmatrix
+import polars as pl
+from _look import FONT, token
+
+from choicegraph.core.estimation.bundle import Bundle
+
+ROOT = Path(__file__).resolve().parents[1]
+CITY = ROOT / "examples/brisbane"
+OUT = ROOT / "docs/_static/brisbane"
+SEEN, MODEL = token("rest"), token("focus")  # what the survey says, and what the model does
+NEAR = token("focus-soft")
+WIDE = 720
+CAR = "DRIVEALONE", "SHARED2", "SHARED3"
+TRANSIT = "WALK_TRANSIT", "PARK_RIDE", "KISS_RIDE"
+
+
+def picture(name: str, height: float, title: str, said: str, body: list[str]) -> None:
+    """A figure of the docs: its title, then `body`. said: the same for who cannot see it."""
+    head = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDE} {height:.0f}" width="{WIDE}" height="{height:.0f}" '
+        f'role="img" aria-label="{said}" font-family="{FONT}" font-size="13" fill="{token("mid")}">\n'
+        f'<rect width="{WIDE}" height="{height:.0f}" rx="6" fill="{token("paper")}"/>\n'
+        f'<text class="cg-title" x="16" y="24">{title}</text>'
+    )
+    (OUT / f"{name}.svg").write_text("\n".join([head, *body, "</svg>\n"]), encoding="utf-8")
+
+
+def text(x: float, y: float, said: str, anchor: str = "start", more: str = "") -> str:
+    return f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}"{more}>{said}</text>'
+
+
+def bar(x: float, y: float, width: float, base: float, colour: str) -> str:
+    """A bar from `y` down to `base`, its top corners rounded."""
+    r = max(min(3, base - y), 0)
+    top = f"M{x:.1f},{base:.1f}V{y + r:.1f}q0,-{r:.1f},{r:.1f},-{r:.1f}h{width - 2 * r:.1f}q{r:.1f},0,{r:.1f},{r:.1f}V{base:.1f}Z"
+    return f'<path d="{top}" fill="{colour}"/>'
+
+
+def legend(names: dict[str, str], y: float = 48) -> list[str]:
+    out, x = [], 16.0
+    for name, colour in names.items():
+        out += [
+            f'<rect x="{x:.0f}" y="{y - 10}" width="11" height="11" rx="2" fill="{colour}"/>',
+            text(x + 17, y, name),
+        ]
+        x += 36 + 6.6 * len(name)
+    return out
+
+
+def pairs(
+    x: float, width: float, top: float, base: float, rows: dict[str, tuple[float, float]], most: float, say, small=False
+) -> list[str]:
+    """For each name two bars side by side, the survey and the model, with their numbers."""
+    step = width / len(rows)
+    thick = min(30.0, step / 2 - 4)
+    out = [f'<path d="M{x:.0f},{base}h{width:.0f}" stroke="{token("edge")}"/>']
+    for i, (name, values) in enumerate(rows.items()):
+        middle = x + step * (i + 0.5)
+        for value, colour, at in zip(values, (SEEN, MODEL), (middle - thick - 1, middle + 1), strict=True):
+            y = base - (base - top) * value / most
+            out += [
+                bar(at, y, thick, base, colour),
+                text(at + thick / 2, y - 4, say(value), "middle", ' font-size="10.5"'),
+            ]
+        out.append(text(middle, base + 16, name, "middle", ' font-size="11"' if small else ""))
+    return out
+
+
+def years(work: Path) -> None:
+    """How many households a year answered, and which years a model is fitted on."""
+    days = pl.concat(
+        [pl.read_parquet(p / "households.parquet").select("day") for p in (CITY / "survey/inputs", work / "base_year")]
+    )
+    count = dict(days.group_by(pl.col("day").dt.year()).len().sort("day").iter_rows())
+    left, step, base, tall, most = 24, 67, 220, 130, max(count.values())
+    out = legend({"Models are fitted on these": MODEL, "Kept for the calibration and the test": SEEN})
+    out.append(f'<path d="M{left},{base}h{step * len(count)}" stroke="{token("edge")}"/>')
+    for i, (year, n) in enumerate(count.items()):
+        y = base - tall * n / most
+        out += [bar(left + step * i + 8, y, step - 16, base, SEEN if year >= 2025 else MODEL)]
+        out += [
+            text(left + step * (i + 0.5), y - 6, f"{n:,}", "middle", ' font-size="12"'),
+            text(left + step * (i + 0.5), base + 18, str(year), "middle"),
+        ]
+    for k, (start, end, name) in enumerate(
+        [(0, 8, "tours, trips, stops, places, modes, times"), (3.5, 8, "work from home, days teleworked")]
+    ):
+        y, x0, x1 = base + 40 + 26 * k, left + step * start + 8, left + step * end - 8
+        out.append(
+            f'<rect x="{x0:.0f}" y="{y}" width="{x1 - x0:.0f}" height="20" rx="4" fill="{token("wash")}" stroke="{NEAR}"/>'
+        )
+        out.append(text((x0 + x1) / 2, y + 14.5, name, "middle", f' font-size="12" fill="{token("ink")}"'))
+    picture(
+        "survey-years",
+        base + 104,
+        "Households that answered, by year",
+        "Households a year, 2017 to 2026, and which years each model is fitted on",
+        out,
+    )
+
+
+def maps(zones: pl.DataFrame, skims) -> None:
+    """A dot for each zone, three times: the places in it, and how long to the city centre by car and by transit."""
+    centre = int(zones["km_to_city"].arg_min())
+    parts = [skims[f"TRANSIT_{k}__AM"][:][:, centre] for k in ("RIDE", "WAIT", "WALK")]
+    ride = np.where(parts[0] > 0, sum(parts), np.nan)
+    car = skims["CAR_TIME__AM"][:][:, centre]
+    ramp = [token(f"ramp-{i}") for i in range(6, 0, -1)]
+    limits, names = (
+        [20, 40, 60, 90, 120],
+        ["under 20", "20 to 40", "40 to 60", "60 to 90", "90 to 120", "over 120 minutes"],
+    )
+    x, y, scale = zones["x"].to_numpy(), zones["y"].to_numpy(), 1.92
+    out = []
+    for i, (name, minutes) in enumerate([("By car", car), ("By train, bus, tram or ferry", ride)]):
+        left = 16 + 250 * i
+        out.append(text(left, 50, name, more=f' fill="{token("ink")}" font-weight="600"'))
+        for at in np.argsort(-np.nan_to_num(minutes, nan=1e9)):  # the near ones on top
+            m = minutes[at]
+            colour = token("rest-soft") if np.isnan(m) else ramp[int(np.searchsorted(limits, m, side="right"))]
+            px, py = left + 6 + (x[at] - x.min()) / 1000 * scale, 66 + (y.max() - y[at]) / 1000 * scale
+            out.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="2" fill="{colour}"/>')
+    for name, east, north in (
+        ("Sunshine Coast", 512, 7052),
+        ("Brisbane", 520, 6966),
+        ("Gold Coast", 541, 6904),
+        ("Ipswich", 452, 6925),
+    ):
+        px, py = 16 + 6 + (east - x.min() / 1000) * scale, 66 + (y.max() / 1000 - north) * scale
+        out.append(
+            text(
+                px + 28,
+                py,
+                name,
+                more=f' fill="{token("ink")}" font-size="12" paint-order="stroke" stroke="{token("paper")}" stroke-width="3"',
+            )
+        )
+    for i, (name, colour) in enumerate([*zip(names, ramp, strict=True), ("no transit in reach", token("rest-soft"))]):
+        out += [f'<circle cx="532" cy="{150 + 24 * i}" r="5.5" fill="{colour}"/>', text(546, 154 + 24 * i, name)]
+    height = 66 + (y.max() - y.min()) / 1000 * scale + 16
+    picture(
+        "to-the-city",
+        height,
+        "Minutes to the centre of Brisbane in the morning peak",
+        "Two maps of the zones, shaded by minutes to the city centre, by car and by transit",
+        out,
+    )
+
+
+def car_times(zones: pl.DataFrame, skims) -> None:
+    """What people say a trip took beside the network's time, by how far they went."""
+    place = {z: i for i, z in enumerate(zones["zone_id"])}
+    trips = pl.read_parquet(CITY / "survey/inputs/trips.parquet").filter(
+        pl.col("mode_seen").is_in(CAR),
+        pl.col("origin") != pl.col("destination"),
+        pl.col("destination_seen").is_not_null(),
+        pl.col("minutes") > 0,
+    )
+    a, b = (trips[c].replace_strict(place).to_numpy() for c in ("origin", "destination"))
+    period = np.searchsorted([6, 9, 15, 19], trips["depart"].to_numpy(), side="right")
+    took = np.zeros(len(trips))
+    for i, p in enumerate(("EA", "AM", "MD", "PM", "EV")):
+        took[period == i] = skims[f"CAR_TIME__{p}"][:][a[period == i], b[period == i]]
+    table = trips.with_columns(km_road=pl.Series(skims["CAR_DIST"][:][a, b]), model=pl.Series(took) + 3)
+    rows = {}
+    for low, high, name in (
+        (0, 2, "under 2"),
+        (2, 5, "2 to 5"),
+        (5, 10, "5 to 10"),
+        (10, 20, "10 to 20"),
+        (20, 40, "20 to 40"),
+        (40, 999, "over 40 km"),
+    ):
+        here = table.filter(pl.col("km_road") > low, pl.col("km_road") <= high)
+        rows[name] = (here["minutes"].mean(), here["model"].mean())
+    out = legend({"What people said": SEEN, "The network, with 3 minutes to get in and out": MODEL})
+    out += pairs(16, 688, 80, 250, rows, max(max(r) for r in rows.values()), lambda v: f"{v:.0f}")
+    picture(
+        "car-times",
+        284,
+        f"Minutes of a car trip, by how far it goes ({len(trips):,} trips)",
+        "Minutes of a car trip said and on the network, by distance",
+        out,
+    )
+
+
+def shares(bundle: Bundle, values: np.ndarray) -> pl.DataFrame:
+    """key, alternative, chosen, share: how likely each person is to choose each alternative, with these values."""
+    made = bundle.utilities(values)
+    best = pl.col("utility") - pl.col("utility").max().over(bundle.key)
+    return made.with_columns(share=best.exp() / best.exp().sum().over(bundle.key))
+
+
+def fitted(work: Path, estimation: str, model: str) -> tuple[Bundle, np.ndarray]:
+    """A model's bundle, and its values after the fit in the order the bundle has them."""
+    bundle = Bundle(work / "estimate/project/runs" / estimation / "estimation" / model)
+    path = work / "estimate/project/coefficients" / f"{model}.csv"
+    new = pl.read_csv(path, schema_overrides={"index": pl.String})
+    both_parts = pl.concat_str(pl.col("index", "alt").fill_null(""), separator="/").str.strip_chars("/")
+    old = bundle.coefficients.with_columns(index=both_parts.replace("", None))
+    both = old.join(new, on=["name", "index"], how="left", nulls_equal=True, maintain_order="left", suffix="_new")
+    return bundle, both.select(pl.coalesce("value_new", "value")).to_series().to_numpy()
+
+
+def to_work(work: Path, zones: pl.DataFrame, skims) -> None:
+    """How far from home people work: the survey and the model."""
+    bundle, values = fitted(work, "destinations", "workplace_location")
+    place = {z: i for i, z in enumerate(zones["zone_id"])}
+    made = shares(bundle, values).join(bundle.choosers.select(bundle.key, "home_zone_id", "weight"), on=bundle.key)
+    at = [made[c].cast(pl.Int64).replace_strict(place).to_numpy() for c in ("home_zone_id", "alternative")]
+    made = made.with_columns(km=pl.Series(skims["CAR_DIST"][:][at[0], at[1]]))
+    rows, total = {}, len(bundle.choosers)
+    for low, high, name in (
+        (-1, 2, "under 2"),
+        (2, 5, "2 to 5"),
+        (5, 10, "5 to 10"),
+        (10, 15, "10 to 15"),
+        (15, 20, "15 to 20"),
+        (20, 30, "20 to 30"),
+        (30, 50, "30 to 50"),
+        (50, 999, "over 50 km"),
+    ):
+        here = made.filter(pl.col("km") > low, pl.col("km") <= high)
+        rows[name] = (100 * here["chosen"].cast(pl.Float64).sum() / total, 100 * here["share"].sum() / total)
+    out = legend({"Survey, 2017 to 2024": SEEN, "Model": MODEL})
+    out += pairs(16, 688, 80, 250, rows, max(max(r) for r in rows.values()), lambda v: f"{v:.0f}%")
+    picture(
+        "to-work",
+        284,
+        f"How far from home people work ({total:,} workers)",
+        "Share of workers by distance to work, survey and model",
+        out,
+    )
+
+
+def modes(work: Path, zones: pl.DataFrame, skims) -> None:
+    """The share of each way to travel by how far a tour goes: the survey and the model."""
+    bundle, values = fitted(work, "modes", "tour_mode_choice")
+    place = {z: i for i, z in enumerate(zones["zone_id"])}
+    tours = bundle.choosers.select(bundle.key, "origin", "destination")
+    a, b = (tours[c].cast(pl.Int64).replace_strict(place).to_numpy() for c in ("origin", "destination"))
+    tours = tours.with_columns(km=pl.Series(skims["CAR_DIST"][:][a, b]))
+    groups = {"By car": CAR, "On foot": ("WALK",), "By bike": ("BIKE",), "By transit": TRANSIT}
+    made = shares(bundle, values).join(tours.select(bundle.key, "km"), on=bundle.key)
+    out = legend({"Survey, 2017 to 2024": SEEN, "Model": MODEL})
+    for i, (name, members) in enumerate(groups.items()):
+        x, y = 16 + 356 * (i % 2), 66 + 176 * (i // 2)
+        rows = {}
+        for low, high, said in (
+            (-1, 2, "under 2"),
+            (2, 5, "2 to 5"),
+            (5, 10, "5 to 10"),
+            (10, 20, "10 to 20"),
+            (20, 999, "over 20 km"),
+        ):
+            here = made.filter(pl.col("km") > low, pl.col("km") <= high)
+            total = here[bundle.key].n_unique()
+            mine = here.filter(pl.col("alternative").cast(pl.String).is_in(members))
+            rows[said] = (100 * mine["chosen"].cast(pl.Float64).sum() / total, 100 * mine["share"].sum() / total)
+        out.append(text(x, y + 14, name, more=f' fill="{token("ink")}" font-weight="600"'))
+        out += pairs(
+            x,
+            332,
+            y + 40,
+            y + 140,
+            rows,
+            max(max(r) for r in rows.values()),
+            lambda v: f"{v:.0f}%" if v >= 9.5 else f"{v:.1f}%",
+            small=True,
+        )
+    picture(
+        "modes-by-distance",
+        426,
+        f"Share of tours by how far they go ({len(tours):,} tours)",
+        "Share of car, walk, bike and transit tours by distance, survey and model",
+        out,
+    )
+
+
+def main(work: Path) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    zones = pl.read_parquet(CITY / "project/inputs/zones.parquet")
+    skims = openmatrix.open_file(str(CITY / "project/inputs/skims.omx"), "r")
+    years(work)
+    maps(zones, skims)
+    car_times(zones, skims)
+    to_work(work, zones, skims)
+    modes(work, zones, skims)
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else CITY / "work")

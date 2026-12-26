@@ -1,0 +1,58 @@
+use: mandatory_tour_scheduling
+
+# When a school tour leaves home and gets back, in hours from 5 in the morning. Segments: 0 child care, 1 primary school,
+# 2 high school, 3 university or college.
+model: mandatory_tour_scheduling_school
+type: mnl
+unit: tours
+filter: chooser.tour_type == 'school'
+sequence: {rounds: tour_num, timetable: person, keep: [start, end, duration]}
+alternatives_from: tdd_alts
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
+coefficients: mandatory_tour_scheduling_school.csv
+prepare:
+  derived:
+    segment: where(person.school_segment >= 0, person.school_segment, 3)   # a worker who studies
+    km_to_school: min(skim('CAR_DIST', 'MD', person.home_zone_id, destination), 60)
+    all_work: where(person.household.num_adults > 0, person.household.num_workers >= person.household.num_adults, False)
+    after_work_or_school: tour_num > 1
+alternatives: [tdd]
+keys:
+  segment: {from: chooser.segment, values: [0, 1, 2, 3]}
+utilities:
+  - p.start_5[segment] * (alt.start == 5)
+  - p.start_6[segment] * (alt.start == 6)
+  - p.start_7[segment] * (alt.start == 7)
+  - p.start_9[segment] * (alt.start == 9)
+  - p.start_10_to_11[segment] * (10 <= alt.start < 12)
+  - p.start_12_to_14[segment] * (12 <= alt.start < 15)
+  - p.start_15_to_16[segment] * (15 <= alt.start < 17)
+  - p.start_17_to_18[segment] * (17 <= alt.start < 19)
+  - p.start_19_up[segment] * (alt.start >= 19)
+  - p.end_to_8[segment] * (alt.end <= 8)
+  - p.end_9_to_11[segment] * (9 <= alt.end < 12)
+  - p.end_12_to_13[segment] * (12 <= alt.end < 14)
+  - p.end_14[segment] * (alt.end == 14)
+  - p.end_16[segment] * (alt.end == 16)
+  - p.end_17[segment] * (alt.end == 17)
+  - p.end_18[segment] * (alt.end == 18)
+  - p.end_19_to_20[segment] * (19 <= alt.end < 21)
+  - p.end_21_up[segment] * (alt.end >= 21)
+  - p.hours_0_to_2[segment] * (alt.duration <= 2)
+  - p.hours_3_to_4[segment] * (3 <= alt.duration < 5)
+  - p.hours_5_to_6[segment] * (5 <= alt.duration < 7)
+  - p.hours_8[segment] * (alt.duration == 8)
+  - p.hours_9[segment] * (alt.duration == 9)
+  - p.hours_10[segment] * (alt.duration == 10)
+  - p.hours_11[segment] * (alt.duration == 11)
+  - p.hours_12_up[segment] * (alt.duration >= 12)
+  - p.km_start[segment] * (chooser.km_to_school * alt.start)
+  - p.km_duration[segment] * (chooser.km_to_school * alt.duration)
+  - p.parents_work_duration[segment] * (chooser.all_work * alt.duration)
+  - p.later_tour_start * (chooser.after_work_or_school * alt.start)
+  - p.later_tour_duration * (chooser.after_work_or_school * alt.duration)
+labels:
+  time of day: [start, end]
+  duration: [duration]
+availability:
+  tdd: tt.fits

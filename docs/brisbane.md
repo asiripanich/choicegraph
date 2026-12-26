@@ -1,0 +1,55 @@
+# Brisbane, step by step
+
+**This is how a city gets its first activity-based model, from files that anyone can download.** ActivitySim has no example of
+Brisbane. We made one for the whole of South East Queensland, from a travel survey, a map and a timetable, and these pages say what we
+did at each step, so that you can do the same for your city.
+
+![Five steps: find the data, turn the survey into tables, build the network, estimate the models, and later calibrate and test them](_static/brisbane/steps.svg)
+
+| Step | What happens | Read more |
+| --- | --- | --- |
+| **1. Find** | A travel survey with places in it, small areas for zones, roads, and a transit timetable. | [Below](#find-the-data) |
+| **2. Survey** | The survey's answers become households, people, tours and trips, with what each person chose. | [From survey to tables](brisbane-survey.md) |
+| **3. Network** | Roads, walks and transit lines give the time between any two zones. | [Network and travel times](brisbane-network.md) |
+| **4. Estimate** | `choicegraph estimate` fits every model to what the survey's people chose. | [The estimates](brisbane-estimates.md) |
+| **5. Calibrate, test** | Not done yet. It needs people and jobs by zone, which come from the census. | |
+
+**So this model cannot forecast yet.** It has fitted behaviour and no population to apply it to.
+
+## Try it
+
+You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 420 MB and makes all the tables in
+about 6 minutes. The second fits the mode choice models to 63,000 tours and 148,000 trips.
+
+```console
+$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \
+    python examples/brisbane/build.py
+$ uv run choicegraph estimate modes examples/brisbane/project
+```
+
+[Getting the same model again](brisbane-reproduce.md) says how the files are pinned, and what to do when a publisher has replaced one.
+
+## Find the data
+
+A model needs four things. The survey is the one that decides whether a city can be done: many are published without places, or with
+areas too large to tell a walk from a drive.
+
+| You need | For | Look for | In Brisbane |
+| --- | --- | --- | --- |
+| **A travel survey** | what people chose | a diary of a day for every member of a household, with both ends of each trip in small areas | [Queensland Household Travel Survey](https://www.data.qld.gov.au/dataset/queensland-household-travel-survey-series), 37,000 households, areas of about 400 people |
+| **Small areas** | zones | the census's own, as the survey names them | 8,131 areas, joined into 2,121 zones |
+| **Roads and places** | times, and what draws people | OpenStreetMap, anywhere in the world | [Overture Maps](https://overturemaps.org) |
+| **A timetable** | transit times | a GTFS file, which most operators publish | [Translink](https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink), 1,422 lines |
+
+Read the licence of each before you publish anything made from it. All four here allow it, if you name the publisher.
+
+## What to decide first
+
+These choices shaped everything after them. Each has the reason we made it.
+
+- **Which years to fit on.** Every year that a model can use. A question asked only since 2020, such as working from home, gives a model
+  only those years.
+- **Which years to keep.** The newest, 2025 and 2026, are fitted on by nothing. A model that is tested on what it was fitted to always
+  looks good.
+- **What to leave out.** Children escorted to school by a parent, and the choice of a vehicle. Both can be added later.
+- **How many zones.** Small in a city centre and larger outside, about 2,100 in all, so that a walk to the shops still leaves the zone.

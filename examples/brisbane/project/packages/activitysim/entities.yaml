@@ -1,0 +1,133 @@
+# The columns of the Brisbane tables, beside the keys and links that the ActivitySim extension declares.
+# Distances are kilometres. There is no income: the survey's public files leave it out.
+entities:
+  zones:
+    key: zone_id
+    attrs:
+      suburb:     {description: the statistical area the zone is in}
+      council:    {description: the city or region}
+      km_to_city: {type: float, min: 0, unit: km, description: in a straight line to Brisbane's General Post Office}
+      residents:  {type: int, min: 0, unit: persons, description: "about 400 for each SA1, until the census is in"}
+      schools:    {type: int, min: 0, description: places on the map that are primary or high schools}
+      colleges:   {type: int, min: 0, description: "universities, TAFEs and other colleges"}
+      shops:      {type: int, min: 0, description: shops}
+      food:       {type: int, min: 0, description: "restaurants, cafes and bars"}
+      health:     {type: int, min: 0, description: "doctors, dentists and hospitals"}
+      personal:   {type: int, min: 0, description: "hairdressers, repairs and other services to people"}
+      leisure:    {type: int, min: 0, description: "sports, parks, arts and places of worship"}
+      offices:    {type: int, min: 0, description: "other businesses, offices and government"}
+    derived:
+      in_city: km_to_city < 2
+      errands: health + personal
+      any_place: shops + food + health + personal + leisure + offices + schools + colleges > 0
+  households:
+    key: household_id
+    attrs:
+      hhsize:               {type: int, min: 1, unit: persons}
+      num_workers:          {type: int, min: 0, unit: persons}
+      after_covid:          {description: asked after June 2020}
+      cheap_fares:          {description: "asked after 5 August 2024, when every transit fare became 50 cents"}
+      weekday:              {type: int, min: 1, max: 5, description: "the day of the diary, 1 for Monday"}
+      auto_ownership:       {unit: cars, description: "how many cars the household owns, 4 for four or more"}
+      joint_tour_frequency: {description: "the joint tours made together, such as 1_Shop"}
+    derived:
+      num_adults: count(members, age >= 18)
+      num_drivers: num_adults
+      num_children: count(members, age < 18)
+      num_young_children: count(members, age < 5)
+      num_school_children: count(members, 5 <= age < 18)
+      num_young_adults: count(members, 18 <= age < 25)
+      num_retired: count(members, ptype == 5)
+      num_non_workers: hhsize - num_workers
+      no_cars: auto_ownership == 0
+      few_cars: (auto_ownership > 0) and (auto_ownership < num_drivers)
+      num_travel_active: count(members, travel_active)
+      num_active_adults: count(members, adult and travel_active)
+      num_active_children: num_travel_active - num_active_adults
+      adults_with_no_work_today: count(members, adult and cdap_activity == 'N')
+      children_with_no_school_today: count(members, not adult and cdap_activity == 'N')
+      adults_at_work_or_school: count(members, adult and cdap_activity == 'M')
+      children_at_school: count(members, not adult and cdap_activity == 'M')
+      num_joint_tours: sum(members, num_joint_tours_led)
+      point_person: sum(members, where(PNUM == 1, person_id, 0))   # joint tours belong to person 1
+  persons:
+    key: person_id
+    attrs:
+      PNUM:    {type: int, min: 1, description: the person's number in the household}
+      age:     {type: int, min: 0, max: 120, unit: years, description: the middle of the survey's five-year group}
+      sex:     {codes: {1: male, 2: female}}
+      pemploy: {codes: {1: full-time, 2: part-time, 3: not employed}}
+      ptype:
+        codes:
+          1: full-time worker
+          2: part-time worker
+          3: university or college student
+          4: non-worker
+          5: retired
+          6: high school pupil old enough to drive
+          7: school child
+          8: child too young for school
+      school_segment: {codes: {0: child care, 1: primary school, 2: high school, 3: university or college}, missing: ok}
+      industry: {description: what the main job's employer does}
+      cdap_activity:                {codes: {M: mandatory, N: non-mandatory, H: home}, missing: ok}
+      mandatory_tour_frequency:     {description: "the day's work and school tours, such as work1 or work_and_school"}
+      non_mandatory_tour_frequency: {description: the day's other tours (a row of nmtf_alts)}
+      work_from_home:               {codes: [work_at_home, work_away_from_home], missing: ok, description: "works at home five days a week or more; asked since mid-2020"}
+      telecommute_frequency:        {codes: [No_Telecommute, 1_day_week, 2_days_week, 3_days_week, 4_days_week], missing: ok, description: "how many days a week a worker who has a workplace works at home"}
+    derived:
+      home_zone_id: household.home_zone_id
+      adult: age >= 18
+      male: sex == 1
+      female: sex == 2
+      is_worker: pemploy <= 2
+      is_student: (ptype == 3) or (ptype == 6) or (ptype == 7)
+      is_university: ptype == 3
+      # those who weren't asked are a group of their own, so that every year's survey counts in the models of the day
+      home_worker: where(isnull(work_from_home), False, work_from_home == 'work_at_home')
+      not_asked: is_worker and isnull(work_from_home)
+      home_days: >-
+        where(home_worker, 5, where(isnull(telecommute_frequency), 0, where(telecommute_frequency == '1_day_week', 1,
+        where(telecommute_frequency == '2_days_week', 2, where(telecommute_frequency == '3_days_week', 3,
+        where(telecommute_frequency == '4_days_week', 4, 0))))))
+      distance_to_work: where(workplace_zone_id >= 0, skim('CAR_DIST', 'MD', home_zone_id, workplace_zone_id), 0)
+      distance_to_school: where(school_zone_id >= 0, skim('CAR_DIST', 'MD', home_zone_id, school_zone_id), 0)
+      travel_active: cdap_activity != 'H'
+      num_mand: count(tours, tour_category == 'mandatory')
+      num_work_tours: count(tours, tour_type == 'work')
+      num_school_tours: count(tours, tour_type == 'school')
+      num_non_mand: count(tours, tour_category == 'non_mandatory')
+      num_escort_tours: count(tours, tour_category == 'non_mandatory' and tour_type == 'escort')
+      num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person is participant 1
+      num_joint_tours: count(joint_tours)
+      has_mandatory_tour: (num_mand > 0) * 1
+      has_joint_tour: (num_joint_tours > 0) * 1
+  tours:
+    key: tour_id
+    attrs: []
+    derived:
+      primary_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
+      is_joint: tour_category == 'joint'
+      is_atwork: tour_category == 'atwork'
+      tour_origin: where(is_atwork, person.workplace_zone_id, person.home_zone_id)
+      by_car: tour_mode == 'DRIVEALONE' or tour_mode == 'SHARED2' or tour_mode == 'SHARED3'
+      by_transit: tour_mode == 'WALK_TRANSIT' or tour_mode == 'PARK_RIDE' or tour_mode == 'KISS_RIDE'
+      on_foot_or_bike: tour_mode == 'WALK' or tour_mode == 'BIKE'
+  trips:
+    key: trip_id
+    attrs: []
+    derived:
+      primary_purpose: tour.primary_purpose
+      age: person.age
+      tour_mode: tour.tour_mode
+      is_joint: tour.is_joint
+      number_of_participants: tour.number_of_participants
+      tour_origin: tour.tour_origin
+      tour_leg_dest: where(outbound, tour.destination, tour.tour_origin)
+      depart_period: where(depart < 6, 'EA', where(depart < 9, 'AM', where(depart < 15, 'MD', where(depart < 19, 'PM', 'EV'))))
+  tdd_alts:
+    key: tdd
+    attrs: [start, end]
+    derived:
+      duration: end - start
+      out_period: where(start < 6, 'EA', where(start < 9, 'AM', where(start < 15, 'MD', where(start < 19, 'PM', 'EV'))))
+      in_period: where(end < 6, 'EA', where(end < 9, 'AM', where(end < 15, 'MD', where(end < 19, 'PM', 'EV'))))
