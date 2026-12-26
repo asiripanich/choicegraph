@@ -38,8 +38,9 @@ Most entries need only `file` and `rename`. All the keys:
 Tables load in the order written, so list the tables that others link to first. A table
 that links to the households, or to a table with `python:`, keeps only the rows that point to a kept
 row, and so do the tables that link to it: a [sample](#run-on-a-sample) of households takes along its
-persons, and their tours. A row that points to one the file never had, as a person whose household is
-missing, stops the run. A column the file has and the table doesn't declare is left out. A declared
+persons, and their tours. Where a row links to several households or persons, the first of these links that is set says
+whose it is: a person whose other link leads to a household out of the sample stays, and that link is unset. A row that
+points to one the file never had, as a person whose household is missing, stops the run. A column the file has and the table doesn't declare is left out. A declared
 column the file lacks starts empty (the columns models choose).
 
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
@@ -118,6 +119,9 @@ or `project`, and gets that folder. With no `file:`, `table` is `None` and the f
 makes the table. The project's [`data:`](packages.md#projects) function, if it
 has one, runs after `inputs:`. It may add rows for every household of a file: those of a household that
 the run's `sample:`, or a process of `--workers`, does not hold are left out, as the rows of a file are.
+A row that it makes for some households only, such as the lodger of a household, takes its key from the row it is for, above
+every key of the file: `10**9 + household_id`. With `world.new_keys`, which counts on from the file's last key, two processes
+of `--workers` that each number the lodgers of their own households would give one key twice, and the run stops.
 
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
 household around its income group's median. A column says so where it is declared, in `entities.yaml`:

@@ -58,10 +58,13 @@ can change between releases, and no compatibility shims are kept.
   in a `package.yaml`. It lists the steps that read the column, and what follows them. It called such a run up to date, or listed every step
   of the package that held the file. A step with a `prepare: python:` function, or one that runs the models of other steps, counts as reading every
   table: an edit to what any table declares makes it stale, and so does any stale step before it that writes something. A comment, a unit, limits or
-  a check there no longer makes anything stale. For a run saved by 0.2.0, which kept no record of this, `status` says `not checked`.
+  a check there no longer makes anything stale. A run saved by 0.2.0 has one hash of each `entities.yaml`: after an edit to one, `status` lists every step
+  of that package and every step that reads a table the file declares. What such a run kept nothing of, `status` names as `not checked`, also after
+  `run --from` carried it on.
 - **A step that runs the models of other steps** (`step.sandbox()`, `step.other_step()`, `activitysim.disaggregate_accessibility`) is stale when a spec, a
   coefficients file or a constant of those models changes. `status` called it up to date and `run --from` kept its old result. A calibration that moves
-  such a coefficient starts its passes at that step, so it may give other shifts than in 0.2.
+  such a coefficient starts its passes at that step, so it may give other shifts than in 0.2. The models that count are those the code names in
+  `sandbox.model` or `step.other_step`, itself, by a constant or a loop, or from its `with:`, and every model when it does not say which.
 - **`status` sees a package added to `run:`** and lists its steps as `new step`, and `run --from` runs them, or says to run the project from its start when the
   package declares a table or a column that the checkpoint lacks. They said `up to date` and `nothing to rerun`. `status` also works after a package was
   taken out and its folder deleted, and no longer lists the steps of another flow of `run:` as new.
@@ -80,23 +83,30 @@ can change between releases, and no compatibility shims are kept.
   household, where it was missing too, also when `skip_failed_households:` skips the household or `save: {reasons: ...}` keeps its reasons.
 - **Firms with shadow prices choose the same with `--workers N` as in one piece.** Their demand was counted once for every process, so the prices, and the
   zones they chose, were others. Such a step now runs in one process, and the plan says so.
-- **A run in blocks stops at a row that links to a person of another household**, such as a friend, or the driver of a lift. With `--workers` such a row of a
-  file was dropped without a word, and with `--blocks` or `--memory` what is read through the link was empty, so the choices were others than in one piece.
-  The run names the link and asks for `--blocks 1`, which is one piece, also when no step reads the link.
+- **A run in blocks stops when a step reads through a link to a person of another household**, such as a friend, or the driver of a lift. With `--workers` such a
+  row of a file was dropped without a word, and with `--blocks` or `--memory` what is read through the link was empty, so the choices were others than in one
+  piece. The run names the step and the link, before its first step where it can, and asks for `--blocks 1`, which is one piece. A link that no step of the
+  blocks reads stops nothing and stays in the tables, and a summary that reads it is worked out from every household's rows: its file held only part of them.
 - **New households, tours and trips no longer get one key in two blocks.** `step.world.new_keys` counts on from the last key, and each block has its own, so the
   first new household of every block was one household. A run in blocks now refuses it for a table that the blocks divide, and stops when two blocks gave
   a row the same key in another way. Make the key from the row it is for, with `step.new_keys`, or as `10**9 + person_id` for a person who moves out.
+  New persons that a `data:` function numbers with `world.new_keys` have the keys of one piece with `--workers` too, or the run stops as the tables load.
 - **Rows that a step makes from the zones, such as the trips of trucks, count once in a run in blocks.** Every block made them all, and the run held each once
   per block. Make them in a step of their own: one that also reads persons, tours or trips now stops such a run at its end.
+  The tours that a model of firms makes count once too, and tours that a step adds for persons it knows are in the block of the person.
 - With `--workers`, a household that a step makes before the blocks is no longer lost, with its persons, and a column or link that only a few rows
-  have a value of no longer stops the run.
+  have a value of no longer stops the run. When persons of several households move to one new household before the blocks, the run stops and names it, where it
+  lost them: `--blocks 1` runs it, as it now does any project that blocks cannot run.
 - **A `data:` function may add persons to the households of a file, also with `--workers` and `--sample`.** Both stopped the run. The persons of households
   that are not in the run, or in another process, go.
+- **A sample holds every member of its households.** A person of a file whose other link leads to a household or a person out of the sample was left out. That
+  person now stays, with that link empty.
 - **`--sample FILE` works in a project whose `data:` function takes `sample`**: the function gets the list of the ids in the file. It got the file's name, and the
   run stopped. The ids may be written `3.0`, as pandas writes a column with a gap, and a blank row is left out.
 - A Python step that reads the choices of a model from the shared phase is refused in blocks however it names the model: in a constant at the top of
   `steps.py`, in a function that it calls, or in a loop over `step.log.models`, and also when it takes the log whole (`step.log.choices()`,
-  `step.log.frame`) and picks no model. It could read no choices, or one block's, without a word. `status` lists such a step when any model changes.
+  `step.log.frame`) and picks no model. It could read no choices, or one block's, without a word. Any ordinary filter on `model` counts as picking
+  one, and the message says what to write. `status` lists such a step when any model changes.
 - **A sample of households takes everything below its persons along.** A table in `inputs:` that links to persons, and not to households, stopped every run
   with `--sample`.
 - **`skip_failed_households: 5%` is 5% of the households by weight.** With household weights the skipped ones were counted, and then compared with the
@@ -218,8 +228,11 @@ can change between releases, and no compatibility shims are kept.
 - **The import reads blanks as pandas does in more places.** A comparison with a blank is false also inside another comparison and in a test of four or more
   conditions, and a person with a blank is among the others that a row counts. The import now sees `pd.isna(x)`, `np.isnan(x)` and `df['x']`, follows
   the columns that it names itself and those that a row makes from one with blanks, and looks for empty cells in the data files in the `data` folder next to
-  the configs. All of this holds for -999 rows too, also those of CDAP: such a row stopped the run at the first blank. The report names the files that
-  are not there.
+  the configs. All of this holds for -999 rows too, also those of CDAP and those on a column that a mode choice's own preprocessor makes: such a row
+  stopped the run at the first blank. The report names the files that are not there.
+- **A yes or no that a model gives its choosers only is a no for everyone else**, as in ActivitySim. A row that asks `work_from_home == False` or `== 0` added
+  nothing for a person who does not work, and a -999 row that asks so stopped the run or left the alternative open to them. This holds in every spec, also for
+  `free_parking_at_work`, `transit_pass_subsidy` and the like.
 - A -999 row that fills a blank (`df.m.fillna(0) < 30`, where a preprocessor makes `m`) closes the alternative to those with a blank. It stayed open to them.
 - `&` and `|` in a spec's row without `@` join whole comparisons inside every pair of brackets, as in pandas: `time * (a > 1 & b > 2)` became another term.
 - A row that one segment's spec has twice adds twice. It counted once. Columns of 0 and 1 made with `isin` or with several conditions add up: the sum of two was
@@ -233,8 +246,9 @@ can change between releases, and no compatibility shims are kept.
 
 ### Model specs
 
-- **Numbers in formulas are float64 everywhere.** `//` and `%` by zero, products past 9e18, and `exp`, `log`, `sqrt`, `sin`, `cos` and `log1p` of a true/false
-  value could differ between a small run and a large one, or were right to a few digits only.
+- **Numbers in a spec's utilities, attributes and availability rules are float64.** `//` and `%` by zero, products past 9e18, and `exp`, `log`, `sqrt`, `sin`,
+  `cos` and `log1p` of a true/false value could differ between a small run and a large one, or were right to a few digits only. Columns under `derived:` and
+  `prepare:` keep whole numbers whole.
 - A `grid:` of alternatives keeps decimals (1.5) that come after 100 rows of whole numbers. They were cut to whole numbers.
 - The error of a model behind a logsum says that `skip_failed_households` and `allow_zero_probs` do not reach into it.
 - **Errors that name the mistake.** Text where a number belongs is said with the term, the column and the text. An empty CSV of coefficients, a row
@@ -251,6 +265,8 @@ can change between releases, and no compatibility shims are kept.
   choosers and the term. A comparison by size (`chooser.flag > 0`) is false for it and the run goes on, as for a column of numbers. Both were a Python error.
 - **Two empty cells of a text or a true/false column are not equal in a spec.** `chooser.a == chooser.b` held for a person with neither value, and `!=` did not. It
   is now as for columns of numbers and as in pandas, so a term with such a comparison can change its results. `isnull(chooser.a)` asks for an empty cell.
+  The first letters of an empty cell, `left(x, 2)`, are an empty cell too: they were an empty text, equal to each other. `<` and `>` of a text column are
+  false for an empty cell, where the run stopped.
 - **A difference of two columns of unsigned 64-bit integers may be below 0.** It came out as about 18 quintillion and gave wrong choices.
 - **Text in quotes is compared as it is written**, also with two spaces in a row, such as `'20  to 30'`, in a spec, in `checks:` and in a choice among the
   rows of a table, and the browser app writes it back so. It was read with one space and never matched.
