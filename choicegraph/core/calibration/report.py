@@ -94,6 +94,8 @@ def page(
     watched: dict[str, pl.DataFrame],
 ) -> str:
     cal = result.plan.cal
+    if targets["n"].is_null().all():
+        targets = targets.drop("n")
     only = targets.filter(~pl.col("objective")).drop("objective", "loss")
     targets = targets.filter(pl.col("objective")).drop("objective")
     if (targets["loss"] == "squared").all():

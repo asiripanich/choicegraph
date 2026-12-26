@@ -1168,6 +1168,7 @@ class Workspace:
         """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the
         app started."""
         from ..core.saved import runs as saved, seeds
+        from . import calibration
         from .runner import free_name
 
         loaded = self.state().loaded
@@ -1175,7 +1176,8 @@ class Workspace:
         scenarios = sorted({p.stem for f in folders for p in Path(f).glob("scenarios/*.yaml")})
         rows = []
         for r in saved.list_runs(self.root):
-            rows.append(_run_row(r["name"], r["meta"], r["bytes"]))
+            row = _run_row(r["name"], r["meta"], r["bytes"])
+            rows.append({**row, "calibration": calibration.met(saved.run_folder(self.root, r["name"]))})
             if "seeds" in r["meta"]:  # run --seeds: the row of the whole, then one for each seed's own run
                 metas = seeds.run_metas(saved.run_folder(self.root, r["name"]))
                 rows += [_run_row(f"{r['name']}/{seeds.PREFIX}{k}", meta, None) for k, meta in metas.items()]
@@ -1188,9 +1190,11 @@ class Workspace:
         }
 
     def run(self, name: str) -> dict:
-        from .results import run_view
+        from . import calibration
+        from .results import run_view, saved_folder
 
-        return run_view(self.root, name)
+        view = run_view(self.root, name)
+        return {**view, "calibration": calibration.view(saved_folder(self.root, name), self.state().loaded)}
 
     def undo(self, args: dict) -> dict:
         """Take changes back: {items: [ids]}, {step: the changes of one step}, {all: true}; made_here: only those the
