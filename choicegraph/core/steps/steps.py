@@ -95,6 +95,12 @@ def _divided(c: Contract, partitioned: frozenset[str], given: Iterable[str] = ()
     return ", ".join(sorted((c.reads | set(given)) & (partitioned | {LOG}))), ", ".join(whole)
 
 
+def _made_alike(c: Contract, split: str, partitioned: frozenset[str]) -> frozenset[str]:
+    """The tables that blocks divide to which a step's Python adds the same rows in every block, as it reads none of what
+    they divide (split, of `_divided`)."""
+    return frozenset() if split else c.rows & partitioned
+
+
 def _changed(c: Contract) -> str:
     return ", ".join([*c.written(), *sorted(c.measures)])
 
@@ -553,7 +559,9 @@ class ModelStep(StepDecl):
                     self._keep(ctx, result)
                     if "then" in self.options:
                         hook = project._contract(self)
-                        given = ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
+                        divided = partitioned_entities(project.declarations)
+                        with project._made_alike(_made_alike(hook, self._hook_divided(project, divided)[0], divided)):
+                            given = ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
                         _gives_nothing(given, hook.where, f"then: {self.options['then']}")
             except NoAlternative as exc:
                 raise project._explain_stop(exc, self._out_of_reach(project, exc)) from None
@@ -783,10 +791,11 @@ class PythonStep(StepDecl):
 
     def run(self, ctx: StepContext) -> None:
         c = ctx.project._contract(self)
-        ctx = replace(ctx, contract=c)
+        ctx, divided = replace(ctx, contract=c), partitioned_entities(ctx.project.declarations)
         try:
             if ctx.team.alone or not self._runs_once(c):
-                self.call(ctx)
+                with ctx.project._made_alike(_made_alike(c, _divided(c, divided)[0], divided)):
+                    self.call(ctx)
             else:
                 ctx.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:

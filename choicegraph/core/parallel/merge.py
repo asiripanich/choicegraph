@@ -92,7 +92,8 @@ def _each_key_once(table: str, key: str, files: list[Path]) -> None:
     raise DataError(
         f"{table}: two blocks gave {twice.len():,} rows the same {key}, e.g. {', '.join(map(str, twice.head(5)))}. Every "
         "block runs a step for its own households, so a step makes the key of a new row from the row it is for "
-        "(step.new_keys) and does not count on from the last one. Or run the project in one piece, with --blocks 1"
+        "(step.new_keys) and does not count on from the last one, and rows of no household come from a step of their own "
+        "that reads no table of the households. Or run the project in one piece, with --blocks 1"
     )
 
 

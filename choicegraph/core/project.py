@@ -32,7 +32,7 @@ import shutil
 import tempfile
 import time
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -93,7 +93,7 @@ from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed
 from .world.inputs import SAMPLE_OPTION, LeftOut, adapter, keep_share, load_inputs, read_sample, sample_after
 from .world.layout import Layout
-from .world.links import households_of, link_path, partitioned_entities
+from .world.links import end_others, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
 from .world.model_files import model_files, read_model_files
 from .world.store import World
@@ -948,6 +948,21 @@ class Project:
         """Columns a python step works out for this run only (vacant floorspace):
         later steps see them, nothing is stored in the world."""
         self._held.attach(entity, df, self._keys)
+
+    @contextlib.contextmanager
+    def _made_alike(self, tables: frozenset[str]) -> Iterator[None]:
+        """Around what adds the same rows to these tables in every process of a run in blocks: each keeps its share."""
+        share = self.world._slice
+        if share is None or share[1] == 1 or not tables:
+            yield
+            return
+        divided = partitioned_entities(self.declarations) & self.world._rows.keys()
+        before = {table: self._keys(table) for table in divided}
+        yield
+        end_others(self.world, before)
+        for table in tables:
+            if table in self.world._rows:
+                self._held.only_rows_of(table, self._keys(table))
 
     def _keys(self, entity: str) -> pl.Series:
         """The keys of the rows a table has now."""

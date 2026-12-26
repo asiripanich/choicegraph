@@ -128,6 +128,30 @@ def end_households(world: World, households) -> None:
         world.remove(entity, keys)
 
 
+def end_others(world: World, before: Mapping[str, pl.Series]) -> None:
+    """Of the rows added since, which every process of a run in blocks made alike, end those of the other shares: this one
+    keeps the households of its share and what belongs to a household it holds, the first also the rows of no household.
+    before: the keys of the rows there were, by table."""
+    assert world._slice is not None
+    held: dict[str, pl.Series] = {}
+    ends: dict[str, pl.Series] = {}
+    for table, links in {HOUSEHOLDS: [], **household_links(world.decl)}.items():
+        if table not in world._rows:
+            continue
+        rows, keys = world._rows[table], world._rows[table][world.decl.entities[table].key]
+        if table == HOUSEHOLDS:
+            mine = pl.Series(world._in_slice(keys))
+        elif world._slice[0] == 0:
+            mine = ~rows.select(of_households(links, ends)).to_series()
+        else:
+            mine = rows.select(of_households(links, held)).to_series()
+        if table in before:
+            mine |= keys.is_in(before[table].implode())
+        held[table], ends[table] = keys.filter(mine), keys.filter(~mine)
+    for table, keys in ends.items():  # last: ending a row ends the links to it
+        world.remove(table, keys)
+
+
 def link_target(decl, name: str) -> str | None:
     """The entity a name points at: an entity (households) or a link named after one (household)."""
     if name in decl.entities:

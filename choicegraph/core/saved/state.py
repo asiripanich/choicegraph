@@ -138,6 +138,11 @@ class Held:
                 pl.when(hit).then(None).otherwise(pl.col(c)).alias(c) for c in columns if c in have.columns
             )
 
+    def only_rows_of(self, entity: str, keys: pl.Series) -> None:
+        """Leave out the rows that are not among these keys, the table's."""
+        if entity in self._frames:
+            self._frames[entity] = self._rows(entity, self._frames[entity], keys)
+
     def onto(self, entity: str, df: pl.DataFrame, columns: frozenset[str] | None = None) -> pl.DataFrame:
         """df, rows of the entity, with the columns made for them: those asked for, or all."""
         key, have = self._key(entity), self._frames.get(entity)

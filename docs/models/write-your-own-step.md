@@ -204,6 +204,7 @@ or side by side. A step of your own meets that in three ways:
 |---|---|
 | a Python step that reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows. The columns it names under `reads:` and `writes:` are what it touches |
 | a step that reads a table the blocks divide, or `log`, and writes a whole table (`zones`) or a measure | **refused**, with the step named: each block would count its own households only. Write the count as a [summary](summaries.md) instead: it runs once on every household |
+| a step that adds rows of trips (or of another table the blocks divide) and reads whole tables only, such as truck trips made from `zones` | runs in every block, and each row stays in one of them. Make such rows in a step of their own: one that also reads persons gives every block's copy of a row of no household, and the run stops when it puts the blocks together |
 | a `then:` hook that writes a whole table or a measure | **refused** in the same way, as a block hands it only its own households' choices |
 | a step that reads a table the blocks divide and writes nothing | **refused**, for the same reason |
 | a step that reads only `log` and whole tables, and writes nothing | runs once, in the combine phase, on the whole log. In a [loop](loops.md) it is refused |

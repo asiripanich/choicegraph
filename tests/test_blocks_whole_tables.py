@@ -439,6 +439,33 @@ def test_a_file_that_the_plan_does_not_see_stops_the_block_that_writes_it(tmp_pa
         in_blocks(with_step(tmp_path, step, HELPER), tmp_path / "many", n=2)
 
 
+TRUCK_TOURS = """
+
+def truck_tours(step):
+    keys = 10**9 + step.table("zones")["zone_id"]
+    step.world.add_rows("tours", pl.DataFrame({"tour_id": keys, "period": "AM"}))
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("late", [False, True])  # after the shadow pricing, in the blocks, or before it, shared
+@pytest.mark.parametrize("blocks_at_once", [(3, 1), (4, 2)])
+def test_tours_that_a_step_makes_from_the_zones_are_in_the_run_once(tmp_path, blocks_at_once, late):
+    project = shadow_with_tours(tmp_path / "project", "ctramp", late=late)
+    work = project / "packages" / "work"
+    made = "    writes: [tours]\n"
+    step = made + "  - python: steps.truck_tours\n    reads: [zones]\n" + made
+    edit(work / "package.yaml", (made, step))
+    edit(work / "steps.py", ('.filter(pl.col("workplace_zone_id").is_not_null())', ""), more=TRUCK_TOURS)
+    edit(work / "models" / "commute_mode.yaml", ("  - p.b_seg[alt] * chooser.seg\n", ""))
+    edit(work / "models" / "commute_mode.csv", ("b_seg,,,,0.2,0.5\n", ""))
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", *blocks_at_once)
+    for run in (one, many):
+        assert run.view("tours").height == 1005 and run.view("tours")["person"].null_count() == 5
+    assert_same_choices(one, many)
+
+
 # ------------------------------------------------------------------ keys of new rows
 MOVE_OUT = """
 

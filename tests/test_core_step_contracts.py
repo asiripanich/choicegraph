@@ -10,6 +10,7 @@ from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.errors import SpecError
 from citydata import CITY, add_step, copy_city
+from projects import write_project
 
 STEPS = '''
 
@@ -266,6 +267,72 @@ def test_a_block_does_not_number_new_rows_of_its_households_from_the_last_key(tm
     cg.world._slice = 1, 3
     with pytest.raises(SpecError, match=r"number_a_tour.* numbers new rows of tours from the last key .*step.new_keys"):
         cg.run_package("travel")
+
+
+HOSTELS = '''
+import polars as pl
+
+
+def hostels(step, result=None):
+    """A hostel in every zone, its guest, the guest's trip and the trip of a truck, which is of no household."""
+    z = step.table("zones")["zone_id"]
+    guests, trucks = z + 1000, z + 2000
+    step.world.add_rows("households", pl.DataFrame({"household_id": guests}))
+    step.world.add_rows("persons", pl.DataFrame({"person_id": guests}))
+    step.world.link("persons.household", guests, guests)
+    trips = pl.DataFrame({"trip_id": pl.concat([guests, trucks])})
+    step.world.add_rows("trips", trips)
+    step.world.link("trips.person", guests, guests)
+    step.attach("trips", trips.with_columns(truck=pl.col("trip_id") > 2000))
+
+
+def nothing(step):
+    """Adds no row, so none may go."""
+
+
+nothing_either = nothing
+'''
+HOSTEL_TABLES = """entities:
+  zones: {key: zone_id}
+  households: {key: household_id}
+  persons: {key: person_id, links: {household: {to: households}}}
+  trips: {key: trip_id, links: {person: {to: persons}}}
+"""
+
+
+@pytest.mark.parametrize("runs", ["python: steps.hostels", "{model: models/kind.yaml, then: steps.hostels"])
+def test_rows_made_from_a_table_that_every_block_holds_whole_are_in_the_run_once(tmp_path, runs):
+    """Every block makes them all and keeps its share, as of the rows of a file; what was there stays."""
+    build = 'import polars as pl\n\n\ndef build(world, **_):\n    for table, n in {"zones": 12, "households": 30, "persons": 3}.items():\n'
+    build += '        world.add(table, pl.DataFrame({f"{table[:-1]}_id": range(1, n + 1)}))\n'
+    says = "    reads: [zones]\n    writes: [households, persons, trips]\n"
+    others = "  - python: steps.nothing\n    reads: [zones]\n    writes: [trips]\n"
+    others += "  - python: steps.nothing_either\n    reads: [persons]\n    writes: [trips]\n"
+    step = (
+        f"  - {runs}\n{says}"
+        if runs.startswith("python")
+        else (f"  - {runs}, reads: [zones], writes: [households, persons, trips]}}\n")
+    )
+    kind = "model: kind\nunit: zones\ncoefficients: kind.csv\nalternatives: [a, b]\nutilities:\n  - p.asc[alt]\n"
+    models = {"kind.yaml": kind, "kind.csv": "name,index,value,a,b\nasc,,,0,1\n"}
+    root = write_project(tmp_path, build, HOSTEL_TABLES, others + step, models, code=HOSTELS)
+    made = {"households": [], "persons": [], "trips": []}
+    for rank in range(3):
+        cg = choicegraph.open(root)
+        cg.world._slice = rank, 3
+        cg.run_package("travel")
+        new = {t: cg.view(t).filter(cg.view(t)[f"{t[:-1]}_id"] > 1000) for t in made}
+        assert new["persons"]["household"].sort().equals(new["households"]["household_id"].sort().alias("household"))
+        guests = new["trips"].drop_nulls("person")["trip_id"].to_list()
+        assert sorted(guests) == sorted(new["persons"]["person_id"])
+        assert new["trips"].filter("truck").height == (12 if rank == 0 else 0)
+        assert cg._held._frames["trips"].height == new["trips"].height
+        there = {t: cg.view(t).height - new[t].height for t in made}
+        assert there == {"households": 30, "persons": 3, "trips": 0}
+        for table, rows in new.items():
+            made[table] += rows[f"{table[:-1]}_id"].to_list()
+    assert sorted(made["households"]) == sorted(made["persons"]) == list(range(1001, 1013))
+    assert sorted(made["trips"]) == [*range(1001, 1013), *range(2001, 2013)]
 
 
 def test_keys_made_from_parents_carry_the_steps_digit(tmp_path):
