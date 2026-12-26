@@ -539,6 +539,26 @@ class StepChecks:
         if note not in self.g.notes:
             self.g.notes.append(note)
 
+    def note_unkept_schedule(self, model: ChoiceModel) -> None:
+        """Say that nothing stores the times a scheduling model chooses, though its choosers have columns for them: the
+        run goes well, and a later model reads them as blanks."""
+        chooser, seq = self.decl.entities.get(model.choosers), model.sequence
+        if chooser is None or seq is None or not seq.timetable or seq.keep:
+            return
+        if {"as", "kind", "then"} & set(self.step.options):  # these may store them in a way of their own
+            return
+        if model.alternatives_table is not None:
+            chosen = model.alternatives_table.columns
+        else:
+            table = self.decl.entities.get(model.alternatives_from or "")
+            chosen = list(table.attrs) if table else []
+        lost = [c for c in chosen if c in chooser.attrs]
+        if lost:
+            self.g.notes.append(
+                f"{self.where} {model.name}: only the choice log gets the {these('column', lost)} that it chooses, and "
+                f"{model.choosers} does not; write keep: [{', '.join(lost)}] under sequence: to store them"
+            )
+
     def _logsum_without_kernel(self, where: str, model: ChoiceModel, name: str, sub: ChoiceModel) -> list[str]:
         """What to say, from the specs alone, of a sub-model whose logsum a model reads and that has no
         kernel plan: a run then computes its utilities in NumPy, shows engine numpy in steps.csv with this

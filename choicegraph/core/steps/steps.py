@@ -495,6 +495,7 @@ class ModelStep(StepDecl):
             checks.made.setdefault(chooser, set()).update(seq.keep)
             detail.append("keeps " + ", ".join(seq.keep))
             t.write(chooser, seq.keep)
+        checks.note_unkept_schedule(model)
         columns = checks.known(chooser) if chooser in decl.entities else None
         named = [c for c in dict.fromkeys((seq.rounds, seq.previous_by, seq.timetable)) if c is not None]
         for col in named:

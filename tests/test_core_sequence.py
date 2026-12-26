@@ -1,5 +1,7 @@
 """sequence: on the core - scheduling round by round on a person's time windows."""
 
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pytest
@@ -8,7 +10,10 @@ import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.spec import parse_spec
+from projects import write_project
 from sequence_project import DATA, ENTITIES, GROUP_SPEC, GROUP_STEPS, make, make_group, make_vehicles
+
+WITH_TIMES = ENTITIES.replace("attrs: [kind, tour_num]", "attrs: [kind, tour_num, start, end, duration]")
 
 
 def chosen(cg, model):
@@ -102,6 +107,39 @@ def test_the_columns_a_sequence_lacks_are_named_in_the_order_it_names_them(tmp_p
     spec.write_text(spec.read_text().replace("rounds: tour_num", f"rounds: {rounds}, previous_by: {before}"))
     found = [p for p in describe(root).problems if "sequence reads" in p]
     assert [p.split("tours.")[1].split(",")[0] for p in found] == [rounds, before]
+
+
+def test_the_scheduling_example_of_the_docs_stores_what_it_chooses(tmp_path):
+    page = Path(__file__).parent.parent / "docs" / "models" / "group-and-scheduling.md"
+    fences = page.read_text(encoding="utf-8").split("```yaml\n")[1:]
+    spec = next(f for f in fences if f.startswith("model: work_tour_schedule")).split("```")[0]
+    models = {
+        "schedule.yaml": spec + "coefficients: schedule.csv\n",
+        "schedule.csv": "name,index,value\nduration,,0.1\nadjacent,,0.1\n",
+    }
+    unscheduled = DATA.replace('world.add("tours"', 'world.add_rows("tours"')  # with the declared columns empty
+    unscheduled = unscheduled.replace("[1, 2, 3, 1, 1, 2, 1]", "[1, 2, 3, 1, 1, 2, 3]")  # one tour a person and round
+    path = write_project(tmp_path, unscheduled, WITH_TIMES, "  - model: models/schedule.yaml\n", models)
+    assert describe(path).problems == describe(path).notes == []
+    cg = choicegraph.open(path)
+    cg.simulate()
+    tours = cg.view("tours")
+    assert tours.select("start", "end", "duration").null_count().row(0) == (0, 0, 0)
+    assert (tours["duration"] == tours["end"] - tours["start"]).all()
+
+
+def test_lint_notes_a_schedule_that_no_column_keeps(tmp_path):
+    """The run goes well and tours.start, which the project declares, stays empty."""
+    path = make(tmp_path / "bare", ["work"])
+    assert describe(path).notes == []  # tours has no column for it: only the choice log is wanted
+    (path / "packages" / "travel" / "entities.yaml").write_text(WITH_TIMES, encoding="utf-8")
+    (note,) = describe(path).notes
+    assert "work_schedule: only the choice log gets the columns start, end and duration" in note
+    assert "write keep: [start, end, duration]" in note
+    spec = path / "packages" / "travel" / "models" / "work_schedule.yaml"
+    text = spec.read_text(encoding="utf-8")
+    spec.write_text(text.replace("carry: [start, end]", "keep: [start]"), encoding="utf-8")
+    assert describe(path).notes == []  # a project may keep what it needs
 
 
 def test_sequence_is_micro_only(tmp_path):

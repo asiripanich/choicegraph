@@ -109,7 +109,8 @@ hold, and what each model's [compiled kernel](models/spec.md) is given from NumP
 see before a run that NumPy will compute its utilities.
 
 Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of `run:`
-runs is a problem, and a coefficient row that no term reads is a note.
+runs is a problem, and a coefficient row that no term reads is a note, as is a scheduling model with no
+[`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
 
 A project that `extends:` another starts with the chain, and with `--verbose` the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
