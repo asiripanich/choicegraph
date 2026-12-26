@@ -28,7 +28,9 @@ NOT_FOUND = "not found in the configs folders (a folder that this one inherits f
 NOT_MODELS = {"settings", "constants", "network_los", "logging"}  # their values are never named constants
 
 
-_FILLED = re.compile(r"\b([A-Za-z_]\w*)\.(?:isna|isnull|notna|notnull|fillna)\(")
+# persons.hours.fillna(0) and persons['hours'].isna(), whose double quotes a csv file has twice; pd.isna(persons.hours)
+_FILLED = re.compile(r"""\b([A-Za-z_]\w*)(?:["']+\])?\.(?:isna|isnull|notna|notnull|fillna)\(""")
+_ASKED = re.compile(r"""\b(?:np|pd)\.(?:isnan|isna|isnull|notna|notnull)\(\s*(?:\w+(?:\.|\[["']+))?(\w+)""")
 _COMPARED = re.compile(r"\b([A-Za-z_]\w*)\s*(?:[=!]=|[<>]=?)\s*(-?[\w.]+)")  # persons.age >= 18
 
 
@@ -87,7 +89,7 @@ class Configs:
     @cached_property
     def blanks(self) -> set[str]:
         """The columns that an expression of the configs fills or tests for a blank, so they may be one."""
-        return set(_FILLED.findall(self._expressions))
+        return {*_FILLED.findall(self._expressions), *_ASKED.findall(self._expressions)}
 
     @cached_property
     def _expressions(self) -> str:

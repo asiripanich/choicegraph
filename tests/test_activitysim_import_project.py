@@ -377,6 +377,43 @@ def test_a_keep_columns_entry_the_data_file_lacks_is_reported(tmp_path):
     assert not any("keep_columns lists income" in n for n in report.notes)
 
 
+def _with_persons_rows(folder: Path, rows: str) -> Path:
+    """make_configs whose persons have weekly hours, and an annotate file with these rows."""
+    configs = make_configs(folder)
+    settings = yaml.safe_load(SETTINGS)
+    settings["input_table_list"][1]["keep_columns"].append("hours")
+    (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
+    more = "  - {tablename: persons, annotate: {SPEC: annotate_persons, DF: persons}}\n"
+    (configs / "initialize_households.yaml").write_text(ANNOTATE_YAML + more)
+    (configs / "annotate_persons.csv").write_text("Description,Target,Expression\n" + rows)
+    return configs
+
+
+def _derived(out: Path, table: str) -> dict[str, str]:
+    entities = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]
+    return entities[table]["derived"]
+
+
+OTHER_HOURS = ',other_hours,"np.where(persons.hours != 40, 1, 0)"\n'  # 1 for a blank, which pandas has unequal to 40
+SETTLED = "where(not where(hours == 40, True, False), 1, 0)"
+
+
+@pytest.mark.parametrize(
+    "test",
+    [
+        "persons.hours.isna()",
+        "pd.isna(persons.hours)",
+        "np.isnan(persons.hours)",
+        "persons['hours'].fillna(0)",
+        'pd.notna(persons[""hours""])',
+    ],
+)
+def test_a_column_that_a_row_tests_for_a_blank_may_be_one(tmp_path, test):
+    configs = _with_persons_rows(tmp_path / "configs", f'{OTHER_HOURS},tested,"{test}"\n')
+    import_project([configs], tmp_path / "out")
+    assert _derived(tmp_path / "out", "persons")["other_hours"] == SETTLED
+
+
 def test_a_model_reads_a_later_models_column_as_annotate_starts_it(tmp_path):
     """ARC: a household has 0 cars until auto ownership has run, and the models before it read that."""
     configs = make_configs(tmp_path / "configs")
