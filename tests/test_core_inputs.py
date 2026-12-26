@@ -145,7 +145,8 @@ def shares(root, sample=None):
     for rank in range(3):
         world = World(decl.declarations(None), streams=RandomStreams(decl.seed))
         world._slice = rank, 3
-        keep_share(world, load_inputs(world, decl.inputs, decl.root, {**decl.options, "sample": sample}))
+        left = load_inputs(world, decl.inputs, decl.root, {**decl.options, "sample": sample})
+        keep_share(world, left, Team().gather)
         yield world
 
 
@@ -288,6 +289,63 @@ def test_what_a_data_function_adds_to_the_households_of_a_file_is_of_those_the_r
     for opened in (choicegraph.open, each_process):
         with pytest.raises(DataError, match=r"bikes.person: 1 row points to persons that don't exist \(7777\)"):
             opened(tmp_path, sample=sample)
+
+
+FROM_FILES = """import polars as pl
+
+
+def build(world, **_):
+    for table in {tables}:
+        df = pl.read_csv({folder!r} + "/" + table + ".csv").rename({{"PERID": "person_id"}}, strict=False)
+        if {own} and world._slice is not None and "driver" in df.columns:
+            df = df.filter(pl.col("driver").is_in(world._rows["persons"]["person_id"].implode()))
+        if table == "persons":
+            df = df.rename({{"household_id": "household"}})
+        entity = world.decl.entities[table]
+        links = {{link.name: df[link.name] for link in world.decl.one_links(table) if link.name in df.columns}}
+        world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
+"""
+
+
+class Told(OneOf):
+    """One of the processes, which hears what the others said when they were opened before."""
+
+    said: dict
+
+    def gather(self, what, value):
+        self.said.setdefault(what, {})[self.rank] = value
+        return list(self.said[what].values())
+
+
+@pytest.mark.parametrize("made", ["nothing", "lifts", "its own lifts", "everything"])
+def test_a_row_goes_when_a_link_that_every_row_of_its_table_has_leads_out_of_the_sample(tmp_path, made):
+    """A lift needs its driver and its rider, whether a file or a data: function makes it, for everyone or for the persons
+    that the process holds. Once one lift has no rider, any can do without."""
+    with_two_links(tmp_path, [{4: 9, 9: 50}.get(driver, N + driver) for driver in range(1, N + 1)])
+    inputs = tmp_path / "inputs"
+    pl.read_parquet(inputs / "households.parquet").select(household_id="HHID").write_csv(inputs / "households.csv")
+    if made != "nothing":
+        tables = ["households", "persons", "lifts", "visits"][0 if made == "everything" else 2 :]
+        entries = INPUTS.split("  households:")[0] if made == "everything" else INPUTS
+        (tmp_path / "project.yaml").write_text(f"run: [base]\nseed: 3\n{entries}data: data.py:build\n")
+        own = made == "its own lifts"
+        (tmp_path / "data.py").write_text(FROM_FILES.format(tables=tables, folder=str(inputs), own=own))
+
+    def held(table):
+        one = sorted(rows(choicegraph.open(tmp_path, sample=[4, 9, 15]), table).rows())
+        Told.said = {}
+        for _ in range(2):
+            teams = [Told(rank, 3) for rank in range(3)]
+            parts = [Project(ProjectDecl.load(tmp_path), None, {"sample": [4, 9, 15]}, team=team) for team in teams]
+        found = [rows(part, table).rows() for part in parts]
+        assert sum(map(bool, found)) > 1 and sorted(sum(found, [])) == one
+        return one
+
+    assert held("lifts") == [(4, 4, 9), (15, 15, N + 15)] and held("visits") == [(4, 4, 9), (15, 15, 15)]
+    for table, key, link in [("lifts", "lift_id", "rider"), ("visits", "visit_id", "guest")]:
+        file = inputs / f"{table}.csv"
+        pl.read_csv(file).with_columns(pl.when(pl.col(key) != 15).then(link).alias(link)).write_csv(file)
+        assert held(table) == [(4, 4, 9), (9, 9, None), (15, 15, None)]
 
 
 LODGERS = """import polars as pl

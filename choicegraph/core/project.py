@@ -260,10 +260,10 @@ class Project:
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
             self.world._numbered = None if team.alone else {}
-            self._fill(self.world)
+            self._fill(self.world, left)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
-            elsewhere = keep_share(self.world, left)
+            elsewhere = keep_share(self.world, left, team.gather)
             if decl.data and not team.alone:
                 check_numbered(self.world, decl.data, team.gather)
                 self.world._numbered = None
@@ -274,8 +274,9 @@ class Project:
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
                 check_needed(self.world, self.graph, self._team.gather)
 
-    def _fill(self, world: World) -> None:
-        """Fill `world` with what the project's data: function makes, if it names one."""
+    def _fill(self, world: World, left: LeftOut) -> None:
+        """Fill `world` with what the project's data: function makes, if it names one. left: gets the households that the
+        sample leaves out, where the function knows of none."""
         if not self.decl.data:
             return
         function = adapter(self.decl.folders, self.decl.data, "data")
@@ -287,7 +288,7 @@ class Project:
         fill = partial(function, world, packages=self.packages, **given)
         picks = self.options.get(SAMPLE_OPTION) not in (None, "all")
         if picks and SAMPLE_OPTION not in takes and HOUSEHOLDS not in self.decl.inputs:
-            sample_after(world, fill, self.options, self.decl.root)
+            sample_after(world, fill, self.options, self.decl.root, left)
         else:
             fill()
 
@@ -1477,7 +1478,7 @@ class Project:
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
             scratch._slice = share
-            project._fill(scratch)
+            project._fill(scratch, LeftOut())
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         if (not team.alone or shared) and not keep_log:
