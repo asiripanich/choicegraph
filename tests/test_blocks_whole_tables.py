@@ -320,14 +320,25 @@ def keep(step):
 """
 
 
-WORK = "the choices of workplace_location"
+WORK, NAMES = "the choices of workplace_location", 'NAMES = {"commute_mode": "mode to work"}'
 READS_THE_LOG = {  # what is at the top of the file, what the step reads of the log, and what blocks say of it
     "constant": ('OF = ["workplace_location"]', "sum(step.log.where(model=m).count() for m in OF)", WORK),
     "constant of constants": ('A, B = "workplace_location", 1\nOF = [A]', "step.log.choices(OF[0]).height", WORK),
     "function": ('def f(log):\n    return log.choices("workplace_location").height', "f(step.log)", WORK),
     "every model": ("", "sum(step.log.where(model=m).count() for m in step.log.models)", "the choice log"),
-    "all choices": ("", "step.log.count()", "the choice log"),
+    "count": (NAMES, "step.log.count()", "the choice log"),
+    "all choices": (NAMES, 'step.log.choices().with_columns(pl.col("model").replace(NAMES)).height', "the choice log"),
+    "frame": (NAMES, 'step.log.frame.group_by("model").len()["model"].replace(NAMES).len()', "the choice log"),
+    "query of no model": (NAMES, "step.log.where(run=step.run).count()", "the choice log"),
+    "function given the log": ("def f(of):\n    return of.count()", "f(step.log)", "the choice log"),
+    "lambda given the log": ("", "(lambda of: of.choices().height)(of=step.log)", "the choice log"),
+    "name for the log": ("", "[of := step.log, of.reasons.height][1]", "the choice log"),
+    "name put together": ("", 'step.log.view(f"{step.run}_location").height', "the choice log"),
+    "all but one": ("", 'step.log.frame.filter(pl.col("model") != "commute_mode").height', "the choice log"),
     "a block's own": ("", 'len(step.log.models["commute_mode"].labels)', None),
+    "a block's own, by a name": ('OF = "commute_mode"', "step.log.where(model=OF).frame.height", None),
+    "a block's own, of all": ("", 'step.log.frame.filter(pl.col("model") == "commute_mode").height', None),
+    "a block's own, of a run": ("", "step.log.where(run=step.run).where(model='commute_mode').count()", None),
 }
 
 
