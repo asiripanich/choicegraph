@@ -7,10 +7,13 @@ are near to linear in a small move and not in a large one, so the solve is a dam
 2. Take the move that table says closes all the gaps at once, held back by a damping term and by each shift's limits.
 3. Call f at the move. If the gaps shrank, keep it, damp less, and correct the table with what the call showed
    (Broyden's update), which costs no call. If they grew, damp more and try a shorter move.
-4. When moves no longer help, learn the table again where the shifts now are, and go on from it. The corrected table
-   has the slopes of the moves tried, and may be wrong across them, so a move that does help can be hidden from it.
-5. Stop when every value is well inside its tolerance, when moves no longer help by a table just learned, or when the
-   calls run out.
+4. When moves no longer help and a value is still outside its tolerance, learn the table again where the shifts now
+   are, and go on from it. The corrected table has the slopes of the moves tried, and may be wrong across them, so a
+   move that does help can be hidden from it.
+5. Stop when every value is well inside its tolerance, when moves no longer help and all are inside or the table was
+   just learned, or when the calls run out.
+6. The nearest shifts on the whole may leave a value just outside its tolerance while others leave none. Then the
+   nearest of those are taken: the table says where to look, or, without a call, that it sees none.
 
 A gap counts by `weight / tolerance`, so a value with a tight tolerance pulls harder. Shifts that only move together
 (one constant too many in a set of shares) are held near where they started by the damping. Plain numpy, no scipy.
@@ -43,6 +46,9 @@ STEP = 0.001
 AGAIN = 0.01  # the table is learned again once the loss has fallen by this share since it was last learned
 WELL_INSIDE = 0.25  # stop when every gap is within this share of its tolerance
 DAMP = 1e-3  # the damping a solve starts from, as a share of the table's own size
+EDGE = 0.95  # the share of its tolerance that a value is brought within when the nearest shifts leave one outside
+INSIDE_CALLS = 5  # the calls that may take
+ROUNDS = 200  # of the search in the table before each, which costs none
 SMALL = 1e-4  # a move no shift takes further than this is no move
 FLOOR = 0.25  # an absolute loss is weighed as a squared one by 1 / its gap, and no gap counts as smaller than this
 GAIN_SPREAD = 0.1  # spsa with a scale for each shift: no shift moves more than 1 / this times the one that does most
@@ -129,6 +135,33 @@ def _move(table: np.ndarray, gaps: np.ndarray, scale: np.ndarray, damp: float, x
     return np.clip(x + move, lo, hi) - x
 
 
+def _all_inside(table: np.ndarray, gaps: np.ndarray, scale: np.ndarray, x, lo, hi) -> np.ndarray | None:
+    """The move from x within the limits that by the table leaves every gap inside, and of such moves the one with the
+    lowest sum of squares; None when the table shows none. gaps: in tolerances, like the table.
+
+    An augmented Lagrangian: a least squares in which each gap past EDGE counts once more, as much as all the values
+    together, and pulls harder every round that leaves it there (`pull`)."""
+    move, pull = np.zeros(x.size), np.zeros(gaps.size)
+    best: tuple[float, np.ndarray | None] = (1.0, None)
+    used = scale > 0
+    scales = np.concatenate([scale, np.where(used, np.sqrt(float(scale @ scale)), 0.0)])
+    for _ in range(ROUNDS):
+        for _ in range(3):  # which gaps are past the edge changes with the move
+            now = gaps + table @ move
+            past = np.where(used, np.maximum(np.abs(now) - EDGE + pull, 0.0), 0.0) * np.sign(now)
+            both = np.vstack([table, table * (past != 0)[:, None]])
+            step = _move(both, np.concatenate([now, past]), scales, 1e-6, x + move, lo, hi)
+            move = move + step
+        now = np.where(used, np.abs(gaps + table @ move), 0.0)
+        if now.max() <= max(best[0], EDGE + 0.01):  # as good as at the edge, and later rounds are nearer on the whole
+            best = (float(now.max()), move)
+        turned = np.where(used, np.maximum(pull + now - EDGE, 0.0), 0.0)
+        if np.abs(turned - pull).max() < 1e-4:
+            break
+        pull = turned
+    return best[1]
+
+
 def solve(
     f: Callable[[np.ndarray], np.ndarray],
     x0,
@@ -190,7 +223,7 @@ def solve(
             else:
                 damp *= 4
                 done = damp > 1e6
-        if done and cost(values) > (1 - AGAIN) * learned:
+        if done and (far(values) <= 1 or cost(values) > (1 - AGAIN) * learned):
             reason = "settled"
             break
         if done:  # by a table corrected along the way: look again from here before saying that nothing helps
@@ -198,6 +231,21 @@ def solve(
             table = measure(call, x, values, lo, hi)
             measured += calls - before
             damp, stalled, learned = DAMP, 0, cost(values)
+    if reason == "settled" and far(values) > 1:
+        near, there = x, values
+        for _ in range(min(INSIDE_CALLS, max_calls - (calls - measured))):
+            move_in = _all_inside(
+                table / tolerance[:, None], (there - target) / tolerance, np.sqrt(weight), near, lo, hi
+            )
+            if move_in is None or np.abs(move_in).max(initial=0.0) < SMALL:
+                break
+            tried = call(near + move_in)
+            table += np.outer(tried - there - table @ move_in, move_in) / float(move_in @ move_in)
+            near, there = near + move_in, tried
+            if far(there) <= 1:
+                x, values, reason = near, there, "inside"
+                trace.append((calls, far(values)))
+                break
     if reason == "settled" and ((x <= lo + 1e-12) | (x >= hi - 1e-12)).any():
         reason = "limits"
     return Solved(x, values, table, calls, reason, trace)

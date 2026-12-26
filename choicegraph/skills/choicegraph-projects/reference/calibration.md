@@ -228,18 +228,18 @@ last pass:
 ```console
 $ choicegraph calibrate work_modes
 ...
-pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)
+pass 2: 13 of 14 target rows inside, the furthest gap at 1.04 tolerances (3.0 s)
 ^C
 its 2 passes are kept: choicegraph calibrate work_modes --resume carries on from there
 
 $ choicegraph calibrate work_modes --resume
 ...
   carries on after pass 2, which is run once more
-pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)
-  solved in 0.7 s (5 model calls): expects the furthest gap at 1.01 tolerances
-pass 3: 13 of 14 target rows inside, the furthest gap at 1.03 tolerances (3.0 s)
+pass 2: 13 of 14 target rows inside, the furthest gap at 1.04 tolerances (3.0 s)
+  solved in 2.0 s (12 model calls): expects the furthest gap at 0.96 tolerances
+pass 3: 14 of 14 target rows inside, the furthest gap at 0.94 tolerances (2.9 s)
 ...
-done in 15.4 s after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)
+done in 12.0 s after 3 passes: 14 of 14 target rows inside (every calibrated target row is inside its tolerance)
 ```
 
 
@@ -324,6 +324,8 @@ sees both effects, then moves all the shifts together to make one sum as small a
 ```text
 sum over all target rows of   weight x (gap / tolerance) squared
 ```
+
+When the smallest sum leaves a row outside its tolerance and other shifts have every row inside, it takes the ones of those with the smallest sum.
 
 So three things decide who gives way when not all targets can be met:
 
@@ -495,7 +497,7 @@ Together they say [how sure each row is](#how-sure-is-a-target): the 7 taxi tour
 
 Here are the work tours of 2,000 San Francisco households, from ActivitySim's estimation example (a survey made with a
 model run, so it checks the tool, not how San Francisco travels). Six constants moved. Of 14
-modes, 7 were inside the tolerance before and 13 are after four passes, in 20 seconds:
+modes, 7 were inside the tolerance before and all are after three passes, in 20 seconds:
 
 
 ```console
@@ -504,10 +506,11 @@ work_modes: its target is from 2,124 tours of the survey project survey
 ...
   target work_modes: 14 rows (n 2,124; 7 held to twice their sampling error, wider than the tolerance), ...
 ...
-done in 20.3 s after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)
+done in 19.6 s after 3 passes: 14 of 14 target rows inside (every calibrated target row is inside its tolerance)
 ```
 
-The one outside is driving to a local bus: 0.3% in the survey and 1.4% in the model. No shift was given to it.
+The last to come inside is driving to a local bus: 0.3% in the survey and 1.3% in the model. No shift was given to it, so the others
+move a little further than they would have, to make room for it.
 
 **Expansion weights** go under `survey:`, by table. A count or a sum needs them, since it is of everyone:
 
@@ -1191,8 +1194,9 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
    has no drawing noise, and a new set of coefficients changes it in a fraction of a second, with no rerun.
 4. **The solve.** All shifts move together to bring all target rows as near as they get, counted in tolerances
    (a damped Gauss-Newton least squares, inside the limits). One model call for each shift measures what the
-   shift does to every row; a few more refine it. When no move helps any more, it measures once more from there, and stops
-   only if that shows nothing better. This is `newton`; [methods](#methods) has the other two.
+   shift does to every row; a few more refine it. When no move helps any more and a row is still outside its tolerance, it
+   measures once more from there, and goes on if that shows a better move. The closest fit on the whole may still leave a row just outside.
+   When other shifts have every row inside, it takes the closest of those. This is `newton`; [methods](#methods) has the other two.
 5. **The next pass** reruns with the solved shifts. What the rerun shows that the calls could not see (choices
    upstream of the models that moved too) is learned and allowed for in the next solve.
 6. **The end of the run.** The pass that is kept runs on from where it stopped to the end of the run, and is

@@ -35,9 +35,10 @@ can change between releases, and no compatibility shims are kept.
 - **How far off a shift could be.** At the end a calibration measures how far each shift could go, the others making up for it, before the
   targets showed it, writes it to `shifts.csv` and the report, and warns of a shift that the targets barely hold
   ([Does anything hold this shift?](docs/calibration.md#does-anything-hold-this-shift)).
-- **A closer fit when not all targets can be met.** The `newton` method measures again before it says that nothing helps any more, and measures with
-  a nudge of 0.001 in place of 0.1, which was too large for a coefficient of minutes or miles. On 80 test problems with targets that conflict, the
-  sum it lowers ended up to 4.9% above the lowest there is, and now at most 0.3%. **A calibration may give other shifts than in 0.2**,
+- **A closer fit when targets pull apart.** While a row is outside its tolerance, the `newton` method measures again before it says that nothing helps
+  any more. It measures with a nudge of 0.001 in place of 0.1, which was too large for a coefficient of minutes or miles. On 80 test problems with
+  targets that cannot all be met, the sum it lowers ended up to 4.9% above the lowest there is, and now at most 0.3%. And when the smallest sum leaves a
+  row outside, it takes other shifts that have every row inside, if it finds any. **A calibration may give other shifts than in 0.2**,
   most where its targets cannot all be met.
 - **A nest's scale stays valid by itself.** A shift of `mu[NEST]` goes no lower than 0.01 and no higher than the scale of the nest around it. Before, a calibration
   that went past stopped with an error unless the entry had limits. The docs now say

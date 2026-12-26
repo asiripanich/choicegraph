@@ -527,6 +527,58 @@ def test_the_solve_measures_again_before_it_says_that_nothing_helps():
     assert loss(values(found.x + step) - apart, tolerance, np.ones(6)) > 0.99 * left
 
 
+def test_the_solve_takes_the_shifts_with_every_value_inside_where_the_nearest_leave_one_outside():
+    """Three values want the shift at 0 and one wants it at 1.8: at 0.45 they are nearest, and from 0.8 to 1 all inside."""
+    seen = []
+
+    def values(x):
+        seen.append(x.copy())
+        return np.tanh(np.repeat(x[:1], 4) / 10) * 10
+
+    ones = np.ones(4)
+    inside = solve(values, [0.0], [-5.0], [5.0], [0.0, 0.0, 0.0, 1.8], ones)
+    assert inside.reason == "inside" and 0.8 <= inside.x[0] <= 1.0
+    # no shift has them all inside: the nearest is kept, and the table says so without a call
+    seen.clear()
+    apart = solve(values, [0.0], [-5.0], [5.0], [0.0, 0.0, 0.0, 2.4], ones)
+    assert apart.reason == "settled" and apart.x[0] == pytest.approx(0.6, abs=0.01)
+    assert max(x[0] for x in seen) < 0.7
+    # one row is found its place beside three that weigh 50 times as much, and beside a hundred
+    for others, heavy in ((3, 50.0), (100, 1.0)):
+        many = lambda x, n=others + 1: np.repeat(x[:1], n)
+        aim, weight = np.append(np.zeros(others), 1.5), np.append(np.full(others, heavy), 1.0)
+        far_out = solve(many, [0.0], [-5.0], [5.0], aim, np.ones(others + 1), weight=weight)
+        assert far_out.reason == "inside" and 0.5 <= far_out.x[0] <= 0.6
+    # nor is a limit passed, or a value with no weight waited for
+    assert solve(values, [0.0], [-5.0], [0.7], [0.0, 0.0, 0.0, 1.8], ones).x[0] == pytest.approx(0.45, abs=0.01)
+    free = solve(values, [0.0], [-5.0], [5.0], [0.0, 0.0, 0.0, 9.0], ones, weight=[1, 1, 1, 0])
+    assert free.reason == "inside" and free.x[0] == 0
+
+
+def test_the_solve_measures_no_second_time_when_every_value_is_inside():
+    values = lambda x: np.array([x[0], x[0], x[1]])
+    found = solve(values, [0.0, 0.0], [-5.0] * 2, [5.0] * 2, [2.0, 3.0, 1.0], np.ones(3))  # the first two half inside
+    assert found.reason == "settled" and found.x == pytest.approx([2.5, 1.0], abs=0.01) and found.calls <= 1 + 2 + 5
+
+
+def test_a_pass_with_every_row_inside_is_kept_over_one_nearer_on_the_whole(city, capsys):
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+    folder = city / "calibrations" / "modes"
+    shares = pl.read_csv(city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv")
+    train = shares.filter(pl.col("tour_mode") == "train").with_columns(pl.col("target") + 0.008)
+    train.write_csv(folder / "again.csv")  # what two tolerances of 0.005 only just let both have
+    both = "targets:\n  mode_shares: {weight: 8}\n  again: {summary: {from: tours, share_of: tour_mode}, "
+    both += "file: again.csv, tolerance: 0.005}\n"
+    file = folder / "calibration.yaml"
+    file.write_text(file.read_text().replace("targets: [mode_shares]\n", both))
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "pass 1: 7 of 8 target rows inside" in out and "pass 2: 8 of 8 target rows inside" in out
+    assert "pass 2 is kept" in out and "every calibrated target row is inside its tolerance" in out
+
+
 def test_leeway_is_how_far_a_shift_may_go_with_the_others_following_before_the_values_are_a_tolerance_off():
     lo, hi, tolerance, used = np.full(3, -5.0), np.full(3, 5.0), np.full(2, 0.01), np.ones(2, bool)
     table = np.array([[0.1, 0.0, 0.0], [0.0, 0.002, 0.0]])

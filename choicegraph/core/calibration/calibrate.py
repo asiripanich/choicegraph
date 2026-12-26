@@ -2429,7 +2429,8 @@ def run(
             if not np.any(move):
                 continue
             say(f"  goes to the shifts there were: expects {gap}")
-        elif np.abs(move).max(initial=0.0) < SMALL or gain < GAIN * cost(values):
+        # a rerun that is to end with every row inside is worth it whatever the squared gaps do
+        elif np.abs(move).max(initial=0.0) < SMALL or (gain < GAIN * cost(values) and far(solved.values).max() > 1):
             reason = "settled" if solved.reason == "inside" else solved.reason
             break
         else:
@@ -2474,7 +2475,7 @@ def run(
                 f"  the rerun differs from what the solve expected by up to {off.max():.2f} tolerances "
                 f"({m.name}: {row}): {why}, which the next solve allows for"
             )
-        if cost(values) < cost(best_values):
+        if cost(values) < cost(best_values) or far(values).max() <= 1:
             best_x, best_values, best_number, since_best = x, values, len(rows), 0
         else:
             since_best += 1
