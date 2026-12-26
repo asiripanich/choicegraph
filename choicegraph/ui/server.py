@@ -75,6 +75,10 @@ class App(ThreadingHTTPServer):
     def url(self) -> str:
         return f"http://{HOST}:{self.port}/?token={self.token}"
 
+    def handle_error(self, request, client_address) -> None:
+        if not isinstance(sys.exception(), ConnectionError):  # a browser that closes its window hangs up
+            super().handle_error(request, client_address)
+
     def hosts(self) -> set[str]:
         return {f"{HOST}:{self.port}", f"localhost:{self.port}"}
 
@@ -82,6 +86,10 @@ class App(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     server: App
     server_version = "choicegraph-ui"
+    # A page keeps its few connections and asks again on them. With a new one for each of its 30 files, Windows now and
+    # then has no room left for the next (ERR_NO_BUFFER_SPACE), and the page stays half loaded.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True  # else a body waits up to 40 ms for the browser to confirm the headers
 
     def log_message(self, format: str, *args) -> None:
         pass  # the console is for the command's own lines
@@ -93,6 +101,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
 
@@ -104,6 +114,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _refuse(self, status: int, why: str) -> None:
         self._json({"error": why}, status)
+
+    def _refuse_unread(self, status: int, why: str) -> None:
+        """Refuse a POST and hang up: a body that is not read would pass for the next request of a kept connection."""
+        self.close_connection = True
+        self._refuse(status, why)
 
     def do_GET(self) -> None:
         if self.headers.get("Host", "") not in self.server.hosts():
@@ -174,20 +189,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if self.headers.get("Host", "") not in self.server.hosts():
-            return self._refuse(HTTPStatus.FORBIDDEN, "unknown host")
+            return self._refuse_unread(HTTPStatus.FORBIDDEN, "unknown host")
         if not self._knows(self.headers.get("X-Token", "")):
-            return self._refuse(HTTPStatus.FORBIDDEN, "no token")
+            return self._refuse_unread(HTTPStatus.FORBIDDEN, "no token")
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
-            return self._refuse(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send JSON")
+            return self._refuse_unread(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send JSON")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 <= size <= MAX_BODY:
-                return self._refuse(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "no size, or too large")
+            if not 0 <= size <= MAX_BODY or "Transfer-Encoding" in self.headers:
+                return self._refuse_unread(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "no size, or too large")
             body = json.loads(self.rfile.read(size) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError("send a JSON object")
-        except ValueError as exc:
-            return self._refuse(HTTPStatus.BAD_REQUEST, str(exc))
+        except ValueError as exc:  # maybe of the size, and then the body is not read
+            return self._refuse_unread(HTTPStatus.BAD_REQUEST, str(exc))
         ws = self.server.workspace
         route = urlparse(self.path).path
         try:
