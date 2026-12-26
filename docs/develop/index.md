@@ -114,6 +114,6 @@ choices and tables in one chunk as in tiny ones.
 
 - `extensions/activitysim/`: every ActivitySim model and its kinds, with starter
   projects for MTC and SANDAG ABM3.
-- `extensions/aequilibrae/`: road assignment inside the demand and supply loop.
+- `extensions/aequilibrae/`: road assignment and transit skims inside the demand and supply loop, and transit assignment after it.
 
 </details>
