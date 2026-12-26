@@ -111,6 +111,13 @@ models:
   work_from_home:
     spec: {filter: chooser.is_worker}   # ActivitySim's default CHOOSER_FILTER_COLUMN_NAME
     empties: {workplace_zone_id: chooser.work_from_home}   # its code sets a home worker's to -1; here the workplace stays
+  telework_arrangement:
+    filter_column: is_worker   # of the choosers, if the yaml has no CHOOSER_FILTER_COLUMN_NAME
+    numbered: {has_in_home: HAS_IN_HOME_WORK_ACTIVITY_ALT}   # the setting is the place of the alternative of this name
+  telework_duration:
+    filter_column: has_in_home_work_activity
+    amounts: {column: telework_duration_hours, of: telework_duration_category}   # what each alternative of ALTS stands for
+    probabilities: {file: PROBS_SPEC, match_setting: PROBS_JOIN_COLS, unless: {CHOICE_MODEL: LOGIT}}
   mandatory_tour_frequency:
     spec:
       filter: chooser.cdap_activity == 'M'

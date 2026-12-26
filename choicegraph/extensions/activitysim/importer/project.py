@@ -22,14 +22,14 @@ from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
 from . import disaggregate, escorting, scheduling, shadow, unread, vehicles
-from .configs import Configs, Settings, extension_yaml, header
+from .configs import Configs, Settings, extension_yaml, header, read_table
 from .folder import ModelsFolder
 from .model import Import, Model, Planned
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
-from .periods import MTC, Periods
+from .periods import MTC, Periods, by_value
 from .report import ModelLine, Report
 from .tables import After, read_tables
-from .translator import UNREADABLE
+from .translator import UNREADABLE, ImportError_
 
 
 def import_project(config_dirs: list, out: str | Path, name: str | None = None) -> Report:
@@ -53,6 +53,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     tables.models_write(_written(models))
     tables.links = _written(models, links=True)
     _add_vehicles(plan, run)
+    _add_amounts(models, run)
     assigns = {p.asim: _add_annotate_files(p, run, models[i + 1 :]) for i, p in enumerate(models)}
     tables.run_annotate_files(cfgs, settings, report)
 
@@ -135,6 +136,24 @@ def _add_vehicles(plan: list[Planned], run: Import) -> None:
     if types := ymls.get("vehicle_type_choice"):
         run.tables.fleet = vehicles.fleet(given, types, ymls.get("vehicle_allocation"))
         run.tables.stored |= run.tables.fleet.columns
+
+
+def _add_amounts(models: list[Planned], run: Import) -> None:
+    """The numbers that the alternatives of a model stand for (telework_duration's hours), from its yaml's ALTS, as a
+    column of its choosers: 0 for the others."""
+    for p in models:
+        if not (given := p.over.get("amounts")):
+            continue
+        name, amount = p.yml.get("ALT_NAME_COLUMN", "alt"), p.yml.get("ALT_DURATION_COLUMN", "duration_hours")
+        try:
+            file = run.cfgs.file(p.yml.get("ALTS") or f"{p.asim}_alts.csv")
+            assert file is not None
+            rows = read_table(file, name, amount).unique(name, keep="first", maintain_order=True)
+        except ImportError_ as exc:
+            run.report.notes.append(f"{p.asim}: {given['column']} is not made, as {exc}")
+            continue
+        cases = [(str(alt), repr(float(value))) for alt, value in rows.select(name, amount).iter_rows()]
+        run.tables.need(p.entry["choosers"], {given["column"]: by_value(given["of"], [*cases, ("", "0.0")])})
 
 
 def _written(models: list[Planned], links: bool = False) -> dict[str, list[str]]:
