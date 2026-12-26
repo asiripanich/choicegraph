@@ -3,7 +3,7 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
 ActivitySim choice by choice, Windows, a faster demand and supply loop, and a review of the whole code: bugs put right, faster

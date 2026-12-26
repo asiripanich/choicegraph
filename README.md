@@ -46,8 +46,8 @@ Measured in December 2026 with choicegraph 0.1.0 and ActivitySim 1.6.0, on an Ap
 ## Try it in five minutes
 
 <p align="center">
-  <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
-  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all the videos</a>
+  <a href="https://cg.amarin.dev/stable/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
+  <a href="https://cg.amarin.dev/stable/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/stable/videos.html">all the videos</a>
 </p>
 
 You need Python 3.11 or newer, on Linux, macOS or Windows. This runs ActivitySim's prototype_mtc example (25 zones of
@@ -81,14 +81,14 @@ choicegraph graph . -o model.html
 | You want to | Start at |
 | --- | --- |
 | a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/stable/quickstart.html) |
-| let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/dev/agent-skills.html): `choicegraph skills install` |
+| let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/stable/agent-skills.html): `choicegraph skills install` |
 | install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/stable/install.html) |
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/stable/mtc-loop.html) |
 | run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
 | change a setting, a coefficient or a model of the starter | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/stable/models/) |
-| make a model match what was observed | [Calibration](https://cg.amarin.dev/dev/calibration.html), [Estimation](https://cg.amarin.dev/dev/estimation.html) (experimental) |
-| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
+| make a model match what was observed | [Calibration](https://cg.amarin.dev/stable/calibration.html), [Estimation](https://cg.amarin.dev/stable/estimation.html) (experimental) |
+| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/stable/ui.html): `choicegraph ui` |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/stable/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package
