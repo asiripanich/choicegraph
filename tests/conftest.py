@@ -133,13 +133,14 @@ def _traced(config) -> bool:
 
 def _quick_limit(config) -> float:
     """The quick-suite limit; tracing roughly doubles run time. A test that takes 1 s of CPU on GitHub's Linux machines
-    takes up to 4 s on its Windows ones, so the limit that keeps the suite quick is Linux's and Windows has twice that."""
-    return QUICK_LIMIT * (2 if _traced(config) or sys.platform == "win32" else 1)
+    takes up to 4 s on its Windows ones and 2 s on a busy Mac, so the limit that keeps the suite quick is Linux's and the
+    others have twice that."""
+    return QUICK_LIMIT * (2 if _traced(config) or sys.platform in ("win32", "darwin") else 1)
 
 
 @pytest.fixture
 def quick_limit(request) -> float:
-    """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles when a run is traced, and on Windows)."""
+    """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles when a run is traced, on Windows and on macOS)."""
     return _quick_limit(request.config)
 
 
