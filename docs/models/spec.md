@@ -244,7 +244,7 @@ skip_failed_households=0.01%` for one run.
 - A run that would skip more than the limit stops with the error above, checked after
   every chunk.
 - Nothing is scaled up for the missing households. The run's last line and `run.json`
-  say how many were skipped and their share. A comparison of two scenarios should leave
+  say how many were skipped and their share by weight. A comparison of two scenarios should leave
   out the households either one skipped.
 - The skipped households are not a random sample (they have tight schedules), so a share
   above a few hundredths of a percent says the spec needs fixing, not a bigger limit.

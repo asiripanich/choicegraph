@@ -75,9 +75,10 @@ class Job:
         return self.request.mode or "micro"
 
     @property
-    def skipped(self) -> int:
-        """The households skipped before the phase, which its count goes on from."""
-        return 0 if self.carried is None else len(self.carried.skipped)
+    def skipped(self) -> tuple[int, float]:
+        """The households skipped before the phase and what they weigh, which its count goes on from."""
+        before = {} if self.carried is None else self.carried.skipped
+        return len(before), sum(before.values())
 
     @property
     def log(self) -> Path | None:
@@ -271,7 +272,7 @@ def run_team(size: int, job: Job, work: Work, board: Board | None = None) -> lis
     board: what is told how far they are."""
     if board is not None:
         job = for_board(job, board)
-    skipped = SPAWN.Value("q", job.skipped)
+    skipped = SPAWN.Array("d", job.skipped)
     processes: dict[int, _Process] = {}
     results: dict[int, Any] = {}
     waiting: dict[int, tuple[str, str, Any]] = {}  # the call each process waits for the answer of
@@ -337,7 +338,7 @@ def run_blocks(job: Job, work: Callable[[int, int, Job, Team], PhaseResult], boa
     assert board.phase_now is not None
     phase = board.phase_now
     phase.blocks = (0, blocks)
-    skipped = SPAWN.Value("q", job.skipped)
+    skipped = SPAWN.Array("d", job.skipped)
     processes: dict[int, _Process] = {}
     results: dict[int, PhaseResult] = {}
     took: list[float] = []  # seconds, of the blocks that ended

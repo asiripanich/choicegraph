@@ -152,7 +152,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
         meta["state"]["skim_versions"] = state.rebase(carried.versions, folder, folder)
     write_skipped(skipped, folder)
-    meta["skipped"] = skipped_share(len(carried.skipped), carried.skip_total)
+    meta["skipped"] = skipped_share(carried.skipped, carried.skip_total)
     meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
     if not (folder / runs.CONFIG).exists():
         runs.write_config(decl, folder)

@@ -4,7 +4,7 @@ block of a run in blocks (core.parallel.blocks, `--workers N` or `--blocks B`).
 A block never waits for another block; the project it holds calls its `Team`:
 
     team.sum("od_matrices NAME", m)   # a block saves its share of the trip matrices and the combine phase adds them up
-    team.add_skipped(n)               # households skipped so far, over every block (one counter)
+    team.add_skipped(n, weight)       # households skipped so far and what they weigh, over every block (one counter)
 
 `ALONE`, the team of a run in one piece, returns what its calls are given, so the code that calls a team needs no
 second path. A step where households meet (shadow prices) runs in the shared phase, and one that runs once for the whole
@@ -16,7 +16,7 @@ households (the split the blocks make, so a block reads one process's save), and
     team.sum("name", array)        # the sum over the processes, the same in every process (zone counts, per round)
     team.gather("name", value)     # every process's value, in process order
     team.once("name", fn)          # process 0 runs fn and every process gets its (small) result
-    team.add_skipped(n)            # households skipped so far, over all processes
+    team.add_skipped(n, weight)    # households skipped so far and what they weigh, over all processes
 
 Every process of the team must make the same calls in the same order; the name says which call it is and the hub (the
 process that started them) stops the run when they differ.
@@ -58,8 +58,8 @@ class Team:
         """A step that runs once: alone, fn runs here."""
         return fn()
 
-    def add_skipped(self, n: int) -> int:
-        """Add n to the households skipped over all blocks; what the total is now."""
+    def add_skipped(self, n: int, weight: float) -> tuple[int, float]:
+        """Add n households of this weight to those skipped over all blocks; how many they are now and their weight."""
         raise NotImplementedError("only a team of blocks counts skipped households together")
 
 
@@ -70,13 +70,14 @@ class _Counting(Team):
     """One of the processes that count the households they skip together."""
 
     def __init__(self, rank: int, size: int, skipped) -> None:
-        """skipped: an integer that the processes share (multiprocessing.Value)."""
+        """skipped: the count and the weight that the processes share (multiprocessing.Array)."""
         self.rank, self.size, self._skipped = rank, size, skipped
 
-    def add_skipped(self, n: int) -> int:
+    def add_skipped(self, n: int, weight: float) -> tuple[int, float]:
         with self._skipped.get_lock():
-            self._skipped.value += int(n)
-            return int(self._skipped.value)
+            self._skipped[0] += n
+            self._skipped[1] += weight
+            return int(self._skipped[0]), self._skipped[1]
 
 
 class _Member(_Counting):
@@ -108,7 +109,7 @@ class BlockTeam(_Counting):
     it leaves for the combine phase.
 
         team.sum("od_matrices NAME", m)   # this block's share goes to <save>/sums/NAME.npz; its own is returned
-        team.add_skipped(n)               # households skipped so far, over every block (one counter)
+        team.add_skipped(n, weight)       # households skipped so far and what they weigh, over every block (one counter)
 
     Any other call is a step whose households meet; the plan puts such a step in the shared phase, so this is a TeamError."""
 
@@ -155,7 +156,7 @@ class Carried:
     """What the phases of a run in blocks that are over leave to the next one, besides what they saved."""
 
     skip_total: float  # the weight of the region's households, before any was skipped
-    skipped: frozenset[int]  # the households skipped so far, which a save made before that still holds
+    skipped: dict[int, float]  # the households skipped so far with their weights, which a save made before still holds
     versions: list[dict]  # the skim versions (SkimCatalog.version_records)
     loop: LoopState | None = (
         None  # the loop that runs in passes (core.parallel.passes), begun on this pass; None outside it

@@ -64,7 +64,7 @@ def _result(project: Project, logged: int = 0) -> PhaseResult:
     households = project.world._rows.get(HOUSEHOLDS)
     skip = project._skip
     return PhaseResult(
-        Carried(skip.total(), skip.ids, project.world.skim_catalog.version_records(), project._loop),
+        Carried(skip.total(), skip.households, project.world.skim_catalog.version_records(), project._loop),
         rows=_logged(project) - logged,
         households=0 if households is None else households.height,
         peak=memory().peak,
@@ -79,7 +79,7 @@ def together(results: list[PhaseResult]) -> PhaseResult:
     first, peaks = results[0], [r.peak for r in results if r.peak is not None]
     return replace(
         first,
-        carried=replace(first.carried, skipped=frozenset().union(*(r.carried.skipped for r in results))),
+        carried=replace(first.carried, skipped={h: w for r in results for h, w in r.carried.skipped.items()}),
         rows=sum(r.rows for r in results),
         households=sum(r.households for r in results),
         peak=sum(peaks) if len(peaks) == len(results) else None,

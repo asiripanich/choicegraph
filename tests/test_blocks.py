@@ -425,7 +425,7 @@ def test_a_team_of_processes_adds_up_gathers_and_runs_once_and_stops_on_differen
     got = run_team(3, job, _meet)
     assert [g["sum"] for g in got] == [[3.0, 6.0]] * 3 and [g["gather"] for g in got] == [[0, 10, 20]] * 3
     assert [g["once"] for g in got] == ["from 0"] * 3
-    assert max(g["skipped"] for g in got) == 6  # one counter (1 + 2 + 3): the last add sees the total
+    assert max(g["skipped"] for g in got) == (6, 1.5)  # one counter (1 + 2 + 3): the last add sees the total
     with pytest.raises(TeamError, match="different calls"):
         run_team(2, job, _disagree)
     with pytest.raises(TeamError, match=r"process 0 finished while processes \[1\] waited at 'late'"):
@@ -437,7 +437,7 @@ def _meet(rank, size, job, team):
         "sum": team.sum("x", np.array([1.0, 2.0]) * (rank + 1) / 2).tolist(),
         "gather": team.gather("g", rank * 10),
         "once": team.once("o", lambda: f"from {rank}"),
-        "skipped": team.add_skipped(rank + 1),
+        "skipped": team.add_skipped(rank + 1, 0.5),
     }
 
 
@@ -635,14 +635,14 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
     from choicegraph.core.tables.matrices import Cells, OdMatrices
     from choicegraph.errors import TeamError
 
-    team = BlockTeam(1, 3, tmp_path / "block", mp.get_context("spawn").Value("q", 5))
+    team = BlockTeam(1, 3, tmp_path / "block", mp.get_context("spawn").Array("d", (5, 9.5)))
     assert not team.alone and team.rank == 1 and team.size == 3
     m = OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.array([0], dtype=np.int32), np.array([1.0]))})
     assert team.sum("od_matrices demand", m) is m  # its own share, and the share is on disk for the combine phase
     assert OdMatrices.load(tmp_path / "block" / "sums" / "demand.npz").total() == 1.0
     with pytest.raises(TeamError, match="'write it': a block cannot run what runs once for every household"):
         team.once("write it", lambda: pytest.fail("a block runs nothing once"))
-    assert team.add_skipped(2) == 7 and team.add_skipped(1) == 8
+    assert team.add_skipped(2, 0.5) == (7, 10.0) and team.add_skipped(1, 2.0) == (8, 12.0)
     with pytest.raises(TeamError, match="households meet in this step"):
         team.sum("shadow: modelled", 1)
 

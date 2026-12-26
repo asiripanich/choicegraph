@@ -157,6 +157,29 @@ def test_a_share_is_of_the_households(tmp_path):
         run_skipping(tmp_path / "b", "10%")
 
 
+@pytest.mark.parametrize("weights, share", [([20.0] * 10, 0.2), ([1, 1, 9, 1, 1, 1, 1, 1, 1, 3], 0.5)])
+def test_a_share_is_of_the_weight_of_the_households(tmp_path, weights, share):
+    """The household weights of an expanded survey: tours 3 and 7 leave out as much as those two weigh."""
+    import choicegraph
+    from no_alt_project import DATA, ENTITIES, make
+
+    def run(name, limit):
+        project = make(tmp_path / name, f"skip_failed_households: {limit}\n")
+        data = DATA.replace('"size": [1] * n}', f'"size": [1] * n, "weight": {weights}}}')
+        (project / "data.py").write_text(data)
+        entities = ENTITIES.replace("attrs: [size]}", "attrs: [size], weight: true}")
+        (project / "packages" / "t" / "entities.yaml").write_text(entities)
+        cg = choicegraph.open(project)
+        cg.run_until("after", save=tmp_path / name / "ck")
+        return cg._skip.summary(), choicegraph.resume(tmp_path / name / "ck")._skip.summary()
+
+    said = {"households": 2, "share": share, "total": sum(weights)}
+    assert run("enough", f"{share:.0%}") == (said, said) == run("count", 2)
+    over = rf"take the skipped households to {sum(weights) * share:g} by weight, over skip_failed_households: {share - 0.01:.0%} \("
+    with pytest.raises(NoAlternative, match=over):
+        run("over", f"{share - 0.01:.0%}")
+
+
 def test_more_than_the_count_stops_with_the_diagnosis(tmp_path):
     with pytest.raises(NoAlternative) as e:
         run_skipping(tmp_path, 1)
