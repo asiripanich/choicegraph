@@ -72,7 +72,8 @@ can change between releases, and no compatibility shims are kept.
   ([Sampling alternatives](docs/models/spec.md#sampling-alternatives)). Of the starters' 12 sample specs 10 are gone, and the import of
   ActivitySim configs writes one only where its terms or values are not the model's. Models choose as before. **Coming from 0.2.0:** your
   files read as they did, but a project that extends a starter no longer reads its own copy of a sample spec that is gone, and `lint` names such a
-  copy. To keep it, name it in a copy of the model: `sample: {size: 30, spec: school_location_sample.yaml}`.
+  copy. To keep it, name it in a copy of the model: `sample: {size: 30, spec: school_location_sample.yaml}`. A changed coefficient that you wrote
+  as `sample.dist_0_1` is now `dist_0_1`, and `lint` says so.
 - **A few coefficients can stand in `project.yaml` or a scenario itself**, without a CSV for them: `coef_ivt[work]: -0.02` under
   `coefficients:` and the model, and `asc[*/WALK]: 0.3` for every purpose. `lint` says what each goes over and `choicegraph config` which file
   the final value comes from, and `--accept` changes a value where it stands. The CSV beside the model stays the home of its values, and a CSV
