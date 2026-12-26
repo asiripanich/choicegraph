@@ -414,6 +414,16 @@ def test_a_column_that_a_row_tests_for_a_blank_may_be_one(tmp_path, test):
     assert _derived(tmp_path / "out", "persons")["other_hours"] == SETTLED
 
 
+def test_another_person_that_a_spec_asks_for_may_have_a_blank(tmp_path):
+    """other_than counts the household's persons whose hours are not 40, and those with a blank are among them."""
+    configs = _with_persons_rows(tmp_path / "configs", ",no_hours,persons.hours.isna()\n")
+    row = 'util_other,,"@other_than(df.household_id, df.hours != 40)",coef_age,0\n'
+    (configs / "free_parking.csv").write_text(FREE_SPEC.partition("util_bad")[0] + row)
+    import_project([configs], tmp_path / "out")
+    [count] = [text for text in _derived(tmp_path / "out", "households").values() if "count(" in text]
+    assert count == "count(members, not where(hours == 40, True, False) and workplace_zone_id >= 0)"
+
+
 def test_a_column_with_blanks_that_the_file_gives_again_has_them_under_its_other_name(tmp_path):
     """The rows before it, and persons.hours after it, read the data file's column, which is hours_input here."""
     configs = _with_persons_rows(tmp_path / "configs", f"{OTHER_HOURS},hours,persons.hours.fillna(0)\n")

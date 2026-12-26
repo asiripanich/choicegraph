@@ -13,7 +13,7 @@ from typing import Any
 from .annotate import LINKS, MAY_BE_BLANK, Annotated, Annotator, State, translate_file, translate_rows, write_out
 from .configs import Configs, expression_rows, extension_yaml, header
 from .report import ModelLine, Report
-from .translator import ImportError_
+from .translator import ImportError_, settled
 from .vehicles import Fleet
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
@@ -340,7 +340,7 @@ class Tables:
         """The households column that counts the persons for whom a condition of a persons' spec holds. choosers: the
         test that picks the spec's."""
         state = self._state(constants, choosers=choosers)
-        column = state.count_choosers(Annotator("persons", state).visit(cond))
+        column = state.count_choosers(settled(Annotator("persons", state).visit(cond), state.blanks, test=True))
         self.need("households", state.aggregates["households"])
         return column
 
