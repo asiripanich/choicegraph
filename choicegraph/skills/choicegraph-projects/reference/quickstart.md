@@ -91,5 +91,6 @@ runs four blocks at once. See [Workers, memory and chunks](workers-memory-chunks
 
 ## Next
 
+- [Agent skills](https://cg.amarin.dev/stable/agent-skills.html): ask an AI agent for the change you want, and it knows how choicegraph works.
 - [Run the MTC loop example](https://cg.amarin.dev/stable/mtc-loop.html): demand and a road assignment repeating until trips settle.
 - [Writing a model](https://cg.amarin.dev/stable/models/) and the [concepts](https://cg.amarin.dev/stable/concepts/) behind them.
