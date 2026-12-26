@@ -11,7 +11,8 @@ import choicegraph
 from choicegraph import spec_tree
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
-from choicegraph.no_alternative import BlankAvailability, BlankUtilities
+from choicegraph.evaluator import Evaluator
+from choicegraph.no_alternative import BlankAvailability, BlankUtilities, blank_availability
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
@@ -101,6 +102,25 @@ def test_a_rule_is_looked_through_once_and_what_is_a_link_at_each_bind(monkeypat
         m.bind(DataContext({"tours": tours}, {"tours": "tour_id"}, {}))
     assert not m.bind(links).avail[0, 1]
     assert walked == [m.spec.alternatives[1].available.tree]
+
+
+def test_a_rule_that_no_missing_value_decides_is_not_worked_out_twice(monkeypatch):
+    """Nearly none decides in a run. The utilities work each rule out, and the check has no need to do it as well."""
+    rules = {
+        "b": "chooser.has_x and chooser.x > 0",  # x is missing where has_x says so
+        "c": "isnull(chooser.x) or chooser.y == 1",
+        "d": "where(chooser.y == 2, isnull(chooser.x), True)",
+    }
+    tours = pl.DataFrame({"tour_id": [1, 2], "x": [1.0, None], "y": [1, 2], "has_x": [True, False]})
+    raw = {"model": "m", "unit": "tours", "alternatives": ["a", *rules], "utilities": ["p.k * 1"]}
+    ctx = DataContext({"tours": tours}, {"tours": "tour_id"}, {})
+    bound = compile_model(parse_spec({**raw, "availability": rules}), {"k": 1.0}).bind(ctx)
+    worked_out, real = [], Evaluator.eval
+    monkeypatch.setattr(
+        Evaluator, "eval", lambda self, n, *a: worked_out.append(spec_tree.unparse(n)) or real(self, n, *a)
+    )
+    assert blank_availability(bound) is None
+    assert worked_out.count("chooser.x > 0") == 1 and "chooser.y" not in worked_out
 
 
 def test_a_bind_that_goes_on_past_it_keeps_the_stop():

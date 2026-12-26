@@ -451,17 +451,20 @@ def _undecided(view: "Evaluator", node: ast.AST, template: bool, refs: set[Ref])
     if isinstance(node, ast.BoolOp):
         stop = isinstance(node.op, ast.Or)  # the value that decides the whole: true for or, false for and
         blank, decided = np.zeros((), dtype=bool), np.zeros((), dtype=bool)
-        for value in node.values:
-            unknown = go(value)
-            decided = decided | (~unknown & (true(value) == stop))
-            blank = blank | unknown
+        unknown = [go(value) for value in node.values]
+        if not any(u.any() for u in unknown):  # as nearly always in a run: nothing is left to decide
+            return blank
+        for value, missing in zip(node.values, unknown):
+            decided = decided | (~missing & (true(value) == stop))
+            blank = blank | missing
         return blank & ~decided
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
         if node.func.id == "isnull":
             return np.zeros((), dtype=bool)
         if node.func.id == "where":
             test, yes, no = node.args
-            return go(test) | np.where(true(test), go(yes), go(no))
+            blank, one, other = go(test), go(yes), go(no)
+            return blank | np.where(true(test), one, other) if one.any() or other.any() else blank
         parts: list[ast.AST] = list(node.args)
     else:
         parts = [n for n in ast.iter_child_nodes(node) if isinstance(n, ast.expr)]
@@ -493,6 +496,8 @@ def blank_availability(bound: "Evaluator", refs: set[Ref] | None = None) -> Blan
             cells = np.broadcast_to(_undecided(view, alt.available.tree, template, refs), shape)
             if template and view.picks is not None:
                 cells = cells & (view.picks > 0)
+            if not cells.any():
+                continue
             for node in clauses(alt.available.tree):
                 hit = cells & _undecided(view, node, template, refs)
                 rows = np.flatnonzero((hit.any(axis=1) if template else hit) & todo)
