@@ -234,8 +234,8 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
     aside = [] if _leaves_tables(request) else [p for p in graph.problems if Path(p.file or "").name == segments.FILE]
-    if len(aside) < len(graph.problems):
-        raise NotRun("lint found problems, so nothing was run:", graph.problems)
+    if len(aside) < len(graph.problems):  # what is missing is said too: a problem may come of it
+        raise NotRun("lint found problems, so nothing was run:", [*graph.problems, *map(str, graph.to_get)])
     if not request.resume_from:  # a checkpoint holds the tables, and was made with the files there
         refuse_unready(graph, _last_step(request, graph))
     for problem in aside:

@@ -60,7 +60,8 @@ command. choicegraph only shows the command and never runs it.
 
 In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
 and `{python}` the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
-Every other brace stays as you wrote it. A project that extends another keeps its commands, and `NAME: null` takes one out.
+Every other brace stays as you wrote it. A project that extends another keeps its commands, also for the files that it reads from the
+other's `inputs/`, and `NAME: null` takes one out.
 
 ### What the models need from inputs
 

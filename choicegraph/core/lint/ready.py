@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import os
 import sys
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
@@ -119,7 +120,7 @@ def _shown(path: Path, root: Path) -> str:
     try:
         return path.resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
-        return str(path)
+        return os.path.normpath(path)
 
 
 # ------------------------------------------------------------------------------------------------ packages

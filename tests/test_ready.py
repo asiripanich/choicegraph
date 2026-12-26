@@ -90,6 +90,13 @@ def test_a_project_keeps_the_commands_of_the_one_it_extends(tmp_path):
     (one,) = lacks(child)
     assert f"{parent.resolve().as_posix()}/get.py" in one.command  # where the command was written
     assert f"{child.resolve().as_posix()}/inputs/new" in one.command  # and where this project's files go
+    (child / "project.yaml").write_text(
+        "extends: ../parent\ninputs: {zones: {file: ../../parent/inputs/zones}, households: {file: more}}\n",
+        encoding="utf-8",
+    )
+    theirs, own = lacks(child)  # one file is read where the parent has it, the other is this project's own
+    assert theirs.text == f"missing: {parent / 'inputs' / 'zones'}" and "get.py" in theirs.command
+    assert str(own) == "missing: inputs/more.parquet or .csv"
     (child / "project.yaml").write_text("extends: ../parent\nfetch: {the survey: null}\n", encoding="utf-8")
     assert [t.command for t in lacks(child)] == [""]
 
@@ -120,6 +127,10 @@ def test_lint_passes_and_a_run_stops_before_it_makes_a_folder(tmp_path, capsys):
     with pytest.raises(NotRun, match="so nothing was run:\n  - missing: inputs/zones and inputs/households.csv"):
         execute(RunRequest(tmp_path, compile=False))
     assert not (tmp_path / "runs").exists()
+    (tmp_path / "packages/travel/steps.py").write_text("", encoding="utf-8")
+    with pytest.raises(NotRun, match="lint found problems") as stopped:
+        execute(RunRequest(tmp_path, compile=False))
+    assert "To bring the survey, run" in stopped.value.problems[-1]
 
 
 def test_a_run_from_a_checkpoint_needs_no_input_file(tmp_path):

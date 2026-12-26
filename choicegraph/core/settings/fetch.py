@@ -63,10 +63,14 @@ def parse(
 
 
 def bringing(entries: Sequence[Fetch], file: Path, inputs: Path) -> Fetch | None:
-    """The entry that brings a file: one that names it, with or without its .csv or .parquet."""
+    """The entry that brings a file: one that names it, with or without its .csv or .parquet, in the run's inputs folder
+    or in that of its own project, whose files a project that extends it may read where they are."""
 
     def plain(path: Path) -> str:
         whole = os.path.abspath(path)
         return whole.removesuffix(".csv").removesuffix(".parquet")
 
-    return next((e for e in entries if any(plain(inputs / f) == plain(file) for f in e.files)), None)
+    def named(entry: Fetch) -> set[str]:
+        return {plain(folder / f) for folder in (inputs, entry.here / "inputs") for f in entry.files}
+
+    return next((e for e in entries if plain(file) in named(e)), None)
