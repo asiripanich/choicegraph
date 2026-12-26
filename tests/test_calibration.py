@@ -3,6 +3,7 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -16,7 +17,7 @@ from choicegraph.core.calibration import calibrate
 from choicegraph.core.calibration.solve import SpsaState, log_ratio, loss, solve, spsa
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
-from choicegraph.core.settings import calibration, coefficient_rows, parameters
+from choicegraph.core.settings import calibration, coefficient_rows, fitted, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.tables import summaries
 from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
@@ -829,19 +830,14 @@ def test_accept_leaves_every_other_byte_of_the_csv(tmp_path, written):
     file = tmp_path / "c.csv"
     plain = b'name,index,value,car,bus,note\nasc,low,,0.1,0.2,\nasc,high,,0.3,0.4,"rich, or so"\nb,,1.5,,,\n'
     file.write_bytes(written(plain))
-    moved = pl.DataFrame(
-        {
-            "name": ["asc", "asc", "b"],
-            "index": ["high", "high", ""],
-            "alt": ["car", "bus", ""],
-            "after": [1.0, 2.0, -3.25],
-        }
-    )
+    asc, b = coefficient_rows.row("asc", "high"), coefficient_rows.row("b", "")
+    edits = fitted.Edits(SimpleNamespace())
+    edits.csv(file, {(asc, "car"): 1.0, (asc, "bus"): 2.0, (b, "value"): -3.25})
     want = plain.replace(b"high,,0.3,0.4", b"high,,1,2").replace(b"b,,1.5", b"b,,-3.25")
-    assert calibrate._edited(file.read_bytes(), file.name, moved) == written(want)
+    assert edits.texts == {file: written(want)}
 
 
-def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, capsys):
+def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, capsys, monkeypatch):
     """The CSV is the parent's: the cells go to a CSV of changed rows, which project.yaml's coefficients: names."""
     child = tmp_path / "child"
     child.mkdir()
@@ -851,6 +847,17 @@ def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, caps
     assert main(["calibrate", "modes", str(child), *OPT]) == 0
     cells = pl.read_csv(child / "runs" / "modes" / "calibration" / "cells.csv")
     assert set(cells["file"]) == {str(csv)}
+
+    def check(project, packages, cells, column, wrong):  # what was written does not read as it should
+        if column == "after":
+            assert (child / "coefficients" / "tour_mode.csv").is_file()
+            raise SpecError("no")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(fitted, "check", check)
+        assert main(["calibrate", "modes", str(child), "--accept"]) == 2
+    assert (child / "project.yaml").read_text() == "extends: ../city  # the city\nname: child\n"
+    assert not (child / "coefficients").exists() and (child / "scenarios" / "modes.yaml").is_file()
     assert main(["calibrate", "modes", str(child), "--accept"]) == 0
     said = capsys.readouterr().out
     assert "coefficients/tour_mode.csv: 5 rows added" in said and "project.yaml: coefficients: names" in said
@@ -885,7 +892,7 @@ def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, caps
     assert set(cells["file"]) == {"coefficients/tour_mode.csv"}
     capsys.readouterr()
     assert main(["calibrate", "again", str(child), "--accept"]) == 0
-    assert "coefficients/tour_mode.csv: 5 rows written" in capsys.readouterr().out
+    assert "coefficients/tour_mode.csv: 5 rows changed" in capsys.readouterr().out
     assert len((child / "coefficients" / "tour_mode.csv").read_text().splitlines()) == 6
     now = values()
     for r in cells.with_columns(pl.col("index").fill_null("")).iter_rows(named=True):
@@ -911,11 +918,6 @@ def test_project_yaml_names_a_new_csv_of_changed_rows(top, want):
             coefficient_rows.named(top, "m", "c/m.csv")
     else:
         assert coefficient_rows.named(top, "m", "c/m.csv") == want
-
-
-def test_rows_are_added_to_a_csv_that_has_no_index():
-    data = b"# mine\nname,value\nb,1.5\n"
-    assert calibrate._added(data, [("asc", "low/car", 0.25)]) == b"# mine\nname,value,index\nb,1.5,\nasc,0.25,low/car\n"
 
 
 def test_lint_checks_the_columns_and_tolerances_of_the_files_own_targets(city, capsys):

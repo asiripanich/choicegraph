@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -197,3 +198,17 @@ def test_the_page_imports_only_files_that_ship():
 def test_a_port_that_is_taken_is_a_plain_message(ws, app):
     with pytest.raises(SpecError, match="leave --port out for a free one"):
         serve(ws.root, port=app.server_address[1], open_browser=False)
+
+
+def test_a_page_may_ask_for_all_its_files_at_once(ws):
+    """The page has some twenty scripts. On Windows a connection is refused when the queue of them is full, and the page
+    then stays empty."""
+    server = App(ws, 0, token="t0ken")  # it accepts none yet: they all wait
+    asked = []
+    try:
+        for _ in range(40):
+            asked.append(socket.create_connection(("127.0.0.1", server.port), timeout=0.5))
+    finally:
+        for one in asked:
+            one.close()
+        server.server_close()
