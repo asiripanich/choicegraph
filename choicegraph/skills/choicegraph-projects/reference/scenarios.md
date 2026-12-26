@@ -233,7 +233,7 @@ The other models and summaries follow. The models are here too, with every alter
 them. A run that can't stand beside the base is named with the reason, and the command then ends with 1.
 
 `--segment low_income` compares the runs for a part of the population: see [Segments](segments.md). The
-[Compare screen](https://cg.amarin.dev/stable/ui.html#compare) of the browser app draws the same numbers.
+[Compare screen](ui.md#compare) of the browser app draws the same numbers.
 
 ## Is the change real, or chance?
 
