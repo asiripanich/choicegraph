@@ -8,12 +8,13 @@ from collections.abc import Iterator
 from html import unescape
 from typing import Any
 
+from _coloured import pieces
 from docutils import nodes
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexer import Lexer, RegexLexer, bygroups
 from pygments.style import Style
-from pygments.token import Comment, Generic, Keyword, Name, Number, String, Text, _TokenType
+from pygments.token import Comment, Generic, Keyword, Name, Number, String, Text, Token, _TokenType
 
 Part = tuple[int, _TokenType, str]
 # a program whose next word says what to do; the one that `uv run` starts is a program of its own
@@ -55,7 +56,8 @@ def typed(line: str) -> Iterator[Part]:
 
 
 class Command(Lexer):
-    """A terminal: what follows a `$ ` was typed, and its next line too after a backslash. What was printed stays plain."""
+    """A terminal: what follows a `$ ` was typed, and its next line too after a backslash. What was printed has the colours that
+    choicegraph gave it, from docs/_coloured.py: the class of the word is then -Cg-STYLE."""
 
     name = "Command"
     aliases = ("console",)
@@ -72,7 +74,11 @@ class Command(Lexer):
                     yield at + start + place, token, said
                 more = line.rstrip().endswith("\\")
             else:
-                yield at, Generic.Output, line
+                place = at
+                for style, said in pieces(line.rstrip("\n")):
+                    yield place, getattr(Token.Cg, style.capitalize()) if style else Generic.Output, said
+                    place += len(said)
+                yield place, Text, "\n"
             at += len(line)
 
 

@@ -3,7 +3,7 @@
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useKept } from "./common.js";
 import { Tokens, useAsked } from "./names.js";
-import { TermEditor, newRows } from "./terms.js";
+import { TermEditor, expression, newRows } from "./terms.js";
 
 const NO_CELL = -1;
 const ROWS_SHOWN = 40;
@@ -186,12 +186,12 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     editing.saving = true;
     const done = await edit("set_term", { index: i, text, expect: editing.text, rows });
     editing.saving = false;
-    if (done) setRow({ index: i, text: text.trim().split(/\s+/).join(" ") });
+    if (done) setRow({ index: i, text: expression(text).trim().split(/\s+/).join(" ") });
     return done;
   };
   const addNew = async (text, rows) => {
     if (!await edit("add_term", { text, rows })) return false;
-    setRow({ index: terms.length, text: text.trim().split(/\s+/).join(" ") });
+    setRow({ index: terms.length, text: expression(text).trim().split(/\s+/).join(" ") });
     setEditing(null);
     focusOn(() => {
       const at = document.querySelector(".sheet .row.sel");

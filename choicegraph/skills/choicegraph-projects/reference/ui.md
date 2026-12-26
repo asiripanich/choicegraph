@@ -147,9 +147,10 @@ The drawing follows your files as the other screens do, and the address keeps wh
 - **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell, or press
   Esc to leave it as it was. You can type over a number that is still being saved: the last one you entered is kept, and Esc drops only
   what you typed since. When the file got another number while you typed, yours is not written and the app says so.
-- **Add a term**, or **Edit**, **Copy** or **Delete** an open one. While you type, the coefficients and columns that fit show under the
-  box, and brackets are checked. A term that names a coefficient without a number has **Add it**: **Save** then writes its
-  rows too, at 0 for each option, and **Cancel** writes nothing. The app asks before a click elsewhere, also in the **⋯** menu, loses a term you are writing.
+- **Add a term**, or **Edit**, **Copy** or **Delete** an open one. While you type, the coefficients and columns that fit show under the box,
+  and brackets are checked. A comment after the term, such as `# Big household`, becomes its name. A term that names a coefficient without a
+  number has **Add it**: **Save** then writes its rows too, at 0 for each option, and **Cancel** writes nothing. The app asks before a click
+  elsewhere, also in the **⋯** menu, loses a term you are writing.
 - A number that several terms or models use says so, because an edit changes them all.
 
 The bar at the bottom counts what the project changes, and so does the badge of each step. **Show changes** lists each one,

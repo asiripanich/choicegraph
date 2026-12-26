@@ -40,6 +40,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from ..core.lint.render import GRAPH_PAGE
+from ..core.reporting.colour import mark, show
 from ..errors import ChoicegraphError, SpecError
 from . import dashboard
 from .workspace import Workspace
@@ -221,9 +222,9 @@ def serve(project: str | Path, port: int = 0, open_browser: bool = True, flow: s
         raise SpecError(
             f"port {port} of {HOST} can't be used ({exc.strerror}); leave --port out for a free one"
         ) from None
-    print(f"choicegraph ui: {workspace.root}", flush=True)
-    print(f"open {app.url}", flush=True)
-    print("Ctrl-C stops it. The files stay the truth: edit them by hand and the page follows.", flush=True)
+    show(f"{mark('strong', 'choicegraph ui:')} {workspace.root}")
+    show(f"open {mark('next', app.url)}")
+    show(mark("quiet", "Ctrl-C stops it. The files stay the truth: edit them by hand and the page follows."))
     threading.Thread(
         target=workspace.state, name="choicegraph-ui-warm", daemon=True
     ).start()  # read while the browser opens

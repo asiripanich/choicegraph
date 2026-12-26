@@ -24,14 +24,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TextIO
 
-from . import runlog
-from .progress import HEARTBEAT, At, Heartbeat, clock, size, span
+from . import colour, runlog
+from .colour import mark
+from .progress import HEARTBEAT, LONG, At, Heartbeat, clock, size, span
 
 if TYPE_CHECKING:
     from ..packages.decl import PackageDecl
     from .screen import Screen
-
-LONG = 10.0  # seconds a step takes before it is worth a line of its own
 
 
 @dataclass
@@ -119,7 +118,7 @@ class Board:
     def phase(self, name: str, steps: int | None = None, note: str = "") -> None:
         """The run enters a phase, whose processes run `steps` steps each."""
         self._open(name, steps, note)
-        self.say(f"-> {name}{note}")
+        self.say(f"{mark('strong', f'-> {name}')}{note}")
 
     def _open(self, name: str, steps: int | None, note: str) -> None:
         self._close()
@@ -195,12 +194,12 @@ class Board:
         if p is None:
             return
         done = "" if p.blocks is None else f": {p.blocks[0]} of {p.blocks[1]} done"
-        lines = [f"{clock()}  {p.name}, {span(p.seconds)}{done}"]
+        lines = [f"{mark('quiet', clock())}  {p.name}, {span(p.seconds)}{done}"]
         now = sorted(dict(self.now).items(), key=lambda x: (len(x[0]), x[0]))  # b2 before b10
         wide = max((len(at.name) for _, at in now), default=0)
         for who, at in now:
             text = f"          {_who(who)}{self.nth(who)}  {at.name:<{wide}}  {span(time.time() - at.began):>7}  {at.chunked}"
-            lines.append(text.rstrip())
+            lines.append(mark("quiet", text.rstrip()))
         self.say("\n".join(lines))
 
 
@@ -221,12 +220,12 @@ class Lines:
     def stopped(self, pkg: PackageDecl, name: str, seconds: float) -> None:
         self._ran += 1
         if self.verbose:
-            self._say(pkg, name, f"stopped after {seconds:.1f} s")
+            self._say(pkg, name, mark("bad", f"stopped after {seconds:.1f} s"))
 
     def _say(self, pkg: PackageDecl, name: str, text: str) -> None:
         wide = max(len(s.label) for s in pkg.steps)
-        line = f"{clock()}  {_who(self.who)}{_nth(self._ran, self.steps)}  {name:<{wide}}  {text}"
-        print(line.rstrip(), file=self.out, flush=True)
+        at = f"{clock()}  {_who(self.who)}{_nth(self._ran, self.steps)}"
+        colour.show(f"{mark('quiet', at)}  {name:<{wide}}  {text}".rstrip(), self.out)
 
 
 def _who(who: str) -> str:

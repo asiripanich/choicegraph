@@ -212,6 +212,20 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     assert spec.read_bytes() == was
 
 
+def test_a_comment_after_a_new_term_is_its_name(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Add a term").click()
+    page.locator(".sheet textarea").fill(
+        "p.b_pass * transit_pass * 2  # Has a pass (p.or two"
+    )  # no coefficient, no open bracket
+    save = page.get_by_role("button", name="Save", exact=True)
+    assert save.is_enabled() and page.locator(".editor .warn").count() == 0
+    save.click()
+    sees(page, "Has a pass (p.or two", ".sheet .row.sel")
+    assert "  - p.b_pass * transit_pass * 2  # Has a pass (p.or two\n" in spec.read_text(encoding="utf-8")
+
+
 def test_what_is_typed_as_the_box_of_a_term_opens_takes_the_place_of_what_was_selected(app, page):
     go(page, app, "travel.tour_mode")
     page.get_by_role("button", name="p.b_pass * transit_pass").click()

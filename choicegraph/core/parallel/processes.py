@@ -26,6 +26,7 @@ from ...machine.spawn import SPAWN
 from ...spec_files import save_kept, take_kept
 from ..reporting import failure, runlog
 from ..reporting.board import Board, Lines
+from ..reporting.colour import mark
 from ..saved.warm import COLD, Warm
 from ..steps.team import ALONE, BlockTeam, Carried, Team, _Member, add
 from ..world.layout import block_saves
@@ -367,7 +368,7 @@ def run_blocks(job: Job, work: Callable[[int, int, Job, Team], PhaseResult], boa
                 left = _left(took, blocks - len(processes), running, at_once)
                 phase.due = time.perf_counter() + left
                 board.say(
-                    f"{label}block {rank + 1} of {blocks} done in {took[-1]:.1f} s"
+                    f"{mark('good', f'{label}block {rank + 1} of {blocks} done')} in {took[-1]:.1f} s"
                     + ("" if result.peak is None else f", {result.peak / 1e9:.2f} GB peak")
                     + (f"; the other blocks need about {round(left / 60)}m" if left >= 60 else "")
                 )

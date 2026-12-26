@@ -29,6 +29,7 @@ from rich.cells import cell_len
 
 from ..machine.files import insist
 from . import study_page as page
+from .reporting.colour import bare, mark
 from .saved.results import MANY, MEMORY, SECONDS, SKIPPED, value_shown
 from .saved.study_ranges import (
     BASE,
@@ -271,7 +272,8 @@ def _skipped_said(f: Found) -> str:
 
 def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
     """The short table that `choicegraph study` prints: the base's totals and its first small tables by one column of
-    names (trips by mode), then the changes of each scenario beside the base.
+    names (trips by mode), then the changes of each scenario beside the base, with marks (core.reporting.colour): green
+    where nearly every run has more of it, red where they have less, dim where they do not agree.
 
     tables: the small tables shown of the base (one of each scenario); rows: the rows shown of each."""
     if not found:
@@ -286,18 +288,19 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
         if out:
             out.append("")
         if change:
-            out.append(f"{name.removesuffix(beside(''))} beside the base, same draws")
+            out.append(mark("strong", f"{name.removesuffix(beside(''))} beside the base, same draws"))
         if not f.runs:
-            out.append("no drawn run has finished yet")
+            out.append(mark("care", "no drawn run has finished yet"))
             continue
         most = _moved_most(f)
         small = _small(f, change, order)
         shown = [_totals(f), *small[: 1 if change else tables]]
-        cells = [("", "project", _range_said(f), "", "moved most by" if f.effects.height else "")]
+        heads = ("", "project", _range_said(f), "", "moved most by" if f.effects.height else "")
+        cells = [tuple(mark("quiet", head) for head in heads)]
         for t in shown:
             moved = t.moved(change)
             if t.name != TOTALS:
-                cells.append((t.title, "", "", "", ""))
+                cells.append((mark("strong", t.title), "", "", "", ""))
                 by = pl.col("middle" if change else "project").abs().fill_null(0)
                 moved = moved.sort(by, descending=True, maintain_order=True)
             for r in moved.head(rows if t.name != TOTALS else moved.height).iter_rows(named=True):
@@ -305,30 +308,34 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
                 by_most = _moved_said(r, most)
                 doubt = doubt or (_doubt(f) if by_most.endswith("?") else "")
                 label = f"{'' if t.name == TOTALS else '  '}{r['label']}"
-                cells.append((label, own, f"{low} and {high}", _sign_said(r) if change else "", by_most))
+                between = f"{low} and {high}"
+                if change:  # which way it goes, when most runs agree
+                    way = "more" if (r["low"] or 0) > 0 else "less" if (r["high"] or 0) < 0 else "quiet"
+                    between = mark(way, between)
+                cells.append((label, own, between, _sign_said(r) if change else "", by_most))
             if t.name != TOTALS and moved.height > rows:
-                cells.append((f"  and {moved.height - rows} more", "", "", "", ""))
+                cells.append((mark("quiet", f"  and {moved.height - rows} more"), "", "", "", ""))
         out += _in_columns(cells) if len(cells) > 1 else []
-        out += _left_out(f, len(small) - len(shown) + 1, change)
+        out += [mark("quiet", line) for line in _left_out(f, len(small) - len(shown) + 1, change)]
         if not change and _skipped_said(f):
-            out.append(_skipped_said(f))
+            out.append(mark("care", _skipped_said(f)))
     few = [(f.runs, f.needed, name.removesuffix(beside(""))) for name, f in found.items() if 0 < f.runs < f.needed]
     if few:
         there, needed, name = min(few)
         of = "" if name == BASE else f" of {name}"
         out.append(f"what moves a result takes {needed} runs to say with these inputs; there are {there}{of}")
     if doubt:
-        out.append(f"? {doubt}")
+        out.append(mark("quiet", f"? {doubt}"))
     return out
 
 
 def _in_columns(cells: Sequence[tuple[str, ...]]) -> list[str]:
     """Rows of text as lines, each column as wide on the screen as its widest text; the numbers (the second) to the
     right, and a column with nothing in it left out."""
-    wide = [max(cell_len(c[i]) for c in cells) for i in range(len(cells[0]))]
+    wide = [max(cell_len(bare(c[i])) for c in cells) for i in range(len(cells[0]))]
     out = []
     for c in cells:
-        space = [" " * (w - cell_len(x)) for x, w in zip(c, wide, strict=True)]
+        space = [" " * (w - cell_len(bare(x))) for x, w in zip(c, wide, strict=True)]
         one = [space[i] + c[i] if i == 1 else c[i] + space[i] for i in range(len(c)) if wide[i]]
         out.append("   ".join(one).rstrip())
     return out
