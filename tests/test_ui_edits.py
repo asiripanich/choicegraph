@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 import choicegraph
-from choicegraph.ui.changes import changes_between
+from choicegraph.engine import load_coefficients
+from choicegraph.ui.changes import changes_between, without
 from choicegraph.ui.edits import EditError, edit_rows, edit_terms
 from choicegraph.ui.model import read_rows
 from choicegraph.ui.server import App
@@ -131,6 +132,29 @@ def test_a_value_for_a_column_the_csv_lacks_adds_it_before_note_and_keeps_commen
     assert out.splitlines() == [
         "name,index,value,a,b,c,note", "# a comment", "asc,,,,1.0,2,", "b_cost,,-0.5,,,,per dollar",
     ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "note", ['"per dollar\nof 2015"', '"per dollar\n# of 2015"', '"per dollar\u2028of 2015"', 'per dollar\n# say,"so']
+)
+def test_a_row_below_a_note_with_a_line_break_is_edited_as_any_other(tmp_path, note):
+    """Alt+Enter in a cell of Excel: a run reads the two lines of the note as one row. A quote in a comment opens none."""
+    file = tmp_path / "m.csv"
+    text = CSV.replace("per dollar", note) + "b_time,,,-0.02,,\n"
+    file.write_text(text, encoding="utf-8")
+    was, (*_, row) = load_coefficients(file), read_rows(file)[1]
+    assert row.key == "b_time"
+
+    out = edit_rows(text, "set_cells", row.line, row.key, {"c": "2"})  # a column that the CSV lacks
+    file.write_text(out, encoding="utf-8")
+    new = load_coefficients(file).join(was, on=["name", "index", "value", "alt"], how="anti")
+    assert new.rows() == [("b_time", "", 2.0, "c")]
+    (change,) = changes_between(text, out, ".csv")
+    assert (change.name, change.now) == ("b_time", "2")
+    assert edit_rows(text, "delete_row", row.line, row.key, {}) == text.removesuffix("b_time,,,-0.02,,\n")
+    out = edit_rows(text, "set_cells", row.line, row.key, {"a": "-0.03"})
+    assert out == text.replace("-0.02", "-0.03")
+    assert without(text, out, ".csv", [c.id for c in changes_between(text, out, ".csv")]) == text
 
 
 @pytest.mark.parametrize(

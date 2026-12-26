@@ -182,6 +182,9 @@ def test_a_csv_is_edited_line_by_line():
     assert new == "value,name\r\n# kept\r\n1.50,a\r\n1e-12,logsum.m.a\r\n"
     new = coefficient_rows.edited("name,value\n\n# kept\na,1.50", {}, [("b", "x|y/bus", 0.5)])
     assert new == "name,value,index\n\n# kept\na,1.50,\nb,0.5,x|y/bus\n"  # an index: column where a row needs one
+    noted = 'name,value,note\na,1.5,"two\nlines"\nb,2.5,\n'  # Alt+Enter in a cell of Excel: one row
+    new = coefficient_rows.edited(noted, {(row("a", ""), "value"): 3.0}, [("c", "x", 4.0)])
+    assert new == 'name,value,note,index\na,3,"two\nlines",\nb,2.5,,\nc,4,,x\n'
 
 
 def test_a_file_that_is_not_there_is_an_error(tmp_path, parent):

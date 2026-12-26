@@ -12,7 +12,6 @@ Its text is split into tokens the page colours: coefficients (`p.name`), constan
 from __future__ import annotations
 
 import csv
-import io
 import re
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -20,6 +19,7 @@ from pathlib import Path
 import yaml
 
 from .._yaml import load_yaml
+from ..core.settings.coefficient_rows import csv_lines
 from ..spec_tree import CONSTANT, PARAM, one_line
 from ..yaml_lines import key_lines
 from .files import header_at, plain, read
@@ -179,14 +179,13 @@ def item_comment(lines: list[str], value: object) -> str:
 
 def read_rows(path: Path) -> tuple[list[str], list[Row]]:
     """The CSV's value columns (value, then alternatives) and its rows as written."""
-    text = plain(read(path))
-    lines = text.splitlines(keepends=True)
+    lines = csv_lines(plain(read(path)))
     top = header_at(lines) + 1
-    reader = csv.reader(io.StringIO("".join(lines[top - 1 :])))
-    header = next(reader, [])
+    header = next(csv.reader(lines[top - 1 : top]), [])
     columns = [c for c in header if c not in ("name", "index", NOTE)]
     rows = []
-    for n, cells in enumerate(reader, start=top + 1):
+    for n, line in enumerate(lines[top:], start=top + 1):
+        cells = next(csv.reader([line]))
         if not cells or not any(c.strip() for c in cells) or cells[0].lstrip().startswith("#"):
             continue  # a blank line or a comment
         got = dict(zip(header, cells))

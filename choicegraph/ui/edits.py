@@ -10,8 +10,8 @@
 
 A term is the lines from its `- ` to the line before the next item (`model.py`); a new term is written as
 `- text` at the list's indent, or as a `>-` block when the text would not read back as itself. A row is one line
-of the CSV, rewritten with the csv module. After every edit the file is read back: the list or the rows must be
-exactly what the edit meant, else nothing is written.
+of the CSV (more when its note has a line break in it), rewritten with the csv module. After every edit the file is
+read back: the list or the rows must be exactly what the edit meant, else nothing is written.
 
 A file the project does not own (it comes from a project it extends, or from the extension) is first copied to
 the same place in the project's own package folder, where the file overlay finds it first: a coefficient edit
@@ -38,6 +38,7 @@ from pathlib import Path
 import yaml
 
 from .._yaml import load_yaml
+from ..core.settings.coefficient_rows import csv_lines
 from ..errors import SpecError
 from ..machine.files import insist
 from ..spec import split_terms
@@ -351,8 +352,8 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
 
 # ---------------------------------------------------------------------- rows
 def _rows(text: str) -> tuple[list[str], int, list[str]]:
-    """(the CSV's lines, which of them is the header, from 0, and its columns)."""
-    lines = text.splitlines(keepends=True)
+    """(the CSV's lines, a row in each, which of them is the header, from 0, and its columns)."""
+    lines = csv_lines(text)
     top = files.header_at(lines)
     return lines, top, next(csv.reader([lines[top]])) if top < len(lines) else []
 

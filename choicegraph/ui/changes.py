@@ -29,6 +29,7 @@ from typing import Any, NamedTuple
 import yaml
 
 from .._yaml import compose, load_yaml
+from ..core.settings.coefficient_rows import csv_lines
 from ..spec_tree import one_line
 from ..yaml_lines import key_lines
 from .edits import EditError, _written
@@ -214,7 +215,7 @@ class _Csv(NamedTuple):
 
 @lru_cache(maxsize=32)
 def _csv_rows(text: str) -> _Csv:
-    lines = text.splitlines(keepends=True)
+    lines = csv_lines(text)
     top = header_at(lines)
     header = next(csv.reader([lines[top]])) if top < len(lines) else []
     named = "name" in header
@@ -268,7 +269,7 @@ def _equal(x: str, y: str) -> bool:
 
 
 def _csv_without(base: str, now: str, back: list[Difference]) -> str:
-    lines, theirs = now.splitlines(keepends=True), base.splitlines(keepends=True)
+    lines, theirs = csv_lines(now), csv_lines(base)
     top_a, head_a, a = _csv_rows(base)
     top, header, b = _csv_rows(now)
     gone = {r.line for key, r in a.items() if key not in b}
