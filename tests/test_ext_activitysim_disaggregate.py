@@ -221,6 +221,13 @@ def test_logsums_errors(tmp_path):
         cg.model("shop_place", sample=3)
 
 
+def test_a_where_that_nothing_meets_is_said(tmp_path):
+    step = STEP.replace("tour_type: shopping", "tour_type: shoping")
+    with pytest.warns(UserWarning, match="shop_access: where: none of the tours .* has tour_type shoping"):
+        _, households = run_step(tmp_path, step=step)
+    assert households["shop_access"].null_count() == households.height
+
+
 def test_lint_names_the_step_that_is_not_there(tmp_path):
     step = STEP.replace("step: shop_place,", "step: nowhere,", 1)
     problems = describe(make(tmp_path, step=step)).problems

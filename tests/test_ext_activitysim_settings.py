@@ -36,6 +36,7 @@ def _gen(old: str, new: str) -> str:
         (allocation, "{levels: [1], bogus: 1}", "unknown: bogus"),
         (allocation, "{levels: 1}", "with: levels: lists the occupancy levels"),
         (allocation, "{levels: [1], keep: age}", "with: keep: lists vehicles columns"),
+        (allocation, "{levels: [1, 2], column: ocup}", "the block makes no 'ocup'; did you mean 'occup'"),
         (departures, "{first: 8}", "with: takes first_hour .*; unknown: first"),
         (departures, "{first_hour: soon}", "with: first_hour: is a whole number"),
         (departures, "{relative: 1}", "with: relative: is true or false"),
@@ -80,6 +81,8 @@ def test_lint_reports_a_wrong_setting(tmp_path, tests, with_, says):
     [
         ("{other: 1}", "with: takes pnr: .*; unknown: other"),
         ("{pnr: {modes: [PNR]}}", "pnr: needs modes, spaces and full"),
+        (LOTS.replace("[PNR]", "[PRN]") + "}}", "pnr: modes: 'PRN' is not one of .*; did you mean 'PNR'"),
+        (LOTS.replace("[PNR]", "PNR") + "}}", "pnr: modes: lists the park and ride modes"),
         (LOTS + ", resample: soon}}", "pnr.resample is latest or random"),
         (LOTS + ", tolerance: high}}", "pnr.tolerance is a number"),
     ],

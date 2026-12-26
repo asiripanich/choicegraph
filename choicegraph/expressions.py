@@ -179,6 +179,12 @@ class Op:
         low, high = self.args
         return n >= low and (high is None or n <= high)
 
+    def mistake(self, n: int) -> str:
+        """What to say of a call with n values that does not take them: exp takes 1 value, not 2."""
+        low, high = self.args
+        many = f"{low} value{'s' if low != 1 else ''}"
+        return f"{self.name} takes {many if high == low else f'{many} or more'}, not {n}"
+
     @functools.cached_property
     def reads_twice(self) -> tuple[int, ...]:
         """Which arguments the scalar source names more than once: a generator gives

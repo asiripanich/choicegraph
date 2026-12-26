@@ -30,7 +30,7 @@ import polars as pl
 
 from ..._near import near
 from ...errors import SpecError
-from ...expressions import apply_polars, function_names
+from ...expressions import FUNCTIONS, apply_polars, function_names
 from ...narrow import wide_type
 from ...spec_files import until_forgotten
 from ...spec_tree import CONSTANT, child_nodes
@@ -80,6 +80,9 @@ def parse(source: str, where: str = "") -> ast.AST:
                     for c in _walk(a)
                 ):
                     raise SpecError(f"{where}: an aggregate cannot hold another aggregate: {text!r}")
+            op = FUNCTIONS.get(node.func.id)
+            if op is not None and not op.takes(len(node.args)):
+                raise SpecError(f"{where}: {op.mistake(len(node.args))}: {text!r}")
             if node.func.id == "skim" and (
                 len(node.args) != 4
                 or not all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in node.args[:2])
