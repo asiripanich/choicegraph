@@ -118,7 +118,7 @@ def _counted(printed: str) -> str:
     said = []
     for k, (target, values) in enumerate(sorted(ends.items(), reverse=True)):
         style = f"cg-s{(2, 1, 3)[k % 3]}"
-        met = abs(values[-1] - target) <= 0.0025
+        met = abs(values[-1] - target) <= 0.005
         points = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(values))
         body += [
             rule(left, y(target), right, y(target), "cg-rule"),

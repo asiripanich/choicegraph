@@ -3,23 +3,20 @@ calibrating home_6
   a pass reruns from cdap and stops after cdap; the pass kept runs on to the end and is saved; 1 steps read a changed file: activitysim.cdap
   target home_all_day: 1 row, counted from each rerun
   note: home_all_day is counted from each rerun, up to cdap, the last step that changes what it reads. It has drawing noise, and what a shift does to it is learned from pass to pass. Expect more passes
-pass 1: 0 of 1 target rows inside, the furthest gap at 7.60 tolerances (0.1 s)
+pass 1: 0 of 1 target rows inside, the furthest gap at 3.80 tolerances (0.1 s)
   counted: home_all_day is 0.041 against 0.06
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.01 tolerances
-pass 2: 0 of 1 target rows inside, the furthest gap at 4.56 tolerances (0.1 s)
-  counted: home_all_day is 0.0486 against 0.06
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.05 tolerances
-pass 3: 0 of 1 target rows inside, the furthest gap at 17.60 tolerances (0.1 s)
-  counted: home_all_day is 0.104 against 0.06
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.04 tolerances
-pass 4: 0 of 1 target rows inside, the furthest gap at 1.60 tolerances (0.1 s)
-  counted: home_all_day is 0.056 against 0.06
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.05 tolerances
-pass 5: 1 of 1 target rows inside, the furthest gap at 0.08 tolerances (0.1 s)
-  counted: home_all_day is 0.0602 against 0.06
-pass 5 is kept and run to the end, the run that is saved (8.2 s)
-done in 16.1 s after 5 passes: 1 of 1 target rows inside (every calibrated target row is inside its tolerance)
-  home together: +0.5766
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.13 tolerances
+pass 2: 0 of 1 target rows inside, the furthest gap at 2.36 tolerances (0.1 s)
+  counted: home_all_day is 0.0482 against 0.06
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.03 tolerances
+pass 3: 0 of 1 target rows inside, the furthest gap at 9.24 tolerances (0.1 s)
+  counted: home_all_day is 0.1062 against 0.06
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.02 tolerances
+pass 4: 1 of 1 target rows inside, the furthest gap at 0.96 tolerances (0.1 s)
+  counted: home_all_day is 0.0552 against 0.06
+pass 4 is kept and run to the end, the run that is saved (11.1 s)
+done in 19.5 s after 4 passes: 1 of 1 target rows inside (every calibrated target row is inside its tolerance)
+  home together: +0.5335
 saved the calibrated run to myregion/runs/home_6; what the calibration did is in myregion/runs/home_6/calibration/report.html
 as the saved run drew them (a drawn value differs from its expected one by drawing noise):
   targets: home_all_day: 1 of 1 target rows inside
@@ -30,48 +27,45 @@ calibrating home_8
   a pass reruns from cdap and stops after cdap; the pass kept runs on to the end and is saved; 1 steps read a changed file: activitysim.cdap
   target home_all_day: 1 row, counted from each rerun
   note: home_all_day is counted from each rerun, up to cdap, the last step that changes what it reads. It has drawing noise, and what a shift does to it is learned from pass to pass. Expect more passes
-pass 1: 0 of 1 target rows inside, the furthest gap at 15.60 tolerances (0.1 s)
+pass 1: 0 of 1 target rows inside, the furthest gap at 7.80 tolerances (0.1 s)
   counted: home_all_day is 0.041 against 0.08
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.21 tolerances
-pass 2: 0 of 1 target rows inside, the furthest gap at 3.36 tolerances (0.1 s)
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.11 tolerances
+pass 2: 0 of 1 target rows inside, the furthest gap at 1.68 tolerances (0.1 s)
   counted: home_all_day is 0.0716 against 0.08
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.18 tolerances
-pass 3: 0 of 1 target rows inside, the furthest gap at 6.00 tolerances (0.1 s)
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.09 tolerances
+pass 3: 0 of 1 target rows inside, the furthest gap at 3.00 tolerances (0.1 s)
   counted: home_all_day is 0.095 against 0.08
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.03 tolerances
-pass 4: 1 of 1 target rows inside, the furthest gap at 0.48 tolerances (0.1 s)
-  counted: home_all_day is 0.0788 against 0.08
-pass 4 is kept and run to the end, the run that is saved (8.1 s)
-done in 15.5 s after 4 passes: 1 of 1 target rows inside (every calibrated target row is inside its tolerance)
-  home together: +0.7617
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.21 tolerances
+pass 4: 1 of 1 target rows inside, the furthest gap at 0.04 tolerances (0.1 s)
+  counted: home_all_day is 0.0798 against 0.08
+pass 4 is kept and run to the end, the run that is saved (11.0 s)
+done in 19.5 s after 4 passes: 1 of 1 target rows inside (every calibrated target row is inside its tolerance)
+  home together: +0.7680
 saved the calibrated run to myregion/runs/home_8; what the calibration did is in myregion/runs/home_8/calibration/report.html
 as the saved run drew them (a drawn value differs from its expected one by drawing noise):
   targets: home_all_day: 1 of 1 target rows inside
 the shifts are the scenario home_8 (scenarios/home_8.yaml): `choicegraph run --scenario home_8` runs them, `choicegraph calibrate home_8 --accept` makes them the project's own
 
-calibrating home_3
+calibrating home_2
   1 shifts on 42 cells of cdap.csv
   a pass reruns from cdap and stops after cdap; the pass kept runs on to the end and is saved; 1 steps read a changed file: activitysim.cdap
   target home_all_day: 1 row, counted from each rerun
   note: home_all_day is counted from each rerun, up to cdap, the last step that changes what it reads. It has drawing noise, and what a shift does to it is learned from pass to pass. Expect more passes
-pass 1: 0 of 1 target rows inside, the furthest gap at 4.40 tolerances (0.1 s)
-  counted: home_all_day is 0.041 against 0.03
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.09 tolerances
-pass 2: 0 of 1 target rows inside, the furthest gap at 3.44 tolerances (0.1 s)
-  counted: home_all_day is 0.0386 against 0.03
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.04 tolerances
-pass 3: 0 of 1 target rows inside, the furthest gap at 1.76 tolerances (0.1 s)
-  counted: home_all_day is 0.0344 against 0.03
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.11 tolerances
-pass 4: 0 of 1 target rows inside, the furthest gap at 1.36 tolerances (0.1 s)
-  counted: home_all_day is 0.0334 against 0.03
-  solved in 0.0 s (0 model calls): expects the furthest gap at 0.45 tolerances
-pass 5: 0 of 1 target rows inside, the furthest gap at 1.28 tolerances (0.1 s)
-  counted: home_all_day is 0.0332 against 0.03
-pass 5 is kept and run to the end, the run that is saved (8.5 s)
-done in 16.4 s after 5 passes: 0 of 1 target rows inside (a shift is at its limit and the others can do no more)
+pass 1: 0 of 1 target rows inside, the furthest gap at 4.20 tolerances (0.1 s)
+  counted: home_all_day is 0.041 against 0.02
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.03 tolerances
+pass 2: 0 of 1 target rows inside, the furthest gap at 3.20 tolerances (0.1 s)
+  counted: home_all_day is 0.036 against 0.02
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.15 tolerances
+pass 3: 0 of 1 target rows inside, the furthest gap at 2.68 tolerances (0.1 s)
+  counted: home_all_day is 0.0334 against 0.02
+  solved in 0.0 s (0 model calls): expects the furthest gap at 1.92 tolerances
+pass 4: 0 of 1 target rows inside, the furthest gap at 2.64 tolerances (0.1 s)
+  counted: home_all_day is 0.0332 against 0.02
+pass 4 is kept and run to the end, the run that is saved (11.5 s)
+done in 20.0 s after 4 passes: 0 of 1 target rows inside (a shift is at its limit and the others can do no more)
   home together: -5.0000 (at its limit)
-saved the calibrated run to myregion/runs/home_3; what the calibration did is in myregion/runs/home_3/calibration/report.html
+saved the calibrated run to myregion/runs/home_2; what the calibration did is in myregion/runs/home_2/calibration/report.html
 as the saved run drew them (a drawn value differs from its expected one by drawing noise):
-  targets: home_all_day: 0 of 1 target rows inside; furthest: home_all_day is 0.0332 against 0.03 (tolerance 0.0025)
-the shifts are the scenario home_3 (scenarios/home_3.yaml): `choicegraph run --scenario home_3` runs them, `choicegraph calibrate home_3 --accept` makes them the project's own
+  targets: home_all_day: 0 of 1 target rows inside; furthest: home_all_day is 0.0332 against 0.02 (tolerance 0.005)
+the shifts are the scenario home_2 (scenarios/home_2.yaml): `choicegraph run --scenario home_2` runs them, `choicegraph calibrate home_2 --accept` makes them the project's own

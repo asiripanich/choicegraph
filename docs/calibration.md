@@ -373,7 +373,7 @@ summaries:
 
 # calibrations/home/calibration.yaml
 targets:
-  home_all_day: {file: home_all_day.csv, value: share, tolerance: 0.0025}
+  home_all_day: {file: home_all_day.csv, value: share, tolerance: 0.005}
 parameters:
   - rows: {cdap: "coef_H_*"}
     name: home together
@@ -386,17 +386,18 @@ parameters:
 
 The first step is a guess, and each pass shows what the shift really did. Once two passes have the target between
 them, the next goes between the two. Here the constants pull harder than the guess says, so the third pass goes past
-6%, and the fifth meets it. A target of 3% is out of reach: the shift ends at its limit, and the output says so.
+6%, and the fourth comes within the half point allowed. A target of 2% is out of reach: the shift ends at its limit, and
+the output says so.
 
 ```console
 $ choicegraph calibrate home
 ...
   target home_all_day: 1 row, counted from each rerun
-pass 1: 0 of 1 target rows inside, the furthest gap at 7.60 tolerances (0.1 s)
+pass 1: 0 of 1 target rows inside, the furthest gap at 3.80 tolerances (0.1 s)
   counted: home_all_day is 0.041 against 0.06
 ...
-pass 5: 1 of 1 target rows inside, the furthest gap at 0.08 tolerances (0.1 s)
-  counted: home_all_day is 0.0602 against 0.06
+pass 4: 1 of 1 target rows inside, the furthest gap at 0.96 tolerances (0.1 s)
+  counted: home_all_day is 0.0552 against 0.06
 ```
 
 Such a target can stand beside ones that are worked out from probabilities, in one calibration. Prefer those where you

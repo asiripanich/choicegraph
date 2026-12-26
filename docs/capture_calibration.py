@@ -60,7 +60,7 @@ summaries:
 }
 
 
-HOMES = (0.06, 0.08, 0.03)  # the targets of the share of households at home
+HOMES = (0.06, 0.08, 0.02)  # the targets of the share of households at home
 HOME_FILES = {
     "project.yaml": "extends: activitysim/mtc\n",
     "packages/activitysim/counts.py": '''\
@@ -80,7 +80,7 @@ summaries:
 HOME_CALIBRATION = """\
 description: households where everybody stays at home
 targets:
-  home_all_day: {file: home_all_day.csv, value: share, tolerance: 0.0025}
+  home_all_day: {file: home_all_day.csv, value: share, tolerance: 0.005}
 parameters:
   - rows: {cdap: "coef_H_*"}
     name: home together
