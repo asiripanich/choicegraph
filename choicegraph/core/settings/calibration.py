@@ -16,7 +16,7 @@ may move, the targets to meet and the method that finds the moves. Its target CS
         file: work_tour_modes.csv
         tolerance: 0.01
         loss: squared                        # or absolute
-        objective: true                      # false: reported against its target, never fitted
+        objective: true                      # false: only reported against its target
       work_distance:                         # or the name of a summary with a target in models/summaries.yaml
     watch: [tour_modes]                      # reported before and after, with no target
     passes: 6                                # reruns at most
@@ -206,7 +206,7 @@ def parse(raw, name: str, path: Path) -> Calibration:
         raise SpecError(
             f"{where}: needs targets:, the summaries to meet, such as work_modes: {{summary: {{from: tours, "
             f"share_of: tour_mode}}, file: work_modes.csv, tolerance: 0.01}}"
-            + ("; every one it has says objective: false, so there is nothing to fit" if targets else "")
+            + ("; every one it has says objective: false, so there is nothing to calibrate" if targets else "")
         )
     entries = tuple(
         replace(entry, extra={"link": _link(entry.extra.get("link"), f"{entry.where}: link")})
@@ -290,7 +290,7 @@ def _targets(raw, where: str) -> list[Goal]:
             raise SpecError(f"{at}: loss: is {' or '.join(LOSSES)}; got {loss!r}")
         objective = body.get("objective", True)
         if not isinstance(objective, bool):
-            raise SpecError(f"{at}: objective: is true (fitted) or false (reported only); got {objective!r}")
+            raise SpecError(f"{at}: objective: is true (calibrated) or false (only reported); got {objective!r}")
         weight = body.get("weight", 1.0)
         if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not weight > 0:
             raise SpecError(f"{at}: weight: is a number above 0; got {weight!r}")

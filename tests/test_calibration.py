@@ -255,7 +255,7 @@ def test_a_calibration_file_is_read_and_its_mistakes_named(city):
     rows = {"rows": {"tour_mode": "asc"}}
     for change, problem in [
         ({"targets": []}, "needs targets:"),
-        ({"targets": {"mode_shares": {"objective": False}}}, "there is nothing to fit"),
+        ({"targets": {"mode_shares": {"objective": False}}}, "there is nothing to calibrate"),
         ({"parameters": []}, "needs parameters:"),
         ({"watch": ["mode_shares"]}, "under targets: and watch:"),
         ({"passes": 0}, "passes: is a whole number"),
@@ -607,7 +607,7 @@ parameters:
         "a pass reruns from tour_mode and stops after tour_mode; the pass kept runs on to the end and is saved" in out
     )
     assert "target my_shares: 7 rows, absolute loss, worked out from the probabilities of tour_mode" in out
-    assert "target by_income: 1 rows, reported and not fitted (objective: false)" in out
+    assert "target by_income: 1 rows, reported and not calibrated (objective: false)" in out
     assert (
         "asc {train}: 2 cells of tour_mode, now -0.2 to 0.1; may move -5 to +3.9, bounds [-6, 4]; targets: my_shares"
         in out
@@ -628,7 +628,7 @@ parameters:
     outputs = run / "outputs" / "travel"
     drawn = pl.read_csv(outputs / "targets" / "by_income.csv")
     assert drawn["model"][0] == pytest.approx(only["after"][0]) and (outputs / "summaries" / "my_shares.csv").is_file()
-    assert "Reported, not fitted" in (run / "calibration" / "report.html").read_text(encoding="utf-8")
+    assert "Reported, not calibrated" in (run / "calibration" / "report.html").read_text(encoding="utf-8")
     assert json.loads((run / "run.json").read_text())["scenario"] == "modes"
     again = "again"
     assert main(["run", str(city), "--scenario", "modes", "--name", again, *OPT, "-q", "--no-compile"]) == 0
@@ -676,7 +676,7 @@ def _with_lifts(city, writes="tours.tour_mode"):
 @pytest.mark.parametrize("writes", ["tours.tour_mode", "tours"])
 def test_a_target_whose_column_a_later_step_changes_is_fitted_as_the_run_ends_with_it(city, capsys, writes):
     """A step that changes the choice alone: what it did is added to the expected values. One that may change
-    anything of the table: the drawn values themselves are fitted."""
+    anything of the table: the drawn values themselves are calibrated."""
     _with_lifts(city, writes)
     # the targets: what a run at known shifts ends with, lifts included
     (city / "scenarios").mkdir()
@@ -728,7 +728,7 @@ def test_a_change_no_step_declares_is_found_in_the_run_saved(city, capsys):
     _with_lifts(city, writes="tours.lifted")
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     out = capsys.readouterr().out
-    assert "target rows are further from the value fitted in the run saved than drawing noise explains" in out
+    assert "target rows are further from the calibrated value in the run saved than drawing noise explains" in out
     assert "changed what they count: mode_shares shared_ride is" in out  # the furthest first
 
 
@@ -1206,7 +1206,7 @@ def test_lint_names_a_value_no_model_can_choose_and_a_row_that_is_not_a_bin(city
 
 
 def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(city, capsys):
-    # an income group the city has none of: lint cannot know it, the run finds it and fits the other rows
+    # an income group the city has none of: lint cannot know it, the run finds it and calibrates the other rows
     shares = pl.read_csv(city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv")
     rows = [f"{g},{m},{t}" for g in ("low", "mid", "high", "very high") for m, t in shares.iter_rows()]
     _own_target(
@@ -1219,7 +1219,7 @@ def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(c
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     out = capsys.readouterr().out
-    assert "target s: 7 of 28 rows are left out of the fit, as no chooser of tour_mode could give them" in out
+    assert "target s: 7 of 28 rows are left out, as no chooser of tour_mode could give them" in out
     assert "very high, drive_alone" in out and "pass 1: " in out and " of 21 target rows inside" in out
     targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
     assert targets.filter(pl.col("row").str.starts_with("very high"))["objective"].to_list() == [False] * 7
@@ -1243,7 +1243,7 @@ def test_a_count_on_a_sample_is_held_to_the_samples_share_of_its_target(city, ca
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     out = capsys.readouterr().out
-    assert "target s: the run has 50% of tours, so its counts are fitted to 50% of the targets" in out
+    assert "target s: the run has 50% of tours, so its counts are calibrated to 50% of the targets" in out
     targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
     assert np.allclose(targets["target"].to_numpy(), counts["count"].to_numpy())
 
@@ -1275,7 +1275,7 @@ def test_lint_on_the_mtc_slice_fits_other_tour_frequency_time_of_day_and_day_pat
         code = main(["lint", str(root), "--calibration", "c", "--inputs-dir", str(data)])
         return code, capsys.readouterr().out
 
-    # the model's alternatives are a table of its own, not zones: its own choice column is fitted
+    # the model's alternatives are a table of its own, not zones: its own choice column is calibrated
     code, out = lint(
         "{from: persons, where: \"cdap_activity != 'H'\", share_of: non_mandatory_tour_frequency}",
         "non_mandatory_tour_frequency,target\n0,0.6\n1,0.4\n",
