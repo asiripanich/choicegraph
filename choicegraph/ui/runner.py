@@ -33,6 +33,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
@@ -251,12 +252,12 @@ class Runner:
         self.told_to_stop = True
 
         def stop(at_once: bool = False) -> None:
-            try:
-                interrupt.stop(proc.pid, self._seeds(self.name), at_once)
-            except OSError:  # it is over, or so new that it does not listen yet
-                proc.terminate()
+            interrupt.stop(proc.pid, self._seeds(self.name), at_once)
 
-        stop()
+        try:
+            stop()
+        except OSError:  # it is over, or so new that it does not listen yet
+            proc.terminate()
         self._insist(self.name, lambda: proc.poll() is None, stop)
         return self.status()
 
@@ -269,7 +270,8 @@ class Runner:
 
     def _insist(self, name: str, going: Callable[[], bool], stop: Callable[..., None]) -> None:
         """See, in the background, that the interrupted run ends: ask again while its run.json does not say that it
-        is stopping, and terminate it after STOP_WAIT seconds."""
+        is stopping, and terminate it after STOP_WAIT seconds. One that can't be asked again is over, or heard the
+        first time and listens no more: it is left to write how it ended."""
         from ..core.saved import runs
 
         folder = runs.run_folder(self.root, name)
@@ -278,15 +280,14 @@ class Runner:
             asked = first = time.monotonic()
             while going():
                 now = time.monotonic()
-                try:
-                    if now - first > STOP_WAIT:
+                if now - first > STOP_WAIT:
+                    with suppress(OSError):
                         stop(at_once=True)
-                        return
-                    if now - asked > ASK_AGAIN and _meta(folder).get("status") == "running":
+                    return
+                if now - asked > ASK_AGAIN and _meta(folder).get("status") == "running":
+                    asked = now
+                    with suppress(OSError):
                         stop()
-                        asked = now
-                except OSError:
-                    return  # it ended in between
                 time.sleep(0.25)
 
         threading.Thread(target=watch, name="choicegraph-ui-stop", daemon=True).start()

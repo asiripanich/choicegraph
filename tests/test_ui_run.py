@@ -281,6 +281,7 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
         "with interrupt.noted():\n"
         "    say('running')\n"
         "    while len(asked) < 2: time.sleep(0.01)\n"
+        "time.sleep(0.6)\n"  # it is asked again meanwhile, and on Windows it listens no more
         "say('stopped')\n"
     )
     proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], **interrupt.apart())
@@ -294,6 +295,32 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
             time.sleep(0.02)
         runner.stop()
         assert proc.wait(20) == 0 and json.loads((folder / "run.json").read_text())["status"] == "stopped"
+    finally:
+        proc.kill()
+
+
+def test_a_run_that_heard_the_stop_and_listens_no_more_is_left_to_end(tmp_path, monkeypatch):
+    # as on Windows, where a run that is ending can't be told anything: the app must not end it before it says `stopped`
+    monkeypatch.setattr("choicegraph.ui.runner.ASK_AGAIN", 0.1)
+    folder = tmp_path / "runs" / "one"
+    folder.mkdir(parents=True)
+    told = []
+
+    def stop(pid, others=(), at_once=False):
+        told.append(at_once)
+        if len(told) > 1:
+            raise OSError("it does not listen")
+
+    monkeypatch.setattr("choicegraph.ui.runner.interrupt.stop", stop)
+    (folder / "run.json").write_text(json.dumps({"status": "running", **process(), "started": runs.now()}))
+    code = 'import pathlib, sys, time; time.sleep(1); pathlib.Path(sys.argv[1]).write_text(\'{"status": "stopped"}\')'
+    proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], **interrupt.apart())
+    try:
+        runner = Runner(tmp_path)
+        runner.proc, runner.name = proc, "one"
+        runner.stop()
+        assert proc.wait(20) == 0 and json.loads((folder / "run.json").read_text())["status"] == "stopped"
+        assert len(told) > 1 and not any(told)
     finally:
         proc.kill()
 
