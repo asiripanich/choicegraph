@@ -14,6 +14,7 @@ Tables the models make (tours, trips) are empty then, and are not checked.
 from __future__ import annotations
 
 import warnings
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import polars as pl
@@ -38,13 +39,17 @@ def check_inputs(world: World) -> None:
         warnings.warn(_report(notes), stacklevel=2)
 
 
-def check_needed(world: World, graph) -> None:
+def check_needed(world: World, graph, gather: Callable[[str, list], list]) -> None:
     """Raise DataError when a column or link that steps read before any step writes it (the graph's
     `needs`) is missing from the loaded tables or holds no value in any row: a model would stop on it,
-    far into the run, as blank utilities."""
+    far into the run, as blank utilities. gather: every process's list, where each holds a share of the
+    households (`Team.gather`): a value that another one holds is a value."""
     from .inputs import missing_columns
 
-    errors = missing_columns(world, graph.needs) if graph.touched else []
+    if not graph.touched:
+        return
+    found = gather("needed columns", missing_columns(world, graph.needs))
+    errors = [next(filter(None, said)) for said in zip(*found, strict=True) if any(said) and "" not in said]
     if errors:
         raise DataError(_report(errors))
 

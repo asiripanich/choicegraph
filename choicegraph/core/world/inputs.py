@@ -470,9 +470,10 @@ def need_problems(
     return out
 
 
-def missing_columns(world, needs) -> list[str]:
-    """The needed columns the loaded tables lack, or hold nothing in: one line each."""
-    out = []
+def missing_columns(world, needs) -> list[str | None]:
+    """For each needed column: the line that says that the loaded tables lack it or hold nothing in it, "" when a row has
+    a value, None when its table has no rows."""
+    out: list[str | None] = []
     snap = world.snapshot()
     for n in needs:
         what = f"link {n.name}" if n.link else n.name
@@ -481,11 +482,14 @@ def missing_columns(world, needs) -> list[str]:
         except (DataError, KeyError):
             out.append(f"{what}: no input fills table {n.entity}; {n.first} reads it")
             continue
-        if n.link:
-            if df.height and not snap.links(f"{n.entity}.{n.column}").height:
-                out.append(f"{what}: no row has one; {n.first} reads it")
-        elif n.column not in df.columns:
+        if not n.link and n.column not in df.columns:
             out.append(f"{what}: no input fills it; {n.first} reads it")
-        elif df.height and df[n.column].null_count() == df.height:
-            out.append(f"{what}: no row has a value; {n.first} reads it")
+        elif not df.height:
+            out.append(None)
+        elif n.link:
+            filled = snap.links(f"{n.entity}.{n.column}").height
+            out.append("" if filled else f"{what}: no row has one; {n.first} reads it")
+        else:
+            filled = df[n.column].null_count() < df.height
+            out.append("" if filled else f"{what}: no row has a value; {n.first} reads it")
     return out

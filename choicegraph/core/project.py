@@ -253,7 +253,7 @@ class Project:
             if decl.inputs or decl.data:
                 check_inputs(self.world)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
-                check_needed(self.world, self.graph)
+                check_needed(self.world, self.graph, self._team.gather)
 
     def _fill(self, world: World) -> None:
         """Fill `world` with what the project's data: function makes, if it names one."""

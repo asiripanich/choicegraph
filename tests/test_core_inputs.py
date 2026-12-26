@@ -1,5 +1,7 @@
 """inputs: in project.yaml: which file fills which table, renames, links and adapters; draws and the sample."""
 
+import contextlib
+
 import numpy as np
 import polars as pl
 import pytest
@@ -7,6 +9,7 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.world.checks import check_needed
 from choicegraph.core.world.inputs import load_inputs
 from choicegraph.core.world.store import World
 from choicegraph.errors import DataError, SpecError
@@ -385,6 +388,29 @@ def test_a_run_stops_before_the_first_step_when_an_input_holds_nothing_a_step_re
     persons.write_csv(root / "inputs" / "persons.csv")
     with pytest.raises(DataError, match=r"(?s)households.income.*link persons.work_zone: no row has one"):
         choicegraph.open(root)
+
+
+def test_a_column_is_empty_when_no_process_that_shares_the_households_has_a_value_of_it(tmp_path):
+    """One household has an income and one person a workplace: every process but theirs holds blanks alone."""
+    root = project(tmp_path)
+    of_the_first = lambda key, column: pl.when(pl.col(key) == 1).then(column).alias(column)
+    rewrite(root / "inputs" / "households.parquet", lambda df: df.with_columns(of_the_first("HHID", "INC")))
+    persons = pl.read_csv(root / "inputs" / "persons.csv").with_columns(work_zone=1)
+    persons.with_columns(of_the_first("PERID", "work_zone")).write_csv(root / "inputs" / "persons.csv")
+
+    def says():
+        """What the check of three processes says, each told what they all found."""
+        graph, found, worlds = describe(root), [], list(shares(root))
+        for world in worlds:
+            with contextlib.suppress(DataError):
+                check_needed(world, graph, lambda _, value: (found.append(value), [value])[1])
+        for world in worlds:
+            check_needed(world, graph, lambda _, value: found)
+
+    says()
+    rewrite(root / "inputs" / "households.parquet", lambda df: df.with_columns(INC=pl.lit(None, pl.Float64)))
+    with pytest.raises(DataError, match=r"found 1 problem:\n  households.income: no row has a value; use reads it$"):
+        says()
 
 
 def test_tables_marks_what_an_input_must_fill(tmp_path):
