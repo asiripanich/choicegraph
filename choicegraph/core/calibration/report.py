@@ -122,6 +122,7 @@ def page(
         targets = targets.drop("loss")
     inside, total = int(targets["inside"].sum()), targets.height
     warned = [*result.plan.warnings, *result.few]
+    counted = [m.name for m in result.plan.matched if m.rerun]
     was = int((targets["gap_before"].abs() <= targets["tolerance"]).sum())
     kept = (
         f"The shifts are the project's scenario <code>{html.escape(cal.name)}</code>: run it, compare it, and "
@@ -145,6 +146,7 @@ def page(
         '<p class="note">Hollow: before. Filled: after (green inside the tolerance, orange outside). The values are '
         "what the models' probabilities give, so they carry no drawing noise; the run's drawn values are in "
         "<code>outputs/&lt;package&gt;/targets/</code>."
+        + (f" Counted from each rerun instead, as drawn: {html.escape(', '.join(counted))}." if counted else "")
         + (" On the right, <code>n</code>: the observations behind the target." if "n" in targets.columns else "")
         + "</p>",
         _gaps(targets),

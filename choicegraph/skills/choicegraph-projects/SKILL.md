@@ -189,9 +189,13 @@ When the targets come from a survey, give the CSV an `n` column: all the observa
 tour of the car group, not the ones by bike). The row is then held no tighter than twice its sampling error, and lint
 warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them,
 leave a row out with `no` in a `use` column, or take small groups together.
+A target that no probabilities give (a Python summary, a `min` or `max`, trips by the mode of their tour) needs
+`link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}` when a higher
+coefficient lowers it): each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above
+that noise. Name columns under the summary's `reads:`, not whole tables, or a pass runs too far.
 `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with
 `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target
-rows a parameter follows, for `method: log_ratio`; `newton` is the default and needs none). `run: {through: MODEL}`
+rows a parameter follows, for such a target and for `method: log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}`
 says where a pass stops; left out, it stops after the last model a target needs. Check it with
 `choicegraph lint . --calibration NAME` (it writes `calibrations/NAME/parameters.csv`, every parameter
 with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read
