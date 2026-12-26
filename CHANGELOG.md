@@ -3,12 +3,22 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## Unreleased
+## 0.3.0 (unreleased)
+
+### Calibration
+
+- **How sure a target is.** With an `n` column in a target's CSV, the observations behind each row, choicegraph works out the row's sampling
+  error, holds the row no tighter than twice that error, and shows `n` in the report. So a target from few observations pulls less.
+  A row with a `tolerance` of its own keeps it, and `widen: false` turns this off. **A calibration whose CSV has an `n` already may
+  give other shifts than in 0.2.**
+- `choicegraph lint --calibration` and `calibrate` warn of rows with an error of 25% of the target or more, and more strongly over 50% (`warn:` sets
+  other levels), and of a shift that rests on such rows. They stay in use: `no` in a `use` column leaves a row out, and the results still show it.
+
+### The browser app
 
 - **The report of a calibration** in `choicegraph ui`: open its run on the Results tab. It says how many target rows are met and which are still
-  off, draws every row before and after beside its target with the sample behind it, and shows what the calibration changed. Click a
-  row to see which changes moved it, and by how much.
-- `targets.csv` of a calibration has the `n` of the targets' CSVs.
+  off, draws every row before and after beside its target, and shows what the calibration changed. Click a row to see which changes moved it, and
+  by how much. The sample behind each target is beside it, marked where it is small.
 
 ## 0.2.0 (unreleased)
 

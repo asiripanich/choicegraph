@@ -33,10 +33,10 @@ export function Calibration({ c, open, compare }) {
     <${Verdict} c=${c} targets=${calibrated} compare=${compare} />
     <section class="card wide" aria-label="Targets">
       <h2>Before and after</h2>
-      <${Key} small=${calibrated.some((t) => t.rows.some((r) => r.small))} />
+      <${Key} few=${Math.max(0, ...calibrated.flatMap((t) => t.rows.map((r) => r.few)))} />
       ${calibrated.map((t) => html`<${TargetRows} key=${t.name} t=${t} shifts=${c.shifts} />`)}
     </section>
-    <${Changed} shifts=${c.shifts} open=${open} />
+    <${Changed} shifts=${c.shifts} few=${c.few} open=${open} />
     ${only.length ? html`<section class="card wide" aria-label="Only reported"><h2>Only reported</h2>
       <p class="mut sm">The calibration did not aim at these (<span class="mono">objective: false</span>). They are as the runs drew them: the project as it was, and this run.</p>
       ${only.map((t) => html`<${TargetRows} key=${t.name} t=${t} shifts=${[]} />`)}</section>` : null}
@@ -56,7 +56,7 @@ function Verdict({ c, targets, compare }) {
     <p class="vbig"><strong class=${all ? "vmet" : "voff"}>${c.met} of ${c.rows}</strong> target rows met <span class="mut">${c.met_before} before</span></p>
     <div class="vbar" aria-hidden="true"><i style=${{ width: part(c.met) }}></i><b style=${{ left: part(c.met_before) }}></b></div>
     ${left.length ? html`<h3>Still off</h3>
-      <ul class="vleft">${left.slice(0, OFF).map(({ t, r }) => html`<li><${Dot} met=${false} /><span>${first(r.said.join(", ")) || t.name}: <b>${value(r.after, t)}</b> against a target of ${value(r.target, t)}. <span class="mut">Off by ${offBy(r, t, false)}, and the tolerance is ${apart(r.tolerance, t, false)}.${r.small ? html` <span class="vfew">Its sample, ${group(r.sample, 0)}, is too small for that.</span>` : null}</span></span></li>`)}</ul>
+      <ul class="vleft">${left.slice(0, OFF).map(({ t, r }) => html`<li><${Dot} met=${false} /><span>${first(r.said.join(", ")) || t.name}: <b>${value(r.after, t)}</b> against a target of ${value(r.target, t)}. <span class="mut">Off by ${offBy(r, t, false)}, and the tolerance is ${apart(r.tolerance, t, false)}.${r.few ? html` Few observations are behind the target: <${Sample} r=${r} />.` : null}</span></span></li>`)}</ul>
       ${left.length > OFF ? html`<p class="mut sm">and ${left.length - OFF} more, below</p>` : null}
       <p class="mut sm">Why it ended: ${c.reason}, after ${plural(c.passes.length, "pass").replace("passs", "passes")}.</p>` : null}
     ${c.apart.length ? html`<div class="fit bad">This run drew ${c.apart.length === 1 ? "a row" : "rows"} further from the calibrated values than chance explains: ${c.apart.join("; ")}.</div>` : null}
@@ -82,8 +82,11 @@ const Dot = ({ met, before }) => before ? html`<svg class="cmark" viewBox="0 0 1
   met ? html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="var(--good)" /></svg>` :
   html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8 11.2 6 6 11.2 .8 6Z" fill="var(--bad)" /></svg>`;
 
-const Key = ({ small }) => html`<div class="clegend"><span><${Dot} before=${true} />before</span><span><${Dot} met=${true} />after, met</span><span><${Dot} met=${false} />after, still off</span>
-  <span><i class="vband"></i>inside the tolerance</span>${small ? html`<span><b class="vfew">123</b>the sample is too small for this tolerance</span>` : null}
+// the observations behind a target, marked where a calibration warns that they are few
+const Sample = ({ r }) => r.few ? html`<b class=${`vfew${r.few > 1 ? " far" : ""}`} title=${`One standard error is ${group(100 * r.error, 0)}% of the target`}>${group(r.sample, 0)}<span class="sr-only">, ${r.few > 1 ? "far too few" : "few"}</span></b>` : r.sample === null ? "" : group(r.sample, 0);
+
+const Key = ({ few }) => html`<div class="clegend"><span><${Dot} before=${true} />before</span><span><${Dot} met=${true} />after, met</span><span><${Dot} met=${false} />after, still off</span>
+  <span><i class="vband"></i>inside the tolerance</span>${few ? html`<span><b class="vfew">123</b>a small sample: the target itself is unsure</span>` : null}${few > 1 ? html`<span><b class="vfew far">123</b>far too small</span>` : null}
   <span class="mut">Click a row to see what moved it.</span></div>`;
 
 function TargetRows({ t, shifts }) {
@@ -93,6 +96,7 @@ function TargetRows({ t, shifts }) {
   const fold = t.rows.length > LONG && was.length < t.rows.length;
   const rows = fold && !all ? was : t.rows;
   const met = t.rows.filter((r) => r.met).length;
+  const thin = t.rows.filter((r) => r.few && !was.includes(r)).length;
   const wide = [...new Set(t.rows.map((r) => r.tolerance))];
   const far = Math.max(1.6, ...t.rows.flatMap((r) => [r.before, r.after].filter((v) => v !== null).map((v) => Math.abs(v - r.target) / r.tolerance)));
   const reach = Math.min(FAR, far * 1.06);
@@ -114,12 +118,12 @@ function TargetRows({ t, shifts }) {
           <div class=${`crow data${on ? " on" : ""}`} role="row" key=${r.name}>
             <span class=${heads ? "cunder" : ""} role="rowheader"><button class="vname" title=${r.name} aria-expanded=${on ? "true" : "false"} onClick=${() => setPicked(on ? null : r.name)}>${first((heads ? r.said.slice(1) : r.said).join(", ")) || "All"}</button></span>
             <${Plot} r=${r} reach=${reach} /><span class="cnum mut" role="cell">${value(r.target, t)}</span>
-            ${sampled ? html`<span class=${`cnum ${r.small ? "vfew" : "mut"}`} role="cell">${r.sample === null ? "" : group(r.sample, 0)}${r.small ? html`<span class="sr-only">, too small for its tolerance</span>` : null}</span>` : null}<span class="cnum mut" role="cell">${value(r.before, t)}</span>
+            ${sampled ? html`<span class="cnum mut" role="cell"><${Sample} r=${r} /></span>` : null}<span class="cnum mut" role="cell">${value(r.before, t)}</span>
             <span class="cnum" role="cell"><b>${value(r.after, t)}</b></span><span class=${`cnum${r.met ? " mut" : " voff"}`} role="cell">${r.after === null ? "" : offBy(r, t)}<span class="sr-only">${r.met ? ", met" : ", still off"}</span></span></div>
           ${on ? html`<div class="vwhy" role="row"><div role="cell"><${Why} r=${r} t=${t} shifts=${shifts} /></div></div>` : null}`;
       })}</div>` : null}
     ${fold ? html`<p class="sm"><button class="link" aria-expanded=${all ? "true" : "false"} onClick=${() => setAll(!all)}>${all ? "Show only the rows that were off" :
-      was.length ? `Show the other ${t.rows.length - was.length}, met before and after` : `Show the ${t.rows.length} rows, all met before and after`}</button></p>` : null}
+      was.length ? `Show the other ${t.rows.length - was.length}, met before and after${thin ? `, ${thin} with a small sample` : ""}` : `Show the ${t.rows.length} rows, all met before and after`}</button></p>` : null}
     ${t.unused.length ? html`<p class="mut sm">Not used, as the target's file says (<span class="mono">use: no</span>): ${t.unused.join("; ")}.</p>` : null}
     ${t.left_out.length ? html`<p class="mut sm">Left out, as nobody in this run can choose ${t.left_out.length === 1 ? "it" : "them"}: ${t.left_out.join("; ")}.</p>` : null}
   </div>`;
@@ -143,12 +147,14 @@ function Why({ r, t, shifts }) {
   const top = Math.max(...seen.map((m) => Math.abs(m.by)), 1e-12);
   const strongest = [...moved].sort((a, b) => Math.abs(b.unit) - Math.abs(a.unit))[0];
   const gap = r.after === null ? 0 : Math.abs(r.after - r.target);
+  const wider = r.tolerance > r.asked * 1.0001;
   const weak = !r.met && strongest && Math.abs(strongest.unit) < gap;
   return html`<div class="vdetail">
     <p>${r.before === null || r.after === null ? null : html`From ${value(r.before, t)} to <b>${value(r.after, t)}</b>. The target is ${value(r.target, t)}, give or take ${apart(r.tolerance, t, false)}.`}
       ${r.drawn !== null ? html` <span class="mut">The run itself drew ${value(r.drawn, t)}: chance moves it a little.</span>` : null}</p>
-    ${r.chance !== null ? html`<p class=${r.small ? "" : "mut"}>The target is from a sample of ${group(r.sample, 0)}, so it may itself be ${apart(r.chance, t, false)} off, by the chance of who was asked.${r.small ?
-      ` That is more than its tolerance${gap <= r.chance && !r.met ? ", and more than this row is off" : ""}. A wider tolerance gives the row less weight; joining it with another makes the sample larger.` : ""}</p>` : null}
+    ${r.error !== null ? html`<p class=${r.few || wider ? "" : "mut"}>The target is from a sample of ${group(r.sample, 0)}, so it may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off, by the chance of who was asked.
+      ${wider ? ` That is why its tolerance is ${apart(r.tolerance, t, false)}, not the ${apart(r.asked, t, false)} asked for.` : null}
+      ${r.few ? html` One standard error is ${group(100 * r.error, 0)}% of the target. To leave the row out, write <span class="mono">no</span> under a <span class="mono">use</span> column of the target's CSV.` : null}</p>` : null}
     ${seen.length ? html`<table class="vmoves"><thead><tr><th>What moved it</th><th></th><th class="r">by about</th></tr></thead><tbody>${seen.map((m) => html`<tr>
         <td>${first(m.s.said)} <span class="mut cnum">${shifted(m.s.value)}</span>${m.s.at_limit ? html` <span class="chip bad">at its limit</span>` : null}</td>
         <td><${Bar} x=${m.by / top} /></td><td class="r cnum">${apart(m.by, t)}</td></tr>`)}</tbody></table>` :
@@ -161,7 +167,7 @@ function Why({ r, t, shifts }) {
 const Bar = ({ x }) => html`<span class="vshift" aria-hidden="true"><i style=${{ left: `${x < 0 ? 50 + 50 * x : 50}%`, width: `${50 * Math.abs(x)}%` }}></i></span>`;
 
 // ---------------------------------------------------------------------- what it changed
-function Changed({ shifts, open }) {
+function Changed({ shifts, few, open }) {
   const [picked, setPicked] = useState(null);
   const cells = shifts.reduce((n, s) => n + s.cells.length, 0);
   const top = Math.max(...shifts.map((s) => Math.abs(s.value)), 1e-12);
@@ -178,6 +184,7 @@ function Changed({ shifts, open }) {
             <tbody>${s.cells.map((c) => html`<tr><td title=${c.name}>${c.said}</td><td class="r cnum mut">${minus(c.before.toFixed(3))}</td><td class="r cnum"><b>${minus(c.after.toFixed(3))}</b></td></tr>`)}</tbody></table></div>
             <p class="sm">In ${models.map(([model, step], i) => html`${i ? ", " : ""}${step ? html`<button class="slink" onClick=${() => open(step)}>${labelOf(step)}</button>` : html`<span class="mono">${model}</span>`}`)}</p></td></tr>` : null}`;
       })}</tbody></table>
+    ${few.map((line) => html`<p class="vthin">${first(line)}.</p>`)}
   </section>`;
 }
 

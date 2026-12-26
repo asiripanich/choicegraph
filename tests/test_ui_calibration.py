@@ -63,19 +63,26 @@ def test_a_row_that_is_still_off_and_a_shift_at_its_limit_are_told(made):
     assert listed["tight"] == {"met": c["met"], "rows": 7} and listed["modes"] == {"met": 7, "rows": 7}
 
 
-def test_a_target_row_shows_its_sample_and_whether_it_is_too_small_for_the_tolerance(city):
-    rows = {r["name"]: r for r in report(city, "modes")["targets"][0]["rows"]}
-    assert [rows[k]["sample"] for k in ("train", "walk", "bike")] == [300, 1_000_000, None]
-    # with the standard errors, each a share of its target, and a row that its CSV says not to use
-    path = city / "runs" / "modes" / "calibration" / "targets.csv"
-    by_row = lambda **of: pl.col("row").replace_strict(of, default=None)
-    csv = pl.read_csv(path).with_columns(error=by_row(train=0.2, walk=0.001), use=by_row(bike="no"))
-    csv.with_columns(objective=pl.col("objective") & (pl.col("row") != "bike")).write_csv(path)
-    target = report(city, "modes")["targets"][0]
-    rows = {r["name"]: r for r in target["rows"]}
-    assert rows["train"]["chance"] == pytest.approx(0.4 * rows["train"]["target"])
-    assert (rows["train"]["small"], rows["walk"]["small"], rows["drive_alone"]["small"]) == (True, False, False)
-    assert target["unused"] == ["Bike"] and "bike" not in rows
+def test_a_target_row_shows_its_sample_and_whether_it_is_few(made):
+    c = report(made, "modes")
+    rows = {r["name"]: r for r in c["targets"][0]["rows"]}
+    assert {r["sample"] for r in rows.values()} == {300}
+    # held to twice its error, which is wider than the tolerance the target asks for
+    train = rows["train"]
+    assert train["asked"] == 0.005 and train["tolerance"] == pytest.approx(2 * train["error"] * train["target"])
+    least = min(rows.values(), key=lambda r: r["target"])
+    assert least["few"] >= 1 and rows["drive_alone"]["few"] == 0
+    assert [r["few"] for r in rows.values()] == [(r["error"] >= 0.25) + (r["error"] > 0.5) for r in rows.values()]
+    assert {r["sample"] for r in report(made, "tight")["targets"][1]["rows"]} == {None}  # a CSV with no n
+
+
+def test_a_row_that_its_file_says_not_to_use_is_named_and_not_counted(city):
+    csv = city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv"
+    use = pl.when(pl.col("tour_mode") == "bike").then(pl.lit("no")).otherwise(pl.lit("yes"))
+    pl.read_csv(csv).with_columns(use=use).write_csv(csv)
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    c = report(city, "modes")
+    assert c["targets"][0]["unused"] == ["Bike"] and c["rows"] == 6 and c["targets"][0]["left_out"] == []
 
 
 def test_a_row_of_bins_reads_as_a_range():

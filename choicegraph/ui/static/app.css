@@ -446,6 +446,8 @@ details.summary summary { cursor: pointer; }
 .vchart { grid-template-columns: minmax(130px, max-content) minmax(140px, 1fr) repeat(3, max-content) minmax(76px, max-content); column-gap: 18px; }
 .vchart.sampled { grid-template-columns: minmax(130px, max-content) minmax(140px, 1fr) repeat(4, max-content) minmax(76px, max-content); }
 .vfew { color: #6f5500; background: #fbf1cc; border-radius: 3px; padding: 0 4px; font-weight: inherit; }
+.vfew.far { font-weight: 600; box-shadow: inset 0 0 0 1.5px currentColor; }
+.vthin { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #fbf1cc; color: #5c4700; font-size: 13px; max-width: 838px; }
 .vchart .vfew { margin-right: -4px; }
 .vchart .crow { column-gap: 18px; }
 .vscale { display: flex; justify-content: space-between; color: var(--mut); }

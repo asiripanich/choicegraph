@@ -72,7 +72,7 @@ def view(run: Path, loaded: "_Loaded | None") -> dict | None:
     shifts = _shifts(folder, words, loaded)
     targets = _targets(folder, about["targets"], [s["name"] for s in shifts], words, loaded)
     every = [r for t in targets if t["calibrated"] for r in t["rows"]]
-    keep = ("name", "description", "method", "reason", "kept", "notes", "apart")
+    keep = ("name", "description", "method", "reason", "kept", "notes", "apart", "few")
     return {
         **{k: about[k] for k in keep},
         "standing": _standing(about, run, loaded),
@@ -111,9 +111,9 @@ def _standing(about: dict, run: Path, loaded: "_Loaded | None") -> dict:
 # --------------------------------------------------------------------------- the targets
 def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, loaded: "_Loaded | None") -> list[dict]:
     """Each target with its rows, those that count before those only reported. A row of a calibrated target that no choice
-    could give is in `left_out` by its name, and one that its CSV says not to use in `unused`. `chance` is how far a target
-    may itself be off by who was asked, two of its standard errors (the CSV's `error`), and `small` that this is more than
-    the tolerance."""
+    could give is in `left_out` by its name, and one that its CSV says not to use in `unused`. `error` is one standard error
+    of the target, as a share of it, and `few` how many of the target's two levels of `warn:` that reaches. `asked` is the
+    tolerance before its sample made it wider."""
     rows = _rows(folder / "targets.csv")
     moves = _rows(folder / "sensitivity.csv")  # of the calibrated targets' rows, which come first
     out = []
@@ -129,20 +129,20 @@ def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, l
         for k, (key, r) in enumerate(zip(t["keys"], mine, strict=True)):
             said = _key_said(key, t, words, loaded)
             if calibrated and r["objective"] != "true":
-                (unused if r.get("use") == "no" else left_out).append(", ".join(said))
+                (unused if r["use"] == "no" else left_out).append(", ".join(said))
                 continue
             before, after, target = _number(r["before"]), _number(r["after"]), float(r["target"])
-            tolerance, error = float(r["tolerance"]), _number(r.get("error"))
-            chance = None if error is None else 2 * error * abs(target)
+            tolerance, error = float(r["tolerance"]), _number(r["error"])
             made.append(
                 {
                     "said": said,
                     "name": r["row"],
                     "target": target,
                     "tolerance": tolerance,
-                    "sample": _number(r.get("n")),
-                    "chance": chance,
-                    "small": chance is not None and chance > tolerance,
+                    "sample": _number(r["n"]),
+                    "asked": float(r["asked"]),
+                    "error": error,
+                    "few": 0 if error is None else (error >= t["warn"][0]) + (error > t["warn"][1]),
                     "before": before,
                     "after": after,
                     "drawn": _number(r["saved_run"]) if calibrated else None,

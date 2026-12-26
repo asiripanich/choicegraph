@@ -4,13 +4,14 @@ and the diagrams in docs/_static/, ready to include.
 conf.py calls `build()`. It writes into docs/_generated/showcase/:
 
     coefficients.txt                         `choicegraph coefficients` on one of the MTC example's specs
-    video-*.html, videos.html                the videos, from the table in docs/_videos.py
+    video-*.html, videos.html, videos-app.html  the videos, from the table in docs/_videos.py
     workflow.html, loop.html, run-flow.html, choice-log.html and the rest  the diagrams in docs/_static/, as figures
 
 Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
 kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py. Pictures of numbers are drawn from the output
 that a page shows, so the two agree: explain from the answers kept there (docs/_explain_figures.py), scenarios and
-segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py). The fit that docs/estimation.md
+segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py), small surveys from
+docs/calibration_output/ (docs/_calibration_figures.py). The fit that docs/estimation.md
 shows is in docs/estimation_output/, made with docs/capture_estimation.py and docs/capture_estimation_example.py.
 
 A diagram takes its colours from CSS variables set in docs/_static/showcase.css, so it
@@ -24,7 +25,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import _compare_figures  # these are beside this file, which conf.py has on the path
+import _calibration_figures  # these are beside this file, which conf.py has on the path
+import _compare_figures
 import _explain_figures
 import _study_figures
 import _videos
@@ -45,6 +47,7 @@ def build(docs: Path, root: Path) -> None:
     _explain_figures.draw(docs / "mtc_loop_output", out)
     _compare_figures.draw(docs / "compare_output", out)
     _study_figures.draw(docs / "study_output", out)
+    _calibration_figures.draw(docs / "calibration_output", out)
     _videos.build(out)
     for diagram in (
         "workflow",

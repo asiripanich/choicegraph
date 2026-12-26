@@ -51,11 +51,10 @@ def make(dest: Path) -> Path:
 def reported(dest: Path) -> Path:
     """The city with two calibrations run: `modes` meets its targets, and `tight` may move the constants too little to, and
     reports a target by income that it does not aim at.
-    The rows of the target have a sample: small for train, large for walk, and not given for the others."""
+    The target has a sample: 300 tours were asked about."""
     city = make(dest)
     csv = city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv"
-    n = pl.col("tour_mode").replace_strict({"train": 300, "walk": 1_000_000}, default=None, return_dtype=pl.Int64)
-    pl.read_csv(csv).with_columns(n=n).write_csv(csv)
+    pl.read_csv(csv).with_columns(n=300).write_csv(csv)
     tight = city / "calibrations" / "tight"
     tight.mkdir()
     (tight / "by_income.csv").write_text("income_group,tour_mode,target\nlow,train,0.5\n")

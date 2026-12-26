@@ -22,6 +22,10 @@ rest of the page.
 
 ## Reading a model
 
+```{raw} html
+:file: _generated/showcase/video-app-read.html
+```
+
 - **One table is the model.** A row is a term of the utility, a column is an option, and a cell is the coefficient:
   blue makes the option more likely, orange less. Click a number to change it.
 - **The colour is what the term does**, not the sign of the number: a coefficient that the term takes away, or that
@@ -124,6 +128,10 @@ Nothing in a run reads these words.
 
 ## Editing a model
 
+```{raw} html
+:file: _generated/showcase/video-app-edit.html
+```
+
 ![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
 
 - **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell, or press
@@ -184,6 +192,10 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
 
 ## Settings and run order
 
+```{raw} html
+:file: _generated/showcase/video-app-steps.html
+```
+
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](ui-steps.png)
 
 - **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`),
@@ -217,6 +229,10 @@ the lines go, and back with **Put back**, **Undo** and **Bring my changes back**
 move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
 
 ## Running
+
+```{raw} html
+:file: _generated/showcase/video-app-run.html
+```
 
 ![the Run screen while non_mandatory_tour_frequency runs: steps done and running, and what the run prints](ui-run.png)
 
@@ -268,7 +284,7 @@ any other run as the base.
 
 ### The report of a calibration
 
-![the report of a calibration: 50 of 51 target rows met, 43 before, the one that is still off, the command that keeps the new numbers, and every row before and after beside its target](ui-calibration.png)
+![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](ui-calibration.png)
 
 A run that [`choicegraph calibrate`](calibration.md) made opens on its report, and the list of runs says how many target rows each
 one met. The targets in these pictures are made up.
@@ -277,16 +293,17 @@ one met. The targets in these pictures are made up.
 - **What to do next**: a calibration does not change your project. The box says where the new numbers are, with a link that
   compares them with the base, and the command that makes them the project's own.
 - **Before and after**: a line for each target row, from where it was (hollow) to where it is (filled). The green band is the
-  tolerance. In a target of more than 12 rows, those that were met all along are folded. **sample** is the `n` of the
-  [target's CSV](calibration.md#targets), where it has one: how many observations are behind the target. With few, the target itself is unsure.
+  tolerance. In a target of more than 12 rows, those that were met all along are folded.
+- **How sure each target is**: **sample** is how many observations are behind it, the `n` of the target's CSV, where it has one. Yellow marks a
+  target that [few observations](calibration.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
 
-Click a row to see which changes moved it, and by about how much. When nothing that the calibration may change moves a row that is
+Click a row to see which changes moved it, by about how much, and what its sample did to its tolerance. When nothing that the calibration may change moves a row that is
 still off, it says so:
 
-![one row opened: from 3.8% to 4.1% against a target of 2.6%, and the five shifts that moved it most, each with a bar](ui-calibration-row.png)
+![one row opened: from 3.1% to 0.9% against a target of 1.2%, a sample of 190 that makes the tolerance wider, and the shifts that moved it, each with a bar](ui-calibration-row.png)
 
 **What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
-with a link to the model:
+with a link to the model. A shift that rests on few observations is named under the table:
 
 ![the shifts of the calibration as bars, one opened to its two coefficients, before and after](ui-calibration-changed.png)
 
@@ -294,6 +311,10 @@ Below are the targets that were only reported, the watched summaries, and the pa
 as for any other.
 
 ## Compare
+
+```{raw} html
+:file: _generated/showcase/video-app-compare.html
+```
 
 ![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](ui-compare.png)
 
