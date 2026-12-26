@@ -120,9 +120,11 @@ def options(model, given, decl) -> dict:
             f"with: keep: says which of the spec's logsums goes in which column, e.g. "
             f"{{workplace_modechoice_logsum: tour_mode_choice}}, not {keep!r}"
         )
-    for name in keep.values():
-        if name not in model.logsums:
+    for column, name in keep.items():
+        if settings.name(f"with: keep: {column}:", name) not in model.logsums:
             raise SpecError(f"keep: {name!r} is not one of the spec's logsums: {sorted(model.logsums)}")
+    if given.get("logsum_as") is not None:
+        settings.name("with: logsum_as:", given["logsum_as"])
     solve = _solve_options(model, given["shadow_pricing"]) if "shadow_pricing" in given else None
     return {"keep": keep, "logsum_as": given.get("logsum_as"), "shadow_pricing": solve}
 
@@ -162,8 +164,6 @@ def location(step, model, compiled):
     where = f"{model.name} (kind activitysim.location)"
     opts = step.options
     keep, as_column = opts["keep"], opts["logsum_as"]
-    if (keep or as_column) and step.mode != "micro":
-        raise SpecError(f"{where}: keep: and logsum_as: store a value for each chooser, so they run in micro mode")
     prepared = step.prepare(model)
     final = _simulate(step, model, compiled, prepared, opts["shadow_pricing"], where)
     values = {}
@@ -197,7 +197,24 @@ def meets(model, options: dict) -> str | None:
     return "shadow pricing" if options["shadow_pricing"] else None
 
 
-KIND = Kind(run=location, options=options, writes=writes, plain=True, call_inputs=call_inputs, meets=meets, summed=True)
+def micro(model, options) -> str:
+    if options["keep"] or options["logsum_as"]:
+        return "keep: and logsum_as: store a value for each chooser"
+    solve = options["shadow_pricing"]
+    simulated = isinstance(solve, dict) and solve["method"] == "simulation"
+    return "the simulation method chooses again for some choosers" if simulated else ""
+
+
+KIND = Kind(
+    run=location,
+    options=options,
+    writes=writes,
+    plain=True,
+    call_inputs=call_inputs,
+    meets=meets,
+    summed=True,
+    micro=micro,
+)
 
 
 def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.ndarray:
@@ -221,8 +238,6 @@ def _simulate(step, model, compiled, prepared, solve: Solve | dict | None, where
         return prepared.run(compiled)
     if isinstance(solve, Solve):
         return expected.solve(step, model, compiled, solve, prepared)
-    if solve["method"] == "simulation" and step.mode != "micro":
-        raise SpecError(f"{where}: the simulation method chooses again for some choosers, so it runs in micro mode")
     return _ShadowPricing(step, compiled, prepared, solve).run()
 
 

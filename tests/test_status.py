@@ -243,3 +243,35 @@ def test_trace_tells_a_column_that_a_step_names_from_one_it_meets_in_the_whole_t
 
     columns = ("price", "use", "vacant_floorspace", "zone", "floorspace")
     assert [c for c in columns if whole(c)] == ["floorspace"]
+
+
+def _fails(proj):
+    steps = proj / "packages" / "travel" / "steps.py"
+    good = steps.read_text()
+    steps.write_text(
+        good.replace("def accessibility(step):", "def accessibility(step):\n    raise RuntimeError('oops')")
+    )
+    return steps, good
+
+
+def test_a_run_that_failed_is_compared_by_its_latest_checkpoint(tmp_path, capsys):
+    proj = copy_city(tmp_path / "city")
+    steps, good = _fails(proj)
+    opt = ["--option", "households=30", "-q", "--no-compile"]
+    assert cli.main(["run", str(proj), "--name", "a", "--checkpoint", "all", *opt]) == 1
+    capsys.readouterr()
+    failed = proj / "runs" / "a"
+    assert stale(proj, failed) == {"accessibility": "did not run"}
+    assert cli.main(["status", str(failed)]) == 1
+    assert "the run did not finish; this is its latest checkpoint, " in capsys.readouterr().out
+    steps.write_text(good)  # mended: the steps that ran are of a file that changed
+    assert set(stale(proj, failed)) == {"make_tours", "accessibility", "tour_mode"}
+
+
+def test_a_run_that_failed_without_a_checkpoint_says_what_to_do(tmp_path, capsys):
+    proj = copy_city(tmp_path / "city")
+    _fails(proj)
+    assert cli.main(["run", str(proj), "--name", "a", "--option", "households=30", "-q", "--no-compile"]) == 1
+    capsys.readouterr()
+    assert cli.main(["status", str(proj / "runs" / "a")]) == 2
+    assert "this run failed and has no checkpoint" in capsys.readouterr().err

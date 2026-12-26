@@ -267,3 +267,11 @@ def test_python_steps_take_with_but_not_kind(tmp_path):
     )
     with pytest.raises(SpecError, match="kind: is for model steps"):
         load_package(pkg)
+
+
+def test_a_column_of_a_step_that_chooses_for_none_of_the_template_is_said(tmp_path):
+    root = make(tmp_path)
+    spec = root / "packages" / "activitysim" / "models" / "work_place.yaml"
+    spec.write_text(spec.read_text().replace("chooser.works == 1", "chooser.works == 9"))
+    with pytest.warns(UserWarning, match="work_access: work_place chooses for none of the persons of the templates"):
+        choicegraph.open(root).simulate()

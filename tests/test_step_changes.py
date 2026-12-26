@@ -330,3 +330,18 @@ def test_a_step_moves_beside_one_whose_label_has_a_dot():
     items = [step_changes.Item(label, "s", {}, "") for label in ("od_matrices.trips", "a", "b")]
     moved, _ = step_changes.arrange("travel", items, {"b": {"before": "travel.od_matrices.trips"}})
     assert [i.label for i in moved] == ["b", "od_matrices.trips", "a"]
+
+
+@pytest.mark.parametrize("change", ["tour_mod: {chunk_mb: 64}", "tour_mode: {python: steps.other}"])
+def test_a_wrong_change_is_placed_in_the_project_that_makes_it(parent, tmp_path, change):
+    path = parent / "project.yaml"
+    line = path.read_text().count("\n") + 2
+    with path.open("a") as f:
+        f.write(f"steps:\n  {change}\n")
+    child = tmp_path / "placed"
+    child.mkdir()
+    (child / "project.yaml").write_text(f"extends: {parent}\n")
+    for project in (parent, child):
+        with pytest.raises(SpecError, match="steps: ") as e:
+            choicegraph.open(project)
+        assert f"{Path(parent.name) / 'project.yaml'}:{line}: " in str(e.value)

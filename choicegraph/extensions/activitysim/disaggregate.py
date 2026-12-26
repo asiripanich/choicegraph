@@ -87,7 +87,7 @@ def accessibility(ctx: StepContext) -> None:
     owner = _proto_population(ctx, sandbox, opts["templates"], link, origins, where)
 
     n_zones = zones.height
-    size = _sample_size(opts.get("destinations", 0), n_zones, where)
+    size = _sample_size(opts.get("destinations") or 0, n_zones, where)
     per_household = []
     computed: dict[str, tuple[str, pl.DataFrame]] = {}  # step -> its choosers' table and logsums: columns share a step
     for column, how in opts["columns"].items():
@@ -112,12 +112,13 @@ def accessibility(ctx: StepContext) -> None:
                     )
                 rows = rows.filter(key_texts(rows[col]) == key_text(value))
                 ls = ls.filter(pl.col(key).is_in(rows[decl.entities[table].key].implode()))
-            if not ls.height:
-                warnings.warn(
-                    f"{where}: columns: {column}: where: none of the {chooser} of the templates that {step} computes "
-                    f"utilities for has {', '.join(f'{c} {v}' for c, v in conditions.items())}, so the column is empty",
-                    stacklevel=2,
-                )
+        if not ls.height:
+            has = ", ".join(f"{c} {v}" for c, v in conditions.items())
+            why = f"where: none of the {chooser} of the templates that {step} computes utilities for has {has}"
+            none = f"{step} chooses for none of the {chooser} of the templates (its filter: leaves them all out)"
+            warnings.warn(
+                f"{where}: columns: {column}: {why if conditions else none}, so the column is empty", stacklevel=2
+            )
         per_household.append(ls.group_by(HOUSEHOLD).agg(pl.col("logsum").mean().alias(column)))
 
     _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, where)

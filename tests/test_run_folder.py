@@ -1,5 +1,7 @@
 """`choicegraph run PROJECT` saves to PROJECT/runs/NAME; run.json says how the run is going."""
 
+import errno
+import io
 import json
 import os
 import shutil
@@ -9,10 +11,13 @@ from pathlib import Path
 import pytest
 
 import choicegraph
+import stops_project
 from choicegraph.cli import main
 from choicegraph.core.saved import runs, seeds, study_runs
+from choicegraph.core.saved.results import Results
 from choicegraph.errors import SpecError
 from choicegraph.machine.files import discard
+from choicegraph.machine.shared_log import Log
 from citydata import dies_after
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -550,3 +555,83 @@ def test_a_run_goes_while_the_process_that_wrote_it_last_is_there(tmp_path):
     assert not {"pid", "host", "written"} & runs.read(folder).keys()
     record = study_runs.Record(tmp_path / "runs" / "limits", tmp_path, {}, {"started": long_ago, "runs": {}})
     assert record.meta["started"] == long_ago and runs.going(record.meta)
+
+
+def no_room(*args, **kwargs):
+    raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+
+def test_a_run_that_cannot_write_its_first_files_puts_the_last_one_back(city, monkeypatch, capsys):
+    base = city / "runs" / "base"
+    assert main(["run", str(city), *OPT]) == 0
+    before = meta(base)
+    with monkeypatch.context() as full:
+        full.setattr(runs, "write_config", no_room)
+        assert main(["run", str(city), *OPT]) == 2
+        said = capsys.readouterr().err
+        assert "cannot be written to" in said and "nothing was run" in said and "Traceback" not in said
+    assert meta(base) == before and not (city / "runs" / "base.before").exists()
+    with monkeypatch.context() as full:
+        full.setattr(runs, "write_config", no_room)
+        assert main(["run", str(city), "--name", "new", *OPT]) == 2
+    assert not (city / "runs" / "new").exists()
+
+
+def test_a_run_json_is_written_over_itself_on_a_full_disk(tmp_path, monkeypatch):
+    marker = tmp_path / "run.json"
+    runs.put(marker, {"status": "running"})
+    write = Path.write_bytes
+    monkeypatch.setattr(Path, "write_bytes", lambda p, b: no_room() if p.suffix == ".new" else write(p, b))
+    runs.put(marker, {"status": "failed", "message": "x" * 200})
+    assert json.loads(marker.read_text())["status"] == "failed" and list(tmp_path.iterdir()) == [marker]
+    with pytest.raises(OSError):  # it needs another block of the disk
+        runs.put(marker, {"status": "failed", "message": "x" * 5000})
+    assert json.loads(marker.read_text())["message"] == "x" * 200
+
+
+class SmallDisk(io.BytesIO):
+    """A file on a disk that has room for ten bytes."""
+
+    def write(self, text):
+        return super().write(text) if self.tell() + len(text) <= 10 else no_room()
+
+
+def test_a_log_on_a_full_disk_does_not_stop_the_run():
+    disk = SmallDisk()
+    log = Log(disk, encoding="utf-8", line_buffering=True)
+    for line in ("first\n", "the second\n", "3\n"):  # it takes no more after the second, so that the log has no hole
+        assert log.write(line) == len(line)
+    assert disk.getvalue() == b"first\n" and log.lost is not None and log.lost.errno == errno.ENOSPC
+    log.close()
+
+
+def test_a_folder_that_cannot_be_set_aside_is_said(city, monkeypatch, capsys):
+    """A network drive answers so while another program has a file open."""
+    assert main(["run", str(city), *OPT]) == 0
+
+    def busy(self, target):
+        raise OSError(errno.EBUSY, os.strerror(errno.EBUSY), str(self))
+
+    monkeypatch.setattr(Path, "rename", busy)
+    assert main(["run", str(city), *OPT]) == 2
+    said = capsys.readouterr().err
+    assert "cannot be set aside for the new run" in said and "close it, or give the new run another --name" in said
+
+
+def test_a_run_that_died_is_not_called_running(city):
+    folder = city / "runs" / "base"
+    assert main(["run", str(city), *OPT]) == 0
+    (folder / "run.json").write_text(json.dumps({**meta(folder), "status": "running", "pid": 2**22 + 12}))
+    with pytest.raises(SpecError, match="the run is stopped; compare reads finished runs"):
+        Results.of(folder, "compare")
+
+
+def test_a_fractional_run_names_the_steps_that_need_one_choice_before_it_starts(tmp_path, capsys):
+    root = stops_project.make(tmp_path)
+    assert main(["run", str(root), "--mode", "fractional", *OPT[2:]]) == 2
+    said = capsys.readouterr().err
+    assert "--mode fractional does not fit these steps, so nothing was run:" in said
+    assert "td runs in micro mode only: each stop starts where the one before ended" in said
+    assert not (root / "runs").exists()
+    with pytest.raises(SpecError, match="td runs in micro mode only: each stop"):
+        choicegraph.open(root).simulate(mode="fractional")

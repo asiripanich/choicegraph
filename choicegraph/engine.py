@@ -32,7 +32,7 @@ import polars as pl
 
 from . import no_alternative
 from .data import DataContext, key_text
-from .errors import DataError, SpecError
+from .errors import ChoicegraphError, DataError, SpecError
 from .evaluator import Evaluator
 from .kernels.plan import NotPlanned, TextValue
 from .kernels.report import computed, given, refused
@@ -117,21 +117,24 @@ def load_coefficients(path: str | Path) -> pl.DataFrame:
 def _read_coefficients(path: str | Path) -> pl.DataFrame:
     try:
         df = pl.read_csv(path, comment_prefix="#", infer_schema_length=0)
+    except pl.exceptions.NoDataError:
+        raise _in_file(str(path), "is empty; its first line names the columns, such as name,index,value") from None
     except pl.exceptions.ComputeError as exc:
         first = str(exc).splitlines()[0]
-        raise SpecError(
-            f"{path}: cannot read the coefficients CSV ({first}); a row has more fields than the header, "
-            f"often a comma in a note: put the note in double quotes"
-        ) from exc
+        why = (
+            "save it as UTF-8 text"
+            if "utf" in first.lower()
+            else "a row has more fields than the header, often a comma in a note: put the note in double quotes"
+        )
+        raise _in_file(str(path), f"cannot read the coefficients CSV ({first}); {why}") from exc
     return _normalise_coefs(df, str(path))
 
 
 def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFrame:
     """df, as written in a CSV or already loaded, as columns name, index, value, alt
     (alt is "" for a value row)."""
-    missing = [c for c in ("name",) if c not in df.columns]
-    if missing:
-        raise SpecError(f"{where}: needs a name column")
+    if "name" not in df.columns:
+        raise _in_file(where, "needs a name column")
     if "index" not in df.columns:
         df = df.with_columns(index=pl.lit(""))
     df = df.with_columns(pl.col("index").cast(pl.String).fill_null("").str.strip_chars())
@@ -141,7 +144,11 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
         columns = [c for c in df.columns if c not in _KEY_COLUMNS]
         cells = [c for c in ("value", *columns) if c in df.columns]
         if not cells:
-            raise SpecError(f"{where}: needs a value column, or one column per alternative")
+            raise _in_file(where, "needs a value column, or one column per alternative")
+        df = df.filter(~pl.all_horizontal(_empty_cell(df, c) for c in df.columns))  # an empty line says nothing
+        if len(nameless := df.filter(_empty_cell(df, "name"))):
+            said = ",".join("" if v is None else str(v) for v in nameless.row(0))
+            raise _in_file(where, f"a row has no name: {said}")
         try:
             df = df.with_columns(
                 (pl.col(c).str.strip_chars().replace("", None) if df[c].dtype == pl.String else pl.col(c))
@@ -163,9 +170,9 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
             filled = [c for c in columns if row[c] is not None]
             value = row.get("value")
             if value is not None and filled:
-                raise SpecError(f"{where}: row {shown} fills both value and {filled[0]}; fill one or the other")
+                raise _in_file(where, f"row {shown} fills both value and {filled[0]}; fill one or the other")
             if value is None and not filled:
-                raise SpecError(f"{where}: row {shown} has no value, under value or under an alternative")
+                raise _in_file(where, f"row {shown} has no value, under value or under an alternative")
             if value is not None:
                 long.append((i, row["name"], row["index"], value, ""))
             long += [(i, row["name"], row["index"], row[c], c) for c in filled]
@@ -178,6 +185,11 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
     if dupes.height:
         raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}")
     return out
+
+
+def _empty_cell(df: pl.DataFrame, column: str) -> pl.Expr:
+    cell = pl.col(column)
+    return cell.is_null() | (cell.str.strip_chars() == "") if df[column].dtype == pl.String else cell.is_null()
 
 
 def _in_file(where: str, what: str) -> SpecError:
@@ -1222,10 +1234,15 @@ class BoundModel(Evaluator):
         for passed in () if sample is None else sample.stops:
             self._stop(passed)
         self.warm_skims()
-        # a bind that keeps no terms keeps no columns either
-        if (error := blank_availability(self if terms else self.take(slice(None)))) is not None:
-            self._stop(error)
-        self._compute_utilities()
+        try:
+            # a bind that keeps no terms keeps no columns either
+            if (error := blank_availability(self if terms else self.take(slice(None)))) is not None:
+                self._stop(error)
+            self._compute_utilities()
+        except (TypeError, ValueError) as exc:  # what NumPy says of text names no column
+            if not isinstance(exc, ChoicegraphError) and (said := no_alternative.text_as_number(self)):
+                raise DataError(said) from exc
+            raise
 
     def _compute_utilities(self) -> None:
         """Sum the terms into the utilities `utilities()` gives, and stop when a chooser can't choose."""

@@ -164,11 +164,6 @@ def choose(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFrame | 
     project's, so the steps after this one read it too: the windows and chains it fills and the columns it keeps.
     rows: the choosers, without the model's prepare: columns (default: the step's table)."""
     seq = _sequence(model)
-    if ctx.mode != "micro":
-        seen = "windows the one before filled" if seq.timetable else "choices the one before made"
-        raise SpecError(
-            f"{model.name}: sequence: chooses round by round, each round seeing the {seen}, so it runs in micro mode only"
-        )
     return (_on_windows if seq.timetable else _on_the_table)(ctx, model, compiled, rows)
 
 

@@ -1,6 +1,8 @@
 """`choicegraph lint` says each mistake once, in one line, at the file and line to change, with the nearest name; what it
 could not check because of that mistake it does not complain about."""
 
+import re
+
 import numpy as np
 import pytest
 
@@ -9,7 +11,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.extensions import extension_model
 from choicegraph.errors import SpecError
 from choicegraph.omx import convert_omx, write_omx
-from citydata import copy_city
+from citydata import copy_city, copy_with_destination
 
 
 def _edit(path, old, new):
@@ -142,3 +144,103 @@ def test_two_runs_named_side_by_side_get_the_command_to_use(city, monkeypatch, c
 def test_an_extension_model_that_is_not_there_names_the_nearest():
     with pytest.raises(SpecError, match="did you mean 'free_parking'"):
         extension_model("activitysim.free_parkin")
+
+
+TRAVEL = "packages/travel/"
+
+
+def _code(city, text: str) -> None:
+    steps = city / TRAVEL / "steps.py"
+    steps.write_text(steps.read_text() + text)
+
+
+def test_what_a_step_adds_to_a_list_or_a_set_is_no_write_to_a_table(city):
+    _edit(
+        city / TRAVEL / "steps.py",
+        '    p = step.table("persons")',
+        '    seen, names, said = set(), ["x"], {}\n    seen.add("x")\n    names.remove("x")\n    said.update("")\n'
+        '    p = step.table("persons")',
+    )
+    assert describe(city).problems == []
+
+
+def test_a_column_that_only_a_later_step_makes_is_a_problem(city):
+    package = city / TRAVEL / "package.yaml"
+    _code(
+        city,
+        "\n\ndef late(step):\n    t = step.table('tours')\n    step.attach('tours', t.select('tour_id', lateness=1))\n"
+        "\n\ndef early(step):\n    step.table('tours').select('lateness')\n",
+    )
+    at = "  - model: models/tour_mode.yaml\n"
+    early = "  - {python: steps.early, reads: [tours.lateness], writes: []}\n"
+    late = "  - {python: steps.late, reads: [tours], writes: [tours.lateness]}\n"
+    _edit(package, at, early + at + late)
+    assert _only(city).endswith("early: reads tours.lateness, which late makes, a step that runs after it")
+    _edit(package, early, "")
+    _edit(package, late, late + early)
+    assert describe(city).problems == []
+
+
+def test_a_derived_column_that_reads_a_skim_or_a_period_no_store_holds_is_a_problem(city, tmp_path):
+    omx = tmp_path / "skims.omx"
+    write_omx(omx, np.array([1, 2]), [(n, np.ones((2, 2))) for n in ("dist", "car_time__AM")])
+    convert_omx([omx], city / "inputs" / "store")
+    _edit(city / "project.yaml", "data: data.py:build\n", "data: data.py:build\nskims: store\n")
+    at = "      dest_zone: person.work_zone\n"
+    formulas = ("skim('dist', 'AM', home_zone, dest_zone)", "skim('car_time', 'AM', home_zone, dest_zone)")
+    wrong = ("skim('distt', 'AM', home_zone, dest_zone)", "skim('car_time', 'PM', home_zone, dest_zone)")
+    lines = [f"      f{i}: {f}\n" for i, f in enumerate((*formulas, *wrong))]
+    line = _edit(city / TRAVEL / "entities.yaml", at, at + "".join(lines))
+    found = [p for p in describe(city).problems if "a derived column reads skim" in p]
+    assert [p.partition(": ")[2] for p in found] == [
+        "tours.f2: a derived column reads skim 'distt', which no store holds; did you mean 'dist'?",
+        "tours.f3: a derived column reads skim 'car_time' in the period 'PM', which the store holds for AM",
+    ]
+    assert f"entities.yaml:{line + 3}: " in found[0]
+
+
+def test_a_coefficient_that_only_a_logsum_lacks_is_a_problem(tmp_path):
+    city = copy_with_destination(tmp_path / "city")
+    models = city / TRAVEL / "models"
+    package = city / TRAVEL / "package.yaml"
+    _edit(package, "  - model: models/tour_mode.yaml\n", "")  # so that only the destination's logsum reads it
+    _edit(models / "tour_mode.csv", "b_pass,", "b_pas,")
+    (problem,) = [p for p in describe(city).problems if "logsums: tour_mode" in p]
+    assert "b_pass" in problem
+
+
+def test_a_file_of_steps_that_is_not_python_is_one_line(city, capsys):
+    _code(city, "\ndef broken(:\n")
+    line = (city / TRAVEL / "steps.py").read_text().count("\n")
+    assert main(["lint", str(city)]) == 1
+    out = "".join(capsys.readouterr())
+    assert f"steps.py:{line}: this is not Python: " in out and "Traceback" not in out
+    assert main(["graph", str(city)]) == 0  # the graph of the rest, and that there is a problem
+    assert "1 lint problem" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "file, old, new, says",
+    [
+        ("entities.yaml", "home_zone: {to: zones}", "home_zone: {to: zonez}", "entity 'zonez' .*did you mean 'zones'"),
+        ("entities.yaml", "dest_zone: person.work_zone", "dest_zone: person.wrk_zone", "did you mean 'work_zone'"),
+        ("entities.yaml", "as: person", "as: hh", "alias 'hh' is used by households and persons"),
+        ("../../project.yaml", "run: [travel]", "run: [travl]", "travl"),
+        ("../../project.yaml", "run: [travel]", "run: [travel.stepz]", "stepz"),
+    ],
+)
+def test_a_mistake_in_a_declaration_has_its_file_and_line(city, file, old, new, says):
+    path = city / TRAVEL / file
+    line = _edit(path, old, new)
+    problems = [p for p in describe(city).problems if re.search(says, p)]
+    assert problems and all(f"{path.name}:{line}: " in p for p in problems), describe(city).problems
+
+
+@pytest.mark.parametrize("sample", ["-1", "0", "1.5", "abc", "{households: 3}", "true"])
+def test_a_sample_that_a_run_refuses_is_refused_by_lint(city, capsys, sample):
+    path = city / "project.yaml"
+    line = path.read_text().count("\n") + 1
+    with path.open("a") as f:
+        f.write(f"sample: {sample}\n")
+    assert main(["lint", str(city)]) in (1, 2)
+    assert f"project.yaml:{line}: sample: " in "".join(capsys.readouterr())

@@ -34,12 +34,18 @@ from .tables import WRITE_TABLES
 Find = Callable[[str], Path | None]
 
 
-def _settings(name: str, allowed: tuple[str, ...] = (), needs: tuple[str, ...] = (), says: str = "") -> Callable:
-    """A check of a step's with: that allows `allowed` keys and needs `needs`; `says` says what they are."""
+def _settings(
+    name: str, allowed: tuple[str, ...] = (), needs: tuple[str, ...] = (), says: str = "", names: tuple[str, ...] = ()
+) -> Callable:
+    """A check of a step's with: that allows `allowed` keys and needs `needs`; `says` says what they are. names: those
+    that give one name, such as a column's."""
 
     def options(given: dict, find: Find, where: str) -> dict[str, Any]:
         try:
             settings.takes(given, allowed, says, needs)
+            for key in names:
+                if key in given:
+                    settings.name(f"with: {key}:", given[key])
         except SpecError as exc:
             raise SpecError(f"{where}: activitysim.{name} {exc}") from None
         return dict(given)
@@ -72,6 +78,7 @@ def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
         (),
         "purpose: and destination: (the labels of those two steps, trip_purpose and trip_destination if left out) "
         "and max_iterations: (5 if left out)",
+        ("purpose", "destination"),
     )(given, find, where)
     opts = {"purpose": "trip_purpose", "destination": "trip_destination", **opts}
     tries = opts.setdefault("max_iterations", 5)
@@ -96,7 +103,7 @@ def _skims_of_nearest(options: dict) -> list[str]:
 
 
 def _nearest_options(name: str, allowed: tuple[str, ...], needs: tuple[str, ...], says: str) -> Callable:
-    check = _settings(name, allowed, needs, says)
+    check = _settings(name, allowed, needs, says, tuple(key for key in ("stations",) if key in allowed))
 
     def options(given: dict, find: Find, where: str) -> dict[str, Any]:
         opts = check(given, find, where)
@@ -104,6 +111,9 @@ def _nearest_options(name: str, allowed: tuple[str, ...], needs: tuple[str, ...]
             raise SpecError(
                 f"{where}: activitysim.{name}: nearest: names the skim and its period, {{skim: ..., period: ...}}"
             )
+        for key, value in opts["nearest"].items():
+            if value is not None or key == "skim":
+                settings.name(f"{where}: activitysim.{name}: nearest: {key}:", value)
         return opts
 
     return options
@@ -131,10 +141,27 @@ def _accessibility_options(given: dict, find: Find, where: str) -> dict[str, Any
         or not all(isinstance(how, dict) and "step" in how for how in columns.values())
     ):
         raise SpecError(f"{where}: columns: maps each households column to {{step: ...}}")
+    if opts.get("merge_on"):
+        settings.names(f"{where}: merge_on:", opts["merge_on"])
+    if (weight := opts["origins"].get("weight")) is not None:
+        settings.name(f"{where}: origins: weight:", weight)
+    for at, number in {
+        "origins: size:": opts["origins"].get("size"),
+        "destinations:": opts.get("destinations"),
+    }.items():
+        if number is not None and (isinstance(number, bool) or not isinstance(number, int | float) or number < 0):
+            raise SpecError(f"{where}: {at} is a number, 0 or more, not {number!r}")
     for column, how in columns.items():
         _inner_keys(f"{where}: columns: {column}:", how, ("step", "where"))
+        settings.name(f"{where}: columns: {column}: step:", how["step"])
+        for name, value in (how.get("where") or {}).items() if isinstance(how.get("where"), dict) else ():
+            settings.one_value(f"{where}: columns: {column}: where: {name}:", value)
         if not isinstance(how.get("where") or {}, dict):
             raise SpecError(f"{where}: columns: {column}: where: maps a column to its value, {{tour_type: shopping}}")
+    if not isinstance(opts["templates"], dict) or not opts["templates"]:
+        raise SpecError(f"{where}: templates: maps a table to its csv file, not {opts['templates']!r}")
+    for table, file in opts["templates"].items():
+        settings.name(f"{where}: templates: {table}:", file)
     return opts
 
 
@@ -179,6 +206,7 @@ STEPS = {
             tuple(escorting.ORDERS.values()),
             tuple(escorting.ORDERS.values()),
             "drop_off_order: and pick_up_order:, the persons columns that order the children in a car",
+            tuple(escorting.ORDERS.values()),
         ),
         escorting.tours_reads,
         lambda options: ["escort_bundles", "tours"],
@@ -219,6 +247,7 @@ STEPS = {
         lambda options: ["trips", "log"],
         "another try for the legs whose stops found no zone; what still fails is dropped",
         check=trips.check,
+        micro="it tries again the stops that found no zone",
     ),
     "parked_trip_ends": ExtensionStep(
         matrices.parked_trip_ends,

@@ -909,7 +909,11 @@ def unparse(body: ast.AST) -> str:
     """ast.unparse that prints a shared local by its name instead of expanding it."""
 
     def name(n):
-        return ast.Name(n._local_key[0], ast.Load()) if getattr(n, "_local_key", None) and n is not body else None
+        if getattr(n, "_local_key", None) and n is not body:
+            return ast.Name(n._local_key[0], ast.Load())
+        if isinstance(n, ast.Attribute) and is_param_leaf(n) and is_constant_name(n.attr):
+            return ast.Name(n.attr, ast.Load())  # inside, a constant is the parameter p.c.name; it is written c.name
+        return None
 
     # a utility of hundreds of terms is a left-nested sum as deep as it is long, and ast.unparse recurses
     depth, node = 0, body
@@ -918,9 +922,6 @@ def unparse(body: ast.AST) -> str:
     keep = sys.getrecursionlimit()
     sys.setrecursionlimit(max(keep, 8 * depth + 2000))
     try:
-        return _SHOWN.sub("c.", ast.unparse(_changed(body, name)))
+        return ast.unparse(_changed(body, name))
     finally:
         sys.setrecursionlimit(keep)
-
-
-_SHOWN = re.compile(r"\bp\.c\.(?=[A-Za-z_])")  # a constant is the parameter p.c.name inside; it is written c.name

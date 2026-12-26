@@ -83,3 +83,19 @@ def test_chunks_choose_what_one_chunk_chooses(tmp_path, method):
         return cg.log.frame.sort("model", "chooser_id" if "chooser_id" in cg.log.frame.columns else "key")
 
     assert run(tmp_path / "a", None).equals(run(tmp_path / "b", 1e-9))
+
+
+def test_no_tours_at_all(tmp_path):
+    root = make(tmp_path)
+    data = root / "data.py"
+    data.write_text(
+        data.read_text()
+        .replace(
+            '"tour_id": [100, 200, 300], "vehicle_occup_1": [None, None, None]', '"tour_id": [], "vehicle_occup_1": []'
+        )
+        .replace("[100, 200, 300], [10, 20, 30]", "[], []")
+    )
+    cg = choicegraph.open(root)
+    cg.simulate()
+    tours = cg.view("tours")
+    assert tours.height == 0 and {f"vehicle_occup_{i}" for i in ("1", "2", "3_5")} <= set(tours.columns)

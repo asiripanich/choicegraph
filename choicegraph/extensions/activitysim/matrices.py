@@ -33,11 +33,14 @@ trip that parks ends there, and the next trip of the tour starts there if it is 
 from __future__ import annotations
 
 import re
+from typing import Any
 
 import numpy as np
 import polars as pl
 
 from choicegraph.extend import DataError, SpecError, StepContext, write_omx
+
+from . import settings
 
 KEYS = ("matrices", "files", "tables", "periods", "mapping", "named")  # its with:
 _FIELD = re.compile(r"\{(\w*)\}")
@@ -59,6 +62,10 @@ def options(given: dict, find, where: str) -> dict:
     for file, tables in (given.get("tables") or {}).items():
         if "{period}" not in str(file) or not isinstance(tables, dict) or not tables:
             raise SpecError(f"{where}: tables: {file!r} needs {{period}} in the file name and {{table: class}}")
+    for period in given.get("periods") or ():
+        settings.one_value(f"{where}: periods:", period)
+    for at, name in _files(given):
+        settings.name(f"{where}: {at}", name)
     for file, periods in _shared(given):
         raise SpecError(
             f"{where}: with: the periods {', '.join(periods)} all go to {file}, so it would hold only the last of them: "
@@ -67,12 +74,19 @@ def options(given: dict, find, where: str) -> dict:
     named = given.get("named", NAMED)
     if not isinstance(named, str) or "{table}" not in named or set(_FIELD.findall(named)) - {"table", "period"}:
         raise SpecError(f'{where}: named: is a matrix\'s name with {{table}} in it, such as "{NAMED}", not {named!r}')
-    return {
-        **given,
-        "named": named,
-        "matrices": str(given.get("matrices", "trip_matrices")),
-        "mapping": str(given.get("mapping", "zone_number")),
-    }
+    out = {"matrices": "trip_matrices", "mapping": "zone_number", **given, "named": named}
+    for key in ("matrices", "mapping"):
+        settings.name(f"{where}: with: {key}:", out[key])
+    return out
+
+
+def _files(given: dict) -> list[tuple[str, Any]]:
+    """Where a file or a class of trips is named, and what the setting says."""
+    if by_period := given.get("files"):
+        return [(f"files: {period}:", file) for period, file in by_period.items()]
+    return [
+        (f"tables: {file!r}: {name}:", of) for file, tables in given["tables"].items() for name, of in tables.items()
+    ]
 
 
 def _shared(given: dict) -> list[tuple[str, list[str]]]:
@@ -96,8 +110,8 @@ def _spelt(periods: list | dict) -> dict[str, str]:
 def check(opts: dict, decl, known) -> list[str]:
     """What lint says about the settings: the od_matrices step they name and the classes their tables name."""
     classes = decl.matrix_classes(opts["matrices"])
-    if classes is None:
-        return [f"with: matrices: no od_matrices step sums {opts['matrices']!r}"]
+    if classes is None:  # no such matrices, which the step's reads: say
+        return []
     return [
         f"with: tables: {file!r} names classes the od_matrices step lacks: {missing}"
         for file, tables in (opts.get("tables") or {}).items()

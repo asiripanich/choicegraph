@@ -107,7 +107,8 @@ def write_skipped(frames: list[pl.DataFrame], out: Path) -> None:
 
 def read_steps(saves: list[Path]) -> pl.DataFrame:
     """The rows of the blocks' steps.csv as one: a row for each step, as the slowest block took it. The time is the
-    longest, the rows and the memory add up (a block's memory is its own, plus the shared skims it maps)."""
+    longest, the rows, the pairs and the memory add up (a block's memory is its own, plus the shared skims it maps).
+    A step is a kernel's when one block had pairs enough for it, and mixed when a block says so."""
     every = [saved_steps(Layout(p).steps) for p in saves]
     frames = [f for f in every if f.height] or every[:1]  # a block that ran no step says nothing
     base = frames[0]
@@ -123,7 +124,15 @@ def read_steps(saves: list[Path]) -> pl.DataFrame:
         none = table.select(pl.all_horizontal(pl.all().is_null()))[:, 0]  # a step with no value in any block
         return total.zip_with(~none, pl.Series([None] * len(total), dtype=total.dtype))
 
+    engines = column("engine")
+    engine = pl.coalesce(
+        *(pl.when(pl.any_horizontal(pl.all() == e)).then(pl.lit(e)) for e in ("mixed", "kernel", "numpy"))
+    )
     return base.with_columns(
+        engines.select(engine)[:, 0].alias("engine"),
+        added("kernel_pairs").alias("kernel_pairs"),
+        added("numpy_pairs").alias("numpy_pairs"),
+        column("kernel_note").select(pl.coalesce(pl.all()))[:, 0].alias("kernel_note"),
         column("seconds").select(pl.max_horizontal(pl.all()))[:, 0].alias("seconds"),
         added("rows").alias("rows"),
         added("chunks").alias("chunks"),

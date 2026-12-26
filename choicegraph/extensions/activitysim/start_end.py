@@ -22,8 +22,6 @@ _NAME = re.compile(r"^(\d+)_(\d+)$")
 
 def start_end(step, model, compiled):
     where = f"{model.name} (kind activitysim.start_end)"
-    if step.mode != "micro":
-        raise SpecError(f"{where}: each tour gets one start and end, so it runs in micro mode only")
     names = [str(a) for a in model.alternative_names]
     bad = [a for a in names if not _NAME.match(a)]
     if bad:
@@ -49,4 +47,4 @@ def writes(model, options) -> list[str]:
     return ["tours.start", "tours.end", "tours.duration"]
 
 
-KIND = Kind(run=start_end, writes=writes, plain=True, meets=never)
+KIND = Kind(run=start_end, writes=writes, plain=True, meets=never, micro="each tour gets one start and end")

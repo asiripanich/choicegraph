@@ -41,6 +41,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 from ..._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
 from ...errors import SpecError
@@ -49,7 +50,7 @@ from ...yaml_lines import at_file, key_lines, placed, shown
 from ..packages import step_changes
 from ..packages.decl import MeasureDecl, PackageDecl, StepDecl, chunk_mb
 from ..packages.entity_files import read_entities
-from ..packages.extensions import extension_model, find_step, installed, offers
+from ..packages.extensions import ask, extension_model, find_step, installed, offers
 from ..packages.runplan import STAGE_ID, check_labels
 from ..tables import matrices
 from ..tables.matrices import OD_MATRICES
@@ -162,7 +163,7 @@ def _steps(
     if estimated is not None:
         changes, more = step_changes.for_estimation(items, changes, estimated)
         items += [_inherited(pkg, label, stage) for label in more]
-    items, settings = step_changes.arrange(pkg.name, items, changes, ready)
+    items, settings = step_changes.arrange(pkg.name, items, changes, ready, places)
     if not runs:
         items = [item for item in items if item.label in (estimated or ())]
     steps = []
@@ -548,17 +549,26 @@ def _extension_step(s: dict, where: str, find, ext_step) -> dict:
     extra = s.get("with") or {}
     if not isinstance(extra, dict):
         raise SpecError(f"{where}: with: must be a mapping of the step's settings")
-    options = ext_step.options(extra, find, where)
+
+    def said(hook: str, *given: Any) -> Any:
+        try:
+            return ask(f"{hook}() of the step {s['use']}", getattr(ext_step, hook), *given)
+        except SpecError as exc:
+            if exc.__cause__ is None:  # one that the extension raised itself, for a wrong setting
+                raise
+            raise SpecError(f"{where}: {exc}") from exc.__cause__
+
+    options = said("options", extra, find, where)
     step = {
         "python": str(s["use"]),
         "use": str(s["use"]),
         "description": s.get("description") or ext_step.description,
-        "reads": ext_step.reads(options),
-        "writes": ext_step.writes(options),
+        "reads": said("reads", options),
+        "writes": said("writes", options),
         "with": options,
     }
     if ext_step.skims is not None:
-        step["skims"] = [str(x) for x in ext_step.skims(options)]
+        step["skims"] = [str(x) for x in said("skims", options)]
     return step
 
 

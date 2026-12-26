@@ -160,3 +160,15 @@ def test_a_long_step_says_its_chunk(caplog, monkeypatch):
             while not caplog.records and time.perf_counter() < until:
                 time.sleep(0.005)
     assert messages(caplog)[0].endswith("running, chunk 1 of 2")
+
+
+def test_a_step_put_together_from_blocks_has_the_engine_and_the_pairs_of_all(tmp_path):
+    """One block had too few pairs for a kernel."""
+    saves = []
+    for i, (engine, kernel, numpy, note) in enumerate([("numpy", 0, 10, None), ("kernel", 50, 2, "x: given")]):
+        saves.append(tmp_path / str(i))
+        saves[-1].mkdir()
+        block = {"name": "slow", "engine": engine, "kernel_pairs": kernel, "numpy_pairs": numpy, "kernel_note": note}
+        pl.DataFrame([block], schema=progress.SCHEMA).write_csv(saves[-1] / "steps.csv")
+    (row,) = read_steps(saves).select("engine", "kernel_pairs", "numpy_pairs", "kernel_note").rows()
+    assert row == ("kernel", 50, 12, "x: given")

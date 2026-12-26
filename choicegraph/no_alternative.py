@@ -19,6 +19,7 @@ import numpy as np
 import polars as pl
 
 from .errors import DataError
+from .spec_tree import unparse
 
 if TYPE_CHECKING:
     from .engine import BoundModel
@@ -89,7 +90,7 @@ def clauses(tree: ast.AST) -> list[ast.AST]:
 
 
 def clause_text(node: ast.AST | str) -> str:
-    text = node if isinstance(node, str) else ast.unparse(node)
+    text = node if isinstance(node, str) else unparse(node)
     return text if len(text) <= CLAUSE_CHARS else text[: CLAUSE_CHARS - 3] + "..."
 
 
@@ -104,7 +105,7 @@ def clause_lines(rows: pl.DataFrame) -> str:
             pl.col("leaves").min().alias("least"),
             pl.col("leaves").max().alias("most"),
             pl.col("others_leave").max().alias("others"),
-            pl.col("of").first(),
+            pl.col("of").max(),
             pl.len().alias("rows"),
         )
         .with_columns((pl.col("least") == 0).alias("empty"))
@@ -143,10 +144,15 @@ def diagnose(bound: "Evaluator", stranded: np.ndarray) -> NoAlternative:
                 mask[:, j] = np.broadcast_to(value, (n,))
             masks.append(mask)
             labels.append((clause_text(node), "" if template else str(alt.name)))
+    held = (
+        None  # the alternatives each chooser has: of one with a sample those it drew, or the places when it drew none
+    )
     if sub.picks is not None:
         drawn = sub.picks > 0
-        if not drawn.any(axis=1).all():  # else the sample left something, and its spare places would read as closed
-            masks.append(drawn)
+        some = drawn.any(axis=1)
+        held = drawn | ~some[:, None]
+        if not some.all():
+            masks.append(drawn | some[:, None])
             labels.append(("the sample drawn", ""))
     for j, alt in enumerate(spec.alternatives):
         for term in alt.terms:
@@ -156,7 +162,37 @@ def diagnose(bound: "Evaluator", stranded: np.ndarray) -> NoAlternative:
                 mask[:, slice(None) if template else j] = ~closed
                 masks.append(mask)
                 labels.append((f"{clause_text(term.source)} above minus infinity", "" if template else str(alt.name)))
-    return _no_alternative(bound, rows, labels, masks)
+    return _no_alternative(bound, rows, labels, masks, held)
+
+
+def text_as_number(bound: "Evaluator") -> str:
+    """Of a model that NumPy cannot compute because it reads text as a number: the first term or rule that does, and
+    the columns; "" when there is none."""
+    template = bool(bound.spec.alternatives_from)
+    for alt in bound.spec.alternatives:
+        parts = [("", alt.available)] if alt.available is not None else []
+        for source, expr in [*parts, *((term.source, term.expr) for term in alt.terms)]:
+            try:
+                value = np.asarray(bound.eval(expr.tree, template))
+                value.astype(float if source else bool)
+            except (TypeError, ValueError):
+                who = "" if template else f" of {alt.name}"
+                what = f"the term {clause_text(source)}{who}" if source else f"the availability{who}"
+                texts = {str(ref): _some_text(bound, ref, template) for ref in sorted(expr.refs, key=str)}
+                held = " and ".join(f"{name} holds text, such as {text!r}" for name, text in texts.items() if text)
+                return f"{bound.spec.name}: {what} takes text for a number{': ' + held if held else ''}"
+    return ""
+
+
+def _some_text(bound: "Evaluator", ref: "Ref", template: bool) -> str:
+    """A text that a column holds; "" of a column of numbers."""
+    try:
+        column = np.asarray(bound.resolve(ref, template))
+    except (TypeError, ValueError, KeyError, DataError):
+        return ""
+    if column.dtype.kind not in "OUS":
+        return ""
+    return next((v for v in column.ravel()[:STOP_ROWS].tolist() if isinstance(v, str)), "")
 
 
 def closed_by_prices(bound: "BoundModel", stranded: np.ndarray, prices: np.ndarray) -> NoAlternative:
@@ -170,10 +206,16 @@ def closed_by_prices(bound: "BoundModel", stranded: np.ndarray, prices: np.ndarr
 
 
 def _no_alternative(
-    bound: "Evaluator", rows: np.ndarray, labels: list[tuple[str, str]], masks: list[np.ndarray]
+    bound: "Evaluator",
+    rows: np.ndarray,
+    labels: list[tuple[str, str]],
+    masks: list[np.ndarray],
+    held: np.ndarray | None = None,
 ) -> NoAlternative:
-    """The error for these rows, from what each clause (its text and its alternative) leaves of the alternatives."""
+    """The error for these rows, from what each clause (its text and its alternative) leaves of the alternatives.
+    held: the alternatives that each row has (None: every one)."""
     n, J = len(rows), bound.J
+    held = np.ones((n, J), dtype=bool) if held is None else held
     failures = np.zeros((n, J), dtype=np.int16)
     for mask in masks:
         failures += ~mask
@@ -194,10 +236,10 @@ def _no_alternative(
                     "id": ids,
                     "clause": text,
                     "alternative": who,
-                    "leaves": mask.sum(axis=1).astype(np.int64),
+                    "leaves": (mask & held).sum(axis=1).astype(np.int64),
                     # an alternative the other clauses leave is one with no failures, or only this clause's
-                    "others_leave": ((failures == 0) | ((failures == 1) & ~mask)).sum(axis=1).astype(np.int64),
-                    "of": J,
+                    "others_leave": (((failures == 0) | ((failures == 1) & ~mask)) & held).sum(axis=1).astype(np.int64),
+                    "of": held.sum(axis=1).astype(np.int64),
                 },
                 schema=parts_schema,
             )
