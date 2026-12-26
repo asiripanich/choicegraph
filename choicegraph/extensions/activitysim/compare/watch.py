@@ -84,6 +84,7 @@ class Watch:
     explain: int = 0
     explained: list[tuple[int, pl.DataFrame]] = field(default_factory=list)  # chooser, BoundModel.explain's rows
     logsums: list[tuple[np.ndarray, np.ndarray]] = field(default_factory=list)
+    unable: list[np.ndarray] = field(default_factory=list)  # those with no alternative open to them on either side
     limit: str = ""  # why its choices cannot be compared, though ActivitySim's tables say them
     _looks: list[list[_Seen]] = field(default_factory=list)  # for our order of the alternatives, then for each other
     _chosen: list[Choices] = field(default_factory=list)
@@ -120,6 +121,12 @@ class Watch:
         self.draws.take_up_to(self.stream, ids, taken + waits + 1)
         if any(wrong) and len(self.explained) < self.explain:
             self._explain(bound, looks[self._order()], options, waits)
+
+    def without(self, ids: np.ndarray) -> None:
+        """Choosers that make no choice here, as no alternative is open to them. Where ActivitySim made one for them, they
+        are not told of: that is a difference."""
+        ids = ids.astype(np.int64)
+        self.unable.append(ids if self.theirs is None else ids[self._their_options(ids) < 0])
 
     def _order(self) -> int:
         """The order of the alternatives under which ActivitySim's choices are likeliest, over all choosers seen."""

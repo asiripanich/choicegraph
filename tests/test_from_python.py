@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -267,6 +268,13 @@ def test_a_file_of_the_project_may_hold_a_dataclass_and_its_own_errors_are_told(
     file.write_text("import math\nmath.nothing\n")
     with pytest.raises(AttributeError, match="module 'math' has no attribute 'nothing'"):
         load_file(file, "adapters")
+
+
+def test_two_threads_that_load_a_file_at_once_both_get_the_whole_of_it(tmp_path):
+    file = tmp_path / "data.py"
+    file.write_text("import time\n\ntime.sleep(0.2)\n\n\ndef build():\n    return 1\n")
+    with ThreadPoolExecutor(2) as both:
+        assert all(both.map(lambda _: hasattr(load_file(file, "data"), "build"), range(2)))
 
 
 def test_an_extension_that_no_longer_works_stops_only_a_project_that_names_it(city, tmp_path, monkeypatch):

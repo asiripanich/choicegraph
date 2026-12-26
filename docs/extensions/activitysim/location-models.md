@@ -130,8 +130,9 @@ availability:
 ```
 
 The choice sets the trip's `parking_zone` link; other trips have none (ActivitySim's
--1). A trip with no parking zone open to it stops the run with an error, where
-ActivitySim would give it -1.
+-1). A trip with no parking zone open to it stops the run with an error. Write
+`allow_zero_probs: true` for ActivitySim's way, which leaves such a trip without one:
+the [import](../../import-activitysim.md#where-a-trip-parks) writes it.
 
 ## Disaggregate accessibility
 

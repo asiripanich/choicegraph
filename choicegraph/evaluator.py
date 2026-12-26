@@ -138,6 +138,32 @@ class Evaluator:
         out.past_blanks = self.past_blanks
         return out
 
+    def repeated(self, given: pl.DataFrame, refs: Iterable[Ref]) -> Evaluator:
+        """Each chooser once for each row of `given`, whose values stand in the columns it names. It gives the values
+        of `refs` only, as it holds no column that they do not read."""
+        times = given.height
+        columns = {c for ref in refs for c in self.columns_read(ref)} - set(given.columns)
+        row, at = np.repeat(np.arange(self.n), times), np.tile(np.arange(times), self.n)
+        frame = self.choosers.select(sorted(columns | {self.id_col}))[row]
+        out = Evaluator(self.compiled, self.ctx, frame.with_columns(given[at]), self.unit)
+        for c in given.columns:  # the few values, not every row, tell its labels
+            labels, codes = factorise(given[c].to_numpy())
+            out._cache["factor", Ref("chooser", c)] = labels, codes[at]
+        return out
+
+    def columns_read(self, ref: Ref) -> set[str]:
+        """The columns of the choosers that the value of a reference depends on."""
+        if ref.ns == "chooser":
+            return {ref.name}
+        if ref.ns in self.ctx.relations:
+            relation = self.ctx.relations[ref.ns]
+            if isinstance(relation, str):  # the chooser's own row
+                return {ref.name}
+            ns, _, key = relation[1].rpartition(".")
+            return self.columns_read(Ref(ns or "chooser", key))
+        ends = [self.spec.od.get(ref.ns)] if ref.ns in ("orig", "dest") else self.spec.od.values()
+        return {c for end in ends if isinstance(end, Ref) for c in self.columns_read(end)}
+
     def _per_row(self, values: np.ndarray) -> np.ndarray:
         """Values per alternative as (1, J), or the (n, J) of a model that holds only drawn ones."""
         return values if values.ndim == 2 else values[None, :]
@@ -197,8 +223,8 @@ class Evaluator:
             ck = ("od_groups", key)
             if ck not in self._cache:
                 value = self.spec.od.get(key)
-                raw = self.resolve(value, template=False) if isinstance(value, Ref) else np.full(self.n, value)
-                self._cache[ck] = PeriodGroups(*factorise(np.asarray(raw)))
+                groups = self.factor(value) if isinstance(value, Ref) else factorise(np.full(self.n, value))
+                self._cache[ck] = PeriodGroups(*groups)
             return self._cache[ck]
         value = self.spec.od.get(key)
         if isinstance(value, Ref):
@@ -350,14 +376,8 @@ class Evaluator:
             .sort("_j")["_k"]
             .to_numpy()
         )
-        K = uniq.height
         base = choosers.drop([c for c in keys.columns if c in choosers.columns])
-
-        def each(s: slice) -> pl.DataFrame:
-            pair = np.arange(s.start, s.stop)
-            return base[pair // K].with_columns([pl.Series(c, uniq[c].to_numpy()[pair % K]) for c in uniq.columns])
-
-        return sub.row_logsums(self.ctx, self.n * K, each, stop=self._logsum_stop).reshape(self.n, K)[:, inverse]
+        return sub.repeated_logsums(self.ctx, base, uniq, stop=self._logsum_stop)[:, inverse]
 
     def eval(self, node: ast.AST, template: bool) -> Any:
         """The value of an expression."""

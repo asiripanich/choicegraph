@@ -73,7 +73,7 @@ def test_riders_stay_as_counted_and_the_other_modes_share_the_rest_of_the_runs_t
     # the run has 200 work tours of households with a car for each worker, where the survey has 100
     run = {("work", "enough"): 200.0, ("school", "any"): 10.0}
     found = {row[:3]: row[3:] for row in targets.mode_shares(observed, dict.fromkeys(run, 400.0), run)}
-    assert found["work", "enough", "walk to transit"] == (0.1, 0.005, 400)  # 20 riders, whatever the run's tours
+    assert found["work", "enough", "walk to transit"] == (0.1, 0.005, None)  # 20 riders, whatever the run's tours
     assert found["work", "enough", "drive alone"][0] == pytest.approx(0.9 * 60 / 80)
     assert found["work", "enough", "walk"] == (pytest.approx(0.9 * 20 / 80), pytest.approx(0.0409, abs=1e-4), 400)
     for key in run:

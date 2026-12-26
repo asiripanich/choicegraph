@@ -62,7 +62,9 @@ SKIM_NS = {
     "dp_skims": "dp",  # each candidate stop to the tour's primary destination (od.primary)
     "dpt_skims": "dp",
     "op_skims": "ov",  # origin to the parking zone (od.via: alt)
+    "opt_skims": "ov",
     "pd_skims": "vd",  # parking zone to the destination
+    "pdt_skims": "vd",
 }
 
 
