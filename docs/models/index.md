@@ -69,7 +69,7 @@ Read them in this order: the spec first, then what feeds it, then what runs arou
 | [Python steps](steps.md) | the rules every Python step follows | (none: ActivitySim steps can touch anything) |
 | [Calling one model](call.md) | compute one model's utilities from Python, on a saved run | (none) |
 
-The project around the models (`project.yaml`, inputs, loops) is under **Run it** in the menu.
+The project around the models is on [Projects and packages](../concepts/packages.md) and [Inputs and constants](inputs.md).
 
 ```{toctree}
 :hidden:
