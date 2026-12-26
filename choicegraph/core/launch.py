@@ -77,6 +77,15 @@ class NotRun(SpecError):
         self.problems = list(problems)
 
 
+def refuse_unready(graph: SystemGraph, until: int | None = None) -> None:
+    """Refuse a run that would stop for a file or a Python package that is not there, before anything is made ready for it.
+    until: the place in the run order of the step it stops at, after which a step may lack what it needs."""
+    steps = graph.plan.steps if until is None else graph.plan.steps[: until + 1]
+    gone = [t for t in graph.to_get if t.steps is None or not set(steps).isdisjoint(t.steps)]
+    if gone:
+        raise NotRun("something the run needs is not on this machine, so nothing was run:", [str(t) for t in gone])
+
+
 @dataclass(frozen=True)
 class RunRequest:
     """What a run is asked to do: the flags of `choicegraph run`, or the arguments of `choicegraph.run`. What is left
@@ -227,6 +236,7 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     aside = [] if _leaves_tables(request) else [p for p in graph.problems if Path(p.file or "").name == segments.FILE]
     if len(aside) < len(graph.problems):
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
+    refuse_unready(graph, _last_step(request, graph))
     for problem in aside:
         runlog.say(note(f"{problem}; the run goes on, as it does not read that file"))
     decl = request.decl() if request.scenario and not request.resume_from else None
@@ -242,6 +252,17 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
                 mark("quiet", f"summaries: {package}.{name}, from the project this one extends, is left out: it {why}")
             )
     return replace(request, dropped=graph.dropped), graph
+
+
+def _last_step(request: RunRequest, graph: SystemGraph) -> int | None:
+    """The place in the run order of the step that --until names."""
+    if not request.until:
+        return None
+    project = Project(request.decl(), request.packages, request.options, build=False, graph=graph)
+    try:
+        return graph.plan.position(*project._in_run(request.until, "--until"))
+    except SpecError as exc:
+        raise NotRun(str(exc)) from None
 
 
 def _leaves_tables(request: RunRequest) -> bool:

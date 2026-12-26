@@ -32,7 +32,7 @@ from ...errors import DataError, SpecError
 from ...yaml_lines import shown
 from ..lint import surveys
 from ..lint.graph import describe
-from ..lint.unread import missing_files
+from ..lint.ready import missing_inputs
 from ..packages import depends
 from ..project import Project
 from ..reporting.colour import mark, show
@@ -180,7 +180,7 @@ def _steps_needed(survey: Project, asked: list[_Asked], weights: dict[str, str |
             entity = declared.entities[table]
             read |= {(table, c) for c in columns or ()}
             if table in lacking or (
-                table in decl.inputs and missing_files({table: decl.inputs[table]}, [], decl.root, decl.options)
+                table in decl.inputs and missing_inputs({table: decl.inputs[table]}, decl.root, decl.options)
             ):
                 raise SpecError(
                     f"{a.goal.where}: the survey has no file of {table}, which this summary reads: give {table} one under "

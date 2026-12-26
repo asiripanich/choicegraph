@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from ..errors import SpecError
-from .launch import NotRun, has_loop
+from .launch import NotRun, has_loop, refuse_unready
 from .lint.graph import describe
 from .panels.kept import checked
 from .reporting.colour import mark
@@ -170,6 +170,7 @@ class Plan:
                     which = f"{run.scenario} with the first draw" if run.draw else "the project"
                     problems = [p.replace(f"{scratch}/", "") for p in graph.problems]
                     raise NotRun(f"lint found problems in {which}, so nothing was run:", problems)
+                refuse_unready(graph)
                 if not run.draw:
                     notes = self.changes[BASE].against(graph)
         return notes
