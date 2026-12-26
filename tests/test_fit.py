@@ -393,6 +393,41 @@ def test_a_coefficient_that_grows_for_ever_is_named():
     assert found.x[4] < -8 and 4 in [*found.loose, *found.flat]
 
 
+@pytest.mark.parametrize("weight", [1.0, 1e-9])
+@pytest.mark.parametrize("nests", [NESTS, []], ids=["nested", "plain"])
+def test_coefficients_that_grow_for_ever_together_are_named(nests, weight):
+    """Everyone takes the cheapest and walks above a price: the constant and the cost settle that between them, and either
+    has its peak while the other stays. A few who choose otherwise give the two a peak as well."""
+    b = bundle(400, nests, weight=np.full(400, weight))
+    X, _, can, _, _ = b.dense
+    cost, parts = np.where(can[:, :3], X[:, :3, 3], np.inf), list(b.parts())
+
+    def found(others: int) -> fit.Fitted:
+        way = np.where((cost.min(axis=1) > 3.5) != (np.arange(400) < others), 3, cost.argmin(axis=1))
+        chose = pl.DataFrame({"id": np.arange(400), "way": np.array(ALTS)[way]})
+        b.parts = lambda: (
+            p.join(chose, on="id").with_columns(chosen=pl.col("way") == pl.col("alternative")).drop("way")
+            for p in parts
+        )
+        return solve(b, x=START)
+
+    (grows, those), *more = found(0).flat.items()
+    assert {grows, those[0]} == {4, 5} and not more
+    told = found(10)
+    assert told.converged and not told.flat and not told.loose and np.abs(told.x).max() < 20
+
+
+@pytest.mark.parametrize("weight", [1.0, 1000.0])
+def test_columns_that_are_nearly_one_are_both_fitted(weight):
+    """They differ by one part in 10,000: their coefficients are large, with large errors, but do not grow for ever."""
+    b = bundle(400, seed=1, weight=np.full(400, weight))
+    rng = np.random.default_rng(1)
+    parts = [p.with_columns(asc_walk=p["b_cost"] * (1 + 1e-4 * rng.normal(size=p.height))) for p in b.parts()]
+    b.parts = lambda: iter(parts)
+    found = solve(b, x=START)
+    assert found.converged and not found.flat and set(found.weak) == {4, 5}
+
+
 # ---------------------------------------------------------------- the nests' scales
 FROM = np.array([0, 0, 0, 0, 0, -0.1, 5.0, 1.0, 1.0])
 WIDE = np.full(ALL, np.inf)

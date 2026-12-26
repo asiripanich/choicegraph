@@ -1057,7 +1057,8 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
                 "",
                 f"Higher and lower count the choices that ask for a higher value and for a lower one: for a mode's "
                 f"constant, who took the mode and who could have and did not. Each must be {est.min_choosers} or more "
-                f"(`min_choosers:`). Where coefficients only move together the last one is held; `fixed:` picks another.",
+                f"(`min_choosers:`). Where coefficients only move together one is held, as a rule the last; `fixed:` "
+                f"picks another.",
                 "",
                 "| Coefficient | Value | Higher | Lower | Why |",
                 "| --- | --- | --- | --- | --- |",

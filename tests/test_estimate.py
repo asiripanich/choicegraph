@@ -212,20 +212,42 @@ def test_a_cost_that_starts_at_0(city):
     assert [r.why for r in lot.rows] == [estimate.NOTHING] * 3
 
 
-def test_coefficients_that_run_away_together_are_not_both_fitted(city):
-    """The column is 10 for all but a few who never take the bike, so the constant falls as fast as its coefficient grows."""
+@pytest.mark.parametrize("size", ["nearly the same", "tells the choice"])
+def test_coefficients_that_run_away_together_are_not_both_fitted(city, size):
+    """The column is 10 for all but a few who never take the bike, so the constant falls as fast as its coefficient grows.
+    Or all below 5 take the bike and no one else, so the two grow together, for ever."""
     spec, tours = city / SPEC, city.parent / "survey/inputs/tours.parquet"
     text = spec.read_text()
     assert "  - p.b_bike_dist[alt] * od.dist\n" in text
     spec.write_text(text.replace("p.b_bike_dist[alt] * od.dist", "p.b_bike_dist[alt] * chooser.size"))
     few = (pl.col("said") != "bike") & ((pl.col("said") != "bike").cum_sum() <= 40)
-    rewrite(tours, lambda df: df.with_columns(size=pl.when(few).then(1.0).otherwise(10.0)))
+    nearly = pl.when(few).then(1.0).otherwise(10.0)
+    below = pl.int_range(pl.len()) % 50 / 10 + pl.when(pl.col("said") == "bike").then(0.0).otherwise(5.0)
+    rewrite(tours, lambda df: df.with_columns(size=nearly if size == "nearly the same" else below))
     lot = fitted(
         city, "  - {rows: {tour_mode: 'asc[*/bike]'}, name: asc}\n  - {rows: {tour_mode: b_bike_dist}, name: size}\n"
     )
     held, told = sorted(lot.rows, key=lambda r: r.estimate is not None)
     assert lot.converged and held.estimate is None and held.why == f"{estimate.TOGETHER}: {told.name}"
     assert abs(told.estimate) < 10 and told.se is not None and not lot.warnings
+
+
+def test_a_coefficient_that_is_held_names_those_it_runs_away_with(city):
+    """In each period all below 5 take the bike and no one else: its two coefficients grow without those of the other."""
+    tours, periods = city.parent / "survey/inputs/tours.parquet", ["AM", "IP"]
+    below = pl.int_range(pl.len()) % 50 / 10 + pl.when(pl.col("said") == "bike").then(0.0).otherwise(5.0)
+    rewrite(tours, lambda df: df.with_columns(size=below))
+    assert sorted(pl.read_parquet(tours)["period"].unique()) == periods
+    dist, terms = (
+        "  - p.b_bike_dist[alt] * od.dist\n",
+        ["a[chooser.period, alt]", "b[chooser.period, alt] * chooser.size"],
+    )
+    (city / SPEC).write_text((city / SPEC).read_text().replace(dist, "".join(f"  - p.{t}\n" for t in terms)))
+    rows = "".join(f"{name},{period},,,,,,,,0,\n" for name in "ab" for period in periods)
+    (city / CSV).write_text((city / CSV).read_text().replace("b_bike_dist,,,,,,,,,-0.35,per km\n", rows))
+    lot = fitted(city, "".join(f"  - {{rows: {{tour_mode: '{name}[*/bike]'}}, group: each}}\n" for name in "ab"))
+    held = {r.name: r.why for r in lot.rows if r.estimate is None}
+    assert held == {f"b[{p}/bike]": f"{estimate.TOGETHER}: a[{p}/bike]" for p in periods}
 
 
 def test_a_cost_that_stops_at_0_is_told(city):
