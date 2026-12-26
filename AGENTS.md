@@ -191,7 +191,7 @@ observed zone in once more than it was drawn, always, which is what `sample_corr
 Named numbers are `constants.yaml` at a project's root (`core/tables/constants.py`), merged along `extends:` (nearest wins per name, and per key of a table), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
 `parameters:` in a settings file (calibration, estimation) says which coefficients may change: `core/settings/parameters.py` parses the block (row patterns, `group:`, `move:`, `bounds:`, `keep_sign:`), picks the cells of the models' coefficient tables into groups (one number each: a shift to add, or a tie to set) and writes them as `coefficients:` rows. Read it there; do not write a second parser.
 What a calibration or an estimation found is held in a scenario and accepted by one piece of code, `core/settings/fitted.py` (`Held`, `check`, `Edits`): `--accept` of both commands is that.
-`coefficients:` rows are one ordered list (`core/settings/coefficient_rows.py`, `Rows`), root parent first and scenario last. Read a package's changed files with `ProjectDecl.changed_files`, never `coefficient_rows.apply` on the package itself, which misses models that are not listed.
+What `coefficients:` of a project or a scenario changes, the rows of a CSV or a value written there, is one ordered list (`core/settings/coefficient_rows.py`, `Rows`), root parent first and scenario last; `name[key/alternative]` stands for the same numbers there and in a study (`fitting`). Read a package's changed files with `ProjectDecl.changed_files`, never `coefficient_rows.apply` on the package itself, which misses models that are not listed.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
 ## Locked rules
@@ -214,7 +214,8 @@ These were decided by the project owner. Don't change them without being asked.
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.
-- **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired.
+- **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired. Only the few values that a project or
+  a scenario changes over a model's CSV may stand in YAML (`coefficients:`), and lint says what each goes over.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,
   `prepare` functions, input adapters, summary functions.
 - **Inputs are named in YAML.** `inputs:` in project.yaml says which file fills which table

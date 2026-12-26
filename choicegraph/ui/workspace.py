@@ -565,11 +565,12 @@ class Workspace:
         return out
 
     def _row_files(self, loaded: _Loaded, pkg: "PackageDecl", csv_path: Path) -> list[dict]:
-        """The CSVs that coefficients: in project.yaml names for rows of this one, and how many rows each gives."""
+        """The files that give rows of this one by coefficients: in project.yaml, a CSV it names or itself, and how many
+        rows each gives."""
         from ..core.settings import coefficient_rows
 
         given = coefficient_rows.given(loaded.decl.changed_rows, pkg).get(pkg.relative(csv_path), {})
-        return [{"file": self._shown(f), "rows": n} for f, n in Counter(g.source for g in given.values()).items()]
+        return [{"file": self._shown(f), "rows": n} for f, n in Counter(by.file for by, _ in given.values()).items()]
 
     @staticmethod
     def _brief(loaded: _Loaded, parts: "list[Part]", name: str, meaning: "Meaning") -> str:
@@ -646,7 +647,7 @@ class Workspace:
             ):
                 raise EditError(
                     f"coefficients: in project.yaml changes rows of {csv_path.name}, and the app does not edit those "
-                    f"yet; change them in the CSV that project.yaml names"
+                    f"yet; change them there, or in the CSV that it names"
                 )
             changes = plan_edit(op, spec, csv_path, pkg, self.root, args)
             self._write(changes)

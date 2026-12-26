@@ -83,10 +83,12 @@ Read a reference page when you need its rules, not all of them first:
 - **Values never go in the spec.** A `p.` name needs a row in the CSV of the spec's own name (`tour_mode.csv` beside
   `tour_mode.yaml`). The spec has a `coefficients:` line only to read another CSV, and a `model:` line only for another
   name than its file's.
-- **Changing a few values of a parent's or a starter's CSV:** don't copy the CSV. Write `coefficients: {MODEL: rows.csv}`
-  in `project.yaml`, a CSV (`name,index,value`) with only the changed rows; `index` ends in the alternative when the
-  value differs by alternative (`work/WALK`). Every model that reads that CSV, for a logsum too, gets the new values. To
-  try other values against a base run, put the same two lines in a scenario instead.
+- **Changing a value:** when the project has the CSV itself, change it there. A parent's or a starter's CSV is not
+  copied: write the few new values under `coefficients:` in `project.yaml`, by model, a line each: `coef_ivt[work]: -0.02`,
+  `asc[*/WALK]: 0.3` (the alternative is the last key; `*` is any key). More than about ten go in a CSV of only the changed
+  rows (`name,index,value`), named as `MODEL: rows.csv`. Every model that reads the model's CSV, for a logsum too, gets the
+  new values, and `lint` says what each goes over. To try other values against a base run, put the same lines in a
+  scenario instead.
 - **Never invent an estimated value.** A new coefficient has no right value until the model is estimated
   or calibrated. Ask the user for it, or write `0` (the model is then unchanged), and tell the user that it
   is a placeholder. With a survey, `choicegraph estimate` fits it (experimental); a `<spec>.parameters.yaml` beside the

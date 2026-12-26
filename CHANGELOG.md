@@ -73,6 +73,11 @@ can change between releases, and no compatibility shims are kept.
   ActivitySim configs writes one only where its terms or values are not the model's. Models choose as before. **Coming from 0.2.0:** your
   files read as they did, but a project that extends a starter no longer reads its own copy of a sample spec that is gone, and `lint` names such a
   copy. To keep it, name it in a copy of the model: `sample: {size: 30, spec: school_location_sample.yaml}`.
+- **A few coefficients can stand in `project.yaml` or a scenario itself**, without a CSV for them: `coef_ivt[work]: -0.02` under
+  `coefficients:` and the model, and `asc[*/WALK]: 0.3` for every purpose. `lint` says what each goes over and `choicegraph config` which file
+  the final value comes from, and `--accept` changes a value where it stands. The CSV beside the model stays the home of its values, and a CSV
+  of changed rows the place for more than about ten ([Changing a few coefficients](docs/concepts/packages.md#changing-a-few-coefficients)).
+  `choicegraph coefficients SPEC` prints the values that the spec's project uses, with its changes.
 - **`choicegraph estimate NAME --accept` writes the fitted values into the CSV beside the model** when that file is the project's own, as
   `calibrate --accept` does. Before, they always went to `coefficients/<model>.csv`, and the CSV beside the model kept the numbers
   the fit had started from. A value of the project that yours `extends:`, or of an extension, still goes there. A value you changed by hand in the
@@ -83,6 +88,7 @@ can change between releases, and no compatibility shims are kept.
   repeat was lost without a word. Look at each entry you wrote, with `choicegraph config PROJECT --scenario NAME`: a `rename:`, `links:` or
   `python:` that you left out on purpose now needs `null`.
 - **A `rename:` whose column the file lacks** no longer stops a run when the file has the table's own name for it.
+- **`1e-3` is a number** in every settings file. Before, only `1.0e-3` was, and `1e-3` was read as text.
 
 ### The browser app
 

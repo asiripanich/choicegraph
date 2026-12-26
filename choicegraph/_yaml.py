@@ -30,6 +30,15 @@ class _Loader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):  # type: ignore[mi
         return self.construct_document(node)
 
 
+# YAML 1.1, which PyYAML reads, takes a number with an exponent for text unless it has a dot and the exponent a sign:
+# 1e-3 is a number here too, as in YAML 1.2, in a CSV and in an expression
+_Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)[eE][-+]?[0-9]+$"),
+    list("-+.0123456789"),
+)
+
+
 def _refuse_repeated(root: yaml.Node) -> None:
     left, seen = [root], set()
     while left:
@@ -169,6 +178,9 @@ def parsed(path: Path, text: str) -> Any:
     return read_yaml(path, text)
 
 
+_NAMED_INSIDE = re.compile(r"""[{,]\s*[^\s{},:"']+\[[^\]]*\]\s*:""")  # {coef_ivt[work]: -0.02}
+
+
 def read_yaml(path: str | Path, text: str | None = None, kind: str = "") -> Any:
     """What a YAML file holds. A file that is not valid YAML is a SpecError of one line, `file:line: not valid YAML:
     what is wrong there`. text: the file's content, when it is read already. kind: the kind of file it is
@@ -188,6 +200,8 @@ def read_yaml(path: str | Path, text: str | None = None, kind: str = "") -> Any:
         mark = getattr(exc, "problem_mark", None)
         line = mark.line + 1 if mark is not None else None
         what = getattr(exc, "problem", None) or str(exc).splitlines()[0]
+        if line and _NAMED_INSIDE.search("".join(text.splitlines()[line - 1 : line])):
+            what += "; between { and } a name with [ ] needs quotes, or give it a line of its own"
         error = SpecError(f"{shown(path)}{f':{line}' if line else ''}: {NOT_YAML} {what}")
         error.file, error.line = str(path), line  # type: ignore[attr-defined]
         raise error from None

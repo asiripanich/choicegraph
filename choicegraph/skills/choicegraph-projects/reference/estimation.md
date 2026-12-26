@@ -191,11 +191,12 @@ uses:
 | --- | --- |
 | a CSV of your project, as in one made with `choicegraph new --copy` or by the import | writes it there and leaves every other character as it was |
 | a CSV of the project that yours `extends:`, or of an extension | writes a row to `coefficients/<model>.csv`, and names that file under [`coefficients:`](packages.md#extending-another-project) in project.yaml |
-| a CSV of changed rows that `coefficients:` names already | writes it there |
+| `coefficients:` in project.yaml, or a CSV of changed rows that it names already | writes it there |
 
-It does not fit again. When you changed a value in the scenario by hand, that one is written, and `--accept` says so. It
-refuses, and writes nothing, when the last fit did not settle, or when a fitted model has changed since: a coefficient, a
-constant, its spec or a logsum it reads.
+It does not fit again. When you changed a value in the scenario's CSV by hand, that one is written, and `--accept` says so.
+It refuses, and writes nothing, when the last fit did not settle, or when a fitted model has changed since: a coefficient, a
+constant, its spec or a logsum it reads. It refuses too when one line of project.yaml, as `asc[*/walk]: 0.5`, stands for
+numbers that the fit tells apart.
 
 ## What is fitted
 

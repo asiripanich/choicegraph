@@ -36,14 +36,26 @@ A scenario file holds any of these keys, and only what it changes:
 | Key | What it changes | How |
 | --- | --- | --- |
 | `constants:` | a constant of `constants.yaml` (`c.costPerMile`) | the new value; a table may give only the keys it changes, as `fare_factor: {bus: 0.0}` |
-| `coefficients:` | coefficient rows of a model | `model: file.csv`: a CSV beside the scenario file with only the changed rows |
+| `coefficients:` | coefficients of a model | a few values, as `workplace_location: {mode_logsum: 0.4}`, or `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | `table: file`, or [the keys of the entry that change](inputs.md#over-another-project), as `persons: {args: {above: 21}}` |
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) and replaces the project's own `times:` whole |
 | `options:` | an option the project has (any other name is an error) | the new value |
 | `description:` | nothing | one line saying what the scenario is |
 
-A coefficient CSV has the columns `name`, `index` and `value`, and names a row the way the model's own CSV does,
-with the alternative last in the slash form of the index:
+A coefficient is named by its index in brackets, with the alternative last:
+
+```yaml
+# scenarios/dearer_driving.yaml
+constants:
+  costPerMile: 25
+coefficients:
+  tour_mode_choice:
+    coef_ivt[work]: -0.03
+    walk_light_rail_ASC[work/WALK_LRF]: 1.2
+```
+
+`*` in the brackets is any key and `a|b` either. For many values, name a CSV beside the scenario file,
+`tour_mode_choice: dearer_driving.csv`:
 
 ```csv
 # scenarios/dearer_driving.csv: the rows that change, nothing else
@@ -52,17 +64,9 @@ coef_ivt,work,-0.03
 walk_light_rail_ASC,work/WALK_LRF,1.2
 ```
 
-```yaml
-# scenarios/dearer_driving.yaml
-constants:
-  costPerMile: 25
-coefficients:
-  tour_mode_choice: dearer_driving.csv
-```
-
-The rows change the model's CSV itself, so every step that reads it gets them: with a new `coef_ivt` in tour mode
-choice, the logsum that work location takes from tour mode choice changes too. They go over the rows that
-`coefficients:` in project.yaml changes.
+Both change the model's CSV itself, so every step that reads it gets them: with a new `coef_ivt` in tour mode
+choice, the logsum that work location takes from tour mode choice changes too. They go over what `coefficients:` in
+project.yaml changes, which [works the same way](packages.md#changing-a-few-coefficients).
 
 [`choicegraph calibrate`](calibration.md) keeps what it finds as a scenario of the calibration's name. Run and compare it
 like any other. `choicegraph calibrate NAME --accept` makes its rows the project's own and takes the scenario away.
@@ -106,12 +110,12 @@ $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
 ```
 
-`lint` checks the changes, the coefficient rows too. `config` shows every setting with the file it came from. `status`
+`lint` checks the changes, the coefficients too. `config` shows every setting with the file it came from. `status`
 says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/<scenario>/` unless `--name` gives another name. Its `run.json` names the scenario,
 `choicegraph list` shows it in the scenario column, and its `config/` keeps a copy of the scenario file and its
-CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficient rows for
+CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficients for
 it change, as when its own CSV changes.
 
 In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and

@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from choicegraph.core.lint.graph import describe
-from choicegraph.core.settings import studies
+from choicegraph.core.settings import coefficient_rows, studies
 from choicegraph.core.settings.drawn import Changes
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.ranges import parse, uniforms
@@ -188,7 +188,10 @@ def test_a_study_that_is_not_there(city):
 
 
 # ------------------------------------------------------------------ what the entries stand for, and the run's file
-def test_the_file_of_a_run_holds_what_it_drew_over_what_the_scenario_changes(city):
+@pytest.mark.parametrize("written", ["tour_mode: cheap.csv", "tour_mode: {b_cost: -0.7, b_pass: 0.1}"])
+def test_the_file_of_a_run_holds_what_it_drew_over_what_the_scenario_changes(city, written):
+    cheap = city / "scenarios" / "cheap.yaml"
+    cheap.write_text(cheap.read_text().replace("tour_mode: cheap.csv", written))
     s = study(
         city,
         {
@@ -208,7 +211,8 @@ def test_the_file_of_a_run_holds_what_it_drew_over_what_the_scenario_changes(cit
         for name, text in files.items():
             (city / name).write_text(text)
         decl = ProjectDecl.load(city, scenario=str(city / "r_001.yaml"))
-        rows = decl.scenario.coefficient_changes("tour_mode")
+        ((_, csv, *_),) = decl.scenario.rows
+        rows = coefficient_rows.read(csv, "")
         got[scenario] = (
             decl.constants.values,
             {(n, i): v for n, i, v in rows.iter_rows()},

@@ -78,7 +78,7 @@ Start small, and go down the table only when you need to:
 | to change | do | your project then holds |
 | --- | --- | --- |
 | a setting of a step | [`steps:`](packages.md#changing-one-step) in `project.yaml` | one line |
-| a few coefficients | [`coefficients:`](packages.md#changing-a-few-coefficients) in `project.yaml` | a CSV of the changed rows |
+| a few coefficients | [`coefficients:`](packages.md#changing-a-few-coefficients) in `project.yaml` | a line for each |
 | a model | `choicegraph copy tour_mode_choice`, then edit the [spec](https://cg.amarin.dev/stable/models/) | that model's files |
 | most of it | start again with `choicegraph new myregion --copy` | every file |
 

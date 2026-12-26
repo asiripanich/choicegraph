@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import functools
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -131,7 +132,7 @@ def resolve(folder: str | Path) -> Resolved:
                 continue  # a project's name is its own
             if key == coefficient_rows.KEY:
                 rows = coefficient_rows.combine(rows, value, layer)
-                origins.update({f"{key}.{model}": layer.label for model in value})
+                origins.update({f"{key}.{'.'.join(at)}": layer.label for at in _changed(value)})
             elif key == step_changes.KEY and isinstance(value, dict):
                 changes.append((layer, value))
             elif key == INPUTS and isinstance(value, dict):
@@ -277,9 +278,28 @@ def _value(value: object, width: int = 60) -> str:
     return text if len(text) <= width else text[: width - 1] + "…"
 
 
-def _rows_from(files: list[Path]) -> str:
-    n = coefficient_rows.count(files)
-    return f"{n} row{'s' if n != 1 else ''} from {', '.join(path.name for path in files)}"
+def _changed(given: dict) -> Iterator[tuple[str, ...]]:
+    """What one coefficients: says: (model,) where it names a CSV for it, and (model, name) for a value."""
+    for model, entry in given.items():
+        for what in entry if isinstance(entry, dict) else [coefficient_rows.FILE] if entry is not None else []:
+            yield (str(model),) if what == coefficient_rows.FILE else (str(model), str(what))
+
+
+def _coefficients(rows: coefficient_rows.Rows, origins: dict[str, str] | str) -> list[tuple[str, str, str]]:
+    """(key, value, where it came from) of what coefficients: changes: the CSVs of a model as one, and each value written
+    in a settings file. origins: by the key, or the same for all."""
+
+    def by(key: str) -> str:
+        return origins if isinstance(origins, str) else origins.get(key, OWN)
+
+    out = []
+    for model, changes in coefficient_rows.by_model(rows).items():
+        key, found = f"{coefficient_rows.KEY}.{model}", coefficient_rows.of_csvs(changes)
+        if found is not None:
+            out.append((key, f"{found[0]} from {found[1]}", by(key)))
+        values = dict(named.value for named in changes if named.value is not None)  # the nearest project's
+        out += [(f"{key}.{what}", _value(value), by(f"{key}.{what}")) for what, value in values.items()]
+    return out
 
 
 BY_DEFAULT = "(default)"  # where a value came from that no file sets
@@ -317,14 +337,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             ]
         else:
             rows.append((key, _value(value), resolved.origins.get(key, OWN)))
-    rows += [
-        (
-            f"{coefficient_rows.KEY}.{model}",
-            _rows_from(files),
-            resolved.origins.get(f"{coefficient_rows.KEY}.{model}", OWN),
-        )
-        for model, files in coefficient_rows.by_model(resolved.rows).items()
-    ]
+    rows += _coefficients(resolved.rows, resolved.origins)
     for name, value in decl.constants.values.items():  # of the chain's constants.yaml: c.name
         origin = decl.constants.origins.get(name, OWN)
         rows.append((f"constants.{name}", _value(value), constants.FILE if origin == OWN else origin))
@@ -342,14 +355,8 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
         skims |= {"skims.times": str(scenario.scaling)} if scenario.scaling is not None else {}
         rows = [(k, _value(skims[k]), scenario.label) if k in skims else (k, v, o) for k, v, o in rows]
         rows += [(k, _value(v), scenario.label) for k, v in skims.items() if k not in {r[0] for r in rows}]
-        rows += [
-            (
-                f"coefficients.{model}",
-                f"{len(scenario.coefficient_changes(model))} rows from {csv.name}",
-                scenario.label,
-            )
-            for model, csv in scenario.coefficients.items()
-        ]
+        own = {f"{coefficient_rows.KEY}.{named.model}.{named.value[0]}" for named in scenario.rows if named.value}
+        rows = [r for r in rows if r[0] not in own] + _coefficients(scenario.rows, scenario.label)
     rows += [(k, _value(v), local.FILE) for k, v in local.read(decl.config).given.items()]  # how this machine runs it
     present = {r[0] for r in rows}
     rows += [(k, _value(v), BY_DEFAULT) for k, v in _DEFAULTS.items() if k not in present]

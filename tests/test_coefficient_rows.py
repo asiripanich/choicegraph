@@ -15,21 +15,21 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.engine import load_coefficients
 from choicegraph.errors import SpecError
-from citydata import copy_city
+from citydata import copy_city, copy_with_destination
 from projects import write_project
 
 RUN = ["-q", "--no-compile", "--option", "households=150"]
 TOUR_MODE = Path("models/tour_mode.csv")
 
 
-def child_of(parent: Path, folder: Path, rows: dict[str, str | None], **top) -> Path:
-    """A project that extends `parent` and changes the rows given, model -> CSV text."""
+def child_of(parent: Path, folder: Path, rows: dict[str, str | dict | None], **top) -> Path:
+    """A project that extends `parent` and changes the rows given: model -> the text of a CSV, or its values."""
     folder.mkdir(parents=True)
-    files = {}
-    for model, text in rows.items():
-        files[model] = None if text is None else f"{model}.csv"
-        if text is not None:
-            (folder / f"{model}.csv").write_text(text)
+    files: dict[str, object] = {}
+    for model, given in rows.items():
+        files[model] = f"{model}.csv" if isinstance(given, str) else given
+        if isinstance(given, str):
+            (folder / f"{model}.csv").write_text(given)
     body = {"extends": str(parent), "coefficients": files, **top}
     (folder / "project.yaml").write_text(yaml.safe_dump(body, sort_keys=False))
     return folder
@@ -209,6 +209,181 @@ def test_a_checkpoint_refuses_other_rows_for_a_step_that_ran(tmp_path, parent):
     (child / "tour_mode.csv").write_text("name,value\nb_cost,-0.8\n")
     with pytest.raises(SpecError, match="models/tour_mode.csv changed, read by travel.tour_mode"):
         resume.check(choicegraph.open(child, options={"households": 100}), kept, tmp_path)
+
+
+# --------------------------------------------------------------------------- values written in project.yaml itself
+def table_of(project: Path, scenario: str | None = None) -> list[tuple]:
+    """Every number of tour_mode.csv as a run reads it."""
+    changed = ProjectDecl.load(project, scenario=scenario).load_package("travel").changed
+    return sorted(load_coefficients(changed[TOUR_MODE]).select("name", "index", "alt", "value").rows())
+
+
+@pytest.mark.parametrize(
+    ("values", "rows"),
+    [
+        ({"b_cost": -0.7}, "b_cost,,-0.7"),
+        ({"b_cost": -1}, "b_cost,,-1"),
+        ({"asc[low/train]": 0.5}, "asc,low/train,0.5"),
+        ({"asc[ low / train ]": 0.5}, "asc,low/train,0.5"),
+        ({"asc[*/bike]": 0.5}, "asc,*/bike,0.5\nasc,high/bike,0.5"),  # the row for any income, and the one for high
+        ({"asc[low/train|bus]": 0.5, "b_pass": 0.9}, "asc,low/train,0.5\nasc,low/bus,0.5\nb_pass,,0.9"),
+        ({"mu[*]": 0.65}, "mu,auto,0.65\nmu,pt,0.65"),
+        ({"wtp_ivt[ferry]": 0.1, "mu[auto]": 0.65}, "wtp_ivt,ferry,0.1\nmu,auto,0.65"),
+    ],
+)
+def test_a_value_is_the_row_of_a_csv_that_it_names(tmp_path, parent, values, rows):
+    written = child_of(parent, tmp_path / "written", {"tour_mode": values})
+    csv = child_of(parent, tmp_path / "csv", {"tour_mode": f"name,index,value\n{rows}\n"})
+    assert table_of(written) == table_of(csv)
+
+
+def test_a_number_with_an_exponent_is_a_number(tmp_path, parent):
+    child = child_of(parent, tmp_path / "child", {})
+    (child / "project.yaml").write_text(
+        f"extends: {parent}\ncoefficients:\n  tour_mode:\n    b_cost: -7e-1\n    b_pass: 1.5E+0\n    mu[pt]: .5e0\n"
+    )
+    assert [values(child, name) for name in ("b_cost", "b_pass", "mu")] == [[-0.7], [1.5], [0.7, 0.5]]
+
+
+def test_a_value_of_a_sample_and_of_a_logsum(tmp_path):
+    """By the name that a CSV of changed rows gives it: the file is the model's own, so its own step reads the value too."""
+    city = copy_with_destination(tmp_path / "city")
+    child = child_of(city, tmp_path / "child", {"tour_destination": {"logsum.tour_mode.b_cost": -0.7, "b_ls": 0.5}})
+    changed = ProjectDecl.load(child).load_package("travel").changed
+    assert sorted(path.name for path in changed) == ["tour_destination.csv", "tour_mode.csv"]
+    assert values(child, "b_cost") == [-0.7]
+    (note,) = (n for n in describe(child).notes if "coefficients.tour_destination" in n)
+    assert (
+        "2 values over tour_mode.csv, tour_destination.csv: logsum.tour_mode.b_cost -0.35 -> -0.7, b_ls 1 -> 0.5"
+        in note
+    )
+
+
+def test_a_value_for_several_numbers_leaves_what_is_switched_off(tmp_path, parent):
+    csv = parent / "packages/travel" / TOUR_MODE
+    csv.write_text(csv.read_text().replace("asc,high,,,,,,,,-3.0,", "asc,high,,,,,,,,-999,"))
+    child = child_of(parent, tmp_path / "child", {"tour_mode": {"asc[*/bike]": 0.5}})
+    bike = {index: value for name, index, alt, value in table_of(child) if (name, alt) == ("asc", "bike")}
+    assert bike == {"*": 0.5, "high": -999}
+    one = child_of(parent, tmp_path / "one", {"tour_mode": {"asc[high/bike]": 0.5}})  # named by itself, it is on again
+    assert ("asc", "high", "bike", 0.5) in table_of(one)
+
+
+@pytest.mark.parametrize(
+    ("body", "line", "says"),
+    [
+        ("tour_mode: {b_cots: 1}", 3, "tour_mode.b_cots: tour_mode has no coefficient b_cots; closest: b_cost"),
+        ("tour_mode:\n    asc[low/car]: 1", 4, "no row fits [low/car]; asc has asc[low/shared_ride]"),
+        ("tour_mode:\n    asc[mid/train]: 1", 4, "...; to add a row, name a CSV of changed rows"),
+        ("tour_mode:\n    b_pass: 1\n    asc: 1", 5, "name one, or asc[*/*] for all of them"),
+        ("tour_mode:\n    b_*: 1", 4, "b_one_car[drive_alone] -0.4 ...): name one\n"),
+        ("tour_mode:\n    b_cost[: 1", 4, "is a name, or name[key]"),
+        ("tour_mode:\n    mu[*]: 0.5\n    mu[pt]: 0.6", 5, "given twice, by tour_mode: mu[*] and by tour_mode: mu[pt]"),
+        ("tour_mode: {asc[low/train]: 1}", 3, "; between { and } a name with [ ] needs quotes, or give it a line"),
+        ("tour_mode: {b_cost: 1, mu[*]: 1}", 3, "; between { and } a name with [ ] needs quotes, or give it a line"),
+        ("tour_mode: {b_cost: low}", 3, "expected a number, got a string"),
+        ("tour_mode: {b_cost: null}", 3, "expected a number, got empty"),
+        ("tour_mode: [b_cost]", 3, "expected a string or a mapping or empty, got a list"),
+        ("tour_mode: {sample.b_cost: 1}", 3, "tour_mode has no coefficient sample.b_cost"),
+        ("tour_mode: {file: none.csv, b_cost: 1}", 3, "there is no file none.csv in the project folder"),
+        ("tour_mod: {b_cost: 1}", 3, "the project has no model tour_mod; closest: tour_mode"),
+    ],
+)
+def test_a_value_that_names_nothing_real_is_an_error_at_its_line(tmp_path, parent, capsys, body, line, says):
+    child = child_of(parent, tmp_path / "child", {})
+    (child / "project.yaml").write_text(f"extends: {parent}\ncoefficients:\n  {body}\n")
+    assert main(["lint", str(child)]) in (1, 2)
+    out = "".join(capsys.readouterr())
+    assert f"{child / 'project.yaml'}:{line}: " in out and says in out
+
+
+def test_values_beside_a_csv_over_a_parents_and_under_a_scenarios(tmp_path, parent):
+    mid = child_of(parent, tmp_path / "mid", {"tour_mode": {"b_cost": -0.7, "b_pass": 0.5, "asc[low/train]": 0.2}})
+    low = child_of(mid, tmp_path / "low", {"tour_mode": {"file": "more.csv", "b_cost": -0.9, "asc[mid/train]": 0.4}})
+    (low / "more.csv").write_text("name,index,value\nasc,mid/train,0.3\nwtp_xfer,,4\n")
+    # a value may be for a row that the CSV beside it adds, but not give it again
+    with pytest.raises(SpecError, match=r"project.yaml:6: .*given twice, by tour_mode: asc and by tour_mode: asc\[mid"):
+        ProjectDecl.load(low).load_package("travel")
+    text = (low / "project.yaml").read_text()
+    (low / "project.yaml").write_text(text.replace("    asc[mid/train]: 0.4\n", ""))
+    (low / "scenarios").mkdir()
+    (low / "scenarios/dear.yaml").write_text(
+        "coefficients:\n  tour_mode:\n    wtp_xfer: 5\n    asc[mid/train]: 0.6\n    b_cost: -1.1\n"
+    )
+
+    def now(scenario: str | None = None) -> dict:
+        names = ("b_cost", "b_pass", "wtp_xfer")
+        found = {n if n in names else f"{n}[{i}/{a}]": v for n, i, a, v in table_of(low, scenario)}
+        return {k: found[k] for k in ("b_cost", "b_pass", "wtp_xfer", "asc[low/train]", "asc[mid/train]")}
+
+    base = {"b_cost": -0.9, "b_pass": 0.5, "wtp_xfer": 4, "asc[low/train]": 0.2, "asc[mid/train]": 0.3}
+    assert now() == base
+    assert now("dear") == {**base, "b_cost": -1.1, "wtp_xfer": 5, "asc[mid/train]": 0.6}
+    # null drops what the parent changes of the model, values and all
+    bare = child_of(mid, tmp_path / "bare", {"tour_mode": None})
+    assert ProjectDecl.load(bare).load_package("travel").changed == {}
+
+
+def test_config_and_lint_say_where_the_final_value_comes_from(tmp_path, parent, capsys):
+    given = {"file": "more.csv", "b_cost": -0.7, "b_pass": 0.8}
+    mid = child_of(parent, tmp_path / "mid", {"tour_mode": given}, name="mid")
+    (mid / "more.csv").write_text("name,index,value\nwtp_xfer,,4\n")
+    low = child_of(mid, tmp_path / "low", {"tour_mode": {"b_cost": -0.9}})
+    (low / "scenarios").mkdir()
+    (low / "scenarios/dear.yaml").write_text("coefficients: {tour_mode: {b_pass: 1.2}}\n")
+    assert main(["config", str(low), "--scenario", "dear"]) == 0
+    rows = [line.split() for line in capsys.readouterr().out.splitlines() if "coefficients." in line]
+    assert rows == [
+        ["coefficients.tour_mode", "1", "row", "from", "more.csv", str(mid)],
+        ["coefficients.tour_mode.b_cost", "-0.9", "project.yaml"],
+        ["coefficients.tour_mode.b_pass", "1.2", "scenarios/dear.yaml"],
+    ]
+    # lint: a note for each file that writes values, with what each goes over
+    notes = [n for n in describe(low, scenario="dear").notes if "coefficients.tour_mode" in n]
+    assert notes == [
+        f"{mid / 'project.yaml'}:5: coefficients.tour_mode: 2 values over tour_mode.csv: b_cost -0.35 -> -0.7, "
+        "b_pass 0.8, as it is without",
+        f"{low / 'project.yaml'}:4: coefficients.tour_mode: 1 value over tour_mode.csv: b_cost -0.7 -> -0.9",
+        "scenarios/dear.yaml:1: coefficients.tour_mode: 1 value over tour_mode.csv: b_pass 0.8 -> 1.2",
+    ]
+
+
+def test_lint_says_that_many_values_are_better_in_a_csv(tmp_path, parent):
+    names = ["b_cost", "wtp_auto_time", "wtp_wait", "wtp_xfer", "b_pass", "lambda_walk", "mu[auto]", "mu[pt]"]
+    names += ["b_walk_dist", "b_bike_dist", "b_one_car"]
+    for n in (coefficient_rows.MANY, coefficient_rows.MANY + 1):
+        child = child_of(parent, tmp_path / str(n), {"tour_mode": dict.fromkeys(names[:n], 0.5)})
+        (note,) = (x for x in describe(child).notes if "coefficients.tour_mode" in x)
+        assert f"{n} values over tour_mode.csv: " in note and f", {n - 5} more" in note
+        assert ("so many are easier to find in tour_mode.csv itself" in note) == (n > coefficient_rows.MANY)
+
+
+def test_a_run_with_values_says_so_and_its_saved_run_stands_by_itself(tmp_path, parent):
+    child = child_of(parent, tmp_path / "child", {"tour_mode": {"b_cost": -0.7, "mu[pt]": 0.5}})
+    assert main(["run", str(child), *RUN]) in (0, None)
+    said = (child / "runs/base/run.log").read_text()
+    assert "coefficients: changes 2 values of tour_mode (project.yaml)" in said
+    config = child / "runs/base/config"
+    assert "coefficients" not in yaml.safe_load((config / "project.yaml").read_text())
+    saved = load_coefficients(config / "packages/travel" / TOUR_MODE)
+    assert saved.filter(pl.col("name") == "b_cost")["value"].to_list() == [-0.7]
+    assert status(child / "runs/base").stale == []
+    text = (child / "project.yaml").read_text()
+    (child / "project.yaml").write_text(text.replace("-0.7", "-0.8"))
+    assert [step for step in status(child / "runs/base").stale if "tour_mode" in str(step)]
+
+
+def test_the_coefficients_command_prints_the_values_that_the_project_uses(tmp_path, capsys):
+    city = copy_city(tmp_path / "city")
+    spec = str(city / "packages/travel/models/tour_mode.yaml")
+    assert main(["coefficients", spec, "b_cost"]) == 0
+    out, err = capsys.readouterr()
+    assert "-0.35" in out and not err
+    with (city / "project.yaml").open("a") as f:
+        f.write("coefficients: {tour_mode: {b_cost: -0.7}}\n")
+    assert main(["coefficients", spec, "b_cost"]) == 0
+    out, err = capsys.readouterr()
+    assert "-0.7" in out and "-0.35" not in out and "that coefficients: in project.yaml changes" in err
 
 
 MODES = (

@@ -62,7 +62,7 @@ off stays as it is. A plain number would undo what the scenario changes, so the 
 | --- | --- |
 | `constants:` | a [constant](models/inputs.md#constants), `costPerMile`; all numbers of a table, `fare_factor`, or one, `fare_factor[bus]` |
 | `skims:` | skims by name without the period, `*` for any text and `a\|b` for either. Always a percent; the skim store stays shared, as when a scenario [scales skims](scenarios.md#scale-skims) |
-| `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative) |
+| `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative), as [`coefficients:` of a project](concepts/packages.md#changing-a-few-coefficients) names them |
 | `options:` | an option of the project, with `values:` |
 
 Every cell of a skim is scaled, also one that stands for "no path", such as 999: with a rule such as `ivt < 999`, a draw

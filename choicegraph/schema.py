@@ -105,6 +105,16 @@ REASONS = {
 }
 
 # ---------------------------------------------------------------- project.yaml
+_CHANGED = {
+    "type": ["string", "object"],
+    "properties": {"file": described(STR, "a CSV of changed rows (name, index, value), beside the values here")},
+    "additionalProperties": described(
+        NUM,
+        "the new value of name, or of name[key/alternative]: * is any text and a|b either, for numbers that the model's "
+        "CSV has",
+    ),
+    "minProperties": 1,
+}
 _SKIM_KEYS = {
     "store": described(STR, "the skim store folder"),
     "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
@@ -233,9 +243,10 @@ PROJECT = obj(
             "copying package.yaml",
         ),
         "coefficients": described(
-            {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
-            "coefficient rows the project changes, by model: a CSV (name, index, value) in the project folder with only the "
-            "changed rows; they go over the rows of the projects it extends, and null drops those",
+            {"type": "object", "additionalProperties": or_null(_CHANGED)},
+            "coefficients the project changes, by model: a few values, {coef_ivt[work]: -0.02}, or a CSV (name, index, "
+            "value) in the project folder with only the changed rows; they go over those of the projects it extends, and "
+            "null drops those",
         ),
         "run": described(
             {
@@ -752,8 +763,9 @@ SCENARIO = obj(
         "description": described(STR, "one line saying what the scenario is"),
         "constants": CONSTANTS,
         "coefficients": described(
-            {"type": "object", "additionalProperties": STR},
-            "coefficient rows it changes, by model: a CSV (name, index, value) beside this file with only the changed rows",
+            {"type": "object", "additionalProperties": _CHANGED},
+            "coefficients it changes, by model: a few values, {coef_ivt[work]: -0.02}, or a CSV (name, index, value) beside "
+            "this file with only the changed rows",
         ),
         "inputs": described(
             {"type": "object", "additionalProperties": _INPUT},

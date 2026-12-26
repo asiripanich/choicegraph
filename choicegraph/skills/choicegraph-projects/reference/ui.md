@@ -328,7 +328,7 @@ A calibration started from a shell shows here too.
 
 After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
-yet: a line over the table says which file to edit.
+yet, nor of one that `coefficients:` gives values itself: a line over the table says which file to edit.
 
 ## Results
 

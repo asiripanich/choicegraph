@@ -5,7 +5,8 @@ template: a row for each parameter, a column for each alternative, and an `index
 purpose or income group.
 
 Estimated values live in a CSV beside each spec, with the spec's file name: `tour_mode.csv` for
-`tour_mode.yaml`. A spec that shares the CSV of another names it with `coefficients:`. These are for
+`tour_mode.yaml`. A spec that shares the CSV of another names it with `coefficients:`. A project or a scenario can
+[change a few of them](../concepts/packages.md#changing-a-few-coefficients) without a copy of the CSV. These are for
 a tour mode spec like the one on [the specs page](spec.md), where `drive_alone` is the base:
 
 ```{csv-table}

@@ -2690,14 +2690,16 @@ def _row_extra(rows: pl.DataFrame) -> pl.DataFrame:
 
 
 def file_of(project: "Project", at: Plan) -> Callable[[Cell], str]:
-    """The file that gives a cell its value, as cells.csv names it: the CSV of changed rows project.yaml's
-    `coefficients:` names, for a cell it gives, else the model's coefficients file."""
+    """The file that gives a cell its value, as cells.csv names it: project.yaml or the CSV of changed rows its
+    `coefficients:` names, for a cell that gives, else the model's coefficients file."""
     given = fitted.given(project)
 
     def shown(cell: Cell) -> str:
         path = at.files[cell.model]
-        row = given.get(path, {}).get(coefficient_rows.row(cell.name, fitted.joined(cell.index, cell.alt)))
-        return fitted.Edits(project.decl).shown(path if row is None else row.source)
+        by, _ = given.get(path, {}).get(
+            coefficient_rows.row(cell.name, fitted.joined(cell.index, cell.alt)), (None, "")
+        )
+        return fitted.Edits(project.decl).shown(path if by is None else by.file.resolve())
 
     return shown
 

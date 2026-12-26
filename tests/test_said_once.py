@@ -12,6 +12,8 @@ from choicegraph import SpecError
 from choicegraph._yaml import with_names
 from choicegraph.core.choices.models import load_model, specs_of
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings import coefficient_rows
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import own_sample, parse_spec
@@ -207,8 +209,8 @@ availability: dest.jobs > 1
 
 
 def test_a_project_draws_a_sample_by_the_spec_itself_and_may_change_it_apart(tmp_path):
-    """The choices are those with the sample's own file, `sample.` rows of a change reach the draws alone, and lint and
-    graph say what the sample is drawn by."""
+    """The choices are those with the sample's own file, and lint and graph say what the sample is drawn by. The numbers
+    that draw it are the model's own, so a change of them has no other name."""
     ways = {"own": "sample: {size: 2}", "written": "sample: {size: 2, spec: place_sample.yaml}"}
     chosen, said = {}, {}
     for name, sample in ways.items():
@@ -239,6 +241,14 @@ def test_a_project_draws_a_sample_by_the_spec_itself_and_may_change_it_apart(tmp
     }
     assert chosen["own"] == chosen["written"] and len(chosen["own"]) == 200
     assert set(chosen["own"]) == {2, 3, 4, 5}
+    root = tmp_path / "own"
+    own = {cell.shown for cell in coefficient_rows.cells(ProjectDecl.load(root).load_package("travel"), "place")}
+    assert own == {"size", "ease", "logsum.way.asc[car]", "logsum.way.far[car]"}
+    (root / "rows.csv").write_text("name,value\nsample.size,2\n")
+    with (root / "project.yaml").open("a") as f:
+        f.write("coefficients: {place: rows.csv}\n")
+    (problem,) = describe(root).problems
+    assert "coefficients.place: place draws its sample by its own coefficients: leave sample. out" in problem
 
 
 def test_the_spec_a_sample_is_drawn_by_is_kept_with_its_models(tmp_path):

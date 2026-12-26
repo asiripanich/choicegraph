@@ -45,7 +45,7 @@ from .core import agent_skills, new, own_files, status
 from .core.calibration import calibrate, observed
 from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
-from .core.choices.models import overlay_constants
+from .core.choices.models import overlay_coefficients, overlay_constants
 from .core.estimation import estimate, estimation
 from .core.launch import (
     NotRun,
@@ -1074,7 +1074,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         "--scenario",
         metavar="NAME|FILE",
         help="run the project with scenarios/NAME.yaml applied, or with the scenario file FILE, a path that ends in .yaml: "
-        "the constants, coefficient rows, inputs, skims and options it changes. The run is saved to runs/NAME (the "
+        "the constants, coefficients, inputs, skims and options it changes. The run is saved to runs/NAME (the "
         "file's name without .yaml) unless --name is given, and keeps the base's seed",
     )
     p.add_argument(
@@ -1340,8 +1340,8 @@ def cmd_explain(args) -> int:
 
 def _load_spec_in_project(path):
     """The spec at path, reading the constants (c.name) of the project it sits in, the nearest folder above it with a
-    project.yaml, and the files it names from the folders of its package, as a run does. A spec outside any project
-    loads on its own."""
+    project.yaml, the coefficients that the project changes, and the files it names from the folders of its package, as a
+    run does. A spec outside any project loads on its own."""
     path = Path(path).resolve()
     home = next((f for f in path.parents if (f / "project.yaml").exists()), None)
     if home is None:
@@ -1351,6 +1351,11 @@ def _load_spec_in_project(path):
     in_package = len(inside) > 2 and inside[0] == "packages"
     spec = load_spec(path, folders=tuple(package_roots(project.folders, inside[1])) if in_package else ())
     overlay_constants(spec, project.constants)
+    if in_package and project.changed_rows:
+        own = spec.coefficients
+        overlay_coefficients(spec, project.load_package(inside[1]), str(path))
+        if spec.coefficients != own:
+            show(note("with the values that coefficients: in project.yaml changes"), sys.stderr)
     return spec
 
 

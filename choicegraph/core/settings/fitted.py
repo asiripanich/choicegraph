@@ -1,11 +1,11 @@
 """Values that a calibration or an estimation found: the scenario that holds them until they are accepted (`Held`), and
 their way into the project's own files (`Edits`), which `--accept` of both commands is.
 
-A value is changed where it stands (`Edits.cells`): in the CSV of changed rows that project.yaml's `coefficients:` names,
-when that gives it, else in the model's own CSV when that is in the project's folder, so that the numbers beside a model
-are the ones it uses. A value of a project that this one extends, or of an extension, goes to a row of the CSV that
-`coefficients:` names for the model, or of a new coefficients/<model>.csv that it names from then on; no file of theirs is
-changed. The text of every file is made before the first is written, and when one can't be written, or the project does
+A value is changed where it stands (`Edits.cells`): in project.yaml or the CSV of changed rows that it names, when its
+`coefficients:` gives the value, else in the model's own CSV when that is in the project's folder, so that the numbers
+beside a model are the ones it uses. A value of a project that this one extends, or of an extension, goes to a row of the
+CSV that `coefficients:` names for the model, or of a new coefficients/<model>.csv that it names from then on; no file of
+theirs is changed. The text of every file is made before the first is written, and when one can't be written, or the project does
 not read as it should afterwards, all of them are put back.
 """
 
@@ -26,7 +26,7 @@ from ..._yaml import read_yaml
 from ...engine import ALT_COLUMN, KEY_SEP, CompiledModel, index_patterns, load_coefficients
 from ...errors import SpecError
 from ...machine.files import insist
-from . import coefficient_rows, scenarios
+from . import coefficient_rows
 from .parameters import Cell
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ class Held:
         if not self.path.exists():
             return
         folder = self.path.parent
-        for file in self.files().values():
+        for file in filter(lambda f: isinstance(f, str), self.files().values()):
             if Path(file).name == file and file.startswith(f"{self.path.stem}_"):
                 insist(partial((folder / file).unlink, missing_ok=True), folder)
         insist(self.path.unlink, folder)
@@ -95,10 +95,15 @@ class Held:
         a line for each value that is not the one found."""
         have: dict[tuple[str, str, str], float] = {}
         for model, file in self.files().items():
-            path = self.path.parent / str(file)
+            if not isinstance(file, str):
+                raise SpecError(
+                    f"{said}: scenarios/{self.path.name} gives values of {model} itself; --accept reads them from the CSV "
+                    f"that the {by} wrote: put them there ({self.path.stem}_{model}.csv)"
+                )
+            path = self.path.parent / file
             if not path.is_file():
                 raise SpecError(f"{said}: scenarios/{self.path.name} names {file}, which is not there")
-            for name, index, value in scenarios.read_coefficients(path, self.path.name).iter_rows():
+            for name, index, value in coefficient_rows.read(path, self.path.name).iter_rows():
                 have[(str(model), str(name), str(index))] = float(value)
         lines: list[str] = []
         after: list[float] = []
@@ -158,8 +163,9 @@ def check(project: Any, packages: Mapping[str, str], cells: pl.DataFrame, column
             raise SpecError(wrong.format(cell=shown, now=now, value=f"{r[column]:.10g}"))
 
 
-def given(project: Any) -> dict[Path, dict[coefficient_rows.Row, coefficient_rows.Given]]:
-    """The rows project.yaml's `coefficients:` changes, by the package's own coefficients file."""
+def given(project: Any) -> dict[Path, dict[coefficient_rows.Row, tuple[coefficient_rows.Named, str]]]:
+    """The rows project.yaml's `coefficients:` changes, by the package's own coefficients file: what gives each, and the
+    coefficient's name there."""
     out = {}
     for pkg in project.declarations.packages.values():
         for rel, rows in coefficient_rows.given(project.decl.changed_rows, project.decl.with_named(pkg)).items():
@@ -224,20 +230,25 @@ class Edits:
         package) that `model` reads, under the project's own `coefficients:`."""
         top = self.decl.config.resolve() / "project.yaml"
         own = [n for n in self.decl.changed_rows if Path(n.by).resolve() == top]
-        places = coefficient_rows.places(own, package, file)
+        places = coefficient_rows.given(self.decl.changed_rows, package).get(file, {})
         values: dict[Path, dict[tuple[coefficient_rows.Row, str], float]] = {}  # of the rows there are, by their file
+        itself: dict[coefficient_rows.Named, dict[coefficient_rows.Row, float]] = {}  # of values in project.yaml itself
         more = []
         for name, index, value in new:
             row = coefficient_rows.row(name, index)
-            if row in places:
-                csv, there = places[row]
-                values.setdefault(csv, {})[(there, row[1]), "value"] = value
-            else:
+            by, there = places.get(row, (None, ""))
+            if by is None or by not in own:
                 more.append((name, index, value))
+            elif by.value is not None:
+                itself.setdefault(by, {})[row] = value
+            else:
+                values.setdefault(by.file, {})[(there, row[1]), "value"] = value
+        if itself:
+            self.values(top, itself, places)
         target = None
         if more:
             readers = {n.model for n in own if file in coefficient_rows.files(package, n.model)}
-            target = next((n.file for n in reversed(own) if n.model in readers), None)
+            target = next((n.file for n in reversed(own) if n.model in readers and n.value is None), None)
             if target is None:
                 target = _unused(top.parent / coefficient_rows.KEY, model)
                 self.texts[target] = b"name,index,value\n"
@@ -252,6 +263,23 @@ class Edits:
             others = [n.model for n in own if n.file == csv and file not in coefficient_rows.files(package, n.model)]
             also = f"; they are rows of {', '.join(others)} too, which gets these values" if others else ""
             self.lines.append(f"{self.shown(csv)}: {', '.join(said)}{also}")
+
+    def values(self, top: Path, new: Mapping[coefficient_rows.Named, dict], places: Mapping) -> None:
+        """New numbers for values that project.yaml gives itself. new: by the entry, the rows it stands for that change.
+        places: every row that `coefficients:` changes in the file, and the entry that gives it."""
+        numbers: dict[tuple[str, str], float] = {}
+        for entry, changed in new.items():
+            assert entry.value is not None
+            what, now = entry.value
+            each = {changed.get(row, now) for row, (by, _) in places.items() if by == entry}
+            if len(each) > 1:
+                raise SpecError(
+                    f"{entry.where}: stands for {len([by for by, _ in places.values() if by == entry])} numbers, which "
+                    f"are no longer the same: write a line for each, with the value it has now, and accept again"
+                )
+            numbers[entry.model, what] = each.pop()
+        self.texts[top] = coefficient_rows.with_values(self.text(top).decode("utf-8"), numbers).encode("utf-8")
+        self.lines.append(f"project.yaml: {coefficient_rows.KEY}: {', '.join(what for _, what in numbers)} changed")
 
     def csv(self, path: Path, values: dict, more: list[tuple[str, str, float]] | None = None) -> None:
         """A CSV with new values for some cells, and more rows (coefficient_rows.edited)."""

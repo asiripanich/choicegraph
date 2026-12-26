@@ -523,7 +523,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
 // the note over a table with rows that project.yaml's coefficients: changes, as `choicegraph calibrate --accept` leaves it
 function ChangedRows({ files }) {
   return html`<p class="note">${files.map((f, i) => html`${i ? " and " : ""}${f.rows} number${f.rows === 1 ? "" : "s"} of this model ${f.rows === 1 ? "comes" : "come"} from <span class="mono">${f.file}</span>`)},
-    which <span class="mono">coefficients:</span> in project.yaml names (a calibration you accept writes it). The app shows the numbers a run uses, but does not change them yet: edit ${files.length === 1 ? "that file" : "those files"}.</p>`;
+    by <span class="mono">coefficients:</span> in project.yaml (a calibration you accept writes there too). The app shows the numbers a run uses, but does not change them yet: edit ${files.length === 1 ? "that file" : "those files"}.</p>`;
 }
 
 function Unused({ model, rows, edit, locked }) {

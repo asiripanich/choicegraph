@@ -525,7 +525,7 @@ def write_config(decl, folder: str | Path) -> Path:
         folder_of = dest / scenarios.FOLDER
         folder_of.mkdir(parents=True, exist_ok=True)
         shutil.copy2(scenario.file, folder_of / scenario.file.name)
-        for csv in scenario.coefficients.values():
+        for csv in (named.file for named in scenario.rows if named.value is None):
             rel = csv.relative_to(scenario.file.parent.resolve())  # scenarios.read keeps them there
             (folder_of / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(csv, folder_of / rel)

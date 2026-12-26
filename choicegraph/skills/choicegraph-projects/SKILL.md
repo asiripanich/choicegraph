@@ -90,7 +90,7 @@ Take the first of these that does it, all in the project's own folder:
 | to change | write | the parent's fixes still arrive |
 |---|---|---|
 | a named number | the one line in `constants.yaml` | yes |
-| a few coefficients | `coefficients: {STEP: my_rows.csv}` in `project.yaml`, a CSV of only the changed rows (`name,index,value`) | yes |
+| a few coefficients | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`) | yes |
 | a step's settings, or which steps run | `steps:` in `project.yaml` (below); never copy `package.yaml` | yes |
 | a model's terms | `choicegraph copy STEP`, then edit the copies in `packages/NAME/models/` (the `choicegraph-specs` skill, if installed, says how) | not to that step's files |
 
@@ -132,7 +132,9 @@ A scenario is the project with a few things changed, in `scenarios/NAME.yaml` (`
 ```yaml
 description: driving costs 25 cents a mile
 constants: {costPerMile: 25}
-coefficients: {tour_mode_choice: dearer.csv}   # only the changed rows: name,index,value; the CSV is beside this file
+coefficients:
+  tour_mode_choice:
+    coef_ivt[work]: -0.03   # name[index/alternative]; for many, a CSV beside this file: tour_mode_choice: dearer.csv
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household

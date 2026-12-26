@@ -86,7 +86,7 @@ Each point is one choice made to fix something ActivitySim users run into.
    term by term, from a saved run, for most models without tracing set up in advance
    ([which need it](explain.md#what-explain-cannot-say)).
 6. **Your project holds only what you change.** It `extends:` a starter, and changes one step or a few
-   coefficient rows in `project.yaml`. You don't copy a whole configs folder to change one number.
+   coefficients in `project.yaml`. You don't copy a whole configs folder to change one number.
 7. **The demand and supply loop is part of a run.** `run:` can repeat the models and a road assignment until
    trips settle ([loops](models/loops.md)), with no outside script.
 8. **Tables are Polars, not pandas.** Your own Python steps get Polars tables.

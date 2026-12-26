@@ -179,6 +179,8 @@ $ choicegraph calibrate work_modes --accept           # make it the project's ow
 | comes from the project this one `extends:`, as after `choicegraph new`, or from an extension | writes only the moved rows to `coefficients/<model>.csv`, and names it under [`coefficients:`](packages.md#extending-another-project) in `project.yaml`. The parent's file is not copied and not changed |
 | is in the project's own folder, as after `choicegraph copy tour_mode_choice` or `choicegraph new --copy` | writes the moved cells where they stand and leaves every other character as it was |
 
+A value that `coefficients:` in `project.yaml` gives already, as `coef_ivt[work]: -0.02`, changes there.
+
 In the example:
 
 ```console
@@ -212,6 +214,9 @@ calibration of a name that is still running is refused. A stopped one [can be ca
 - When `--name` gives another run than the one the scenario came from.
 - When the rows go to a new CSV and `project.yaml` says the model takes no changed rows (`tour_mode_choice: null` under
   `coefficients:`). Name the changed rows yourself.
+- When one line of `project.yaml` gives several of the numbers, as `asc[*/walk]: 0.5`, and they are no longer the same.
+  Write a line for each.
+- When the scenario itself gives values. `--accept` reads the CSVs that the calibration wrote beside it.
 
 Nothing is written when any cell is refused. If the project does not read as it should with the new files, or one can't be
 written, `--accept` puts every file back and keeps the scenario.

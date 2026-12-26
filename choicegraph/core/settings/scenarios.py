@@ -5,7 +5,8 @@
     constants:
       costPerMile: 25                       # a constant, as constants.yaml names it
     coefficients:
-      tour_mode_choice: dearer_driving.csv  # only the changed rows (name, index, value), beside this file
+      tour_mode_choice: {coef_ivt: -0.02}   # a few values, or a CSV of the changed rows (name, index, value) beside
+                                            # this file, tour_mode_choice: dearer_driving.csv
     inputs:
       land_use: land_use_2030.csv           # another file; its rename:, links: and python: stay the project's
     skims: skims_2030.omx                   # the skims:, replaced whole; or a list, each file laid over the ones before it:
@@ -37,19 +38,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import polars as pl
-
 from ..._near import closest, near
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..world.catalog import Scaling, take_scaling
-from . import extends
+from . import coefficient_rows, extends
 from .options import refuse_settings
 
 if TYPE_CHECKING:
     from ..tables.constants import Constants
-    from .coefficient_rows import Rows
     from .extends import Layer
 
 FOLDER = "scenarios"
@@ -80,7 +78,7 @@ class Scenario:
     given: str  # as --scenario had it: the name, or the path of a file, which ends in .yaml
     description: str | None = None
     constants: dict = field(default_factory=dict)
-    coefficients: dict[str, Path] = field(default_factory=dict)  # model -> the CSV of its changed rows
+    rows: coefficient_rows.Rows = field(default_factory=list)  # what its coefficients: changes
     inputs: dict = field(default_factory=dict)  # table -> what changes in its entry (core.world.inputs.changed)
     skims: object = None  # the skims: block but its times:, replacing the base's whole (None: the base's)
     scaling: Scaling | None = None  # times: of skims:, which goes with its store, or alone with the base's
@@ -95,18 +93,6 @@ class Scenario:
     def ref(self) -> str:
         """What reads this scenario again from any folder: its name, or the whole path of a file given by its path."""
         return str(self.file) if is_path(self.given) else self.name
-
-    @property
-    def rows(self) -> Rows:
-        """The CSVs of changed rows it names (core.settings.coefficient_rows)."""
-        from .coefficient_rows import Named  # here to avoid an import cycle
-
-        lines = key_lines(self.file.read_text(encoding="utf-8"))
-        return [Named(m, f, self.label, lines.get(("coefficients", m), 1)) for m, f in self.coefficients.items()]
-
-    def coefficient_changes(self, model: str) -> pl.DataFrame:
-        """The changed coefficient rows of one model: columns name, index and value."""
-        return read_coefficients(self.coefficients[model], f"{self.label}: coefficients.{model}")
 
 
 def is_path(scenario: str) -> bool:
@@ -177,20 +163,18 @@ def read(chain: list[Layer], scenario: str | Path) -> Scenario:
     description = raw.get("description")
     if description is not None and not isinstance(description, str):
         raise SpecError(f"{where}: description: is text")
-    coefficients: dict[str, Path] = {}
-    for model, file in (raw.get("coefficients") or {}).items():
-        if not isinstance(file, str):
-            raise SpecError(
-                f"{where}: coefficients.{model}: name a CSV beside the scenario file, as {model}: {name}_{model}.csv"
-            )
-        csv = (path.parent / file).resolve()
-        if not csv.is_relative_to(path.parent.resolve()):
+
+    def csv(model: str, file: str) -> Path:
+        found = (path.parent / file).resolve()
+        if not found.is_relative_to(path.parent.resolve()):
             raise SpecError(
                 f"{where}: coefficients.{model}: keep {file} in {Path(where).parent.as_posix()}/, beside the scenario file"
             )
-        if not csv.is_file():
+        if not found.is_file():
             raise SpecError(f"{where}: coefficients.{model}: no file {file} beside {where}")
-        coefficients[str(model)] = csv
+        return found
+
+    rows = coefficient_rows.parse(raw.get(coefficient_rows.KEY) or {}, path.absolute(), where, csv)
     line = key_lines(path.read_text(encoding="utf-8")).get(("skims", "times"), 1)
     skims, scaling = take_scaling(raw.get("skims"), f"{where}:{line}")
     return Scenario(
@@ -199,35 +183,12 @@ def read(chain: list[Layer], scenario: str | Path) -> Scenario:
         given,
         description,
         dict(raw.get("constants") or {}),
-        coefficients,
+        rows,
         dict(raw.get("inputs") or {}),
         skims,
         scaling,
         dict(raw.get("options") or {}),
     )
-
-
-def read_coefficients(path: Path, where: str) -> pl.DataFrame:
-    """A scenario's coefficient CSV: the rows it changes, in the columns name, index (optional) and value."""
-    try:
-        table = pl.read_csv(path, schema_overrides={"name": pl.String, "index": pl.String}, comment_prefix="#")
-    except (pl.exceptions.PolarsError, OSError) as exc:
-        raise SpecError(f"{where}: cannot read {path.name}: {exc}") from None
-    missing = [c for c in ("name", "value") if c not in table.columns]
-    extra = sorted(set(table.columns) - {"name", "index", "value"})
-    if missing or extra:
-        raise SpecError(
-            f"{where}: {path.name} has the columns name, index and value (the changed rows only); got {table.columns}"
-        )
-    if table.is_empty():
-        raise SpecError(f"{where}: {path.name} has no rows; leave the model out of coefficients:")
-    try:
-        table = table.with_columns(pl.col("value").cast(pl.Float64, strict=True))
-    except pl.exceptions.PolarsError:
-        raise SpecError(f"{where}: {path.name}: value is a number on every row") from None
-    if "index" not in table.columns:
-        table = table.with_columns(index=pl.lit(""))
-    return table.select("name", pl.col("index").fill_null("").str.strip_chars(), "value")
 
 
 def apply_constants(constants: Constants, scenario: Scenario) -> Constants:

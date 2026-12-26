@@ -214,7 +214,7 @@ def record(project: Project) -> dict:
 def _changed_by_scenario(project: Project) -> list[str]:
     """The coefficients files whose rows the scenario changes, one of another model too when it changes its logsum."""
     decl = project.decl
-    if decl.scenario is None or not decl.scenario.coefficients:
+    if decl.scenario is None or not decl.scenario.rows:
         return []
     out = []
     for name, pkg in project.declarations.packages.items():

@@ -152,7 +152,7 @@ class Models:
         if key not in self._compiled:
             with at_file(step.target):
                 model = step.load()
-                _overlay_coefficients(model, self.declarations.packages[step.package], step.target)
+                overlay_coefficients(model, self.declarations.packages[step.package], step.target)
                 overlay_constants(model, self.decl.constants)
                 self._compiled[key] = (model, self.compile(model, step))
         return self._compiled[key]
@@ -163,7 +163,7 @@ class Models:
         return compile_any(model, _logsum_models(model, step.target, pkg, self.decl.constants))
 
 
-def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
+def overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
     """The specs read the coefficients files whose rows the project changes (core.settings.coefficient_rows)."""
     if not pkg.changed:
         return
@@ -192,7 +192,7 @@ def _logsum_models(model, of: str, pkg: PackageDecl, constants: Constants, seen:
 
     def add(name: str, sub: ChoiceModel, path: str) -> None:
         with at_file(path):  # an error names the sub-model's own file, not that of the model that reads it
-            _overlay_coefficients(sub, pkg, path)
+            overlay_coefficients(sub, pkg, path)
             overlay_constants(sub, constants)
             out[name] = compile_any(sub, _logsum_models(sub, path, pkg, constants, (*seen, model.name)))
 

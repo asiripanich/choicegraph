@@ -145,6 +145,40 @@ def test_accept_changes_each_value_where_it_stands(city, capsys):
     assert (city / CSV).read_text() == own.replace("\nmu,pt,0.6,", f"\nmu,pt,{scale},")
 
 
+def test_accept_changes_a_value_that_project_yaml_gives_itself_there(city, capsys):
+    """Its number and nothing else of the file; the other values go into the model's CSV as ever."""
+    project = city / "project.yaml"
+    project.write_text(
+        project.read_text() + "coefficients:\n  tour_mode:\n    b_cost: -0.2   # from the 2019 study\n"
+        "    'asc[*/walk]' : +0.90\n    b_pass: 0.7\n"
+    )
+    was, own = project.read_text(), (city / CSV).read_text()
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: [b_cost, 'asc[*/walk]', 'mu[pt]']}, group: each}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
+    out = capsys.readouterr().out
+    assert "project.yaml: coefficients: b_cost, asc[*/walk] changed" in out and f"{CSV}: 1 cells written" in out
+    cost, walk, scale = (f"{v:.10g}" for v in table(city).sort("coefficient")["value"].gather([1, 0, 2]))
+    assert project.read_text() == was.replace(": -0.2 ", f": {cost} ").replace(": +0.90", f": {walk}")
+    assert (city / CSV).read_text() == own.replace("\nmu,pt,0.6,", f"\nmu,pt,{scale},")
+
+
+def test_accept_refuses_a_value_for_several_numbers_that_the_fit_tells_apart(city, capsys):
+    project = city / "project.yaml"
+    project.write_text(project.read_text() + "coefficients:\n  tour_mode:\n    mu[*]: 0.65\n")
+    was = project.read_text()
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: mu}, group: each}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 2
+    assert "coefficients.tour_mode.mu[*]: stands for 2 numbers, which are no longer the same" in capsys.readouterr().err
+    assert project.read_text() == was and list((city / "scenarios").iterdir())
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: mu}}]\n")  # one number for both, so it stays one line
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
+    (value,) = table(city)["value"].unique()
+    assert project.read_text() == was.replace("0.65", f"{value:.10g}")
+
+
 def test_accept_of_a_row_that_a_changed_row_splits(city, capsys):
     """The model's CSV gives both nests one scale and the project changes one of them: the other's new value goes beside
     it, as its line in the model's CSV is of both."""
@@ -198,6 +232,23 @@ def test_accept_changes_no_file_of_the_project_it_extends(city, tmp_path, monkey
     assert [p.name for p in (child / "coefficients").iterdir()] == ["tour_mode.csv"]
 
 
+def test_accept_names_a_csv_beside_the_values_that_a_project_gives(city, tmp_path, capsys):
+    """The value of a parent's that project.yaml does not give goes to a CSV of changed rows, and file: names it."""
+    child = tmp_path / "child"
+    child.mkdir()
+    top = "extends: ../city\ncoefficients:\n  tour_mode:\n    b_pass: 0.7  # ours\n"
+    (child / "project.yaml").write_text(top)
+    survey = tmp_path / "survey/project.yaml"
+    survey.write_text(survey.read_text().replace("extends: ../city", "extends: ../child"))
+    ask(child, HEAD + "parameters: [{rows: {tour_mode: [b_cost, b_pass]}, group: each}]\n")
+    assert main(["estimate", "modes", str(child)]) == 0, capsys.readouterr()
+    assert main(["estimate", "modes", str(child), "--accept"]) == 0, capsys.readouterr()
+    cost, own = (f"{v:.10g}" for v in table(child).sort("coefficient")["value"])
+    said = top.replace("    b_pass: 0.7", f"    file: coefficients/tour_mode.csv\n    b_pass: {own}")
+    assert (child / "project.yaml").read_text() == said
+    assert (child / "coefficients/tour_mode.csv").read_text() == f"name,index,value\nb_cost,,{cost}\n"
+
+
 def test_accept_takes_the_values_the_scenario_holds_now(city, capsys):
     """What `run --scenario` runs is what is accepted: a value changed in the scenario by hand is the one written."""
     ask(city, HEAD + "parameters: [{rows: {tour_mode: [b_cost, b_pass]}, group: name}]\n")
@@ -210,6 +261,17 @@ def test_accept_takes_the_values_the_scenario_holds_now(city, capsys):
     assert main(["estimate", "modes", str(city), "--accept"]) == 0
     assert "tour_mode: b_cost[]: the scenario holds -0.4, not the estimation's -0.3" in capsys.readouterr().out
     assert "\nb_cost,,-0.4" in (city / CSV).read_text()
+
+
+def test_accept_reads_the_csv_that_the_estimation_wrote_and_no_value_in_its_scenario(city, capsys):
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    held = city / "scenarios/modes_estimated.yaml"
+    held.write_text(held.read_text().replace("modes_estimated_tour_mode.csv", "{b_cost: -0.4}"))
+    was = (city / CSV).read_text()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 2
+    assert "scenarios/modes_estimated.yaml gives values of tour_mode itself" in capsys.readouterr().err
+    assert (city / CSV).read_text() == was and held.exists()
 
 
 def test_a_row_of_several_keys_or_of_a_lone_star_stays_one_coefficient(city, capsys):
@@ -676,6 +738,7 @@ def test_what_the_fit_warns_of():
         "name: x\ncoefficients:\n",
         "name: x\ncoefficients: {n: n.csv}\n",
         "coefficients:\n    n: n.csv\nname: x\n",
+        "coefficients:\n  n: n.csv\n  k: {b: 1}\nname: x\n",
     ],
 )
 def test_a_file_named_in_project_yaml_leaves_the_rest(text):
@@ -687,3 +750,20 @@ def test_a_file_named_in_project_yaml_leaves_the_rest(text):
 def test_a_project_yaml_that_cannot_be_edited_is_left_alone():
     with pytest.raises(SpecError, match="name the changed rows yourself"):
         coefficient_rows.named("coefficients: {\n  n: n.csv}\n", "m", "m.csv")
+    with pytest.raises(SpecError, match="name the changed rows yourself"):
+        coefficient_rows.named("coefficients:\n  m: {file: n.csv, b: 1}\n", "m", "m.csv")
+    with pytest.raises(SpecError, match=r"write the new values yourself, under coefficients: \(m: b 2\)"):
+        coefficient_rows.with_values("coefficients:\n  m:\n    b:\n      1\n", {("m", "b"): 2.0})
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        ("coefficients:\n  m:\n    b: 1  # why\n", "coefficients:\n  m:\n    file: m.csv\n    b: 2.5  # why\n"),
+        ("coefficients: {n: {b: 1}, m: {b: 1}}\n", "coefficients: {n: {b: 1}, m: {file: m.csv, b: 2.5}}\n"),
+        ("coefficients:\n  m: {bb: 1, 'b': -1.0e-3}\n", "coefficients:\n  m: {file: m.csv, bb: 1, 'b': 2.5}\n"),
+    ],
+)
+def test_the_values_of_a_model_in_project_yaml_change_and_get_a_file(text, want):
+    out = coefficient_rows.with_values(text, {("m", "b"): 2.5})
+    assert coefficient_rows.named(out, "m", "m.csv") == want

@@ -207,32 +207,50 @@ models this way.
 (changing-a-few-coefficients)=
 #### Changing a few coefficients
 
-To change some values of a model, a project doesn't copy its coefficients CSV. It names a CSV with only the changed
-rows, in the format of a [scenario's](../scenarios.md#write-one):
+The values of a model stand in the CSV beside it. In a project that has the CSV itself, change the number there. For a
+model of the project that yours extends, don't copy the CSV: write the few new values in `project.yaml`.
 
 ```yaml
 extends: activitysim/mtc
 coefficients:
-  tour_mode_choice: coefficients/tour_mode.csv    # a path in this project's folder
+  tour_mode_choice:
+    coef_ivt[work]: -0.02                       # name[index]
+    walk_light_rail_ASC[*/WALK_LRF]: 1.2        # the alternative is the last key; * is any key, a|b either
+  workplace_location: coefficients/work.csv     # many: a CSV of only the changed rows, in this project's folder
 ```
 
-```csv
-name,index,value
-walk_ferry_ASC,eatout/WALK_LRF,1.2
-coef_age010_trn_multiplier,eatout,0.1
+`lint` says what each value goes over, so that the CSV is not taken for the last word:
+
+```text
+project.yaml:4: coefficients.tour_mode_choice: 2 values over tour_mode_choice.csv: coef_ivt[work] -0.0134 -> -0.02,
+walk_light_rail_ASC[*/WALK_LRF] 10 numbers -> 1.2
 ```
 
-- **`index` is the row's whole index**, with the alternative last when the coefficient differs by alternative.
-- **Every step that reads the CSV gets the rows**, so tour mode choice and the logsum that work location takes from it
+- **A value is for numbers that the model's CSV has**, named as in a [study](../studies.md#what-can-vary). A name alone is
+  its one number; when it has several, name one or write `coef_ivt[*]` for all of them. `*` leaves a -999, which switches
+  an alternative off, as it is. Between `{` and `}` a name with brackets needs quotes: `{"coef_ivt[work]": -0.02}`.
+- **A CSV of changed rows** has the columns `name`, `index` and `value`, and may add a row. It is the place for more than
+  about ten values: `lint` says so when a model has more in YAML. `index` is the row's whole index, with the alternative
+  last when the coefficient differs by alternative:
+
+  ```csv
+  name,index,value
+  walk_ferry_ASC,eatout/WALK_LRF,1.2
+  coef_age010_trn_multiplier,eatout,0.1
+  ```
+
+  `file:` names one beside values: `workplace_location: {file: coefficients/work.csv, mode_logsum: 0.4}`.
+- **Every step that reads the CSV gets the changes**, so tour mode choice and the logsum that work location takes from it
   stay the same model. The model that draws a location model's sample is reached as `sample.<name>`, when it has a CSV
   of its own.
-- **Along `extends:`** the parent's rows apply first, the child's over them and a scenario's last, cell by cell,
-  also when they name different models that read the same CSV. `tour_mode_choice: null` drops the parent's rows for that
-  name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
+- **Along `extends:`** the parent's changes apply first, the child's over them and a scenario's last, cell by cell,
+  also when they name different models that read the same CSV. `tour_mode_choice: null` drops the parent's changes for that
+  name. A parent's count too when the child does not list their model. Changes for a package that the child does not run
   are an error; drop them with `null`.
 - **A row for several keys** (`work|school`) is one row, and takes those keys out of the rows that had them.
-- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name. A key that no row of
-  the coefficient has (`lwo` for `low`) is added as a new row, and `lint` and the run's first lines note it with the nearest key.
+- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name. So is a value for a key
+  that no row has (`lwo` for `low`). A CSV of changed rows adds such a key as a new row, and `lint` and the run's first
+  lines note it with the nearest key.
 - A saved run's `config/` holds the whole CSV with the changes in.
 
 A calibrated project is such a project. For a policy to compare with a base run, use a

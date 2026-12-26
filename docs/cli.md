@@ -608,7 +608,7 @@ result as the [scenario](scenarios.md) of the calibration's name. [Calibration](
 | `--resume` | carry on from the last pass of this calibration, when it was stopped, failed or used up its passes ([how](calibration.md#carry-on-a-calibration-that-stopped)). `--passes` counts the ones done too, and the options of the run are the ones it had |
 | `--name RUN` | the saved run's name, when it is not the calibration's (`runs/<name>`) |
 | `--cores N` | the most cores to use |
-| `--accept` | run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into `coefficients/<model>.csv`, which `coefficients:` in `project.yaml` then names. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from |
+| `--accept` | run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into `coefficients/<model>.csv`, which `coefficients:` in `project.yaml` then names. A value that `coefficients:` gives already changes there. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from |
 
 The saved run is a full run with the best pass's shifts. Its `calibration/` folder has the report
 ([what it holds](calibration.md#4-look-at-what-it-did)).

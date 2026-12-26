@@ -41,15 +41,15 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 - **A run in a fixed amount of memory.** `--memory 16` runs households in blocks, and `--workers N` runs N at
   once ([workers, memory and chunks](workers-memory-chunks.md)).
 - **Skims shared across runs.** The [skim store](skims.md) keeps one copy in RAM for every run on a machine.
-- **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows,
+- **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficients,
   inputs, skims, options) with the base's seed. Several run at once when they fit in memory, and a loop starts
   from the base run's road times. `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside
   the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change.
 - **Studies of uncertainty.** [`choicegraph study`](studies.md) runs a project many times with uncertain constants, skims,
   coefficients and options drawn, and says how far each result can move and what moves it most. Each input is drawn by
   itself: draws from the covariance of estimated coefficients come later.
-- **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without
-  copying it ([how](concepts/packages.md#changing-a-few-coefficients)).
+- **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes a few values of a model's CSV without
+  copying it, and `lint` says what each goes over ([how](concepts/packages.md#changing-a-few-coefficients)).
 - **`inputs:` in project.yaml.** Which file fills which table, with Python only as a per-table adapter
   ([inputs](models/inputs.md#inputs)).
 - **Named constants** (`constants.yaml`, `c.name`). Numbers and tables of numbers, read in specs and formulas,

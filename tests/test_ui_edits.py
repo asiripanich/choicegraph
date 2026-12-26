@@ -230,6 +230,25 @@ def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):
     assert spec.read_text() == before
 
 
+def test_a_spec_that_names_neither_itself_nor_its_csv_is_shown_and_edited_as_one_that_does(tmp_path):
+    """model: and coefficients: are the file's own name, as the starters leave them."""
+    root = copy_city(tmp_path / "city")
+    models = root / "packages" / "travel" / "models"
+    spec, csv = models / "tour_mode.yaml", models / "tour_mode.csv"
+    lines = spec.read_text().splitlines(keepends=True)
+    bare = "".join(x for x in lines if not x.startswith(("model:", "coefficients:")))
+    assert len(lines) - len(bare.splitlines()) == 2
+    spec.write_text(bare)
+    ws = Workspace(root)
+    model = ws.step("travel.tour_mode")["model"]
+    assert model["coefficients_shown"] == "packages/travel/models/tour_mode.csv" and model["coefficients_owned"]
+    row = next(r for r in model["rows"] if r["name"] == "b_cost")
+    cell = {"line": row["line"], "expect": "b_cost", "column": "value", "value": "-9"}
+    got = ws.edit("travel.tour_mode", None, "set_cells", {"cells": [cell]})
+    assert "\nb_cost,,-9," in csv.read_text() and spec.read_text() == bare
+    assert [c["name"] for g in got["changes"]["groups"] for c in g["items"]] == ["b_cost"]
+
+
 @pytest.fixture
 def app(tmp_path):
     server = App(Workspace(copy_city(tmp_path / "city")), 0, token="t0ken")

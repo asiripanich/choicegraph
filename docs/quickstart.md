@@ -82,7 +82,7 @@ Start small, and go down the table only when you need to:
 | to change | do | your project then holds |
 | --- | --- | --- |
 | a setting of a step | [`steps:`](concepts/packages.md#changing-one-step) in `project.yaml` | one line |
-| a few coefficients | [`coefficients:`](concepts/packages.md#changing-a-few-coefficients) in `project.yaml` | a CSV of the changed rows |
+| a few coefficients | [`coefficients:`](concepts/packages.md#changing-a-few-coefficients) in `project.yaml` | a line for each |
 | a model | `choicegraph copy tour_mode_choice`, then edit the [spec](models/index.md) | that model's files |
 | most of it | start again with `choicegraph new myregion --copy` | every file |
 
