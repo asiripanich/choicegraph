@@ -4,6 +4,10 @@
 Brisbane. We made one for the whole of South East Queensland, from a travel survey, a map and a timetable, and these pages say what we
 did at each step, so that you can do the same for your city.
 
+```{raw} html
+:file: _generated/showcase/video-brisbane.html
+```
+
 ![Six steps: find the data, turn the survey into tables, build the network, estimate the models, run them on synthetic people, and calibrate them to the newest survey](_static/brisbane/steps.svg)
 
 | Step | What happens | Read more |
