@@ -1,0 +1,68 @@
+# The groups that MTC's targets are written by, as columns of the run's tables. They are added to those of the models'
+# own entities.yaml; the calibrations beside this file count the run by them.
+entities:
+  persons:
+    key: person_id
+    derived:
+      home_area: >-
+        where(household.home_zone_id.county_id == 1, 'san_francisco',
+        where(household.home_zone_id.county_id == 2, 'san_mateo',
+        where(household.home_zone_id.county_id == 3, 'santa_clara',
+        where(household.home_zone_id.county_id <= 5, 'east_bay', 'north_bay'))))
+      work_area: >-
+        where(workplace_zone_id.county_id == 1, 'san_francisco',
+        where(workplace_zone_id.county_id == 2, 'san_mateo',
+        where(workplace_zone_id.county_id == 3, 'santa_clara',
+        where(workplace_zone_id.county_id <= 5, 'east_bay', 'north_bay'))))
+      studies_at: where(school_segment == 3, 'university', 'school')
+  tours:
+    key: tour_id
+    derived:
+      mtc_purpose: >-
+        where(tour_category == 'atwork', 'at work',
+        where(tour_category == 'joint', 'joint',
+        where(primary_purpose == 'univ', 'university',
+        where(tour_type in ['work', 'school'], tour_type,
+        where(tour_type in ['escort', 'shopping', 'othmaint'], 'maintenance', 'discretionary')))))
+      # few people without a car, or with fewer cars than workers, answered the survey for the other purposes
+      mtc_cars: >-
+        where(mtc_purpose not in ['work', 'maintenance', 'discretionary'], 'any',
+        where(person.household.auto_ownership == 0, 'none',
+        where(person.household.auto_ownership < person.household.num_workers, 'fewer than workers', 'enough')))
+      # A pupil whom a parent takes to school gets the parent's tour mode, which may be BART or a taxi: a pupil's constants
+      # can't move it, and the survey has such a trip as a ride in the car. So they count as in the car, unless they walk or cycle.
+      in_a_parents_car: >-
+        mtc_purpose == 'school' and (is_outbound_school_escort or is_inbound_school_escort) and tour_mode not in ['WALK', 'BIKE']
+      mtc_mode: >-
+        where(in_a_parents_car or (mtc_purpose == 'school' and tour_mode in ['SHARED2FREE', 'SHARED2PAY', 'SHARED3FREE', 'SHARED3PAY']), 'shared ride',
+        where(tour_mode in ['DRIVEALONEFREE', 'DRIVEALONEPAY'], 'drive alone',
+        where(tour_mode in ['SHARED2FREE', 'SHARED2PAY'], 'shared ride, 2',
+        where(tour_mode in ['SHARED3FREE', 'SHARED3PAY'], 'shared ride, 3 or more',
+        where(tour_mode == 'WALK', 'walk',
+        where(tour_mode == 'BIKE', 'bike',
+        where(tour_mode in ['TAXI', 'TNC_SINGLE', 'TNC_SHARED'], 'ride hail',
+        where(tour_mode in ['WALK_LOC', 'WALK_LRF', 'WALK_EXP', 'WALK_HVY', 'WALK_COM'], 'walk to transit',
+        'drive to transit'))))))))
+      mtc_transit: >-
+        where(in_a_parents_car, '',
+        where(tour_mode in ['WALK_LOC', 'DRIVE_LOC'], 'local bus',
+        where(tour_mode in ['WALK_LRF', 'DRIVE_LRF'], 'light rail and ferry',
+        where(tour_mode in ['WALK_EXP', 'DRIVE_EXP'], 'express bus',
+        where(tour_mode in ['WALK_HVY', 'DRIVE_HVY'], 'BART',
+        where(tour_mode in ['WALK_COM', 'DRIVE_COM'], 'commuter rail', ''))))))
+      mtc_riders: >-
+        where(mtc_purpose in ['work', 'school', 'university'], mtc_purpose, 'other')
+  trips:
+    key: trip_id
+    derived:
+      mtc_purpose: tour.mtc_purpose
+      mtc_tour_mode: tour.mtc_mode
+      mtc_mode: >-
+        where(mtc_purpose == 'school' and trip_mode in ['SHARED2FREE', 'SHARED2PAY', 'SHARED3FREE', 'SHARED3PAY'], 'shared ride',
+        where(mtc_purpose == 'school' and school_escort and trip_mode not in ['WALK', 'BIKE'], 'shared ride',
+        where(trip_mode in ['DRIVEALONEFREE', 'DRIVEALONEPAY'], 'drive alone',
+        where(trip_mode in ['SHARED2FREE', 'SHARED2PAY'], 'shared ride, 2',
+        where(trip_mode in ['SHARED3FREE', 'SHARED3PAY'], 'shared ride, 3 or more',
+        where(trip_mode == 'WALK', 'walk',
+        where(trip_mode == 'BIKE', 'bike',
+        where(trip_mode in ['TAXI', 'TNC_SINGLE', 'TNC_SHARED'], 'ride hail', 'transit'))))))))

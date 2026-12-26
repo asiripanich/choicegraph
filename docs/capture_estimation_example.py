@@ -39,7 +39,7 @@ Pairs = pl.DataFrame  # model, coefficient, value, standard_error, published
 
 
 def main(work: Path, out: Path) -> None:
-    same, sampled = (_pairs(work, models) for models in (SAME, SAMPLED))
+    same, sampled = (matched(work, models) for models in (SAME, SAMPLED))
     for pairs in (same, sampled):
         gap = pairs.with_columns(gap=((pl.col("value") - pl.col("published")) / pl.col("standard_error")).abs())
         print(gap.group_by("model", maintain_order=True).agg(pl.len(), *((pl.col("gap") < x).sum().alias(f"under {x} se") for x in (0.01, 0.1, 1, 2))))  # fmt: skip
@@ -47,7 +47,7 @@ def main(work: Path, out: Path) -> None:
     (out / "activitysim.html").write_text(f'<div class="cg-figure">\n{_chart(same, sampled)}</div>\n', encoding="utf-8")
 
 
-def _pairs(work: Path, models: dict[str, tuple[str, str]]) -> Pairs:
+def matched(work: Path, models: dict[str, tuple[str, str]]) -> Pairs:
     """Every coefficient that both fitted. A weight of a size has another unit in each, so it is left out."""
     found = []
     with tarfile.open(work / "cache" / COMMIT) as tar:
