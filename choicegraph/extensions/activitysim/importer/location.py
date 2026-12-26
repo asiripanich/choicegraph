@@ -311,7 +311,8 @@ def _available(sizes: dict, index_of: dict, segment_col: str | None) -> str:
         return " + ".join(f"dest.{c}" for c in next(iter(sets.values()))) + " > 0"
     by_total: dict[str, list] = {}
     for n, cols in sets.items():
-        by_total.setdefault(" + ".join(f"dest.{c}" for c in cols), []).append(segment_value(index_of[n]))
+        total = " + ".join(f"dest.{c}" for c in cols) or "0"  # weights that are all 0
+        by_total.setdefault(total, []).append(segment_value(index_of[n]))
     return per_segment(by_total, segment_col) + " > 0"
 
 

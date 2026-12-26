@@ -27,8 +27,10 @@ SOME_JOBS = "where(chooser.segment == 1, dest.JOBS + dest.SHOPS, dest.JOBS) > 0"
 YML = {"CHOOSER_SEGMENT_COLUMN_NAME": "segment", "SEGMENT_IDS": {"low": 1, "high": 2}}
 
 
-def rewritten(folder, rows, selector="workplace", yml=YML, columns="low,high", then=location.destination, **more):
-    (folder / "destination_choice_size_terms.csv").write_text(SIZES)
+def rewritten(
+    folder, rows, selector="workplace", yml=YML, columns="low,high", then=location.destination, sizes=SIZES, **more
+):
+    (folder / "destination_choice_size_terms.csv").write_text(sizes)
     (folder / "settings.yaml").write_text("models: []\n")
     (folder / "s.csv").write_text(f"Label,Description,Expression,{columns}\n" + "\n".join(rows) + "\n")
     got = imp.import_spec(read_table(folder / "s.csv"), Coefficients(), model="m", unit="persons", **more)
@@ -51,6 +53,19 @@ def test_the_rows_of_activitysims_own_specs(tmp_path):
     assert corrected and got.skipped == [] and got.unavailable == []
     weights = got.coefficients.filter(got.coefficients["name"] == "size_SHOPS").rows()
     assert weights == [("size_SHOPS", "1", 0.5), ("size_SHOPS", "2", 0.0)]
+
+
+@pytest.mark.parametrize(
+    "given, some_jobs",
+    [
+        ("high,1,0,0", "where(chooser.segment == 1, dest.JOBS + dest.SHOPS, 0) > 0"),
+        ("low,1,0.5,0", "where(chooser.segment == 1, 0, dest.JOBS) > 0"),
+    ],
+)
+def test_a_segment_whose_weights_are_all_0_has_no_zone_to_go_to(tmp_path, given, some_jobs):
+    sizes = SIZES.replace(given, given.split(",")[0] + ",0,0,0")
+    got, _ = rewritten(tmp_path, STANDARD, sizes=sizes)
+    assert got.yaml["availability"] == {"zone": some_jobs}
 
 
 def test_the_size_term_keeps_its_coefficient_wherever_it_is_read(tmp_path):
