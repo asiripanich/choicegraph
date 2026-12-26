@@ -123,7 +123,9 @@ def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, l
         answers = moves[at : at + len(t["keys"])]
         at += len(t["keys"])
         calibrated = bool(mine[0]["loss"])  # objective: false has none
-        made, left_out, unused = [], [], []
+        made: list[dict] = []
+        left_out: list[str] = []
+        unused: list[str] = []
         for k, (key, r) in enumerate(zip(t["keys"], mine, strict=True)):
             said = _key_said(key, t, words, loaded)
             if calibrated and r["objective"] != "true":
