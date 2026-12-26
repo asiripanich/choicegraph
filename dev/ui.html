@@ -711,6 +711,45 @@ that file in place: the step's name moves in its stage's list. Such moves stay i
 the lines go, and back with <strong>Put back</strong>, <strong>Undo</strong> and <strong>Bring my changes back</strong>. The app remembers those of a line that went, for as long as it runs: a step that you
 move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">stage:</span></code> line.</p>
 </section>
+<section id="the-limits-of-a-loop">
+<h2>The limits of a loop<a class="headerlink" href="#the-limits-of-a-loop" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/loop-limits.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/9ddffa5216f01ea6d42580885ed95be1021dc56b/videos/loop-limits.mp4" aria-label="Video: How long a loop runs, 0:45"></video>
+<figcaption><strong>Video, 0:45.</strong> Set the most passes of a demand and supply loop, and when it stops early, on the loop&#x27;s page. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits" src="_images/ui-loop.png" /></p>
+<p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> has its own page. Click the loop in the run order to open it. The loop ends at the first of
+its two limits, and each has a box on that page. Type a number and press Enter.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>box</p></th>
+<th class="head"><p>in project.yaml</p></th>
+<th class="head"><p>what it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>At most … passes</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">max_iterations:</span> <span class="pre">10</span></code></p></td>
+<td><p>the loop never runs more passes than this</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Once demand moves under … %</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">until:</span> <span class="pre">{demand_change:</span> <span class="pre">0.01}</span></code></p></td>
+<td><p>it ends sooner, when a pass moves less demand than this; <code class="docutils literal notranslate"><span class="pre">1</span></code> is <code class="docutils literal notranslate"><span class="pre">0.01</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Leave the second box empty to run every pass: the file then says <code class="docutils literal notranslate"><span class="pre">until:</span> <span class="pre">{}</span></code>, and a comment on that line stays. A change is listed
+with the others, under <strong>Loop</strong> and its name, with <strong>Undo</strong> and <strong>Revert this loop</strong>.</p>
+<p>Only the number changes where it stands in <code class="docutils literal notranslate"><span class="pre">run:</span></code>. A project that runs the loop of one it
+<a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> has no <code class="docutils literal notranslate"><span class="pre">run:</span></code> of its own, and a project's <code class="docutils literal notranslate"><span class="pre">run:</span></code> replaces its parent's whole. So the
+first change copies the parent's <code class="docutils literal notranslate"><span class="pre">run:</span></code> into your project.yaml, and later changes to the parent's run order no longer reach it. Undo the
+change, or type the parent's numbers again, while the app that copied it still runs, and the copy goes. The app edits no other part of a loop: its steps and new loops are written in
+project.yaml.</p>
+</section>
 <section id="running">
 <h2>Running<a class="headerlink" href="#running" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -992,6 +1031,7 @@ there and forward the port over SSH:</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#settings-and-run-order">Settings and run order</a></li>
+<li><a class="reference internal" href="#the-limits-of-a-loop">The limits of a loop</a></li>
 <li><a class="reference internal" href="#running">Running</a><ul>
 <li><a class="reference internal" href="#before-a-run">Before a run</a></li>
 <li><a class="reference internal" href="#while-it-runs">While it runs</a></li>
