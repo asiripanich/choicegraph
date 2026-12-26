@@ -196,7 +196,8 @@ summary of one row. Then come the summaries that changed most, each with the row
 points: from 12% to 13% is `+1.0 pts`. A table by zone is counted, not printed, because
 one zone holds few trips and moves the most by chance. `--models` adds what every model chose. A summary's rows are matched on its
 group columns (`by:`, `within:`, `share_of:`, or a histogram's `lo` and `hi`); a group only one run has counts 0
-in the other. Vehicle distance needs `distance:` among the [road assignment's](extensions/aequilibrae.md)
+in the other. When one run has only numbers as labels and another has text such as `75+` too, a label `05` is shown
+as 5. Vehicle distance needs `distance:` among the [road assignment's](extensions/aequilibrae.md)
 `links:` settings; it is in the unit of that column (miles on MTC's roads).
 
 `compare` stops when the runs drew different households or ran with different seeds, because most of the change

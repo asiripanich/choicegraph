@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +16,7 @@ from choicegraph.core.compare import Comparison
 from choicegraph.core.compare_many import Compared, compare_many
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.reporting.colour import bare
-from choicegraph.core.saved.beside import edited_between, mean_of, side_by_side
+from choicegraph.core.saved.beside import edited_between, mean_of, side_by_side, types_in_all
 from choicegraph.core.saved.results import Results, key_columns
 from choicegraph.errors import SpecError
 from choicegraph.omx import write_omx
@@ -164,6 +165,80 @@ def test_rows_only_one_run_has_count_zero_and_rows_without_keys_match_in_order()
     assert side_by_side(base, scen, ["mode"], zero=False)["count_scenario"].to_list() == [2.0, 2.0, None]
     total = side_by_side(pl.DataFrame({"count": [4.0]}), pl.DataFrame({"count": [5.0]}), [])
     assert total.rows() == [(4.0, 5.0, 1.0)]
+
+
+def _periods(run: Path, labels: Sequence[str], counts: Sequence[int]) -> None:
+    """Write the shares of a run's work tours by period, as a run does."""
+    rows = "".join(f"work,{label},{n},{n / 100}\n" for label, n in zip(labels, counts, strict=True))
+    (run / "outputs" / "travel" / "summaries" / "tour_periods.csv").write_text(f"purpose,period,count,share\n{rows}")
+
+
+# the labels as the runs write them, the last in one of the runs alone, and as compare names them
+LABELS = {
+    "text": (["0", "1", "2+"], ["0", "1", "2+"]),
+    "leading and trailing zeros": (["0.50", "05", "75+"], ["0.5", "5", "75+"]),
+    "true and false": (["false", "true", "unknown"], ["False", "True", "unknown"]),
+    "fractions": (["1", "2", "2.5"], [1, 2, 2.5]),
+}
+
+
+@pytest.mark.parametrize(("labels", "named"), LABELS.values(), ids=LABELS.keys())
+def test_labels_name_the_same_rows_though_one_run_has_one_more(city, labels, named):
+    """A CSV column of 0 and 1 is read as whole numbers, beside a 2+ as text, and beside a 2.5 as fractions."""
+    few, more = (labels[:2], [65, 35]), (labels, [60, 36, 4])
+    for sides, change in (((few, more), [-5.0, 1.0, 4.0]), ((more, few), [5.0, -1.0, -4.0])):
+        for run, (own, counts) in zip(("base", "short_walks"), sides, strict=True):
+            _periods(city / "runs" / run, own, counts)
+        found = shown(city)
+        table = found.each["short_walks"].summaries["tour_periods"]
+        assert (table["period"].to_list(), table["count_change"].to_list()) == (named, change)
+        printed = [line.split() for line in lines(found) if line.startswith("  work, ")]
+        assert [(line[1], line[-2]) for line in printed] == [(str(k), f"{c:+.1f}") for k, c in zip(named, change)]
+
+
+@pytest.mark.parametrize(("labels", "named"), LABELS.values(), ids=LABELS.keys())
+def test_labels_name_the_same_rows_in_every_seed(city, labels, named):
+    """Only the scenario's second seed has the last label, so the first pair's tables hold none of it."""
+    from choicegraph.core.saved import seeds
+
+    for name, once in (("many", "base"), ("other", "short_walks")):
+        record = seeds.Record(city / "runs" / name, city, name, None, [42, 43])
+        for seed in (42, 43):
+            run = shutil.copytree(city / "runs" / once, city / "runs" / name / f"seed_{seed}")
+            meta = json.loads((run / "run.json").read_text())
+            (run / "run.json").write_text(json.dumps({**meta, "seed": seed}))
+            _periods(run, labels[:2], [65, 35])
+            record.add(seed, "finished")
+    _periods(run, labels, [60, 36, 4])
+    found = shown(city, "other", "many")
+    table = found.each["other"].summaries["tour_periods"].select("period", "count_base", "count_scenario")
+    assert table.rows() == list(zip(named, [65, 35, 0], [62.5, 35.5, 2], strict=True))
+    printed = [line.split()[1:4] for line in lines(found) if line.startswith("  work, ")]
+    assert printed == [[str(k), f"{a:.1f}%", f"{b:.1f}%"] for k, (_, a, b) in zip(named, table.rows())]
+
+
+def test_a_summary_without_rows_in_one_run_stands_beside_the_others(city):
+    """Its CSV has a header alone, of which every column is read as text."""
+    for sides in (("base", "short_walks"), ("short_walks", "base")):
+        for run, counts in zip(sides, ([65, 35], []), strict=True):
+            _periods(city / "runs" / run, ["0", "1"][: len(counts)], counts)
+        found = shown(city)
+        table = found.each["short_walks"].summaries["tour_periods"]
+        assert table["period"].to_list() == [0, 1] and table["count_change"].abs().to_list() == [65, 35]
+        assert f"nobody is in the rows of tour_periods in {sides[1]}" in lines(found)
+
+
+def test_the_type_a_column_takes_in_every_run():
+    fares = pl.DataFrame({"fare": [1.0, 2.5], "count": [5, 6]})
+    zones = pl.DataFrame({"fare": ["1.0", "2.5", "free"], "count": [4, 6, 3]})
+    assert types_in_all([fares, fares]) == types_in_all([zones, zones]) == {}  # as each has them: "1.0" stays that
+    assert types_in_all([fares, zones]) == {"fare": pl.String}
+    empty = zones.with_columns(
+        pl.lit(None, pl.String).alias(c) for c in zones.columns
+    )  # as a CSV's empty column is read
+    assert (
+        types_in_all([fares, empty]) == types_in_all([empty.clear(), fares]) == {"fare": pl.Float64, "count": pl.Int64}
+    )
 
 
 def test_the_rows_of_a_python_summary_are_named_by_text_and_the_numbers_that_tell_them_apart():

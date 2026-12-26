@@ -113,7 +113,12 @@ def _choose(found: Compared) -> tuple[list[dict], dict[str, list[str]]]:
         elif all(x is None for row in rows for x in row["values"].values()):
             rest["nobody"].append(panel["name"])
         elif not any(any(_changes(row, row["changes"])) for row in rows):
-            rest["same"].append(panel["name"])
+            # a share of nobody is no number, so there is no change from it or to it
+            empty = [run for run in rows[0]["values"] if all(row["values"][run] is None for row in rows)]
+            if empty:
+                rest["nobody"].append(f"{panel['name']} in {_and([run or found.view.said['base'] for run in empty])}")
+            else:
+                rest["same"].append(panel["name"])
         elif panel["more"] or len(rows) > MANY or panel["by_zone"]:
             rest["more"].append(panel["name"])
         elif panel["by"] and what in told:

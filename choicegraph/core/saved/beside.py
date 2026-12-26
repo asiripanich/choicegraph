@@ -7,17 +7,20 @@ and a study checks with it that no run of its own was made by another version of
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import polars as pl
 
+from ...data import key_text
 from ...errors import SpecError
 from ..settings import scenarios
 from ..settings.extends import Layer
 from ..tables import constants as constants_file
 from . import runs, seeds
-from .results import ZERO_WHEN_MISSING, Results, value_shown
+from .results import VALUES, ZERO_WHEN_MISSING, Results, value_shown
 from .resume import sha256_of
 
 if TYPE_CHECKING:
@@ -180,6 +183,57 @@ def scenario_ran(side: Results) -> Scenario | None:
 
 
 # --------------------------------------------------------------------------- tables side by side
+def types_in_all(tables: Iterable[pl.DataFrame]) -> dict[str, pl.DataType]:
+    """The columns that are not of one type in these tables, which are one table of several runs -> the type each takes in
+    all of them. A CSV does not say its types: the labels 0, 1 and 2+ are read as text, and as whole numbers in a run that
+    has nobody at 2+; a table without rows is all text. Whole numbers beside fractions are fractions, and what else
+    differs is text."""
+    tables, out = list(tables), dict[str, pl.DataType]()
+    for c in dict.fromkeys(c for df in tables for c in df.columns):
+        every = [df[c] for df in tables if c in df.columns]
+        if len({column.dtype for column in every}) == 1:
+            continue
+        # an empty column says nothing
+        own = {column.dtype for column in every if column.null_count() < len(column)} or {every[0].dtype}
+        if len(own) == 1:
+            out[c] = own.pop()
+        elif all(dtype.is_numeric() for dtype in own):
+            out[c] = pl.Float64() if any(dtype.is_float() for dtype in own) else pl.Int64()
+        elif c not in VALUES:
+            out[c] = pl.String()
+    return out
+
+
+def retyped(table: pl.DataFrame, types: Mapping[str, pl.DataType]) -> pl.DataFrame:
+    """The table with these types (types_in_all). A label that becomes text is written as `code` has it: 05 is read as 5
+    where all the labels are numbers."""
+    return table.with_columns(
+        _labels(table[c]) if dtype == pl.String else table[c].cast(dtype)
+        for c, dtype in types.items()
+        if c in table.columns
+    )
+
+
+def _labels(column: pl.Series) -> pl.Series:
+    text = column.cast(pl.String)
+    return text.replace({label: key_text(code(label)) for label in text.drop_nulls().unique()})
+
+
+_NUMBER = re.compile(r"-?\d+(\.\d+)?")
+
+
+def code(value: object) -> object:
+    """A group's value whatever else its column has in this run: a CSV column of 1 and 2 is read as whole numbers, as
+    text beside "unknown" and as fractions beside 0.5, and 1 is one group in all of them."""
+    if isinstance(value, str):
+        if value in ("true", "false"):
+            return value == "true"
+        if not _NUMBER.fullmatch(value):
+            return value
+        value = float(value) if "." in value else int(value)
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
 def side_by_side(base: pl.DataFrame, scenario: pl.DataFrame, keys: list[str], *, zero: bool = True) -> pl.DataFrame:
     """One table: the key columns, then <value>_base, <value>_scenario and <value>_change for each other column.
     With no keys the rows are matched in order. zero: a row only one table has counts 0 in the other."""
@@ -187,9 +241,8 @@ def side_by_side(base: pl.DataFrame, scenario: pl.DataFrame, keys: list[str], *,
     if positional:
         base, scenario = (df.with_row_index("__row") for df in (base, scenario))
         keys = ["__row"]
-    scenario = scenario.with_columns(
-        pl.col(k).cast(base[k].dtype, strict=False) for k in keys if k in scenario.columns and k in base.columns
-    )
+    types = types_in_all([base, scenario])
+    base, scenario = retyped(base, types), retyped(scenario, types)
     values = [c for c in base.columns if c not in keys and base[c].dtype.is_numeric()]
     values += [c for c in scenario.columns if c not in keys and c not in values and scenario[c].dtype.is_numeric()]
     a = base.select(*keys, *(pl.col(v).cast(pl.Float64).alias(f"{v}_base") for v in values if v in base.columns))

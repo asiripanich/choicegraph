@@ -28,7 +28,7 @@ from .compare import FOLDER, Comparison, clear, read_region, together, totals
 from .dashboard.board import SEEDS, STUDY, Beside, Board, Run, View, written
 from .dashboard.rows import Column, Shown
 from .saved import runs
-from .saved.beside import OtherPeople, side_by_side
+from .saved.beside import OtherPeople, retyped, side_by_side, types_in_all
 from .saved.results import Results, value_shown
 from .settings import extends, segments
 from .settings.segments import Segment
@@ -109,13 +109,17 @@ def _tables(view: View, name: str, b: Beside, segment: Segment | None, out_of_re
         column = next((c for c in shown.columns if c.name == name), None)
         if s.name in out_of_reach:
             continue
-        for k, c in each.items():
+        if whole and s.step is None:  # no row is left out, so they are as the runs wrote them
+            pairs = [(written(c.base.folder, s), written(c.scenario.folder, s)) for c in each.values()]
+        else:
+            tables = column.pairs if column else [(None, None)] * len(each)
+            pairs = [(None if a is None else a.frame, None if b is None else b.frame) for a, b in tables]
+        types = types_in_all(df for pair in pairs for df in pair if df is not None)  # of every seed, for their mean
+        for c, (was, now) in zip(each.values(), pairs, strict=True):
             c.kinds[s.name] = s.summary.kind
             c.values[s.name] = None if s.summary.kind == "python" else (s.summary.stat or "share")
-            was, now = (None if t is None else t.frame for t in (column.pairs[k] if column else (None, None)))
-            if whole and s.step is None:  # no row is left out, so they are as the runs wrote them
-                was, now = (written(r.folder, s) for r in (c.base, c.scenario))
             if was is not None and now is not None:
+                was, now = retyped(was, types), retyped(now, types)
                 table = side_by_side(was, now, shown.keys, zero=s.summary.kind != "python")
                 (c.summaries if s.step is None else c.models)[s.name] = table
             elif s.step is None and (shown.base or column):
