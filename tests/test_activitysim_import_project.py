@@ -424,6 +424,44 @@ def test_another_person_that_a_spec_asks_for_may_have_a_blank(tmp_path):
     assert count == "count(members, not where(hours == 40, True, False) and workplace_zone_id >= 0)"
 
 
+def test_a_column_with_an_empty_cell_in_the_data_file_may_be_a_blank(tmp_path):
+    """No row of the configs tests hours. The data file is looked at where it is next to the configs, as in the examples."""
+    configs = _with_persons_rows(tmp_path / "ex" / "configs", OTHER_HOURS)
+    report = import_project([configs], tmp_path / "unseen")
+    assert _derived(tmp_path / "unseen", "persons")["other_hours"] == "where(hours != 40, 1, 0)"
+    assert any(n.startswith("households.csv, persons.csv, land_use.csv: not in the data folder") for n in report.notes)
+    settings = yaml.safe_load((configs / "settings.yaml").read_text())
+    settings["input_table_list"][1]["rename_columns"]["WKHP"] = "hours"
+    (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
+    (configs.parent / "data").mkdir()
+    for cell, ours in (("", SETTLED), ("20", "where(hours != 40, 1, 0)")):
+        persons = f"PERID,household_id,age,WKHP\n1,1,30,40\n2,1,8,{cell}\n"
+        (configs.parent / "data" / "persons.csv").write_text(persons)
+        out = tmp_path / f"seen{cell}"
+        report = import_project([configs], out)
+        assert _derived(out, "persons")["other_hours"] == ours
+        assert any(n.startswith("households.csv, land_use.csv: not in the data folder") for n in report.notes)
+
+
+@pytest.mark.parametrize(
+    "row, rule",
+    [
+        ("@df.hours < 30", "not isnull(chooser.hours) and chooser.hours < 30"),
+        ("hours != 40", "isnull(chooser.hours) or chooser.hours != 40"),
+        ("@df.hours.fillna(0) < 30", "where(isnull(chooser.hours), 0, chooser.hours) < 30"),
+    ],
+)
+def test_a_999_row_reads_an_empty_cell_of_the_data_file_as_pandas_does(tmp_path, row, rule):
+    """A rule that a blank decides would stop the run."""
+    configs = _with_persons_rows(tmp_path / "ex" / "configs", "")
+    (configs / "free_parking.csv").write_text(FREE_SPEC.partition("util_bad")[0] + f"util_off,,{row},,-999\n")
+    (configs.parent / "data").mkdir()
+    (configs.parent / "data" / "persons.csv").write_text("PERID,household_id,age,hours\n1,1,30,40\n2,1,8,\n")
+    import_project([configs], tmp_path / "out")
+    spec = yaml.safe_load((tmp_path / "out/packages/activitysim/models/free_parking.yaml").read_text())
+    assert spec["availability"] == {"pay": f"not ({rule})"}
+
+
 def test_a_column_with_blanks_that_the_file_gives_again_has_them_under_its_other_name(tmp_path):
     """The rows before it, and persons.hours after it, read the data file's column, which is hours_input here."""
     configs = _with_persons_rows(tmp_path / "configs", f"{OTHER_HOURS},hours,persons.hours.fillna(0)\n")

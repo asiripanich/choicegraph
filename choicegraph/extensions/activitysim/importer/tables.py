@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import polars as pl
+
 from .annotate import LINKS, MAY_BE_BLANK, Annotated, Annotator, State, translate_file, translate_rows, write_out
 from .configs import Configs, expression_rows, extension_yaml, header
 from .report import ModelLine, Report
@@ -66,6 +68,7 @@ class Tables:
         default_factory=dict
     )  # a column's name -> what is known of its values (translator.kind_of)
     blanks: set[str] = field(default_factory=set)  # columns that may be a blank for some rows
+    empty: set[str] = field(default_factory=set)  # those of the input files that have an empty cell
     known: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns an expression can name
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
@@ -180,7 +183,7 @@ class Tables:
 
         An input column that an annotate file assigns (ActivitySim's pstudent) is read as `<column>_input`."""
         self.constants = {**cfgs.yaml("constants"), **{f"setting:{k}": v for k, v in settings.items()}}
-        self.kinds, self.blanks = dict(cfgs.kinds), {*MAY_BE_BLANK, *cfgs.blanks}
+        self.kinds, self.blanks = dict(cfgs.kinds), {*self.empty, *MAY_BE_BLANK, *cfgs.blanks}
         self.blanks |= {f"{column}{end}" for column in self.blanks for end in ("_input", "_data")}  # _read_as_input
         self.known = {t: {*columns, *self.written.get(t, ())} for t, columns in self.columns.items()}
         for table, entity in extension_yaml("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
@@ -443,6 +446,7 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
     """inputs: from settings.yaml's input_table_list, with each table's columns."""
     out = Tables()
     sample = settings.get("households_sample_size")
+    unseen: list[str] = []  # the data files that the import has not found
     for entry in settings.get("input_table_list") or []:
         asim = entry["tablename"]
         table = TABLES.get(asim, asim)
@@ -451,9 +455,14 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         file = str(entry.get("filename") or f"{asim}.csv")
         stem = file.rsplit(".", 1)[0]
         decl: dict = {"file": stem}
-        have = _file_columns(cfgs, settings, file)
+        path = _data_file(cfgs, settings, file)
+        have = header(path) if path and path.suffix == ".csv" else None
         if used := {a: b for a, b in rename.items() if have is None or a in have}:
             decl["rename"] = used
+        if path is None:
+            unseen.append(file)
+        else:
+            out.empty |= {used.get(column, column) for column in _with_empty_cells(path)}
         if unused := [a for a in rename if a not in used]:
             report.notes.append(
                 f"{table}: {file} has no {', '.join(unused)}, so the project leaves out what the settings rename "
@@ -496,6 +505,12 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
             report.notes.append(
                 f"{table}.{column}: recode_columns {how!r} is not applied; the ids are read as they are in the file"
             )
+    if unseen:
+        report.notes.append(
+            f"{', '.join(unseen)}: not in the data folder next to the configs, where the import looks for columns with empty "
+            "cells. For an empty cell `x != 5` is true in ActivitySim, and here a blank unless a row of the configs tests or "
+            "fills the column (`x.isna()`, `x.fillna(0)`). If your files have empty cells, put them there and import again"
+        )
     for init in ("initialize_landuse", "initialize_households"):
         for entry in cfgs.yaml(init).get("annotate_tables") or []:
             spec = entry.get("annotate") or {}
@@ -517,7 +532,17 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
     return out
 
 
-def _file_columns(cfgs: Configs, settings: dict, name: str) -> list[str] | None:
-    """The columns of a data file that sits beside the configs (the examples' data/ folder), None when it does not."""
+def _data_file(cfgs: Configs, settings: dict, name: str) -> Path | None:
+    """A data file that sits beside the configs (the examples' data/ folder), None when it does not."""
     path = cfgs.dirs[0].parent / str(settings.get("data_dir") or "data") / name
-    return header(path) if path.is_file() and path.suffix == ".csv" else None
+    return path if path.is_file() and path.suffix in (".csv", ".parquet") else None
+
+
+def _with_empty_cells(path: Path) -> set[str]:
+    """The columns of a data file that have an empty cell."""
+    try:
+        rows = pl.scan_parquet(path) if path.suffix == ".parquet" else pl.scan_csv(path, infer_schema=False)
+        empty = rows.select(pl.all().null_count()).collect(engine="streaming").row(0, named=True)
+    except pl.exceptions.PolarsError:  # a file that cannot be read is for the run to report
+        return set()
+    return {column.strip() for column, cells in empty.items() if cells}
