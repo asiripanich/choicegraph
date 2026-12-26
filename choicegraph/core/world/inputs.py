@@ -24,7 +24,8 @@ Files are looked up in the project's inputs/ folder, or in the one that `inputs_
 
 Tables load in the order written, so list the tables others link to first. The households are those `sample:`
 picks (all of them without it), and a table that links to households, or to a table with `python:`, keeps only
-the rows that point to a row that was kept.
+the rows that point to a row that was kept. Where a row has several links to households, or to what belongs to one, the
+first says whose it is, and another that leads to a row that was not kept is unset.
 Declared columns the file lacks start empty (the columns models choose); a column the file
 has and the table does not declare is left out.
 """
@@ -286,14 +287,17 @@ def load_inputs(
             df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
         links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}
         before = df.height
-        for link in links:
-            target = world.decl.links[f"{table}.{link}"].target
+        whose = [link.name for link in household_links(world.decl).get(table, ()) if link.name in links]
+        gone, unowned = pl.repeat(False, before, eager=True), pl.repeat(True, before, eager=True)
+        for link in [*whose, *(link for link in links if link not in whose)]:
+            ids, target = links[link], world.decl.links[f"{table}.{link}"].target
             if target in kept:
-                ids = links[link]
-                stays = ids.is_null() | ids.is_in(kept[target].implode())
+                away = ids.is_not_null() & ~ids.is_in(kept[target].implode())
                 if target in listed:
-                    stays |= ~ids.is_in(listed[target].implode())
-                df, links = df.filter(stays), {name: ids.filter(stays) for name, ids in links.items()}
+                    away &= ids.is_in(listed[target].implode())
+                gone |= away & unowned if link in whose else away
+            unowned &= ids.is_null()  # the first of its links to a household's rows says whose a row is
+        df, links = df.filter(~gone), {link: ids.filter(~gone) for link, ids in links.items()}
         if table == HOUSEHOLDS or d.python is not None or df.height < before:
             kept[table] = df[entity.key]
             had = pl.concat([had, listed.get(table, had.clear())])
@@ -310,7 +314,8 @@ def load_inputs(
 def keep_share(world: World, left: LeftOut) -> None:
     """Once every table is filled: end the rows that a data: function, which may know nothing of the sample and of the
     share of the households that this process holds, made for the others. They go as the rows of a file do
-    (`load_inputs`). The rows of no household are left to the first process."""
+    (`load_inputs`). The rows of no household are left to the first process. A link that leads to a row out of the sample
+    from one that stays is unset."""
     if HOUSEHOLDS not in world._rows or (world._slice is None and not any(k.len() for k in left.dropped.values())):
         return
     decl, first = world.decl, world._slice is None or world._slice[0] == 0
@@ -324,8 +329,11 @@ def keep_share(world: World, left: LeftOut) -> None:
         if table not in world._rows:
             continue
         rows, keys = world._rows[table], world._rows[table][decl.entities[table].key]
-        out = [pl.col(link.name).is_in(dropped[link.target].implode()) for link in whose if link.target in dropped]
-        gone = rows.with_columns(gone=pl.any_horizontal(pl.lit(False), *out).fill_null(False))["gone"]
+        gone = (
+            rows.select(gone=of_households(whose, dropped))["gone"]
+            if whose
+            else pl.repeat(False, len(keys), eager=True)
+        )
         if table == HOUSEHOLDS:
             mine = pl.Series(world._in_slice(keys))
         else:  # the first process: all but the rows of the others' households
@@ -338,6 +346,7 @@ def keep_share(world: World, left: LeftOut) -> None:
         check_whole(world, held, others.__getitem__, "process")
     for table, keys in ends.items():  # last: ending a row ends the links to it
         world.remove(table, keys)
+        world.unlink_from(table, dropped[table])
 
 
 def check_numbered(world: World, data: str, gather: Callable[[str, dict], list[dict]]) -> None:

@@ -553,27 +553,33 @@ class World:
             return
         dead = rows.filter(gone)[e.key]
         self._rows[name] = rows.filter(~gone)
+        self.unlink_from(name, dead)
         for lname, link in self.decl.links.items():
+            pairs = self._links.get(lname) if link.many and link.source == name else None
+            if pairs is not None and (drop := pairs["source"].is_in(dead.implode())).any():
+                self._links[lname] = pairs.filter(~drop)
+        self._changed(self._rows_of(name))
+
+    def unlink_from(self, name: str, keys: pl.Series) -> None:
+        """Take away every link to these rows of an entity, which need not be there: a one-target link becomes null, and
+        pairs of a link to many rows go."""
+        if not len(keys):
+            return
+        for lname, link in self.decl.links.items():
+            if link.target != name:
+                continue
             if link.many:
                 pairs = self._links.get(lname)
-                if pairs is None:
-                    continue
-                drop = None
-                if link.source == name:
-                    drop = pairs["source"].is_in(dead.implode())
-                if link.target == name:
-                    t = pairs["target"].is_in(dead.implode())
-                    drop = t if drop is None else (drop | t)
-                if drop is not None and drop.any():
+                if pairs is not None and (drop := pairs["target"].is_in(keys.implode())).any():
                     self._links[lname] = pairs.filter(~drop)
-            elif link.target == name and link.source in self._rows:
+            elif link.source in self._rows:
                 table = self._rows[link.source]
-                pointing = table[link.name].is_in(dead.implode())
+                pointing = table[link.name].is_in(keys.implode())
                 if pointing.any():
                     self._rows[link.source] = table.with_columns(
                         pl.when(~pointing).then(table[link.name]).otherwise(None).alias(link.name)
                     )
-        self._changed(self._rows_of(name))
+        self._changed({(link.source, link.name) for link in self.decl.links.values() if link.target == name})
 
     def link(self, name: str, sources, targets) -> None:
         """Set links; `name` is the link's entity and name, persons.household. A one-target link

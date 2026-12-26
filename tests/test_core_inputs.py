@@ -12,7 +12,7 @@ from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.team import Team
 from choicegraph.core.world.checks import check_needed
-from choicegraph.core.world.inputs import load_inputs
+from choicegraph.core.world.inputs import keep_share, load_inputs
 from choicegraph.core.world.store import World
 from choicegraph.errors import DataError, SpecError
 from choicegraph.rng import RandomStreams
@@ -145,7 +145,7 @@ def shares(root, sample=None):
     for rank in range(3):
         world = World(decl.declarations(None), streams=RandomStreams(decl.seed))
         world._slice = rank, 3
-        load_inputs(world, decl.inputs, decl.root, {**decl.options, "sample": sample})
+        keep_share(world, load_inputs(world, decl.inputs, decl.root, {**decl.options, "sample": sample}))
         yield world
 
 
@@ -161,6 +161,32 @@ def test_the_shares_of_the_households_are_the_tables_of_one_piece(tmp_path, samp
         found = [row for world in parts for row in world._rows[table].rows()]
         assert len(found) > 0 and sorted(found) == sorted(rows(one, table).rows()), table
     assert all(world._rows["zones"].height == 3 for world in parts)
+
+
+@pytest.mark.parametrize("persons", ["file", "data"])
+def test_a_sample_holds_every_member_of_its_households(tmp_path, persons):
+    """Also one whose other link leads to a household or a person that the sample leaves out: that link is unset."""
+    inputs = project(tmp_path) / "inputs"
+    more = "{household: {to: households, back: members}, parents: {to: households}, friend: {to: persons}, "
+    entities = tmp_path / "packages" / "base" / "entities.yaml"
+    entities.write_text(ENTITIES.replace("{household: {to: households, back: members}, ", more))
+    table = pl.read_csv(inputs / "persons.csv")  # persons i and N + i live in household i
+    parents = table["PERID"].replace_strict({4: 50, N + 4: 9}, default=None)
+    friend = table["PERID"].replace_strict({9: 4, N + 9: 77}, default=None)
+    table.with_columns(parents=parents, friend=friend).write_csv(inputs / "persons.csv")
+    if persons == "data":
+        entry = "  persons:\n    file: persons\n    rename: {PERID: person_id}\n"
+        project_yaml = tmp_path / "project.yaml"
+        project_yaml.write_text(project_yaml.read_text().replace(entry, "") + "data: data.py:build\n")
+        (tmp_path / "data.py").write_text(
+            f"import polars as pl\n\n\ndef build(world, **_):\n    df = pl.read_csv({str(inputs / 'persons.csv')!r})\n"
+            "    links = {k: df[c] for k, c in {'household': 'household_id', 'parents': 'parents', 'friend': 'friend'}.items()}\n"
+            "    world.add_rows('persons', df.select('age', person_id='PERID'), links)\n"
+        )
+    held = rows(choicegraph.open(tmp_path, sample=[4, 9]), "persons").sort("person_id")
+    assert held.select("person_id", "household", "parents", "friend").rows() == [
+        *[(4, 4, None, None), (9, 9, None, 4), (N + 4, 4, 9, None), (N + 9, 9, None, None)]
+    ]
 
 
 def test_a_row_without_its_first_link_is_in_the_share_that_its_other_link_leads_to(tmp_path):
