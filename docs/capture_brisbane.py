@@ -2,7 +2,7 @@
 
     python docs/capture_brisbane.py [WORK]
 
-WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last six charts are of
+WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last seven charts are of
 the runs named `base` of `project` and `calibrated`, once examples/brisbane/check.py has compared them. The docs build has none of
 it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change.
 """
@@ -304,9 +304,9 @@ GROUPS = {
 
 
 def first_run(check: pl.DataFrame) -> None:
-    """The run on synthetic people beside the survey that no model was fitted on: modes, and tours by what they are for."""
+    """The run beside the survey that no model was fitted on: modes, and tours by what they are for."""
     of = lambda name: check.filter(pl.col("measure") == name)
-    out = legend({"Survey, 2025 and 2026": SEEN, "Model, synthetic people": MODEL})
+    out = legend({"Survey, 2025 and 2026": SEEN, "Model": MODEL})
     out.append(text(16, 80, "Share of tours by mode", more=f' fill="{token("ink")}" font-weight="600"'))
     mode = of("tour mode")
     rows = {}
@@ -347,7 +347,7 @@ def through_the_day(check: pl.DataFrame) -> None:
     most = max(rows["seen"].max(), rows["model"].max())
     px = lambda h: left + wide * (h - hours[0]) / (hours[-1] - hours[0])
     py = lambda v: base - (base - top) * v / most
-    out = legend({"Survey, 2025 and 2026": SEEN, "Model, synthetic people": MODEL})
+    out = legend({"Survey, 2025 and 2026": SEEN, "Model": MODEL})
     for share in (0.05, 0.10):
         out.append(f'<path d="M{left},{py(share):.1f}h{wide}" stroke="{token("edge")}" stroke-dasharray="2 4"/>')
         out.append(text(left - 6, py(share) + 4, f"{share:.0%}", "end", ' font-size="11"'))
@@ -475,7 +475,7 @@ def commutes(check: pl.DataFrame) -> None:
     rows = rows.with_columns(pl.col("seen", "model") / pl.col("seen", "model").sum().over("home") * 100)
     centre, line, top = "Brisbane Inner City", 24, 92
     areas = [a for a in rows["home"].unique(maintain_order=True) if a != centre]
-    out = legend({"Census, 2021": SEEN, "Model, synthetic people": MODEL})
+    out = legend({"Census, 2021": SEEN, "Model": MODEL})
     for k, (name, to) in enumerate([("work in the area they live in", None), ("work in the inner city", centre)]):
         x, wide = 180 + 285 * k, 225
         out.append(text(x, 76, name, more=f' fill="{token("ink")}" font-weight="600"'))
@@ -502,6 +502,41 @@ def commutes(check: pl.DataFrame) -> None:
     )
 
 
+def cars(before: pl.DataFrame, after: pl.DataFrame) -> None:
+    """The cars of the region's households in the census and in both runs, and a dot for each suburb: its homes with two or more."""
+    rows = before.join(after.select("group", "measure", after="model"), on=["measure", "group"])
+    rows = rows.filter(pl.col("measure") == "cars by suburb").with_columns(
+        suburb=pl.col("group").str.head(9), cars=pl.col("group").str.slice(-1).cast(pl.Int64)
+    )
+    rows = rows.with_columns(homes=pl.col("seen").sum().over("suburb"))
+    rows = rows.with_columns(pl.col(c) / pl.col(c).sum().over("suburb") for c in ("seen", "model", "after"))
+    every = ((pl.col(c) * pl.col("homes")).sum() / pl.col("homes").sum() for c in ("seen", "model", "after"))
+    total = {n: shares for n, *shares in rows.group_by("cars", maintain_order=True).agg(*every).iter_rows()}
+    colours = {"Census 2021": token("ink"), "As estimated": SEEN, "Calibrated": MODEL}
+    top, size, x0, out = 100, 210, 488, legend(colours)
+    out.append(text(16, 78, "Homes by number of cars", more=f' fill="{token("ink")}" font-weight="600"'))
+    named = {name: total[n] for n, name in enumerate(("0", "1", "2", "3", "4 or more"))}
+    out += pairs(16, 410, top, top + size, named, 0.45, lambda v: f"{100 * v:.0f}%", colours=tuple(colours.values()))
+    out.append(text(x0, 78, "Two cars or more", more=f' fill="{token("ink")}" font-weight="600"'))
+    px, py = lambda v: x0 + size * v, lambda v: top + size * (1 - v)
+    for share in (0, 0.5, 1):
+        out.append(f'<path d="M{x0},{py(share):.0f}h{size}" stroke="{token("edge")}" stroke-dasharray="2 4"/>')
+        out.append(text(x0 - 6, py(share) + 4, f"{share:.0%}", "end", ' font-size="11"'))
+        out.append(text(px(share), top + size + 16, f"{share:.0%}", "middle", ' font-size="11"'))
+    out.append(f'<path d="M{px(0)},{py(0)}L{px(1)},{py(1)}" stroke="{token("ink")}" stroke-width="1.5"/>')
+    many = rows.filter(pl.col("cars") >= 2).group_by("suburb").agg(pl.col("seen", "after").sum()).sort("suburb")
+    for _, seen, run in many.iter_rows():
+        out.append(f'<circle cx="{px(seen):.1f}" cy="{py(run):.1f}" r="3" fill="{MODEL}" fill-opacity="0.55"/>')
+    out.append(text(x0 + size / 2, top + size + 34, "each suburb in the census", "middle"))
+    side = top + size / 2
+    out.append(f'<text x="450" y="{side}" text-anchor="middle" transform="rotate(-90 450 {side})">calibrated</text>')
+    said = (
+        "Homes with no car to four or more, in the census of 2021 and in the run before and after the calibration; "
+        "and for each suburb the share with two or more, in the census and in the calibrated run"
+    )
+    picture("cars-by-suburb", top + size + 48, "Cars of the households, in all and in each suburb", said, out)
+
+
 def main(work: Path) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     zones = pl.read_parquet(CITY / "project/inputs/zones.parquet")
@@ -519,6 +554,7 @@ def main(work: Path) -> None:
     nearer(*(pl.read_csv(CITY / f"{name}/runs/base/gaps.csv") for name in ("project", "calibrated")))
     hours(check, after)
     boardings(check, after)
+    cars(check, after)
 
 
 if __name__ == "__main__":

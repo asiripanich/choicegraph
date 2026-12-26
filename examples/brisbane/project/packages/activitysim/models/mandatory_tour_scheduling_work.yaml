@@ -29,6 +29,7 @@ prepare:
     parent_mode: "''"
     party: 1
     age: person.age
+    licence: person.licence
     hhsize: person.household.hhsize
     no_cars: person.household.no_cars
     few_cars: person.household.few_cars

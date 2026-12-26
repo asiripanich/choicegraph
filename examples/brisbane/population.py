@@ -1,104 +1,86 @@
-"""A synthetic population of the region: households of the survey, repeated where people like them live.
+"""The region's households and people: those of the survey, repeated until each zone adds up to what the census says of it.
 
-Nobody in it is a real person at a real address. What is real is what it adds up to:
+Nobody in them is a real person at a real address. The Bureau of Statistics publishes sums and no answers, so someone has to be put
+together, and what is real is what they add up to in each zone (census.py):
 
-- the people in each zone, as the Bureau of Statistics estimates them for June 2025,
-- how many of them are children, of working age, and 65 or older (known by suburb, SA2),
-- how many households of each size each council has (from the survey's own weights).
+- people by age, in ten groups,
+- how many of them work, and how many study,
+- households of one, two and so on up to six or more people,
+- homes where one parent lives with children under 15. The survey hears from few of these: it has 7 in 100 homes with children, and the
+  census 17.
 
-Everything else about a household (who works, who studies, how old each is) comes along with the household that the survey asked.
-Zones of a suburb so differ in how many live there and not in who they are, and income is not known at all. The census says both:
-when its tables are in, they take the place of these totals, and this file's tables keep their columns."""
+Everything else about a household (who in it works, in what industry, how many bicycles it has) comes along with the household that the
+survey asked. How many cars it has is for the models to say, and the census can then tell whether they are right (check.py)."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
+import census
 import numpy as np
 import polars as pl
 
-BANDS = "children", "working_age", "older"  # under 15, 15 to 64, 65 and older: the ages the Bureau gives by suburb
-SIZES = 5  # households of 1, 2, 3, 4, and 5 or more
+KNOWN = [*census.PEOPLE, "workers", "students", "one_parent", *census.HOMES]  # what is known of each zone
 NEAREST, CLOSE = (
-    400,
+    1000,
     100,
-)  # how many of the council's households may stand in a zone, and the distance that counts as near
+)  # how many of the survey's households may stand in a zone, and which one of them counts as near
+LOOSE = 0.01  # how closely a zone has to meet a number: about this share of it, as the census itself changes small ones a little
 ROUNDS = 100  # at most
 
 
-def ages(book: Path) -> pl.DataFrame:
-    """The share of each of BANDS in the residents of each suburb (SA2)."""
-    rows = pl.read_csv(book.read_bytes().decode("latin-1").encode(), has_header=False, infer_schema_length=0)
-    rows = rows.select(pl.nth(0, 2, 3, 4).str.replace_all(",", "").cast(pl.Int64, strict=False))
-    rows.columns = ["sa2", *BANDS]
-    rows = rows.drop_nulls().filter(pl.sum_horizontal(BANDS) > 0)
-    return rows.with_columns(pl.col(b) / pl.sum_horizontal(BANDS) for b in BANDS)
-
-
-def members(people: pl.DataFrame) -> pl.DataFrame:
-    """How many of each of BANDS live in each household."""
-    age = pl.col("age")
-    return people.group_by("household_id").agg(
-        children=(age < 15).sum(), working_age=age.is_between(15, 64).sum(), older=(age >= 65).sum()
+def members(homes: pl.DataFrame, people: pl.DataFrame) -> pl.DataFrame:
+    """What each household counts for in each of KNOWN."""
+    age, ends = pl.col("age"), [*census.AGES[1:], 200]
+    who = people.group_by("household_id").agg(
+        *(
+            age.is_between(a, b, closed="left").sum().alias(p)
+            for p, a, b in zip(census.PEOPLE, census.AGES, ends, strict=True)
+        ),
+        workers=(pl.col("pemploy") <= 2).sum(),
+        students=(pl.col("ptype") == 3).sum(),
+        one_parent=(((age >= 15).sum() == 1) & (pl.len() > 1)).cast(pl.Int64),
     )
+    size = pl.col("hhsize").clip(1, len(census.HOMES))
+    sizes = ((size == n).cast(pl.Int64).alias(h) for n, h in enumerate(census.HOMES, 1))
+    return homes.join(who, on="household_id").with_columns(sizes)
 
 
-def solve(weight: np.ndarray, who: np.ndarray, total: np.ndarray, sizes: np.ndarray, wanted: np.ndarray) -> np.ndarray:
-    """The weights nearest to `weight` (zone, household) that add up to two totals: in each zone, the people of each kind (`total`), and
-    over all zones, the households of each size (`wanted`).
+def solve(weight: np.ndarray, who: np.ndarray, total: np.ndarray) -> np.ndarray:
+    """The weights nearest to `weight` (zone, household) with which each zone adds up to its `total` (zone, kind).
 
-    `who` (zone, household, kind) counts a household's people, and `sizes` (zone, household) is its size. A weight changes by one
-    factor for each person in the household, by zone and kind, and one for its size. Newton's method finds them all: each zone's
-    are solved for the sizes' first, which leaves one small system for the sizes."""
-    zone, size = np.zeros(total.shape), np.zeros(len(wanted))
-    one_hot = np.eye(len(wanted))[sizes]
+    `who` (zone, household, kind) is what a household counts for. A weight changes by one factor for each kind and zone, which Newton's
+    method finds. The more a factor has to do, the further it may leave its total, by LOOSE: so there is always an answer."""
+    change, slack = np.zeros(total.shape), LOOSE * total + 0.1
+    each = np.arange(total.shape[1])
     for _ in range(ROUNDS):
-        w = weight * np.exp(np.clip((who * zone[:, None]).sum(2) + size[sizes], -30, 30))
-        off, off_size = total - (who * w[..., None]).sum(1), wanted - np.bincount(sizes.ravel(), w.ravel(), len(wanted))
-        if np.abs(off).max() < 0.01 and np.abs(off_size).max() < 0.5:
-            break
-        heavy = np.swapaxes(who * w[..., None], 1, 2)
-        a = heavy @ who + 1e-6 * np.eye(total.shape[1])
-        b = heavy @ one_hot
-        to_zone, to_size = np.linalg.solve(a, off[..., None])[..., 0], np.linalg.solve(a, b)
-        left = np.diag(wanted - off_size) - np.einsum("zki,zkj->ij", b, to_size) + 1e-6 * np.eye(len(wanted))
-        step_size = np.linalg.solve(left, off_size - np.einsum("zki,zk->i", b, to_zone))
-        step = to_zone - to_size @ step_size
-        short = min(1, 1 / max(np.abs(step).max(), np.abs(step_size).max()))
-        zone, size = zone + short * step, size + short * step_size
-    else:
-        raise ValueError(
-            "no population has these totals: is a suburb's age in the table, and near any household of the survey?"
-        )
-    return w
+        w = weight * np.exp(np.clip((who @ change[..., None])[..., 0], -30, 30))
+        off = total - (w[:, None] @ who)[:, 0] - slack * change
+        if np.abs(off).max() < 0.01:
+            return w
+        a = np.swapaxes(who * w[..., None], 1, 2) @ who
+        a[:, each, each] += slack
+        step = np.linalg.solve(a, off[..., None])[..., 0]
+        change += step * np.minimum(1, 1 / np.maximum(np.abs(step).max(1, keepdims=True), 1e-9))
+    raise ValueError("no population was found that adds up to the census")
 
 
-def fit(zone: pl.DataFrame, homes: pl.DataFrame, share: pl.DataFrame) -> pl.DataFrame:
-    """How many households like each of the survey's live in each zone: not whole numbers yet.
+def fit(zone: pl.DataFrame, homes: pl.DataFrame, known: pl.DataFrame) -> pl.DataFrame:
+    """How many households like each of the survey's live in each zone: not whole numbers yet. Those who live nearer count for more.
 
-    `homes`: the survey's households, with where they live (x, y), their weight and their members by age."""
+    `homes`: the survey's households, with where they live (x, y), their weight and what they count for in KNOWN."""
     out = []
-    for name, area in (
-        zone.filter(pl.col("residents") > 0)
-        .join(share, on="sa2", maintain_order="left")
-        .group_by("council", maintain_order=True)
-    ):
-        near = homes.filter(pl.col("council") == name[0])
-        who, w0 = near.select(BANDS).to_numpy().astype(float), near["weight"].to_numpy()
-        size = near["hhsize"].clip(1, SIZES).to_numpy().astype(int) - 1
-        far = np.hypot(*(area[c].to_numpy()[:, None] - near[c].to_numpy()[None] for c in "xy"))
+    zone = zone.select("zone_id", "x", "y").join(known, on="zone_id", maintain_order="left")
+    who, w0 = homes.select(KNOWN).to_numpy().astype(float), homes["weight"].to_numpy()
+    ids = homes["household_id"].to_numpy()
+    for area in zone.filter(pl.sum_horizontal(census.PEOPLE) >= 1).iter_slices(100):
+        far = np.hypot(*(area[c].to_numpy()[:, None] - homes[c].to_numpy()[None] for c in "xy"))
         pick = np.argsort(far, axis=1, kind="stable")[:, :NEAREST]
         d = np.take_along_axis(far, pick, 1)
         start = w0[pick] * np.exp(-d / np.maximum(d[:, min(CLOSE, d.shape[1]) - 1][:, None], 1))
-        people = area.select(pl.col(b) * pl.col("residents") for b in BANDS).to_numpy()
-        # the council's households by size, for as many people as live there
-        wanted = np.bincount(size, w0, SIZES)
-        wanted *= people.sum() / (w0 * who.sum(1)).sum()
-        w = solve(start, who[pick], people, size[pick], wanted)
+        total = area.select(KNOWN).to_numpy()
+        start *= (total[:, -len(census.HOMES) :].sum(1) / start.sum(1))[:, None]
+        w = solve(start, who[pick], total)
         z = np.repeat(area["zone_id"].to_numpy(), pick.shape[1])
-        out.append(
-            pl.DataFrame({"home_zone_id": z, "like": near["household_id"].to_numpy()[pick].ravel(), "n": w.ravel()})
-        )
+        out.append(pl.DataFrame({"home_zone_id": z, "like": ids[pick].ravel(), "n": w.ravel()}))
     return pl.concat(out)
 
 
@@ -113,18 +95,21 @@ def make(
     area: pl.DataFrame,
     homes: pl.DataFrame,
     people: pl.DataFrame,
-    share: pl.DataFrame,
+    known: pl.DataFrame,
     seed: int = 0,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """The households and persons of the region, in the columns that the models read."""
+    """The households and persons of the region, in the columns that the models read. `known`: what each zone adds up to (KNOWN)."""
     rng = np.random.default_rng(seed)
-    kept = homes.filter(pl.col("weight") > 0).join(members(people), on="household_id")
-    kept = kept.filter(pl.sum_horizontal(BANDS) == pl.col("hhsize"))  # a few have members that the survey did not ask
-    where = area.select("x", "y", home_sa1="sa1").join(area.select(home_sa1="sa1", zone_id="zone_id"), on="home_sa1")
-    kept = kept.join(where.join(zone.select("zone_id", "council"), on="zone_id").drop("zone_id"), on="home_sa1")
+    asked = people.group_by("household_id").len()  # a few have members that the survey did not ask
+    kept = homes.filter(pl.col("weight") > 0).join(asked, on="household_id").filter(pl.col("len") == pl.col("hhsize"))
+    kept = members(kept, people).join(area.select("x", "y", home_sa1="sa1"), on="home_sa1")
     kept = kept.sort("household_id")  # a join keeps no order, and of two that live as near the first one counts
-    n = fit(zone, kept, share).join(kept.select("hhsize", *BANDS, like="household_id"), on="like")
-    n = n.sort("home_zone_id", "hhsize", "older", "children", "like")  # so that each zone gets its share of each kind
+    kinds = kept.select(
+        "hhsize", "one_parent", "workers", older="age_65", oldest="age_75", children="age_5", like="household_id"
+    )
+    n = fit(zone, kept, known).join(kinds, on="like")
+    # so that each zone gets its share of each kind
+    n = n.sort("home_zone_id", "hhsize", "one_parent", "workers", "oldest", "older", "children", "like")
     n = n.with_columns(count=whole(n["n"].to_numpy(), rng)).filter(pl.col("count") > 0)
     new = n.select(pl.col("home_zone_id", "like").repeat_by("count").explode()).with_row_index("household_id", 1)
     new = new.with_columns(pl.col("household_id").cast(pl.Int64), weekday=pl.Series(rng.integers(1, 6, len(new))))

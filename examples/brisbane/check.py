@@ -3,7 +3,7 @@
     uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/calibrated/runs/NAME [--work FOLDER]
 
 - The survey: the third of the households of 2025 and 2026 that targets.py kept aside.
-- The census of 2021: the areas that people live and work in.
+- The census of 2021: the areas that people live and work in, and how many cars the households of each suburb have.
 - Translink's tickets of October 2025: how often people board a bus, train, tram or ferry on a weekday.
 
 Prints both sides, and writes them to `check.csv` in the run's folder: one row for each `measure` and `group`, with its number as
@@ -16,6 +16,7 @@ import io
 import zipfile
 from pathlib import Path
 
+import census
 import jobs
 import numpy as np
 import openmatrix as omx
@@ -146,6 +147,25 @@ def commutes(project: Path, run: Path, work: Path) -> pl.DataFrame:
     )
 
 
+def cars(project: Path, run: Path, work: Path) -> pl.DataFrame:
+    """How many of each suburb's households have no car, one, and so on up to four or more, in the census of 2021 and in the run."""
+    zones = pl.read_parquet(project / "inputs/zones.parquet").select("zone_id", "sa2")
+    counted = (
+        pl.read_parquet(work / "census.parquet")
+        .join(zones, on="zone_id")
+        .group_by("sa2")
+        .agg(pl.col(census.CARS).sum())
+    )
+    seen = counted.unpivot(index="sa2", variable_name="cars", value_name="seen")
+    ran = made(run, "households").rename({"home_zone_id": "zone_id"}).join(zones, on="zone_id")
+    ran = ran.group_by("sa2", cars=pl.format("cars_{}", pl.col("auto_ownership").clip(0, 4))).agg(model=pl.len())
+    both = seen.join(ran, on=["sa2", "cars"], how="left").fill_null(0).sort("sa2", "cars")
+    enough = pl.min_horizontal(pl.col("seen", "model").sum().over("sa2")) >= 100
+    return both.filter(enough).select(
+        measure=pl.lit("cars by suburb"), group=pl.format("{} {}", "sa2", "cars"), seen="seen", model="model"
+    )
+
+
 def compare(run: Path, work: Path) -> pl.DataFrame:
     project = HERE / "project"
     km = distances(project)
@@ -180,7 +200,8 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
         paid, on="group", maintain_order="left"
     )
     tables.append(paid.select(measure=pl.lit("boardings a weekday"), group="group", seen="seen", model="model"))
-    return pl.concat([*tables, commutes(project, run, work).with_columns(pl.col("seen", "model").cast(pl.Float64))])
+    tables += [f(project, run, work).with_columns(pl.col("seen", "model").cast(pl.Float64)) for f in (commutes, cars)]
+    return pl.concat(tables)
 
 
 def apart(one: pl.DataFrame, other: pl.DataFrame) -> float:
@@ -220,7 +241,9 @@ def main() -> None:
     args = parser.parse_args()
     table = compare(args.run, args.work)
     table.write_csv(args.run / "check.csv", float_precision=5)
-    for (name,), rows in table.filter(pl.col("measure") != "commutes").group_by("measure", maintain_order=True):
+    for (name,), rows in table.filter(~pl.col("measure").is_in(["commutes", "cars by suburb"])).group_by(
+        "measure", maintain_order=True
+    ):
         side = "tickets" if name.startswith("boardings") else "survey"
         print(f"\n{name:32}{side:>10}{'model':>10}")
         for _, group, seen, model in rows.iter_rows():
@@ -237,6 +260,20 @@ def main() -> None:
     ways = table.filter(pl.col("measure") == "commutes")
     same = pl.min_horizontal("seen", "model").sum()
     print(f"\n{ways.select(same).item():.0%} of the workers go between the same two areas as on census day in 2021")
+    own = table.filter(pl.col("measure") == "cars by suburb")
+    own = own.with_columns(cars=pl.col("group").str.slice(-1), suburb=pl.col("group").str.head(9), homes="seen")
+    own = own.with_columns(pl.col("seen", "model") / pl.col("seen", "model").sum().over("suburb"))
+    off = own.group_by("suburb").agg((pl.col("seen") - pl.col("model")).abs().sum() / 2, pl.col("homes").sum())
+    far = off.select((pl.col("seen") * pl.col("homes")).sum() / pl.col("homes").sum()).item()
+    print(
+        f"\ncars of a household, over {len(off)} suburbs: {far:.1%} of a suburb's households have another number in the census"
+    )
+    print(f"{'':32}{'census':>10}{'model':>10}{'in step':>10}")
+    size = pl.col("homes").sum().over("suburb")
+    for (n,), rows in own.with_columns(size=size).group_by("cars", maintain_order=True):
+        shares = ((pl.col(c) * pl.col("size")).sum() / pl.col("size").sum() for c in ("seen", "model"))
+        with_it = rows.select(*shares, r=pl.corr("seen", "model")).row(0)
+        print(f"  {n + (' or more' if n == '4' else ''):30}{with_it[0]:10.1%}{with_it[1]:10.1%}{with_it[2]:10.2f}")
 
 
 if __name__ == "__main__":
