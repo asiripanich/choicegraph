@@ -1,16 +1,22 @@
 # Status
 
-In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
-statistically, and runs about 7 times faster than ActivitySim with sharrow (6.7 times on 1 core and 6.9 on 4 cores, on 100,000 households). The models alone have run on the whole MTC
-region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
-run side by side on one machine when they fit in memory. The whole region with the road assignment loop takes 76 minutes and 6.5 GB on
-4 cores, and [a page](bay-area-counts.md) sets its roads beside the traffic counts of 2015.
+**Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does**, but for faults of ActivitySim's own that we
+know of. This page lists what works in version 0.2, what is experimental and what is missing.
+
+| How fast | Households | Machine | Time |
+| --- | --- | --- | --- |
+| the models alone | 100,000 | 1 core | 65 s, against 437 s for ActivitySim with sharrow |
+| the models alone | the whole Bay Area, 2.9 million | 8 cores | 6.3 minutes |
+| with the road assignment loop, until the car trips settle | the whole Bay Area | 4 cores, 16 GB | 76 minutes |
+
+The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), the last measured version of the models alone.
 
 ## Works
 
 - **Specs and checks.** YAML specs and CSV coefficients. `lint`, `graph` and `schema` read them without data.
 - **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc. On its 5,000 households, 336 of 377
-  summaries are within two standard errors of ActivitySim's over 40 seeds
+  summaries are within two standard errors of ActivitySim's over 40 seeds, and with ActivitySim's own random numbers
+  every choice that differs is due to a fault of ActivitySim's
   ([parity](performance.md#parity-with-activitysim)).
 - **A check against your own ActivitySim run.** `choicegraph compare activitysim` lists every choice and column of a
   project that differs from a finished ActivitySim run's, model by model
@@ -74,15 +80,15 @@ run side by side on one machine when they fit in memory. The whole region with t
   yet.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
-- **Linux, macOS and Windows.** Every change is tested on all three, with every model of the MTC starter, runs in blocks
-  and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux.
-  [What differs on Windows](install.md#on-windows).
+- **Linux, macOS and Windows.** Every change is tested on Linux and Windows before it is merged and on macOS right after, with every
+  model of the MTC starter, runs in blocks and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux.
+  It holds more memory there: 0.78 GB at its peak, against 0.37 GB on Linux.
 
 ## Experimental
 
 - **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
-  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). Tried in
-  Chromium only.
+  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). Tests
+  click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
   day patterns, joint tour participation, trip destination, vehicle type and vehicle allocation. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model

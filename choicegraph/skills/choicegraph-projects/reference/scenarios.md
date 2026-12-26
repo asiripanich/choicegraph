@@ -136,29 +136,29 @@ $ choicegraph compare dearer_driving
 dearer_driving beside base
 
                                base  dearer_driving            change
-seconds                       305.5           220.7    -84.8 (-27.8%)
-peak memory (GB)               1.53            1.17   -0.368 (-24.0%)
+seconds                        74.2            96.1    +21.9 (+29.5%)
+peak memory (GB)              0.942           0.971    +0.029 (+3.1%)
 loop passes: demand_supply        3               4       +1 (+33.3%)
-vehicle distance            497,762         471,050   -26,712 (-5.4%)
-vehicle hours                26,445          24,872    -1,573 (-5.9%)
-transit boardings            72,743          72,685     -58.3 (-0.1%)
-trips in the matrices        23,929          23,927     -1.9 (-0.01%)
-person_trips                 24,516          24,511       -5 (-0.02%)
-total_vmt                     962.6           936.0     -26.6 (-2.8%)
+vehicle distance            497,041         472,057   -24,984 (-5.0%)
+vehicle hours                26,416          24,934    -1,483 (-5.6%)
+transit boardings            72,719          72,715    -3.97 (-0.01%)
+trips in the matrices        23,926          23,928     +2.5 (+0.01%)
+person_trips                 24,514          24,511       -3 (-0.01%)
+total_vmt                     963.9           935.0     -28.9 (-3.0%)
 ...
 
 trips_by_mode_count (sum)
-  DRIVEALONEFREE                243             231       -12 (-4.9%)
+  DRIVEALONEFREE                242             231       -11 (-4.5%)
   SHARED2FREE                   152             150        -2 (-1.3%)
-  SHARED3FREE                   107             104        -3 (-2.8%)
-  TNC_SHARED                     74              78        +4 (+5.4%)
+  SHARED3FREE                   109             104        -5 (-4.6%)
   WALK                       16,273          16,281       +8 (+0.05%)
+  WALK_HVY                       90              94        +4 (+4.4%)
   ...
   and 4 rows that changed less
 
 non_motorized_trip_distance_bins (share)
   0 to 0.25                   14.8%           14.8%         +0.01 pts
-  1 to 1.25                   14.9%           14.9%         -0.03 pts
+  1 to 1.25                   14.9%           14.9%         -0.02 pts
   ...
 
 changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
@@ -320,18 +320,18 @@ and the others still run. A misspelt scenario stops them all before any runs.
 
 A [loop](loops.md) between demand and supply costs the most. A scenario's loop starts from the base run's final
 road times, which fit its demand better than the project's own skims do. Passes on `examples/mtc_small` (5,000
-households), measured on 2026-12-21:
+households), measured on 2026-12-26:
 
 | run | the loop starts from | passes |
 | --- | --- | --- |
 | the base | the project's skims | 3 |
 | a scenario that changes nothing | the base run's final road times | 2 |
 | `--scenario dearer_driving` | the base run's final road times | 4 |
-| `--scenario dearer_driving --cold` | the project's skims | 3 |
+| `--scenario dearer_driving --cold` | the project's skims | 4 |
 
 So a warm start helps when the scenario leaves the roads much as they were. This example has only about 350 car
 trips and the loop stops when under 1% of them move, so a handful of trips can add a pass. The two
-`dearer_driving` runs ended 0.2% apart in vehicle hours.
+`dearer_driving` runs ended 1.3% apart in vehicle hours.
 
 When `runs/base` finished with the same seed, flow, packages, mode and options, the scenario's loop starts from its
 newest skim version, and the run says so on its first lines:
