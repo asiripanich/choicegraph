@@ -526,7 +526,10 @@ CHOICE_SPEC = obj(
         "not_imported": NOT_IMPORTED,
         "nests": {
             "type": "object",
-            "additionalProperties": {"anyOf": [STR, NAMES]},
+            "additionalProperties": {
+                "anyOf": [STR, {"type": "array", "items": {"type": ["string", "integer"]}}],
+                "description": "a list of members, or a set's name",
+            },
             "description": "each nest's members (alternatives, nests, or a set's name); its scale is p.mu[<nest>]",
         },
         "od": described(
