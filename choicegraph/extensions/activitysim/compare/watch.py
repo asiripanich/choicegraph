@@ -81,9 +81,7 @@ class Watch:
     usual: int | None = None
     orders: list[np.ndarray] = field(default_factory=list)  # that ActivitySim may have the alternatives in, not ours
     fault: Callable[[Any], Any | None] = lambda bound: None
-    in_rounds: bool = (
-        False  # the step chooses again for some, and goes on with its own choices: `usual` waits each time
-    )
+    in_rounds: bool = False  # the step chooses again for some, on its own choices: `usual` waits each time
     explain: int = 0
     explained: list[tuple[int, pl.DataFrame]] = field(default_factory=list)  # chooser, BoundModel.explain's rows
     logsums: list[tuple[np.ndarray, np.ndarray]] = field(default_factory=list)

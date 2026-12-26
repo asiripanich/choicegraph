@@ -42,9 +42,8 @@ class LotDraws:
             self._seen.append((each if self.open_to is None else each.filter(self.open_to(rows))).unique())
             return np.full((len(ids), 1), 0.5)
         found = each.join(self._ids, on=[*_ROW, "segment"], how="left", maintain_order="left")["theirs"]
-        alike, of = np.unique(
-            found.fill_null(0).to_numpy(), return_inverse=True
-        )  # null: one that ActivitySim leaves out
+        # null: one that ActivitySim leaves out
+        alike, of = np.unique(found.fill_null(0).to_numpy(), return_inverse=True)
         return self._uniform(alike)[of.ravel()][:, None]
 
     def settle(self) -> None:
