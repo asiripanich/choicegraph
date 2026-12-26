@@ -161,6 +161,15 @@ VIDEOS = (
         section="#tours-in-rounds",
     ),
     Video(
+        "try-the-app",
+        "Try the app in your browser",
+        "0:53",
+        "demo",
+        "Change a number, run it and compare, in a demo with nothing to install.",
+        commit="9e46f19ea9871625ce310b5bd124bc2128ba1bb7",
+        group="videos-app",
+    ),
+    Video(
         "app-read",
         "Read a model on one page",
         "1:02",

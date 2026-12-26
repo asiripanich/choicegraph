@@ -6,6 +6,8 @@ Read a model, change it, run the project and compare the results, all in the bro
 project's own files, so you can go back and forth between it, an editor and the command line:
 
 
+**[Try it in this browser](https://cg.amarin.dev/stable/demo.html)**, without installing anything: a demo with prepared results.
+
 The app is experimental: its screens and what they write may still change.
 
 ```console
