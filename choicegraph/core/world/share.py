@@ -23,7 +23,7 @@ def share_keys(
     folder: Path, decl: Declarations, in_slice: Callable[[np.ndarray], np.ndarray], first: bool
 ) -> dict[str, np.ndarray]:
     """entity -> the keys of its rows in the share, for households and every table linked to them.
-    first: it is the first share, which holds the rows of no household too."""
+    first: it is the first share of this save, which holds its rows of no household too."""
     if HOUSEHOLDS not in decl.entities:
         return {}
     files = Path(folder) / "entity"

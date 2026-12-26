@@ -482,6 +482,31 @@ def test_a_table_that_every_block_holds_whole_may_number_its_new_rows(tmp_path):
     assert not plan_of(with_step(tmp_path, step, code)).problems
 
 
+OWN_HOUSEHOLDS = """
+
+def start_households(step):
+    movers = step.table("persons").filter(pl.col("seg") == 2)
+    keys = 10**9 + movers["person_id"]
+    step.world.add_rows("households", pl.DataFrame({"household_id": keys}))
+    step.world.link("persons.household", movers["person_id"], keys)
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("blocks_at_once", [(3, 1), (4, 2)])  # the shared phase on one process, and on two
+def test_the_households_that_persons_start_in_the_shared_phase_are_in_the_run(tmp_path, blocks_at_once):
+    """The key of a new one is of another process as often as not, and each block goes on from one process's save."""
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    step = "steps:\n  - python: steps.start_households\n" + MOVES
+    edit(project / "packages/work/package.yaml", ("steps:\n", step))
+    edit(project / "packages/work/steps.py", more=OWN_HOUSEHOLDS)
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", *blocks_at_once)
+    for run in (one, many):
+        assert run.view("households").height == 900 and run.view("persons").height == run.view("tours").height == 1000
+    assert_same_choices(one, many)
+
+
 # ------------------------------------------------------------------ measures from pass to pass
 COUNT_PASSES = """
 

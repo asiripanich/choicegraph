@@ -190,7 +190,9 @@ class Block:
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = block_saves(job.base, size)[rank]
         mine = lambda saves: saves[rank // (size // len(saves))]
-        project = Project._resume(mine(self.saves), where, team=team, keep_log=self.keep_log, carried=job.carried)
+        project = Project._resume(
+            mine(self.saves), where, team=team, saves=len(self.saves), keep_log=self.keep_log, carried=job.carried
+        )
         _take_measures(project, self.measures)
         project._earlier_saves = [mine(saves) for saves in self.earlier]
         _watched(project, job).graph = job.plan.graph

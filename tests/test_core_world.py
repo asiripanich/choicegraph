@@ -290,6 +290,27 @@ def test_a_row_that_leads_to_another_household_has_no_share(tmp_path, link):
     assert all(whole._rows[name].equals(rows) for name, rows in w._rows.items())
 
 
+@pytest.mark.parametrize("saves, blocks", [(2, 6), (3, 3)])
+def test_what_a_process_made_is_in_one_block_of_those_that_go_on_from_its_save(tmp_path, saves, blocks):
+    """A household that a person starts has a key that may fall in any share, and a new row may be of no household."""
+    w = _people(tmp_path)
+    w.save(tmp_path / "all")
+    parts = [World.load(tmp_path / "all", w.decl, slice=(r, saves)) for r in range(saves)]
+    for r, part in enumerate(parts):
+        movers = part._rows["persons"].drop_nulls("household")["person_id"]
+        part.add("households", pl.DataFrame({"household_id": 1000 + movers}))
+        part.link("persons.household", movers, 1000 + movers)
+        part.add("tours", pl.DataFrame({"tour_id": [1000 + r]}))
+        part.save(tmp_path / str(r))
+    each = blocks // saves
+    shares = [World.load(tmp_path / str(b // each), w.decl, slice=(b, blocks), saves=saves) for b in range(blocks)]
+    for table in ("households", "persons", "tours", "trips"):
+        made, held = ([k for one in worlds for k in one._rows[table][:, 0]] for worlds in (parts, shares))
+        assert sorted(held) == sorted(made), table
+    for share in shares:
+        assert set(share._rows["persons"]["household"].drop_nulls()) <= set(share._rows["households"]["household_id"])
+
+
 def test_the_rows_of_a_table_whose_owners_have_no_table_yet_are_in_the_first_share(tmp_path):
     w = _people(tmp_path)
     del w._rows["persons"]
