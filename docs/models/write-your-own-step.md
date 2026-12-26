@@ -208,6 +208,7 @@ or side by side. A step of your own meets that in three ways:
 | a step that reads a table the blocks divide and writes nothing | **refused**, for the same reason |
 | a step that reads only `log` and whole tables, and writes nothing | runs once, in the combine phase, on the whole log. In a [loop](loops.md) it is refused |
 | a step or a `then:` hook that runs in every block and writes a file to `step.outputs`, or gives a loop's pass a number with `step.report` | **refused**: the run would keep one block's file or number, or none. Do that in a step of its own with `writes: []`, which runs once after the blocks |
+| a step or a `then:` hook that asks `step.world.new_keys` for the keys of new households, persons, tours or trips | **refused**: each block counts on from its own last key, so two would give the same one. Make a key [from the row it is for](steps.md#keys-of-new-rows) |
 
 A file that a step writes anywhere else, with a path of its own, is written once by every block, over the one before.
 

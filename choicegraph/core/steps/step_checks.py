@@ -74,6 +74,7 @@ class Code:
     records_on_log: bool = False  # step.log.record, which there is not
     writes_files: bool = False  # step.outputs
     reports: bool = False  # step.report
+    counts_keys: set[str] = field(default_factory=set)  # tables it asks step.world.new_keys for the next keys of
     runs_models: bool = False  # step.sandbox or step.other_step: the models of other steps
 
 
@@ -198,6 +199,8 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
             out.skim_writes.append(arg)
         elif verb in _WRITES and (verb not in _ANY_HAS or of_world(node.func.value)):
             out.writes.append((arg, _WRITES[verb]))
+            if verb == "new_keys" and of_world(node.func.value):  # step.new_keys makes them from parent rows
+                out.counts_keys.add(arg)
         elif verb in _LINKS:
             out.links.append((arg, _LINKS[verb]))
         elif verb == "publish":

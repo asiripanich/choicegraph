@@ -36,6 +36,11 @@ def second_tours(step):
     step.world.add_rows("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"), {"person": t["person"]})
 
 
+def number_a_tour(step):
+    assert len(step.world.new_keys("zones", 1)) == 1
+    step.world.new_keys("tours", 1)
+
+
 def relink(step):
     t = step.table("tours")
     step.world.link("tours.person", t["tour_id"].to_numpy(), t["person"].to_numpy())
@@ -251,6 +256,16 @@ def test_a_step_that_names_what_it_touches_runs_and_draws(tmp_path):
     assert any(e.kind == "writes" and e.src == step and e.label == "period" for e in g.edges)
     make = next(n.id for n in g.nodes.values() if n.label == "make_tours")
     assert any(e.kind == "writes" and e.src == make and e.label == "rows" for e in g.edges)
+
+
+def test_a_block_does_not_number_new_rows_of_its_households_from_the_last_key(tmp_path):
+    """Its last key is not the run's. A run in one piece may, and a block a table that every block holds whole."""
+    proj = project(tmp_path, "number_a_tour", "[]", "[tours, zones]")
+    run(proj)
+    cg = choicegraph.open(proj, options={"households": 60})
+    cg.world._slice = 1, 3
+    with pytest.raises(SpecError, match=r"number_a_tour.* numbers new rows of tours from the last key .*step.new_keys"):
+        cg.run_package("travel")
 
 
 def test_keys_made_from_parents_carry_the_steps_digit(tmp_path):

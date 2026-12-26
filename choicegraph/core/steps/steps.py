@@ -73,6 +73,13 @@ ONE_FOR_ALL = (
     "step of its own with `writes: []`, which runs once after the blocks"
 )
 
+# why it may not count on from the last key of a table that blocks divide, either
+OWN_LAST_KEY = (
+    "from the last key (step.world.new_keys), and every process of a run in blocks has a last key of its own, so rows of "
+    "two of them would get one key. Make each key from the row it is for: with step.new_keys, or above every key of the "
+    "file, as 10**9 + person_id for the household that a person starts"
+)
+
 if TYPE_CHECKING:
     from ..choices.models import Models
     from ..project import Project
@@ -99,6 +106,12 @@ def _for_the_run(project: Project, step: StepDecl, python: str) -> str:
     if code.writes_files:
         return "writes files (step.outputs)"
     return "gives numbers for the pass (step.report)" if code.reports else ""
+
+
+def _counts_keys(project: Project, step: StepDecl, python: str, partitioned: frozenset[str]) -> str:
+    """That the step's Python numbers rows of tables that blocks divide on from the last key; '' when it does not."""
+    own = read_code(project.declarations.packages[step.package], python).counts_keys & partitioned
+    return f"numbers new rows of {', '.join(sorted(own))} {OWN_LAST_KEY}" if own else ""
 
 
 def _partial_answer(split: str, whole: str) -> str:
@@ -221,8 +234,11 @@ class ModelStep(StepDecl):
         split, whole = self._hook_divided(project, partitioned)
         if split and whole:
             return InBlocks(refused=f"has a then: hook that {_partial_answer(split, whole)}")
-        gives = _for_the_run(project, self, self.options["then"]) if "then" in self.options else ""
-        return InBlocks(refused=f"has a then: hook that {gives}, {ONE_FOR_ALL}" if gives else "")
+        if "then" not in self.options:
+            return InBlocks()
+        gives = _for_the_run(project, self, self.options["then"])
+        wrong = f"{gives}, {ONE_FOR_ALL}" if gives else _counts_keys(project, self, self.options["then"], partitioned)
+        return InBlocks(refused=f"has a then: hook that {wrong}" if wrong else "")
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         chooser, alternatives = self._chooses(partitioned)
@@ -234,6 +250,10 @@ class ModelStep(StepDecl):
                 f"has a then: hook that reads {split} (a share in each process) and writes {whole} (which every process "
                 "holds whole)"
             )
+        if "then" not in self.options:
+            return ""
+        if counts := _counts_keys(project, self, self.options["then"], partitioned):
+            return f"has a then: hook that {counts}"
         gives = _for_the_run(project, self, self.options["then"]) if split else ""
         return f"has a then: hook that {gives} and reads {split}, which each process holds a share of" if gives else ""
 
@@ -740,8 +760,9 @@ class PythonStep(StepDecl):
             return InBlocks(COMBINE, "runs once, after every block")
         if whole and split:
             return InBlocks(refused=_partial_answer(split, whole))
-        gives = _for_the_run(project, self, self.target)
-        return InBlocks(refused=f"{gives} and changes {_changed(c)}, {ONE_FOR_ALL}" if gives else "")
+        if gives := _for_the_run(project, self, self.target):
+            return InBlocks(refused=f"{gives} and changes {_changed(c)}, {ONE_FOR_ALL}")
+        return InBlocks(refused=_counts_keys(project, self, self.target, partitioned))
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         c = project._contract(self)
@@ -752,6 +773,8 @@ class PythonStep(StepDecl):
             return f"changes nothing in the world and reads {split}, which each process holds a share of"
         if split and whole:
             return f"reads {split} (a share in each process) and writes {whole} (which every process holds whole)"
+        if counts := _counts_keys(project, self, self.target, partitioned):
+            return counts
         gives = _for_the_run(project, self, self.target) if split else ""
         return f"{gives} and reads {split}, which each process holds a share of" if gives else ""
 

@@ -439,6 +439,49 @@ def test_a_file_that_the_plan_does_not_see_stops_the_block_that_writes_it(tmp_pa
         in_blocks(with_step(tmp_path, step, HELPER), tmp_path / "many", n=2)
 
 
+# ------------------------------------------------------------------ keys of new rows
+MOVE_OUT = """
+
+def car_tours(step):
+    movers = step.table("persons").filter(pl.col("age") < 30)
+    keys = step.world.new_keys("households", movers.height)
+    step.world.add_rows("households", pl.DataFrame({"hh_id": keys, "income": 30000, "cars": 0}))
+    step.world.link("persons.household", movers["person_id"], keys)
+"""
+MOVES = "    reads: [persons]\n    writes: [households, persons.household]\n"
+
+
+def test_a_step_that_numbers_new_households_from_the_last_key_is_refused(tmp_path):
+    """Each block would count from its own last key, and the first new household of two blocks would be one."""
+    [problem] = plan_of(with_step(tmp_path, "  - python: steps.car_tours\n" + MOVES, MOVE_OUT)).problems
+    assert "travel.car_tours numbers new rows of households from the last key (step.world.new_keys)" in problem
+    assert "step.new_keys" in problem
+
+
+def test_a_hook_that_numbers_new_households_from_the_last_key_is_refused(tmp_path):
+    project = with_step(tmp_path, "", MOVE_OUT.replace("(step)", "(step, result)"))
+    step = "  - model: models/tour_mode.yaml\n"
+    edit(project / "packages/travel/package.yaml", (step, step + "    then: steps.car_tours\n" + MOVES))
+    [problem] = plan_of(project).problems
+    assert "travel.tour_mode has a then: hook that numbers new rows of households from the last key" in problem
+
+
+def test_a_step_that_numbers_new_rows_from_the_last_key_keeps_the_shared_phase_in_one_process(tmp_path):
+    project = shadow_with_tours(tmp_path / "project", "expected", late=True)
+    assert plan_of(project).shared_processes(3) == 3
+    keys = 'step.new_keys("tours", p["person_id"])'
+    edit(project / "packages/work/steps.py", (keys, 'step.world.new_keys("tours", p.height)'))
+    plan = plan_of(project)
+    assert not plan.problems and plan.shared_processes(3) == 1
+    assert "work.make_tours numbers new rows of tours from the last key" in plan.shared_alone
+
+
+def test_a_table_that_every_block_holds_whole_may_number_its_new_rows(tmp_path):
+    step = "  - python: steps.car_tours\n    reads: [zones]\n    writes: [zones]\n"
+    code = '\n\ndef car_tours(step):\n    step.world.new_keys("zones", 1)\n'
+    assert not plan_of(with_step(tmp_path, step, code)).problems
+
+
 # ------------------------------------------------------------------ measures from pass to pass
 COUNT_PASSES = """
 

@@ -26,10 +26,11 @@ from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..tables import expr as cexpr
 from ..tables.matrices import OdMatrices
 from ..world.layout import Layout
+from ..world.links import partitioned_entities
 from ..world.log import LOOP_COLUMNS, ChoiceLog
 from ..world.store import World
 from .loop import LoopState
-from .steps import ONE_FOR_ALL, ModelStep
+from .steps import ONE_FOR_ALL, OWN_LAST_KEY, ModelStep
 from .team import BlockTeam, Team
 
 if TYPE_CHECKING:
@@ -776,8 +777,11 @@ class DeclaredWorld:
         self._w.add_rows(name, rows, links)
 
     def new_keys(self, name: str, n: int) -> np.ndarray:
-        """The next unused keys. Keys made from parent rows come from step.new_keys."""
+        """The next unused keys. Keys made from parent rows come from step.new_keys. A process that holds a share of the
+        households has no last key to count on from in their tables; the plan of a run in blocks refuses what it sees."""
         self._c.rows_of(name, "makes keys for")
+        if self._w._slice is not None and self._w._slice[1] > 1 and name in partitioned_entities(self._w.decl):
+            raise SpecError(f"{self._c.where}: numbers new rows of {name} {OWN_LAST_KEY}")
         return self._w.new_keys(name, n)
 
     def remove(self, name: str, keys) -> None:

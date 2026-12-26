@@ -24,6 +24,7 @@ from pathlib import Path
 
 import polars as pl
 
+from ...errors import DataError
 from ..packages.decl import Declarations
 from ..reporting.progress import saved_steps
 from ..saved import runs, state
@@ -70,6 +71,8 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
             else:
                 split = False
             if split:
+                if kind == "entity":
+                    _each_key_once(name, decl.entities[name].key, files)
                 stack_files(files, out / kind / path.name)
             else:
                 shutil.copy2(path, out / kind / path.name)
@@ -78,6 +81,19 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
         for name, k in json.loads((p / "keys.json").read_bytes()).items():
             keys[name] = max(keys.get(name, 0), int(k))
     (out / "keys.json").write_text(json.dumps(keys), encoding="utf-8")
+
+
+def _each_key_once(table: str, key: str, files: list[Path]) -> None:
+    """Raise DataError when two blocks gave a row the same key: what they made is then in the run twice."""
+    keys = pl.concat([pl.read_parquet(f, columns=[key])[key].cast(pl.Int64) for f in files])
+    if keys.n_unique() == keys.len():
+        return
+    twice = keys.filter(keys.is_duplicated()).unique().sort()
+    raise DataError(
+        f"{table}: two blocks gave {twice.len():,} rows the same {key}, e.g. {', '.join(map(str, twice.head(5)))}. Every "
+        "block runs a step for its own households, so a step makes the key of a new row from the row it is for "
+        "(step.new_keys) and does not count on from the last one. Or run the project in one piece, with --blocks 1"
+    )
 
 
 # --------------------------------------------------------------------------- small files
