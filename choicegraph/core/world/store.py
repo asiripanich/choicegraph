@@ -36,7 +36,7 @@ import yaml
 
 from ...data import Skims
 from ...errors import DataError
-from ...narrow import WEIGHT, label_type, narrow, narrowable
+from ...narrow import WEIGHT, is_mixed, label_type, mixed_type, narrow, narrowable, stacked
 from ...rng import RandomStreams
 from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
 from ..packages.depends import ALL, Names, stored
@@ -132,7 +132,7 @@ def parse_sample(which, where: str) -> int | float | tuple[int, ...] | None:
 def _stack(frames: list[pl.DataFrame]) -> pl.DataFrame:
     """Stored rows one after another, in one chunk: a left join copies its left table when that
     has several chunks, and every step's view of a stored table is joined to its links."""
-    return pl.concat(frames, how="vertical_relaxed", rechunk=True)
+    return stacked(frames, rechunk=True)
 
 
 def _same_weight(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.DataFrame | None, pl.DataFrame]:
@@ -185,11 +185,13 @@ def _same_labels(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.Da
     return current, new
 
 
-def _wider(old: pl.Series, new: pl.Series) -> pl.DataType:
+def _wider(old: pl.Series, new: pl.Series) -> pl.DataType | type[pl.DataType]:
     """The type that holds both, as stacking the two columns would give (an all-null column
     takes the other's type; an integer and a float give a float)."""
     if old.dtype == new.dtype:
         return old.dtype
+    if is_mixed([old.dtype, new.dtype]):
+        return mixed_type([old.min(), new.min()])
     both = [pl.DataFrame({"x": old.head(0)}), pl.DataFrame({"x": new.head(0)})]
     return pl.concat(both, how="vertical_relaxed")["x"].dtype
 

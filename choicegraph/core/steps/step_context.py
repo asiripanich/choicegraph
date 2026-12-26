@@ -14,7 +14,7 @@ from ...data import DataContext
 from ...engine import CompiledModel, compile_model
 from ...errors import DataError, SpecError
 from ...kept_logsums import KeptLogsums
-from ...narrow import WEIGHT, narrow_frame, weighted, widen
+from ...narrow import WEIGHT, narrow_frame, weighted, widen, without_int128
 from ...rng import RandomStreams
 from ...spec import ChoiceModel, Lookup
 from ...timetable import Timetable
@@ -82,7 +82,7 @@ class _Formulas:
                 df = df.with_columns([cexpr.to_polars(tree, skims, df.schema, constants).alias(n) for n, tree in group])
                 if paths:
                     df = df.drop(paths)
-        return df
+        return without_int128(df)
 
 
 class _Prepare:
