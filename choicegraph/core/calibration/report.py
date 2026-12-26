@@ -180,8 +180,8 @@ def page(
         ),
         "<h2>Shifts</h2>",
         '<p class="note"><code>could be off</code>: how far from its value the shift could be, the others following, '
-        "before the targets came out one tolerance further off. One that could be off by about as much as its limits "
-        "allow is barely held by them.</p>"
+        "before the targets came out one tolerance further off. One that could be off by a quarter or more of the way "
+        "between its limits is barely held by them.</p>"
         if result.open is not None
         else "",
         _table(shifts if result.open is not None else shifts.drop("could_be_off"), ("shift",)),

@@ -54,7 +54,7 @@ import numpy as np
 import polars as pl
 
 from ... import coef_edit
-from ...engine import KEY_SEP, SCALE, index_patterns
+from ...engine import KEY_SEP, SCALE, CompiledModel, index_patterns
 from ...errors import DataError, SpecError
 from ...machine.files import insist
 from ...spec import ChoiceModel
@@ -1216,7 +1216,6 @@ def plan(project: Any, cal: Calibration) -> Plan:
     steps = {step.label: (position, pkg, step) for position, pkg, step in _model_steps(project)}
     tables: dict[str, pl.DataFrame] = {}
     files: dict[str, Path] = {}
-    compiled_of: dict[str, Any] = {}
     for model in cal.models:
         if model not in steps:
             continue  # parameters.groups names the closest
@@ -1224,14 +1223,12 @@ def plan(project: Any, cal: Calibration) -> Plan:
         own = fitted.table_of(project, compiled)
         if own is not None:
             tables[model], files[model] = own
-            compiled_of[model] = compiled
         elif "kind" in steps[model][2].options:
             raise SpecError(
                 f"{cal.label}: parameters: {model} is run by {steps[model][2].options['kind']}, which a calibration "
                 f"cannot shift yet: it moves only the coefficients of a plain choice model"
             )
     found, notes = parameters.groups(cal.parameters, tables)
-    found = _within_nests(found, compiled_of, notes)
     by_file: dict[Path, str] = {}
     for model, path in files.items():
         by_file.setdefault(path, model)
@@ -1244,6 +1241,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
                 )
     changed = set(files.values())
     readers = []
+    models: dict[int, tuple[Path, CompiledModel]] = {}  # every model that reads one
     first_read: dict[Path, int] = {}  # each changed file -> the place in the run of the first step that reads it
     for position, pkg, step in _model_steps(project):
         compiled = project._compiled(step)[1]
@@ -1252,6 +1250,8 @@ def plan(project: Any, cal: Calibration) -> Plan:
             readers.append((position, f"{pkg.name}.{step.label}"))
         for path in read:
             first_read.setdefault(path, position)
+        models |= {id(m): (path, m) for path, m in project._file_models(compiled) if path in changed}
+    found = _within_nests(found, files, list(models.values()), notes)
     if not readers:
         raise SpecError(f"{cal.label}: no step of the run reads a coefficients file the shifts change")
     start = readers[0][0]
@@ -1410,52 +1410,73 @@ def plan(project: Any, cal: Calibration) -> Plan:
     return at
 
 
-def _within_nests(found: list[Group], compiled: dict[str, Any], notes: list[str]) -> list[Group]:
+def _within_nests(
+    found: list[Group], files: dict[str, Path], models: list[tuple[Path, CompiledModel]], notes: list[str]
+) -> list[Group]:
     """The shifts with their limits cut so that every nest's scale they move stays one the engine takes, wherever the
     others go: above 0, and no larger than the scale of the nest around it (1 for one inside none), which
     engine.check_nest_scales refuses. Two scales that two shifts move, one nest inside the other, meet halfway between
-    their values, or where the entries' own limits already keep them apart."""
+    their values, or where the entries' own limits already keep them apart. models: every model the run reads one of the
+    files with, as two that share a file may nest its scales in their own ways."""
     lo, hi = [s.lo for s in found], [s.hi for s in found]
-    for model, made in compiled.items():
-        nests = getattr(made.spec, "nests", ())  # a model that chooses for a household together has none
-        scale = {n.name: float(made.parameter(SCALE, (n.name,))) for n in nests}
+    # each nest's scale and the one around it: the shift that moves it (None: none does) and its value
+    pairs: dict[tuple[int | None, float, int | None, float], None] = {}
+    for path, model in models:
+        nests = getattr(model.spec, "nests", ())
+        scale = {n.name: float(model.parameter(SCALE, (n.name,))) for n in nests}
         around = {m: n.name for n in nests for m in n.members if m in scale}
         by: dict[str, int] = {}  # nest -> the shift that moves its scale
         for k, shift in enumerate(found):
             for cell in shift.cells:
-                if cell.model == model and cell.name == SCALE:
-                    rows = index_patterns(cell.index, model)
-                    by |= {n: k for n in scale if made.match(SCALE, (n,)) in rows}
+                if files[cell.model] == path and cell.name == SCALE:
+                    rows = index_patterns(cell.index, model.spec.name)
+                    by |= {n: k for n in scale if model.match(SCALE, (n,)) in rows}
         for nest, value in scale.items():
-            i, outer = by.get(nest), around.get(nest)
-            j = None if outer is None else by.get(outer)
-            top = 1.0 if outer is None else scale[outer]
-            if i is not None:
-                lo[i] = max(lo[i], min(LEAST_SCALE, value) - value)
-            if i == j:
-                continue  # neither moves, or one shift moves both alike
-            if i is None:
-                assert j is not None
-                lo[j] = max(lo[j], value - top)
-            elif j is None:
-                hi[i] = min(hi[i], top - value)
-            elif value + hi[i] > top + lo[j]:
-                meet = min(max((value + top) / 2, top + lo[j]), value + hi[i])
-                hi[i], lo[j] = min(hi[i], meet - value), max(lo[j], meet - top)
+            outer = around.get(nest)
+            pair = (by.get(nest), value) + ((None, 1.0) if outer is None else (by.get(outer), scale[outer]))
+            if pair[0] is not None or pair[2] is not None:
+                pairs[pair] = None
+    for i, value, j, top in pairs:
+        if i is not None:
+            lo[i] = max(lo[i], min(LEAST_SCALE, value) - value)
+        if i == j:
+            continue  # one shift moves both alike
+        if i is None:
+            assert j is not None
+            lo[j] = max(lo[j], value - top)
+        elif j is None:
+            hi[i] = min(hi[i], top - value)
+        elif value + hi[i] > top + lo[j]:
+            meet = min(max((value + top) / 2, top + lo[j]), value + hi[i])
+            hi[i], lo[j] = min(hi[i], meet - value), max(lo[j], meet - top)
+    # a shift is written with DECIMALS places, and the engine takes no scale past its range by the rounding of it
+    step = 10.0**-parameters.DECIMALS
+    for k in {k for i, _, j, _ in pairs for k in (i, j) if k is not None}:
+        lo[k] = min(round(float(np.ceil(lo[k] / step - 1e-3)) * step, parameters.DECIMALS), 0.0)
+        hi[k] = max(round(float(np.floor(hi[k] / step + 1e-3)) * step, parameters.DECIMALS), 0.0)
+    for i, value, j, top in pairs:
+        while i != j and _shifted(value, 0 if i is None else hi[i]) > _shifted(top, 0 if j is None else lo[j]):
+            if i is not None and hi[i] > 0:
+                hi[i] = max(round(hi[i] - step, parameters.DECIMALS), 0.0)
+            elif j is not None and lo[j] < 0:
+                lo[j] = min(round(lo[j] + step, parameters.DECIMALS), 0.0)
+            else:
+                break
     out = []
     for shift, low, high in zip(found, lo, hi):
-        if (low, high) != (shift.lo, shift.hi):
-            fine = 10.0**parameters.DECIMALS  # as a shift is written, never beyond the limit by the rounding of it
-            low, high = min(np.ceil(low * fine - 1e-3) / fine, 0.0), max(np.floor(high * fine + 1e-3) / fine, 0.0)
-            stuck = high - low < 10.0**-parameters.DECIMALS
+        if low > shift.lo + 2 * step or high < shift.hi - 2 * step:
             notes.append(
                 f"{shift.name}: "
-                + ("cannot move" if stuck else f"may move from {low:+.4g} to {high:+.4g}")
+                + ("cannot move" if high - low < step else f"may move from {low:+.4g} to {high:+.4g}")
                 + ", so that each nest's scale stays above 0 and no larger than that of the nest around it, 1 at the top"
             )
-            shift = replace(shift, lo=float(low), hi=float(high))
-        out.append(shift)
+        out.append(replace(shift, lo=low, hi=high) if (low, high) != (shift.lo, shift.hi) else shift)
     return out
+
+
+def _shifted(value: float, by: float) -> float:
+    """A cell's value moved by a shift, as it is written."""
+    return parameters.moved(Cell("", SCALE, "", "", value), by)
 
 
 def _few(wanted: list[Matched], cal: Calibration) -> list[str]:
@@ -1542,8 +1563,9 @@ def _barely_held(at: Plan, x: np.ndarray, open_: np.ndarray) -> list[str]:
     return [
         f"the targets barely hold {len(loose)} of the {len(at.shifts)} shifts: {'; '.join(shown[:5])}"
         + (f"; and {len(shown) - 5} more" if len(shown) > 5 else "")
-        + ". With the other shifts following, they would be met about as well with such a shift that far from its value. "
-        "Narrow its move:, give its cells one shift with others, add a target that tells it from them, or leave it out"
+        + ". Such a shift could be that far from its value, the others making up for it, before the target rows came out "
+        "one tolerance further off. Add a target that tells it from the others, give its cells one shift with others, or "
+        "leave it out"
     ]
 
 
@@ -2458,7 +2480,8 @@ def run(
             since_best += 1
     kept = calibration.write_scenario(root, cal, parameters.rows(at.shifts, best_x), reason_text(reason), run_name)
     answers, open_ = None, None
-    if table is not None or by_table:  # while this pass's calls are there
+    # while this pass's calls are there. A calibration that carries on after a change may be done with no solve of its own
+    if table is not None or by_table or (cal.method.use == "newton" and np.any(best_x)):
         t = time.perf_counter()
         answers = _answers(current, replies, best_x, best_values, lo, hi)
         open_ = leeway(answers, tolerance, fitted, lo, hi)

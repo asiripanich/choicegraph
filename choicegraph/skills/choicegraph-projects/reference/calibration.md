@@ -422,7 +422,7 @@ the target rows came out one tolerance further off. The report and `shifts.csv` 
 one that could be off by a quarter or more of the way between its limits:
 
 ```text
-warning: the targets barely hold 1 of the 3 shifts: logsum (+0.1315, could be 0.51 off). With the other shifts following, they would be met about as well with such a shift that far from its value. ...
+warning: the targets barely hold 1 of the 3 shifts: logsum (+0.1315, could be 0.51 off). Such a shift could be that far from its value, the others making up for it, before the target rows came out one tolerance further off. ...
 ```
 
 We tried it on 5,000 households of the MTC starter, with targets made by a run whose shifts were known. All the target rows were met each
@@ -441,7 +441,8 @@ For a shift it warns of, do one of these:
 - **Add a target that tells it from the others**, such as mode shares by distance for a coefficient of time.
 - **Give its cells one shift with others** that do the same job, with `group:` or in one entry.
 - **Leave it out**, and keep the value it was estimated at.
-- **Narrow its `move:`** to what you would believe.
+
+A narrower `move:` only limits how wrong the shift can be. The targets hold it no better, and the warning stays.
 
 <details>
 <summary>What it is not</summary>
@@ -449,7 +450,7 @@ For a shift it warns of, do one of these:
 It is not a standard error of the coefficient. It says how much the targets, at the tolerances you wrote, leave open near the shifts found. It takes the targets
 as right, and looks only at what the models' probabilities say. A target that is
 [counted from each rerun](#any-number-a-run-gives) counts by what the reruns have shown of it. Two shifts that do the same job are both named,
-as either could take the place of the other.
+as either could take the place of the other, as far as its limits let it.
 
 </details>
 
@@ -614,7 +615,7 @@ a new line, a toll or another year. Move one only when a target speaks about it,
 | --- | --- | --- |
 | distance to work or school | the lengths of those trips, in `bins:` | `bounds: [null, 0]`, and `move:` of a few tenths a mile |
 | a nest's scale | the shares inside the nest, for groups that differ in cars or income | none needed: it stays above 0 and no larger than the scale of the nest around it |
-| the size of a zone, by kind of job | jobs or workers by zone group and segment | `keep_sign: true` |
+| the size of a zone, by kind of job | jobs or workers by zone group and segment | `keep_sign: true`, and `move:` of about the size of the coefficients |
 | a mode choice logsum in another model | hard to find: shares of places by how well transit serves them | `bounds: [0, 1]` |
 | time and cost | best left alone | |
 

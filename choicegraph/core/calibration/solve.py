@@ -95,13 +95,15 @@ def measure(
 def leeway(table: np.ndarray, tolerance: np.ndarray, used: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
     """How far each shift may go, the others following it as well as they can, before the values used are one tolerance
     further from where they are (the root of the sum of their squared moves, in tolerances): what the targets leave open
-    of it. At most the whole way between its limits, which is what a shift gets that no value answers, and each of two
-    that do the same. Near x, as the table is."""
+    of it. The others follow within about the whole way between their own limits. The shift goes at most the whole way
+    between its own, which is what one gets that no value answers, and each of two that do the same. Near x, as the
+    table is."""
     half = np.maximum(hi - lo, 1e-12) / 2
     effect = np.where(used, 1 / tolerance, 0.0)[:, None] * table * half  # of a shift moved half its range
-    # a hold of a hundred times its range on each shift, which only one that no value holds feels
-    open_ = np.sqrt(np.diag(np.linalg.inv(effect.T @ effect + 1e-4 * np.eye(half.size))))
-    return np.minimum(open_ * half, hi - lo)
+    hold = 0.25  # what keeps each of the others to its range: a tolerance for a move of twice `half`
+    # one over the square of how far each goes, the others following; less the hold on itself, which is no target's
+    held = 1 / np.diag(np.linalg.inv(effect.T @ effect + hold * np.eye(half.size))) - hold
+    return np.minimum(half / np.sqrt(np.maximum(held, 1e-9)), hi - lo)
 
 
 def _move(table: np.ndarray, gaps: np.ndarray, scale: np.ndarray, damp: float, x, lo, hi) -> np.ndarray:

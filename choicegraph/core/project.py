@@ -404,17 +404,21 @@ class Project:
     def _coefficient_files(self, compiled) -> list[Path]:
         """The coefficients files (`_own_file`) a compiled model reads: its own and those of the models it reads the
         logsum of or draws its sample with, and theirs."""
-        out: dict[Path, None] = {}
+        return list(dict.fromkeys(path for path, _ in self._file_models(compiled)))
+
+    def _file_models(self, compiled) -> list[tuple[Path, CompiledModel]]:
+        """The same files, each with the model that reads it."""
+        out = []
         todo = [compiled]
         while todo:
             c = todo.pop()
             if isinstance(c, CompiledModel):
                 if c.spec.coefficients:
-                    out[self._own_file(c.spec.coefficients)] = None
+                    out.append((self._own_file(c.spec.coefficients), c))
                 todo += list(c.submodels.values())
             elif hasattr(c, "models"):  # a kind's own model that says which it reads (Kind.marginals)
                 todo += list(c.models())
-        return list(out)
+        return out
 
     def models(self):
         """(package, step, model) for every model step, in run order."""
