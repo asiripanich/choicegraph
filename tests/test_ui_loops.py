@@ -58,6 +58,14 @@ def test_a_loop_without_until_gets_one_under_max_iterations():
     assert limit(empty, "demand_change", 0.02) == BLOCK.replace("0.01}   ", "0.02} ")
 
 
+def test_a_tab_before_a_comment_which_a_run_reads_stops_no_edit():
+    tabs = BLOCK.replace("   #", "\t#")
+    assert limit(tabs, "max_iterations", 25) == tabs.replace("10\t# at most", "25\t# at most")
+    assert limit(tabs, "demand_change", None) == tabs.replace("{demand_change: 0.01}", "{}")
+    deep = DEEP.replace("   #", "\t#")
+    assert limit(deep, "demand_change", 0.2, "main") == deep.replace("0.01", "0.2")
+
+
 def test_a_number_that_another_place_reads_through_an_alias_is_refused():
     body = BLOCK.replace("max_iterations: 10", "max_iterations: &n 10") + "seed: *n\n"
     with pytest.raises(EditError, match="by hand"):

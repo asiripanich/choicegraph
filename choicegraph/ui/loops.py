@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import compose, load_yaml
 from ..core.packages.runplan import DEFAULT_FLOW, LoopEntry, parse_flows
 from ..errors import SpecError
 from .edits import Change, EditError, change
@@ -130,7 +130,7 @@ def _loop_of(raw: dict, flow_name: str, name: str) -> tuple[tuple, dict]:
 
 
 def _node(text: str, path: tuple) -> Any:
-    node: Any = yaml.compose(text)
+    node: Any = compose(text)
     for key in path:
         node = node.value[key] if isinstance(key, int) else _value(node, key)
     return node
