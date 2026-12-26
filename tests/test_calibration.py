@@ -1353,14 +1353,19 @@ def test_a_count_on_a_sample_is_held_to_the_samples_share_of_its_target(city, ca
     (folder / "calibration.yaml").write_text(
         "parameters: [{rows: {tour_mode: 'asc[*/train|bike|walk]'}, group: alt, move: [-2, 2], name: asc}]\n"
         "targets:\n  s: {summary: {from: tours, share_of: tour_mode}, value: count, file: s.csv, tolerance: 10%}\n"
+        "  seen: {summary: {from: tours, share_of: tour_mode}, value: count, file: s.csv, tolerance: 10%, objective: false}\n"
     )
     monkeypatch.setattr(Project, "sample_rate", lambda self, entity: 0.5)
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     out = capsys.readouterr().out
     assert "target s: the run has 50% of tours, so its counts are calibrated to 50% of the targets" in out
+    assert "target seen: the run has 50% of tours, so its counts are compared with 50% of the targets" in out
     targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
-    assert np.allclose(targets["target"].to_numpy(), counts["count"].to_numpy())
+    for name in ("s", "seen"):  # calibrated to, and only reported
+        rows = targets.filter(pl.col("summary") == name)
+        assert np.allclose(rows["target"].to_numpy(), counts["count"].to_numpy())
+        assert np.allclose(rows["tolerance"].to_numpy(), 0.1 * counts["count"].to_numpy())
 
 
 def test_a_targets_count_or_sum_is_scaled_by_a_samples_share_and_a_share_is_not():

@@ -2145,13 +2145,15 @@ def run(
         return made
 
     # a count or a sum is of the whole population: a run of a sample is held to the sample's share of it
-    for m in at.matched:
+    every: list[Matched | Reported] = [*at.matched, *at.reported]
+    for m in every:
         scale = project._target_scale(m.summary, m.target)
         if scale != 1:
             m.rows = scaled(m.rows, scale)
+            held = "calibrated to" if isinstance(m, Matched) else "compared with"
             say(
                 f"  target {m.name}: the run has {100 * scale:.3g}% of {m.summary.table}, so its {m.target.column(m.summary)}s "
-                f"are calibrated to {100 * scale:.3g}% of the targets, and so are their tolerances"
+                f"are {held} {100 * scale:.3g}% of the targets, and so are their tolerances"
             )
     target = np.concatenate([m.rows["target"].to_numpy() for m in at.matched])
     tolerance = np.concatenate([m.rows["tolerance"].to_numpy() for m in at.matched])
