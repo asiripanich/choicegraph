@@ -48,3 +48,11 @@ for 50,000 of the households:
 $ uv run python examples/mtc_region/build.py WORK --calibrated --shadow-pricing --other-traffic --transit
 $ uv run choicegraph run WORK/project --name calibrated
 ```
+
+```{toctree}
+:hidden:
+
+Traffic counts <bay-area-counts>
+Targets <bay-area-targets>
+Calibration <bay-area-calibration>
+```
