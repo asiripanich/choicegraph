@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=38268ebd" />
     
     
 
@@ -520,7 +520,7 @@ below, then the shifts, the cells and the passes. This one is of the <a class="r
 <td><p>the parameter table lint writes: each cell with its bounds, group, linked targets and <code class="docutils literal notranslate"><span class="pre">link:</span></code> rows</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">targets.csv</span></code></p></td>
-<td><p>each target row: target, tolerance, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew</p></td>
+<td><p>each target row: target, tolerance, the <a class="reference internal" href="#how-sure-is-a-target">observations behind it</a> and their error, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">passes.csv</span></code></p></td>
 <td><p>each pass: rows inside, the furthest gap, seconds, and the model calls of its solve</p></td>
@@ -668,8 +668,262 @@ sees both effects, then moves all the shifts together to make one sum as small a
 </tbody>
 </table>
 </div>
-<p>Set a tolerance from what the data can bear: a share from 250 observations is not known to a percentage point. A row of
-the CSV can have its own <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>. Use <code class="docutils literal notranslate"><span class="pre">weight:</span></code> only when two targets cannot both be met.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">weight:</span></code> only when two targets cannot both be met. How precise a target can be is for its data to say:</p>
+</section>
+<section id="how-sure-is-a-target">
+<h2>How sure is a target?<a class="headerlink" href="#how-sure-is-a-target" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/how-sure-is-a-target.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/2c62fedee1aeeadb0bddd294a02177e3e9489d44/videos/how-sure-is-a-target.mp4" aria-label="Video: How sure is a calibration target?, 1:35"></video>
+<figcaption><strong>Video, 1:35.</strong> Say how many observations are behind each share of a survey: one from a few people then pulls less, and you are warned. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>A share that a survey worked out from 19 tours is not known to a percentage point. Say how many <strong>observations</strong> are
+behind each row, in an <code class="docutils literal notranslate"><span class="pre">n</span></code> column, and choicegraph does three things with it:</p>
+<div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/small_survey/survey.csv</span>
+<span class="nt">car_group,way,target,n</span>
+a car each,drive alone,<span class="m">0.48951</span>,<span class="m">286</span>
+a car each,bike,<span class="m">0.02447</span>,<span class="m">286</span>
+fewer cars than workers,walk,<span class="m">0.01052</span>,<span class="m">95</span>
+no car,shared ride,<span class="m">0.21052</span>,<span class="m">19</span>
+...
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 571" role="img" aria-label="The sampling error of each of 19 shares, as a percentage of the share. 10 are 25% or more.">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">How sure is each share of a survey of 400 work tours?</text>
+<text class="cg-value" x="0.0" y="36.0" text-anchor="start">The bar is the sampling error, as a percentage of the share: shorter is surer</text>
+<line class="cg-rule" x1="288.2" y1="74.0" x2="288.2" y2="567.2"/>
+<text class="cg-tick" x="288.2" y="68.0" text-anchor="middle">25%: few observations</text>
+<line class="cg-rule" x1="426.4" y1="74.0" x2="426.4" y2="567.2"/>
+<text class="cg-tick" x="426.4" y="68.0" text-anchor="middle">50%: far too few</text>
+<text class="cg-title" x="0.0" y="97.0" text-anchor="start">a car each: 286 tours</text>
+<text class="cg-label" x="12.0" y="121.2" text-anchor="start">drive alone, 49%</text>
+<rect class="cg-f-rest" x="150.0" y="111.2" width="33.4" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="190.4" y="122.2" text-anchor="start">6%</text>
+<text class="cg-label" x="12.0" y="142.2" text-anchor="start">shared ride, 36%</text>
+<rect class="cg-f-rest" x="150.0" y="132.2" width="43.9" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="200.9" y="143.2" text-anchor="start">8%</text>
+<text class="cg-label" x="12.0" y="163.2" text-anchor="start">walk to transit, 9%</text>
+<rect class="cg-f-rest" x="150.0" y="153.2" width="103.4" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="260.4" y="164.2" text-anchor="start">19%</text>
+<text class="cg-label" x="12.0" y="184.2" text-anchor="start">drive to transit, 3%</text>
+<rect class="cg-f-soft" x="150.0" y="174.2" width="181.4" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="338.4" y="185.2" text-anchor="start">33%</text>
+<text class="cg-label" x="12.0" y="205.2" text-anchor="start">bike, 2%</text>
+<rect class="cg-f-soft" x="150.0" y="195.2" width="206.4" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="363.4" y="206.2" text-anchor="start">37%</text>
+<text class="cg-label" x="12.0" y="226.2" text-anchor="start">walk, 1%</text>
+<rect class="cg-f1" x="150.0" y="216.2" width="389.6" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="546.6" y="227.2" text-anchor="start">70%</text>
+<text class="cg-label" x="12.0" y="247.2" text-anchor="start">ride hail, 0%</text>
+<text class="cg-value cg-halo" x="150.0" y="248.2" text-anchor="start">nobody seen: not known</text>
+<text class="cg-title" x="0.0" y="273.4" text-anchor="start">fewer cars than workers: 95 tours</text>
+<text class="cg-label" x="12.0" y="297.6" text-anchor="start">shared ride, 51%</text>
+<rect class="cg-f-rest" x="150.0" y="287.6" width="56.1" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="213.1" y="298.6" text-anchor="start">10%</text>
+<text class="cg-label" x="12.0" y="318.6" text-anchor="start">drive alone, 21%</text>
+<rect class="cg-f-rest" x="150.0" y="308.6" width="109.8" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="266.8" y="319.6" text-anchor="start">20%</text>
+<text class="cg-label" x="12.0" y="339.6" text-anchor="start">walk to transit, 18%</text>
+<rect class="cg-f-rest" x="150.0" y="329.6" width="121.5" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="278.5" y="340.6" text-anchor="start">22%</text>
+<text class="cg-label" x="12.0" y="360.6" text-anchor="start">bike, 6%</text>
+<rect class="cg-f-soft" x="150.0" y="350.6" width="218.5" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="375.5" y="361.6" text-anchor="start">40%</text>
+<text class="cg-label" x="12.0" y="381.6" text-anchor="start">drive to transit, 3%</text>
+<rect class="cg-f1" x="150.0" y="371.6" width="314.1" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="471.1" y="382.6" text-anchor="start">57%</text>
+<text class="cg-label" x="12.0" y="402.6" text-anchor="start">walk, 1%</text>
+<rect class="cg-f1" x="150.0" y="392.6" width="550.0" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="707.0" y="403.6" text-anchor="start">100%</text>
+<text class="cg-label" x="12.0" y="423.6" text-anchor="start">ride hail, 0%</text>
+<text class="cg-value cg-halo" x="150.0" y="424.6" text-anchor="start">nobody seen: not known</text>
+<text class="cg-title" x="0.0" y="449.8" text-anchor="start">no car: 19 tours</text>
+<text class="cg-label" x="12.0" y="474.0" text-anchor="start">walk to transit, 47%</text>
+<rect class="cg-f-rest" x="150.0" y="464.0" width="133.7" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="290.7" y="475.0" text-anchor="start">24%</text>
+<text class="cg-label" x="12.0" y="495.0" text-anchor="start">shared ride, 21%</text>
+<rect class="cg-f-soft" x="150.0" y="485.0" width="245.6" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="402.6" y="496.0" text-anchor="start">44%</text>
+<text class="cg-label" x="12.0" y="516.0" text-anchor="start">ride hail, 16%</text>
+<rect class="cg-f1" x="150.0" y="506.0" width="292.9" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="449.9" y="517.0" text-anchor="start">53%</text>
+<text class="cg-label" x="12.0" y="537.0" text-anchor="start">walk, 11%</text>
+<rect class="cg-f1" x="150.0" y="527.0" width="369.7" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="526.7" y="538.0" text-anchor="start">67%</text>
+<text class="cg-label" x="12.0" y="558.0" text-anchor="start">bike, 5%</text>
+<rect class="cg-f1" x="150.0" y="548.0" width="538.0" height="13" rx="2"/>
+<text class="cg-value cg-halo" x="695.0" y="559.0" text-anchor="start">97%</text>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>it</p></th>
+<th class="head"><p>how</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>says how sure each row is</strong></p></td>
+<td><p>its <code class="docutils literal notranslate"><span class="pre">error</span></code>: one standard error of a random sample, as a percentage of the target</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>lets an unsure row pull less</strong></p></td>
+<td><p>a row is held no tighter than two of its errors, however small <code class="docutils literal notranslate"><span class="pre">tolerance:</span></code> is</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>warns of the rows it is least sure of</strong></p></td>
+<td><p>from an error of 25%, and more strongly over 50%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A warning changes nothing. <strong>You choose</strong> what to do with such a row: keep it, leave it out with <code class="docutils literal notranslate"><span class="pre">no</span></code> in a <code class="docutils literal notranslate"><span class="pre">use</span></code> column, or
+take small groups together. A row left out still appears in the results, so you see how far the model is from it.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> small_survey
+<span class="go">...</span>
+<span class="go">target work_modes: 19 rows (n 19 to 286; 17 held to twice their sampling error, wider than the tolerance), ...</span>
+<span class="go">warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (n 286, error 70%); ...</span>
+<span class="go">warning: work_modes: 4 of 19 rows have few observations: an error of 25% to 50% of the target: a car each, bike (n 286, error 37%); ...</span>
+</pre></div>
+</div>
+<p>After the passes, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> also warns of a <strong>shift</strong> that hardly anything else holds: at least three quarters of what decides it
+comes from rows it warned of.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>warning: the shift walk rests on few observations: work_modes fewer cars than workers, walk; work_modes a car each, walk; ...
+</pre></div>
+</div>
+<p>That depends on the model as much as on the survey. The same 19 tours matter little where one constant
+serves all car groups, and decide everything where the group has a constant of its own.</p>
+<p><strong>Does it help?</strong> We let one run of the MTC starter play the region, with six known shifts, and drew eight surveys of 400 work
+tours from it. Then we calibrated to each survey twice. With <code class="docutils literal notranslate"><span class="pre">n</span></code> counting, the shifts ended nearer the right ones in
+seven of the eight, and less than half as far off overall (0.40 against 0.91). Without it, the calibration chased the
+few people who walked. One survey went the other way: 400 tours are few, and <code class="docutils literal notranslate"><span class="pre">n</span></code> cannot add what they do not say.</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 298" role="img" aria-label="The distance of the shifts from the right ones, with n used and without. survey 1: 0.13 against 0.55; survey 2: 0.25 against 0.37; survey 3: 0.35 against 0.99; survey 4: 0.40 against 0.82; survey 5: 0.31 against 0.44; survey 6: 0.53 against 1.84; survey 7: 0.30 against 0.82; survey 8: 0.69 against 0.56">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">How far the shifts end from the right ones, in eight small surveys</text>
+<circle class="cg-s1" cx="96" cy="38" r="5.5"/>
+<text class="cg-label" x="107.0" y="42.0" text-anchor="start">held no tighter than the survey can say</text>
+<circle class="cg-f-rest" cx="386" cy="38" r="5.5"/>
+<text class="cg-label" x="397.0" y="42.0" text-anchor="start">every row held to 1 percentage point (widen: false)</text>
+<line class="cg-axis" x1="90.0" y1="76.0" x2="90.0" y2="292.0"/>
+<text class="cg-tick" x="90.0" y="70.0" text-anchor="start">0: exactly right</text>
+<text class="cg-label" x="0.0" y="100.0" text-anchor="start">survey 1</text>
+<line class="cg-leader" x1="135.8" y1="96.0" x2="279.2" y2="96.0"/>
+<circle class="cg-s1" cx="135.8" cy="96" r="5.5"/>
+<circle class="cg-f-rest" cx="279.2" cy="96" r="5.5"/>
+<text class="cg-value" x="125.8" y="100.0" text-anchor="end">0.13</text>
+<text class="cg-value" x="289.2" y="100.0" text-anchor="start">0.55</text>
+<text class="cg-label" x="0.0" y="126.0" text-anchor="start">survey 2</text>
+<line class="cg-leader" x1="175.7" y1="122.0" x2="214.8" y2="122.0"/>
+<circle class="cg-s1" cx="175.7" cy="122" r="5.5"/>
+<circle class="cg-f-rest" cx="214.8" cy="122" r="5.5"/>
+<text class="cg-value" x="165.7" y="126.0" text-anchor="end">0.25</text>
+<text class="cg-value" x="224.8" y="126.0" text-anchor="start">0.37</text>
+<text class="cg-label" x="0.0" y="152.0" text-anchor="start">survey 3</text>
+<line class="cg-leader" x1="209.3" y1="148.0" x2="427.1" y2="148.0"/>
+<circle class="cg-s1" cx="209.3" cy="148" r="5.5"/>
+<circle class="cg-f-rest" cx="427.1" cy="148" r="5.5"/>
+<text class="cg-value" x="199.3" y="152.0" text-anchor="end">0.35</text>
+<text class="cg-value" x="437.1" y="152.0" text-anchor="start">0.99</text>
+<text class="cg-label" x="0.0" y="178.0" text-anchor="start">survey 4</text>
+<line class="cg-leader" x1="226.4" y1="174.0" x2="370.5" y2="174.0"/>
+<circle class="cg-s1" cx="226.4" cy="174" r="5.5"/>
+<circle class="cg-f-rest" cx="370.5" cy="174" r="5.5"/>
+<text class="cg-value" x="216.4" y="178.0" text-anchor="end">0.40</text>
+<text class="cg-value" x="380.5" y="178.0" text-anchor="start">0.82</text>
+<text class="cg-label" x="0.0" y="204.0" text-anchor="start">survey 5</text>
+<line class="cg-leader" x1="194.7" y1="200.0" x2="240.7" y2="200.0"/>
+<circle class="cg-s1" cx="194.7" cy="200" r="5.5"/>
+<circle class="cg-f-rest" cx="240.7" cy="200" r="5.5"/>
+<text class="cg-value" x="184.7" y="204.0" text-anchor="end">0.31</text>
+<text class="cg-value" x="250.7" y="204.0" text-anchor="start">0.44</text>
+<text class="cg-label" x="0.0" y="230.0" text-anchor="start">survey 6</text>
+<line class="cg-leader" x1="269.6" y1="226.0" x2="720.0" y2="226.0"/>
+<circle class="cg-s1" cx="269.6" cy="226" r="5.5"/>
+<circle class="cg-f-rest" cx="720.0" cy="226" r="5.5"/>
+<text class="cg-value" x="259.6" y="230.0" text-anchor="end">0.53</text>
+<text class="cg-value" x="730.0" y="230.0" text-anchor="start">1.84</text>
+<text class="cg-label" x="0.0" y="256.0" text-anchor="start">survey 7</text>
+<line class="cg-leader" x1="194.2" y1="252.0" x2="371.5" y2="252.0"/>
+<circle class="cg-s1" cx="194.2" cy="252" r="5.5"/>
+<circle class="cg-f-rest" cx="371.5" cy="252" r="5.5"/>
+<text class="cg-value" x="184.2" y="256.0" text-anchor="end">0.30</text>
+<text class="cg-value" x="381.5" y="256.0" text-anchor="start">0.82</text>
+<text class="cg-label" x="0.0" y="282.0" text-anchor="start">survey 8</text>
+<line class="cg-leader" x1="282.4" y1="278.0" x2="324.1" y2="278.0"/>
+<circle class="cg-s1" cx="324.1" cy="278" r="5.5"/>
+<circle class="cg-f-rest" cx="282.4" cy="278" r="5.5"/>
+<text class="cg-value" x="334.1" y="282.0" text-anchor="start">0.69</text>
+<text class="cg-value" x="272.4" y="282.0" text-anchor="end">0.56</text>
+</svg>
+</div>
+<details>
+<summary>What to write as <code>n</code>, and how the error is worked out</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>target</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">n</span></code> is</p></th>
+<th class="head"><p>error, as a share of the target</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a share <code class="docutils literal notranslate"><span class="pre">p</span></code>, also of <code class="docutils literal notranslate"><span class="pre">bins:</span></code></p></td>
+<td><p><strong>all</strong> the observations of the group, the same number on each of its rows: every work tour of the car group, not the ones by bike</p></td>
+<td><p>√((1 − p) / (p × n))</p></td>
+</tr>
+<tr class="row-odd"><td><p>a count</p></td>
+<td><p>the observations counted, before any weights</p></td>
+<td><p>1 / √n</p></td>
+</tr>
+<tr class="row-even"><td><p>a mean or a sum</p></td>
+<td><p>shown, and nothing more: the error depends on how much the values vary, which <code class="docutils literal notranslate"><span class="pre">n</span></code> does not say. Write a <code class="docutils literal notranslate"><span class="pre">tolerance</span></code></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>So a rare choice needs a far larger survey than a common one:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>share</p></th>
+<th class="head"><p>error with 30</p></th>
+<th class="head"><p>with 100</p></th>
+<th class="head"><p>with 1,000</p></th>
+<th class="head"><p>needed for an error of 25%</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>50%</p></td>
+<td><p>18%</p></td>
+<td><p>10%</p></td>
+<td><p>3%</p></td>
+<td><p>16</p></td>
+</tr>
+<tr class="row-odd"><td><p>10%</p></td>
+<td><p>55%</p></td>
+<td><p>30%</p></td>
+<td><p>9%</p></td>
+<td><p>144</p></td>
+</tr>
+<tr class="row-even"><td><p>1%</p></td>
+<td><p>182%</p></td>
+<td><p>99%</p></td>
+<td><p>31%</p></td>
+<td><p>about 1,600</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>A survey with uneven weights knows less than its number of records says. Write its effective number: the sum of the
+weights, squared, divided by the sum of the squared weights.</p></li>
+<li><p>Leave <code class="docutils literal notranslate"><span class="pre">n</span></code> blank where the value is a full count, such as a census or ticket sales. The row keeps its tolerance.</p></li>
+<li><p>A row with a <code class="docutils literal notranslate"><span class="pre">tolerance</span></code> of its own keeps it: you have said how precise it is.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">widen:</span> <span class="pre">false</span></code> on a target keeps <code class="docutils literal notranslate"><span class="pre">tolerance:</span></code> for all its rows. <code class="docutils literal notranslate"><span class="pre">warn:</span> <span class="pre">[10%,</span> <span class="pre">30%]</span></code> sets other levels to warn at.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">targets.csv</span></code> has the tolerance used under <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>, the one you wrote under <code class="docutils literal notranslate"><span class="pre">asked</span></code>, and <code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code> and <code class="docutils literal notranslate"><span class="pre">use</span></code>.</p></li>
+</ul>
+</details>
 </section>
 <section id="more-examples">
 <h2>More examples<a class="headerlink" href="#more-examples" title="Link to this heading">¶</a></h2>
@@ -685,13 +939,13 @@ the CSV can have its own <code class="docutils literal notranslate"><span class=
 <span class="w">      </span><span class="nt">car_group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">where(person.household.auto_ownership == 0, 'no car', where(person.household.auto_ownership &lt; person.household.num_workers, 'fewer cars than workers', 'a car each'))</span>
 </pre></div>
 </div>
-<div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/work_modes_by_cars/work_modes_by_cars.csv: a row's own tolerance where few tours stand behind it</span>
-<span class="nt">car_group,tour_mode,target,tolerance,n</span>
-a car each,DRIVEALONEFREE,<span class="m">0.4506</span>,,<span class="m">4166</span>
-a car each,SHARED2FREE,<span class="m">0.2021</span>,,<span class="m">4166</span>
-fewer cars than workers,SHARED2FREE,<span class="m">0.2711</span>,<span class="m">0.015</span>,<span class="m">1199</span>
-no car,TNC_SINGLE,<span class="m">0.2033</span>,<span class="m">0.03</span>,<span class="m">246</span>
-no car,WALK_LOC,<span class="m">0.252</span>,<span class="m">0.03</span>,<span class="m">246</span>
+<div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/work_modes_by_cars/work_modes_by_cars.csv: a tolerance of its own for a row of a small group</span>
+<span class="nt">car_group,tour_mode,target,tolerance</span>
+a car each,DRIVEALONEFREE,<span class="m">0.4506</span>,
+a car each,SHARED2FREE,<span class="m">0.2021</span>,
+fewer cars than workers,SHARED2FREE,<span class="m">0.2711</span>,<span class="m">0.015</span>
+no car,TNC_SINGLE,<span class="m">0.2033</span>,<span class="m">0.03</span>
+no car,WALK_LOC,<span class="m">0.252</span>,<span class="m">0.03</span>
 ...
 </pre></div>
 </div>
@@ -874,10 +1128,16 @@ the calibration's own runs; to have every run of the project report it, the loop
 <td><p>the summary: <code class="docutils literal notranslate"><span class="pre">from:</span></code>, <code class="docutils literal notranslate"><span class="pre">where:</span></code>, and <code class="docutils literal notranslate"><span class="pre">share_of:</span></code>, <code class="docutils literal notranslate"><span class="pre">bins:</span></code> or <code class="docutils literal notranslate"><span class="pre">stat:</span></code>, as in <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">file:</span></code></p></td>
-<td><p>the target CSV: the summary's group columns, then <code class="docutils literal notranslate"><span class="pre">target</span></code>, and optionally <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>, <code class="docutils literal notranslate"><span class="pre">n</span></code> and <code class="docutils literal notranslate"><span class="pre">note</span></code></p></td>
+<td><p>the target CSV: the summary's group columns, then <code class="docutils literal notranslate"><span class="pre">target</span></code>, and optionally <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>, <a class="reference internal" href="#how-sure-is-a-target"><code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">use</span></code></a> and <code class="docutils literal notranslate"><span class="pre">note</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tolerance:</span></code></p></td>
 <td><p>how far the model may be from the target: a number in the value's unit, or a share of the target (<code class="docutils literal notranslate"><span class="pre">5%</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">widen:</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> unless given: a row with <code class="docutils literal notranslate"><span class="pre">n</span></code> is held no tighter than twice its sampling error. <code class="docutils literal notranslate"><span class="pre">false</span></code>: always to <code class="docutils literal notranslate"><span class="pre">tolerance:</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">warn:</span></code></p></td>
+<td><p>the sampling errors to warn of and to warn of strongly, <code class="docutils literal notranslate"><span class="pre">[25%,</span> <span class="pre">50%]</span></code> unless given</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">loss:</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">squared</span></code> unless given, or <code class="docutils literal notranslate"><span class="pre">absolute</span></code> (below)</p></td>
@@ -1575,6 +1835,7 @@ processes, so a pass needs the memory of a run in one piece and of its saved cho
 </ul>
 </li>
 <li><a class="reference internal" href="#several-targets-several-models">Several targets, several models</a></li>
+<li><a class="reference internal" href="#how-sure-is-a-target">How sure is a target?</a></li>
 <li><a class="reference internal" href="#more-examples">More examples</a></li>
 <li><a class="reference internal" href="#the-calibration-file">The calibration file</a><ul>
 <li><a class="reference internal" href="#targets">Targets</a></li>

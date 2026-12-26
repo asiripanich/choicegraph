@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=fd8cf619" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=38268ebd" />
     
     
 
@@ -457,10 +457,10 @@ models/targets/work_tour_modes.csv ─┘   and sets it beside the target      W
 </pre></div>
 </div>
 <div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># models/targets/work_tour_modes.csv</span>
-<span class="nt">tour_mode,target,tolerance,n,note</span>
-DRIVEALONEFREE,<span class="m">0.378</span>,,<span class="m">5610</span>,
-WALK_LOC,<span class="m">0.060</span>,,<span class="m">5610</span>,
-BIKE,<span class="m">0.008</span>,<span class="m">0.004</span>,<span class="m">5610</span>,few observations
+<span class="nt">tour_mode,target,tolerance,n,use,note</span>
+DRIVEALONEFREE,<span class="m">0.378</span>,,<span class="m">5610</span>,,
+WALK_LOC,<span class="m">0.060</span>,<span class="m">0.005</span>,,,from the operators' counts
+TNC_SHARED,<span class="m">0.0004</span>,,<span class="m">5610</span>,no,two tours
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -480,7 +480,10 @@ BIKE,<span class="m">0.008</span>,<span class="m">0.004</span>,<span class="m">5
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">value:</span></code></p></td>
 <td><p>the summary's column the target is for, when it is not the usual one: <code class="docutils literal notranslate"><span class="pre">share</span></code> of a share or a distribution, the statistic otherwise</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">source:</span></code>, <code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">widen:</span></code>, <code class="docutils literal notranslate"><span class="pre">warn:</span></code></p></td>
+<td><p>what a small <code class="docutils literal notranslate"><span class="pre">n</span></code> does: <a class="reference internal" href="../calibration.html#how-sure-is-a-target"><span class="std std-ref">How sure is a target?</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">source:</span></code>, <code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
 <td><p>where the numbers come from; kept for the reader</p></td>
 </tr>
 </tbody>
@@ -488,7 +491,8 @@ BIKE,<span class="m">0.008</span>,<span class="m">0.004</span>,<span class="m">5
 </div>
 <p>The CSV has the summary's group columns (a share's <code class="docutils literal notranslate"><span class="pre">within:</span></code> columns and its <code class="docutils literal notranslate"><span class="pre">share_of:</span></code> column; <code class="docutils literal notranslate"><span class="pre">by:</span></code>; <code class="docutils literal notranslate"><span class="pre">lo</span></code> and
 <code class="docutils literal notranslate"><span class="pre">hi</span></code> of a distribution's bins), then <code class="docutils literal notranslate"><span class="pre">target</span></code>. It may have <code class="docutils literal notranslate"><span class="pre">tolerance</span></code> (that row's own, blank for the
-target's), <code class="docutils literal notranslate"><span class="pre">n</span></code> (the observations behind the value) and <code class="docutils literal notranslate"><span class="pre">note</span></code>. A group with no row has no target, so a target
+target's), <code class="docutils literal notranslate"><span class="pre">n</span></code> (the observations behind the value: a row is then held <a class="reference internal" href="../calibration.html#how-sure-is-a-target"><span class="std std-ref">no tighter than they can
+say</span></a>), <code class="docutils literal notranslate"><span class="pre">use</span></code> (<code class="docutils literal notranslate"><span class="pre">no</span></code>: shown, and not counted) and <code class="docutils literal notranslate"><span class="pre">note</span></code>. A group with no row has no target, so a target
 can be for a few rows of a summary. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks the file against the summary.</p>
 <p>Every run of a project with targets prints a line for each and writes
 <code class="docutils literal notranslate"><span class="pre">outputs/&lt;package&gt;/targets/&lt;name&gt;.csv</span></code>:</p>
@@ -515,8 +519,11 @@ can be for a few rows of a summary. <code class="docutils literal notranslate"><
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">noise</span></code></p></td>
 <td><p>for a share or a count: the standard deviation a drawn value has at this run's number of rows, so a gap of a few times the noise is not worth chasing</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">note</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">use</span></code>, <code class="docutils literal notranslate"><span class="pre">note</span></code></p></td>
 <td><p>from the target CSV</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">asked</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code></p></td>
+<td><p>with <code class="docutils literal notranslate"><span class="pre">n</span></code>: the tolerance before the sampling error widened it, and that error as a share of the target</p></td>
 </tr>
 </tbody>
 </table>
