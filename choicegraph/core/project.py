@@ -90,7 +90,7 @@ from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed
-from .world.inputs import SAMPLE_OPTION, adapter, load_inputs
+from .world.inputs import SAMPLE_OPTION, adapter, load_inputs, sample_after
 from .world.layout import Layout
 from .world.links import end_households, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
@@ -262,7 +262,12 @@ class Project:
         function = adapter(self.decl.folders, self.decl.data, "data")
         takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
         given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
-        function(world, packages=self.packages, **given)
+        fill = partial(function, world, packages=self.packages, **given)
+        picks = self.options.get(SAMPLE_OPTION) not in (None, "all")
+        if picks and SAMPLE_OPTION not in takes and HOUSEHOLDS not in self.decl.inputs:
+            sample_after(world, fill, self.options, self.decl.root)
+        else:
+            fill()
 
     def _keep_share(self) -> None:
         """In the shared phase on several processes: keep this process's households and what belongs to them, for an input
@@ -811,8 +816,9 @@ class Project:
         if self.warm.times is None or loop.name != self.plan.loops[0].name:
             return
         skims = self.world.skim_catalog
-        here = Layout(self.run_dir).skims / f"iter_{skims.next_iteration():02d}"
-        skims.add_version(self.warm.times.copy_to(here), keep=loop.keep_versions)
+        for part in (*self.warm.times.under, self.warm.times):
+            here = Layout(self.run_dir).skims / f"iter_{skims.next_iteration():02d}"
+            skims.add_version(part.copy_to(here), keep=loop.keep_versions)
 
     def _checkpoint(self) -> tuple:
         """What steps change in the tables: the world's rows and links, and what the run holds besides."""

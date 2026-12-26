@@ -185,8 +185,8 @@ classes:
 ## Transit skims
 
 With `transit:`, `aequilibrae.assign` (and `aequilibrae.free_flow`) also skims the transit lines in each period, on the
-roads as it just assigned them, and writes the transit skims into the same skim version as the road skims (the models
-read one version at a time, so the two always belong together):
+roads as it just assigned them, and writes the transit skims into the same skim version as the road skims, so the
+two always belong together:
 
 ```yaml
 # packages/aequilibrae/models/assign.yaml

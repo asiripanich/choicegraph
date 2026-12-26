@@ -35,10 +35,10 @@ import difflib
 import inspect
 import re
 import string
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
@@ -47,6 +47,10 @@ from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
+from .links import end_households
+
+if TYPE_CHECKING:
+    from .store import World
 
 SAMPLE_OPTION = "sample"  # the option that says which households a run uses, as sample: of the project does
 
@@ -169,6 +173,25 @@ def sample_file(options: dict, root: Path) -> Path | None:
     which = options.get(SAMPLE_OPTION)
     named = isinstance(which, str) and which.endswith((".csv", ".parquet"))
     return inputs_folder(root, options) / str(which) if named else None
+
+
+def sample_after(world: World, fill: Callable[[], object], options: dict, root: Path) -> None:
+    """Run `fill`, which makes the households and knows nothing of the run's `sample:`, and end those that it does not
+    pick. In the shared phase on several processes the households are drawn from all of them, before each process keeps
+    its share."""
+    share, world._slice = world._slice, None
+    try:
+        fill()
+        if HOUSEHOLDS not in world._rows:
+            raise SpecError("sample: picks households, and the project's data: function makes none")
+        have, rate = world._rows[HOUSEHOLDS], world.sample_rates.get(HOUSEHOLDS, 1.0)  # what it drew by itself
+        key = world.decl.entities[HOUSEHOLDS].key
+        kept = world.sample(HOUSEHOLDS, have, read_sample(options, root, key))
+        if (rate := rate * world.sample_rates.get(HOUSEHOLDS, 1.0)) < 1:
+            world.sample_rates[HOUSEHOLDS] = rate
+        end_households(world, have.join(kept, on=key, how="anti")[key])
+    finally:
+        world._slice = share
 
 
 def read_sample(options: dict, root: Path, key: str) -> Any:

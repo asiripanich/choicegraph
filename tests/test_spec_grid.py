@@ -39,6 +39,11 @@ def test_lists_and_number_ends():
     assert t.height == 6 and t["period"].to_list() == ["am"] * 3 + ["pm"] * 3
 
 
+def test_every_row_of_a_grid_decides_the_type_of_its_columns():
+    t = parse_spec(spec({"grid": {"stops": [*range(1, 121), 1.5]}}, "p.b * alt.stops")).alternatives_table
+    assert t["stops"].dtype == pl.Float64 and t["stops"][-1] == 1.5
+
+
 @pytest.mark.parametrize(
     "bad, msg",
     [

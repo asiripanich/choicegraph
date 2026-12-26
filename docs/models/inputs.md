@@ -147,7 +147,9 @@ draw.
 
 The draw depends on the project's `seed` and each household's id, so runs with the same
 seed use the same households, whatever the file's order, and a bigger sample holds every
-household of a smaller one. `od_matrices` divides trips by the sampled share, so an
+household of a smaller one. It works the same in a project whose `data:` function makes the households: a function
+with an argument named `sample` gets the setting and draws by itself (`world.sample("households", hh, sample)`, which
+saves loading the others), and for any other the households are drawn once it has run. `od_matrices` divides trips by the sampled share, so an
 assignment gets everyone's demand
 ([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
 not scaled up.

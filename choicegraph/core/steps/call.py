@@ -123,9 +123,9 @@ class ModelCall:
             return
         catalog, wanted = p.world.skim_catalog, rec.get("iteration")
         as_read = catalog.as_read_at(wanted)
-        if wanted and not any(v.iteration == wanted for v in as_read.versions()):
+        if wanted and (gone := as_read.gone(wanted)):
             self.note(
-                f"{self.spec.name} read skim version {wanted} in the run, which is not on disk "
+                f"{self.spec.name} read skim version {', '.join(map(str, gone))} in the run, which is not on disk "
                 f"({rec.get('version')}); it has its utilities computed on the skims it has"
             )
         p.world.skim_catalog = as_read
@@ -139,14 +139,11 @@ class ModelCall:
         self.warnings.append(text)
         warnings.warn(text, stacklevel=4)
 
-    def _warn_later_columns(self) -> None:
-        """A finished run: columns that steps after the model wrote, which the model reads, hold
-        what they ended as, not what the model saw."""
+    def _written_later(self) -> dict[str, list[str]]:
+        """What the model reads that steps after it write: label -> the steps, by package and name."""
         from ..packages.depends import later_writes, node_id
 
         p = self.project
-        if p._upto is not None:  # a run stopped just after a model that chooses in rounds: what is later has not run
-            return
         g = p.graph
         at = next(
             (
@@ -157,23 +154,30 @@ class ModelCall:
             None,
         )
         if at is None:
-            return
+            return {}
+        said = {
+            node_id(pkg, i): f"{pkg}.{s.label}"
+            for pkg, d in p.declarations.packages.items()
+            for i, s in enumerate(d.steps)
+        }
         found = later_writes(p.declarations, g.touched, at)
+        return {name: list(dict.fromkeys(said.get(s, s) for s in steps)) for name, steps in found.items()}
+
+    def _warn_later_columns(self) -> None:
+        """A finished run: columns that steps after the model wrote, which the model reads, hold
+        what they ended as, not what the model saw."""
+        if (
+            self.project._upto is not None
+        ):  # a run stopped just after a model that chooses in rounds: what is later has not run
+            return
+        found = self._written_later()
         found.pop(
             f"{self.spec.choosers} rows", None
         )  # more rows of the chooser table: only the logged ones have their utilities computed
         if self._replayed:  # the windows the model read are put back from the log's choices (core.steps.replay)
             found = {k: v for k, v in found.items() if not k.endswith(" time windows")}
         if found:
-            said = {
-                node_id(pkg, i): f"{pkg}.{s.label}"
-                for pkg, d in p.declarations.packages.items()
-                for i, s in enumerate(d.steps)
-            }
-            shown = "; ".join(
-                f"{name} (written by {', '.join(dict.fromkeys(said.get(s, s) for s in steps))})"
-                for name, steps in sorted(found.items())
-            )
+            shown = "; ".join(f"{name} (written by {', '.join(steps)})" for name, steps in sorted(found.items()))
             self.note(
                 f"{self.spec.name} has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: {shown}"
             )

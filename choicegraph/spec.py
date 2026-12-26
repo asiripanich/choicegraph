@@ -1278,7 +1278,12 @@ def build_grid(raw: dict, id_name: str, where: str):
         rows = [{**r, col: v} for r in rows for v in range(end(m.group(1), r), end(m.group(2), r) + 1)]
     if not rows:
         raise SpecError(f"{where}: the grid has no rows")
-    table = pl.DataFrame(rows).with_row_index(id_name).with_columns(pl.col(id_name).cast(pl.Int64))
+    # every row decides a column's type: from the first 100 alone, a column of whole numbers cuts a later 1.5 to 1
+    table = (
+        pl.DataFrame(rows, infer_schema_length=None)
+        .with_row_index(id_name)
+        .with_columns(pl.col(id_name).cast(pl.Int64))
+    )
     for col, src in (raw.get("columns") or {}).items():
         tree = cexpr.parse(src, f"{where}.columns.{col}")
         missing = cexpr.names(tree) - set(table.columns)

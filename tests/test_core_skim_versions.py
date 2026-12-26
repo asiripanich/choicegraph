@@ -61,6 +61,34 @@ def test_the_catalog_keeps_the_newest_two_versions(base, tmp_path):
     assert rec["digest"] == store_digest(base.folder) and cat.as_read_at(0).record()["version"] is None
 
 
+def test_a_skim_that_a_version_does_not_hold_is_the_newest_one_written(base, tmp_path):
+    cat = SkimCatalog()
+    cat.add(SkimSource(store=base.folder))
+    roads, walks = {("CAR_TIME", "AM"): 0}, {("WALK", None): 0}  # two steps, each of which writes its own skims
+
+    def add(i, mats):
+        cat.add_version(write(tmp_path / f"iter_{i}", dict.fromkeys(mats, 100 + i)), keep=1)
+
+    def read(catalog):
+        now = catalog.current()
+        return [now.lookup(n, [1], [1], p)[0] for n, p in (("CAR_TIME", "AM"), ("CAR_TIME", "PM"), ("WALK", "PM"))]
+
+    add(1, walks)
+    add(2, roads)
+    assert read(cat) == [102, 20, 101]
+    add(3, roads)
+    assert read(cat) == [103, 20, 101]
+    assert [(v.iteration, v.over) for v in cat.versions()] == [(1, ()), (3, (1,))]  # the walk skims are still read
+    assert not (tmp_path / "iter_2").exists()
+    assert cat.record()["version_digest"] == "+".join(store_digest(tmp_path / f"iter_{i}") for i in (1, 3))
+    again = SkimCatalog()
+    again.add(SkimSource(store=base.folder))
+    assert again.reopen(cat.version_records()) == [] and read(again) == [103, 20, 101]
+    add(4, walks)
+    assert read(cat) == [103, 20, 104] and [v.iteration for v in cat.versions()] == [3, 4]
+    assert cat.gone(4) == [] and cat.gone(3) == [1]  # what version 3 was read over is gone
+
+
 def test_keep_none_keeps_every_version(tmp_path):
     cat = SkimCatalog()
     cat.add(SkimSource(skims=Skims(ZONES, {("CAR_TIME", "AM"): np.zeros((3, 3))})))
@@ -99,6 +127,28 @@ def test_a_step_writes_a_version_the_next_model_reads(tmp_path):
     assert used["version"].to_list() == [str(tmp_path / "run" / "state" / "skims" / "iter_01")]
     cg.run_package("travel")  # a second pass writes the next version
     assert cg.log.skims.filter(model="tour_mode")["iteration"].to_list() == [2]
+
+
+STALE = """
+
+def reprice(step):
+    other, model, compiled = step.other_step("tour_mode")
+    ready = other.prepare(model)
+    zones = step.table("zones")
+    step.attach("zones", zones.select("zone_id", noise=pl.lit(1.0)))
+    ready.run(compiled)
+    step.attach("zones", zones.select("zone_id", parking_cost=pl.col("parking_cost") + 5))
+    ready.run(compiled)
+"""
+
+
+def test_a_prepared_handle_stops_when_a_table_it_reads_has_changed(tmp_path):
+    """A column that is new, which the model cannot read, changes nothing; one with other values does."""
+    step = "  - python: steps.reprice\n    reads: [tours, zones]\n    writes: [zones.parking_cost, zones.noise]\n"
+    cg = choicegraph.open(add_step(copy_city(tmp_path / "proj"), step, STALE), options={"households": 50})
+    told = r"tour_mode: zones.parking_cost has changed since the step called prepare\(\).*; prepare the model again"
+    with pytest.raises(SpecError, match=told):
+        cg.run_until("tour_mode")
 
 
 REPEAT = """

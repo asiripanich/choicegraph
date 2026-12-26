@@ -502,9 +502,10 @@ class ModelStep(StepDecl):
                     self._keep(ctx, result)
                     if "then" in self.options:
                         hook = project._contract(self)
-                        ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
+                        given = ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
+                        _gives_nothing(given, hook.where, f"then: {self.options['then']}")
             except NoAlternative as exc:
-                raise project._explain_stop(exc) from None
+                raise project._explain_stop(exc, self._out_of_reach(project, exc)) from None
             except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
                 if hook is not None:
                     raise _not_under_reads(project, hook, exc) from exc
@@ -513,6 +514,20 @@ class ModelStep(StepDecl):
                 project._skip.flush()
             project._skip.remove()  # the households this step skipped leave every table
             return result
+
+    def _out_of_reach(self, project: Project, exc: NoAlternative) -> str | None:
+        """Why the run stops at choosers that skip_failed_households or allow_zero_probs would let it go on without:
+        neither reaches into a model whose logsum the step's reads."""
+        model, compiled = project._compiled(self)
+        behind = [m.name for m in _submodels(compiled)]
+        said = ["skip_failed_households"] if project._skip.limit.on else []
+        said += ["allow_zero_probs"] if getattr(model, "allow_zero_probs", False) else []
+        if exc.model == model.name or exc.model not in behind or not said:
+            return None
+        return (
+            f"{' and '.join(said)} {'do' if len(said) > 1 else 'does'} not reach into the model behind "
+            f"logsum.{exc.model}, which {model.name} reads, so the run stops"
+        )
 
     def _choose(self, ctx: StepContext) -> ChoiceResult | None:
         """What the model chose; None when its kind wrote columns and chose nothing."""
@@ -743,7 +758,7 @@ class PythonStep(StepDecl):
         fn = self.function(ctx)
         params = list(inspect.signature(fn).parameters)
         if not params or params[0] not in tables or params[0] not in c.reads:
-            fn(ctx)
+            _gives_nothing(fn(ctx), c.where, f"{self.target}, which takes the step,")
             return
         wrong = [p for p in params if p not in tables or p not in c.reads]
         if wrong:
@@ -763,13 +778,14 @@ class PythonStep(StepDecl):
             self._write_table(ctx, c, table, df)
 
     def _write_table(self, ctx: StepContext, c: Contract, table: str, df: pl.DataFrame) -> None:
-        """A table step's columns: declared ones are stored, others last the run."""
+        """A table step's columns: declared ones are stored, others last the run. A link it names under writes: is set."""
         project = ctx.project
         ent = project.declarations.entities.get(table)
         if ent is None or table not in c.written():
             raise SpecError(f"{c.where}: returns columns of {table!r}, which is not under writes:")
         if ent.key not in df.columns:
             raise SpecError(f"{c.where}: returns {table} without its key column {ent.key!r}")
+        links = self._links_given(ctx, c, table, df)
         if table in c.rows:  # written whole: its stored columns, and the new ones
             if c.columns_read(table) is None:
                 have = set(ctx.table(table).columns)
@@ -777,8 +793,8 @@ class PythonStep(StepDecl):
                 have = _columns_now(project, table) | {ent.key, WEIGHT}
             keep = [col for col in df.columns if col in ent.attrs or col not in have]
         else:
-            wanted = c.columns[table]
-            missing = sorted(wanted - set(df.columns))
+            wanted = c.columns.get(table, frozenset())
+            missing = sorted((wanted | links.keys()) - set(df.columns))
             if missing:
                 raise SpecError(
                     f"{c.where}: writes {', '.join(f'{table}.{m}' for m in missing)} but does not return it"
@@ -790,6 +806,33 @@ class PythonStep(StepDecl):
             project.world.update(table, df.select(ent.key, *stored))
         if temporary:
             project.attach(table, df.select(ent.key, *temporary))
+        for name, link in links.items():
+            some = df[name].is_not_null()
+            project.world.link(link, df[ent.key].filter(some), df[name].filter(some))
+            project.world.unlink(link, df[ent.key].filter(~some))
+
+    def _links_given(self, ctx: StepContext, c: Contract, table: str, df: pl.DataFrame) -> dict[str, str]:
+        """The links of the table that writes: names, by the name of the column, with their ids. A link that is not
+        named keeps what it was, so one that the frame changes is refused."""
+        decl = ctx.project.declarations
+        named = {k.name: k.id for k in decl.links.values() if k.source == table and k.id in c.links}
+        if many := [link for link in named.values() if decl.links[link].many]:
+            raise SpecError(
+                f"{c.where}: writes {many[0]}, a link to many rows, which a table step cannot return; "
+                "take step as the argument and use step.world.link"
+            )
+        others = [k.name for k in decl.one_links(table) if k.name not in named and k.name in df.columns]
+        if others:
+            key = decl.entities[table].key
+            now = ctx.project.world.snapshot().columns(table, set()).select(key, *others)
+            was = df.select(pl.col(key).cast(pl.Int64)).join(now, on=key, how="left", maintain_order="left")
+            for name in others:
+                if not was[name].equals(df[name].cast(pl.Int64, strict=False)):
+                    raise SpecError(
+                        f"{c.where}: returns {table} with a changed link {name}; name {table}.{name} under "
+                        "writes: to set it"
+                    )
+        return named
 
 
 @dataclass
@@ -933,6 +976,16 @@ class MatricesStep(StepDecl):
         )
         raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
         self._keep(project, raw)
+
+
+def _gives_nothing(given: Any, where: str, what: str) -> None:
+    """Refuse a table returned by a function that nothing reads the answer of: it writes through the step."""
+    frames = given.values() if isinstance(given, dict) else [given]
+    if any(isinstance(v, (pl.DataFrame, pl.LazyFrame)) for v in frames):
+        raise SpecError(
+            f"{where}: {what} returns a table, which would be lost; write it with step.attach(name, table), or "
+            f"step.world.update(name, table) for columns that entities.yaml declares"
+        )
 
 
 def _not_for_as(decl: Declarations, table: str, column: str) -> str:
