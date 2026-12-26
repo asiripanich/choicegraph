@@ -10,6 +10,11 @@ _TICKED = re.compile(r"`[^`\n]+`|(?<=did you mean )(?!for )[^?\n]+(?=\?)")
 _PLACE = re.compile(r"\S+\.(?:ya?ml|csv|py)(?::\d+)?(?=: )")
 
 
+def and_(names: list[str]) -> str:
+    """a, b and c"""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def count(n: float) -> str:
     return f"{n:,.0f}" if abs(n - round(n)) < 1e-6 or n >= 100 else f"{n:,.1f}"
 
