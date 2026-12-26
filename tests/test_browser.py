@@ -528,6 +528,14 @@ def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     page.get_by_text("peak memory (GB)").wait_for()
 
 
+def test_an_edit_that_makes_a_run_stale_shows_on_the_open_results(app, page, city):
+    go(page, app, "results/base")
+    sees(page, "Nothing changed since")
+    csv = city / CSV
+    csv.write_bytes(csv.read_bytes().replace(b"asc,low,,,-1.5,", b"asc,low,,,-1.25,"))
+    sees(page, "tour_mode coefficients changed")
+
+
 def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
     dashboard_city.drawn(city)
     go(page, app, "compare?base=base&runs=limits")
