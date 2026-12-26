@@ -15,6 +15,7 @@ from pathlib import Path
 
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
 PR_603 = "bdca33e900be98d4af864529a8670a51545407b2"  # the commit that holds the first eight videos
+CHOICE_LOG = "fe47aa7b003f0e6f40ef549d04a708e02f3e8382"  # the second video made again, and the choice log
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class Video:
         return f"{RAW}{self.commit}/videos/{self.name}.mp4"
 
 
+# A new video goes at the end: its place is its number, and some videos say their number aloud.
 VIDEOS = (
     Video(
         "getting-started",
@@ -45,18 +47,10 @@ VIDEOS = (
     Video(
         "import",
         "Bring your ActivitySim model",
-        "2:41",
+        "2:43",
         "import-activitysim",
         "One command converts a configs folder; then read the report, run it and check it.",
-    ),
-    Video(
-        "switching",
-        "Does it choose the same?",
-        "2:12",
-        "import-activitysim",
-        "Compare every choice with your own ActivitySim run, find a wrong sign, and see how six example regions do.",
-        commit="f278b2a2280dfb3e01a2ea0f809a487f13ae2c31",
-        section="#check-that-it-chooses-the-same",
+        commit=CHOICE_LOG,
     ),
     Video(
         "scenarios",
@@ -96,6 +90,30 @@ VIDEOS = (
         "Recorded on a cloud machine with 4 cores, December 2026, so it takes longer there than in the figures on this page",
     ),
     Video(
+        "own-step",
+        "Write your own step",
+        "1:48",
+        "models/write-your-own-step",
+        "A few lines of Python become a step of the run, and lint checks them.",
+    ),
+    Video(
+        "switching",
+        "Does it choose the same?",
+        "2:12",
+        "import-activitysim",
+        "Compare every choice with your own ActivitySim run, find a wrong sign, and see how six example regions do.",
+        commit="f278b2a2280dfb3e01a2ea0f809a487f13ae2c31",
+        section="#check-that-it-chooses-the-same",
+    ),
+    Video(
+        "choice-log",
+        "The choice log",
+        "1:57",
+        "concepts/choice-log",
+        "What a run keeps of every choice, and what that is good for: ask why, carry on, see who is better off.",
+        commit=CHOICE_LOG,
+    ),
+    Video(
         "faster-loop",
         "A faster loop",
         "1:12",
@@ -104,13 +122,6 @@ VIDEOS = (
         "Measured on a cloud machine with 4 cores, December 2026",
         commit="2fed5e93e7cc3b87091437f7b24f10c6746f064f",
         section="#in-a-loop",
-    ),
-    Video(
-        "own-step",
-        "Write your own step",
-        "1:48",
-        "models/write-your-own-step",
-        "A few lines of Python become a step of the run, and lint checks them.",
     ),
 )
 
