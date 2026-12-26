@@ -250,6 +250,18 @@ The name offered is a free one (`base`, then `run-2`, or the scenario's), so a r
 default. Type the name of a saved run to replace it: the button then asks once more, by name. The saved run is kept
 beside the new one as `NAME.before` until the new one finishes, and stays when the new one fails.
 
+### Before a run
+
+A run needs its data on this machine, and some steps a Python package. When one is not there, the Run tab says so before you
+start, with the command that brings it:
+
+![the Run screen of a new project: its data files are missing, with the command that downloads them and a Copy button, and Start the run is greyed out](https://cg.amarin.dev/stable/_images/ui-to-get.png)
+
+Copy the command and run it in a terminal. The note goes away by itself when the files are there, and the button works again.
+The command for the files is the project's own, under [`fetch:`](inputs.md#say-where-the-files-come-from) in `project.yaml`.
+
+### While it runs
+
 While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
 rows and peak memory, with the memory the run holds now. All of it comes from the run folder's
 `progress.jsonl`, which every process of the run writes to, so steps that run in blocks show which blocks are in

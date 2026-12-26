@@ -22,6 +22,7 @@ from ..world.catalog import Entry, Scaling, parse_catalog, take_scaling
 from ..world.inputs import SAMPLE_OPTION, InputDecl, parse_inputs
 from . import coefficient_rows, extends, local, options as project_options, scenarios
 from .extends import Layer
+from .fetch import KEY as FETCH, Fetch, parse as parse_fetch
 from .options import KERNELS_OPTION
 from .save import KEY as SAVE, Save, parse as parse_save
 from .scenarios import Scenario
@@ -77,6 +78,7 @@ class ProjectDecl:
     step_places: dict[str, list[Place]] = field(default_factory=dict)
     # coefficients: of project.yaml and the projects it extends, in the order they apply (core.settings.coefficient_rows)
     changed_rows: coefficient_rows.Rows = field(default_factory=list)
+    fetch: list[Fetch] = field(default_factory=list)  # the commands that bring the data files (core.settings.fetch)
     # a survey project read for an estimation (core.estimation): package -> the steps whose models it reads, which are
     # there whether its package.yaml lists them or not, and choose nothing. None: a project as any other
     estimated: dict[str, tuple[str, ...]] | None = None
@@ -200,6 +202,9 @@ class ProjectDecl:
                 step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
                 step_places=resolved.step_places,
                 changed_rows=resolved.rows,
+                fetch=parse_fetch(
+                    raw.get(FETCH), resolved.origins, {layer.label: layer.folder for layer in resolved.chain}
+                ),
             )
         if chosen is not None and chosen.options:
             base = replace(decl, options={k: v for k, v in options.items() if k in declared})

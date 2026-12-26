@@ -9,3 +9,9 @@ inputs:                          # each table's file in inputs/, and the columns
     file: households
     rename: {HHID: household_id, PERSONS: hhsize, workers: num_workers, VEHICL: auto_ownership_input, TAZ: home_zone_id}
   persons: {file: persons, rename: {PERID: person_id, pstudent: pstudent_input}}   # entities.yaml corrects pstudent
+fetch:                           # shown when a file is not there; choicegraph does not run it
+  the example's data:            # 4.7 MB
+    files: [land_use, households, persons, skims.omx]
+    command: >
+      curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all
+      "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"

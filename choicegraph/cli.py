@@ -47,7 +47,17 @@ from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
 from .core.choices.models import overlay_constants
 from .core.estimation import estimate, estimation
-from .core.launch import NotRun, RunRequest, Saved, execute, option_pairs, package_list, say_extends, say_local
+from .core.launch import (
+    NotRun,
+    RunRequest,
+    Saved,
+    execute,
+    option_pairs,
+    package_list,
+    refuse_unready,
+    say_extends,
+    say_local,
+)
 from .core.lint import render, trace
 from .core.lint.graph import describe
 from .core.lint.problems import Problem
@@ -390,6 +400,8 @@ def cmd_calibrate(args) -> int:
             done.check(at, options, args.passes or cal.passes)
     if problems:
         raise NotRun("lint found problems, so nothing was run:", problems)
+    if done is None:  # one that carries on starts from a checkpoint
+        refuse_unready(graph)
     saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
     try:  # the run this one replaces is set aside; a run of the name that is still going is refused
         saved.begin()
@@ -751,6 +763,10 @@ def cmd_lint(args) -> int:
         show(f"{name} {mark('care', _many(len(notes), 'note'))}")
         for n in notes:
             show(f"  - {problem(n)}")
+    if g.to_get:  # not the project's fault, so not a problem of it: the check passes before the data is there
+        show(f"{name} {mark('care', 'not on this machine yet, and a run needs it:')}")
+        for t in g.to_get:
+            show(f"  - {problem(t.text)}" + (f". {t.how}:\n      {mark('next', t.command)}" if t.command else ""))
     # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at lint, not when chosen
     others = (
         {}

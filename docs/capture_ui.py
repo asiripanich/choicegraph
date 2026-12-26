@@ -148,7 +148,12 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         camera = Camera(page, out)
 
         project = new(folder, "my_region", data)
+        kept = (project / "inputs").rename(folder / "kept")
         camera.serve(project)
+        camera.go("run", height=700)
+        page.get_by_text("Before a run").wait_for()
+        camera.shoot("ui-to-get")
+        kept.rename(project / "inputs")
         models(camera)
         for name in ("base", "dearer"):
             command(project, "run", ".", "--name", name).wait()

@@ -24,6 +24,12 @@ can change between releases, and no compatibility shims are kept.
 - **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
   the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
   make fewer choices again than with it.
+- **A run says at once what is not on this machine.** When an input file, the skims or a Python package that a step needs is not there, `run` stops before
+  its first step and names it with the command that brings it. `lint` lists the same and still passes, and the browser app shows it on the Run tab with the
+  command to copy. Before, a run could go on for a while and then stop at the step that read the file. A misspelt step in `--until` stops it at once too.
+- **`fetch:` in `project.yaml`** holds the command that brings a project's data files, for these messages. choicegraph shows it and never runs it.
+  The MTC starter, `examples/mtc_small` and `examples/brisbane` have theirs ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). A step of an extension
+  names the packages it needs with [`libraries`](docs/develop/extensions.md).
 
 ### Calibration
 
