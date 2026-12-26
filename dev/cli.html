@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=80407b76" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a0c3d766" />
     
     
 
@@ -1289,13 +1289,16 @@ result as the <a class="reference internal" href="scenarios.html"><span class="s
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--passes</span> <span class="pre">N</span></code></p></td>
 <td><p>reruns at most (the file's <code class="docutils literal notranslate"><span class="pre">passes:</span></code>, or 6)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">RUN</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--resume</span></code></p></td>
+<td><p>carry on from the last pass of this calibration, when it was stopped, failed or used up its passes (<a class="reference internal" href="calibration.html#carry-on-a-calibration-that-stopped"><span class="std std-ref">how</span></a>). <code class="docutils literal notranslate"><span class="pre">--passes</span></code> counts the ones done too, and the options of the run are the ones it had</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">RUN</span></code></p></td>
 <td><p>the saved run's name, when it is not the calibration's (<code class="docutils literal notranslate"><span class="pre">runs/&lt;name&gt;</span></code>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code></p></td>
 <td><p>the most cores to use</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
 <td><p>run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> then names. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from</p></td>
 </tr>
 </tbody>

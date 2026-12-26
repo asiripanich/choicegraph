@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=80407b76" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a0c3d766" />
     
     
 
@@ -534,16 +534,19 @@ below, then the shifts, the cells and the passes. This one is of the <a class="r
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">targets.csv</span></code></p></td>
 <td><p>each target row: target, tolerance, the <a class="reference internal" href="#how-sure-is-a-target">observations behind it</a> and their error, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">passes.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">progress/</span></code></p></td>
+<td><p>what <a class="reference internal" href="#carry-on-a-calibration-that-stopped"><code class="docutils literal notranslate"><span class="pre">--resume</span></code></a> goes on from</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">passes.csv</span></code></p></td>
 <td><p>each pass: rows inside, the furthest gap, seconds, and the model calls of its solve</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sensitivity.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sensitivity.csv</span></code></p></td>
 <td><p>what one unit of each shift does to each target row, as the solve last had it (<code class="docutils literal notranslate"><span class="pre">newton</span></code> only)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">watch/&lt;summary&gt;.csv</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">watch/&lt;summary&gt;.csv</span></code></p></td>
 <td><p>each watched summary before and after, as the full runs drew it</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">about.json</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">about.json</span></code></p></td>
 <td><p>how it ended and what each target counts, for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code></p></td>
 </tr>
 </tbody>
@@ -597,7 +600,7 @@ and compare it as any scenario:</p>
 A calibration that is stopped (Ctrl-C) or fails puts the last result, its scenario and its saved run, back as it
 was. While it runs, the last saved run waits in <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code>, as for any run, with its scenario beside it; one
 killed outright leaves them there, and the next calibration of the name puts the scenario back before it starts. A
-calibration of a name that is still running is refused.</p>
+calibration of a name that is still running is refused. A stopped one <a class="reference internal" href="#carry-on-a-calibration-that-stopped">can be carried on</a>.</p>
 <details>
 <summary>When <code>--accept</code> refuses</summary>
 <ul class="simple">
@@ -613,6 +616,104 @@ hand, or a row you took out, is accepted as the scenario has it, and <code class
 written, <code class="docutils literal notranslate"><span class="pre">--accept</span></code> puts every file back and keeps the scenario.</p>
 </details>
 </section>
+</section>
+<section id="carry-on-a-calibration-that-stopped">
+<h2>Carry on a calibration that stopped<a class="headerlink" href="#carry-on-a-calibration-that-stopped" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/carry-on-a-calibration.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/03a666e9108db8ef00ce0385acf2a55f48ea1934/videos/carry-on-a-calibration.mp4" aria-label="Video: Carry on a calibration that stopped, 1:05"></video>
+<figcaption><strong>Video, 1:05.</strong> A calibration stopped by Ctrl-C, a full disk or a shutdown goes on from its last pass, and ends in the same constants. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>A calibration keeps what each pass gave, so one that was stopped, that failed, or that used up its <code class="docutils literal notranslate"><span class="pre">passes:</span></code> goes on from its
+last pass:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes
+<span class="go">...</span>
+<span class="go">pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)</span>
+<span class="go">^C</span>
+<span class="go">its 2 passes are kept: choicegraph calibrate work_modes --resume carries on from there</span>
+
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--resume</span>
+<span class="go">...</span>
+<span class="go">  carries on after pass 2, which is run once more</span>
+<span class="go">pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)</span>
+<span class="go">  solved in 0.7 s (5 model calls): expects the furthest gap at 1.01 tolerances</span>
+<span class="go">pass 3: 13 of 14 target rows inside, the furthest gap at 1.03 tolerances (3.0 s)</span>
+<span class="go">...</span>
+<span class=" -Cg -Cg-Good">done in 15.4 s</span><span class="go"> after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)</span>
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 236" role="img" aria-label="A calibration that never stopped takes 4 passes. The same one stopped in pass 3 and carried on runs pass 2 once more, then passes 3 and 4, and gives the same numbers">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Stopped after two passes, and carried on: the same end</text>
+<text class="cg-tick" x="206.0" y="48.0" text-anchor="middle">pass 1</text>
+<text class="cg-tick" x="328.0" y="48.0" text-anchor="middle">pass 2</text>
+<text class="cg-tick" x="450.0" y="48.0" text-anchor="middle">pass 3</text>
+<text class="cg-tick" x="572.0" y="48.0" text-anchor="middle">pass 4</text>
+<text class="cg-label" x="0.0" y="86.0" text-anchor="start">never stopped</text>
+<rect class="cg-within" x="150" y="62" width="112" height="40" rx="6"/>
+<text class="cg-label" x="206.0" y="86.0" text-anchor="middle">7 of 14 inside</text>
+<rect class="cg-within" x="272" y="62" width="112" height="40" rx="6"/>
+<text class="cg-label" x="328.0" y="86.0" text-anchor="middle">13 of 14 inside</text>
+<rect class="cg-within" x="394" y="62" width="112" height="40" rx="6"/>
+<text class="cg-label" x="450.0" y="86.0" text-anchor="middle">13 of 14 inside</text>
+<rect class="cg-within" x="516" y="62" width="112" height="40" rx="6"/>
+<text class="cg-label" x="572.0" y="86.0" text-anchor="middle">13 of 14 inside</text>
+<text class="cg-value" x="642.0" y="86.0" text-anchor="start">done</text>
+<text class="cg-label" x="0.0" y="144.0" text-anchor="start">stopped in pass 3</text>
+<rect class="cg-within" x="150" y="120" width="112" height="40" rx="6"/>
+<text class="cg-label" x="206.0" y="144.0" text-anchor="middle">7 of 14 inside</text>
+<rect class="cg-within" x="272" y="120" width="112" height="40" rx="6"/>
+<text class="cg-label" x="328.0" y="144.0" text-anchor="middle">13 of 14 inside</text>
+<rect class="cg-cut" x="394" y="120" width="56.0" height="40" rx="6"/>
+<text class="cg-label" x="460.0" y="144.0" text-anchor="start">Ctrl-C</text>
+<text class="cg-label" x="0.0" y="202.0" text-anchor="start">then --resume</text>
+<rect class="cg-again" x="272" y="178" width="112" height="40" rx="6"/>
+<text class="cg-label" x="328.0" y="202.0" text-anchor="middle">once more</text>
+<rect class="cg-f-soft" x="394" y="178" width="112" height="40" rx="6"/>
+<text class="cg-label" x="450.0" y="202.0" text-anchor="middle">13 of 14 inside</text>
+<rect class="cg-f-soft" x="516" y="178" width="112" height="40" rx="6"/>
+<text class="cg-label" x="572.0" y="202.0" text-anchor="middle">13 of 14 inside</text>
+<text class="cg-value" x="642.0" y="202.0" text-anchor="start">done</text>
+</svg>
+</div>
+<p>It ends in the same coefficients as a calibration that never stopped. Going on costs one pass, and the steps before the first
+model the shifts change: the models' probabilities are not kept, because they can take gigabytes, so the last pass gives them again.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>To</p></th>
+<th class="head"><p>Write</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>go on after Ctrl-C, a full disk or a killed process</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--resume</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>allow more passes than the first time</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--resume</span> <span class="pre">--passes</span> <span class="pre">10</span></code>: ten in all, the ones done included</p></td>
+</tr>
+<tr class="row-even"><td><p>go on after a target, a tolerance or a limit was changed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--resume</span></code>: it starts over, and tries the best shifts so far in its second pass</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--sample</span></code> and the other options of the run are the ones it had; you need not give them again.</p>
+<details>
+<summary>What it checks before it goes on</summary>
+<ul class="simple">
+<li><p><strong>The coefficients.</strong> A shift goes on only if its cells hold the values it started from. When you accepted the result or edited
+the CSV since, a shift would count twice, so it starts from 0 again; when that is so for every shift, <code class="docutils literal notranslate"><span class="pre">--resume</span></code> is refused.</p></li>
+<li><p><strong>The calibration.</strong> If its targets, its method, its limits or the run's options are not as they were, the output names what changed, and what
+the passes had shown is dropped. Only the shifts are taken over.</p></li>
+<li><p><strong>Everything else.</strong> The pass that is run once more must give the values it gave before. If it does not, the project or its
+data has changed, and the calibration starts over in the same way.</p></li>
+<li><p><strong>A calibration that is done</strong> is not carried on: every row is inside, or no move brings the values nearer.</p></li>
+</ul>
+<p>The passes are in <code class="docutils literal notranslate"><span class="pre">runs/NAME/calibration/progress/</span></code>, small files. When the last result was put back after a stop, they are beside it,
+and that result can still be accepted.</p>
+</details>
 </section>
 <section id="several-targets-several-models">
 <h2>Several targets, several models<a class="headerlink" href="#several-targets-several-models" title="Link to this heading">¶</a></h2>
@@ -1939,6 +2040,7 @@ because it measures what each shift does before it moves.</p>
 <h2>The command<a class="headerlink" href="#the-command" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
 <span class="go">              [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--resume</span> [--passes N] [--name RUN]
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--accept</span> [--name RUN]
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> [PROJECT] <span class="na">--calibration</span> NAME
 </pre></div>
@@ -2156,6 +2258,7 @@ processes, so a pass needs the memory of a run in one piece and of its saved cho
 <li><a class="reference internal" href="#keep-it">5. Keep it</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on a calibration that stopped</a></li>
 <li><a class="reference internal" href="#several-targets-several-models">Several targets, several models</a></li>
 <li><a class="reference internal" href="#how-sure-is-a-target">How sure is a target?</a></li>
 <li><a class="reference internal" href="#targets-from-a-survey">Targets from a survey</a></li>
