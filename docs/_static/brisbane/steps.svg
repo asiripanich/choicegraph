@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 196" width="720" height="196" role="img" aria-label="Five steps: find the data, turn the survey into tables, build the network, estimate the models, and later calibrate and test them." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 196" width="720" height="196" role="img" aria-label="Five steps: find the data, turn the survey into tables, build the network, estimate the models, and run them on synthetic people." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
   <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
   <rect width="720" height="196" rx="6" fill="var(--cg-paper, #ffffff)"/>
   <rect x="12.0" y="16" width="126" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
   <text x="75.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">1  Find</text>
   <text x="75.0" y="66" text-anchor="middle">survey, map and</text><text x="75.0" y="84" text-anchor="middle">timetable, all open</text>
-  <text x="75.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-ink, #17141f)">8</text><text x="75.0" y="168" text-anchor="middle">files, each pinned</text>
+  <text x="75.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-ink, #17141f)">12</text><text x="75.0" y="168" text-anchor="middle">files, each pinned</text>
   <rect x="154.5" y="16" width="126" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
   <path d="M138.0 59h15" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
   <text x="217.5" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">2  Survey</text>
@@ -20,9 +20,9 @@
   <text x="502.5" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">4  Estimate</text>
   <text x="502.5" y="66" text-anchor="middle">fit the models</text><text x="502.5" y="84" text-anchor="middle">on 2017 to 2024</text>
   <text x="502.5" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">25</text><text x="502.5" y="168" text-anchor="middle">models fitted</text>
-  <rect x="582.0" y="16" width="126" height="86" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="4 4"/>
+  <rect x="582.0" y="16" width="126" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
   <path d="M565.5 59h15" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
-  <text x="645.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">5  Calibrate, test</text>
-  <text x="645.0" y="66" text-anchor="middle">on 2025 and 2026,</text><text x="645.0" y="84" text-anchor="middle">after the census</text>
-  <text x="645.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-mid, #5e596b)">next</text><text x="645.0" y="168" text-anchor="middle">needs a population</text>
+  <text x="645.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">5  Run</text>
+  <text x="645.0" y="66" text-anchor="middle">choose a day for</text><text x="645.0" y="84" text-anchor="middle">synthetic people</text>
+  <text x="645.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">3.88 m</text><text x="645.0" y="168" text-anchor="middle">people, not real ones</text>
 </svg>

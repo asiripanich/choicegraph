@@ -19,4 +19,4 @@ utilities:
   - >-
     log(1 + p.size_food * dest.food + p.size_shops * dest.shops + p.size_offices * dest.offices + p.size_errands * dest.errands + p.size_residents * dest.residents)
 availability:
-  zone: dest.residents > 0
+  zone: dest.in_use

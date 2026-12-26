@@ -4,7 +4,8 @@ The survey gives every home and every trip end by SA1 (about 400 residents each)
 model needs. So the SA1s of a suburb (SA2) are cut in two, along the longer side, until each piece has at most `MOST_AREAS` SA1s
 and `MOST_PLACES` shops, offices and other places. A city centre so keeps its small zones.
 
-Until the census can be downloaded, homes are counted in SA1s, and what draws people is counted in places on the map."""
+Residents are the Bureau of Statistics' estimate for June 2025. What draws people is counted in places on the map: there is no
+open count of jobs by zone yet."""
 
 from __future__ import annotations
 
@@ -18,7 +19,6 @@ import pyarrow.parquet as pq
 
 COUNCILS = "Brisbane", "Gold Coast", "Ipswich", "Logan", "Moreton Bay", "Noosa", "Redland", "Sunshine Coast"
 MOST_AREAS, MOST_PLACES = 6, 250
-RESIDENTS = 400  # of an SA1, on average: the Bureau of Statistics draws them so
 METRES = 7856  # GDA2020 / MGA zone 56
 POST_OFFICE = 502_985, 6_961_700  # Brisbane's General Post Office
 
@@ -59,6 +59,19 @@ def places(path: Path) -> gpd.GeoDataFrame:
     return out[out["kind"] != ""]
 
 
+def residents(book: Path) -> pd.Series:
+    """How many people live in each SA1, by its code: the newest year of the Bureau's estimates."""
+    t = pl.read_excel(book, sheet_id=1, has_header=False, infer_schema_length=0)
+    head = t.with_row_index().filter(pl.col("column_0") == "SA1").row(0)
+    newest = (
+        max((str(v), i) for i, v in enumerate(head) if str(v)[:2] == "20")[1] - 1
+    )  # "2025p", without the row number
+    t = t.select(
+        sa1=pl.col("column_0").cast(pl.Int64, strict=False), people=pl.nth(newest).cast(pl.Int64, strict=False)
+    )
+    return t.drop_nulls().to_pandas().set_index("sa1")["people"]
+
+
 def cut(x: np.ndarray, y: np.ndarray, busy: np.ndarray) -> np.ndarray:
     """A piece number for each SA1 of one suburb."""
     piece, todo = np.zeros(len(x), int), [np.arange(len(x))]
@@ -78,7 +91,7 @@ def cut(x: np.ndarray, y: np.ndarray, busy: np.ndarray) -> np.ndarray:
 
 
 def make(
-    outlines: gpd.GeoDataFrame, names: pd.DataFrame, map_places: Path
+    outlines: gpd.GeoDataFrame, names: pd.DataFrame, map_places: Path, book: Path
 ) -> tuple[pl.DataFrame, pl.DataFrame, gpd.GeoDataFrame]:
     """The zones, which zone each SA1 is in, and the zones' outlines."""
     sa1, spots = areas(outlines, names), places(map_places)
@@ -91,15 +104,14 @@ def make(
         pd.Series(cut(g.x.to_numpy(), g.y.to_numpy(), g.all_places.to_numpy()), g.index) for _, g in sa1.groupby("sa2")
     ]
     sa1["zone_id"] = pd.factorize(sa1["sa2"] * 1000 + pd.concat(pieces).reindex(sa1.index), sort=True)[0] + 1
-    sa1["areas"], sa1["km2"] = 1, sa1.area / 1e6
-    total = dict.fromkeys((*KINDS, "all_places", "areas", "km2"), "sum")
+    sa1["residents"], sa1["km2"] = sa1["sa1"].map(residents(book)).fillna(0), sa1.area / 1e6
+    total = dict.fromkeys((*KINDS, "all_places", "residents", "km2"), "sum")
     zones = sa1.groupby("zone_id").agg({"sa2": "first", "suburb": "first", "council": "first", **total})
     # a zone's middle is that of its homes and places, not of its outline: much of a large zone is bush
-    weight = sa1["areas"] * 20 + sa1["all_places"]
+    weight = 20 + sa1["all_places"]
     for c in "xy":
         zones[c] = (sa1[c] * weight).groupby(sa1["zone_id"]).sum() / weight.groupby(sa1["zone_id"]).sum()
     zones["km_to_city"] = np.hypot(zones["x"] - POST_OFFICE[0], zones["y"] - POST_OFFICE[1]) / 1000
-    zones["residents"] = zones.pop("areas") * RESIDENTS
     zones = zones.astype(dict.fromkeys((*KINDS, "all_places", "residents"), "int64")).reset_index()
     shape = sa1[["zone_id", "geometry"]].dissolve("zone_id").reset_index()
     return pl.from_pandas(zones), pl.from_pandas(sa1[["sa1", "zone_id", "x", "y"]]), shape

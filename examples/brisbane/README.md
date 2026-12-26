@@ -1,7 +1,7 @@
 # Brisbane, from open data
 
 A model of South East Queensland (Brisbane, the Gold Coast, the Sunshine Coast and what lies between) that ActivitySim has no
-example of. Everything comes from files that anyone can download: a travel survey, the map and the timetable.
+example of. Everything comes from files that anyone can download: a travel survey, the map, the timetable and public statistics.
 
 ```mermaid
 flowchart LR
@@ -15,25 +15,33 @@ flowchart LR
   Z --> E
   K --> E
   E --> M["Fitted models"]
+  G2["People by zone,<br>ages, commutes"] --> H["Synthetic people<br>and jobs"]
+  T --> H
+  M --> X["choicegraph run"]
+  H --> X
 ```
 
-**There is no population yet.** The people and jobs of each zone come from the census, which is the next step. So the models are
-estimated here on the survey, and cannot be run for the whole region, calibrated or validated.
+**The people are synthetic.** The census's tables of who lives and works where are not in yet. Until they are, a run is of households of
+the survey, repeated until they add up to the real number of residents in each zone and the real ages in each suburb. It has no incomes,
+it does not know how the zones of a suburb differ, and nothing is calibrated. So it shows how the chain works. **Do not use it for a
+forecast, a decision, or to say anything about a suburb or a group of people.** [More](../../docs/brisbane-run.md)
 
 ## Make it
 
 From the repository's folder:
 
 ```bash
-uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 python examples/brisbane/build.py
+uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 python examples/brisbane/build.py
 ```
 
-This downloads 420 MB, checks every file, and makes the zones, the network, the travel times and the survey's tables. Then fit any
-part, look at its report, and look at the model:
+This downloads 420 MB, checks every file, and makes the zones, the network, the travel times, the synthetic people and the
+survey's tables. Then fit any part and look at its report, run the models, and look at them:
 
 ```bash
 cd examples/brisbane
 uv run choicegraph estimate modes project          # writes project/runs/modes/estimation/report.md
+uv run choicegraph run project --name try --sample 100000                 # about a minute; all of them: leave --sample out
+uv run --extra aequilibrae python check.py project/runs/try               # beside the newest survey and the census
 uv run choicegraph ui project
 ```
 
@@ -70,6 +78,10 @@ The fitted values are in `project/coefficients/`. Those in `project/packages/act
 | [network.py](network.py) | roads, walks and transit lines |
 | [skims.py](skims.py) | travel times between zones, with AequilibraE |
 | [survey.py](survey.py) | the survey as households, people, tours and trips |
+| [stops.py](stops.py) | what the survey's stops are for and when their trips leave, which a run draws from |
+| [population.py](population.py) | the synthetic households and people |
+| [jobs.py](jobs.py) | the number of jobs in each zone |
+| [check.py](check.py) | a run beside the survey of 2025 and 2026 and the census |
 | [project](project) | the models and their fitted values |
 | [survey](survey) | the survey as a project, which the models are fitted on |
 
@@ -80,5 +92,8 @@ The fitted values are in `project/coefficients/`. Those in `project/packages/act
 | [Household travel survey](https://www.data.qld.gov.au/dataset/queensland-household-travel-survey-series) | Queensland Department of Transport and Main Roads | CC BY 4.0 |
 | [Timetable](https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink) | Translink | CC BY 4.0 |
 | Census areas (SA1, 2021) | Australian Bureau of Statistics, repackaged by [absmapsdata](https://github.com/wfmackey/absmapsdata) | CC BY 4.0 |
+| [People](https://www.qgso.qld.gov.au/statistics/theme/population/population-estimates/regions) by SA1 and ages by SA2, June 2025 | Australian Bureau of Statistics, from the Queensland Government Statistician's Office | CC BY 4.0 |
+| Journeys to work by SA4, census 2021 | Australian Bureau of Statistics, from the Queensland Government Statistician's Office | CC BY 4.0 |
+| [Jobs by SA2 in the City of Brisbane](https://data.brisbane.qld.gov.au/explore/dataset/industry-employment-by-place-of-work/) | Brisbane City Council | CC BY 4.0 |
 | Roads and paths | © OpenStreetMap contributors, cut from [Overture Maps](https://overturemaps.org) | ODbL 1.0 |
 | Shops, schools, offices and other places | [Overture Maps](https://overturemaps.org) | CDLA Permissive 2.0 |

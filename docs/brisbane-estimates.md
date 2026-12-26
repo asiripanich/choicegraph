@@ -51,7 +51,7 @@ gets a high one easily, so compare it only between versions of the same model.
 | Model | Estimation | Choices | Fitted coefficients | Rho-squared |
 | --- | --- | ---: | ---: | ---: |
 | Cars owned | `long_term` | 31,864 | 44 | 0.45 |
-| Always works from home | `long_term` | 18,946 | 26 | 0.63 |
+| Always works from home | `long_term` | 16,528 | 26 | 0.60 |
 | Days a week worked from home | `long_term` | 14,969 | 30 | 0.54 |
 | Who goes to work or school, or stays in | `days` | 27,462 | 143 | 0.37 |
 | Tours to work and school | `days` | 32,326 | 15 | 0.89 |
@@ -61,8 +61,8 @@ gets a high one easily, so compare it only between versions of the same model.
 | Other tours | `days` | 57,339 | 83 | 0.75 |
 | Mode of a tour, also from work | `modes` | 63,528 | 192 | 0.52 |
 | Mode of a trip | `modes` | 148,518 | 57 | 0.51 |
-| School | `destinations` | 12,269 | 24 | 0.53 |
-| Workplace | `destinations` | 17,100 | 16 | 0.30 |
+| School | `destinations` | 12,269 | 24 | 0.56 |
+| Workplace | `destinations` | 17,248 | 16 | 0.30 |
 | Where other tours go, alone or together | `destinations` | 32,834 | 50 | 0.50 |
 | Where tours from work go | `destinations` | 884 | 16 | 0.57 |
 | Where stops are | `trips` | 22,665 | 41 | 0.42 |
@@ -96,7 +96,7 @@ gets a high one easily, so compare it only between versions of the same model.
 
 ## What was left out
 
-- **Models that need a population**: nothing runs, is calibrated or tested before the census is in.
+- **What a stop is for and when its trips leave**: shares of the survey, by the kind of tour, in place of models.
 - **Vehicle type and which car a tour takes**, and **children escorted to school**: left out on purpose.
 - **Free parking at work and transit passes**: the survey does not ask.
 - **Money**: the survey has no fares and no fuel, so distance stands for them. Income was asked from 2021 only, and half of the people or more did not say.

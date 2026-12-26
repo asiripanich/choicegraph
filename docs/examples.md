@@ -9,7 +9,7 @@ then `uv sync`), because the example folders are not in the pip package.
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
 | [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
-| [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted models | [Brisbane, step by step](brisbane.md) |
+| [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted models and a first run on synthetic people | [Brisbane, step by step](brisbane.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
@@ -117,23 +117,25 @@ trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
 ## brisbane
 
 **What it shows.** How a city that has no model gets one, from files that anyone can download: a household travel survey, the
-street map and a transit timetable of South East Queensland. The models are fitted and not yet run, because the people and jobs of each zone
-come from the census, which is not in yet.
+street map and a transit timetable of South East Queensland. The models are fitted, and run on synthetic people until the census's tables
+are in, so nothing here is a forecast.
 
 **What to look at.** `build.py`, which downloads and checks the files (`sources.csv`) and makes the zones, the network, the travel times
-and the survey's tables. `survey.py` turns a survey's trips into tours and finds who travelled together. `project/` has the models'
+and the survey's tables. `survey.py` turns a survey's trips into tours and finds who travelled together. `population.py` makes the synthetic people. `project/` has the models'
 specs, eight `estimations/` and the fitted `coefficients/`. [These pages](brisbane.md) explain each step.
 
 **How to run it.**
 
 ```console
-$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \
+$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
     python examples/brisbane/build.py
 $ uv run choicegraph estimate modes examples/brisbane/project
+$ uv run choicegraph run examples/brisbane/project --sample 100000
 ```
 
 **Expected output.** The build downloads 420 MB and takes about 7 minutes on 4 cores, and the estimation about a minute and a half.
-`examples/brisbane/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after.
+`examples/brisbane/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after. The run
+takes about a minute, and [this page](brisbane-run.md) shows how the whole region compares with a survey it has not seen.
 
 ## own_code
 

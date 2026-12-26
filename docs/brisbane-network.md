@@ -22,7 +22,7 @@ The survey asked how long each trip took. That is a free test of the network, an
 what people took over it, 1.14 times at night to 1.37 in the evening peak, and add 3 minutes to get in and out. How the time grows with
 distance was not fitted, and it agrees.
 
-This holds until there is a population. Then the model's own trips go on these roads and make the traffic, as in
+This holds until the model is calibrated. Then its own trips go on these roads and make the traffic, as in
 [the Bay Area](mtc-loop.md).
 
 ## What to look out for
@@ -30,5 +30,5 @@ This holds until there is a population. Then the model's own trips go on these r
 - **Cut the map wider than the region.** The fastest road between two suburbs may leave it.
 - **Take one ordinary day from the timetable.** A file covers weeks, and a holiday runs fewer services.
 - **Look at who has no transit.** 22% of the pairs of zones have none in the morning peak, and the models then don't offer it.
-- **Places are not jobs.** The map counts a shop and a tower of offices once each. Until the census's jobs are in, a term for the city
-  centre stands for its large offices.
+- **Places are not jobs.** The map counts a shop and a tower of offices once each. So the fit has a term for the
+  city centre, and a run takes [the number of jobs](brisbane-run.md) from the census and the council.

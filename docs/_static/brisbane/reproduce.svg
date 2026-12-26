@@ -3,13 +3,13 @@
   <rect width="720" height="210" rx="6" fill="var(--cg-paper, #ffffff)"/>
   <rect x="12" y="24" width="140" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
   <text x="82.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Download</text>
-  <text x="82.0" y="70" text-anchor="middle">8 files</text>
+  <text x="82.0" y="70" text-anchor="middle">12 files</text>
   <rect x="190" y="24" width="150" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
   <text x="265.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Same checksum?</text>
   <text x="265.0" y="70" text-anchor="middle">SHA-256 in sources.csv</text>
   <rect x="400" y="24" width="140" height="62" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
   <text x="470.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Make the tables</text>
-  <text x="470.0" y="70" text-anchor="middle">zones, times, survey</text>
+  <text x="470.0" y="70" text-anchor="middle">zones, times, people</text>
   <rect x="568" y="24" width="140" height="62" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
   <text x="638.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Estimate</text>
   <text x="638.0" y="70" text-anchor="middle">and compare</text>

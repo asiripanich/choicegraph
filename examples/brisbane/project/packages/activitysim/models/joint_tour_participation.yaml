@@ -1,5 +1,6 @@
 # Whether each member of the household goes on the joint tour. The step draws again when the party does not fit the
-# tour's composition.
+# tour's composition. In a household where hardly anyone would go it stops after 5,000 draws, and all who can go do.
+with: {force: true}
 model: joint_tour_participation
 type: mnl
 unit: joint_tour_participants

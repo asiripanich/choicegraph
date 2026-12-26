@@ -30,7 +30,10 @@ FILES = (
     ("2017-20", "2017-20_pooled_seq_qts_erv1.2.accdb"),
 )
 TABLES = {
-    "households": ("1_QTS_HOUSEHOLDS", "HHID HHSIZE BIKES HHVEH TRAVDATE TRAVMONTH TRAVYEAR TRAVDOW HOME_SA1_2021"),
+    "households": (
+        "1_QTS_HOUSEHOLDS",
+        "HHID HHSIZE BIKES HHVEH TRAVDATE TRAVMONTH TRAVYEAR TRAVDOW HOME_SA1_2021 HHWGT_25",
+    ),
     "persons": (
         "2_QTS_PERSONS",
         "HHID PERSID AGEGROUP SEX CARLICENCE WORKSTATUS INDUSTRY STUDYING STARTPLACE ANYSTOPS WFHDAY WFHWEEK",
@@ -140,6 +143,8 @@ def households(raw: pl.DataFrame, zone: pl.DataFrame) -> pl.DataFrame:
         cheap_fares=pl.col("day") >= CHEAP_FARES,
         after_covid=pl.col("survey") != "2017-20",
         base_year=pl.col("TRAVYEAR") >= BASE_YEAR,
+        # how many households of 2025 it stands for, which only the newest file says
+        weight=pl.col("HHWGT_25").cast(pl.Float64),
     ).sort("household_id")
 
 
@@ -204,9 +209,7 @@ def persons(raw: pl.DataFrame) -> pl.DataFrame:
         ptype="ptype",
         school_segment="school_segment",
         industry=pl.col("INDUSTRY").fill_null("none"),
-        work_from_home=pl.when(worker & asked).then(
-            pl.when(days >= 5).then(pl.lit("work_at_home")).otherwise(pl.lit("work_away_from_home"))
-        ),
+        work_from_home=pl.when(worker & asked).then(days >= 5),
         telecommute_frequency=pl.when(worker & asked & (days < 5)).then(often),
         home_office_today=pl.when(~worker).then(False).when(asked).then(pl.col("WFHDAY").cast(pl.Int64) == 1),
         went_out=pl.col("ANYSTOPS").cast(pl.Int64) == 1,

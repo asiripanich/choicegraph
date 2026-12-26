@@ -83,7 +83,9 @@ def fetch(address: str, out: Path) -> None:
     if address.startswith("overture:"):
         overture(*address.removeprefix("overture:").split("/"), part)
     elif address.startswith("https://"):
-        with urllib.request.urlopen(address, timeout=60) as r, part.open("wb") as f:
+        # some publishers turn a request away that does not say what program it comes from
+        ask = urllib.request.Request(address, headers={"User-Agent": "choicegraph-example"})
+        with urllib.request.urlopen(ask, timeout=60) as r, part.open("wb") as f:
             shutil.copyfileobj(r, f)
     else:
         shutil.copyfile(address, part)

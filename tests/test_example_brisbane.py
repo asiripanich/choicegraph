@@ -1,5 +1,6 @@
-"""examples/brisbane: its estimations read as they should, who counts as having travelled together, and a build that stops when a
-publisher has replaced a file. The data are downloads, so the build itself is not run here (docs/brisbane-reproduce.md)."""
+"""examples/brisbane: its models read as they should, who counts as having travelled together, a synthetic population and jobs that add
+up to what is known, and a build that stops when a publisher has replaced a file. The data are downloads, so the build itself is not
+run here (docs/brisbane-reproduce.md)."""
 
 import shutil
 import sys
@@ -18,19 +19,31 @@ ESTIMATIONS = sorted(p.name for p in (CITY / "project/estimations").iterdir())
 def scripts(monkeypatch):
     monkeypatch.syspath_prepend(str(CITY))
     yield
-    for name in ("survey", "sources"):
+    for name in ("survey", "sources", "population", "jobs"):
         sys.modules.pop(name, None)
+
+
+def _copy(folder: Path, *leave: str) -> Path:
+    """The example without its data. The build makes two tables of shares that the specs name: here they are one row each."""
+    for name in ("project", "survey"):
+        shutil.copytree(CITY / name, folder / name, ignore=shutil.ignore_patterns("inputs", "runs", *leave))
+    (folder / "project/inputs").mkdir()
+    hours = ",".join(str(h) for h in range(19))
+    for name, head, row in (
+        ("stop_purposes", "primary_purpose,outbound,early,child,escort,shopping", "work,true,true,false,0.5,0.5"),
+        ("stop_hours", f"tour_kind,outbound,window,{hours}", "work,true,0,1" + ",0" * 18),
+    ):
+        (folder / "project/inputs" / f"{name}.csv").write_text(f"{head}\n{row}\n", encoding="utf-8")
+    return folder / "project"
 
 
 @pytest.fixture(scope="module")
 def unfitted(tmp_path_factory):
     """The example at its starting values: without the fitted ones, which take longer to check."""
-    folder = tmp_path_factory.mktemp("brisbane")
-    for name in ("project", "survey"):
-        shutil.copytree(CITY / name, folder / name, ignore=shutil.ignore_patterns("inputs", "runs", "coefficients"))
-    settings = folder / "project/project.yaml"
+    project = _copy(tmp_path_factory.mktemp("brisbane"), "coefficients")
+    settings = project / "project.yaml"
     settings.write_text(settings.read_text(encoding="utf-8").split("\ncoefficients:")[0] + "\n", encoding="utf-8")
-    return folder / "project"
+    return project
 
 
 @pytest.mark.parametrize("name", ESTIMATIONS)
@@ -40,9 +53,50 @@ def test_an_estimation_has_no_problems(name, unfitted, capsys):
 
 
 @pytest.mark.slow
-def test_the_fitted_values_belong_to_the_models(capsys):
-    assert main(["lint", str(CITY / "project"), "--estimation", "modes"]) == 0
-    assert "modes: no problems" in capsys.readouterr().out
+def test_the_fitted_values_belong_to_the_models_of_a_run(tmp_path, capsys):
+    assert main(["lint", str(_copy(tmp_path))]) == 0
+    assert "no problems" in capsys.readouterr().out
+
+
+def test_a_synthetic_population_adds_up_to_what_is_known(scripts):
+    import population
+
+    at = {"zone_id": [1, 2], "x": [0.0, 5000.0], "y": [0.0, 0.0]}
+    zones = pl.DataFrame(at | {"sa2": [10, 10], "council": ["Here"] * 2, "residents": [900, 300]})
+    area = pl.DataFrame(at | {"sa1": [11, 21]})
+    # who lives in the six households that the survey asked, by age; the third has no first person
+    ages = {1: [70], 2: [40, 38], 3: [35, 33, 8, 4], 4: [30], 5: [50, 48, 20, 19], 6: [72, 70]}
+    homes = pl.DataFrame(
+        {"household_id": list(ages), "home_sa1": [11, 11, 21, 21, 11, 21], "hhsize": [1, 2, 4, 1, 4, 2]}
+    )
+    homes = homes.with_columns(num_workers=pl.lit(1), bikes=pl.lit(0), weight=pl.lit(10.0))
+    rows = [(h, n + (h == 3), age) for h, who in ages.items() for n, age in enumerate(who, 1)]
+    same = [pl.lit(1).alias(c) for c in ("sex", "licence", "pemploy", "ptype", "school_segment", "industry")]
+    people = pl.DataFrame(rows, schema=["household_id", "PNUM", "age"], orient="row").with_columns(same)
+    share = pl.DataFrame({"sa2": [10], "children": [0.2], "working_age": [0.7], "older": [0.1]})
+
+    h, p = population.make(zones, area, homes, people, share)
+    lives = p.join(h, on="household_id").group_by("home_zone_id").len().sort("home_zone_id")["len"].to_list()
+    assert lives == pytest.approx([900, 300], abs=5)
+    assert (p["age"] < 15).mean() == pytest.approx(0.2, abs=0.01)
+    assert (p["age"] >= 65).mean() == pytest.approx(0.1, abs=0.01)
+    first = p.group_by("household_id").agg(pl.col("PNUM").min(), pl.col("PNUM").max().alias("last"), n=pl.len())
+    assert first.filter((pl.col("PNUM") != 1) | (pl.col("last") != pl.col("n"))).is_empty()
+
+
+def test_the_jobs_add_up_to_the_census_and_the_council(scripts):
+    import jobs
+
+    kinds = {kind: [0, 0, 0, 0] for kind in jobs.JOBS}
+    zones = pl.DataFrame(
+        {"zone_id": [1, 2, 3, 4], "sa2": [301000001, 301000001, 301000002, 309000001], "suburb": ["A", "A", "B", "C"]}
+        | kinds
+        | {"offices": [30, 10, 40, 5]}
+    )
+    to_work = pl.DataFrame({"home": [301, 309, 309], "work": [301, 301, 309], "workers": [600.0, 200.0, 100.0]})
+    council = pl.DataFrame({"suburb": ["A", "B"], "known": [75.0, 25.0]})
+    made = jobs.make(zones, to_work, council)["jobs"].to_list()
+    assert made == [450, 150, 200, 100]  # of the 800 in area 301, three in four are in suburb A
 
 
 def _tours(*rows: tuple[int, str, str, str]) -> pl.DataFrame:

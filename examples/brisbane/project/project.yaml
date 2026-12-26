@@ -1,16 +1,19 @@
 # South East Queensland, from open data: a model that ActivitySim has no example of (see README.md).
-# build.py makes inputs/. There are no people here yet: the models are estimated on the survey in ../survey.
+# build.py makes inputs/. The people are synthetic: households of the survey, repeated to fit the counts of residents
+# (../population.py). The models are estimated on the survey itself, in ../survey.
 run: [activitysim]
 skims: skims.omx
 inputs:
   zones: {file: zones}
+  households: {file: households}
+  persons: {file: persons, links: {household: household_id}}
 coefficients:
+  trip_destination: coefficients/trip_destination.csv
+  mandatory_tour_scheduling_work: coefficients/mandatory_tour_scheduling_work.csv
   atwork_subtour_destination: coefficients/atwork_subtour_destination.csv
   non_mandatory_tour_destination: coefficients/non_mandatory_tour_destination.csv
   workplace_location: coefficients/workplace_location.csv
   school_location: coefficients/school_location.csv
-  trip_destination: coefficients/trip_destination.csv
-  mandatory_tour_scheduling_work: coefficients/mandatory_tour_scheduling_work.csv
   stop_frequency: coefficients/stop_frequency.csv
   atwork_subtour_frequency: coefficients/atwork_subtour_frequency.csv
   atwork_subtour_scheduling: coefficients/atwork_subtour_scheduling.csv

@@ -2,7 +2,8 @@
 
     python docs/capture_brisbane.py [WORK]
 
-WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The docs build has none of
+WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last three charts are of
+the project's run named `base`, once examples/brisbane/check.py has compared it. The docs build has none of
 it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change.
 """
 
@@ -289,6 +290,115 @@ def modes(work: Path, zones: pl.DataFrame, skims) -> None:
     )
 
 
+GROUPS = {
+    "Drive alone": ("DRIVEALONE",),
+    "Car, two people": ("SHARED2",),
+    "Car, three or more": ("SHARED3",),
+    "Walk": ("WALK",),
+    "Bike": ("BIKE",),
+    "Transit": TRANSIT,
+    "Other": ("SCHOOL_BUS", "RIDEHAIL"),
+}
+
+
+def first_run(check: pl.DataFrame) -> None:
+    """The run on synthetic people beside the survey that no model was fitted on: modes, and tours by what they are for."""
+    of = lambda name: check.filter(pl.col("measure") == name)
+    out = legend({"Survey, 2025 and 2026": SEEN, "Model, synthetic people": MODEL})
+    out.append(text(16, 80, "Share of tours by mode", more=f' fill="{token("ink")}" font-weight="600"'))
+    mode = of("tour mode")
+    rows = {}
+    for name, members in GROUPS.items():
+        here = mode.filter(pl.col("group").is_in(members)).select(pl.col("seen", "model").sum() * 100)
+        rows[name] = here.row(0)
+    say = lambda v: f"{v:.0f}%" if v >= 9.5 else f"{v:.1f}%"
+    out += pairs(16, 688, 106, 210, rows, max(max(r) for r in rows.values()), say, small=True)
+    out.append(text(16, 262, "Tours for each 100 people a day", more=f' fill="{token("ink")}" font-weight="600"'))
+    names = {"work": "Work", "school": "School", "together": "Together", "escort": "Bring someone", "othdiscr": "Leisure",
+             "shopping": "Shopping", "othmaint": "Errands", "social": "Visits", "eatout": "Eat out", "from work": "From work"}  # fmt: skip
+    seen = {g: (a * 100, b * 100) for g, a, b in of("tours a person a day").drop("measure").iter_rows()}
+    rows = {said: seen[g] for g, said in names.items()}
+    out += pairs(
+        16,
+        688,
+        288,
+        392,
+        rows,
+        max(max(r) for r in rows.values()),
+        lambda v: f"{v:.0f}" if v >= 9.5 else f"{v:.1f}",
+        small=True,
+    )
+    picture(
+        "first-run",
+        426,
+        "The first run beside a survey that it has not seen",
+        "Share of tours by mode and tours for each 100 people, in the survey of 2025 and 2026 and in the run",
+        out,
+    )
+
+
+def through_the_day(check: pl.DataFrame) -> None:
+    """The share of trips that leave in each hour."""
+    rows = check.filter(pl.col("measure") == "hour a trip leaves").sort(pl.col("group").cast(pl.Int64))
+    left, wide, top, base = 40, 664, 70, 220
+    hours = rows["group"].cast(pl.Int64).to_list()
+    most = max(rows["seen"].max(), rows["model"].max())
+    px = lambda h: left + wide * (h - hours[0]) / (hours[-1] - hours[0])
+    py = lambda v: base - (base - top) * v / most
+    out = legend({"Survey, 2025 and 2026": SEEN, "Model, synthetic people": MODEL})
+    for share in (0.05, 0.10):
+        out.append(f'<path d="M{left},{py(share):.1f}h{wide}" stroke="{token("edge")}" stroke-dasharray="2 4"/>')
+        out.append(text(left - 6, py(share) + 4, f"{share:.0%}", "end", ' font-size="11"'))
+    out.append(f'<path d="M{left},{base}h{wide}" stroke="{token("edge")}"/>')
+    for side, colour in (("seen", SEEN), ("model", MODEL)):
+        line = "L".join(f"{px(h):.1f},{py(v):.1f}" for h, v in zip(hours, rows[side], strict=True))
+        out.append(f'<path d="M{line}" fill="none" stroke="{colour}" stroke-width="2.5" stroke-linejoin="round"/>')
+    for h in range(6, 24, 3):
+        out.append(text(px(h), base + 17, f"{h}:00", "middle", ' font-size="11"'))
+    picture(
+        "through-the-day",
+        254,
+        "When trips leave, by the hour",
+        "Share of trips by hour of departure, in the survey and in the run",
+        out,
+    )
+
+
+def commutes(check: pl.DataFrame) -> None:
+    """For each of the region's areas, how many of those who live there also work there, and in the inner city."""
+    rows = check.filter(pl.col("measure") == "commutes").with_columns(
+        home=pl.col("group").str.split(" > ").list.first(), work=pl.col("group").str.split(" > ").list.last()
+    )
+    rows = rows.with_columns(pl.col("seen", "model") / pl.col("seen", "model").sum().over("home") * 100)
+    centre, line, top = "Brisbane Inner City", 24, 92
+    areas = [a for a in rows["home"].unique(maintain_order=True) if a != centre]
+    out = legend({"Census, 2021": SEEN, "Model, synthetic people": MODEL})
+    for k, (name, to) in enumerate([("work in the area they live in", None), ("work in the inner city", centre)]):
+        x, wide = 180 + 285 * k, 225
+        out.append(text(x, 76, name, more=f' fill="{token("ink")}" font-weight="600"'))
+        for share in (0, 50, 100):
+            px = x + wide * share / 100
+            out.append(
+                f'<path d="M{px:.0f},{top - 6}V{top + line * len(areas)}" stroke="{token("edge")}" stroke-dasharray="2 4"/>'
+            )
+            out.append(text(px, top + line * len(areas) + 16, f"{share}%", "middle", ' font-size="11"'))
+        for i, area in enumerate(areas):
+            y = top + line * (i + 0.5)
+            here = rows.filter(pl.col("home") == area, pl.col("work") == (to or area))
+            a, b = (x + wide * here[side].item() / 100 for side in ("seen", "model"))
+            out.append(f'<path d="M{a:.1f},{y}L{b:.1f},{y}" stroke="{NEAR}" stroke-width="3"/>')
+            out += [f'<circle cx="{px:.1f}" cy="{y}" r="5" fill="{colour}"/>' for px, colour in ((a, SEEN), (b, MODEL))]
+            if not k:
+                out.append(text(16, y + 4, area))
+    picture(
+        "commutes",
+        top + line * len(areas) + 32,
+        "Where the people of each area work",
+        "For ten areas, the share of workers who work in their own area and in the inner city, in the census and in the run",
+        out,
+    )
+
+
 def main(work: Path) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     zones = pl.read_parquet(CITY / "project/inputs/zones.parquet")
@@ -298,6 +408,10 @@ def main(work: Path) -> None:
     car_times(zones, skims)
     to_work(work, zones, skims)
     modes(work, zones, skims)
+    check = pl.read_csv(CITY / "project/runs/base/check.csv", schema_overrides={"group": pl.String})
+    first_run(check)
+    through_the_day(check)
+    commutes(check)
 
 
 if __name__ == "__main__":

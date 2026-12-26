@@ -7,7 +7,8 @@ entities:
       suburb:     {description: the statistical area the zone is in}
       council:    {description: the city or region}
       km_to_city: {type: float, min: 0, unit: km, description: in a straight line to Brisbane's General Post Office}
-      residents:  {type: int, min: 0, unit: persons, description: "about 400 for each SA1, until the census is in"}
+      residents:  {type: int, min: 0, unit: persons, description: "the Bureau of Statistics' estimate for June 2025"}
+      jobs:       {type: float, min: 0, description: "people of the region whose workplace is here, on census day in 2021 (jobs.py)"}
       schools:    {type: int, min: 0, description: places on the map that are primary or high schools}
       colleges:   {type: int, min: 0, description: "universities, TAFEs and other colleges"}
       shops:      {type: int, min: 0, description: shops}
@@ -19,6 +20,7 @@ entities:
     derived:
       in_city: km_to_city < 2
       errands: health + personal
+      in_use: residents > 0 or any_place
       any_place: shops + food + health + personal + leisure + offices + schools + colleges > 0
   households:
     key: household_id
@@ -72,7 +74,7 @@ entities:
       cdap_activity:                {codes: {M: mandatory, N: non-mandatory, H: home}, missing: ok}
       mandatory_tour_frequency:     {description: "the day's work and school tours, such as work1 or work_and_school"}
       non_mandatory_tour_frequency: {description: the day's other tours (a row of nmtf_alts)}
-      work_from_home:               {codes: [work_at_home, work_away_from_home], missing: ok, description: "works at home five days a week or more; asked since mid-2020"}
+      work_from_home:               {type: bool, missing: ok, description: "works at home five days a week or more; asked since mid-2020"}
       telecommute_frequency:        {codes: [No_Telecommute, 1_day_week, 2_days_week, 3_days_week, 4_days_week], missing: ok, description: "how many days a week a worker who has a workplace works at home"}
     derived:
       home_zone_id: household.home_zone_id
@@ -83,7 +85,7 @@ entities:
       is_student: (ptype == 3) or (ptype == 6) or (ptype == 7)
       is_university: ptype == 3
       # those who weren't asked are a group of their own, so that every year's survey counts in the models of the day
-      home_worker: where(isnull(work_from_home), False, work_from_home == 'work_at_home')
+      home_worker: where(isnull(work_from_home), False, work_from_home)
       not_asked: is_worker and isnull(work_from_home)
       home_days: >-
         where(home_worker, 5, where(isnull(telecommute_frequency), 0, where(telecommute_frequency == '1_day_week', 1,

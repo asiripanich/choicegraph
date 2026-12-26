@@ -19,4 +19,4 @@ utilities:
   - >-
     log(1 + p.size_shops[tour_type] * dest.shops + p.size_food[tour_type] * dest.food + p.size_errands[tour_type] * dest.errands + p.size_leisure[tour_type] * dest.leisure + p.size_schools[tour_type] * dest.schools + p.size_offices[tour_type] * dest.offices + p.size_residents[tour_type] * dest.residents)
 availability:
-  zone: dest.residents > 0
+  zone: dest.in_use

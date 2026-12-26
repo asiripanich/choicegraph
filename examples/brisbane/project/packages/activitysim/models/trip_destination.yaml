@@ -36,7 +36,7 @@ labels:
   ease of travel: [mode_logsum]
 availability:
   zone: >-
-    dest.residents > 0 and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)
+    dest.in_use and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)
 logsum_inputs:
   # the way to each zone, and from there to the half tour's end
   mode_back: {origin: alt.zone_id}

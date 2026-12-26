@@ -24,4 +24,4 @@ utilities:
     log(1 + p.size_shops[purpose] * dest.shops + p.size_food[purpose] * dest.food + p.size_errands[purpose] * dest.errands + p.size_leisure[purpose] * dest.leisure + p.size_schools[purpose] * dest.schools + p.size_offices[purpose] * dest.offices + p.size_residents[purpose] * dest.residents)
 availability:
   zone: >-
-    dest.residents > 0 and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)
+    dest.in_use and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)

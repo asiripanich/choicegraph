@@ -1,10 +1,10 @@
 """Make the example's data from the public files, and estimate its models again.
 
-    uv run --extra aequilibrae --with access-parser --with rdata python examples/brisbane/build.py [--work FOLDER] [--estimate]
+    uv run --extra aequilibrae --with access-parser --with rdata --with fastexcel python examples/brisbane/build.py [--work FOLDER] [--estimate]
 
 The first run downloads 420 MB into WORK/data and takes about 7 minutes. It makes, in this order: the zones, the network, the travel
-times, and the survey's tables. They go to `project/inputs/` and `survey/inputs/`, which git does not keep. The survey of 2025 and
-2026 is the base year: it goes to WORK/base_year, and no model is estimated on it.
+times, the synthetic people, and the survey's tables. They go to `project/inputs/` and `survey/inputs/`, which git does not keep. The
+survey of 2025 and 2026 is the base year: it goes to WORK/base_year, and no model is estimated on it.
 
 `sources.csv` holds every file's address and checksum, and where our copy is of a file that its publisher will replace. When a file
 is another one, the build stops and names it; `--copies` says where the right ones are (a folder or a web address), `--new FILE` takes
@@ -27,12 +27,15 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import geopandas as gpd
+import jobs
 import network
 import numpy as np
 import pandas as pd
 import polars as pl
+import population
 import skims
 import sources
+import stops
 import survey
 import zones
 
@@ -75,7 +78,10 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     project, answers, kept = HERE / "project/inputs", HERE / "survey/inputs", work / "base_year"
     for folder in (project, answers, kept, work / "network"):
         folder.mkdir(parents=True, exist_ok=True)
-    zone, area, outline = zones.make(outlines(files["areas"][0]), councils(files["survey"][0]), files["places"][0])
+    zone, area, outline = zones.make(
+        outlines(files["areas"][0]), councils(files["survey"][0]), files["places"][0], files["residents"][0]
+    )
+    zone = jobs.make(zone, jobs.commutes(files["commutes"][0]), jobs.council(files["jobs"][0]))
     zone.write_parquet(project / "zones.parquet")
     outline.to_parquet(work / "network/outlines.parquet")
     say(f"{len(zone):,} zones")
@@ -83,8 +89,8 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     streets = network.segments(files["roads"][0])
     cut, nodes = network.pieces(streets)
     links = network.roads(streets, cut, nodes, zone)
-    rides, stops = network.timetable(files["timetable"][0], SCHOOL_DAY)
-    rides, walks = network.transit(cut, nodes, zone, rides, stops)
+    rides, halts = network.timetable(files["timetable"][0], SCHOOL_DAY)
+    rides, walks = network.transit(cut, nodes, zone, rides, halts)
     tables = {"links": links, "transit_segments": rides, "walk_links": walks, "nodes": nodes}
     for name, table in tables.items():
         table.to_parquet(work / "network" / f"{name}.parquet")
@@ -96,18 +102,23 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
 
     alternatives = HERE / "project/packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv"
     made = survey.write(survey.pool(files["survey"][0].parent), area, alternatives)
+    homes, people = population.make(zone, area, made["households"], made["persons"], population.ages(files["ages"][0]))
+    homes.write_parquet(project / "households.parquet")
+    people.write_parquet(project / "persons.parquet")
+    say(f"a synthetic population of {len(people):,} people in {len(homes):,} households")
     newest = made["households"].filter("base_year").select("household_id")
     for folder, how in ((answers, "anti"), (kept, "semi")):
         homes = made["households"].join(newest, on="household_id", how=how, maintain_order="left")
         people = made["persons"].join(homes, on="household_id", how="semi", maintain_order="left")
         tours = made["tours"].join(people, on="person_id", how="semi", maintain_order="left")
-        homes.write_parquet(folder / "households.parquet")
-        people.write_parquet(folder / "persons.parquet")
-        tours.write_parquet(folder / "tours.parquet")
+        part = {"households": homes, "persons": people, "tours": tours}
         for name in ("trips", "joint_tour_participants"):
-            made[name].join(tours, on="tour_id", how="semi", maintain_order="left").write_parquet(
-                folder / f"{name}.parquet"
-            )
+            part[name] = made[name].join(tours, on="tour_id", how="semi", maintain_order="left")
+        for name, table in part.items():
+            table.write_parquet(folder / f"{name}.parquet")
+        if folder == answers:
+            for name, table in stops.tables(people, tours, part["trips"]).items():
+                table.write_csv(project / f"{name}.csv")
         say(f"{len(homes):,} households, {len(people):,} people and {len(tours):,} tours in {folder}")
 
 

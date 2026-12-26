@@ -42,4 +42,4 @@ labels:
   distance: [CAR_DIST]
   ease of travel: [mode_logsum]
 availability:
-  zone: dest.residents > 0
+  zone: dest.in_use

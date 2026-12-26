@@ -4,7 +4,7 @@
 Brisbane. We made one for the whole of South East Queensland, from a travel survey, a map and a timetable, and these pages say what we
 did at each step, so that you can do the same for your city.
 
-![Five steps: find the data, turn the survey into tables, build the network, estimate the models, and later calibrate and test them](_static/brisbane/steps.svg)
+![Five steps: find the data, turn the survey into tables, build the network, estimate the models, and run them on synthetic people. Calibration comes after](_static/brisbane/steps.svg)
 
 | Step | What happens | Read more |
 | --- | --- | --- |
@@ -12,9 +12,9 @@ did at each step, so that you can do the same for your city.
 | **2. Survey** | The survey's answers become households, people, tours and trips, with what each person chose. | [From survey to tables](brisbane-survey.md) |
 | **3. Network** | Roads, walks and transit lines give the time between any two zones. | [Network and travel times](brisbane-network.md) |
 | **4. Estimate** | `choicegraph estimate` fits every model to what the survey's people chose. | [The estimates](brisbane-estimates.md) |
-| **5. Calibrate, test** | Not done yet. It needs people and jobs by zone, which come from the census. | |
+| **5. Run** | The models choose a day for 3.88 million **synthetic** people, and we compare it with a survey and a census that they have not seen. | [The first run](brisbane-run.md) |
 
-**So this model cannot forecast yet.** It has fitted behaviour and no population to apply it to.
+**This model cannot forecast yet.** The people in it are synthetic until the census tables are in, and nothing is calibrated.
 
 ## Try it
 
@@ -22,7 +22,7 @@ You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first 
 about 7 minutes. The second fits the mode choice models to 63,000 tours and 148,000 trips.
 
 ```console
-$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \
+$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
     python examples/brisbane/build.py
 $ uv run choicegraph estimate modes examples/brisbane/project
 ```
@@ -31,7 +31,7 @@ $ uv run choicegraph estimate modes examples/brisbane/project
 
 ## Find the data
 
-A model needs four things. The survey is the one that decides whether a city can be done: many are published without places, or with
+A model needs these four things to be fitted, and people and jobs by zone to be run. The survey is the one that decides whether a city can be done: many are published without places, or with
 areas too large to tell a walk from a drive.
 
 | You need | For | Look for | In Brisbane |
@@ -40,8 +40,9 @@ areas too large to tell a walk from a drive.
 | **Small areas** | zones | the census's own, as the survey names them | 8,131 areas, joined into 2,121 zones |
 | **Roads and places** | times, and what draws people | OpenStreetMap, anywhere in the world | [Overture Maps](https://overturemaps.org) |
 | **A timetable** | transit times | a GTFS file, which most operators publish | [Translink](https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink), 1,422 lines |
+| **People and jobs** | whom to run it for | how many live and work in each small area, from the census or its yearly estimates | [Queensland Government Statistician](https://www.qgso.qld.gov.au) and [Brisbane City Council](https://data.brisbane.qld.gov.au), until the census's own tables are in |
 
-Read the licence of each before you publish anything made from it. All four here allow it, if you name the publisher.
+Read the licence of each before you publish anything made from it. All of them here allow it, if you name the publisher.
 
 ## What to decide first
 

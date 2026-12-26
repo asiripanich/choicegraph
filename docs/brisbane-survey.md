@@ -41,7 +41,7 @@ Every survey has traps like these. Count each thing in two ways before you trust
 - **The same household in two files.** The files of 2021 to 2024 and of 2023 to 2026 overlap. We count each household once.
 - **A code that changes its meaning.** Day 1 is a Monday in the older files and a Sunday in the newer. We take the weekday from the date.
 - **"Not asked" is not "no".** Before mid-2020 nobody was asked about working from home. Those years stay empty, so the model of it leaves
-  them out by itself.
+  them out by itself. The same goes for the 2,400 workers who were asked and gave no answer.
 - **A day that does not close.** Someone who did not start and end the day at home has no tours here, and their household is left out of
   the models that need the whole day.
 - **A place that is only roughly known.** The tour counts for how often people travel, and not for where they go.
