@@ -53,7 +53,7 @@ aequilibrae = ["aequilibrae>=2.0,<2.1"]   # road assignment; no macOS wheels. st
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "ruff==0.16.9",
+    "ruff==0.17.8",
     "mypy>=2.4.1",
     "types-pyyaml>=6.0.12.20261206",
     "pytest-cov>=7.1.0",

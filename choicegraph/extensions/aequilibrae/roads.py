@@ -66,7 +66,7 @@ import zlib
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import numpy as np
 import polars as pl
@@ -373,7 +373,7 @@ def assign_roads(step: StepContext) -> None:
     gap = float(opts["gap"])
     if step.goes_on:
         gap = max(gap, min(FIRST_PASS * gap, FIRST_GAP))
-    run = {k: opts[k] for k in ("algorithm", "max_iterations", "cores")} | {"gap": gap}
+    run: dict[str, Any] = {k: opts[k] for k in ("algorithm", "max_iterations", "cores")} | {"gap": gap}
     keeps = bool(demand is not None and step.loop and step.team.alone)
     last: _Last | None = step.kept() if keeps else None
     zones = skim_zones(step, where)
