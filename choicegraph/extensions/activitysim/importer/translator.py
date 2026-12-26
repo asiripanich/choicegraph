@@ -1198,15 +1198,37 @@ def no_if_blank(tree: ast.expr, chosen: Collection[str], kept: Collection[ast.ex
     return Read().visit(tree)
 
 
-def guarded(tree: ast.expr, blanks: Collection[str], links: Collection[str] = ()) -> ast.expr:
-    """A rule of availability: whose comparisons with a blank of one of `blanks` are false, as in pandas, and != true: a
-    rule that a blank decides stops the run. Those with one of `links` itself are so already."""
+def parsed(text: str) -> ast.expr:
+    """The tree of a translated expression."""
+    return ast.parse(f"({text})", mode="eval").body
+
+
+def guarded_attributes(
+    attributes: dict[str, str], blanks: Collection[str], chosen: Collection[str], links: Collection[str]
+) -> tuple[dict[str, str], set[str]]:
+    """A spec's attributes as a rule of availability has to read them (no_if_blank, guarded), and the names of those that
+    may be a blank."""
+    columns, out = {*blanks, *chosen}, {}
+    blank: set[str] = set()
+    for name, text in attributes.items():  # each may read those before it
+        tree = guarded(no_if_blank(parsed(text), chosen), columns, links, blank)
+        out[name] = ast.unparse(tree)
+        if _blank_parts(tree, columns, blank):
+            blank.add(name)
+    return out, blank
+
+
+def guarded(
+    tree: ast.expr, blanks: Collection[str], links: Collection[str] = (), attributes: Collection[str] = ()
+) -> ast.expr:
+    """A rule of availability: whose comparisons with a blank of one of `blanks`, or of the spec's `attributes`, are false,
+    as in pandas, and != true: a rule that a blank decides stops the run. Those with one of `links` itself are so already."""
 
     class Guard(ast.NodeTransformer):
         def visit_Compare(self, node: ast.Compare) -> ast.expr:
             self.generic_visit(node)  # a comparison inside this one is true or false from here on
             sides = [side for side in (node.left, *node.comparators) if getattr(side, "attr", None) not in links]
-            parts = {k: part for side in sides for k, part in _blank_parts(side, blanks).items()}
+            parts = {k: part for side in sides for k, part in _blank_parts(side, blanks, attributes).items()}
             tests: list[ast.expr] = [call("isnull", part) for _, part in sorted(parts.items())]
             if not tests:
                 return node
@@ -1217,18 +1239,21 @@ def guarded(tree: ast.expr, blanks: Collection[str], links: Collection[str] = ()
     return Guard().visit(copy.deepcopy(tree))
 
 
-def _blank_parts(node: ast.AST, blanks: Collection[str]) -> dict[str, ast.expr]:
-    """The parts of a value, by their text, that make it a blank where they are one: the columns of `blanks` that it
-    reads, and a where() that gives one of them to some."""
+def _blank_parts(node: ast.AST, blanks: Collection[str], attributes: Collection[str]) -> dict[str, ast.expr]:
+    """The parts of a value, by their text, that make it a blank where they are one: the columns of `blanks` and the
+    `attributes` that it reads, and a where() that gives one of them to some."""
     match node:
         case ast.Attribute(_, name) if name in blanks:
             return {ast.unparse(node): node}
+        case ast.Name(name) if name in attributes:
+            return {name: node}
         case ast.Compare() | ast.Call(ast.Name("isnull")):
             return {}
         case ast.Call(ast.Name("where"), [test, value, x]):
             given = [value] if _holds_for_a_blank(test, x) else [value, x]  # x.fillna(value)
-            return {ast.unparse(node): node} if any(_blank_parts(v, blanks) for v in given) else {}
-    return {k: part for child in ast.iter_child_nodes(node) for k, part in _blank_parts(child, blanks).items()}
+            return {ast.unparse(node): node} if any(_blank_parts(v, blanks, attributes) for v in given) else {}
+    parts = [_blank_parts(child, blanks, attributes) for child in ast.iter_child_nodes(node)]
+    return {k: part for those in parts for k, part in those.items()}
 
 
 def blank_with(columns: dict[str, str], known: Collection[str]) -> set[str]:
@@ -1236,7 +1261,7 @@ def blank_with(columns: dict[str, str], known: Collection[str]) -> set[str]:
     is."""
     blank = set(known)
     for name, text in columns.items():
-        if may_be_blank(ast.parse(f"({text})", mode="eval").body, blank):
+        if may_be_blank(parsed(text), blank):
             blank.add(name)
     return blank
 

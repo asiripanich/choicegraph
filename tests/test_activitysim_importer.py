@@ -326,14 +326,21 @@ def test_isna_and_notna_are_isnull():
         ("np.where(df.age > 30, df.hours, 0) < 30", [0, 1, 0, 1]),
         ("((df.hours > 30) * 1) == 0", [0, 1, 1, 1]),
         ("(df.hours > 30) == (df.age > 30)", [1, 1, 0, 1]),
+        ("df.half < 15", [0, 1, 0, 0]),  # columns that the model's own preprocessor makes
+        ("df.half != 20", [0, 1, 1, 1]),
+        ("(df.half < 15) | (df.half * 2 > 30)", [1, 1, 0, 0]),
+        ("df.short", [0, 1, 0, 0]),
+        ("~df.short & (df.half.fillna(0) < 15)", [0, 0, 1, 1]),
+        ("df.paid == 1", [0, 1, 1, 1]),
     ],
 )
 def test_a_999_row_that_compares_a_blank_closes_what_it_closes_in_pandas(tmp_path, row, holds):
     (tmp_path / "s.csv").write_text(f'Label,Description,Expression,car,bus\nutil_off,,"@{row}",,-999\n')
-    got = imp.import_spec(
-        read_table(tmp_path / "s.csv"), _coefficients({}), model="m", unit="persons", blanks={"hours"}
-    )
-    persons = pl.DataFrame({"id": range(4), "age": [50, 20, 50, 20], "hours": [40.0, 20.0, None, None]})
+    given = {"blanks": {"hours"}, "chosen": {"free"}}  # free: a no where it is a blank
+    given["derived"] = {"half": "chooser.hours / 2", "short": "half < 15", "paid": "chooser.free == False"}
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), _coefficients({}), model="m", unit="persons", **given)
+    columns = {"age": [50, 20, 50, 20], "hours": [40.0, 20.0, None, None], "free": [True, False, None, None]}
+    persons = pl.DataFrame({"id": range(4), **columns})
     bound = compile_model(parse_spec(got.yaml), got.coefficients).bind(
         DataContext({"persons": persons}, {"persons": "id"}, {})
     )

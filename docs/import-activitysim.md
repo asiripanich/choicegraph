@@ -192,8 +192,8 @@ Some of ActivitySim's ways to write a row need care:
   outside its bins, a person whose household has no row in a `groupby`. A comparison with a blank is false, as
   in pandas, and `!=` is true. The import does this for the columns that may be blank: those that a row of the configs
   tests or fills (`.isna()`, `.fillna(0)`), those with an empty cell in the data file, and those that a row makes from one
-  of them, also in a -999 row. It looks for the data files in the `data` folder next to the configs, and the notes of the
-  report name those that are not there.
+  of them, such as a row of a mode choice's preprocessor. It does so in a -999 row too. It looks for the data files in the
+  `data` folder next to the configs, and the notes of the report name those that are not there.
 - **A yes or no that a model gives its choosers only** (`work_from_home`, `free_parking_at_work`) is false in ActivitySim for
   everyone else, and a blank here. A row of a spec, also a -999 row, reads that blank as false.
 - **A division of whole numbers by 0** (`df.cars // df.workers`, `%`) is infinite or a blank in a row that starts with

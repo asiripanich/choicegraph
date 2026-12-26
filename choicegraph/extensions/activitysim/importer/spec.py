@@ -25,7 +25,7 @@ from choicegraph._yaml import Dumper, to_yaml
 from . import ties
 from .coefficients import Coefficients
 from .configs import extension_yaml
-from .translator import ImportError_, Translator, guarded, inlined, no_if_blank, note_kind, says
+from .translator import ImportError_, Translator, guarded, guarded_attributes, inlined, no_if_blank, note_kind, says
 
 # The columns that say what a chooser of a tour mode choice is. A logsum has choosers that are no tours or have no hours
 OF_A_TOUR = ("is_tour", "has_hours")
@@ -235,6 +235,7 @@ def import_spec(
     unavailable: list[Unavailable] = []
     tables = extension_yaml("entities.yaml")["entities"].values()
     links = {link for table in tables for link in table.get("links", ())}
+    of_rules, blank = guarded_attributes(derived, blanks, chosen, links)
     skipped = []
     remarks: list[tuple[str, str]] = []
     if any(a.startswith("Unnamed: ") for a in alts):
@@ -275,9 +276,8 @@ def import_spec(
             if where != ():
                 condition = tree if where is None else ast.BoolOp(ast.And(), [tree, coefs.in_segments(where)])
                 name = coef if isinstance(coef, str) else cell
-                unavailable.append(
-                    Unavailable(label, a, name, where, ast.unparse(guarded(condition, {*blanks, *chosen}, links)))
-                )
+                rule = ast.unparse(guarded(condition, {*blanks, *chosen}, links, blank))
+                unavailable.append(Unavailable(label, a, name, where, rule))
             if where is not None and coef != 0:  # the row is a term for the other segments
                 row[a] = coef, factor
         if row:
@@ -299,7 +299,9 @@ def import_spec(
     if coefs.segments and key != coefs.segment:
         out["keys"] = {key: {"from": coefs.segment, "values": coefs.segments}}
     if derived:
-        out["attributes"] = reached(derived, [*utilities, *(u.condition for u in unavailable), also])
+        conditions = [u.condition for u in unavailable]
+        derived = {**derived, **{name: of_rules[name] for name in reached(derived, conditions)}}
+        out["attributes"] = reached(derived, [*utilities, *conditions, also])
     out["alternatives"] = alts
     out["utilities"] = utilities or [0]
     if unavailable:
