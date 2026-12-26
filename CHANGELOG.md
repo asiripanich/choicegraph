@@ -22,6 +22,8 @@ can change between releases, and no compatibility shims are kept.
   give other shifts than in 0.2.**
 - `choicegraph lint --calibration` and `calibrate` warn of rows with an error of 25% of the target or more, and more strongly over 50% (`warn:` sets
   other levels), and of a shift that rests on such rows. They stay in use: `no` in a `use` column leaves a row out, and the results still show it.
+- **Targets from a survey.** With `survey:` in calibration.yaml, the survey project that `choicegraph estimate` reads, a target with no `file:` is
+  worked out from the survey's own tables with the same summary as the run's, with weights if it has them, and comes with its `n`.
 - **Any number a run gives can be a target**: a Python summary, a `min` or a `max`, or a choice whose probabilities a calibration cannot
   work with. Name the shift that moves it, with `link:`, and each pass runs the models again, counts the number and learns how strongly the shift
   pulls. These were refused before.

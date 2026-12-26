@@ -1,0 +1,28 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 206" role="img" aria-label="One summary is worked out twice: from the survey project's tours it gives the target and the number of observations behind it, from the run's tours it gives what the model says. The calibration moves the shifts until the two are close.">
+  <defs><marker id="cg-calsurhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="12" width="180" height="70" rx="10"/>
+  <text class="cg-name" x="100" y="40" text-anchor="middle">Survey project</text>
+  <text class="cg-sub" x="100" y="60" text-anchor="middle">tours people reported</text>
+  <rect class="cg-box" x="10" y="124" width="180" height="70" rx="10"/>
+  <text class="cg-name" x="100" y="152" text-anchor="middle">Your run</text>
+  <text class="cg-sub" x="100" y="172" text-anchor="middle">tours the models made</text>
+  <rect class="cg-cmd" x="250" y="60" width="180" height="86" rx="10"/>
+  <text class="cg-name" x="340" y="88" text-anchor="middle">One summary</text>
+  <text class="cg-code" x="340" y="108" text-anchor="middle">share_of: tour_mode</text>
+  <text class="cg-sub" x="340" y="128" text-anchor="middle">the same for both</text>
+  <rect class="cg-box" x="490" y="12" width="170" height="70" rx="10"/>
+  <text class="cg-name" x="575" y="40" text-anchor="middle">The target</text>
+  <text class="cg-sub" x="575" y="60" text-anchor="middle">and how sure it is, n</text>
+  <rect class="cg-box" x="490" y="124" width="170" height="70" rx="10"/>
+  <text class="cg-name" x="575" y="152" text-anchor="middle">The model</text>
+  <text class="cg-sub" x="575" y="172" text-anchor="middle">what it says now</text>
+  <rect class="cg-cmd" x="710" y="60" width="140" height="86" rx="10"/>
+  <text class="cg-mono" x="780" y="96" text-anchor="middle">calibrate</text>
+  <text class="cg-sub" x="780" y="116" text-anchor="middle">closes the gap</text>
+  <path class="cg-arrow" d="M190,47 C220,47 220,88 248,90" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M190,159 C220,159 220,118 248,116" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M430,90 C460,88 460,47 488,47" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M430,116 C460,118 460,159 488,159" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M660,47 C690,47 690,88 708,90" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M660,159 C690,159 690,118 708,116" marker-end="url(#cg-calsurhead)"/>
+</svg>

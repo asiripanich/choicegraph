@@ -42,7 +42,7 @@ import polars as pl
 from . import __version__, schema
 from ._near import near
 from .core import agent_skills, new, own_files, status
-from .core.calibration import calibrate
+from .core.calibration import calibrate, observed
 from .core.calibration.solve import reason_text
 from .core.choices.models import overlay_constants
 from .core.estimation import estimate, estimation
@@ -369,6 +369,7 @@ def cmd_calibrate(args) -> int:
     graph = describe(args.project, None, options, flow=cal.flow)
     problems: list = graph.problems
     if not problems:
+        cal = observed.worked_out(decl, cal)
         light = Project(decl, None, options, build=False)
         light.graph = graph
         problems = calibrate.problems(light, cal)[1]
@@ -787,7 +788,8 @@ def _lint_calibration(args, g) -> list[str]:
         cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
         decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
         light = Project(decl, package_list(args.packages), option_pairs(args.option, "--option"), build=False)
-    except SpecError as exc:
+        cal = observed.worked_out(decl, cal)
+    except (SpecError, DataError) as exc:
         return [str(exc)]
     if cal.flow == args.flow or cal.flow is None:
         light.graph = g

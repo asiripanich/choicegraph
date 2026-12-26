@@ -90,6 +90,7 @@ steps:
 
 The survey does not take your project's `sample:`, nor the stages and loops of its `run:`, and it needs no input that the
 models do not read, such as a road network. Keep changed coefficients in your project, not in the survey's.
+A calibration can work its [targets](calibration.md#targets-from-a-survey) out from the same survey project.
 
 **2. Name the models**, in your project:
 
