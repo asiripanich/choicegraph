@@ -8,7 +8,7 @@ writes, so `choicegraph lint` can check the run before it starts and a run in bl
 :file: ../_generated/showcase/video-own-step.html
 ```
 
-```
+```text
 myregion/
   project.yaml                 names the package in run:
   packages/mysteps/
@@ -39,6 +39,7 @@ The step's file names the function (`steps.cars_per_worker` is the file `steps.p
 `cars_per_worker`) and says what it reads and writes:
 
 ```{literalinclude} ../../examples/own_code/packages/mysteps/models/cars_per_worker.yaml
+:language: yaml
 :caption: packages/mysteps/models/cars_per_worker.yaml
 ```
 
@@ -88,6 +89,7 @@ of the same `steps.py`:
 and name it in a new file, `summaries.yaml`:
 
 ```{literalinclude} ../../examples/own_code/packages/mysteps/models/summaries.yaml
+:language: yaml
 :start-at: "summaries:"
 :end-before: "av_ownership:"
 :caption: packages/mysteps/models/summaries.yaml
@@ -138,12 +140,14 @@ share 10%, and then chooses once, with the run's own draws.
 The model's file names the kind at its top, and the spec follows. File and coefficients stay in the project:
 
 ```{literalinclude} ../../examples/own_code/packages/mysteps/models/av_ownership.yaml
+:language: yaml
 :caption: packages/mysteps/models/av_ownership.yaml
 ```
 
 `package.yaml` lists the model in a stage of its own, `av`, so that `run:` can place it apart from `cars_per_worker`:
 
 ```{literalinclude} ../../examples/own_code/packages/mysteps/package.yaml
+:language: yaml
 :caption: packages/mysteps/package.yaml
 :start-at: "steps:"
 ```
@@ -152,6 +156,7 @@ The extension is a pip package of its own, in `examples/own_code/cg_av`. Its `py
 it under the entry point group `choicegraph.packages`, and its module lists the kind:
 
 ```{literalinclude} ../../examples/own_code/cg_av/pyproject.toml
+:language: toml
 :caption: cg_av/pyproject.toml
 :start-at: "[project.entry-points"
 :end-before: "[build-system]"
@@ -180,6 +185,7 @@ phase already. Placed *after* auto ownership, the step would pull auto ownership
 `--blocks` would refuse the project. So the example's `run:` puts it first:
 
 ```{literalinclude} ../../examples/own_code/project.yaml
+:language: yaml
 :caption: project.yaml
 :start-at: "run:"
 ```

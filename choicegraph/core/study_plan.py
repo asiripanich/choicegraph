@@ -24,6 +24,8 @@ from ..errors import SpecError
 from .launch import NotRun, has_loop
 from .lint.graph import describe
 from .panels.kept import checked
+from .reporting.colour import mark
+from .reporting.words import note
 from .saved import runs, study_runs
 from .saved.results import Results
 from .saved.resume import sha256_of, summaries_digest
@@ -174,15 +176,16 @@ class Plan:
         width = [max(len(row[i]) for row in rows) for i in range(2)]
         with_ = f", for the project and for {', '.join(study.scenarios)}" if study.scenarios else ""
         draws = f"{study.runs} draw{'s' if study.runs > 1 else ''}"
-        notes = [note for of in self.changes.values() for note in of.notes(self.draws)]
+        notes = [n for of in self.changes.values() for n in of.notes(self.draws)]
         need = runs_needed({i: np.asarray([draw[i] for draw in self.draws]) for i in study.inputs})
         if study.runs < need:
             notes.append(f"it takes {need} draws or more to say which input moves a result most")
         return [
-            f"study {study.name}{f': {study.description}' if study.description else ''}",
-            *(f"  {a.ljust(width[0])}  {b.ljust(width[1])}  {c}" for a, b, c in rows),
+            f"{mark('strong', f'study {study.name}')}{f': {study.description}' if study.description else ''}",
+            mark("quiet", "  ".join(["", *(x.ljust(w) for x, w in zip(rows[0], [*width, 0]))])),
+            *(f"  {mark('strong', a.ljust(width[0]))}  {b.ljust(width[1])}  {c}" for a, b, c in rows[1:]),
             f"{draws}{with_}: {len(self.runs)} runs, saved to {self.folder}",
-            *(f"note: {note}" for note in notes),
+            *map(note, notes),
         ]
 
 

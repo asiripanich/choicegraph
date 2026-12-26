@@ -214,7 +214,7 @@ class Runner:
             self.name, self.replaces = folder.name, _meta(folder).get("key")
             out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)
             self.output = Path(out.name)
-            env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+            env = {**os.environ, "PYTHONUNBUFFERED": "1", "NO_COLOR": "1"}
             with out:  # a file, not a pipe: the run goes on writing when the app stops
                 self.proc = subprocess.Popen(
                     cmd,

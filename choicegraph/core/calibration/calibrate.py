@@ -55,7 +55,9 @@ from ..lint.graph import SystemGraph, columns_missing
 from ..packages import depends
 from ..packages.extensions import find_kind
 from ..project import Project, with_rows
+from ..reporting.colour import mark, show
 from ..reporting.progress import within
+from ..reporting.words import note as noted, said
 from ..saved import runs
 from ..settings import calibration, coefficient_rows, fitted, parameters, scenarios
 from ..settings.calibration import Calibration, link_of
@@ -1320,7 +1322,7 @@ def _few(wanted: list[Matched]) -> list[str]:
     for m in wanted:
         warned, strong = few(m.target, m.rows)
         low, high = (f"{100 * w:g}%" for w in m.target.warn)
-        for rows, said in (
+        for rows, why in (
             (strong, f"far too few observations: an error over {high} of the target"),
             (warned & ~strong, f"few observations: an error of {low} to {high} of the target"),
         ):
@@ -1329,7 +1331,7 @@ def _few(wanted: list[Matched]) -> list[str]:
                 n, error = m.rows["n"].to_list(), m.rows["error"].to_list()
                 shown = "; ".join(f"{m.labels[i]} (n {n[i]:,.0f}, error {100 * error[i]:.0f}%)" for i in at[:5])
                 out.append(
-                    f"{m.name}: {at.size} of {m.rows.height} rows have {said}: {shown}"
+                    f"{m.name}: {at.size} of {m.rows.height} rows have {why}: {shown}"
                     + (f"; and {at.size - 5} more" if at.size > 5 else "")
                     + f". Still used: to leave a row out, write no under a use column of {m.target.file.name}"
                 )
@@ -1875,7 +1877,7 @@ def run(
     cal: Calibration,
     work: Path,
     packages: list[str] | None = None,
-    say=print,
+    say=show,
     passes: int | None = None,
     run_id: str | None = None,
     into: Path | None = None,
@@ -1903,9 +1905,9 @@ def run(
     lo, hi = np.array([s.lo for s in at.shifts]), np.array([s.hi for s in at.shifts])
     far = lambda v: np.abs((v - target) / tolerance)
     cost = lambda v: loss(v - target, tolerance, weight, absolute)
-    say(f"calibrating {cal.name}")
+    say(mark("strong", f"calibrating {cal.name}"))
     for line in describe(project, at):
-        say(f"  {line}")
+        say(f"  {said(line)}")
     project.log._stream_to(work / "pass1" / "choices")
     name, i = project.plan.steps[at.start]
     checkpoint = work / "checkpoint"
@@ -2093,18 +2095,23 @@ def run(
         seconds = time.perf_counter() - t
         note = f"run on to the end, the run saved: {seconds:.1f} s"
         rows[best_number - 1].note = "; ".join(n for n in (rows[best_number - 1].note, note) if n)
-        say(f"pass {best_number} is kept and run to the end, the run that is saved ({seconds:.1f} s)")
+        say(
+            f"{mark('good', f'pass {best_number} is kept')} and run to the end, the run that is saved ({seconds:.1f} s)"
+        )
     project._save_state = keep_state
     drawn_after = _drawn(project)
     saved, apart = _apart(at, drawn_after, best_values, left_out)
     if apart:
         say(
-            f"warning: {len(apart)} of {target.size} target rows are further from the calibrated value in the run saved "
-            f"than drawing noise explains, so a step after the models changed what they count: {'; '.join(apart[:3])}"
+            noted(
+                f"{len(apart)} of {target.size} target rows are further from the calibrated value in the run saved than "
+                f"drawing noise explains, so a step after the models changed what they count: {'; '.join(apart[:3])}",
+                "warning",
+            )
         )
     thin = _held_by_few(at, table, left_out)
     for line in thin:
-        say(f"warning: {line}")
+        say(said(f"warning: {line}"))
     return Result(
         at,
         best_x,
@@ -2147,9 +2154,10 @@ def _apart(
 
 
 def _said(row: Row) -> str:
+    inside = f"{row.inside} of {row.rows} target rows inside"
     return (
-        f"pass {row.number}: {row.inside} of {row.rows} target rows inside, the furthest gap at "
-        f"{row.furthest:.2f} tolerances ({row.seconds:.1f} s)"
+        f"{mark('strong', f'pass {row.number}:')} {mark('good', inside) if row.inside == row.rows else inside}, "
+        f"the furthest gap at {row.furthest:.2f} tolerances {mark('quiet', f'({row.seconds:.1f} s)')}"
     )
 
 

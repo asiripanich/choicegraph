@@ -57,6 +57,8 @@ from ...spec_tree import is_constant_name
 from ..choices.entity_choice import EntityChoice
 from ..packages.extensions import package_roots
 from ..project import Project
+from ..reporting.colour import mark
+from ..reporting.words import note
 from ..settings import parameters, scenarios
 from ..settings.fitted import NOT_THERE, Edits, Held, check, table_of
 from ..settings.project_decl import ProjectDecl
@@ -500,13 +502,14 @@ class Lot:
         return self.now if self.fitted is None else self.fitted.value
 
     def lines(self) -> list[str]:
-        """For the console."""
+        """For the console, with marks (core.reporting.colour)."""
+        models = mark("strong", " and ".join(self.models))
         if self.skipped is not None:
-            return [f"{' and '.join(self.models)}: not fitted: {self.skipped}"]
-        n = len(self.told)
+            return [f"{models}: {mark('care', 'not fitted:')} {self.skipped}"]
+        n = f"{len(self.told)} of {len(self.rows)} coefficient{'s' if len(self.rows) > 1 else ''} fitted"
         out = [
-            f"{' and '.join(self.models)}: {n} of {len(self.rows)} coefficient{'s' if len(self.rows) > 1 else ''} fitted to {self.choosers:,} choosers"
-            + ("" if self.converged else "; IT DID NOT SETTLE, so nothing is kept")
+            f"{models}: {mark('good', n) if self.converged else n} to {self.choosers:,} choosers"
+            + ("" if self.converged else f"; {mark('bad', 'IT DID NOT SETTLE')}, so nothing is kept")
         ]
         if self.fitted is not None:
             out.append(
@@ -518,8 +521,8 @@ class Lot:
             if r.estimate is None:
                 reason = str(r.why).partition(":")[0]
                 why[reason] = why.get(reason, 0) + 1
-        out += [f"  held {k}: {reason}" for reason, k in why.items()]
-        return out + [f"  note: {w}" for w in self.warnings]
+        out += [mark("quiet", f"  held {k}: {reason}") for reason, k in why.items()]
+        return out + [f"  {note(w)}" for w in self.warnings]
 
 
 def fit_lot(

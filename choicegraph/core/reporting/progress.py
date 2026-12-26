@@ -56,7 +56,8 @@ from ...errors import SpecError
 from ...machine import interrupt
 from ...machine.memory import memory
 from ...machine.shared_log import open_shared
-from . import failure
+from . import colour, failure
+from .colour import mark
 
 if TYPE_CHECKING:
     from ..packages.decl import PackageDecl
@@ -66,6 +67,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("choicegraph.run")
 WAIT = 10.0  # seconds before a step that has not ended says it is running
+LONG = 10.0  # seconds a step takes before it is worth a line of its own in a run in blocks, and stands out in the table
 FILE = "progress.jsonl"  # in a saved run's folder: a line a step event, for programs that follow a run
 BEAT = 5.0  # seconds between the beat lines of a step that is running
 
@@ -208,10 +210,21 @@ def _enter(at: At | None) -> None:
         _working["tell"](at)
 
 
+def _row(text: str) -> None:
+    """Log a row. The record's message has no marks, as any script may listen; its `marked` has them."""
+    logger.info("%s", colour.bare(text), extra={"marked": text})
+
+
+class _Coloured(logging.StreamHandler):
+    def emit(self, record: logging.LogRecord) -> None:
+        colour.show(getattr(record, "marked", None) or self.format(record), self.stream)
+
+
 @contextmanager
-def rows_to(stream: TextIO, prefix: str = "") -> Iterator[None]:
-    """Print the rows of the steps run inside to `stream`, each as it comes and headed by `prefix`."""
-    handler = logging.StreamHandler(stream)
+def rows_to(stream: TextIO, prefix: str = "", coloured: bool = False) -> Iterator[None]:
+    """Print the rows of the steps run inside to `stream`, each as it comes and headed by `prefix`. coloured: in colour
+    where `stream` is a terminal; never in the run's log."""
+    handler = _Coloured(stream) if coloured else logging.StreamHandler(stream)
     handler.setFormatter(logging.Formatter(prefix.replace("%", "%%") + "%(message)s"))
     before = logger.level, logger.propagate
     logger.addHandler(handler)
@@ -303,11 +316,11 @@ class Progress:
         n = len(pkg.steps)
         if not n:  # a package of tables alone
             return
-        logger.info("%s, %d step%s", pkg.name, n, "" if n == 1 else "s")
-        logger.info(
-            "    %-8s  %-*s  %7s  %9s  %8s  %8s  %-6s  %6s",
-            *("time", self._width(pkg) + 5, "step", "seconds", "rows", "memory", "peak", "engine", "chunks"),
+        _row(f"{mark('strong', pkg.name)}, {n} step{'' if n == 1 else 's'}")
+        heads = (
+            f"{'time':<8}  {'step':<{self._width(pkg) + 5}}  {'seconds':>7}  {'rows':>9}  {'memory':>8}  {'peak':>8}"
         )
+        _row(f"    {mark('quiet', f'{heads}  engine  chunks')}")
 
     @staticmethod
     def _width(pkg: "PackageDecl") -> int:
@@ -317,13 +330,13 @@ class Progress:
     def iteration(self, loop: "PlanLoop", k: int) -> Iterator[list[str]]:
         """One pass of a loop. The block may append to the list it gets: what to say at its end."""
         notes: list[str] = []
-        logger.info("  %s, pass %d of at most %d", loop.name, k, loop.max_iterations)
+        _row(f"  {mark('strong', f'{loop.name}, pass {k}')} of at most {loop.max_iterations}")
         start = time.perf_counter()
         if _working["loop_pass"] is not None:
             _working["loop_pass"](f"pass {k}", None)
         yield notes
         said = "".join(f", {n}" for n in notes)
-        logger.info("  pass %d done in %.1f s%s", k, time.perf_counter() - start, said)
+        _row(f"  {mark('good', f'pass {k} done')} in {time.perf_counter() - start:.1f} s{said}")
         if _working["loop_pass"] is not None:
             _working["loop_pass"](f"pass {k}", said.removeprefix(", "))
 
@@ -348,7 +361,7 @@ class Progress:
                 beat = Heartbeat(BEAT, lambda: _note("beat", **which, memory_gb=_gb(memory().own), **_chunk_now()))
             if lines is None and logger.isEnabledFor(logging.INFO):  # a process of a run in blocks: its hub says so
                 waiting = threading.Timer(
-                    WAIT, lambda: logger.info("    %s  %s  running%s", clock(), where, _chunk_text())
+                    WAIT, lambda: _row(f"    {mark('quiet', f'{clock()}  {where}  running{_chunk_text()}')}")
                 )
                 waiting.daemon = True
                 waiting.start()
@@ -357,7 +370,8 @@ class Progress:
             if not isinstance(exc, KeyboardInterrupt):  # Polars' PanicException is no Exception
                 place = _working["place"] or (None if k is None else f"pass {k}")
                 failure.mark(exc, step=f"{pkg.name}.{name}", number=i + 1, total=len(pkg.steps), place=place)
-            logger.info("    %s  %s  stopped after %.1f s", clock(), where, time.perf_counter() - start)
+            stopped = mark("bad", f"stopped after {time.perf_counter() - start:.1f} s")
+            _row(f"    {mark('quiet', clock())}  {where}  {stopped}")
             _note("stopped", **which, seconds=round(time.perf_counter() - start, 3))
             if lines is not None:
                 lines.stopped(pkg, name, time.perf_counter() - start)
@@ -386,7 +400,9 @@ class Progress:
         rows = "" if row["rows"] is None else f"{row['rows']:,}"
         sizes = f"{size(row['memory_gb'])}  {size(row['peak_gb'])}"
         engine = f"{row['engine'] or '':<6}  {'' if chunks is None else f'{chunks:,}':>6}"
-        logger.info("    %s  %s  %7.1f  %9s  %s  %s", clock(), where, seconds, rows, sizes, engine)
+        took = mark("strong", f"{seconds:7.1f}") if seconds >= LONG else f"{seconds:7.1f}"
+        rest = mark("quiet", f"{sizes}  {engine}")  # what the machine did, beside what the step did
+        _row(f"    {mark('quiet', clock())}  {where}  {took}  {rows:>9}  {rest}")
         if lines is not None:
             lines.ended(pkg, name, seconds, row["memory_gb"], chunks)
 

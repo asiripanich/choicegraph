@@ -10,6 +10,7 @@ from choicegraph.cli import main
 from choicegraph.core import compare_many, compare_table
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.panels.index import Table
+from choicegraph.core.reporting.colour import bare, mark
 from choicegraph.errors import SpecError
 from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
 
@@ -138,13 +139,15 @@ def test_a_study_is_printed_and_written_with_its_ranges(city, monkeypatch):
     monkeypatch.setattr(Board, "_sides", lambda board, study, asked: sides)
     found = compare_many.compare_many(Board(city), "base", ["how_sure"])
     compare_many.write(found)
-    printed = "\n".join(compare_table.lines(found))
+    marked = "\n".join(compare_table.lines(found))
+    printed = bare(marked)
     a, b = (shares(tours(runs / name), "mode").get("walk", 0) for name in ("base", "short_walks"))
     # its project as it is has its range and what moves it most, and not a change of 0 that may be chance
     assert "project as it is  moved most by" in printed and "may be chance" not in printed
     range_ = f"{-100 * a:+.1f} to {100 * (0.9 - a):+.1f} pts"
     assert row(printed, "walk") == [f"{100 * a:.1f}%", range_, "walk_limit", f"{100 * (b - a):+.1f} pts"]
     assert row(printed, "tour_count") == [f"{n}", "-", "-", f"{-700 / n:.1f}%"]  # how many tours is only in its tables
+    assert mark("less", f"{-700 / n:.1f}%") in marked  # red, as each draw has fewer
     words = " ".join(printed.split())
     assert "the range of how_sure is that of all 2 runs: how far the inputs can move a number, and not chance" in words
     assert "beside a scenario of a study, ? marks a change that goes up in some draws and down in others" in words
