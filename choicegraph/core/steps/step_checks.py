@@ -226,6 +226,9 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     while found := {name for name, value in bound if in_sandbox(value)} - apart:
         apart |= found
     out.every_model = _every_model([n for n in code if not in_sandbox(n)])
+    # np.log and jobs.log() are a logarithm, not step.log
+    modules = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    called = {id(n.func) for n in ast.walk(func) if isinstance(n, ast.Call)}
     worlds: set[str] = set()  # names bound to the run's world: world = step.world
 
     def of_world(node: ast.AST | None) -> bool:
@@ -240,7 +243,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
         if in_sandbox(node):
             continue
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-            out.log_reads |= node.attr == "log"
+            out.log_reads |= node.attr == "log" and node.value.id not in modules and id(node) not in called
             of_step = node.value.id in out.params
             out.log_records |= of_step and node.attr == "record"
             out.writes_files |= of_step and node.attr == "outputs"

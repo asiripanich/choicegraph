@@ -117,6 +117,16 @@ def attach_a_link(step):
     step.attach("households", step.table("households").select("hh_id", home_zone=pl.lit(1)))
 
 
+def logarithms(step):
+    import math
+
+    import numpy as np
+
+    age = pl.col("age")
+    ln = step.table("persons").select(a=age.log(), b=age.map_batches(np.log), c=age * math.log(2))
+    assert np.log(ln.height) > 0
+
+
 def forgets(step):
     return step.table("tours").select("tour_id", period=pl.lit("AM"))
 
@@ -230,6 +240,12 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
     for k, reads in enumerate(("[]", "[log]")):
         problems = describe(project(tmp_path / f"h{k}", "record_on_the_log", reads, "[log]")).problems
         assert len(problems) == 1 and problems[0].endswith("; step.record(result, name) logs choices")
+
+
+def test_a_logarithm_is_not_the_choice_log(tmp_path):
+    proj = project(tmp_path, "logarithms", "[persons]", "[]")
+    assert not describe(proj).problems
+    run(proj)
 
 
 @pytest.mark.parametrize("bound", ["typed", "in_a_test", "under_an_if"])
