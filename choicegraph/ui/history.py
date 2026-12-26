@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import load_yaml, parsed
 from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
 from ..spec_files import named_file
@@ -105,9 +105,10 @@ def files_of(ws: "Workspace", loaded: "_Loaded") -> dict[Path, list[str]]:
 
 
 def _raw(spec: Path) -> dict:
+    """What a spec holds, parsed once for as long as its text stays the same: each edit asks for every spec's."""
     try:
-        raw = load_yaml(plain(read(spec)))
-    except (yaml.YAMLError, OSError, ValueError):
+        raw = parsed(spec, plain(read(spec)))
+    except (SpecError, OSError, ValueError):
         return {}
     return dict(raw) if isinstance(raw, dict) else {}
 

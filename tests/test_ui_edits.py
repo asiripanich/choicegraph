@@ -7,6 +7,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+import yaml
 
 import choicegraph
 from choicegraph.engine import load_coefficients
@@ -16,7 +17,7 @@ from choicegraph.ui.model import read_rows
 from choicegraph.ui.server import App
 from choicegraph.ui.step_edits import entry_value
 from choicegraph.ui.workspace import Workspace
-from citydata import copy_city
+from citydata import copy_city, copy_with_destination
 
 SPEC = """\
 model: m
@@ -220,6 +221,18 @@ def test_a_term_and_the_rows_of_its_new_coefficient_are_one_edit(child):
 
     ws.undo({"all": True})
     assert not own.exists()
+
+
+def test_an_edit_does_not_parse_the_models_that_it_leaves_as_they_are(tmp_path, monkeypatch):
+    """A project has some fifty of them, and the answer to every typed number would wait for it."""
+    ws = Workspace(copy_with_destination(tmp_path / "city"))
+    ws.state()
+    parsed, load = [], yaml.load
+    monkeypatch.setattr(yaml, "load", lambda text, *a, **k: parsed.append(text) or load(text, *a, **k))
+    cell = {"line": 5, "expect": "b_cost", "column": "value", "value": "-0.9"}
+    assert ws.edit("travel.tour_mode", None, "set_cells", {"cells": [cell]})["changes"]["total"] == 1
+    assert any("model: tour_mode" in text for text in parsed)
+    assert not any("model: tour_destination" in text for text in parsed)
 
 
 def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copies_away(child):
