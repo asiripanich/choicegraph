@@ -10,7 +10,8 @@
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
     GET /api/changes         what the project changes in its models and steps, one change at a time (history.py)
     GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
-    GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py)
+    GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
+                             the report of a calibration (calibration.py)
     GET /api/dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Compare screen
     GET /api/dashboard/...   runs, reading, columns, values, rows, spread, beside: what else that screen asks (dashboard.py)
     POST /api/dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)

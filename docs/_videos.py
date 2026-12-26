@@ -137,6 +137,15 @@ VIDEOS = (
         "Made with the development version, December 2026",
     ),
     Video(
+        "how-sure-is-a-target",
+        "How sure is a calibration target?",
+        "1:35",
+        "calibration",
+        "Say how many observations are behind each share of a survey: one from a few people then pulls less, and you are warned.",
+        commit="2c62fedee1aeeadb0bddd294a02177e3e9489d44",
+        section="#how-sure-is-a-target",
+    ),
+    Video(
         "shadow-prices",
         "Shadow prices come over too",
         "1:09",
@@ -212,6 +221,17 @@ VIDEOS = (
         "ui",
         "Pick a scenario, watch each step, and open the results.",
         section="#running",
+        group="videos-app",
+    ),
+    Video(
+        "app-calibration",
+        "Read a calibration in the browser",
+        "1:09",
+        "ui",
+        "How many targets are met, which are still off and why, and what the calibration changed.",
+        "Recorded with the development version, December 2026, with made-up targets",
+        commit="9717d04847a86303da0e3a1c8f33bf74ffc800bc",
+        section="#the-report-of-a-calibration",
         group="videos-app",
     ),
     Video(

@@ -115,7 +115,7 @@ class Dashboard:
         """What a column holds in the rows of the run that these filters keep, and its unit."""
         out, words = self.board.values(run, table, column, filters), self._words()
         for v in out.get("values", ()):
-            v["said"] = _plain(words, v["value"], v["label"], column)
+            v["said"] = plain_value(words, v["value"], v["label"], column)
         about = (c for c in self.board.columns(run, table) if c["name"] == column)
         return {**out, "unit": next(about, {"unit": ""})["unit"]}
 
@@ -263,7 +263,7 @@ def _named(words: Words, panel: Mapping, key: Sequence[object], parts: Sequence[
         elif k in panel["clock"] and isinstance(hour := key[k], int):
             out.append(_hour(hour))
         else:
-            out.append(_plain(words, key[k], text, under, step))
+            out.append(plain_value(words, key[k], text, under, step))
     return out
 
 
@@ -280,7 +280,7 @@ def _bins(words: Words, of: str, unit: str) -> dict:
     return {"of": of.rpartition(".")[2], "unit": unit or (first if first in UNITS else "")}
 
 
-def _plain(words: Words, value: object, label: str, *under: str) -> str:
+def plain_value(words: Words, value: object, label: str, *under: str) -> str:
     """A value in words: what the project says of its code, else what words.yaml says, under the column or the step it is of,
     else its name tidied."""
     if isinstance(value, bool):

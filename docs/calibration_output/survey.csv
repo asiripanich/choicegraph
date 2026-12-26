@@ -1,0 +1,20 @@
+car_group,way,target,n,error,tolerance
+a car each,bike,0.02447,286.0,0.3734,0.0183
+a car each,drive alone,0.48951,286.0,0.0604,0.0591
+a car each,drive to transit,0.03146,286.0,0.3281,0.0206
+a car each,ride hail,0.0,286.0,,0.01
+a car each,shared ride,0.35664,286.0,0.0794,0.0566
+a car each,walk,0.00699,286.0,0.7048,0.01
+a car each,walk to transit,0.0909,286.0,0.187,0.034
+fewer cars than workers,bike,0.06315,95.0,0.3952,0.0499
+fewer cars than workers,drive alone,0.21052,95.0,0.1987,0.0837
+fewer cars than workers,drive to transit,0.03157,95.0,0.5682,0.0359
+fewer cars than workers,ride hail,0.0,95.0,,0.0209
+fewer cars than workers,shared ride,0.50526,95.0,0.1015,0.1026
+fewer cars than workers,walk,0.01052,95.0,0.995,0.0209
+fewer cars than workers,walk to transit,0.17894,95.0,0.2198,0.0787
+no car,bike,0.05263,19.0,0.9733,0.1025
+no car,ride hail,0.15789,19.0,0.5298,0.1673
+no car,shared ride,0.21052,19.0,0.4443,0.1871
+no car,walk,0.10526,19.0,0.6689,0.1408
+no car,walk to transit,0.47368,19.0,0.2418,0.2291
