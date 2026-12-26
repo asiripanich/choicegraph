@@ -21,7 +21,8 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 - Find rows by key: `positions`, and `key_text` and `key_texts` (a value and a column as the text that codes are compared by).
 - Be fitted to a survey where the members of a group choose together: `Party`, `LeftOut`, `NOT_OBSERVED`, `TOO_LARGE`,
   `MOST`, and `blank_keys` (the members a model has no utilities for).
-- Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`.
+- Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`; `KeptLogsums` hands the
+  logsums of one round of choices on to the next.
 - Write files: the module `outputs`, and `write_omx`.
 """
 
@@ -54,6 +55,7 @@ from .engine import (
 from .errors import DataError, SpecError
 from .evaluator import Evaluator
 from .expressions import apply_numpy
+from .kept_logsums import KeptLogsums
 from .narrow import widen
 from .omx import write_omx
 from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
@@ -79,6 +81,7 @@ __all__ = [
     "Evaluator",
     "ExtensionModel",
     "ExtensionStep",
+    "KeptLogsums",
     "Kind",
     "Layout",
     "LeftOut",
