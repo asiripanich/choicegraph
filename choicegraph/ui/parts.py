@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from .._yaml import compose
 from ..spec import ROOT
 from ..spec_tree import ALT, SKIM_NS, one_line
 
@@ -102,7 +103,7 @@ def choosers(raw: dict) -> str | None:
 
 def read_parts(text: str, raw: dict, terms_key: str | None, tokens: Callable[[str], list["Token"]]) -> list[Part]:
     """Every entry of the spec but its terms and its nests, in the order of the file."""
-    root = yaml.compose(text)
+    root = compose(text)
     if not isinstance(root, yaml.MappingNode):
         return []
     alternatives, sets = alternatives_of(raw), sets_of(raw)

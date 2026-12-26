@@ -44,7 +44,7 @@ from typing import Any, cast
 import yaml
 
 from .. import spec_tree
-from .._yaml import STEP_KEYS, load_yaml
+from .._yaml import STEP_KEYS, compose, load_yaml, scan
 from ..core.packages import step_changes
 from ..yaml_lines import key_lines
 from .edits import EditError
@@ -122,7 +122,7 @@ def _comments(text: str) -> dict[int, tuple[int, str]]:
     part of the text for YAML, and not here."""
     out = {}
     at = 0
-    for token in yaml.scan(text):
+    for token in scan(text):
         for m in re.finditer(r"#[^\r\n]*", text[at : token.start_mark.index]):
             start = at + m.start()
             line = text.count("\n", 0, start)
@@ -197,7 +197,7 @@ def _rewritten(text: str, path: tuple, held: dict, want: dict, add: Any = None) 
                 said = add(indent, k, want[k]) if add else [f"{indent}{k}: {flow(want[k])}\n"]
                 edits.append((end, end, said))
 
-    node: Any = yaml.compose(text)
+    node: Any = compose(text)
     for key in path:
         node = node.value[key] if isinstance(key, int) else next(v for k, v in node.value if str(k.value) == key)
     if not _is_block(node):
@@ -266,7 +266,7 @@ class StepList:
 def read_steps(text: str) -> StepList:
     """What steps: lists and where. A stage written `day: [a, b]` is one thing, and so is a step with its `stage:` when
     that is not on an item of its own (`apart`)."""
-    raw, root = load_yaml(text), cast(Any, yaml.compose(text))
+    raw, root = load_yaml(text), cast(Any, compose(text))
     raw = raw.get("steps") if isinstance(raw, dict) else None
     if not raw:
         return StepList({}, {}, {}, {}, False)
@@ -488,7 +488,7 @@ def set_step_change(text: str, name: str, change: object, at_end: bool = False) 
     if want == (steps or {}):
         return text
     text = _steps_as_block(text)
-    node: Any = yaml.compose(text)
+    node: Any = compose(text)
     listed: Any = next((v for k, v in node.value if k.value == "steps"), None) if node is not None else None
     entry = next((v for k, v in listed.value if k.value == name), None) if _is_block(listed) else None
     if isinstance(change, dict) and change and _is_block(entry):
@@ -539,7 +539,7 @@ def set_step_change(text: str, name: str, change: object, at_end: bool = False) 
 
 def _steps_as_block(text: str) -> str:
     """project.yaml's text with a `steps: {a: null}` written on one line written as a block, one step to a line."""
-    node: Any = yaml.compose(text)
+    node: Any = compose(text)
     pair = next(((k, v) for k, v in node.value if k.value == "steps"), None) if node is not None else None
     if pair is None or not isinstance(pair[1], yaml.MappingNode) or not pair[1].flow_style or not pair[1].value:
         return text
@@ -605,7 +605,7 @@ def set_step_with(text: str, index: int, new: dict | None) -> str:
 
 
 def _step_node(text: str, index: int) -> Any:
-    root: Any = yaml.compose(text)
+    root: Any = compose(text)
     return next(v for k, v in root.value if k.value == "steps").value[index]
 
 

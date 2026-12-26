@@ -62,6 +62,8 @@ def test_a_comment_after_a_term_stays_when_the_term_changes():
     assert "  - p.b * chooser.y2  # why\n" in out
     out = edit_terms(out, "set_term", 2, "p.c", expect=None)
     assert out.endswith("  - p.c\n")  # a # inside quoted text is no comment
+    out = edit_terms("utilities:\n  - p.a *\t\n    chooser.x  # per x\n", "set_term", 0, "p.a", expect=None)
+    assert out == "utilities:\n  - p.a  # per x\n"  # a tab at the end of a line, as a run reads it
 
 
 def test_a_bracket_inside_quoted_text_is_text():

@@ -206,6 +206,24 @@ def test_changes_made_before_the_app_started_are_listed_and_a_revert_can_leave_t
     assert listed(again) == {} and not (again.root / CSV).exists()
 
 
+def test_a_tab_before_a_comment_which_a_run_reads_is_no_trouble_to_the_app(ws):
+    """Lint and a run read YAML with libyaml, which takes a tab after a value; so does everything the app does."""
+    ws.edit(MODE, None, "set_term", {"index": 3, "text": "p.b_pass * transit_pass * 2"})
+    spec, project = ws.root / SPEC_FILE, ws.root / "project.yaml"
+    spec.write_text(spec.read_text().replace("  walk: od.dist <= 3\n", "  walk: od.dist <= 3\t# km\n"))
+    project.write_text("name: child\t\nextends: ../city\t# the starter\n")
+    again = Workspace(ws.root)
+    assert again.project()["problems"] == [] and "\t# km" in spec.read_text()
+
+    assert listed(again) == {MODE: ["term 4"]}
+    set_number(again, "b_cost", "-9")
+    again.edit(ACCESS, None, "set_setting", {"key": "purposes", "value": "[work]"})
+    again.edit(ACCESS, None, "take_out_step", {})
+    assert listed(again) == {MODE: ["term 4", "b_cost"], ACCESS: ["in the run"]}
+    again.undo({"all": True})
+    assert listed(again) == {} and project.read_text() == "name: child\t\nextends: ../city\t# the starter\n"
+
+
 def test_a_moved_step_in_the_projects_own_package_is_a_change_of_the_run_order(tmp_path):
     ws = Workspace(copy_city(tmp_path / "city"))
     ws.edit(ACCESS, None, "take_out_step", {})

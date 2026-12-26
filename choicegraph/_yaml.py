@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import functools
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +100,11 @@ def load_foreign_yaml(text: str) -> Any:
 def compose(text: str) -> yaml.Node | None:
     """The document as YAML nodes, which know the lines they are on. A key written twice is no error here."""
     return yaml.compose(text, Loader=_Loader)
+
+
+def scan(text: str) -> Iterator[yaml.Token]:
+    """The tokens of a YAML text, each with where it starts and ends."""
+    return yaml.scan(text, Loader=_Loader)
 
 
 def split_step(raw: dict) -> tuple[dict, dict, dict]:

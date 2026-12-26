@@ -170,7 +170,7 @@ def item_comment(lines: list[str], value: object) -> str:
         return block.group(1).rstrip()
     for m in re.finditer(r"\s+#", lines[-1]):
         try:
-            if yaml.safe_load("".join(lines[:-1]) + lines[-1][: m.start()]) == [value]:
+            if load_yaml("".join(lines[:-1]) + lines[-1][: m.start()]) == [value]:
                 return lines[-1][m.start() :].rstrip()
         except yaml.YAMLError:
             continue

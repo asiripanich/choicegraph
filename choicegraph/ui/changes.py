@@ -28,7 +28,7 @@ from typing import Any, NamedTuple
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import compose, load_yaml
 from ..spec_tree import one_line
 from ..yaml_lines import key_lines
 from .edits import EditError, _written
@@ -331,7 +331,7 @@ def _entries(text: str) -> _Yaml:
     """Every entry of a spec, and its terms, each with the lines it is written on. An entry is a key whose value is
     not a mapping over several lines; such a mapping's own keys are entries."""
     raw = load_yaml(text) or {}
-    root = yaml.compose(text)
+    root = compose(text)
     if not isinstance(raw, dict) or not isinstance(root, yaml.MappingNode):
         return _Yaml({}, {}, [], None)
     lines = text.splitlines(keepends=True)
