@@ -244,6 +244,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "compare-studies",
+        "Compare uncertainty studies in the browser",
+        "1:25",
+        "ui",
+        "Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it.",
+        commit="8da7f47e26dc631c1f09a803b7f7bf6153754966",
+        section="#how-sure-the-numbers-are",
+        group="videos-app",
+    ),
+    Video(
         "graph-tab",
         "Your whole model on one page",
         "1:02",

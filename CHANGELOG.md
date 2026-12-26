@@ -19,6 +19,8 @@ can change between releases, and no compatibility shims are kept.
 - **The report of a calibration** in `choicegraph ui`: open its run on the Results tab. It says how many target rows are met and which are still
   off, draws every row before and after beside its target, and shows what the calibration changed. Click a row to see which changes moved it, and
   by how much. The sample behind each target is beside it, marked where it is small.
+- **Compare uncertainty studies** on the Compare tab: a card says what each study takes as uncertain, side by side, and the Values view shows
+  the range of every value, over the draws of a study or over seeds. Click a row of an open decision to see each run as a dot, and what moves it.
 
 ### Coming from ActivitySim
 

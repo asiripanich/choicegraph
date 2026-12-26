@@ -175,6 +175,9 @@ vary:
 
 Ask the user for the ranges, or say that they are your own guess: they decide the answer.
 
+To see it instead of reading it, the Compare tab of `choicegraph ui` puts several studies side by side: what each one varies,
+the ranges, and each run behind a number.
+
 ## A calibration
 
 A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs.
