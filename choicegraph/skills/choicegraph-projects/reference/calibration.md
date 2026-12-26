@@ -202,7 +202,8 @@ calibration of a name that is still running is refused.
 - When the rows go to a new CSV and `project.yaml` says the model takes no changed rows (`tour_mode_choice: null` under
   `coefficients:`). Name the changed rows yourself.
 
-Nothing is written when any cell is refused.
+Nothing is written when any cell is refused. If the project does not read as it should with the new files, or one can't be
+written, `--accept` puts every file back and keeps the scenario.
 
 </details>
 

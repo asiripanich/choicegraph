@@ -49,6 +49,9 @@ MAX_BODY = 1_000_000  # bytes of a request: an edit is a few lines
 
 class App(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = (
+        128  # a page asks for all its files at once, and Windows refuses what the queue has no room for
+    )
     allow_reuse_address = (
         sys.platform != "win32"
     )  # where it would share the port with another program that listens there
