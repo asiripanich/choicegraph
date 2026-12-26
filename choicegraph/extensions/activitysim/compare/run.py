@@ -206,5 +206,5 @@ class AsimRun:
 
 def zone_columns(columns: Iterable[str]) -> list[str]:
     """The columns of an ActivitySim table that hold zones, by their names (as its recode_columns does)."""
-    named = ("origin", "destination", "zone_id", "parking_zone", *ZONE_LISTS)
+    named = ("origin", "destination", "zone_id", "parking_zone", "pnr_zone", *ZONE_LISTS)
     return [c for c in columns if c in named or (c.endswith("_zone_id") and c != "_original_zone_id")]

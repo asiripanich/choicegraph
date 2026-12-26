@@ -26,10 +26,10 @@ from ..spec_tree import ALT, Ref, index_nodes, is_param_leaf, split_period
 
 ALT_END = ALT  # the end of a skim leg that is the zone being computed: a logsum's pair, a model's alternative
 
-CONST, ROW, ZONE, PAIR = "const", "row", "zone", "pair"
+CONST, ROW, ZONE, VIA, PAIR = "const", "row", "zone", "via", "pair"
 GIVEN = "given"  # a leaf only the engine can work out (utility_plan lifts these into givens)
 
-Value = tuple  # ("const", 1.0) | ("row", k) | ("zone", k) | ("skim", k) | ("coef", k) | (op, *values)
+Value = tuple  # ("const", 1.0) | ("row", k) | ("zone", k) | ("via", k) | ("skim", k) | ("coef", k) | (op, *values)
 
 
 class NotPlanned(Exception):
@@ -172,6 +172,8 @@ class Planner:
             return (self.ALT, self._slot(self._alt, self._alts, node))
         if kind == GIVEN:
             return self._lift(node)
+        if kind == VIA:
+            return self._via(node)
         v = self.value
         if isinstance(node, ast.Attribute):
             return self._skim(node)
@@ -198,6 +200,10 @@ class Planner:
 
     def _lift(self, node: ast.AST) -> Value:
         """The value of a node of kind GIVEN, for a plan that has them."""
+        raise NotImplementedError
+
+    def _via(self, node: ast.AST) -> Value:
+        """The value of a node that varies with the via zone only, for a plan that has them."""
         raise NotImplementedError
 
     def _skim(self, node: ast.Attribute) -> Value:

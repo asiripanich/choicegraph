@@ -512,6 +512,10 @@ CHOICE_SPEC = obj(
         ),
         "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
         "logsums": {"type": "object", "additionalProperties": STR},
+        "logsum_via": described(
+            STR,
+            "the spec that draws od.via (a park and ride lot) for each destination where another model reads this one's logsum",
+        ),
         "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
         "sample": obj(
             {

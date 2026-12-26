@@ -15,7 +15,7 @@ from pathlib import Path
 
 import polars as pl
 
-from . import accessibility, cdap, escorting, location, scheduling, segments, shadow, spec as imp, ties, vehicles
+from . import accessibility, cdap, escorting, location, lots, scheduling, segments, shadow, spec as imp, ties, vehicles
 from .coefficients import Coefficients
 from .configs import NOT_FOUND, Configs, Settings, as_settings, csv_text, header, read_table
 from .folder import ModelsFolder
@@ -62,6 +62,8 @@ class Import:
     wiring: dict  # wiring.yaml
     folder: ModelsFolder
     then: dict[str, list[dict]] = field(default_factory=dict)  # a model -> wiring.yaml's then: of the models before it
+    lots: Settings | None = None  # park_and_ride_lot_choice.yaml, in a project with that model
+    first: list[dict] = field(default_factory=list)  # steps that run before all the models
 
 
 class Model:
@@ -100,6 +102,10 @@ class Model:
         if usual := over.get("filter_column"):
             chosen = f"chooser.{yml.get('CHOOSER_FILTER_COLUMN_NAME', usual)}"
             over = {**over, "spec": {"filter": chosen, **(over.get("spec") or {})}}
+        self.lots: lots.Lots | None = None  # of the choice of a park and ride lot
+        self.first = shared.first
+        if shared.lots is not None and self.model == "tour_mode_choice":
+            over, self.line.with_ = lots.through(over, yml, shared.lots)
         self.folder.later[self.label] = {column for table in PERSONS_MERGED for column in self.tables.later(table)}
         self.over: dict = over  # what wiring.yaml says of it
         self.yml: Settings = yml
@@ -123,6 +129,8 @@ class Model:
             return self._probabilities()
         if self.over.get("vehicle_types"):
             self._vehicle_types()
+        if self.over.get("lots"):
+            self.lots = lots.Lots(self.yml, self.cfgs, self._zone_columns())
         if self.over.get("vehicle_levels"):
             if self.tables.fleet is None:
                 raise ImportError_("it chooses among the vehicles that vehicle_type_choice makes")
@@ -134,6 +142,8 @@ class Model:
             self._read_mode_preprocessor()
         else:
             self._read_preprocessor()
+        if self.lots is not None:
+            self._read_lots(self.lots)
         got = self._merged_segments() if self.segments else self._translate(self.csv, self.coefs)
         if self.over.get("mode") and self.unit == "tours":
             self.folder.absent.update(got.absent)
@@ -468,6 +478,40 @@ class Model:
             if "person.value_of_time" in self.prepare.get("value_of_time", ""):
                 del self.prepare["value_of_time"]
 
+    def _zone_columns(self) -> list[str]:
+        """The columns of land_use, with those that a lot choice reads of nothing else where the settings do not list
+        the file's columns."""
+        tables, zones = self.tables, sorted(self.tables.all_columns("zones"))
+        if "zones" in tables.open:
+            files = [
+                self.cfgs.file(self.yml.get("SPEC")),
+                self.cfgs.file((self.yml.get("alts_preprocessor") or {}).get("SPEC")),
+            ]
+            _, made = self.cfgs.preprocessor(self.yml.get("preprocessor"))
+            known = {target for rows in made for target, _ in rows} | {*zones, lots.ZONE, lots.FULL}
+            known = known.union(*(tables.all_columns(table) for table in ("tours", *PERSONS_MERGED)))
+            read = re.findall(r"\bdf\.(\w+)", "\n".join(csv_text(file) for file in files if file is not None))
+            zones += dict.fromkeys(c for c in [str(self.yml["LANDUSE_PNR_SPACES_COLUMN"]), *read] if c not in known)
+        return zones
+
+    def _read_lots(self, of: lots.Lots) -> None:
+        """The lot choice, after its tours' preprocessor: who chooses, what is a lot, and the lots' preprocessor."""
+        tours = Translator(self.constants, self.names, flags=self.flags, kinds=self.kinds)
+        self.attributes = of.renamed(self.attributes)
+        tours.made = {name.removesuffix("_chooser"): ast.Name(name, ast.Load()) for name in self.attributes}
+        self.over = {**self.over, "spec": {**(self.over.get("spec") or {}), **of.spec(of.filter(tours))}}
+        pre, made = of.of_lots(self.constants, self.kinds)
+        if pre:
+            self._count(pre, len(made.attributes) + len(made.skipped), made.skipped, remarks=made.remarks)
+            self.skipped += made.skipped
+            self.attributes = {k: v for k, v in self.attributes.items() if k not in made.attributes} | made.attributes
+        self.names = of.names(self.names)
+        self.tables.need("zones", {lots.FULL: "0"})
+        if (screen := of.screen()) is not None:
+            self.folder.add(lots.SCREEN, screen, "from TRANSIT_SKIMS_FOR_ELIGIBILITY of ActivitySim's lot choice")
+            self.tables.attached.setdefault("zones", set()).add(lots.ACCESS)
+            self.first.append({"use": "activitysim.accessibility", "spec": f"models/{lots.SCREEN}.yaml"})
+
     def _vehicle_columns(self, rows: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], dict[str, str]]:
         """The rows of a mode choice's preprocessor that read the household's vehicles are columns of the chooser. Returns
         the other rows, and those columns that they or the spec read."""
@@ -524,6 +568,7 @@ class Model:
             members=lambda cond: self.tables.count_members(cond, self.constants, self._choosers()),
             missing=self.tables.missing(self.unit),
             blanks=blank_with(self.prepare, self.tables.lookups()),
+            also="" if self.lots is None else str(self.over["spec"].get("filter", "")),
         )
 
     def _columns_of_tours(self) -> dict[str, bool | str]:
@@ -744,6 +789,9 @@ class Model:
         if over.get("mode") and self.unit == "tours":  # what the logsums of it have as false (ModelsFolder.complete)
             text = str(got.yaml)
             self.prepare |= {column: "True" for column in imp.OF_A_TOUR if f"chooser.{column}" in text}
+        if self.lots is not None:  # the tour mode choice's wiring gives more columns than a choice of a lot reads
+            read = set(re.findall(r"chooser\.(\w+)", str(got.yaml)))
+            self.prepare = {column: text for column, text in self.prepare.items() if column in read}
         if windows := over.get("windows"):  # columns a python hook makes (the time windows' overlaps)
             block = {"python": windows["python"], "adds": list(windows["gives"].values())}
         derived = {**self._household_columns(got), **(over.get("prepare") or {}), **self.prepare}

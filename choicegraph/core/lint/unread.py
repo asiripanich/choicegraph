@@ -11,7 +11,7 @@ import polars as pl
 
 from ...errors import SpecError
 from ...spec import ChoiceModel
-from ...spec_files import load_logsum_spec, load_sample_spec
+from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel
 from ..steps.step_checks import BAD_SPEC
@@ -51,6 +51,7 @@ def _reads(model, seen: set[int]) -> Iterator[tuple[Path, set[str]]]:
         try:
             subs = [load_logsum_spec(model, name) for name in model.logsums]
             subs += [load_sample_spec(model)] if model.sample else []
+            subs += [load_via_spec(model)] if model.logsum_via else []
         except BAD_SPEC:
             return  # reported where the model is checked
     for sub in subs:

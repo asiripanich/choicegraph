@@ -37,6 +37,7 @@ from ..machine.spawn import SPAWN
 from ..skimstore import SkimStore
 from ..spec import ChoiceModel
 from ..spec_tree import Ref
+from ..viazone import VIA_KEY
 from .project import Project
 from .reporting.colour import mark, show
 
@@ -143,6 +144,8 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
         for name, sub in submodels.items():
             if name == SAMPLE_KEY:  # computed by the engine: its logsums have kernels, and its utilities
                 computed(f"{parent}{SAMPLE_KEY}", sub, sample=True)
+            elif name == VIA_KEY:
+                computed(sub.spec.name, sub)
             else:
                 # a sub-model whose origin the parent sets to each zone has a second kernel, origin varying
                 zone_refs = {col: v for col, v in (given.get(name) or {}).items() if isinstance(v, Ref)}

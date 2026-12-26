@@ -81,6 +81,9 @@ class Watch:
     usual: int | None = None
     orders: list[np.ndarray] = field(default_factory=list)  # that ActivitySim may have the alternatives in, not ours
     fault: Callable[[Any], Any | None] = lambda bound: None
+    in_rounds: bool = (
+        False  # the step chooses again for some, and goes on with its own choices: `usual` waits each time
+    )
     explain: int = 0
     explained: list[tuple[int, pl.DataFrame]] = field(default_factory=list)  # chooser, BoundModel.explain's rows
     logsums: list[tuple[np.ndarray, np.ndarray]] = field(default_factory=list)
@@ -92,12 +95,16 @@ class Watch:
         if isinstance(bound, BoundJoint):
             self._see_joint(bound)
             return
+        if self.in_rounds and bound.spec.name != self.stream:
+            return  # another choice that the rounds make again
         ids = bound.ids.astype(np.int64)
         P, LS = bound.probabilities_and_logsums()
         options = bound.alt_ids.astype(np.int64) if self.by_key else np.arange(bound.J)
         self.logsums.append((ids, LS))
         if bound.picks is not None and isinstance(bound.ctx.skims, TwoZoneSkims):
             self.limit = "ActivitySim draws a sample of small zones in two steps, choicegraph in one: other zones"
+        if self.in_rounds and self.theirs is None:
+            self.draws.take_up_to(self.stream, ids, self.draws.taken(self.stream, ids) + (self.usual or 0))
         if not len(ids) or self.theirs is None or self.limit:
             return
         if bound.picks is not None:  # its zones were drawn first: one number for each that it may choose, 30 at most
