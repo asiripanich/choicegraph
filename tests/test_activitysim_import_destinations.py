@@ -8,7 +8,7 @@ import yaml
 
 from choicegraph import SpecError
 from choicegraph.cli import main as cli
-from choicegraph.extensions.activitysim.importer import location, spec as imp
+from choicegraph.extensions.activitysim.importer import location, shadow, spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.configs import Configs, read_table
 from choicegraph.extensions.activitysim.importer.project import import_project
@@ -111,6 +111,60 @@ def test_the_size_term_of_a_trip_is_by_its_purpose(tmp_path):
     assert got.skipped == []
 
 
+def priced(folder, rows=STANDARD, yml=None, **given):
+    """The shadow_pricing: block of a spec for configs whose shadow_pricing.yaml has the settings given."""
+    got, _ = rewritten(folder, rows)
+    (folder / "settings.yaml").write_text("models: []\nuse_shadow_pricing: True\n")
+    (folder / "shadow_pricing.yaml").write_text(yaml.safe_dump(given))
+    return shadow.block(got, yml or {**YML, "MODEL_SELECTOR": "workplace"}, Configs([folder]))
+
+
+def test_shadow_prices_of_ctramp_and_daysim_hold_a_zone_to_its_size_term(tmp_path):
+    size = SIZE.removeprefix("log(1 + ").removesuffix(")")
+    want = {"max_iterations": 5, "max_iterations_saved": 1, "segment": "chooser.segment", "supply": size}
+    assert priced(tmp_path) == {"method": "ctramp", **want}  # with no settings, ActivitySim's defaults
+    given = {"DAMPING_FACTOR": 0.7, "DAYSIM_PERCENT_TOLERANCE": 4, "TARGET_THRESHOLD": 9, "PERCENT_TOLERANCE": 5}
+    got = priced(tmp_path, LOAD_SAVED_SHADOW_PRICES=False, MAX_ITERATIONS=8, **given)
+    del want["max_iterations_saved"]  # what a method does not read, and what is the default, is left out
+    assert got == {"method": "ctramp", **want, "max_iterations": 8, "damping": 0.7}
+    got = priced(tmp_path, SHADOW_PRICE_METHOD="daysim", LOAD_SAVED_SHADOW_PRICES=False, **given)
+    assert got == {"method": "daysim", **want, "daysim_percent_tolerance": 4}
+
+
+@pytest.mark.parametrize(
+    "columns, supply",
+    [
+        (("JOBS", "JOBS"), "dest.JOBS"),
+        (("JOBS", "SHOPS"), "where(chooser.segment == 1, dest.JOBS, dest.SHOPS)"),
+    ],
+)
+def test_shadow_prices_by_simulation_hold_a_zone_to_the_column_of_the_segment(tmp_path, columns, supply):
+    targets = dict(zip(("low", "high"), columns, strict=True))
+    got = priced(tmp_path, SHADOW_PRICE_METHOD="simulation", TARGET_THRESHOLD=9, workplace_segmentation_targets=targets)
+    want = {"max_iterations": 5, "target_threshold": 9, "segment": "chooser.segment", "supply": supply}
+    assert got == {"method": "simulation", **want}
+
+
+def test_a_model_without_shadow_prices_has_no_block(tmp_path):
+    assert priced(tmp_path, shadow_pricing_models={"school": "school_location"}) is None
+    got, _ = rewritten(tmp_path, STANDARD)  # settings.yaml says nothing of them
+    assert shadow.block(got, {**YML, "MODEL_SELECTOR": "workplace"}, Configs([tmp_path])) is None
+
+
+@pytest.mark.parametrize(
+    "size, given, why",
+    [
+        (1, {"SHADOW_PRICE_METHOD": "simulation"}, "workplace_segmentation_targets has no column for .* low, high"),
+        (1, {"SHADOW_PRICE_METHOD": "other"}, "'other' is not one of"),
+        (0.6, {}, "ctramp method needs .* a coefficient of 1"),
+    ],
+)
+def test_shadow_prices_that_a_block_cannot_say_are_an_error(tmp_path, size, given, why):
+    row = f"size,,@df['size_term'].apply(np.log1p),{size},{size}"
+    with pytest.raises(ImportError_, match=why):
+        priced(tmp_path, [row], **given)
+
+
 @pytest.mark.slow  # the whole of prototype_mtc is imported
 def test_the_report_says_what_the_import_leaves_out(tmp_path):
     """MTC's configs with what a region may change: a coefficient, a distance limit and settings the import does not read."""
@@ -128,16 +182,20 @@ def test_the_report_says_what_the_import_leaves_out(tmp_path):
     edit("workplace_location.yaml", ("MODEL_SELECTOR: workplace", "MODEL_SELECTOR: workplace\nMY_OWN_SETTING: 3"))
     none = "util_no_attractions,"
     edit("workplace_location.csv", (none, f"util_far,No work beyond 60 miles,@_DIST > 60,-999\n{none}"))
+    size = "@(df['size_term'] * df['shadow_price_size_term_adjustment']).apply(np.log1p)"
+    edit("school_location.csv", (f"{size},1,1,1", f"{size},0.9,0.9,0.9"))
     report = import_project([configs], tmp_path / "out")
     notes = "\n".join(report.notes)
     assert "workplace_location: the import does not read `MY_OWN_SETTING: 3`" in notes
     assert "settings.yaml: the import does not read `hh_ids: some.csv`" in notes
     assert "trip_scheduling: the import does not read `FAILFIX: drop_and_cleanup`, `logic_version: 2`" in notes
-    assert (
-        "`use_shadow_pricing: True` (method `ctramp`)" in notes and "school_location, workplace_location run" in notes
-    )
+    assert "ActivitySim's `ctramp` compares each zone's choosers with its size term as it is" in notes
+    assert "ActivitySim starts from the shadow prices saved in its data folder" in notes
+    assert "school_location: shadow_pricing.yaml: the ctramp method needs a spec with the size term" in notes
+    assert "(method `ctramp`), and school_location runs without shadow prices" in notes
     spec = yaml.safe_load((tmp_path / "out/packages/activitysim/models/workplace_location.yaml").read_text())
     assert spec["availability"]["zone"].endswith("and not (od.DIST > 60)")
+    assert spec["shadow_pricing"]["method"] == "ctramp"
     assert "| workplace_location | workplace_location.csv | util_far | zone |" in report.markdown()
 
 

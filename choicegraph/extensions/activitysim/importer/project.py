@@ -21,7 +21,7 @@ from choicegraph._yaml import load_yaml
 from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
-from . import disaggregate, escorting, scheduling, unread, vehicles
+from . import disaggregate, escorting, scheduling, shadow, unread, vehicles
 from .configs import Configs, Settings, extension_yaml, header
 from .folder import ModelsFolder
 from .model import Import, Model, Planned
@@ -65,6 +65,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     name = name or re.sub(r"\W+", "_", (first.parent if first.name == "configs" else first).name)
     entities = _write_project(out, name, steps, run)
     unread.notes(cfgs, {p.asim: p.yml for p in plan}, report)  # of a model that is several steps, the last has it whole
+    shadow.notes(cfgs, run.folder.priced, report)
     report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
     add_outputs(out, entities, cfgs, settings, tables, report)
     report.write(out)

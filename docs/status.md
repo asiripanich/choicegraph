@@ -62,7 +62,8 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and
   preprocessor row of six ActivitySim 1.6 examples: prototype_mtc, prototype_mtc_extended, prototype_arc,
   prototype_mwcog, and placeholder_psrc and production_semcog (two zones). Each project runs every step as
-  imported, SEMCOG's without its four university models
+  imported, SEMCOG's without its four university models, and with
+  [shadow prices](import-activitysim.md#shadow-prices) where the configs use them
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
 - **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
   inside their tolerance.
@@ -91,7 +92,7 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.
-  - Three-zone transit (TVPB) and models in a region's own Python are not imported.
+  - Models in a region's own Python are not imported.
 
 <details>
 <summary>Speed and memory in numbers</summary>

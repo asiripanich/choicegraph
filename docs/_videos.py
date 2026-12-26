@@ -132,6 +132,15 @@ VIDEOS = (
         "Made with the development version, December 2026",
         commit="eff4d1e57cb28c0ba2abbf09c491660845f22439",
     ),
+    Video(
+        "shadow-prices",
+        "Shadow prices come over too",
+        "1:04",
+        "import-activitysim",
+        "The import writes ActivitySim's shadow pricing settings into each location model, and the zones fill as well.",
+        commit="52fb0d89c7ef4f8b0fdbee78f4d3befdaffe997c",
+        section="#shadow-prices",
+    ),
 )
 
 
