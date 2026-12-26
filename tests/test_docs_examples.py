@@ -1,4 +1,4 @@
-"""Every model spec shown in the docs loads with the real loader."""
+"""Every model spec shown in the docs loads with the real loader, and blocks to copy into a project pass lint there."""
 
 import re
 from pathlib import Path
@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 from choicegraph.core.choices.entity_choice import parse_entity_choice
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
 from choicegraph.spec import parse_spec
@@ -40,6 +41,34 @@ def test_docs_spec_loads(path: Path, raw: dict) -> None:
             # the CSV of a probabilities: table is not beside the docs page
             if not ("probabilities.table" in str(error) and str(error).endswith("not found")):
                 raise
+
+
+def _blocks(page: str) -> list[str]:
+    return FENCE.findall((DOCS / page).read_text(encoding="utf-8"))
+
+
+def _on_the_mtc_starter(root: Path, models: dict[str, str], entities: str = "", steps: str = "") -> list:
+    """What lint says of a project that lays these files over the MTC starter's."""
+    package = root / "packages" / "activitysim"
+    (package / "models").mkdir(parents=True)
+    (root / "project.yaml").write_text(f"extends: activitysim/mtc\n{steps}", encoding="utf-8")
+    if entities:
+        (package / "entities.yaml").write_text(entities, encoding="utf-8")
+    for name, text in models.items():
+        (package / "models" / name).write_text(text, encoding="utf-8")
+    return describe(root).problems
+
+
+def test_the_telework_models_pass_lint_when_copied(tmp_path: Path) -> None:
+    _, arrangement, duration, entities = _blocks("extensions/activitysim/telework.md")
+    steps = "steps:\n  telework_arrangement: {after: cdap}\n  telework_duration: {after: telework_arrangement}\n"
+    models = {
+        "telework_arrangement.yaml": arrangement,
+        "telework_arrangement.csv": "name,index,value,has_in_home,no_in_home\ncoef_asc,,,-0.5,\ncoef_full_time,,,0.3,\n",
+        "telework_duration.yaml": duration,
+        "telework_duration_probs.csv": "ptype,short,long\n1,0.4,0.6\n",
+    }
+    assert _on_the_mtc_starter(tmp_path, models, entities, steps) == []
 
 
 def test_docs_have_examples() -> None:
