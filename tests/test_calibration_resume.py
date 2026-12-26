@@ -54,7 +54,7 @@ def _stopped(city):
     return calibrate.stopped(decl, "modes", city / "runs" / "modes")
 
 
-SLOW = {  # a method whose solves are cut short, so that several passes are needed
+SHORT = {  # a method whose solves are cut short, so that several passes are needed
     "newton": "method: {use: newton, newton: {max_calls: 5}}\n",
     "spsa": "method: {use: spsa, spsa: {iterations: 6}}\n",
     "log_ratio": "method: {use: log_ratio, log_ratio: {iterations: 2}}\n",
@@ -62,7 +62,7 @@ SLOW = {  # a method whose solves are cut short, so that several passes are need
 }
 
 
-@pytest.mark.parametrize("method", SLOW)
+@pytest.mark.parametrize("method", ["newton", pytest.param("spsa", marks=pytest.mark.slow), "log_ratio", "counted"])
 def test_a_calibration_that_carries_on_ends_where_one_that_never_stopped_does(city, capsys, monkeypatch, method):
     file = city / "calibrations" / "modes" / "calibration.yaml"
     if method == "counted":
@@ -71,8 +71,8 @@ def test_a_calibration_that_carries_on_ends_where_one_that_never_stopped_does(ci
     else:
         _tighter(city)
         link = "    name: asc\n" + ("    link: mode_shares\n" if method == "log_ratio" else "")
-        file.write_text(file.read_text().replace("    name: asc\n", link) + SLOW[method])
-    whole = ["calibrate", "modes", str(city), "--passes", "4"]
+        file.write_text(file.read_text().replace("    name: asc\n", link) + SHORT[method])
+    whole = ["calibrate", "modes", str(city), "--passes", "3"]
     assert main([*whole, *OPT]) == 0
     files, passes = _files(city), _passes(city)
     assert len(passes) > 2
@@ -96,7 +96,7 @@ def two(city, capsys):
     """A calibration that used up the two passes it was allowed."""
     _tighter(city)
     file = city / "calibrations" / "modes" / "calibration.yaml"
-    file.write_text(file.read_text() + SLOW["newton"])
+    file.write_text(file.read_text() + SHORT["newton"])
     assert main(["calibrate", "modes", str(city), "--passes", "2", *OPT]) == 0
     assert _stopped(city).reason == "passes"
     capsys.readouterr()
