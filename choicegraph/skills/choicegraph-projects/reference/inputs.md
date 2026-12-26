@@ -39,8 +39,10 @@ Tables load in the order written, so list the tables that others link to first. 
 that links to the households, or to a table with `python:`, keeps only the rows that point to a kept
 row, and so do the tables that link to it: a [sample](#run-on-a-sample) of households takes along its
 persons, and their tours. Where a row links to several households or persons, the first of these links that is set says
-whose it is: a person whose other link leads to a household out of the sample stays, and that link is unset. A row that
-points to one the file never had, as a person whose household is missing, stops the run. A column the file has and the table doesn't declare is left out. A declared
+whose it is. When another one leads out of the sample, the row goes if every row of the table has that link, as a lift
+has its driver and its rider. If some row leaves it empty, as persons with no parents elsewhere do, the row stays and
+the link is unset. A row that points to one the file never had, as a person whose household is missing, stops the run.
+A column the file has and the table doesn't declare is left out. A declared
 column the file lacks starts empty (the columns models choose).
 
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
@@ -213,8 +215,8 @@ given twice the nearest project wins. A project that holds only `costPerMile: 25
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
 `constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
-nearest name, and a constant nothing reads. `choicegraph status` marks stale only the steps that read
-a constant whose value changed; a constant a table's formula reads marks every step. In Python,
+nearest name, and a constant nothing reads. `choicegraph status` marks stale the steps that read
+a constant whose value changed, also in the formula of a derived column, and what depends on them. In Python,
 `m.with_constants({"costPerMile": 25})` gives the same call with another value, and works out
 again only what reads it.
 

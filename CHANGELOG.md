@@ -86,7 +86,9 @@ can change between releases, and no compatibility shims are kept.
 - **A run in blocks stops when a step reads through a link to a person of another household**, such as a friend, or the driver of a lift. With `--workers` such a
   row of a file was dropped without a word, and with `--blocks` or `--memory` what is read through the link was empty, so the choices were others than in one
   piece. The run names the step and the link, before its first step where it can, and asks for `--blocks 1`, which is one piece. A link that no step of the
-  blocks reads stops nothing and stays in the tables, and a summary that reads it is worked out from every household's rows: its file held only part of them.
+  blocks reads through stops nothing and stays in the tables, and a summary that reads through it is worked out from every household's rows: its file held
+  only part of them. The id alone, as in `isnull(friend)` or `friend != person_id`, is in the person's own row and stops nothing. A Python step stops the run
+  when its code has a path through the link (`"friend.age"`). When it only names the link, a note says to use `--blocks 1` if it looks the row up.
 - **New households, tours and trips no longer get one key in two blocks.** `step.world.new_keys` counts on from the last key, and each block has its own, so the
   first new household of every block was one household. A run in blocks now refuses it for a table that the blocks divide, and stops when two blocks gave
   a row the same key in another way. Make the key from the row it is for, with `step.new_keys`, or as `10**9 + person_id` for a person who moves out.
@@ -100,7 +102,10 @@ can change between releases, and no compatibility shims are kept.
 - **A `data:` function may add persons to the households of a file, also with `--workers` and `--sample`.** Both stopped the run. The persons of households
   that are not in the run, or in another process, go.
 - **A sample holds every member of its households.** A person of a file whose other link leads to a household or a person out of the sample was left out. That
-  person now stays, with that link empty.
+  person now stays, with that link empty. Where every row of the table has the link, such as the host of a visit or the rider of a lift, the row is in the
+  sample only when both sides are.
+- **A key that an input file has twice stops a run with `--workers` as the tables load**, with the message of a run in one piece. The run went on when two
+  processes held the two rows.
 - **`--sample FILE` works in a project whose `data:` function takes `sample`**: the function gets the list of the ids in the file. It got the file's name, and the
   run stopped. The ids may be written `3.0`, as pandas writes a column with a gap, and a blank row is left out.
 - A Python step that reads the choices of a model from the shared phase is refused in blocks however it names the model: in a constant at the top of
@@ -231,8 +236,9 @@ can change between releases, and no compatibility shims are kept.
   the configs. All of this holds for -999 rows too, also those of CDAP and those on a column that a mode choice's own preprocessor makes: such a row
   stopped the run at the first blank. The report names the files that are not there.
 - **A yes or no that a model gives its choosers only is a no for everyone else**, as in ActivitySim. A row that asks `work_from_home == False` or `== 0` added
-  nothing for a person who does not work, and a -999 row that asks so stopped the run or left the alternative open to them. This holds in every spec, also for
-  `free_parking_at_work`, `transit_pass_subsidy` and the like.
+  nothing for a person who does not work, and a -999 row that asks so stopped the run or left the alternative open to them. This holds in every spec and in the
+  preprocessor of a mode choice, also for `free_parking_at_work`, `transit_pass_subsidy` and the like. An annotate file and the preprocessor of another model
+  keep the blank: write `.fillna(False)` there.
 - A -999 row that fills a blank (`df.m.fillna(0) < 30`, where a preprocessor makes `m`) closes the alternative to those with a blank. It stayed open to them.
 - `&` and `|` in a spec's row without `@` join whole comparisons inside every pair of brackets, as in pandas: `time * (a > 1 & b > 2)` became another term.
 - A row that one segment's spec has twice adds twice. It counted once. Columns of 0 and 1 made with `isin` or with several conditions add up: the sum of two was
@@ -267,6 +273,8 @@ can change between releases, and no compatibility shims are kept.
   is now as for columns of numbers and as in pandas, so a term with such a comparison can change its results. `isnull(chooser.a)` asks for an empty cell.
   The first letters of an empty cell, `left(x, 2)`, are an empty cell too: they were an empty text, equal to each other. `<` and `>` of a text column are
   false for an empty cell, where the run stopped.
+- **`left(x, 2)` and `to_number(x)` work in a model that chooses among the rows of a table** (`alternatives_from:`), and on a text column whose first cell is
+  empty. Both stopped the run with an error of Polars that named no term.
 - **A difference of two columns of unsigned 64-bit integers may be below 0.** It came out as about 18 quintillion and gave wrong choices.
 - **Text in quotes is compared as it is written**, also with two spaces in a row, such as `'20  to 30'`, in a spec, in `checks:` and in a choice among the
   rows of a table, and the browser app writes it back so. It was read with one space and never matched.
