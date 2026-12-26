@@ -26,7 +26,7 @@ from __future__ import annotations
 import copy
 import json
 import re
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -704,16 +704,14 @@ class World:
         skims: Skims | None = None,
         *,
         slice: tuple[int, int] | None = None,
-        saves: int = 1,
+        saves: Sequence[Path] = (),
         streams: RandomStreams | None = None,
         only: dict[str, set[str] | None] | None = None,
         links: bool = True,
     ) -> "World":
         """A saved world. slice=(rank, blocks): only that block's households and what belongs to them, and in the first
-        block what belongs to no household (core.world.share); the other tables whole. saves: how many saves the blocks
-        divide between them, when each holds a share of the households (that of a process of the shared phase, or of a
-        block): the first block of a save also takes the households that a step made there, whatever share their keys
-        fall in. only: the tables
+        block what belongs to no household; the other tables whole. saves: the folders of the worlds the blocks divide
+        between them, when there are several (core.world.share). only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
         read when it is among the columns wanted (`depends.stored` names it for a column that counts over it). links: False
@@ -726,10 +724,7 @@ class World:
             from .share import share_keys
 
             world._slice = slice
-            each = slice[1] // saves  # blocks to a save
-            first, held = slice[0] % each == 0, (slice[0] // each, saves)
-            mine = lambda keys: world._in_slice(keys) | (first & ~world._in_slice(keys, held))
-            keep = world._share = share_keys(folder, decl, mine, first)
+            keep = world._share = share_keys(folder, decl, world._in_slice, slice, saves)
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
                 name = path.stem

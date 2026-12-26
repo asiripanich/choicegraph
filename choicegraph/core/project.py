@@ -32,7 +32,7 @@ import shutil
 import tempfile
 import time
 import weakref
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -1307,7 +1307,7 @@ class Project:
         into: str | Path | None = None,
         *,
         team: Team = ALONE,
-        saves: int = 1,
+        saves: Sequence[Path] = (),
         shared: bool = False,
         keep_log: bool = False,
         carried: Carried | None = None,
@@ -1320,7 +1320,7 @@ class Project:
 
         team: a block of a run in blocks (core.steps.team.BlockTeam): the project then holds the block's share of the
         households only, and its log starts empty (the choices before the checkpoint stay in the checkpoint's log).
-        saves: how many saves the blocks go on from, this one and those beside it (World.load).
+        saves: the saves the blocks go on from, this one and those beside it (World.load).
 
         shared: the same for a project that holds every household (the shared phase of a pass, core.parallel.passes):
         its log starts empty. keep_log: a block whose log carries on from the checkpoint's (hard links to its files),
@@ -1384,7 +1384,7 @@ class Project:
         team: Team = ALONE,
         only: dict[str, set[str] | None] | None = None,
         links: bool = True,
-        saves: int = 1,
+        saves: Sequence[Path] = (),
         shared: bool = False,
         keep_log: bool = False,
         carried: Carried | None = None,
@@ -1434,7 +1434,7 @@ class Project:
             here.world,
             project.declarations,
             slice=share,
-            saves=saves,
+            saves=[Layout.of(save).world for save in saves],
             streams=project.streams,
             only=only,
             links=links,

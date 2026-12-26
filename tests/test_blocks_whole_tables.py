@@ -448,13 +448,16 @@ def truck_tours(step):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("late", [False, True])  # after the shadow pricing, in the blocks, or before it, shared
 @pytest.mark.parametrize("blocks_at_once", [(3, 1), (4, 2)])
-def test_tours_that_a_step_makes_from_the_zones_are_in_the_run_once(tmp_path, blocks_at_once, late):
+@pytest.mark.parametrize(
+    "late, reads",
+    [(False, "zones"), (True, "zones"), (True, "zones, persons")],  # late: before the shadow pricing, which is shared
+)
+def test_tours_that_a_step_makes_from_the_zones_are_in_the_run_once(tmp_path, blocks_at_once, late, reads):
     project = shadow_with_tours(tmp_path / "project", "ctramp", late=late)
     work = project / "packages" / "work"
     made = "    writes: [tours]\n"
-    step = made + "  - python: steps.truck_tours\n    reads: [zones]\n" + made
+    step = made + f"  - python: steps.truck_tours\n    reads: [{reads}]\n" + made
     edit(work / "package.yaml", (made, step))
     edit(work / "steps.py", ('.filter(pl.col("workplace_zone_id").is_not_null())', ""), more=TRUCK_TOURS)
     edit(work / "models" / "commute_mode.yaml", ("  - p.b_seg[alt] * chooser.seg\n", ""))

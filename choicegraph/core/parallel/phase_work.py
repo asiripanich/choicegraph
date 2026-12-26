@@ -191,7 +191,7 @@ class Block:
         where = block_saves(job.base, size)[rank]
         mine = lambda saves: saves[rank // (size // len(saves))]
         project = Project._resume(
-            mine(self.saves), where, team=team, saves=len(self.saves), keep_log=self.keep_log, carried=job.carried
+            mine(self.saves), where, team=team, saves=self.saves, keep_log=self.keep_log, carried=job.carried
         )
         _take_measures(project, self.measures)
         project._earlier_saves = [mine(saves) for saves in self.earlier]

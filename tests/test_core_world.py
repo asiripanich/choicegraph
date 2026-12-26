@@ -301,14 +301,34 @@ def test_what_a_process_made_is_in_one_block_of_those_that_go_on_from_its_save(t
         part.add("households", pl.DataFrame({"household_id": 1000 + movers}))
         part.link("persons.household", movers, 1000 + movers)
         part.add("tours", pl.DataFrame({"tour_id": [1000 + r]}))
+        hostels = np.arange(2000, 2012)  # a step that also reads persons makes these in every process, all alike
+        part.add("households", pl.DataFrame({"household_id": hostels}))
+        part.add("persons", pl.DataFrame({"person_id": hostels}))
+        part.link("persons.household", hostels, hostels)
+        part.add("tours", pl.DataFrame({"tour_id": [3000, 3001]}))
         part.save(tmp_path / str(r))
-    each = blocks // saves
-    shares = [World.load(tmp_path / str(b // each), w.decl, slice=(b, blocks), saves=saves) for b in range(blocks)]
+    each, folders = blocks // saves, [tmp_path / str(r) for r in range(saves)]
+    shares = [World.load(folders[b // each], w.decl, slice=(b, blocks), saves=folders) for b in range(blocks)]
     for table in ("households", "persons", "tours", "trips"):
         made, held = ([k for one in worlds for k in one._rows[table][:, 0]] for worlds in (parts, shares))
-        assert sorted(held) == sorted(made), table
+        assert sorted(held) == sorted(set(made)), table
     for share in shares:
         assert set(share._rows["persons"]["household"].drop_nulls()) <= set(share._rows["households"]["household_id"])
+
+
+def test_two_rows_that_processes_gave_one_key_are_both_kept(tmp_path):
+    """They are no copies of one row, and the combine phase stops at the key; to drop one would lose it without a word."""
+    w = _people(tmp_path)
+    folders = [tmp_path / "0", tmp_path / "1"]
+    for r, folder in enumerate(folders):
+        one = w._copy()
+        one.add("tours", pl.DataFrame({"tour_id": [3000, 3001]}))
+        if r:
+            one.link("tours.parent", [3001], [9999])  # which has no row
+        one.save(folder)
+    shares = [World.load(folders[r], w.decl, slice=(r, 2), saves=folders) for r in range(2)]
+    assert [3000 in s._rows["tours"]["tour_id"] for s in shares] == [True, False]
+    assert [3001 in s._rows["tours"]["tour_id"] for s in shares] == [True, True]
 
 
 def test_the_rows_of_a_table_whose_owners_have_no_table_yet_are_in_the_first_share(tmp_path):
