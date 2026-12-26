@@ -69,6 +69,8 @@ class Code:
     log_reads: bool = False  # step.log
     log_records: bool = False  # step.record
     records_on_log: bool = False  # step.log.record, which there is not
+    writes_files: bool = False  # step.outputs
+    reports: bool = False  # step.report
 
 
 def read_code(pkg: PackageDecl, dotted: str) -> Code:
@@ -121,7 +123,10 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
             continue
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
             out.log_reads |= node.attr == "log"
-            out.log_records |= node.attr == "record" and node.value.id in out.params
+            of_step = node.value.id in out.params
+            out.log_records |= of_step and node.attr == "record"
+            out.writes_files |= of_step and node.attr == "outputs"
+            out.reports |= of_step and node.attr == "report"
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute):
             out.records_on_log |= (node.value.attr, node.attr) == ("log", "record")
         if isinstance(node, ast.Constant) and isinstance(node.value, str):

@@ -58,13 +58,19 @@ from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..world.links import partitioned_entities
 from ..world.log import choice_column
-from .step_checks import BAD_SPEC, MODELS
+from .step_checks import BAD_SPEC, MODELS, read_code
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
 SUMMARY_HINT = (
     " A summary in the package's models/summaries.yaml with `python:` runs once on every household, "
     "in the combine phase (docs/models/summaries.md)."
+)
+
+# why a step that every block runs may not write a file or report a number of the pass
+ONE_FOR_ALL = (
+    "and every block runs it for its own households, so the run would keep one block's or none. Do that in a python "
+    "step of its own with `writes: []`, which runs once after the blocks"
 )
 
 if TYPE_CHECKING:
@@ -80,6 +86,19 @@ def _divided(c: Contract, partitioned: frozenset[str], given: Iterable[str] = ()
     it is handed besides those under reads:."""
     whole = [*(t for t in c.written() if t not in partitioned), *sorted(c.measures)]
     return ", ".join(sorted((c.reads | set(given)) & (partitioned | {LOG}))), ", ".join(whole)
+
+
+def _changed(c: Contract) -> str:
+    return ", ".join([*c.written(), *sorted(c.measures)])
+
+
+def _for_the_run(project: Project, step: StepDecl, python: str) -> str:
+    """What the step's Python gives the run as a whole, which one process of several cannot: files, or numbers for the
+    row of a pass; '' for neither."""
+    code = read_code(project.declarations.packages[step.package], python)
+    if code.writes_files:
+        return "writes files (step.outputs)"
+    return "gives numbers for the pass (step.report)" if code.reports else ""
 
 
 def _partial_answer(split: str, whole: str) -> str:
@@ -185,7 +204,10 @@ class ModelStep(StepDecl):
                 "would offer its own households' only; run the project without --blocks"
             )
         split, whole = self._hook_divided(project, partitioned)
-        return InBlocks(refused=f"has a then: hook that {_partial_answer(split, whole)}" if split and whole else "")
+        if split and whole:
+            return InBlocks(refused=f"has a then: hook that {_partial_answer(split, whole)}")
+        gives = _for_the_run(project, self, self.options["then"]) if "then" in self.options else ""
+        return InBlocks(refused=f"has a then: hook that {gives}, {ONE_FOR_ALL}" if gives else "")
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         chooser, alternatives = self._chooses(partitioned)
@@ -197,7 +219,8 @@ class ModelStep(StepDecl):
                 f"has a then: hook that reads {split} (a share in each process) and writes {whole} (which every process "
                 "holds whole)"
             )
-        return ""
+        gives = _for_the_run(project, self, self.options["then"]) if split else ""
+        return f"has a then: hook that {gives} and reads {split}, which each process holds a share of" if gives else ""
 
     def _chooses(self, partitioned: frozenset[str]) -> tuple[str, str]:
         """Its choosers, and the table of alternatives they choose from when blocks divide it, else ''."""
@@ -674,7 +697,8 @@ class PythonStep(StepDecl):
             return InBlocks(COMBINE, "runs once, after every block")
         if whole and split:
             return InBlocks(refused=_partial_answer(split, whole))
-        return InBlocks()
+        gives = _for_the_run(project, self, self.target)
+        return InBlocks(refused=f"{gives} and changes {_changed(c)}, {ONE_FOR_ALL}" if gives else "")
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         c = project._contract(self)
@@ -685,7 +709,8 @@ class PythonStep(StepDecl):
             return f"changes nothing in the world and reads {split}, which each process holds a share of"
         if split and whole:
             return f"reads {split} (a share in each process) and writes {whole} (which every process holds whole)"
-        return ""
+        gives = _for_the_run(project, self, self.target) if split else ""
+        return f"{gives} and reads {split}, which each process holds a share of" if gives else ""
 
     def function(self, ctx: StepContext) -> Callable:
         return ctx.package.function(self.target)
@@ -694,20 +719,22 @@ class PythonStep(StepDecl):
         c = ctx.project._contract(self)
         ctx = replace(ctx, contract=c)
         try:
-            if ctx.team.alone or not self._after_every_block(c):
+            if ctx.team.alone or not self._runs_once(c):
                 self.call(ctx)
             else:
                 ctx.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
             raise _not_under_reads(ctx.project, c, exc) from exc
 
-    def _after_every_block(self, c: Contract) -> bool:
-        """Whether a block of a run in blocks puts the step off until every block has finished: one that writes skims
-        (a loop's road assignment, which takes the whole region's matrices), or that changes nothing in the world (it
-        writes a file, such as the trip matrices). Any other runs on the block's own households, and so does one
-        whose files the combine phase joins. core.parallel.block_plan.make_plan has refused every step a block cannot
-        run."""
+    def _runs_once(self, c: Contract) -> bool:
+        """Whether the step runs once for the whole region: one that writes skims (a loop's road assignment, which takes
+        the whole region's matrices), or that changes nothing in the world (it writes a file, such as the trip
+        matrices). Any other runs on the households of each process, and so does one whose files the combine phase
+        joins. core.parallel.block_plan.make_plan has refused every step a block cannot run."""
         return not self.joins() and (bool(c.skims) or not c.changes)
+
+    def waits(self, project: Project) -> bool:
+        return self._runs_once(project._contract(self))
 
     def call(self, ctx: StepContext) -> None:
         """Call the function, and write the columns a table step returns."""

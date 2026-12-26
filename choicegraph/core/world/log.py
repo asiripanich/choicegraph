@@ -267,6 +267,11 @@ class ChoiceLog:
         if self.folder is not None:
             self._write_meta(models=False)
 
+    def _take_shadow(self, rounds: pl.DataFrame) -> None:
+        """Hold rounds that were logged before (rows of `shadow_rounds`)."""
+        for (run, model, iteration), rows in rounds.group_by("run", "model", "iteration", maintain_order=True):
+            self._shadow[(str(run), str(model), int(iteration))] = rows.to_dicts()
+
     def _record_demand(self, run: str, matrices: "OdMatrices") -> None:
         """A loop's final averaged matrices: the demand its last assignment saw."""
         df = matrices.frame().with_columns(pl.lit(run).alias("run"), pl.lit(matrices.name).alias("name"))
@@ -544,7 +549,8 @@ class ChoiceLog:
         parts: dict[Path, list[Path]] = {}  # a file of the whole log -> the parts' files of it
         for save in dict.fromkeys(saves):  # listed twice when no step of a loop is left to its blocks
             for model, info in json.loads((save / "models.json").read_bytes()).items():
-                models.setdefault(model, info)
+                info["reasons"] |= models.get(model, info)["reasons"]  # a part with none of its choosers says False
+                models[model] = info
                 for path in (p for kind in TABLES for p in _files(save, kind, model)):
                     held = parts.setdefault(path.relative_to(save), [])
                     if not held or info["chooser"] in partitioned:
@@ -582,10 +588,7 @@ class ChoiceLog:
             ):
                 log._loops[(str(run), str(loop))] = rows.to_dicts()
         if (folder / "shadow_rounds.parquet").exists():  # a run with no shadow prices has none
-            for (run, model, iteration), rows in pl.read_parquet(folder / "shadow_rounds.parquet").group_by(
-                "run", "model", "iteration", maintain_order=True
-            ):
-                log._shadow[(str(run), str(model), int(iteration))] = rows.to_dicts()
+            log._take_shadow(pl.read_parquet(folder / "shadow_rounds.parquet"))
         if (folder / "demand.parquet").exists():
             for (run, name), rows in pl.read_parquet(folder / "demand.parquet").group_by(
                 "run", "name", maintain_order=True

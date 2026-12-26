@@ -114,6 +114,7 @@ class SharedPass:
     start: Path  # the save of the steps before the loop
     stop: int  # the position in the plan to stop before
     prices: Path | None  # the save of the pass before, whose shadow prices this one starts from
+    measures: Path | None  # that of its last phase, whose measures stand until a step publishes them again
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = shared_saves(job.base, size)[rank]
@@ -125,9 +126,16 @@ class SharedPass:
         if self.prices is not None:
             for path in sorted(Layout(self.prices, flat=True).shadow.glob("*.parquet")):
                 project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
+        _take_measures(project, self.measures)
         project._run_to(self.stop, loops=False)
         project.save(where, final=False)
         return _result(project)
+
+
+def _take_measures(project: Project, save: Path | None) -> None:
+    """Give a project the measures that the pass before left."""
+    if save is not None:
+        project.world._take_measures(Layout(save, flat=True).world)
 
 
 @dataclass(frozen=True)
@@ -168,12 +176,14 @@ class Block:
     keep_log: bool = False  # its log goes on from the save's, for steps that read the choices made before
     # the saves of the phases before the one it goes on from, whose choices neither log has (a table's logsum column reads them)
     earlier: tuple[list[Path], ...] = ()
+    measures: Path | None = None  # the save of the pass before, when `saves` are older (`SharedPass.measures`)
     sums: bool = True  # leave its share of the summaries, and of the dashboard's tables, that the combine phase adds up
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = block_saves(job.base, size)[rank]
         mine = lambda saves: saves[rank // (size // len(saves))]
         project = Project._resume(mine(self.saves), where, team=team, keep_log=self.keep_log, carried=job.carried)
+        _take_measures(project, self.measures)
         project._earlier_saves = [mine(saves) for saves in self.earlier]
         project.graph = job.plan.graph
         logged = _logged(project)

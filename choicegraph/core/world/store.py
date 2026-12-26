@@ -175,6 +175,8 @@ def _asked_for(only: dict[str, set[str] | None], kind: str, name: str) -> bool:
     """Whether a load of `only` these tables and columns reads the file of a table, or of a link to many rows."""
     if kind == "entity":
         return name in only
+    if kind == "measure":
+        return True  # small, and a step that runs once may read one
     source, _, link = name.partition(".")
     wanted = only.get(source, set())
     return kind == "link" and (wanted is None or link in wanted)
@@ -607,6 +609,11 @@ class World:
     def measure(self, measure: str) -> pl.DataFrame | None:
         """The values last published (None if there are none)."""
         return self._measures.get(measure)
+
+    def _take_measures(self, folder: Path) -> None:
+        """The measures of the world saved in `folder` (`save`), in place of those published here."""
+        self._measures.update({f.stem: pl.read_parquet(f) for f in sorted((folder / "measure").glob("*.parquet"))})
+        self._changed()
 
     # ---------------------------------------------------------------- reads
     def snapshot(self) -> Snapshot:

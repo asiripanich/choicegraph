@@ -30,6 +30,8 @@ def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
     types: dict[str, pl.DataType] = {}
     for c in names:
         found = [(f, sc[c]) for f, sc in zip(files, schemas) if c in sc]
+        if len({sort_of(t) for _, t in found}) > 1:
+            found = _one_sort(target.stem, c, found)
         kinds = {t for _, t in found}
         if len(kinds) == 1:
             types[c] = found[0][1]
@@ -60,6 +62,28 @@ def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
             raise DataError(f"{f}: its columns differ from the other blocks' ({sorted(set(names) ^ have)})")
         lazies.append(lazy.select([(pl.col(c) if c in have else pl.lit(None).alias(c)).cast(types[c]) for c in names]))
     pl.concat(lazies, how="vertical").sink_parquet(target)
+
+
+def sort_of(dtype: pl.DataType) -> str:
+    """The sort of values that a column of this type holds, in a message's words."""
+    if dtype.is_numeric():
+        return "numbers"
+    base = dtype.base_type()
+    names = {pl.String: "text", pl.Enum: "text", pl.Categorical: "text", pl.Boolean: "true/false"}
+    return names.get(base) or f"{base.__name__.lower()}s"  # lists, dates
+
+
+def _one_sort(table: str, column: str, found: list[tuple[Path, pl.DataType]]) -> list[tuple[Path, pl.DataType]]:
+    """The files whose column holds a value, as the type of an empty one says nothing (one file when all are empty).
+    Values that no one type takes are refused: numbers and true/false make numbers, text and numbers make neither."""
+    held = [(f, t) for f, t in found if pl.read_parquet(f, columns=[column])[column].count()] or found[:1]
+    sorts = sorted({sort_of(t) for _, t in held})
+    if len(sorts) > 1 and sorts != ["numbers", "true/false"]:
+        raise DataError(
+            f"{table}.{column} holds {' and '.join(sorts)}: {sorts[0]} in some blocks of households and {sorts[1]} in "
+            "others. The step that makes the column has to give the same sort of values in every block"
+        )
+    return held
 
 
 def link_file(src: str | Path, dst: str | Path) -> None:

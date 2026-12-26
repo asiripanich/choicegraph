@@ -84,7 +84,7 @@ from .steps.loop import LoopState
 from .steps.step_checks import known
 from .steps.step_context import StepContext, handed
 from .steps.steps import ModelStep, PythonStep
-from .steps.team import ALONE, Carried, Team
+from .steps.team import ALONE, BlockTeam, Carried, Team
 from .tables.matrices import OdMatrices
 from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
@@ -706,6 +706,8 @@ class Project:
         """Run step i of the package, and log its time and memory (core.reporting.progress)."""
         self._still_there()  # the step may write there
         step, plan = pkg.steps[i], self._walking or self.plan
+        if isinstance(self._team, BlockTeam) and step.waits(self):
+            return None
         self.world._keep_derived(self._step_reads.wanted(step, plan, after=False))
         with (
             self.progress.step(pkg, i, self._loop) as row,
@@ -990,15 +992,22 @@ class Project:
             step.call(replace(StepContext(self, pkg, step, self._mode), contract=self._contract(step)))
 
     def _take_loop(
-        self, name: str, rows: list[dict], averages: dict[str, OdMatrices], made: dict[str, saved_resume.Made]
+        self,
+        name: str,
+        rows: list[dict],
+        averages: dict[str, OdMatrices],
+        made: dict[str, saved_resume.Made],
+        shadow_rounds: list[pl.DataFrame],
     ) -> None:
         """Take over a loop that ran in passes (core.parallel.passes), of which no block's save tells: its row for every
-        pass, the averages that its last pass left, and what its steps were made of. Every step before the combine phase
-        has run, those that no block ran too."""
+        pass, the averages that its last pass left, what its steps were made of, and the rounds in which its models found
+        their shadow prices. Every step before the combine phase has run, those that no block ran too."""
         tables_only = [p for p in self.packages if not self.declarations.packages[p].steps]
         self._ran = list(dict.fromkeys([*tables_only, *(p for p, _ in self.plan.steps)]))
         self._made.update(made)
         self._matrices.update(averages)
+        for rounds in shadow_rounds:
+            self.log._take_shadow(rounds)
         for row in rows:
             self.log._record_loop(run=self.run_id, loop=name, **row)
         for average in averages.values():
@@ -1145,6 +1154,8 @@ class Project:
             "views": self._held.chosen(),
             # a run read back is the run it was, but for how it ended and where its files are
             **{k: v for k, v in (self._read_back or {}).items() if k not in ("status", "message")},
+            # one that stopped before the last steps is not finished by saving it: what they make is missing
+            **({"status": "failed"} if saved_state.NOT_RUN in (self._read_back or {}) else {}),
             "project": runs.project_ref(self.decl.root, folder),
             "state": saved_state.write(self, folder, part=not final, kept=kept),
         }

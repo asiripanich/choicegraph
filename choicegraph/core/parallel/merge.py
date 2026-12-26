@@ -86,6 +86,12 @@ def _shadow(first: Layout, where: Layout) -> None:
         shutil.copytree(first.shadow, where.shadow)
 
 
+def read_shadow_rounds(saves: list[Path]) -> list[pl.DataFrame]:
+    """The rounds in which a phase found shadow prices, when it did: the same in every process."""
+    file = Layout(saves[0], flat=True).log / "shadow_rounds.parquet"
+    return [pl.read_parquet(file)] if file.exists() else []
+
+
 def read_skipped(saves: list[Path]) -> list[pl.DataFrame]:
     """The households that each block skipped, of those that skipped some."""
     return [pl.read_parquet(f) for p in saves if (f := Layout(p, flat=True).skipped).exists()]
