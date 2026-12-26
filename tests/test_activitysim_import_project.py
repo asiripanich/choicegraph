@@ -462,6 +462,28 @@ def test_a_999_row_reads_an_empty_cell_of_the_data_file_as_pandas_does(tmp_path,
     assert spec["availability"] == {"pay": f"not ({rule})"}
 
 
+@pytest.mark.parametrize(
+    "row, rule",
+    [
+        ("@df.hours < 30", "not isnull(chooser.hours) and chooser.hours < 30"),
+        ("half_hours != 20", "isnull(chooser.half_hours) or chooser.half_hours != 20"),
+        ("@df.workplace_zone_id > 0", "chooser.workplace_zone_id > 0"),  # false for an empty link as it is
+        (
+            "@np.where(df.age > 30, df.workplace_zone_id, 0) > 0",
+            "not isnull({0}) and {0} > 0".format("where(chooser.age > 30, chooser.workplace_zone_id, 0)"),
+        ),
+    ],
+)
+def test_a_999_row_reads_the_blanks_that_the_configs_test_for_or_make_as_pandas_does(tmp_path, row, rule):
+    """No data file is there to say which columns have empty cells."""
+    rows = ",no_hours,persons.hours.isna()\n,half_hours,persons.hours / 2\n"
+    configs = _with_persons_rows(tmp_path / "configs", rows)
+    (configs / "free_parking.csv").write_text(FREE_SPEC.partition("util_bad")[0] + f'util_off,,"{row}",,-999\n')
+    import_project([configs], tmp_path / "out")
+    spec = yaml.safe_load((tmp_path / "out/packages/activitysim/models/free_parking.yaml").read_text())
+    assert spec["availability"] == {"pay": f"not ({rule})"}
+
+
 def test_a_column_with_blanks_that_the_file_gives_again_has_them_under_its_other_name(tmp_path):
     """The rows before it, and persons.hours after it, read the data file's column, which is hours_input here."""
     configs = _with_persons_rows(tmp_path / "configs", f"{OTHER_HOURS},hours,persons.hours.fillna(0)\n")

@@ -85,12 +85,19 @@ def _flags() -> set[str]:
 def _flag_reads(spec: dict) -> dict:
     """chooser.work_from_home as `chooser.work_from_home == True`: ActivitySim has False for a person the model did
     not choose for, and here the column is missing there (the way SANDAG's cdap specs read it)."""
-    read = re.compile(rf"\bchooser\.({'|'.join(sorted(_flags()))})\b(?! ==)")
+    read = re.compile(rf"(?<!isnull\()\bchooser\.({'|'.join(sorted(_flags()))})\b(?! ==)")
     return imp.change_strings(spec, lambda text: read.sub(r"(chooser.\1 == True)", text))
 
 
 def import_cdap(
-    yml: dict, cfgs: Configs, *, constants: dict, names: dict, kinds: dict[str, str], folder: ModelsFolder
+    yml: dict,
+    cfgs: Configs,
+    *,
+    constants: dict,
+    names: dict,
+    kinds: dict[str, str],
+    blanks: set[str],
+    folder: ModelsFolder,
 ) -> tuple[imp.Imported, int, dict]:
     """Put cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv into `folder`.
 
@@ -112,6 +119,7 @@ def import_cdap(
         constants=constants,
         names=names,
         kinds=kinds,
+        blanks=blanks,
         header="from ActivitySim's cdap_indiv_and_hhsize1.csv",
     )
     indiv.yaml["coefficients"] = "cdap.csv"

@@ -1169,16 +1169,15 @@ def settled(tree: ast.expr, blanks: Collection[str] | None = None, *, test: bool
     return (settle.test if test else settle.visit)(copy.deepcopy(tree))
 
 
-def guarded(tree: ast.expr, blanks: Collection[str]) -> ast.expr:
+def guarded(tree: ast.expr, blanks: Collection[str], links: Collection[str] = ()) -> ast.expr:
     """A rule of availability: whose comparisons with a blank of one of `blanks` are false, as in pandas, and != true: a
-    rule that a blank decides stops the run."""
+    rule that a blank decides stops the run. Those with one of `links` itself are so already."""
 
     class Guard(ast.NodeTransformer):
         def visit_Compare(self, node: ast.Compare) -> ast.expr:
             self.generic_visit(node)  # a comparison inside this one is true or false from here on
-            parts = {
-                k: part for side in (node.left, *node.comparators) for k, part in _blank_parts(side, blanks).items()
-            }
+            sides = [side for side in (node.left, *node.comparators) if getattr(side, "attr", None) not in links]
+            parts = {k: part for side in sides for k, part in _blank_parts(side, blanks).items()}
             tests: list[ast.expr] = [call("isnull", part) for _, part in sorted(parts.items())]
             if not tests:
                 return node

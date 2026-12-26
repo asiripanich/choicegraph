@@ -354,10 +354,11 @@ class Tables:
             **{f"chooser.{column}": test for column, test in self.emptied.items() if unit == "persons"},
         }
 
-    def lookups(self) -> set[str]:
-        """The columns that look up a row which not every row of the table has: the start of a person's school tour. They
-        are a blank for the others."""
-        return {c for made in self.needed.values() for c, text in made.items() if str(text).endswith(", None)")}
+    def with_blanks(self) -> set[str]:
+        """The columns that may be a blank for some rows: those of the files (`empty`, `blanks`), and those that look up a
+        row which not every row of the table has, such as the start of a person's school tour."""
+        lookups = {c for made in self.needed.values() for c, text in made.items() if str(text).endswith(", None)")}
+        return lookups | self.empty | self.blanks
 
     def discover(self, table: str, column: str) -> None:
         """A spec reads this column. One that a table with no list of columns in the settings is not known to have is

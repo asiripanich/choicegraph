@@ -208,7 +208,13 @@ class Model:
     def _cdap(self) -> None:
         names = self.tables.names_for(self.unit)
         indiv, n_inter, self.line.with_ = cdap.import_cdap(
-            self.yml, self.cfgs, constants=self.constants, names=names, kinds=self.kinds, folder=self.folder
+            self.yml,
+            self.cfgs,
+            constants=self.constants,
+            names=names,
+            kinds=self.kinds,
+            blanks=self.tables.with_blanks(),
+            folder=self.folder,
         )
         file = str(self.yml["INDIV_AND_HHSIZE1_SPEC"])
         self._count(file, indiv.rows, indiv.skipped, indiv.unavailable, indiv.remarks)
@@ -590,7 +596,7 @@ class Model:
             kinds=self.kinds,
             members=lambda cond: self.tables.count_members(cond, self.constants, self._choosers()),
             missing=self.tables.missing(self.unit),
-            blanks=blank_with(self.prepare, self.tables.lookups() | self.tables.empty),
+            blanks=blank_with(self.prepare, self.tables.with_blanks()),
             also="" if self.lots is None else str(self.over["spec"].get("filter", "")),
         )
 

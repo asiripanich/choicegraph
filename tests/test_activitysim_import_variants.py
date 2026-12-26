@@ -307,6 +307,19 @@ def test_an_interaction_of_cdap_keeps_its_number_where_a_term_has_its_name(tmp_p
     assert [e["rows"] for e in said["parameters"] if e["name"] == name] == [{"cdap": [f"{name}_interaction"]}]
 
 
+def test_a_999_row_of_cdap_reads_a_blank_as_pandas_does(tmp_path):
+    spec, persons = "cdap_indiv_and_hhsize1.csv", "annotate_persons.csv"
+    files = {
+        spec: theirs("prototype_mtc", spec) + "\nOff,work_from_home != 1,,-999,\nOff,class_size < 20,-999,,\n",
+        persons: theirs("prototype_mtc", persons)
+        + '\n,class_size,"persons.ptype.map({6: 25, 7: 15})"\n,home,persons.work_from_home.fillna(0)\n',
+    }
+    variant(tmp_path, MTC, ["initialize_households", "cdap"], files)
+    rules = model(tmp_path, "cdap_indiv")["availability"]
+    assert rules["M"].endswith("not (not isnull(chooser.class_size) and chooser.class_size < 20)")
+    assert rules["N"] == "not (isnull(chooser.work_from_home) or (chooser.work_from_home == True) != 1)"
+
+
 def test_the_modes_of_a_chauffeur_and_an_escortee_match_unless_the_mode_choice_says_not(tmp_path):
     yml = theirs("prototype_mtc_extended", "tour_mode_choice.yaml") + "FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH: False\n"
     models = ["school_escorting", "tour_mode_choice_simulate", "trip_mode_choice"]

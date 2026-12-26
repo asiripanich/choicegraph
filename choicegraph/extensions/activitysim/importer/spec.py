@@ -24,6 +24,7 @@ from choicegraph._yaml import Dumper, to_yaml
 
 from . import ties
 from .coefficients import Coefficients
+from .configs import extension_yaml
 from .translator import ImportError_, Translator, guarded, inlined, note_kind, says
 
 # The columns that say what a chooser of a tour mode choice is. A logsum has choosers that are no tours or have no hours
@@ -230,6 +231,8 @@ def import_spec(
     translator.made = {name: ast.Name(name, ast.Load()) for name in derived}
     data: list[tuple[str, ast.expr, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
     unavailable: list[Unavailable] = []
+    tables = extension_yaml("entities.yaml")["entities"].values()
+    links = {link for table in tables for link in table.get("links", ())}
     skipped = []
     remarks: list[tuple[str, str]] = []
     if any(a.startswith("Unnamed: ") for a in alts):
@@ -269,7 +272,7 @@ def import_spec(
             if where != ():
                 condition = tree if where is None else ast.BoolOp(ast.And(), [tree, coefs.in_segments(where)])
                 name = coef if isinstance(coef, str) else cell
-                unavailable.append(Unavailable(label, a, name, where, ast.unparse(guarded(condition, blanks))))
+                unavailable.append(Unavailable(label, a, name, where, ast.unparse(guarded(condition, blanks, links))))
             if where is not None and coef != 0:  # the row is a term for the other segments
                 row[a] = coef, factor
         if row:
