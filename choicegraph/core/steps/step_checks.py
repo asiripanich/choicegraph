@@ -128,6 +128,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     code = _with_named(tree, func)
     out.strings = {n.value for n in code if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     out.every_model = _every_model(code)
+    out.runs_models = any(isinstance(n, ast.Attribute) and n.attr in ("sandbox", "other_step") for n in code)
     writers = {  # names bound by `with step.write_skims() as w`
         item.optional_vars.id
         for node in ast.walk(func)
@@ -170,7 +171,6 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     while found := {name for name, value in bound if of_world(value)} - worlds:
         worlds |= found
     for node in ast.walk(func):
-        out.runs_models |= isinstance(node, ast.Attribute) and node.attr in ("sandbox", "other_step")
         if in_sandbox(node):
             continue
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):

@@ -234,8 +234,15 @@ def test_a_resume_refuses_a_constant_that_a_prepare_function_may_have_read(dear)
         choicegraph.resume(ck)
 
 
-def test_a_step_that_calls_models_in_a_sandbox_counts_as_reading_every_table(tmp_path):
-    code = "\n\ndef what_if(step):\n    assert not step.sandbox().view('tours').height\n"
+@pytest.mark.parametrize(
+    "code",
+    [
+        "\n\ndef what_if(step):\n    assert not step.sandbox().view('tours').height\n",
+        # in a function that it calls
+        "\n\ndef what_if(step):\n    assert not made(step).height\n\n\ndef made(s):\n    return s.sandbox().view('tours')\n",
+    ],
+)
+def test_a_step_that_calls_models_in_a_sandbox_counts_as_reading_every_table(tmp_path, code):
     step = "  - python: steps.what_if\n    reads: [zones]\n    writes: []\n"
     proj = add_step(copy_city(tmp_path / "city"), step, code)
     cg = choicegraph.open(proj, options={"households": 30})
