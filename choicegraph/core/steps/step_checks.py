@@ -30,7 +30,7 @@ from ...yaml_lines import shown
 from ..choices.models import constants_of, overlay_constants
 from ..packages.contract import LOG, LOG_IS_READ, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
-from ..packages.depends import ALL, Names, Touched, label, measure_id, read_by, stored, table_id
+from ..packages.depends import ALL, Names, Touched, followed, label, measure_id, read_by, table_id
 from ..packages.own_code import constants_read, leaves
 from ..tables import expr as cexpr
 from ..tables.matrices import OD_MATRICES
@@ -511,7 +511,8 @@ class StepChecks:
     own: dict[str, set[str]] = field(default_factory=dict)  # columns the step has while it runs, for itself alone
     code: Code = field(default_factory=lambda: Code())  # its function, or its then: hook
     words: set[str] = field(default_factory=set)  # the names in its Python and in its settings
-    spec_links: Names = field(default_factory=set)  # those its spec goes by: persons.household in household.income
+    formulas: set[tuple[str, str]] = field(default_factory=set)  # what its spec reads: (table, household.income)
+    named_columns: Names = field(default_factory=set)  # the columns that its kind says it reads, and that reads: names
     says: Contract | None = None  # what its model kind reads and writes
 
     @property
@@ -658,6 +659,7 @@ class StepChecks:
     def touch(self, c: Contract, models: set[str] | None = None) -> None:
         """Note what a step says it reads and writes. models: those whose choices it reads from the log (none: every
         one)."""
+        self.named_columns |= {(table, column) for table, columns in c.read_columns.items() for column in columns}
         for name in c.reads:
             head, _, rest = name.partition(".")
             if name in self.decl.entities:
@@ -839,6 +841,7 @@ class StepChecks:
             tree = cexpr.parse(src)
             mine = {(chooser, c) for c in prep.columns if c != n}  # n may redefine a column it reads
             reads.reads |= read_by(self.decl, chooser, tree) - mine
+            self.formulas.add((chooser, src))
             reads.read("skims", [name for name, _ in cexpr.skims_used(tree)])
             self.report(
                 *[f"{self.where} {model.name}: prepare {n} {p}" for p in self.decl.unknown_codes(chooser, tree)]
@@ -881,6 +884,7 @@ class StepChecks:
         """What a filter of the choosers or the alternatives of a choice among entities reads through links."""
         tree = cexpr.parse(keep)
         self.touched.reads |= read_by(self.decl, entity, tree)
+        self.formulas.add((entity, keep))
         made = {table: self.known(table) for table in self.decl.entities}
         for path in sorted(cexpr.paths(tree)):
             if self.decl.resolve_path(entity, path, made) is None:
@@ -931,28 +935,30 @@ class StepChecks:
         """The links a step goes by to other rows, once it is described: those in its spec, in the formulas and the derived
         columns it reads, and in what its Python and its settings name of the tables they are given. A step of an
         extension may read every derived column of a table that it reads whole."""
-        t, tables, read = self.touched, self.decl.entities, set(self.spec_links)
+        t, tables, formulas, columns = self.touched, self.decl.entities, set(self.formulas), set[tuple[str, str]]()
+        links = {(table, name) for table, name in self.named_columns if self.decl.link(table, name)}
         self.words |= _words(leaves(self.step.options.get("with")))
         given = {table: {name for at, name in t.reads if at == table} for table, _ in t.reads if table in tables}
         for table in tables if t.any_table else given:
             names = given.get(table, set())
             for path in (name for name in names if "." in name):
                 with suppress(SpecError):  # not one
-                    read |= read_by(self.decl, table, cexpr.parse(path))
-            named = {link.name for link in self.decl.links.values() if link.source == table}
-            if ALL in names or t.any_table:
-                named |= tables[table].derived.keys()
+                    cexpr.parse(path)
+                    formulas.add((table, path))
+            derived = tables[table].derived.keys()
             if ALL in names and (self.says is not None or not self.code.found):
-                names = names | tables[table].derived.keys()
-            read |= {(table, name) for name in names | (named & self.words)}
-        return {(table, name) for table, name in stored(self.decl, read) if self.decl.link(table, name)}
+                names = names | derived
+            if ALL in names or t.any_table:
+                names = names | (derived & self.words)
+            columns |= {(table, name) for name in names}
+            links |= {(table, name) for name in self.words if self.decl.link(table, name)}
+        return links | followed(self.decl, formulas, columns)
 
     def check_refs(self, where: str, model: ChoiceModel, refs) -> None:
         tables = self._tables_of(model, refs)
         if model.choosers in self.decl.entities:
-            for ns, (_, path) in relations_of(self.decl, model.choosers).items():
-                if ns in tables:
-                    self.spec_links |= read_by(self.decl, model.choosers, cexpr.parse(path))
+            ways = relations_of(self.decl, model.choosers)
+            self.formulas |= {(model.choosers, f"{ways[r.ns][1]}.{r.name}") for r in refs if r.ns in ways}
         for r in sorted(refs, key=lambda r: (r.ns, r.name)):
             entity = tables[r.ns]
             if entity is None and r.ns in SKIM_NS:

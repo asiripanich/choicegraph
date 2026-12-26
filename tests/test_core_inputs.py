@@ -226,9 +226,11 @@ def test_a_row_of_two_households_that_two_processes_hold_keeps_its_link(tmp_path
     assert one.height == 5 and one[link].null_count() == 0
     assert pl.concat([rows(part, table) for part in parts]).sort(one.columns[0]).equals(one)
     assert {name for part in parts for name in part.world._crossing} == {f"{table}.{link}"}
-    check = f"{link}.{'person_id' if table == 'lifts' else 'household_id'} > 0"
-    entities = tmp_path / "packages" / "base" / "entities.yaml"
+    entities, check = tmp_path / "packages" / "base" / "entities.yaml", f"{link} > 1"  # the id, which the row holds
     entities.write_text(entities.read_text().replace(f"  {table}: {{", f"  {table}: {{checks: [{{that: {check}}}], "))
+    each_process(tmp_path)
+    of_id, check = check, f"{link}.{'person_id' if table == 'lifts' else 'household_id'} > 0"
+    entities.write_text(entities.read_text().replace(of_id, check))
     assert rows(choicegraph.open(tmp_path), table).equals(one)
     with pytest.raises(DataError, match=f"check '{check}' reads through {table}.{link}, which leads to rows that an"):
         each_process(tmp_path)

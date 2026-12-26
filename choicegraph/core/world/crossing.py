@@ -16,8 +16,7 @@ import polars as pl
 
 from ...errors import DataError
 from ..packages.decl import HOUSEHOLDS, Declarations
-from ..packages.depends import Touched, read_by, stored
-from ..tables import expr as cexpr
+from ..packages.depends import Touched, followed
 from .links import reached
 
 if TYPE_CHECKING:
@@ -84,8 +83,8 @@ def read_across(world: World, table: str, formulas: Iterable[str]) -> list[str]:
     """The links that lead out of the world's share, among those these formulas on a table read through."""
     if not world._crossing:
         return []
-    read = set().union(*(read_by(world.decl, table, cexpr.parse(f)) for f in formulas))
-    return sorted(world._crossing.keys() & {f"{at}.{name}" for at, name in stored(world.decl, read)})
+    read = followed(world.decl, [(table, formula) for formula in formulas])
+    return sorted(world._crossing.keys() & {f"{at}.{name}" for at, name in read})
 
 
 def refused(decl: Declarations, link: str, found: Crossing, step: str, part: str) -> DataError:

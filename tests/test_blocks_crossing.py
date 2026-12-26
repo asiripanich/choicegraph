@@ -28,13 +28,20 @@ READERS = {
     ),
     "python": ("steps.py", 'step.draw("period", p["person_id"])', 'step.draw("period", p["friend"])'),
     "a filter": ("models/commute_mode.yaml", "utilities:", "filter: friend.seg\nutilities:"),
+    "a count": ("models/commute_mode.yaml", "chooser.seg", "person.n_fans"),
     "the shared phase": (
         "models/workplace_location.yaml",
         "p.pull * dest.pull",
         "p.pull * dest.pull * chooser.friend_seg",
     ),
     "nobody": ("steps.py", "(step):\n", '(step):\n    """No friend is read here."""\n'),
+    # the id alone, which the person's own row holds
+    "a spec, the id": ("models/commute_mode.yaml", "chooser.seg", "chooser.seg * (person.friend > 500)"),
+    "a filter, the id": ("models/commute_mode.yaml", "utilities:", "filter: person.has_friend\nutilities:"),
 }
+GO_ON = ("nobody", "the shared phase", "a spec, the id", "a filter, the id")
+PERSONS = """    derived: {friend_seg: friend.seg, has_friend: 1 - isnull(friend), n_fans: count(fans)}
+"""
 
 
 def with_friends(path, reader: str):
@@ -46,9 +53,9 @@ def with_friends(path, reader: str):
         (
             "entities.yaml",
             "      household: {to: households}\n",
-            "      household: {to: households}\n      friend: {to: persons}\n",
+            "      household: {to: households}\n      friend: {to: persons, back: fans}\n",
         ),
-        ("entities.yaml", "    attrs: [seg]\n", "    attrs: [seg]\n    derived: {friend_seg: friend.seg}\n"),
+        ("entities.yaml", "    attrs: [seg]\n", "    attrs: [seg]\n" + PERSONS),
         ("entities.yaml", "derived: {seg: person.seg}", "derived: {seg: person.seg, friend_seg: person.friend.seg}"),
     ]:
         text = (work / file).read_text()
@@ -68,7 +75,7 @@ def test_a_step_of_the_blocks_that_reads_of_a_friend_stops_the_run_before_its_fi
     assert not plan.problems
     opened = Project(ProjectDecl.load(project), graph=plan.graph)
     for n in (1, 3):
-        if n == 1 or reader in ("nobody", "the shared phase"):
+        if n == 1 or reader in GO_ON:
             _refuse_crossing(opened, plan, n)
             continue
         step = "make_tours" if reader == "python" else "commute_mode"
@@ -81,7 +88,8 @@ def test_a_step_of_the_blocks_that_reads_of_a_friend_stops_the_run_before_its_fi
 
 @pytest.mark.slow
 @pytest.mark.parametrize(
-    "reader, blocks_at_once", [("nobody", (3, 1)), ("nobody", (4, 2)), ("the shared phase", (3, 1))]
+    "reader, blocks_at_once",
+    [("nobody", (3, 1)), ("the shared phase", (3, 1)), ("a spec, the id", (4, 2)), ("a filter, the id", (3, 1))],
 )
 def test_a_link_to_another_household_that_no_block_reads_changes_nothing(tmp_path, reader, blocks_at_once):
     """A summary that reads it is left to the combine phase, and the tables keep the link."""

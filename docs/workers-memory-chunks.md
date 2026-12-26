@@ -110,7 +110,8 @@ such as a lift with a driver and a rider or a person with a friend, may be in on
 The run keeps such a link, and goes on while no step of the blocks reads through it. A step that does, by `friend.age` or
 by a derived column worked out from it, stops the run, which names the step and the link: before the first step, unless a
 step makes the link or its rows on the way. So does a step of the shared phase that several processes run, and a check of
-the input tables. For a step in Python, the names in its code and under its `with:` count as what it reads. A summary may
+the input tables. The friend's id alone, as in `isnull(friend)` or `friend != person_id`, is in the person's own row, so
+reading it stops nothing. For a step in Python, the names in its code and under its `with:` count as what it reads. A summary may
 read through the link: the combine phase works it out from every household's rows.
 
 With `--workers`, a run also stops when persons of several households move to one new household (a care home, say) before
