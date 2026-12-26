@@ -197,6 +197,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-calibration",
+        "Read a calibration in the browser",
+        "1:09",
+        "ui",
+        "How many targets are met, which are still off and why, and what the calibration changed.",
+        "Recorded with the development version, December 2026, with made-up targets",
+        commit="9717d04847a86303da0e3a1c8f33bf74ffc800bc",
+        section="#the-report-of-a-calibration",
+        group="videos-app",
+    ),
+    Video(
         "app-compare",
         "Compare runs in the browser",
         "1:06",

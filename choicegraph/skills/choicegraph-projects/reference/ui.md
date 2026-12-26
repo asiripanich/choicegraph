@@ -269,6 +269,7 @@ any other run as the base.
 
 ### The report of a calibration
 
+
 ![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)
 
 A run that [`choicegraph calibrate`](calibration.md) made opens on its report, and the list of runs says how many target rows each
