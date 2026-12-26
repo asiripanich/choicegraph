@@ -8,25 +8,25 @@
 <text x="288" y="88" text-anchor="end" fill="#191919">Local bus</text>
 <path d="M300,66h184.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="494.6" y="75" font-size="10">596</text>
 <path d="M300,79h356.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="666.0" y="88" font-size="10">1,137</text>
-<path d="M300,92h185.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="495.6" y="101" font-size="10">599</text>
+<path d="M300,92h185.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="495.1" y="101" font-size="10">597</text>
 <text x="288" y="138" text-anchor="end" fill="#191919">Light rail and ferry</text>
 <path d="M300,115h50.9q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="360.9" y="124" font-size="10">173</text>
 <path d="M300,128h113.8q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="423.8" y="137" font-size="10">372</text>
-<path d="M300,141h55.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="365.2" y="150" font-size="10">187</text>
+<path d="M300,141h54.5q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="364.5" y="150" font-size="10">185</text>
 <text x="288" y="186" text-anchor="end" fill="#191919">Express bus</text>
 <path d="M300,164h2.5q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="312.5" y="173" font-size="10">20</text>
 <path d="M300,177h42.9q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="352.9" y="186" font-size="10">148</text>
-<path d="M300,190h16.4q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="326.4" y="199" font-size="10">64</text>
+<path d="M300,190h16.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="326.2" y="199" font-size="10">64</text>
 <text x="288" y="236" text-anchor="end" fill="#191919">BART</text>
 <path d="M300,213h58.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="368.6" y="222" font-size="10">198</text>
 <path d="M300,226h110.5q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="420.5" y="235" font-size="10">362</text>
-<path d="M300,239h63.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="373.2" y="248" font-size="10">212</text>
+<path d="M300,239h64.4q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="374.4" y="248" font-size="10">216</text>
 <text x="288" y="284" text-anchor="end" fill="#191919">Commuter rail</text>
 <path d="M300,262h2.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="312.2" y="271" font-size="10">19</text>
 <path d="M300,275h5.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="315.0" y="284" font-size="10">28</text>
-<path d="M300,288h4.3q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="314.3" y="297" font-size="10">26</text>
+<path d="M300,288h4.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="314.0" y="297" font-size="10">25</text>
 <text x="288" y="334" text-anchor="end" fill="#191919">By car to a station</text>
 <path d="M300,311h95.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="405.6" y="320" font-size="10">315</text>
 <path d="M300,324h129.5q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="439.5" y="333" font-size="10">422</text>
-<path d="M300,337h103.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="413.6" y="346" font-size="10">340</text>
+<path d="M300,337h104.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="414.1" y="346" font-size="10">341</text>
 </svg>

@@ -24,12 +24,13 @@ here can be judged against what people really did.
 | | observed | as shipped | fitted |
 | --- | ---: | ---: | ---: |
 | survey targets met | | 59 of 182 | **182 of 182** |
-| trips by taxi and ride hail | 1.1% | 6.5% | 2.2% |
+| trips by taxi and ride hail | 1.1% | 6.5% | 2.3% |
 | transit trips of a weekday, by people who walk to the stop | 1.01 million | 2.05 million | 1.09 million |
 | vehicle miles on the counted roads, over the count | | 0.98 | 0.99 |
 | how far a road link is typically off | | 21% | 19% |
 
-"As shipped" is the model with the constants that come with ActivitySim.
+"As shipped" is the model with the constants that come with ActivitySim. Both columns are runs of all 2.9 million households, except that
+the 59 were counted in a run of 50,000.
 
 **Not everything is right yet.** The models still make more trips than the survey found, and the transit riders change lines too often.
 [What the fit does not show](bay-area-fit.md#what-this-does-not-show) has the list.

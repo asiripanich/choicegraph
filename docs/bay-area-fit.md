@@ -13,7 +13,8 @@ a road link is typically off by 19% of its count, from 21%.
 :width: 100%
 ```
 
-The other two targets are how far pupils and students travel to school.
+The other two targets are how far pupils and students travel to school. All of this is what the runs' people chose, not the chances
+that the fit works with.
 
 ## The steps
 
@@ -28,8 +29,8 @@ changes how people weigh time, cost or walking, so a dearer fare or a new line s
 ## Before and after
 
 Both are runs of the whole region, with its 2.9 million households: as shipped is [the run beside the traffic counts](bay-area-counts.md),
-and fitted is the same with the new constants. The models were fitted on 50,000 and 200,000 of the households, so most of the region is
-new to them.
+and fitted is the same with the new constants, started from the road times of an earlier run. The models were fitted on 50,000 and
+200,000 of the households, so most of the region is new to them. Only the 59 targets met as shipped are from a run of 50,000.
 
 ```{image} _static/bay-area/fit-trips-by-mode.svg
 :alt: Three bars for each way to travel, its share of a weekday's trips observed, in the model as shipped, and in the fitted model.
@@ -60,7 +61,8 @@ The surveys can't show whether the fit went too far, because the models were fit
 | vehicles in San Mateo county, over the count | 0.83 | 0.91 |
 | vehicles on the seven toll bridges, over the count | 1.20 | 1.15 |
 
-San Mateo county had too few commuters from San Francisco, and the fit gave it the number of the census.
+San Mateo county had too few commuters from San Francisco, and the fit gave it the number of the census. Not every road came closer: the
+Bay Bridge went from 1.22 to 1.28 times its count.
 
 The operators' own counts of their boardings are a harder test:
 
@@ -73,7 +75,7 @@ They came much closer, but two things are not right yet:
 
 - **Riders who go by car to a station are missing**, 340,000 trips a weekday. The model puts only those who walk to transit on its
   lines. Most of the others take BART, so its bar can't reach the count.
-- **Riders change lines too often.** They board 1.72 lines a trip, where the surveys have 1.17. At that rate there would be 600,000 boardings
+- **Riders change lines too often.** They board 1.71 lines a trip, where the surveys have 1.17. At that rate there would be 600,000 boardings
   fewer. MTC's own transit times have 1.5 boardings for the same trips, so part of it is who takes transit and to where, and part is
   the lines they take.
 
