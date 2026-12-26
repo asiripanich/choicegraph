@@ -238,6 +238,11 @@ PROJECT = obj(
                 "state": described(
                     BOOL, "false leaves out the tables and the choices, which explain and resume read (default true)"
                 ),
+                "margin": described(
+                    BOOL,
+                    "true keeps how far ahead of the runner-up each choice came, a column of the choice log, with "
+                    "method: eet (default false)",
+                ),
                 "checkpoints": {
                     "anyOf": [
                         {"enum": ["all", "none"]},

@@ -632,6 +632,8 @@ class StepContext:
         """Put what `result` chose in the choice log, under the name `model` (left out: the result's own)."""
         if self.contract is not None:
             self.contract.record()
+        if not self.project._keep_margin:  # save: margin:
+            result = replace(result, margin=None)
         self.project.log._record(result, run=self.project.run_id, model=model)
 
     def record_shadow(self, model: str, method: str, rounds: list[dict]) -> None:

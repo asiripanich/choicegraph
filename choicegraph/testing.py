@@ -24,6 +24,7 @@ from .core.project import Project
 from .core.settings.project_decl import ProjectDecl
 
 TINY_MB = 0.01  # a few choosers a chunk on a small project
+LOG_DIGITS = 1e-6  # the choice log keeps seven digits of a probability and a logsum
 
 
 def assert_chunking(
@@ -34,7 +35,7 @@ def assert_chunking(
     project's steps should leave it out. options: the run's, as choicegraph.open takes them."""
     whole, small = (_run(root, packages, mb, options) for mb in (None, tiny_mb))
     assert whole[0].height, f"{root}: the run logged no choices, so chunking was not tried"
-    assert_frame_equal(small[0], whole[0], check_exact=False, rel_tol=1e-9, abs_tol=1e-12)
+    assert_frame_equal(small[0], whole[0], check_exact=False, rel_tol=LOG_DIGITS, abs_tol=1e-12)
     for name, table in whole[1].items():
         assert_frame_equal(small[1][name], table, check_exact=False, rel_tol=1e-9, abs_tol=1e-12)
 

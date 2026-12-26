@@ -14,6 +14,7 @@ from choicegraph.core.estimation.bundle import Bundle, positions
 from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
+from choicegraph.testing import LOG_DIGITS
 from citydata import copy_city, copy_loop
 from mtcdata import copy_slice, copy_starter
 from projects import rewrite
@@ -675,7 +676,7 @@ def check_allocation(b: Bundle, allocated: list[pl.DataFrame]) -> None:
         both = took.filter(occup=level).join(logged, left_on="tour_id", right_on="key", validate="1:1")
         assert both.height == logged.height
         # a run logs which of two vehicles of one type it was, and the tours hold the type: they are as likely
-        np.testing.assert_allclose(both["p"], both["prob"], rtol=0, atol=1e-12)
+        np.testing.assert_allclose(both["p"], both["prob"], rtol=0, atol=LOG_DIGITS)
 
 
 @pytest.mark.slow

@@ -231,8 +231,8 @@ def test_the_logs_of_blocks_become_one(world, tmp_path):
     assert whole.view("tour_mode")["tour_mode"].to_list() == ["car", "walk", "walk", *["bus"] * 5]
     assert whole.reasons.height == 16
     of_model = tmp_path / "whole" / "choices" / "iteration=0" / "model=tour_mode"
-    assert sorted(p.name for p in of_model.iterdir()) == ["block-1.parquet", "block-2.parquet"]
-    assert not list(tmp_path.glob("[ab]/choices/**/*.parquet"))  # moved
+    assert [p.name for p in of_model.iterdir()] == ["part.parquet"]  # as in a run of one process
+    assert not list(tmp_path.glob("[ab]/choices/**/*.parquet"))  # not on the disk twice
     assert not (tmp_path / "outputs").exists()  # no loop
 
 
