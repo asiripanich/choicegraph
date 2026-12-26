@@ -2364,7 +2364,8 @@ def run(
                 f"  the rerun differs from what the solve expected by up to {off.max():.2f} tolerances "
                 f"({m.name}: {row}): {why}, which the next solve allows for"
             )
-        if cost(values) < cost(best_values):
+        # every row inside is what was asked for, also where one row outside in an earlier pass adds up to less
+        if far(values).max() <= 1 or cost(values) < cost(best_values):
             best_x, best_values, best_number, since_best = x, values, len(rows), 0
         else:
             since_best += 1

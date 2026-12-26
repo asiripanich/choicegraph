@@ -16,7 +16,7 @@ from calibration_city import CALIBRATION
 from choicegraph import SpecError
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
-from choicegraph.core.calibration.solve import SpsaState, log_ratio, loss, solve, spsa
+from choicegraph.core.calibration.solve import Solved, SpsaState, log_ratio, loss, solve, spsa
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.settings import calibration, coefficient_rows, fitted, parameters
@@ -850,6 +850,26 @@ def test_an_earlier_pass_that_was_nearer_is_run_again_from_its_shifts(city, caps
     assert main(["run", str(city), "--scenario", "modes", "--name", "again", *OPT, "-q", "--no-compile"]) == 0
     both = [city / "runs" / n / "outputs" / "travel" / "summaries" / "mode_shares.csv" for n in ("modes", "again")]
     assert pl.read_csv(both[0]).equals(pl.read_csv(both[1]))
+
+
+@pytest.mark.parametrize("furthest", [[9.0, 1.2, 0.9], [9.0, 1.2, 1.3, 0.9]])
+def test_the_pass_that_finds_every_row_inside_is_the_one_kept(city, capsys, monkeypatch, furthest):
+    """Also when all its rows are a little off, which adds up to more than the one row outside of an earlier pass."""
+
+    def values(self, x):
+        rows, number = self.plan.matched[0].rows, round(float(x[0]) / 0.01)
+        gaps = np.full(rows.height, furthest[number])
+        gaps[1:] *= number + 1 == len(furthest)  # the first row alone is off, until the last pass
+        return rows["target"].to_numpy() + gaps * rows["tolerance"].to_numpy()
+
+    monkeypatch.setattr(calibrate.Pass, "values", values)
+    monkeypatch.setattr(
+        calibrate, "solve", lambda f, x, lo, hi, target, *_, **kw: Solved(x + 0.01, target, None, 1, "")
+    )
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out, last = capsys.readouterr().out, len(furthest)
+    assert f"pass {last} is kept" in out and f"after {last} passes: 7 of 7 target rows inside (every calibrated" in out
+    assert pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")["inside"].all()
 
 
 def test_a_mistake_leaves_the_earlier_calibrations_result_as_it_was(city, capsys):
