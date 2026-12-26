@@ -37,7 +37,7 @@ A scenario file holds any of these keys, and only what it changes:
 A coefficient CSV has the columns `name`, `index` and `value`, and names a row the way the model's own CSV does,
 with the alternative last in the slash form of the index:
 
-```text
+```csv
 # scenarios/dearer_driving.csv: the rows that change, nothing else
 name,index,value
 coef_ivt,work,-0.03

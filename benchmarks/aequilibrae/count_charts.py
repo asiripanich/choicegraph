@@ -15,19 +15,26 @@ from pathlib import Path
 import polars as pl
 from compare_counts import PERIODS, rmse, with_volumes
 
-COUNTED, CARS, TRUCKS = "#9a9a9a", "#6a4ce2", "#b5a6f0"
-INK, SOFT, GRID = "#191919", "#666666", "#e6e6e6"
-# the model over the count, up to each limit: too few in reds, near in grey, too many in blues
-SHADES = [(0.75, "#c23b22", "under 0.75"), (0.9, "#ee9f86", "0.75 to 0.90"), (1.1, "#bdbdbd", "0.90 to 1.10")]
-SHADES += [(1.25, "#86b0ea", "1.10 to 1.25"), (math.inf, "#2457b5", "over 1.25")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs"))
+from _look import FONT, token
+
+COUNTED, CARS, TRUCKS = token("rest"), token("focus"), token("focus-soft")
+INK, SOFT, GRID, PAPER = token("ink"), token("mid"), token("line"), token("paper")
+# the model over the count, up to each limit: too few in orange, near in grey, too many in violet
+SHADES = [
+    (0.75, token("low"), "under 0.75"),
+    (0.9, token("low-soft"), "0.75 to 0.90"),
+    (1.1, token("rest-soft"), "0.90 to 1.10"),
+]
+SHADES += [(1.25, token("high-soft"), "1.10 to 1.25"), (math.inf, token("high"), "over 1.25")]
 CITIES = {"San Francisco": (37.75, -122.66), "Oakland": (37.83, -122.08), "San Jose": (37.3, -121.83)}
 CITIES |= {"Santa Rosa": (38.44, -122.68), "Vallejo": (38.12, -122.2), "Livermore": (37.66, -121.77)}
 HEAD = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{label}" '
-    'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="' + SOFT + '">\n'
-    '<rect width="{w}" height="{h}" rx="6" fill="#ffffff"/>\n<text x="16" y="24" font-weight="600" fill="'
-    + INK
-    + '">{title}</text>\n'
+    'font-family="' + FONT + '" font-size="13" fill="' + SOFT + '">\n'
+    '<rect width="{w}" height="{h}" rx="6" fill="'
+    + PAPER
+    + '"/>\n<text class="cg-title" x="16" y="24">{title}</text>\n'
 )
 
 
@@ -156,10 +163,10 @@ def by_place(points: pl.DataFrame) -> str:
     for lat, lon, ratio in spots.select("latitude", "longitude", "ratio").iter_rows():
         colour = next(c for limit, c, _ in SHADES if ratio < limit)
         out.append(
-            f'<circle cx="{x(lon):.1f}" cy="{y(lat):.1f}" r="4" fill="{colour}" stroke="#fff" stroke-width="0.5"/>'
+            f'<circle cx="{x(lon):.1f}" cy="{y(lat):.1f}" r="4" fill="{colour}" stroke="{PAPER}" stroke-width="0.5"/>'
         )
     out += [
-        f'<text x="{x(lon):.1f}" y="{y(lat):.1f}" text-anchor="middle" fill="{INK}" stroke="#fff" stroke-width="3" paint-order="stroke">{city}</text>'
+        f'<text x="{x(lon):.1f}" y="{y(lat):.1f}" text-anchor="middle" fill="{INK}" stroke="{PAPER}" stroke-width="3" paint-order="stroke">{city}</text>'
         for city, (lat, lon) in CITIES.items()
     ]
     below = -math.inf
