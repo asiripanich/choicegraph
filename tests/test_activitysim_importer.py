@@ -261,6 +261,11 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
     assert any(u.startswith("p.fixed_0_5[purpose]") for u in utilities)
 
 
+@pytest.mark.parametrize("asim", ["@df.mode ==  'Walk  Local'", "mode == 'Walk  Local'", "mode ==\n 'Walk  Local'"])
+def test_a_text_keeps_its_spaces(asim):
+    assert _t(asim) == "chooser.mode == 'Walk  Local'"
+
+
 def test_isna_and_notna_are_isnull():
     assert _t("df.parking_hourly.isna()") == "isnull(chooser.parking_hourly)"
     assert _t("df.parking_hourly.notna()") == "not isnull(chooser.parking_hourly)"

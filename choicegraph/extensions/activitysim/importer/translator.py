@@ -29,6 +29,7 @@ from typing import Any
 
 from polars.exceptions import PolarsError
 
+from choicegraph.core.tables.expr import one_line
 from choicegraph.expressions import BINARY
 
 from .constants import Named, NamedTable, plain
@@ -1055,7 +1056,7 @@ def _closes_at_end(text: str) -> bool:
 
 def parse(text: str, *, python: bool = False) -> ast.expr:
     """The tree of an expression as pandas.eval reads it, or as Python does."""
-    text = " ".join(text.split())
+    text = one_line(text)
     if not python and ("&" in text or "|" in text):
         text = _pandas_precedence(text)
     text = re.sub(r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text))  # as in `a & not b`
