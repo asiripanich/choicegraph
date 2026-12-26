@@ -3,6 +3,14 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+- **The Graph tab** of `choicegraph ui`: the whole model on one page, a card for each stage and every step by name. Click a step to see what
+  feeds it and what it feeds, **All the way** for all that a change to it can reach, or a table to see which steps write and read it. A step opens
+  from there to edit it, and **Show in the graph** in its menu leads back.
+- The page of `choicegraph graph -o page.html`, also the `graph.html` of a run, has the same drawing. It opens on a phone too, and is a third of the
+  size (240 KB, was 700 KB), as it no longer carries vis-network.
+
 ## 0.2.0 (unreleased)
 
 Calibration, estimation, uncertainty studies, `explain` in plain sentences, a comparison with ActivitySim choice by choice,

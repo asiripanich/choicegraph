@@ -1,14 +1,14 @@
 /* The drawing of graph.js, on the page of `choicegraph graph -o page.html` and in `choicegraph ui`. Dark where the page
-   says it can be (color-scheme). The colours of the lines are told apart also by people who see few colours, in this order. */
+   says it can be (color-scheme). The colours of the tables are told apart also by people who see few colours, in this order. */
 .graph {
   --g-page: light-dark(#fff, #16161b); --g-ink: light-dark(#17171c, #efeff3); --g-quiet: light-dark(#5d5f6b, #a6a8b5);
   --g-off: light-dark(#a0a2b0, #686b7a); --g-faint: light-dark(#d9dae1, #3a3c47); --g-edge: light-dark(#e3e3e9, #33343d);
   --g-hover: light-dark(#f3edfd, #2c2147); --g-acc: light-dark(#6420d8, #b592ff); --g-bad: light-dark(#b3470a, #f58a4f);
   --g-in: light-dark(#1d65ba, #5aa6f7); --g-in-back: light-dark(#e6f0fc, #172c44);
   --g-out: light-dark(#b3470a, #f58a4f); --g-out-back: light-dark(#fdebdd, #44260f);
-  --g-line-1: light-dark(#257de0, #338ced); --g-line-2: light-dark(#f47230, #e76624); --g-line-3: light-dark(#00b894, #00a888);
-  --g-line-4: light-dark(#f2a600, #d28e05); --g-line-5: light-dark(#ee7fac, #e24d8b); --g-line-6: light-dark(#008a17, #0aac23);
-  --g-line-7: light-dark(#6a4ce2, #9887ef); --g-others: light-dark(#b9bac6, #5a5c69);
+  --g-table-1: light-dark(#257de0, #338ced); --g-table-2: light-dark(#f47230, #e76624); --g-table-3: light-dark(#00b894, #00a888);
+  --g-table-4: light-dark(#f2a600, #d28e05); --g-table-5: light-dark(#ee7fac, #e24d8b); --g-table-6: light-dark(#008a17, #0aac23);
+  --g-table-7: light-dark(#6a4ce2, #9887ef); --g-others: light-dark(#b9bac6, #5a5c69);
   display: flex; flex-direction: column; min-height: 0; color: var(--g-ink); background: var(--g-page); font-size: 14px; line-height: 1.45;
 }
 .graph * { box-sizing: border-box; }
@@ -16,49 +16,45 @@
 .g-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px; border-bottom: 1px solid var(--g-edge); }
 .g-find { width: 220px; border: 1px solid var(--g-off); border-radius: 7px; padding: 6px 10px; font: inherit; font-size: 13px; color: inherit; background: var(--g-page); }
 .g-none { color: var(--g-bad); font-size: 13px; }
-.g-key { margin-left: auto; font-size: 13px; color: var(--g-quiet); }
-.g-key i { display: inline-block; vertical-align: -2px; border-radius: 50%; margin: 0 6px 0 10px; }
-.g-ring { width: 14px; height: 14px; border: 2.6px solid var(--g-ink); }
-.g-dot { width: 12px; height: 12px; border: 3px solid var(--g-line-1); }
+.g-far { display: flex; gap: 2px; border: 1px solid var(--g-edge); border-radius: 8px; padding: 2px; }
+.graph .g-far button { border: 0; background: none; border-radius: 6px; padding: 4px 10px; font-size: 13px; color: var(--g-quiet); }
+.graph .g-far button[aria-pressed=true] { background: var(--g-hover); color: var(--g-ink); }
+.g-key { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 13px; }
+.graph .g-key button, .g-key span { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; border-radius: 6px; padding: 4px 8px; }
+.g-key span { color: var(--g-quiet); }
+.graph .g-key button:hover { background: var(--g-hover); }
+.graph .g-key button[aria-pressed=true] { background: var(--g-ink); color: var(--g-page); }
+.g-key i, .g-row i { flex: none; width: 9px; height: 9px; border-radius: 3px; }
 .g-body { flex: 1; min-height: 0; display: flex; }
-.g-draw { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 0 20px 24px; }
-.g-draw svg { display: block; }
-.g-draw text { fill: var(--g-ink); }
-.g-draw .g-head { position: sticky; top: 0; z-index: 1; background: var(--g-page); }
-.g-draw .g-table { font-size: 13px; font-weight: 500; }
-.g-draw .g-pick { cursor: pointer; }
-.g-draw .g-pick:hover, .g-draw .g-table.g-on { fill: var(--g-acc); font-weight: 600; }
-.g-draw .g-stage { font-size: 13px; font-weight: 600; }
-.g-draw .g-said { font-size: 12.5px; fill: var(--g-quiet); text-anchor: middle; }
-.g-line { fill: none; stroke-linecap: round; }
-.g-before { stroke: var(--g-faint); stroke-width: 1.5; stroke-dasharray: 1 5; }
-.g-loop { fill: none; stroke-width: 2.5; stroke-dasharray: 6 4; }
-.g-row { cursor: pointer; outline: 0; }
-.g-hit, .g-back { fill: transparent; }
-.g-row:hover .g-back { fill: var(--g-hover); }
-.g-row:focus-visible .g-back { stroke: var(--g-acc); stroke-width: 2; }
-.g-wire { stroke: var(--g-ink); stroke-width: 1.4; }
-.g-writes { fill: var(--g-page); stroke: var(--g-ink); stroke-width: 2.6; }
-.g-reads { fill: var(--g-page); stroke-width: 1; }
-.g-draw .g-name { font-size: 14px; }
-.g-draw .g-columns { font-size: 12.5px; fill: var(--g-quiet); }
-.g-draw .g-wrong { font-size: 14px; font-weight: 700; fill: var(--g-bad); }
-.g-in .g-back { fill: var(--g-in-back); }
-.g-out .g-back { fill: var(--g-out-back); }
-.g-row.g-picked .g-back { fill: var(--g-ink); }
-.g-draw .g-in .g-name { fill: var(--g-in); font-weight: 600; }
-.g-draw .g-out .g-name { fill: var(--g-out); font-weight: 600; }
-.g-draw .g-picked .g-name, .g-draw .g-picked .g-columns { fill: var(--g-page); }
-.g-draw .g-picked .g-name { font-weight: 600; }
-.g-off .g-wire { stroke: var(--g-faint); }
-.g-off .g-writes { stroke: var(--g-off); }
-.g-draw .g-off .g-name { fill: var(--g-off); }
-.g-draw .g-off .g-columns { fill: transparent; }
+.g-draw { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 14px 26px 24px; }
+.g-loop { margin: 0 0 12px; font-size: 13px; color: var(--g-quiet); }
+.g-cards { position: relative; column-gap: 54px; }
+.g-cards > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.g-wire { fill: none; opacity: .6; }
+.g-wire.g-in { stroke: var(--g-in); }
+.g-wire.g-out { stroke: var(--g-out); }
+.g-wire.g-back { stroke-dasharray: 5 4; }
+.g-behind { fill: var(--g-page); }
+.g-card { position: relative; break-inside: avoid; margin: 0 0 12px; padding: 6px 5px 5px; background: var(--g-page); border: 1px solid var(--g-edge); border-radius: 10px; }
+.g-card.g-long { break-inside: auto; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.g-card h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 6px 2px; font-size: 13px; font-weight: 600; color: var(--g-quiet); break-after: avoid; }
+.g-card h3 span { font-weight: 400; white-space: nowrap; }
+.graph .g-row { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 25px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; text-align: left; line-height: 1.2; break-inside: avoid; overflow-wrap: anywhere; }
+.graph .g-row:hover { background: var(--g-hover); }
+.graph .g-row:focus-visible, .graph .g-key button:focus-visible { outline: 2px solid var(--g-acc); outline-offset: -1px; }
+.g-wrong { margin-left: auto; color: var(--g-bad); }
+.graph .g-row.g-in { background: var(--g-in-back); color: var(--g-in); font-weight: 600; }
+.graph .g-row.g-out { background: var(--g-out-back); color: var(--g-out); font-weight: 600; }
+.graph .g-row.g-far-in { color: var(--g-in); outline: 1px dashed; outline-offset: -2px; }
+.graph .g-row.g-far-out { color: var(--g-out); outline: 1px dashed; outline-offset: -2px; }
+.graph .g-row.g-picked { background: var(--g-ink); color: var(--g-page); font-weight: 600; }
+.graph .g-row.g-off { color: var(--g-off); }
+.g-off i { opacity: .4; }
 .g-panel { width: 310px; flex: none; overflow: auto; border-left: 1px solid var(--g-edge); padding: 14px 16px 30px; font-size: 13px; }
 .g-panel h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .g-panel h4 { margin: 16px 0 2px; font-size: 13px; font-weight: 600; }
-.g-panel h4.g-in { color: var(--g-in); }
-.g-panel h4.g-out { color: var(--g-out); }
+.g-panel .g-in { color: var(--g-in); }
+.g-panel .g-out { color: var(--g-out); }
 .g-panel p { margin: 4px 0; color: var(--g-quiet); overflow-wrap: anywhere; }
 .g-panel p.g-bad { color: var(--g-bad); }
 .g-panel ul { list-style: none; margin: 0; padding: 0; }
@@ -68,9 +64,19 @@
 .graph .g-link:hover { text-decoration: underline; }
 .graph .g-open { border: 0; border-radius: 7px; background: var(--g-ink); color: var(--g-page); padding: 6px 12px; margin: 2px 0 6px; }
 .graph .g-close { float: right; border: 0; background: none; font-size: 20px; line-height: 1; padding: 4px 8px; margin: -4px -8px 0 0; color: var(--g-quiet); }
+.graph .g-more { display: none; }
 @media (max-width: 800px) {
-  .g-draw { padding: 0 12px 24px; }
+  .g-bar { padding: 8px 12px; gap: 6px 10px; }
+  .g-find { flex: 1 1 130px; width: 130px; }
+  .graph .g-key button, .g-key span { padding: 4px 6px; }
+  .g-draw { padding: 12px 12px 24px; }
+  .g-cards { column-gap: 20px; }
+  .g-card { padding: 6px 3px; }
+  .g-card h3 { margin: 0 4px 2px; }
+  .graph .g-row { min-height: 30px; padding: 2px 4px; gap: 6px; font-size: 13px; }
   .g-body { flex-direction: column; }
-  .g-panel { width: auto; max-height: 42vh; border-left: 0; border-top: 1px solid var(--g-edge); }
-  .g-panel.g-empty { display: none; }
+  .g-panel { width: auto; max-height: 50vh; border-left: 0; border-top: 1px solid var(--g-edge); padding-bottom: 14px; }
+  .g-panel.g-empty, .g-panel:not(.g-full) .g-rest { display: none; }
+  .graph .g-open { margin-right: 14px; }
+  .graph .g-more { display: inline-block; border: 0; background: none; padding: 4px 0; color: var(--g-acc); }
 }

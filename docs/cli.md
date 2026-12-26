@@ -323,31 +323,29 @@ $ choicegraph graph examples/mtc_small --io -o mtc_small-io.svg
 
 Without `-o` it prints Mermaid text. With it, the format follows the file's extension, or `--format`: `.html` is an
 interactive page to explore, `.svg` a picture, and `.dot`, `.json`, `.mmd` and `.md` work too. No format needs Graphviz or a
-network: the SVG layout is built in, and the HTML page carries the library that draws it
-([vis-network](https://visjs.github.io/vis-network/)).
+network: the SVG layout is built in, and the HTML page carries all it needs.
 
 ### The interactive page
 
-`-o page.html` writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>.
+`-o page.html` writes one file, about 240 KB, that opens in any browser.
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Graph tab](ui.md#the-graph) of
+`choicegraph ui` has the same drawing, always up to date, and opens a step to edit it.
 
-An arrow says the second step reads what the first writes; hover over it for the
-columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
-than 15 steps opens with one box per stage.
+![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
+
+Every step stands on the page by name. Each card is a [stage](models/steps.md#stages); read down the columns for the order they
+run in. The colour before a step is the table that it writes.
 
 | to | do |
 |---|---|
-| see the steps of a stage | double-click it, or Open in the panel |
-| see what feeds a step and what it feeds | click it; the panel names the columns, and each name there is a link |
+| see what feeds a step (blue) and what it feeds (orange) | click it; the panel names the columns, and each name there is a link |
+| see everything it depends on and everything it changes | **All the way** adds the steps linked through others, with a dashed line around them |
+| see which steps write a table and which only read it | click the table above the drawing |
 | find a step or a table | type its name in the search box |
-| see the tables, measures and skims a step touches | Show tables, then click the step |
-| see every arrow | Show implied arrows: those left out because a longer path already joins the two steps |
 
-Dashed orange arrows point back in the run order: a skim or measure read in the next
-iteration of a [loop](models/loops.md). What a `prepare: python:` function reads besides
-the columns it is given has no arrow.
-
-The graph runs left to right in a wide window and top to bottom in a narrow one.
+↻ marks the stages that a [loop](models/loops.md) repeats, and a line above the drawing says what the next pass reads from the one
+before. A dashed wire is such a step back in the run order. What a `prepare: python:` function reads besides the columns it is given
+has no wire.
 
 ### Reading the SVG
 

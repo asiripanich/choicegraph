@@ -122,6 +122,22 @@ data:
 
 Nothing in a run reads these words.
 
+## The graph
+
+![the Graph tab with tour_mode_choice picked: 16 steps that feed it in blue, 7 that it feeds in orange, and a wire from each](ui-graph.png)
+
+The **Graph** tab shows the whole model on one page: every step by name, a card for each stage, read down the columns in the order
+they run. The colour before a step is the table that it writes.
+
+- **Click a step**: what feeds it turns blue, what it feeds turns orange, and the panel names the columns that pass between them.
+  **Open the step** goes to its page to edit it. The way back is **Show in the graph** in the step's **⋯** menu.
+- **All the way** adds the steps that are linked through others: everything a change to this step can reach.
+- **Click a table** above the drawing: blue steps write it, orange ones only read it.
+- **!** marks a step that does not fit.
+
+The drawing follows your files as the other screens do, and the address keeps what is picked.
+[`choicegraph graph -o page.html`](cli.md#the-interactive-page) saves the same drawing as a page to send to someone.
+
 ## Editing a model
 
 ![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)

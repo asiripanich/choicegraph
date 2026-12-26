@@ -135,7 +135,7 @@ def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
     find.fill("tours")
     find.press("Enter")
     panel.get_by_role("heading", name="tours", exact=True).wait_for()
-    assert "make tours" in panel.inner_text().split("Written by")[1].split("Read by")[0]
+    assert "make tours" in panel.inner_text().split("Written by")[1].split("Only read by")[0]
     # a file changes: the drawing follows, and says which step does not fit
     spec = city / "packages/travel/models/tour_mode.yaml"
     spec.write_text(spec.read_text(encoding="utf-8").replace("transit_pass", "transit_past"), encoding="utf-8")

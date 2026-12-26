@@ -1,5 +1,6 @@
-// The model system as lines: a line for each table, a row for each step in the order it runs, and a stop on the lines
-// that the step writes or reads. Pick a step and the steps that feed it and that it feeds are lit.
+// The model system on one page: a card for each stage in the order it runs, read down the columns like a newspaper, with
+// every step by name. The square before a step has the colour of the table it writes. Pick a step and the steps that feed
+// it and that it feeds are lit, with a wire from each; pick a table and the steps that write and read it are.
 //
 // The page of `choicegraph graph -o page.html` and the Graph screen of `choicegraph ui` both draw with this file.
 //   const graph = drawGraph(root, data, { picked, onPick, open, marks });
@@ -9,8 +10,7 @@
 //     marks   {step id: words}: steps with something wrong
 //   graph.pick(id), graph.update(data, marks), graph.stop()
 
-const LINES = 7;  // tables with a line of their own, as many as there are colours; the others share a grey one
-const OTHERS = "others";
+const COLOURS = 7;  // tables with a colour of their own; the others share a grey one
 const INTO = new Set(["chooser", "alternatives", "uses", "reads", "skims"]);  // table to step
 const OUT = new Set(["writes", "publishes"]);  // step to table
 
@@ -30,14 +30,13 @@ function el(tag, props = {}, ...inside) {
   e.append(...inside);
   return e;
 }
-function mark(tag, props, text) {  // an element of the drawing
-  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+function wire(props) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", "path");
   for (const [k, v] of Object.entries(props)) e.setAttribute(k, v);
-  if (text !== undefined) e.textContent = text;
   return e;
 }
 
-/** What the drawing needs of the data: the steps in run order, their stages, and the tables with a line. */
+/** What the drawing needs of the data: the steps in run order, their stages, and the tables with a colour. */
 export function read(data) {
   const nodes = new Map(data.nodes.map((n) => [n.id, n]));
   const steps = data.nodes.filter((n) => n.order).sort((a, b) => a.position - b.position);
@@ -45,9 +44,9 @@ export function read(data) {
   const stages = [];
   steps.forEach((s, i) => {
     const last = stages[stages.length - 1];
-    const run = i < data.planned;
-    if (last && last.name === s.stage && last.package === s.package && last.run === run) last.steps.push(s);
-    else stages.push({ name: s.stage || s.package, package: s.package, run, steps: [s] });
+    const run = i < data.planned, name = s.stage || s.package;
+    if (last && last.name === name && last.package === s.package && last.run === run) last.steps.push(s);
+    else stages.push({ name, package: s.package, run, steps: [s] });
   });
   // what each step reads and writes: table id -> true when it writes it
   const touches = new Map(steps.map((s) => [s.id, new Map()]));
@@ -71,132 +70,157 @@ export function read(data) {
     count.set(table, (count.get(table) || 0) + 1);
     if (writes) live.add(table);
   }
-  const own = new Set([...live].sort((a, b) => count.get(b) - count.get(a)).slice(0, LINES));
-  const lines = data.nodes.filter((n) => own.has(n.id)).sort((a, b) => (b.kind === "skims") - (a.kind === "skims")).map((n) => n.id);
-  if ([...count.keys()].some((t) => !own.has(t))) lines.push(OTHERS);
-  const lineOf = (table) => own.has(table) ? table : OTHERS;
+  const known = (t) => chooses.has(t) || nodes.get(t).kind === "skims";  // before the tables that steps only pass to each other
+  const own = new Set([...live].sort((a, b) => known(b) - known(a) || count.get(b) - count.get(a)).slice(0, COLOURS));
+  const tables = data.nodes.filter((n) => own.has(n.id)).sort((a, b) => (b.kind === "skims") - (a.kind === "skims")).map((n) => n.id);
+  // a step has the colour of the last of these that it writes: tours for one that writes persons too
+  const main = new Map(steps.map((s) => [s.id, tables.filter((t) => touches.get(s.id).get(t)).pop()]));
   const from = new Map(steps.map((s) => [s.id, []])), to = new Map(steps.map((s) => [s.id, []]));
   for (const d of data.depends) if (row.has(d.src) && row.has(d.dst)) { from.get(d.dst).push(d); to.get(d.src).push(d); }
   const inOrder = (key) => (a, b) => row.get(a[key]) - row.get(b[key]);
   for (const l of from.values()) l.sort(inOrder("src"));
   for (const l of to.values()) l.sort(inOrder("dst"));
-  return { data, nodes, steps, row, stages, touches, lines, lineOf, from, to };
+  return { data, nodes, steps, row, stages, touches, tables, main, from, to };
 }
 
-/** How a step stands to what is picked: "picked", "in" (feeds it), "out" (it feeds), "off", or "" when nothing is picked. */
-export function standing(m, picked, id) {
-  if (!picked) return "";
-  if (id === picked) return "picked";
-  if (!m.row.has(picked)) return m.touches.get(id).has(picked) ? m.touches.get(id).get(picked) ? "in" : "out" : "off";
-  if (m.from.get(picked).some((d) => d.src === id)) return "in";
-  return m.to.get(picked).some((d) => d.dst === id) ? "out" : "off";
+/** Every step that `id` is linked to through others within one pass: what it needs (from), or what it reaches (to). */
+function reach(m, links, end, id) {
+  const seen = new Set([id]), next = [id];
+  while (next.length) for (const d of links.get(next.pop())) if (!d.feedback && !seen.has(d[end])) { seen.add(d[end]); next.push(d[end]); }
+  seen.delete(id);
+  return seen;
+}
+
+/** How each step stands to what is picked: "picked", "in" (feeds it), "out" (it feeds), "far-in" and "far-out" (through
+ *  other steps, when far), "off", or "" when nothing is picked. */
+function standing(m, picked, far) {
+  const stands = new Map(m.steps.map((s) => [s.id, picked ? "off" : ""]));
+  if (!picked) return stands;
+  if (!m.row.has(picked)) {
+    for (const [id, tables] of m.touches) if (tables.has(picked)) stands.set(id, tables.get(picked) ? "in" : "out");
+    return stands;
+  }
+  if (far) {
+    for (const id of reach(m, m.to, "dst", picked)) stands.set(id, "far-out");
+    for (const id of reach(m, m.from, "src", picked)) stands.set(id, "far-in");
+  }
+  for (const d of m.to.get(picked)) stands.set(d.dst, "out");
+  for (const d of m.from.get(picked)) stands.set(d.src, "in");
+  return stands.set(picked, "picked");
 }
 
 export function drawGraph(root, data, { picked = null, onPick = () => {}, open = null, marks = {} } = {}) {
   let m = read(data);
+  let far = false, full = false;
   const names = el("datalist", { id: "g-names" });
   const find = el("input", { type: "search", className: "g-find", placeholder: "Find a step or table", ariaLabel: "Find a step or table", list: "g-names", spellcheck: false });
   const none = el("span", { className: "g-none", role: "status" });
-  const key = el("span", { className: "g-key" }, el("i", { className: "g-ring" }), "writes the table ", el("i", { className: "g-dot" }), "reads it");
+  const reaches = [["Direct", false], ["All the way", true]].map(([name, on]) => el("button", { ariaPressed: on === far, onclick: () => { far = on; for (const b of reaches) b.ariaPressed = b.textContent === name; light(); } }, name));
+  const key = el("div", { className: "g-key", role: "group", ariaLabel: "Tables" });
   const draw = el("div", { className: "g-draw" });
   const panel = el("div", { className: "g-panel", role: "region", ariaLabel: "What is picked" });
   root.classList.add("graph");
-  root.replaceChildren(el("div", { className: "g-bar" }, find, names, none, key), el("div", { className: "g-body" }, draw, panel));
+  root.replaceChildren(
+    el("div", { className: "g-bar" }, find, names, none, el("div", { className: "g-far", role: "group", ariaLabel: "How far to follow" }, ...reaches), key),
+    el("div", { className: "g-body" }, draw, panel));
 
   // ---------------------------------------------------------------- the drawing
-  const pen = document.createElement("canvas").getContext("2d");
-  /** A name cut in its middle to fit, so that names with one beginning stay apart. */
-  function fit(text, width, size, bold) {
-    pen.font = `${bold ? 600 : 400} ${size}px ${getComputedStyle(root).fontFamily}`;
-    if (pen.measureText(text).width <= width) return text;
-    for (let n = text.length - 1; n > 4; n--) {
-      const t = `${text.slice(0, Math.ceil(n * 0.55)).trim()}…${text.slice(-Math.floor(n * 0.45)).trim()}`;
-      if (pen.measureText(t).width <= width) return t;
-    }
-    return "";
+  const colour = (table) => table ? `var(--g-table-${m.tables.indexOf(table) + 1})` : "var(--g-others)";
+  const square = (table) => { const i = el("i"); i.style.background = colour(table); return i; };
+  let page = null, rows = new Map(), narrow = false;
+
+  /** Where a stage stands to the loops of the run. */
+  function when(stage) {
+    if (!stage.run) return ["not in the run"];
+    const loops = m.data.loops, i = m.row.get(stage.steps[0].id);
+    const loop = loops.find((l) => l.first <= i && i <= l.last);
+    if (loop) return ["↻", `Runs again in each pass of the loop ${words(loop.name)}`];
+    if (loops.length && loops.every((l) => i < l.first)) return ["once, first"];
+    return loops.length && loops.every((l) => i > l.last) ? ["after the loop"] : [""];
+  }
+  /** What a loop repeats, and what its next pass reads from the one before. */
+  function about(loop) {
+    const inside = m.steps.slice(loop.first, loop.last + 1), ids = new Set(inside.map((s) => s.id));
+    const carried = new Set(m.data.depends.filter((d) => d.feedback && ids.has(d.src) && ids.has(d.dst)).flatMap((d) => d.columns.map((c) => words(c.split(/[. ]/)[0]))));
+    const passes = loop.max_iterations === 1 ? "1 pass" : `${loop.max_iterations} passes`;
+    return el("p", { className: "g-loop" }, `↻ Loop ${words(loop.name)}: ${words(inside[0].label)} to ${words(inside[inside.length - 1].label)}, at most ${passes}.`
+      + (carried.size ? ` The next pass reads ${some([...carried], 4)} from this one.` : ""));
+  }
+  /** On a phone the name of the stage isn't said again: "frequency" under "Joint tours". */
+  function called(step, stage) {
+    const name = words(step.label), first = `${words(stage.name).replace(/s$/, "")} `;
+    return narrow && name.startsWith(first) && name !== `${first}choice` ? name.slice(first.length) : name;
   }
 
-  function paint() {
-    const { paddingLeft, paddingRight } = getComputedStyle(draw);
-    const width = draw.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
-    if (width <= 0) return;
-    const wide = width > 640;
-    const gap = wide ? 34 : 21, rowHeight = 28, left = wide ? 58 : 30;
-    const x = new Map(m.lines.map((t, k) => [t, left + k * gap]));
-    const end = left + (m.lines.length - 1) * gap;
-    const text = end + (wide ? 34 : 20);
-    const y = new Map(), titles = [];
-    let at = 6;
-    for (const g of m.stages) {
-      titles.push([at + 18, g]);
-      at += 28;
-      for (const s of g.steps) { y.set(s.id, at + rowHeight / 2); at += rowHeight; }
-      at += 8;
-    }
-    const stands = new Map(m.steps.map((s) => [s.id, standing(m, picked, s.id)]));
-    const colour = (t) => t === OTHERS ? "var(--g-others)" : `var(--g-line-${m.lines.indexOf(t) + 1})`;
-    const pickedLines = new Set(!picked ? m.lines : m.row.has(picked) ? [...m.touches.get(picked).keys()].map(m.lineOf) : [m.lineOf(picked)]);
-
-    // the names of the tables stay in sight above the rows
-    const head = mark("svg", { class: "g-head", width, height: 84, role: "group", "aria-label": "Tables" });
-    for (const t of m.lines) {
-      const name = t === OTHERS ? "other tables" : words(m.nodes.get(t).label);
-      const on = mark("text", { transform: `translate(${x.get(t) + 4},78) rotate(-45)`, class: `g-table${t === picked ? " g-on" : ""}${t === OTHERS ? "" : " g-pick"}` }, fit(name, 104, 13, true));
-      if (t !== OTHERS) Object.assign(on.dataset, { id: t });
-      on.append(mark("title", {}, name));
-      head.append(on);
-    }
-
-    const svg = mark("svg", { width, height: at + 4, role: "group", "aria-label": "Steps in the order they run" });
-    for (const t of m.lines) {
-      const rows = m.steps.filter((s) => [...m.touches.get(s.id).keys()].some((n) => m.lineOf(n) === t)).map((s) => y.get(s.id));
-      if (rows[0] > 30) svg.append(mark("path", { d: `M${x.get(t)},0V${rows[0]}`, class: "g-before" }));
-      svg.append(mark("path", { d: `M${x.get(t)},${rows[0]}V${rows[rows.length - 1] + 0.01}`, class: "g-line", stroke: colour(t), "stroke-width": wide ? 6 : 5, opacity: pickedLines.has(t) ? 1 : 0.22 }));
-    }
-    for (const loop of m.data.loops) svg.append(...loopMark(loop, y, left, wide, colour));
-    for (const [ty, g] of titles) {
-      svg.append(mark("text", { x: text, y: ty, class: "g-stage" }, fit(nice(g.name) + (g.run ? "" : " (not in the run)"), width - text - 8, 13, true)));
-    }
-    const nameWidth = wide ? 250 : width - text - 8;
-    for (const s of m.steps) {
-      const stand = stands.get(s.id), sy = y.get(s.id);
-      const row = mark("g", { class: `g-row ${stand && `g-${stand}`}`, "data-id": s.id, role: "button", tabindex: s.id === picked || !m.row.has(picked) && s === m.steps[0] ? 0 : -1, "aria-pressed": s.id === picked, "aria-label": [words(s.label), s.detail[0], marks[s.id] && "does not fit"].filter(Boolean).join(", ") });
-      row.append(mark("title", {}, s.detail[0] || s.label));
-      row.append(mark("rect", { x: 0, y: sy - rowHeight / 2, width, height: rowHeight, class: "g-hit" }), mark("rect", { x: text - 8, y: sy - 12, width: width - text + 4, height: 24, rx: 6, class: "g-back" }));
-      const stops = new Map();
-      for (const [t, writes] of m.touches.get(s.id)) stops.set(m.lineOf(t), writes || stops.get(m.lineOf(t)) || false);
-      if (stops.size) row.append(mark("path", { d: `M${Math.min(...[...stops.keys()].map((t) => x.get(t)))},${sy}H${text - 10}`, class: "g-wire" }));
-      for (const [t, writes] of stops) {
-        row.append(mark("circle", writes ? { cx: x.get(t), cy: sy, r: wide ? 7.5 : 6.5, class: "g-writes" } : { cx: x.get(t), cy: sy, r: wide ? 3.6 : 3, class: "g-reads", stroke: colour(t) }));
-      }
-      const wrong = marks[s.id];
-      row.append(mark("text", { x: text, y: sy + 4.5, class: "g-name" }, fit(words(s.label), nameWidth - (wrong ? 20 : 0), 14, true)));
-      if (wrong) {
-        const bang = mark("text", { x: text + nameWidth - 8, y: sy + 4.5, class: "g-wrong" }, "!");
-        bang.append(mark("title", {}, wrong));
-        row.append(bang);
-      }
-      if (wide) row.append(mark("text", { x: text + 266, y: sy + 4.5, class: "g-columns" }, fit(s.writes.map(said).join(", "), width - text - 280, 12.5)));
-      svg.append(row);
-    }
+  /** The cards, for new data or another width; light() does the rest. */
+  function build() {
     const focused = draw.contains(document.activeElement) && document.activeElement.dataset.id;
-    draw.replaceChildren(head, svg);
-    if (focused) rowOf(focused)?.focus({ preventScroll: true });
+    rows = new Map();
+    page = el("div", { className: "g-cards" }, ...m.stages.map((stage) => {
+      const [at, why = ""] = when(stage);
+      return el("section", { className: `g-card${stage.steps.length > 14 ? " g-long" : ""}` }, el("h3", {}, nice(stage.name), el("span", { title: why }, at)), ...stage.steps.map((s) => {
+        const wrong = marks[s.id];
+        const row = el("button", { className: "g-row", title: s.detail[0] || s.label, ariaLabel: [words(s.label), s.detail[0], wrong && "does not fit"].filter(Boolean).join(", ") }, square(m.main.get(s.id)), el("span", {}, called(s, stage)));
+        if (wrong) row.append(el("b", { className: "g-wrong", title: wrong }, "!"));
+        row.dataset.id = s.id;
+        rows.set(s.id, row);
+        return row;
+      }));
+    }));
+    key.replaceChildren(...m.tables.map((t) => {
+      const on = el("button", {}, square(t), words(m.nodes.get(t).label));
+      on.dataset.id = t;
+      return on;
+    }), ...(m.steps.some((s) => !m.main.get(s.id)) ? [el("span", {}, square(), "other")] : []));
+    draw.replaceChildren(...m.data.loops.map(about), page);
+    light();
+    if (focused) rows.get(focused)?.focus({ preventScroll: true });
   }
 
-  /** The way back from the last step of a loop to its first, in the colour of the table it carries when it is one. */
-  function loopMark(loop, y, left, wide, colour) {
-    const inside = m.steps.slice(loop.first, loop.last + 1);
-    const top = y.get(inside[0].id), foot = y.get(inside[inside.length - 1].id);
-    const ids = new Set(inside.map((s) => s.id));
-    const carried = new Set(m.data.depends.filter((d) => d.feedback && ids.has(d.src) && ids.has(d.dst)).flatMap((d) => d.columns.map((c) => c.split(/[. ]/)[0])));
-    const line = carried.size === 1 ? m.lines.find((t) => t !== OTHERS && carried.has(m.nodes.get(t).label)) : null;
-    const lx = wide ? 26 : 10, to = left - 10;
-    const about = `Loop ${words(loop.name)}, at most ${plural(loop.max_iterations, "pass").replace("passs", "passes")}`;
-    const way = mark("path", { d: `M${to},${foot}H${lx + 8}Q${lx},${foot} ${lx},${foot - 8}V${top + 8}Q${lx},${top} ${lx + 8},${top}H${to}M${to - 5},${top - 5}l6,5l-6,5`, class: "g-loop", stroke: line ? colour(line) : "var(--g-quiet)" });
-    way.append(mark("title", {}, `${about}. The next pass reads ${some([...carried].map(words), 4) || "nothing"} from this one.`));
-    if (foot - top < 200 || !wide) return [way];
-    return [way, mark("text", { transform: `translate(${lx - 7},${(top + foot) / 2}) rotate(-90)`, class: "g-said" }, about)];
+  /** Show what is picked: how each step stands to it, and the wires of a step. */
+  function light() {
+    const first = rows.has(picked) ? picked : m.steps[0]?.id;  // the one that Tab goes to; the arrow keys go on from there
+    for (const [id, stand] of standing(m, picked, far)) {
+      const row = rows.get(id);
+      row.className = `g-row${stand && ` g-${stand}`}`;
+      row.ariaPressed = id === picked;
+      row.tabIndex = id === first ? 0 : -1;
+    }
+    for (const on of key.querySelectorAll("button")) on.ariaPressed = on.dataset.id === picked;
+    lay();
+  }
+
+  /** The columns, as many as there is room for, and the wires between them. */
+  function lay() {
+    page.querySelector("svg")?.remove();
+    const width = draw.clientWidth;
+    if (!width) return;
+    const columns = Math.min(Math.max(m.stages.length, Math.ceil(m.steps.length / 12)), width > 1400 ? 5 : width > 960 ? 4 : width > 640 ? 3 : 2);
+    page.style.columnCount = columns;
+    page.style.maxWidth = `${columns * 400}px`;
+    if (!m.row.has(picked)) return;
+    const at = page.getBoundingClientRect(), room = narrow ? 9 : 24;
+    const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left - at.left, right: r.right - at.left, y: r.top + r.height / 2 - at.top }; };
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("aria-hidden", "true");
+    const link = (d, cls) => {
+      const a = box(rows.get(d.src)), b = box(rows.get(d.dst));
+      let path;
+      if (Math.abs(a.left - b.left) < 9) {  // in one column: around its side, left for what feeds and right for what is fed
+        const feeds = d.dst === picked, x = feeds ? a.left - 6 : a.right + 6;
+        const out = x + (feeds ? -1 : 1) * Math.min(room, 8 + Math.abs(a.y - b.y) / 7) * 1.25;
+        path = `M${x},${a.y}C${out},${a.y} ${out},${b.y} ${x},${b.y}`;
+      } else {
+        const [from, to] = a.left > b.right ? [a.left - 6, b.right + 6] : [a.right + 6, b.left - 6], half = (from + to) / 2;
+        path = `M${from},${a.y}C${half},${a.y} ${half},${b.y} ${to},${b.y}`;
+      }
+      svg.append(wire({ d: path, class: `g-wire g-${cls}${d.feedback ? " g-back" : ""}`, "stroke-width": 1.3 + Math.min(3, d.columns.length / 4) }));
+    };
+    for (const d of m.from.get(picked)) link(d, "in");
+    for (const d of m.to.get(picked)) link(d, "out");
+    // a wire shows between the columns only, not in the gaps of a column that it passes behind
+    for (const x of new Map([...rows.values()].map((r) => { const b = box(r); return [Math.round(b.left), `M${b.left - 6},0H${b.right + 6}V${at.height}H${b.left - 6}Z`]; })).values()) svg.append(wire({ d: x, class: "g-behind" }));
+    page.prepend(svg);
   }
 
   // ---------------------------------------------------------------- the panel
@@ -205,58 +229,69 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     const items = rows.map(([id, note]) => el("li", {}, link(id, words(m.nodes.get(id).label)), el("span", {}, note)));
     return [el("h4", { className: cls }, `${title} (${rows.length})`), items.length ? el("ul", {}, ...items) : el("p", {}, "Nothing")];
   }
+  const facts = (title, lines) => lines.length ? [el("h4", {}, title), ...lines.map((d) => el("p", {}, d))] : [];
   function show() {
     const n = picked && m.nodes.get(picked);
     const close = el("button", { className: "g-close", ariaLabel: "Close", onclick: () => pick(null) }, "×");
     panel.classList.toggle("g-empty", !n);
+    panel.classList.toggle("g-full", full);
+    const more = el("button", { className: "g-more", ariaExpanded: full, onclick: () => { full = !full; show(); } }, full ? "Less" : "Details");  // on a phone
     if (!n) {
-      const feet = [`${plural(m.steps.length, "step")} in ${plural(m.stages.length, "stage")}.`, "Each coloured line is a table. A step sits on the lines of the tables that it writes or reads.", "Pick a step to see what feeds it and what it feeds, or a table's name to see who writes and reads it."];
+      const feet = [`${plural(m.steps.length, "step")} in ${plural(m.stages.length, "stage")}.`, "Read down the columns: that is the order the steps run in. The colour before a step is the table that it writes.", "Pick a step to see what feeds it and what it feeds, or a table above to see who writes and reads it."];
       panel.replaceChildren(el("h3", {}, "The model"), ...feet.map((t) => el("p", {}, t)));
       return;
     }
     if (!m.row.has(picked)) {
       const by = (writes) => m.steps.filter((s) => m.touches.get(s.id).get(picked) === writes).map((s) => [s.id, some(s.writes.filter((w) => writes && w.split(/[. ]/)[0] === n.label).map(said), 6)]);
-      panel.replaceChildren(close, el("h3", {}, n.label), ...n.detail.map((d) => el("p", {}, d)), ...list("Written by", "g-in", by(true)), ...list("Read by", "g-out", by(false)));
+      const wrote = by(true), read = by(false);
+      const counts = el("p", {}, el("b", { className: "g-in" }, `${plural(wrote.length, "step")} write${wrote.length === 1 ? "s" : ""} it`), ", ", el("b", { className: "g-out" }, `${read.length} only read${read.length === 1 ? "s" : ""} it`), ".");
+      panel.replaceChildren(close, el("h3", {}, n.label), counts, more, el("div", { className: "g-rest" }, ...list("Written by", "g-in", wrote), ...list("Only read by", "g-out", read), ...facts("Columns", n.detail)));
       return;
     }
     const note = (d) => some(d.columns.map(said), 6) + (d.feedback ? " (from the pass before)" : "");
     const tables = [...m.touches.get(picked).keys()].map((t) => m.nodes.get(t));
+    const feeds = m.from.get(picked), fed = m.to.get(picked), later = reach(m, m.to, "dst", picked).size;
+    const again = m.data.loops.some((l) => l.first <= m.row.get(picked) && m.row.get(picked) <= l.last);
     panel.replaceChildren(
       close, el("h3", {}, n.label),
+      el("p", {}, el("b", { className: "g-in" }, `${feeds.length} feed${feeds.length === 1 ? "s" : ""} it`), ", ", el("b", { className: "g-out" }, `it feeds ${fed.length}`), `. A change here reaches ${plural(later, "later step")}${again ? ", then the next pass" : ""}.`),
       ...(open ? [el("button", { className: "g-open", onclick: () => open(picked) }, "Open the step")] : []),
       ...(marks[picked] ? [el("p", { className: "g-bad" }, marks[picked])] : []),
-      ...n.detail.map((d) => el("p", {}, d)),
-      el("h4", {}, "Writes"), el("p", {}, n.writes.join(", ") || "Only the choice log"),
-      ...list("Feeds it", "g-in", m.from.get(picked).map((d) => [d.src, note(d)])),
-      ...list("It feeds", "g-out", m.to.get(picked).map((d) => [d.dst, note(d)])),
-      ...(tables.length ? [el("h4", {}, "Tables"), el("p", {}, ...tables.flatMap((t, i) => [i ? ", " : "", link(t.id, t.label)]))] : []),
+      more,
+      el("div", { className: "g-rest" },
+        ...n.detail.slice(0, 1).map((d) => el("p", {}, d)),
+        el("h4", {}, "Writes"), el("p", {}, n.writes.join(", ") || "Only the choice log"),
+        ...list("Feeds it", "g-in", feeds.map((d) => [d.src, note(d)])),
+        ...list("It feeds", "g-out", fed.map((d) => [d.dst, note(d)])),
+        ...(tables.length ? [el("h4", {}, "Tables"), el("p", {}, ...tables.flatMap((t, i) => [i ? ", " : "", link(t.id, t.label)]))] : []),
+        ...facts("More", n.detail.slice(1))),
     );
     panel.scrollTop = 0;
   }
 
   // ---------------------------------------------------------------- what the reader does
-  const rowOf = (id) => [...draw.querySelectorAll(".g-row")].find((r) => r.dataset.id === id);
-  /** seen: bring the row into view, for a pick that was made elsewhere. */
+  /** seen: bring the step into view, for a pick that was made elsewhere. */
   function pick(id, seen = false, tell = true) {
     picked = id && m.nodes.has(id) ? id : null;
-    paint();
-    show();
+    full = false;
+    show();  // first, because on a phone it takes room from the drawing
+    light();
     if (seen && picked) {  // the drawing scrolls, not the page around it
-      const row = rowOf(picked);
+      const row = rows.get(picked);
       draw.scrollTop = row ? draw.scrollTop + row.getBoundingClientRect().top - draw.getBoundingClientRect().top - draw.clientHeight / 2 : 0;
     }
     if (tell) onPick(picked);
   }
-  draw.addEventListener("click", (e) => {
+  for (const part of [draw, key]) part.addEventListener("click", (e) => {
     const on = e.target.closest("[data-id]");
     if (on) pick(on.dataset.id === picked ? null : on.dataset.id);
   });
   draw.addEventListener("keydown", (e) => {
-    const on = e.target.closest(".g-row");
-    if (!on) return;
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(on.dataset.id === picked ? null : on.dataset.id); }
-    const next = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (next) { e.preventDefault(); const s = m.steps[m.row.get(on.dataset.id) + next]; if (s) { const r = rowOf(s.id); r.focus(); r.scrollIntoView({ block: "nearest" }); } }
+    const on = e.target.closest(".g-row"), next = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!on || !next) return;
+    e.preventDefault();
+    const s = m.steps[m.row.get(on.dataset.id) + next];
+    if (s) { rows.get(s.id).focus({ preventScroll: true }); rows.get(s.id).scrollIntoView({ block: "nearest" }); }
   });
   root.addEventListener("keydown", (e) => { if (e.key === "Escape" && picked && e.target !== find) pick(null); });
   function search() {
@@ -273,16 +308,22 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
   function fill() {
     names.replaceChildren(...[...new Set(m.data.nodes.map((n) => n.label))].map((label) => el("option", { value: label })));
   }
-  let width = 0;
-  const sized = new ResizeObserver(() => { if (draw.clientWidth !== width) { width = draw.clientWidth; paint(); } });
+  /** The width decides the columns, and whether the names are the short ones. */
+  function size() {
+    const now = draw.clientWidth <= 640;
+    if (now !== narrow || !page) { narrow = now; build(); }
+    else lay();
+  }
+  const sized = new ResizeObserver(size);
   fill();
+  size();
   pick(picked, true, false);
   sized.observe(draw);
-  document.fonts?.ready.then(paint);  // names are cut to the width they have in the page's own font
+  document.fonts?.ready.then(lay);  // the page's own font moves the steps
   return {
     find: (text) => { find.value = text; search(); },
     pick: (id) => { if (id !== picked) pick(id, true, false); },
-    update: (fresh, wrong = {}) => { m = read(fresh); marks = wrong; fill(); pick(picked, false, false); },
+    update: (fresh, wrong = {}) => { m = read(fresh); marks = wrong; fill(); build(); pick(picked, false, false); },
     stop: () => sized.disconnect(),
   };
 }

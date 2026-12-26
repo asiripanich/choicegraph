@@ -13,16 +13,20 @@ header a { color: inherit; }
 h1 { font-size: 20px; margin: 0; }
 h2 { font-size: 16px; margin: 8px 0 4px; }
 .muted { color: light-dark(#5d5f6b, #a6a8b5); overflow-wrap: anywhere; }
-#graph { height: calc(100vh - 80px); min-height: 420px; border: solid light-dark(#e3e3e9, #33343d); border-width: 1px 0; }
+.first { height: 100vh; min-height: 520px; display: flex; flex-direction: column; }
+#graph { flex: 1; border: solid light-dark(#e3e3e9, #33343d); border-width: 1px 0; }
+@media (max-width: 800px) { header { padding: 8px 12px; } .order { display: none; } }
 pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6px; overflow: auto; font-size: 12px; }
 </style>
 </head>
 <body>
+<div class="first">
 <header>
 <h1>{{name}}</h1>
-<div class="muted">{{counts}}. Run order {{run_order}}. <a href="#lint">{{lint_count}}</a></div>
+<div class="muted">{{counts}}. <span class="order">Run order {{run_order}}. </span><a href="#lint">{{lint_count}}</a></div>
 </header>
 <main id="graph"></main>
+</div>
 <footer>
 <h2 id="lint">Lint</h2>
 <ul>{{problems}}</ul>
