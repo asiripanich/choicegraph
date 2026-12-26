@@ -14,21 +14,21 @@ import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #graph, #graph/STEP, #run, #results, #results/RUN, #compare?... (compare-state.js), or a step: #package.step or #package.step|its file
+// #graph, #graph/STEP, #run, #results, #results/RUN, #results/RUN/steps (of a calibration: the run itself), #compare?... (compare-state.js), or a step: #package.step or #package.step|its file
 function placeFromHash() {
   if (/^#compare(\?|$)/.test(location.hash)) return { screen: "compare", hash: location.hash };
   let parts;
   try { parts = location.hash.slice(1).split("/").map(decodeURIComponent); } catch (e) { parts = [""]; }  // cut short
-  const [head, run] = parts;
+  const [head, run, part] = parts;
   if (head === "graph") return { screen: "graph", picked: run || null };
   if (head === "run") return { screen: "run" };
-  if (head === "results") return { screen: "results", picked: run || "" };
+  if (head === "results") return { screen: "results", picked: run || "", part: part || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
 }
 const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id);
 const graphAddress = (step) => ["graph", step].filter(Boolean).map(encodeURIComponent).join("/");
-const resultsAddress = (run) => ["results", run].filter(Boolean).map(encodeURIComponent).join("/");
+const resultsAddress = (run, part) => ["results", run, part].filter(Boolean).map(encodeURIComponent).join("/");
 
 // what the bar says when nothing is changed: what can be edited in the open tab
 function idleWords(step, tab) {
@@ -219,8 +219,8 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "graph") return frame(html`<${GraphScreen} picked=${place.picked} pick=${(step) => visit(graphAddress(step))} open=${open} reads=${reads} />`);
-  if (place.screen === "results") return frame(html`<${ResultsScreen} open=${open} picked=${place.picked}
-    setPicked=${(run) => visit(resultsAddress(run))} compare=${(to) => visit(to.slice(1))} />`);
+  if (place.screen === "results") return frame(html`<${ResultsScreen} open=${open} picked=${place.picked} part=${place.part}
+    setPicked=${(run, part) => visit(resultsAddress(run, part))} compare=${(to) => visit(to.slice(1))} />`);
   if (place.screen === "compare") return frame(html`<${CompareScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} open=${open} form=${form} setForm=${setForm}
     seeResults=${(run) => visit(resultsAddress(run))} />`);
