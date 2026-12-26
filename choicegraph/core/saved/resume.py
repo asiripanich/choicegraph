@@ -26,7 +26,8 @@ formulas of the derived columns it reads: by value, so an edit to one marks only
 code may read any table (a prepare: python: function, the models of other steps) is recorded with all of them. Of a run
 that carries on from a checkpoint, the steps before it keep what they were recorded with. A run that choicegraph 0.2.0
 saved has no state.tables, in state.declared the hash of each entities.yaml (`ByFile`), and of a step that runs the
-models of other steps its own files alone (`as_kept`).
+models of other steps its own files alone (`as_kept`). A run carried on from its checkpoint has no state.tables of the
+steps before that either, unless nothing they read was edited.
 
     run.json state.reads    {"<package>.<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
     run.json state.settings {"<package>.<step label>": "<sha256>"}
@@ -53,6 +54,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...spec_tree import CONSTANT_PREFIX
 from ..choices.skip import OPTION as SKIP_OPTION
@@ -194,6 +196,16 @@ class ByFile(NamedTuple):
         may = [name for name in sorted(edited) if step.package == name or packages[name].entities.keys() & tables]
         return f"{may[0]}/entities.yaml" if may else ""
 
+    def same(self, models: Models) -> bool:
+        """Whether nothing that the run kept of the declarations is edited."""
+        return not self.edited(models) and not constants_changed(self.constants, constants_now(models))
+
+
+def in_package_yaml(models: Models) -> list[str]:
+    """Each package.yaml that declares tables under its own entities:, of which 0.2.0 kept nothing, as <package>/package.yaml."""
+    files = {name: pkg.find("package.yaml") for name, pkg in models.declarations.packages.items()}
+    return [f"{name}/package.yaml" for name, f in files.items() if f and "entities" in (read_yaml(f) or {})]
+
 
 def by_file(saved: dict) -> ByFile | None:
     """None for a run that keeps what each step read (state.tables), and for one from before either was kept."""
@@ -229,7 +241,8 @@ class Made(NamedTuple):
     # what is declared of the columns it reads, by table, and the columns it writes: known when a run is saved (`_complete`)
     tables: dict[str, str] | None = None
     writes: tuple[str, ...] = ()
-    # choicegraph 0.2.0 ran it, which kept its own files, settings and constants, and no tables (`as_kept`)
+    # choicegraph 0.2.0 ran it, which kept its own files, settings and constants, and no tables (`as_kept`): so it stays in
+    # a run that carries on from a checkpoint of 0.2.0, unless today's are known to be the same (`_now_known`)
     early: bool = False
 
 
@@ -259,6 +272,28 @@ def as_kept(models: Models, step: StepDecl, ran: dict[str, Made]) -> tuple[Made,
     return _together(before), _together(after), len(kept) < len(others)
 
 
+def unkept_constants(models: Models, step: StepDecl, was: Made, formulas: Iterable[str] = ()) -> set[str]:
+    """The constants that a step reads and that a run of 0.2.0 kept nothing of: those that its Python reads.
+    formulas: those in the formulas of the tables, where the run kept them (`ByFile`)."""
+    return step.constants(models).keys() - {*was.constants, *formulas}
+
+
+def _now_known(models: Models, saved: dict, ran: dict[str, Made]) -> dict[str, Made]:
+    """What the steps before a checkpoint of 0.2.0 are made of now, for a run that carries on from it to keep: of those that
+    `check` has found as they were, when nothing else that they read is edited, as far as the checkpoint can show all of it."""
+    kept = by_file(saved)
+    if kept is None or in_package_yaml(models) or not kept.same(models):
+        return {}
+    steps = {runplan.step_id(s): s for pkg in models.declarations.packages.values() for s in pkg.steps}
+    return {
+        key: made_of(models, steps[key])
+        for key, was in ran.items()
+        if key in steps
+        and not unkept_constants(models, steps[key], was, kept.constants)
+        and not as_kept(models, steps[key], ran)[2]
+    }
+
+
 def _together(steps: list[Made]) -> Made:
     reads = {f: digest for m in steps for f, digest in m.reads.items()}
     constants = {name: digest for m in steps for name, digest in m.constants.items()}
@@ -285,7 +320,7 @@ def _complete(project: Project) -> None:
     for touched in () if graph is None else graph.touched:
         key = keys.get(touched.step, "")
         made = project._made.get(key)
-        if made is not None and made.tables is None:
+        if made is not None and made.tables is None and not made.early:
             tables, constants = declared(project._models, touched)
             writes = tuple(sorted(f"{where}.{name}" for where, name in touched.writes))
             project._made[key] = made._replace(constants={**made.constants, **constants}, tables=tables, writes=writes)
@@ -326,8 +361,8 @@ def record(project: Project) -> dict:
         "settings": {key: m.settings for key, m in made.items()},
         "project": project.settings,
         "constants": {"steps": {key: m.constants for key, m in made.items()}, "declared": constants},
-        "tables": {key: m.tables for key, m in made.items()},
-        "writes": {key: m.writes for key, m in made.items()},
+        "tables": {key: m.tables for key, m in made.items() if not m.early},
+        "writes": {key: m.writes for key, m in made.items() if not m.early},
         "plan": runplan.saved(project.declarations, project.plan),
         "declared": tables,
         "changed": _changed_by_scenario(project),
@@ -437,6 +472,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             "again), so the steps after it may read other skims",
             stacklevel=4,  # who called resume
         )
+    project._made.update(_now_known(models, saved, ran))
 
 
 def check_packages(project: Project, had: Collection[str], folder: Path) -> None:

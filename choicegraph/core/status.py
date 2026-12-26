@@ -33,7 +33,6 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .._yaml import read_yaml
 from ..errors import SpecError
 from ..machine.memory import no_garbage_collection
 from .choices.models import Models
@@ -155,22 +154,22 @@ def status(
 
 def _unseen(saved: dict, models: Models, steps: dict[str, StepDecl]) -> str:
     """What a run of an earlier choicegraph kept no record of, for the steps in which no edit was found."""
-    if "tables" in saved:
-        return ""
     by_file, kept = resume.by_file(saved), resume.noted(saved)
-    if by_file is None:
-        out = ["what the tables declare (entities.yaml, and the constants in its formulas)"]
-    else:
-        files = {name: pkg.find("package.yaml") for name, pkg in models.declarations.packages.items()}
-        there = [f"{name}/package.yaml" for name, f in files.items() if f and "entities" in (read_yaml(f) or {})]
-        out = [f"what {and_(there)} declare{'s' * (len(there) == 1)} of the tables"] if there else []
-    if more := [name for name in models.decl.packages if name not in models.declarations.packages]:
+    ran = [s for s in steps.values() if step_id(s) in kept and kept[step_id(s)].early]
+    out = []
+    if by_file is not None:
+        if there := resume.in_package_yaml(models):
+            out.append(f"what {and_(there)} declare{'s' * (len(there) == 1)} of the tables")
+    elif ran:
+        of = f" for {these('step', [s.label for s in ran])}" if "tables" in saved else ""  # it was carried on
+        out.append(f"what the tables declare (entities.yaml, and the constants in its formulas){of}")
+    more = [name for name in models.decl.packages if name not in models.declarations.packages]
+    if more and "packages" not in saved:
         out.append(f"whether the project got {these('package', more)} since or the command left it out (--packages)")
-    formulas = by_file.constants if by_file is not None else {}
-    ran = [s for s in steps.values() if step_id(s) in kept]
     if runs := [s.label for s in ran if resume.as_kept(models, s, kept)[2]]:
         out.append(f"the models that {these('step', runs)} run{'s' * (len(runs) == 1)}")
-    python = [s.label for s in ran if s.constants(models).keys() - {*kept[step_id(s)].constants, *formulas}]
+    formulas = by_file.constants if by_file is not None else {}
+    python = [s.label for s in ran if resume.unkept_constants(models, s, kept[step_id(s)], formulas)]
     if python:
         out.append(f"the constants that the Python of {these('step', python)} reads")
     return f"{and_(out)}, of which a run of an earlier choicegraph kept no record" if out else ""

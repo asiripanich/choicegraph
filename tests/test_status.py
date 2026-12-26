@@ -397,10 +397,42 @@ def test_a_run_that_0_2_0_saved_with_a_step_that_runs_another_steps_model(tmp_pa
     capsys.readouterr()
     assert cli.main(["compare", str(folder), "--base", str(proj / "runs" / "whole")]) == 0
     assert "edited" not in capsys.readouterr().out
+    ent = proj / "packages" / "travel" / "entities.yaml"
+    ent.write_text((was := ent.read_text()).replace("income_k < 60", "income_k < 100"))
+    for ck in (last, worth):  # one after the mode choice, and one before it
+        assert cli.main(["run", "--from", str(ck), "--name", "later", "-q"]) == 0
+        capsys.readouterr()
+        assert cli.main(["compare", str(proj / "runs" / "later"), "--base", str(proj / "runs" / "whole")]) == 0
+        told = " ".join(capsys.readouterr().out.split())
+        assert "later was carried on from a run that was saved before runs kept a record" in told
+        assert "edited between the two runs: the declaration of households" in told
+        assert ("or to tour_mode.csv and tour_mode.yaml, between" in told) == (ck == worth)
+    ent.write_text(was)
     spec.write_text(spec.read_text() + "\n# edited\n")
     assert stale(proj, folder)["worth"] == "spec changed: tour_mode.yaml"
     assert cli.main(["run", "--from", str(folder), "--name", "again", "-q"]) == 0
     assert f"carrying on from {first.name}" in capsys.readouterr().out
+
+
+def test_a_run_carried_on_from_a_checkpoint_of_0_2_0_says_what_its_first_steps_did_not_keep(by_0_2_0):
+    proj, folder = by_0_2_0
+    ck = next(folder.glob("state/checkpoints/*tour_mode"))
+    on = ["run", "-q", "--from"]
+    assert cli.main([*on, str(ck), "--name", "same"]) == 0  # nothing was edited: what they read is known now
+    assert status(proj / "runs" / "same", proj).unseen == "" and stale(proj, proj / "runs" / "same") == {}
+    ent = proj / "packages" / "travel" / "entities.yaml"
+    was = ent.read_text()
+    ent.write_text(was.replace("< c.low", "<= c.low"))
+    assert cli.main([*on, str(ck), "--name", "edited", "--checkpoint", "all"]) == 0
+    later = next((proj / "runs" / "edited").glob("state/checkpoints/*accessibility"))
+    assert cli.main([*on, str(later), "--name", "again"]) == 0
+    for name in ("edited", "again"):
+        got = status(proj / "runs" / name, proj)
+        unseen = "what the tables declare (entities.yaml, and the constants in its formulas) for steps make_tours and tour_mode"
+        assert not got.stale and got.unseen.startswith(unseen), got
+    ent.write_text(was)  # a step that ran after the checkpoint has its record
+    got = stale(proj, proj / "runs" / "edited")
+    assert got == {"accessibility": "declarations changed: households", "firm_location": "after accessibility"}
 
 
 def test_what_a_run_kept_no_record_of_is_said(by_0_2_0, capsys):

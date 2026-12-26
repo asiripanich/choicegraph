@@ -89,13 +89,16 @@ def told_differently(a: Results, b: Results) -> list[str]:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
         out.append(f"{EDITED}{', '.join(edits[:SHOWN])}{more}")
     kept = [(s, s.meta.get("state") or {}) for s in (a, b)]
-    without = [(s.name, state["reads"]) for s, state in kept if "project" in state and "tables" not in state]
-    if len(without) == 1:
-        name, early = without[0]
-        read = {f for _, state in kept for step in early for f in _by_name((state.get("reads") or {}).get(step, {}))}
-        others = sorted(read - {f for files in early.values() for f in _by_name(files)})
+    without = [(s.name, state) for s, state in kept if "project" in state and _early(state)]
+    for name, state in without if len(without) == 1 or any("tables" in state for _, state in without) else ():
+        saved = "carried on from a run that was saved" if "tables" in state else "saved"
+        reads = [(side.get("reads") or {}).get(step, {}) for _, side in kept for step in _early(state)]
+        others = sorted(
+            {f for files in reads for f in _by_name(files)}
+            - {f for step in _early(state) for f in _by_name(state["reads"][step])}
+        )
         out.append(
-            f"{name} was saved before runs kept a record of what the tables declare (entities.yaml), so an edit to that"
+            f"{name} was {saved} before runs kept a record of what the tables declare (entities.yaml), so an edit to that"
             f"{f', or to {and_(others)},' if others else ''} between the two runs is not known"
         )
     if _other_skims(a, b):
@@ -120,6 +123,12 @@ def _by_name(files: dict[str, str]) -> dict[str, str]:
     return {Path(f).name: digest for f, digest in files.items()}
 
 
+def _early(state: dict) -> set[str]:
+    """The steps that choicegraph 0.2.0 ran, which kept of a step that runs the models of others its own files and settings
+    alone (resume.as_kept), and nothing of what the tables declare: all steps of its runs, or those before a checkpoint."""
+    return state["reads"].keys() - (state.get("tables") or {}).keys()
+
+
 def edited_between(a: Results, b: Results) -> list[str]:
     """What the two runs read that is not the same and that no scenario changes: files, constants, the settings of a
     step and those of the whole run, from the record each run keeps (core.saved.resume). The data itself is not in
@@ -129,23 +138,22 @@ def edited_between(a: Results, b: Results) -> list[str]:
         return []  # a run from before these were kept
     own = [s for s in (scenario_ran(a), scenario_ran(b)) if s is not None]
     out: list[str] = []
-    read = {
-        step: unlike(*(_by_name(side["reads"][step]) for side in (was, now)))
-        for step in was["reads"]
-        if step in now["reads"]
-    }
-    settings = {step: [side["settings"].get(step, "") for side in (was, now)] for step in read}
-    if ("tables" in was) != ("tables" in now):
-        # of a step that runs the models of others, choicegraph 0.2.0 kept its own files and settings alone (resume.as_kept)
-        early = (now if "tables" in was else was)["reads"]
-        read = {step: [f for f in files if f in _by_name(early[step])] for step, files in read.items()}
-        settings = {step: [told.partition("\n")[0] for told in both] for step, both in settings.items()}
+    read, settings = {}, {}
+    for step in [s for s in was["reads"] if s in now["reads"]]:
+        sides = [_by_name(side["reads"][step]) for side in (was, now)]
+        told = [side["settings"].get(step, "") for side in (was, now)]
+        early = [step in _early(side) for side in (was, now)]
+        read[step] = unlike(*sides)
+        if early[0] != early[1]:
+            read[step] = [f for f in read[step] if f in sides[early.index(True)]]
+            told = [t.partition("\n")[0] for t in told]
+        settings[step] = told[0] != told[1]
     # the coefficients files that a scenario changes rows of, which every model that reads one reads changed
     changed = list(dict.fromkeys(f for side in (was, now) for f in side.get("changed", ())))
     out += [Path(f).name for f in changed if _differ(_copy(a, f), _copy(b, f))]
     for step, files in read.items():
         out += [f for f in files if f not in {Path(c).name for c in changed}]
-        if len(set(settings[step])) > 1:
+        if settings[step]:
             out.append(f"the settings of {step}")
     tables = [side["declared"] for side in (was, now)]
     out += [f"the declaration of {t}" for t in unlike(*tables) if all(t in declared for declared in tables)]
