@@ -41,7 +41,7 @@ A scenario file holds any of these keys, and only what it changes:
 A coefficient CSV has the columns `name`, `index` and `value`, and names a row the way the model's own CSV does,
 with the alternative last in the slash form of the index:
 
-```text
+```csv
 # scenarios/dearer_driving.csv: the rows that change, nothing else
 name,index,value
 coef_ivt,work,-0.03
@@ -209,7 +209,7 @@ side:
 ```
 
 ```{literalinclude} compare_output/runs.txt
-:language: choicegraph
+:language: console
 :class: cg-wide
 :end-before: tour_mode_choice (share)
 ```
@@ -238,7 +238,7 @@ Of what the example above prints with 200 households instead of 5,000 (`--sample
 `dearer_200`:
 
 ```{literalinclude} compare_output/few.txt
-:language: choicegraph
+:language: console
 :class: cg-wide
 ```
 

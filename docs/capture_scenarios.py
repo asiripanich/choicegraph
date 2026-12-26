@@ -76,7 +76,9 @@ def main(data: Path, docs: Path, study: bool) -> None:
             (studied / "results.txt").write_text(text[table:], encoding="utf-8")
             told = text[:table].rstrip().splitlines()
             first, last = (next(i for i in at if " runs done, " in told[i]) for at in (range(len(told)), range(len(told) - 1, 0, -1)))  # fmt: skip
-            (studied / "run.txt").write_text("\n".join([*told[: first + 1], "...", told[last]]) + "\n", encoding="utf-8")
+            (studied / "run.txt").write_text(
+                "\n".join([*told[: first + 1], "...", told[last]]) + "\n", encoding="utf-8"
+            )
             return
         command("run")
         command("run", "--scenario", names)
@@ -92,16 +94,17 @@ def main(data: Path, docs: Path, study: bool) -> None:
         command("run", "--scenario", "dearer_driving", "--sample", "200", "--seeds", "4", "--name", "dearer_200")
         few = command("compare", "dearer_200", "--base", "base_200").splitlines()
         totals, modes, more = (
-            next(i for i, line in enumerate(few) if text in line) for text in ("tours_count", "trips_by_mode_count", "that changed less")
+            next(i for i, line in enumerate(few) if text in line)
+            for text in ("tours_count", "trips_by_mode_count", "that changed less")
         )
         chance = next(i for i, line in enumerate(few) if "means over 4 seeds" in line)
         kept = [*few[:4], *few[totals : more + 1], "", *few[chance : chance + 2]]
         (compared / "few.txt").write_text("\n".join(kept) + "\n", encoding="utf-8")
-        run = command("run", "--name", "fifty", "--inputs-dir", str(data / "region-50k")).splitlines()
+        run = command("run", "--verbose", "--name", "fifty", "--inputs-dir", str(data / "region-50k")).splitlines()
         at = next(i for i, line in enumerate(run) if "initialize_vehicles" in line)
         end = next(i for i, line in enumerate(run) if "trip_mode_choice" in line)
         kept = [line for line in run[1 : at + 1] if "local.yaml sets" not in line]
-        short = "\n".join(["$ choicegraph run", *kept, "    ...", *run[end:]]) + "\n"
+        short = "\n".join(["$ choicegraph run --verbose", *kept, "    ...", *run[end:]]) + "\n"
         (printed / "run-table.txt").write_text(short.replace("runs/fifty", "runs/base"), encoding="utf-8")
 
 

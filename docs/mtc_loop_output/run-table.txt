@@ -1,4 +1,4 @@
-$ choicegraph run
+$ choicegraph run --verbose
 [2mmemory: 10.1 GB (11.8 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 1.1 GB)[0m
 [1mrunning bay_area[0m (micro)
 [2mrun order:[0m activitysim

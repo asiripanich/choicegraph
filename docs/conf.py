@@ -47,6 +47,7 @@ napoleon_google_docstring = True
 napoleon_numpy_docstring = True
 
 html_theme = "furo"
+pygments_style = pygments_dark_style = "_highlight.Plain"  # the colours are in _static/style.css
 html_title = f"choicegraph {release}"
 html_extra_path = ["_generated", "_extra"]  # the graph pages drawn below, served at /graphs/...; _extra holds CNAME
 html_baseurl = os.environ.get(
@@ -66,7 +67,7 @@ html_sidebars = {  # furo's own list, with the version under the logo
     ]
 }
 html_js_files = ["versions.js"]  # the version picker
-html_css_files = ["showcase.css"]  # inks for the charts and diagrams drawn into the pages
+html_css_files = ["style.css", "showcase.css"]  # the letters and colours, and the parts of a figure that use them
 html_favicon = "_static/logo/mark-light.svg"
 html_theme_options = {
     "light_logo": "logo/choicegraph-light.svg",
@@ -96,12 +97,14 @@ _draw_graphs()
 
 # Command output and charts from runs of the examples: docs/_showcase.py.
 sys.path.insert(0, str(DOCS))
-import _showcase  # found on the path set above
+import _highlight  # these are found on the path set above
+import _showcase
+import _svg
 
 _showcase.build(DOCS, ROOT)
 
 
-def setup(app) -> None:
-    from _coloured import Printed
-
-    app.add_lexer("choicegraph", Printed)  # captured output with the colours of the terminal
+def setup(app):
+    """Called by Sphinx: how code is coloured, and the SVG pictures of a page put into the page, where its colours reach them."""
+    _highlight.setup(app)
+    app.connect("doctree-resolved", _svg.inline)

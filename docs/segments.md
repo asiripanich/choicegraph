@@ -61,7 +61,7 @@ region: 2 problems
 Three scenarios beside their base, on 5,000 households of the Bay Area:
 
 ```{literalinclude} compare_output/segment.txt
-:language: choicegraph
+:language: console
 :class: cg-wide
 :end-before: tour_mode_choice (share)
 ```
@@ -78,7 +78,7 @@ it has the range of each change, and a `?` marks a change that may be chance. Of
 `choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay` prints:
 
 ```{literalinclude} compare_output/seeds.txt
-:language: choicegraph
+:language: console
 :class: cg-wide
 :start-at: tour_mode_choice (share)
 :end-before: trip_by_income_category_major_mode

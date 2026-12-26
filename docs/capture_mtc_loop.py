@@ -27,7 +27,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import yaml
-from _coloured import coloured  # beside this file
+from _coloured import coloured  # these two are beside this file
+from _look import FONT, token
 
 import choicegraph as cg
 from choicegraph.core.reporting.colour import plain
@@ -126,7 +127,9 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         changes = dict(zip(loops["iteration"], loops["demand_change"]))
         skims = dict(zip(loops["iteration"], loops["skim_change"]))
         (out / "convergence.html").write_text(_figure(_convergence(changes, skims, UNTIL)), encoding="utf-8")
-        seconds = float(re.search(r"^done in ([\d.]+) s", plain("\n".join(lines)), re.M).group(1))  # as the run printed it
+        seconds = float(
+            re.search(r"^done in ([\d.]+) s", plain("\n".join(lines)), re.M).group(1)
+        )  # as the run printed it
         (out / "time.html").write_text(
             _figure(_time_chart(pl.read_csv(Path(tmp) / "run" / "steps.csv"), seconds)), encoding="utf-8"
         )
@@ -158,11 +161,10 @@ def _copy_passes(tmp: Path, stop: threading.Event) -> None:
             pass
 
 
-# One blue ramp for how full the roads are, blue to red either side of grey for a change in time (the
-# data-viz skill's default palette); all drawn on a white surface.
-BLUES = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#1b64be", "#0e3d7e"]
-DIVERGING = ["#0e3d7e", "#2370cd", "#84b9f3", "#efefef", "#f2a3a3", "#ec4647", "#a31d1e"]
-INK, MUTED, GRID = "#191919", "#666666", "#d9d9d9"
+# One violet ramp for how full the roads are; violet to orange either side of grey for less and more time (_static/style.css).
+RAMP = [token(f"ramp-{k}") for k in range(1, 7)]
+DIVERGING = [token(k) for k in ("ramp-6", "high", "high-soft", "line", "low-soft", "low", "low-deep")]
+INK, MUTED, GRID, PAPER = token("ink"), token("mid"), token("line"), token("paper")
 
 
 def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
@@ -235,20 +237,20 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
             seen.add((min(a, b), max(a, b)))
             base.append(segment(k))
     out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total:.0f} {2 * pitch - 14:.0f}" font-family="system-ui, sans-serif">',
-        '<rect width="100%" height="100%" fill="#ffffff"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total:.0f} {2 * pitch - 14:.0f}" font-family="{FONT}">',
+        f'<rect width="100%" height="100%" fill="{PAPER}"/>',
         f'<defs><path id="roads" d="{"".join(base)}" stroke="{GRID}" stroke-width="0.4" fill="none"/></defs>',
     ]  # the roads are drawn once, grey, under each map; a map then draws over them only the links worth a colour
     for i, (title, change, key) in enumerate(panels):
         out.append(f'<g transform="translate({cell(i)[0]:.0f},{cell(i)[1] + 46:.0f})">')
-        out.append(f'<text y="-26" font-size="14" font-weight="600" fill="{INK}">{title}</text>')
+        out.append(f'<text class="cg-title" y="-26">{title}</text>')
         if change is None:
             note = "width is flow, colour is volume over capacity"
         else:
             moved = change[inside & loaded]
             note = f"mean {np.abs(moved).mean():.3f} min, largest {np.abs(moved).max():.2f} min"
         out.append(f'<text y="-10" font-size="12" fill="{MUTED}">{note}</text>')
-        out.append(f'<rect width="{width}" height="{height}" fill="#ffffff" stroke="{GRID}"/>')
+        out.append(f'<rect width="{width}" height="{height}" fill="{PAPER}" stroke="{GRID}"/>')
         out.append(f'<clipPath id="c{i}"><rect width="{width}" height="{height}"/></clipPath>')
         out.append(f'<g clip-path="url(#c{i})" stroke-linecap="round"><use href="#roads"/>')
         strokes: dict[tuple[str, float], list[str]] = {}
@@ -256,7 +258,7 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
             order = np.flatnonzero(inside & loaded & drawn & (vc >= 0.25))
             order = order[np.argsort(flow[order])]  # the busiest roads on top
             for k in order:
-                colour = BLUES[min(int(vc[k] / 0.25), len(BLUES) - 1)]
+                colour = RAMP[min(int(vc[k] / 0.25), len(RAMP) - 1)]
                 thick = round(0.5 + 2.5 * min(flow[k] / flow_top, 1.0) ** 0.5, 1)
                 strokes.setdefault((colour, thick), []).append(segment(k))
         else:
@@ -273,20 +275,16 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
         )
         if key == 0:
             out.append('<text y="22" font-size="12">Volume over capacity</text>')
-            for j, colour in enumerate(BLUES):
+            for j, colour in enumerate(RAMP):
                 out.append(f'<rect x="{legend + j * 30}" width="28" height="12" fill="{colour}"/>')
-                out.append(
-                    f'<text x="{legend + j * 30}" y="26">{j * 0.25:g}{"+" if j == len(BLUES) - 1 else ""}</text>'
-                )
+                out.append(f'<text x="{legend + j * 30}" y="26">{j * 0.25:g}{"+" if j == len(RAMP) - 1 else ""}</text>')
         else:
             top = tops[key]
             out.append('<text y="22" font-size="12">Change in minutes</text>')
             for j, colour in enumerate(DIVERGING):
                 out.append(f'<rect x="{legend + j * 30}" width="28" height="12" fill="{colour}"/>')
-            for j in (0, 3, 6):
-                out.append(
-                    f'<text x="{legend + 14 + j * 30}" y="26" text-anchor="middle">{(j - 3) * top / 3:+.3g}</text>'
-                )
+            for j, at, anchor in ((0, 0, "start"), (3, 104, "middle"), (6, 208, "end")):
+                out.append(f'<text x="{legend + at}" y="26" text-anchor="{anchor}">{(j - 3) * top / 3:+.3g}</text>')
         out.append("</g>")
     out.append("</svg>")
     return "\n".join(out) + "\n"
@@ -325,7 +323,7 @@ def _svg(width: int, height: int, label: str, body: list[str]) -> str:
 
 def _bars(shares: dict[str, float], title: str) -> str:
     """Horizontal bars, largest first, each with its share at the end."""
-    width, row, left, right, top = 640, 30, 110, 60, 34
+    width, row, left, right, top = 640, 30, 132, 60, 34
     span = width - left - right
     top_share = max(shares.values())
     body = [f'<text class="cg-title" x="0" y="16">{escape(title)}</text>']
@@ -440,12 +438,12 @@ def _time_chart(steps: pl.DataFrame, total: float) -> str:
     width, row, left, right, top = 640, 30, 90, 70, 58
     span = width - left - right
     longest = max(sum(v for _, v in parts) for _, parts in rows)
-    classes = {"set-up": "cg-f3", "models": "cg-f1", "road assignment": "cg-f2", "outputs": "cg-f3"}
+    classes = {"set-up": "cg-f-rest", "models": "cg-f1", "road assignment": "cg-f-soft", "outputs": "cg-f-rest"}
     body = [
         f'<text class="cg-title" x="0" y="16">Where {total:.0f} seconds went</text>',
         '<rect class="cg-f1" x="0" y="27" width="12" height="12"/><text class="cg-tick" x="18" y="37">models</text>',
-        '<rect class="cg-f2" x="86" y="27" width="12" height="12"/><text class="cg-tick" x="104" y="37">road assignment</text>',
-        '<rect class="cg-f3" x="222" y="27" width="12" height="12"/><text class="cg-tick" x="240" y="37">set-up and outputs</text>',
+        '<rect class="cg-f-soft" x="86" y="27" width="12" height="12"/><text class="cg-tick" x="104" y="37">road assignment</text>',
+        '<rect class="cg-f-rest" x="222" y="27" width="12" height="12"/><text class="cg-tick" x="240" y="37">set-up and outputs</text>',
     ]
     for i, (name, parts) in enumerate(rows):
         y, x = top + i * row, left

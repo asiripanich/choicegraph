@@ -92,7 +92,7 @@ def _segment(everyone: _Table, segment: _Table) -> str:
     said = "; ".join(
         f"{row}: {_points(a)} for everyone, {_points(b)} for the segment" for row, (a, b) in values.items()
     )
-    names = [("cg-bar-all", "everyone"), ("cg-f3", "low_income_east_bay")]
+    names = [("cg-bar-all", "everyone"), ("cg-f1", "low_income_east_bay")]
     title = "Free transit moves poorer households of the East Bay more than the average one"
     return _bars(title, names, values, f"The change of each mode's share of trips with free transit, in points. {said}")
 

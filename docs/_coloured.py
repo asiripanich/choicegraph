@@ -1,6 +1,6 @@
 """The coloured output of a command on a page. The colours of a terminal become classes whose colours
 docs/_static/showcase.css sets, so they follow the light and the dark theme: `coloured` makes the HTML of the answers of
-`explain`, and `Printed` is the lexer of every other captured output, for `:language: choicegraph` (docs/conf.py adds it).
+`explain`, and docs/_highlight.py reads every other `console` block with `pieces`.
 """
 
 from __future__ import annotations
@@ -9,9 +9,6 @@ import re
 from collections.abc import Iterator
 from functools import cache
 from html import escape
-
-from pygments.lexer import Lexer
-from pygments.token import Token
 
 from choicegraph.core.reporting.colour import STYLES
 
@@ -37,7 +34,7 @@ def _read(ansi: str) -> str:
     return str(Text.from_ansi(ansi).spans[0].style)
 
 
-def _pieces(line: str) -> Iterator[tuple[str | None, str]]:
+def pieces(line: str) -> Iterator[tuple[str | None, str]]:
     """A printed line in pieces, each with its style or None; a line typed after `$ ` is a `command`."""
     from rich.text import Text
 
@@ -65,28 +62,12 @@ def written(line: str) -> Iterator[tuple[str | None, str]]:
     yield None, line[at:]
 
 
-class Printed(Lexer):
-    """What a command printed with FORCE_COLOR set, or an example of it written by hand."""
-
-    name, aliases = "choicegraph", ["choicegraph"]
-
-    def get_tokens_unprocessed(self, text: str) -> Iterator[tuple[int, object, str]]:
-        at = 0
-        for line in text.splitlines():
-            for style, piece in _pieces(line):
-                if piece:  # the class of the token is -Cg-STYLE
-                    yield at, Token.Text if style is None else getattr(Token.Cg, style.capitalize()), piece
-                at += len(piece)
-            yield at, Token.Text, "\n"
-            at += 1
-
-
 def coloured(printed: str) -> str:
     """What a command printed with FORCE_COLOR set, as a console block of a page."""
     body = "\n".join(
         "".join(
             escape(piece) if style is None else f'<span class="cg-t-{style}">{escape(piece)}</span>'
-            for style, piece in _pieces(line)
+            for style, piece in pieces(line)
         )
         for line in printed.rstrip().splitlines()
     )

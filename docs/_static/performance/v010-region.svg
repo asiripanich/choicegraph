@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" width="720" height="150" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">
-<rect width="720" height="150" rx="6" fill="#fff"/>
-<text x="16" y="24" font-weight="600">Whole MTC region, 2.9 million households (choicegraph)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" width="720" height="150" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="150" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households (choicegraph)</text>
 <text x="252" y="57" text-anchor="end">1 core</text>
-<rect x="260" y="44" width="300.0" height="18" rx="3" fill="#257de0"/>
+<rect x="260" y="44" width="300.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
 <text x="566.0" y="58">31 min · peak 19 GB</text>
 <text x="252" y="87" text-anchor="end">8 cores</text>
-<rect x="260" y="74" width="61.0" height="18" rx="3" fill="#257de0"/>
+<rect x="260" y="74" width="61.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
 <text x="327.0" y="88">6.3 min · peak 25 GB</text>
 <text x="16" y="136" font-size="12">Bars show time. Peak memory includes the skim files.</text>
 </svg>

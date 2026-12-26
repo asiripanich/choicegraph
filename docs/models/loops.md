@@ -26,7 +26,7 @@ households, as [Run an example](../mtc-loop.md) does). It stops when under 1% of
 after four passes:
 
 ```{literalinclude} ../mtc_loop_output/run-short.txt
-:language: choicegraph
+:language: console
 :class: cg-tall
 ```
 

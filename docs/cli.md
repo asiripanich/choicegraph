@@ -70,7 +70,7 @@ Green is good or more, red is bad or less, yellow asks you to look, light blue i
 `lint` on a project with a misspelt constant:
 
 ```{literalinclude} _generated/showcase/lint-problems.txt
-:language: choicegraph
+:language: console
 :class: cg-wrap
 ```
 
@@ -86,7 +86,7 @@ The words and the signs say everything by themselves, so nothing is lost without
 ## lint
 
 ```{literalinclude} mtc_loop_output/lint.txt
-:language: choicegraph
+:language: console
 ```
 
 Checks each YAML file against its [schema](#schema) (a key that no loader reads,
@@ -453,14 +453,14 @@ built yet is built first, because a kernel compiles for the types of its skims.
 On a terminal, a run draws one screen and keeps it up to date:
 
 ```{literalinclude} mtc_loop_output/run-screen.txt
-:language: choicegraph
+:language: console
 ```
 
 The table of the steps goes to `run.log` in the run's folder. In a file or a pipe (`choicegraph run PROJECT | tee out.txt`),
-and with `--verbose`, a run in one piece prints that table instead:
+and with `--verbose`, which keeps the colours, a run in one piece prints that table instead:
 
 ```{literalinclude} mtc_loop_output/run-table.txt
-:language: choicegraph
+:language: console
 :class: cg-tall
 ```
 
