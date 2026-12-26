@@ -27,8 +27,9 @@ changes how people weigh time, cost or walking, so a dearer fare or a new line s
 
 ## Before and after
 
-As shipped is [the run of the whole region](bay-area-counts.md). Fitted is a run of 50,000 of its households, each standing for 57. The
-models were fitted on the same 50,000.
+Both are runs of the whole region, with its 2.9 million households: as shipped is [the run beside the traffic counts](bay-area-counts.md),
+and fitted is the same with the new constants. The models were fitted on 50,000 and 200,000 of the households, so most of the region is
+new to them.
 
 ```{image} _static/bay-area/fit-trips-by-mode.svg
 :alt: Three bars for each way to travel, its share of a weekday's trips observed, in the model as shipped, and in the fitted model.
@@ -89,6 +90,9 @@ They came much closer, but two things are not right yet:
   little to fit: a mile to school weighs 0.05 more than in ActivitySim's constants, where it was 0.33 with every school full.
 - **Enough people in the smallest group.** In 50,000 households the pupils make only 19 tours by light rail. A fit to those follows
   chance: in the whole region it missed three small groups of riders. So the tours were fitted once more on 200,000 households.
+- **The same room for a sample.** The room at a school is written for the households that `build.py` takes. A fit on a `--sample` of the
+  whole region's project gave the schools 14 times too much, and students went to other campuses than in the real run. So a fit on fewer
+  households needs a project that is built for them.
 - **Pupils with a parent.** A parent takes 70% of the pupils to school in the model, and an escorted child gets the parent's way to travel, BART
   or a taxi too. No constant of the pupils can change that, so the fit pushed them to their limits. Such a pupil now counts as in the car,
   as the survey has it, unless the two walk or cycle.
@@ -120,8 +124,9 @@ $ uv run choicegraph calibrate trips WORK/project --accept
 $ uv run choicegraph run WORK/project --name refitted
 ```
 
-This is for the 50,000 households that `build.py` takes by itself, which meets most targets. The small groups need more: build with
-`--households 200000`, and give `calibrate trips` a `--sample 100000`, or it needs more than 16 GB of memory.
+This is for the 50,000 households that `build.py` takes by itself, which meets most targets. The small groups of tours need more: build a
+second project with `--households 200000`, and run `calibrate tours` there. `calibrate trips` stays with the 50,000: on 200,000 it needs
+more than 16 GB of memory.
 
 `targets.py` downloads MTC's workbooks, writes a target file for each summary and has the calibrations read the times that the run
 settled on. From then on every run says how many targets it meets:
