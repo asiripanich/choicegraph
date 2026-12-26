@@ -426,7 +426,7 @@ def test_a_run_that_stops_at_a_step_still_says_its_memory(tmp_path, monkeypatch,
 
     project = city_project(tmp_path)
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
-    main(["run", str(project), "--no-compile", "-q", "--until", "travel", "--out", str(tmp_path / "o")])
+    main(["run", str(project), "--no-compile", "-q", "--until", "travel.make_tours", "--out", str(tmp_path / "o")])
     assert "memory: " in capsys.readouterr().out
 
 

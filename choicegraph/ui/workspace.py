@@ -36,6 +36,7 @@ _GONE = object()  # Workspace._order: the project's own steps: has no entry for 
 if TYPE_CHECKING:
     from ..core.lint.graph import SystemGraph
     from ..core.lint.problems import Problem
+    from ..core.lint.ready import ToGet
     from ..core.packages.decl import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
     from ..core.settings.project_decl import ProjectDecl
@@ -91,10 +92,11 @@ class _Loaded:
 
 @dataclass
 class _State:
-    signature: str
+    signature: str  # of its files
     error: str | None = None  # project.yaml or a package could not be read at all
     loaded: _Loaded | None = None  # None when error is set
     checked: bool = True  # False: read again after an edit, with lint's answer from before it
+    lacks: "list[ToGet]" = field(default_factory=list)  # what a run needed and did not find when it was read
 
 
 @dataclass
@@ -104,6 +106,11 @@ class _Fault:
     text: str
     steps: list[str]  # the steps to mend it in
     readers: list[str]  # those that only read a file it is in, such as the mode choice a logsum comes from
+
+
+def _stamp(files: str, lacks: "list[ToGet]") -> str:
+    """The signature the page compares: of the project's files, and of what a run lacks."""
+    return f"{files} {hashlib.sha1(repr(lacks).encode()).hexdigest()}" if lacks else files
 
 
 class Workspace:
@@ -127,7 +134,12 @@ class Workspace:
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
-        """Changes when any config file of the project, or of a project it extends, changes."""
+        """Changes when any config file of the project, or of a project it extends, changes, and when something that a run
+        needs arrives: lint then reads the input files' columns."""
+        state = self._state
+        return _stamp(self._files_signature(), self._lacks(state.loaded if state is not None else None))
+
+    def _files_signature(self) -> str:
         h = hashlib.sha1()
         for p in self._watched():
             try:
@@ -136,6 +148,13 @@ class Workspace:
                 continue
             h.update(f"{p}\0{st.st_mtime_ns}\0{st.st_size}\n".encode())
         return h.hexdigest()
+
+    @staticmethod
+    def _lacks(loaded: _Loaded | None) -> "list[ToGet]":
+        """What a run needs and does not find now, whenever the project was read."""
+        from ..core.lint.ready import to_get
+
+        return [] if loaded is None else to_get(loaded.graph, loaded.declarations, loaded.decl, loaded.decl.options)
 
     def _watched(self) -> Iterator[Path]:
         """Every config file of the project and of the projects it extends."""
@@ -167,7 +186,7 @@ class Workspace:
                     return state
                 checked = self._read(state.signature)
                 with self._lock:
-                    if self.signature() == checked.signature:
+                    if self._files_signature() == checked.signature:
                         self._state = checked
                         return checked
         with self._lock:
@@ -175,15 +194,15 @@ class Workspace:
 
     def _current(self) -> _State:
         """What was last read, or the files read now when they have changed since. Called holding the lock."""
-        sig = self.signature()
+        sig = self._files_signature()
         state = self._state
-        if state is None or state.signature != sig:
+        if state is None or state.signature != sig or state.lacks != self._lacks(state.loaded):
             state = self._state = self._read(sig)
             loaded = state.loaded
             folders = [layer.folder.resolve() for layer in loaded.decl.chain] if loaded else []
             if folders and folders != self._folders:
                 self._folders = folders
-                state.signature = self.signature()
+                state.signature = self._files_signature()
         return state
 
     def _reread(self) -> None:
@@ -203,7 +222,7 @@ class Workspace:
         if _run_of(old.declarations) != _run_of(declarations):
             return
         loaded = _Loaded(decl, declarations, old.graph, old.ids, old.words, _listed=old._listed)
-        self._state = _State(self.signature(), loaded=loaded, checked=False)
+        self._state = _State(self._files_signature(), loaded=loaded, checked=False, lacks=self._lacks(loaded))
 
     @contextmanager
     def _at_once(self) -> Iterator[None]:
@@ -242,7 +261,8 @@ class Workspace:
         except yaml.YAMLError as exc:
             return _State(sig, error=self._unreadable() or str(exc))
         ids = {step_id(declarations.packages[p].steps[i]): (p, i) for p, i in graph.plan.steps}
-        return _State(sig, loaded=_Loaded(decl, declarations, graph, ids, words))
+        loaded = _Loaded(decl, declarations, graph, ids, words)
+        return _State(sig, loaded=loaded, lacks=self._lacks(loaded))
 
     def _unreadable(self) -> str:
         """The first YAML file of the project, or of one it extends, that does not read, with the line and why."""
@@ -318,7 +338,12 @@ class Workspace:
     # ------------------------------------------------------------------ answers
     def project(self) -> dict:
         s = self.state()
-        out: dict = {"root": str(self.root), "name": self.root.name, "error": s.error, "signature": s.signature}
+        out: dict = {
+            "root": str(self.root),
+            "name": self.root.name,
+            "error": s.error,
+            "signature": _stamp(s.signature, s.lacks),
+        }
         if s.loaded is not None:
             decl, graph = s.loaded.decl, s.loaded.graph
             out.update(
@@ -328,6 +353,7 @@ class Workspace:
                 flows=list(decl.flows),
                 order=graph.order_text,
                 problems=[{"text": f.text, "steps": f.steps} for f in self._faults(s.loaded)],
+                to_get=[{"text": t.text, "how": t.how, "command": t.command} for t in s.lacks],
             )
         return out
 
@@ -1181,10 +1207,16 @@ class Workspace:
             return self._flows.setdefault(flow, Workspace(self.root, flow))
 
     def of_flow(self, flow: str) -> dict:
-        """The run order and lint's problems of a flow of run:."""
+        """The run order, lint's problems and what a run lacks, of a flow of run:."""
         ws = self._on_flow(flow)
         project = ws.project()
-        return {"flow": flow, "error": project["error"], "problems": project.get("problems", []), "order": ws.steps()}
+        return {
+            "flow": flow,
+            "error": project["error"],
+            "problems": project.get("problems", []),
+            "to_get": project.get("to_get", []),
+            "order": ws.steps(),
+        }
 
     def calibrations(self) -> dict:
         """The calibrations the project can run, for the Run screen."""

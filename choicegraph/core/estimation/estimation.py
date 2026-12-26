@@ -51,7 +51,7 @@ from ..choices.rounds import alternatives
 from ..lint import surveys
 from ..lint.graph import SystemGraph, describe
 from ..lint.problems import Problem
-from ..lint.unread import missing_files
+from ..lint.ready import files_to_get, missing_skims
 from ..packages.depends import ALL, Need, node_id, stored
 from ..packages.extensions import Kind, find_kind, package_roots
 from ..packages.step_changes import Names
@@ -332,7 +332,7 @@ def survey(root: str | Path, name: str) -> Survey:
     found = Survey(est, here, decl, graph, problems=wrong)
     if not wrong:
         found.problems = _spoilers(found) or _lacking(found)
-    found.missing = missing_files(decl.inputs, decl.skims, decl.root, decl.options)
+    found.missing = [*map(str, files_to_get(decl, decl.inputs, decl.options)), *missing_skims(decl, decl.options)[1]]
     if not found.problems:
         _check(found, where)
     found.problems = [_placed(p, decl) for p in found.problems]

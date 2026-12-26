@@ -17,5 +17,12 @@ inputs:                          # beside the starter's
   links: {file: network/links, python: adapters.py:region_links}
   transit_segments: {file: network/transit_segments}
   walk_links: {file: network/walk_links}
+fetch:                           # shown when a file is not there, beside the starter's for its data
+  the roads:                     # 11 MB
+    files: [network/links]
+    command: "{python} {here}/../../benchmarks/aequilibrae/network.py {inputs}/network/cache {inputs}/network/links.parquet"
+  the transit lines:             # 3 MB
+    files: [network/transit_segments, network/walk_links]
+    command: "{python} {here}/../../benchmarks/aequilibrae/transit.py {inputs}/network/cache {inputs}/network"
 save:
   reasons: {households: [72220]}   # for the docs' `choicegraph explain` example

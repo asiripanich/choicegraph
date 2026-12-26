@@ -374,6 +374,11 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .fit { border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 8px 0; overflow-wrap: anywhere; }
 .fit.good { background: var(--good-bg); color: var(--good); }
 .fit.bad { background: var(--bad-bg); color: var(--bad); }
+.fit.care { background: var(--soft); box-shadow: inset 3px 0 0 var(--acc); padding: 10px 14px; }
+.toget p { margin: 4px 0; }
+.toget > div { margin-top: 10px; }
+.toget .cmd { display: flex; align-items: flex-start; gap: 10px; margin-top: 4px; }
+.toget code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; background: var(--paper, transparent); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
 .fit.plain { background: var(--soft); }
 .main > div > .fit { max-width: 980px; }
 .why { white-space: pre-wrap; overflow-wrap: anywhere; }

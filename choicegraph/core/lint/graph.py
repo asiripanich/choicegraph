@@ -63,7 +63,8 @@ from ..world.catalog import held_skims, store_folders
 from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
 from ..world.model_files import model_files
 from .problems import Problem
-from .unread import missing_files, packages_never_run, unread_rows
+from .ready import ToGet, missing_skims, to_get
+from .unread import packages_never_run, unread_rows
 
 
 @dataclass
@@ -109,6 +110,7 @@ class SystemGraph:
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
     # those of them that a run says too: a changed coefficient row that may be misspelt (coefficient_rows.new_keys)
     said_by_run: list[str] = field(default_factory=list)
+    to_get: list[ToGet] = field(default_factory=list)  # what a run needs and does not find on this machine
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
     made: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns its steps make ("*": any table's)
     # a parent's summaries this run cannot work out, left out of it: {package: {summary: why}} (_check_summaries)
@@ -297,7 +299,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         g.report(*segments.lint(pdecl.chain, decl, made))
         g.constants_read |= segments.constants_read(pdecl.chain)
         g.report(*packages_never_run(pdecl.config, names))
-        g.notes += missing_files(pdecl.inputs, pdecl.skims, pdecl.root, all_options)
+        g.notes += missing_skims(pdecl, all_options)[1]
         if rows := pdecl.coefficient_rows:
             g.said_by_run += [n for p in decl.packages.values() for n in new_keys(rows, pdecl.with_named(p))]
             g.notes += g.said_by_run
@@ -321,6 +323,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
             undeclared = [(e, c) for e, c in t.reads if e in decl.entities and c not in (ALL, *known(decl, made, e))]
             g.lacking += [(Need(e, c, first=g.nodes[t.step].label), "") for e, c in sorted(undeclared)]
     _check_loops(g)
+    g.to_get = to_get(g, decl, pdecl, all_options)
     g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, g.touched)]
     if whole:
         _check_needs(g, decl, pdecl, all_options)
