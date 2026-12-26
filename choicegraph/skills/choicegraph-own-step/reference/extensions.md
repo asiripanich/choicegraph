@@ -118,6 +118,7 @@ road assignment. It runs as a Python step:
 | `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
 | `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one |
 | `summed` | as a kind's: `True` when `run` adds up its mean, share or total with `step.team.sum`, so that several processes can run it together |
+| `runs_models` | `True` when `run` calls the models of other steps in a `step.sandbox()`: they read columns that `reads` does not name, so [`choicegraph status`](https://cg.amarin.dev/stable/cli.html#status) counts the step as reading every table |
 | `rest` | the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: `write_tables.yaml` is its `tables` |
 
 `choicegraph/extensions/aequilibrae/steps.py`:

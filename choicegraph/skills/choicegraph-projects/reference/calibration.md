@@ -558,6 +558,14 @@ have the choice: they need fewer passes and have no drawing noise.
   given.
 - **One shift for one number works best.** With several shifts linked to a number, or several numbers to a shift, the
   passes have to tell their effects apart.
+- **Shifts that take from each other are fine.** More tours by train leave fewer by bus, so the shift of one moves the
+  number of the other too. `link:` need not say so: the passes show it.
+- **A row that nobody chose is 0.** A summary by mode has no row for a mode without a trip. In a later pass that row is
+  taken as 0 when the target's `value:` is a column named `count`, `sum` or `share`. The line on the saved run at the end
+  says `no value for train`, as a run cannot tell such a row from a misspelt name. In the first pass a missing row stops
+  the calibration for that reason.
+- **Two things still stop a later pass:** a missing row when the column has another name, such as `trips` (call it
+  `count`), and a row that is there with an empty value, as a share of nobody is.
 - **The link says which way.** If the number goes the other way than the link says, by more than its tolerance, the
   output names it. Check `direction:`, or whether something else moves the number.
 - **A model inside a loop** still cannot be calibrated: use a flow without the loop, `run: {flow: NAME}`.
@@ -936,7 +944,7 @@ A file can keep a block for each method and switch `use:`. An option of a block 
 
 | `newton:` option | unless given | what it says |
 | --- | --- | --- |
-| `max_calls` | 60 | model calls the moves of a solve may take, after the one call for each shift that measures what it does |
+| `max_calls` | 60 | model calls the moves of a solve may take. Measuring what the shifts do comes on top: one call for each shift, and one more for each when no move helps while a row is still outside its tolerance |
 
 | `log_ratio:` option | unless given | what it says |
 | --- | --- | --- |

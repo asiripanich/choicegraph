@@ -463,13 +463,14 @@ A coefficient the survey cannot tell keeps its value. The report names each one 
 | --- | --- |
 | too few choices tell | fewer than 10 choosers ask for a higher value, or for a lower one. `min_choosers:` sets the number |
 | changes no one's choice, or no chooser reads it | |
-| only moves together with others | the choices give their sum or their ratio, not each. The last one is held; name another in `fixed:` to hold that one |
+| only moves together with others | the choices give their sum or their ratio, not each. One is held, as a rule the last; name another in `fixed:` to hold that one |
 | inside a term | a power, such as a Box-Cox one |
 | the unit of its size, or 0 in its size | [the size of a zone](#the-size-of-a-zone) |
 
 What is held is judged where the fit starts, and again where it settles. If the choices tell a number by then, such as a
-value of time when the cost started at 0, the fit goes on with it. If two run away together, such as a constant and a
-column that is the same for nearly everyone, one goes back to its value and is held.
+value of time when the cost started at 0, the fit goes on with it. If two or more run away together, one goes back to its
+value and is held. A constant and a column do that when the column is the same for nearly everyone, or when it settles the
+choice: everyone below some distance walks and no one above it does, which larger and larger values fit better and better.
 
 **Standard errors** are robust and take the choices of a household together, because one household's choices
 are not independent. They take what is held as known.

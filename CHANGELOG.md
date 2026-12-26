@@ -24,6 +24,20 @@ can change between releases, and no compatibility shims are kept.
 - **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
   the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
   make fewer choices again than with it.
+- **`choicegraph status` sees an edit wherever a column is declared**: a derived column, a link or a `draw:` in another package's `entities.yaml`, or
+  in a `package.yaml`. It lists the steps that read the column, and what follows them. It called such a run up to date, or listed every step
+  of the package that held the file. A step with a `prepare: python:` function, or one that runs the models of other steps, counts as reading every
+  table. A comment, a unit, limits or a check there no longer makes anything stale.
+- `choicegraph status` also lists the steps that read a column that an edited step no longer writes, as after a change of its `as:`.
+- **A run carried on with `--from` is refused** when a constant changed that a step already run reads through a derived column, or when a loop was
+  put over steps that already ran. It mixed the old value with the new one, or finished without the loop. `--seed 0` with `--from` is refused too, as
+  any other seed is: it was ignored.
+- `choicegraph trace households.income` also names the steps that read the column through a derived one, and says through which.
+- `--option draw=007` keeps the value as it is typed, and so does `2020_10`, so an input file with such a name is found. They became 7 and 202010.
+- A study can vary a coefficient that its scenario changes with one row for several keys (`low|high/bus`). It was refused as "changed twice".
+- **`choicegraph compare` and the Compare tab match a summary's rows when one run has a label more**, such as 2+ beside 0 and 1, or 2.5 beside 1
+  and 2. They could show a row twice or compare it with the wrong one. `compare` no longer stops when nobody is in a table of shares in
+  one of the runs, and says which run that is.
 
 ### Calibration
 
@@ -43,6 +57,23 @@ can change between releases, and no compatibility shims are kept.
   has changed since, it starts from the best shifts so far.
 - A calibration that stopped at one of its `bounds:` can be run again after `--accept`. The rounding of the shift could leave a coefficient less than
   a millionth over the bound, and the next `lint` or `calibrate` then refused it.
+- **A calibration whose shifts reach their limits gets nearer its targets.** When some shifts ended at the limits of `move:`, the others could stop
+  well short of the best result within them. Such a calibration may give other shifts than before, and takes some more model calls.
+- **A calibration keeps the pass that met every target.** It could keep an earlier pass with a row still outside.
+- **Several shifts for numbers counted from each rerun work together.** A higher constant for the train takes trips from the bus, and each pass now
+  learns that too. Such a calibration could drift away from its targets.
+- A calibration to a Python summary goes on when nobody chooses a rare alternative in a later pass: that row is then 0, when the target's
+  `value:` is a column named `count`, `sum` or `share`. It stopped with an error.
+- With `--sample`, the counts and sums of a target with `objective: false` are compared with the sample's share of the target, as the calibrated ones
+  are. They looked far outside. The line on a target also names the rows that the run has no value for.
+
+### Estimation
+
+- **A nest that holds every alternative is fitted rightly in any order.** `choicegraph estimate` gave the probabilities to the wrong alternatives when
+  such a nest listed them in another order than `alternatives:`, and reported wrong coefficients as settled. Fit such a model again.
+- **Coefficients that settle a choice between them are no longer reported as fitted.** When everyone below some distance walks and no one above it
+  does, the constant and the distance came out in the thousands with a t of 30. One of them is now held at its value, and the report
+  says why ([What is held](docs/estimation.md#what-is-held)).
 
 ### The browser app
 
@@ -96,6 +127,7 @@ can change between releases, and no compatibility shims are kept.
 - School and workplace location with `ctramp` or `daysim` shadow prices read the mode choice logsum of a zone that a person draws again from the
   round before. Over 10 rounds for 500,000 MTC households the two steps took 132 s in place of 190 s, and 141 s in place of 160 s with
   `method: monte_carlo`. The choices are the same. An extension's kind that runs its model in rounds can do so too, with `KeptLogsums`.
+- `choicegraph estimate` fits a scheduling model in about a quarter less time and a vehicle type model in about a sixth less, with the same estimates.
 
 ## 0.2.0 (2026-12-26)
 
