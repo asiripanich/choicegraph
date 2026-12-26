@@ -8,6 +8,14 @@ under `scenarios/`, and run it beside the base run:
 
 The two runs use the same seed and the same households, so they differ only by what the scenario changes.
 
+Scenarios, [segments](segments.md) and [studies](studies.md) answer three different questions about the future:
+
+| | The question | You write | New runs |
+| --- | --- | --- | --- |
+| **Scenario** | What happens if fuel costs more? | `scenarios/NAME.yaml`: what changes | one for each scenario |
+| **Segment** | Who gains and who loses? | `segments.yaml`: a part of the population | none, it counts runs you have |
+| **Study** | How sure is that result? | `studies/NAME.yaml`: how uncertain the numbers are | many, each with other numbers |
+
 **Coming from ActivitySim:** there, a scenario is usually a copy of the configs folder with a few files changed.
 Here it is one file with only the changes, and `choicegraph compare` puts its results beside the base run's.
 

@@ -6,10 +6,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import choicegraph
 from choicegraph.core.packages.decl import Declarations
 from choicegraph.core.tables.matrices import Cells, OdMatrices
 from choicegraph.errors import DataError, SpecError
-from choicegraph.extensions.activitysim.matrices import options as checked, write_trip_matrices
+from choicegraph.extensions.activitysim.matrices import ends_options, options as checked, write_trip_matrices
+from projects import write_project
 
 h5py = pytest.importorskip("h5py")
 
@@ -85,3 +87,75 @@ def test_a_file_can_spell_the_period_its_own_way_and_leave_it_out_of_the_matrix_
 def test_tables_are_checked(tmp_path, more, message):
     with pytest.raises((SpecError, DataError), match=message):
         write_trip_matrices(step(tmp_path, **more))
+
+
+ENTITIES = """
+entities:
+  zones: {key: zone_id}
+  tours: {key: tour_id}
+  trips:
+    key: trip_id
+    attrs: [outbound, trip_num, trip_mode]
+    links: {tour: {to: tours}, origin: {to: zones}, destination: {to: zones}, parking_zone: {to: zones}}
+"""
+DATA = """
+import numpy as np
+import polars as pl
+from choicegraph.data import Skims
+
+def build(world, **_):
+    world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4]}))
+    world.use_skims(Skims([1, 2, 3, 4], {("DIST", "AM"): np.zeros((4, 4))}), "zones")
+    world.add("tours", pl.DataFrame({"tour_id": [1, 2, 3]}))
+    # tour, on the way out, number, mode, from, to, parks at
+    trips = TRIPS
+    keys = list(range(1, len(trips) + 1))
+    tour, out, num, mode, origin, destination, parks = zip(*trips)
+    world.add("trips", pl.DataFrame({"trip_id": keys, "outbound": out, "trip_num": num, "trip_mode": mode}))
+    world.link("trips.tour", keys, list(tour))
+    world.link("trips.origin", keys, list(origin))
+    world.link("trips.destination", keys, list(destination))
+    parked = [(k, p) for k, p in zip(keys, parks) if p]
+    world.link("trips.parking_zone", [k for k, _ in parked], [p for _, p in parked])
+"""
+STEPS = """
+  - {use: activitysim.parked_trip_ends, with: {modes: [DRIVE, SHARED]}}
+  - od_matrices:
+      from: trips
+      mode_column: trip_mode
+      origin: matrix_origin
+      destination: matrix_destination
+      classes: {car: {modes: [DRIVE, SHARED]}, walk: {modes: [WALK]}}
+"""
+
+
+@pytest.mark.parametrize(
+    ("trips", "ends"),
+    [
+        # the way back is listed first: the car that was left in zone 3 is fetched there. The walk to lunch and back starts
+        # and ends where the person is, and the next tour starts at home
+        (
+            [
+                (1, False, 1, "DRIVE", 2, 1, None),
+                (1, True, 1, "DRIVE", 1, 4, None),
+                (1, True, 2, "SHARED", 4, 2, 3),
+                (2, True, 1, "WALK", 2, 4, None),
+                (2, False, 1, "WALK", 4, 2, None),
+                (3, True, 1, "DRIVE", 1, 2, 3),
+                (3, False, 1, "WALK", 2, 1, None),
+            ],
+            [(3, 1), (1, 4), (4, 3), (2, 4), (4, 2), (1, 3), (2, 1)],
+        ),
+        ([(1, True, 1, "DRIVE", 1, 2, None), (1, False, 1, "DRIVE", 2, 1, None)], [(1, 2), (2, 1)]),  # nobody parks
+    ],
+)
+def test_a_trip_that_parks_ends_at_its_parking_zone_and_the_next_drive_starts_there(tmp_path, trips, ends):
+    cg = choicegraph.open(write_project(tmp_path, DATA.replace("TRIPS", repr(trips)), ENTITIES, STEPS))
+    cg.simulate()
+    got = cg.view("trips").sort("trip_id").select("matrix_origin", "matrix_destination").rows()
+    assert got == ends
+
+
+def test_the_drive_modes_of_parked_trips_are_asked_for():
+    with pytest.raises(SpecError, match="takes modes:, a list of the drive modes"):
+        ends_options({"modes": "DRIVE"}, lambda rel: None, "p.steps[1]")

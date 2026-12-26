@@ -22,6 +22,9 @@ can change between releases, and no compatibility shims are kept.
   give other shifts than in 0.2.**
 - `choicegraph lint --calibration` and `calibrate` warn of rows with an error of 25% of the target or more, and more strongly over 50% (`warn:` sets
   other levels), and of a shift that rests on such rows. They stay in use: `no` in a `use` column leaves a row out, and the results still show it.
+- **Any number a run gives can be a target**: a Python summary, a `min` or a `max`, or a choice whose probabilities a calibration cannot
+  work with. Name the shift that moves it, with `link:`, and each pass runs the models again, counts the number and learns how strongly the shift
+  pulls. These were refused before.
 
 ### The browser app
 
@@ -40,6 +43,9 @@ can change between releases, and no compatibility shims are kept.
 - **Parking location is imported rightly.** With `parking_location` switched on, as ARC's configs allow, the import took the spec's segments for
   the alternatives, and `lint` refused the model. It is now a [choice among the parking zones](docs/import-activitysim.md#where-a-trip-parks). In
   ActivitySim 1.6.0 and here, all 4,207 trips of an ARC run park in the same zone.
+- **The trip matrices count a car to its parking zone** where `parking_location` runs, and from there on the way back, as ActivitySim's do. The new step
+  [`parked_trip_ends`](docs/extensions/activitysim/location-models.md#cars-that-park-in-the-trip-matrices) does so in any project. On ARC's example
+  the matrices are the same as ActivitySim's, but for its evening ones, which hold the trips of the whole day there. Import again to get the step.
 - `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
   a trip with no parking zone in reach.
 

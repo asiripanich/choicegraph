@@ -8,6 +8,9 @@ far each result can move and **which number moves it most**:
 :file: _generated/showcase/study-flow.html
 ```
 
+A [scenario](scenarios.md) is one change you choose. A study draws many values for numbers you are not sure of, for the
+base or for a scenario against it.
+
 ## Write one
 
 A study is one file, `studies/NAME.yaml` in the project:

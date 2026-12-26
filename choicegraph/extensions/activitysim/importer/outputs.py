@@ -30,6 +30,8 @@ from .translator import ImportError_
 TABLES_FILE = "write_tables.yaml"
 MATRICES_FILE = "trip_matrices.yaml"
 SUMMARIES_FILE = "summaries.yaml"
+PARKED = "parked_trip_ends"  # the step that ends a trip at its parking zone, for the matrices
+MATRIX_ENDS = ("matrix_origin", "matrix_destination")  # the trips columns that it writes
 STEPS = ("write_trip_matrices", "write_tables", "summarize")  # ActivitySim's names for what is made here
 STARTER = "projects/mtc/packages/activitysim/models"  # the MTC starter's, whose columns are named as ActivitySim's
 ZONES = "zones"
@@ -161,9 +163,14 @@ def _matrices(package: Path, cfgs: Configs, parked: bool, report: Report) -> tup
         report.outputs.append(
             f"write_trip_matrices: `HH_EXPANSION_WEIGHT_COL: {weight}` is not read: a trip counts for one household"
         )
-    if parked:
+    ends = ("origin", "destination")
+    if parked and (drive := cfgs.yaml("parking_location_choice").get("AUTO_MODES")):
+        ends = MATRIX_ENDS
+        _dump(package / "models" / f"{PARKED}.yaml", "", {"with": {"modes": [str(m) for m in drive]}})
+    elif parked:
         report.outputs.append(
-            "write_trip_matrices: a drive trip goes to its destination, not to the zone it parks in as in ActivitySim"
+            "write_trip_matrices: a drive trip goes to its destination, not to the zone it parks in as in ActivitySim: "
+            "parking_location_choice.yaml has no AUTO_MODES, its list of drive modes, without which ActivitySim does not start"
         )
     classes: dict[str, dict] = {}
     files: dict[str, dict[str, dict[str, str]]] = {}  # the file's name with {period} -> period -> {table: class}
@@ -176,11 +183,11 @@ def _matrices(package: Path, cfgs: Configs, parked: bool, report: Report) -> tup
             if field is None:
                 report.outputs.append(f"write_trip_matrices: {file} leaves out {t['name']}, which was not converted")
                 continue
-            ends = [t.get(end, end) for end in ("origin", "destination")]
-            if str(t["name"]) in held or ends != ["origin", "destination"]:
+            between = [t.get(end, end) for end in ("origin", "destination")]
+            if str(t["name"]) in held or between != ["origin", "destination"]:
                 report.outputs.append(
                     f"write_trip_matrices: {file} leaves out {t['data_field']}, which ActivitySim adds up in "
-                    f"{t['name']} from {ends[0]} to {ends[1]}: a table of the project's holds one class of trips, from "
+                    f"{t['name']} from {between[0]} to {between[1]}: a table of the project's holds one class of trips, from "
                     "origin to destination"
                 )
                 continue
@@ -224,8 +231,8 @@ def _matrices(package: Path, cfgs: Configs, parked: bool, report: Report) -> tup
                 "from": "trips",
                 "mode_column": "trip_mode",
                 "weight": "number_of_participants",
-                "origin": "origin",
-                "destination": "destination",
+                "origin": ends[0],
+                "destination": ends[1],
                 "period": PERIOD,
             },
             "classes": classes,
@@ -244,6 +251,7 @@ def _matrices(package: Path, cfgs: Configs, parked: bool, report: Report) -> tup
     _dump(package / "models" / "write_trip_matrices.yaml", "", {"with": with_})
     count = len(groups) * len(used)
     return f"write_trip_matrices: {count} files of trip matrices, {len(classes)} matrices for each period", [
+        *([PARKED] if ends == MATRIX_ENDS else []),
         "trip_matrices",
         "write_trip_matrices",
     ]

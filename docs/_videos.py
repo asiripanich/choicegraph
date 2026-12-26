@@ -37,6 +37,15 @@ class Video:
 # Videos have no numbers, on screen or spoken, because a page plays one on its own. A new one goes where it is best found.
 VIDEOS = (
     Video(
+        "promo",
+        "choicegraph in one minute",
+        "1:02",
+        "index",
+        "What it is for: fast runs, reasons for every choice, a range for every forecast, and your ActivitySim model.",
+        "Made in December 2026, with the run times of 0.1.0",
+        commit="27b90180c0669423a8090651f2a5369b5ce126a1",
+    ),
+    Video(
         "getting-started",
         "Getting started",
         "3:02",
@@ -144,6 +153,15 @@ VIDEOS = (
         "Say how many observations are behind each share of a survey: one from a few people then pulls less, and you are warned.",
         commit="2c62fedee1aeeadb0bddd294a02177e3e9489d44",
         section="#how-sure-is-a-target",
+    ),
+    Video(
+        "calibrate-to-any-number",
+        "Calibrate to any number a run gives",
+        "1:40",
+        "calibration",
+        "Count a number that no model's probabilities give, such as the households where everybody stays at home, and calibrate to it.",
+        commit="126a43bac658f85a60278656f80b76be9decc1f0",
+        section="#any-number-a-run-gives",
     ),
     Video(
         "shadow-prices",

@@ -32,9 +32,12 @@ from __future__ import annotations
 import json
 import mimetypes
 import secrets
+import socket
 import sys
 import threading
+import time
 import webbrowser
+from contextlib import suppress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -51,6 +54,7 @@ STATIC = Path(__file__).parent / "static"
 SHARED = {f"graph/{name}": GRAPH_PAGE / name for name in ("graph.js", "graph.css")}
 HOST = "127.0.0.1"
 MAX_BODY = 1_000_000  # bytes of a request: an edit is a few lines
+LINGER = 2.0  # seconds that a refused request has to finish sending its body
 
 
 class App(ThreadingHTTPServer):
@@ -120,6 +124,15 @@ class Handler(BaseHTTPRequestHandler):
         """Refuse a POST and hang up: a body that is not read would pass for the next request of a kept connection."""
         self.close_connection = True
         self._refuse(status, why)
+        # Closing with some of the body unread resets the connection, and on Windows the page may then lose the answer.
+        # So say that no more is coming, and take in what the page still sends until it hangs up too.
+        until = time.monotonic() + LINGER
+        with suppress(OSError):  # it takes too long, or has hung up already
+            self.connection.shutdown(socket.SHUT_WR)
+            while (left := until - time.monotonic()) > 0:
+                self.connection.settimeout(left)
+                if not self.connection.recv(65536):
+                    break
 
     def do_GET(self) -> None:
         if self.headers.get("Host", "") not in self.server.hosts():

@@ -88,6 +88,35 @@ The choice sets the trip's `parking_zone` link; other trips have none (ActivityS
 `allow_zero_probs: true` for ActivitySim's way, which leaves such a trip without one:
 the [import](../../import-activitysim.md#where-a-trip-parks) writes it.
 
+### Cars that park in the trip matrices
+
+The car goes to the parking zone, not to the destination, and that is where the traffic is. The step `activitysim.parked_trip_ends` writes
+two columns on the trips that say so, for the trip matrices to read:
+
+```{raw} html
+:file: ../../_generated/showcase/parked-trip-ends.html
+```
+
+```yaml
+# models/parked_trip_ends.yaml
+with:
+  modes: [DRIVEALONEFREE, SHARED2FREE, SHARED3FREE]   # AUTO_MODES
+
+# models/trip_matrices.yaml
+od_matrices:
+  from: trips
+  mode_column: trip_mode
+  origin: matrix_origin
+  destination: matrix_destination
+  period: depart_period
+```
+
+- `matrix_destination` is the trip's parking zone, or its destination if it does not park.
+- `matrix_origin` is the zone where the trip before it on the tour parked, if this trip is by one of `modes:`, or else its origin.
+
+List it after `parking_location_choice` and before `trip_matrices` in the run order. The import does all of this for you.
+On ARC's example, with made-up parking zones around the centre, this moves about 2,100 of the 5,277 car trips to another cell of the matrices.
+
 ## Disaggregate accessibility
 
 ActivitySim's disaggregate accessibility (initialize_proto_population,
