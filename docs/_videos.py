@@ -123,6 +123,15 @@ VIDEOS = (
         commit="2fed5e93e7cc3b87091437f7b24f10c6746f064f",
         section="#in-a-loop",
     ),
+    Video(
+        "shadow-prices",
+        "Shadow prices come over too",
+        "1:04",
+        "import-activitysim",
+        "The import writes ActivitySim's shadow pricing settings into each location model, and the zones fill as well.",
+        commit="52fb0d89c7ef4f8b0fdbee78f4d3befdaffe997c",
+        section="#shadow-prices",
+    ),
 )
 
 

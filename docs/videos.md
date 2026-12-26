@@ -1,6 +1,6 @@
 # Videos
 
-Eleven short videos, one for each of the main things you do with choicegraph. Pick one: it plays on the page that explains
+Twelve short videos, one for each of the main things you do with choicegraph. Pick one: it plays on the page that explains
 the same thing in writing.
 
 ```{raw} html
@@ -8,4 +8,4 @@ the same thing in writing.
 ```
 
 New to choicegraph? Watch the first one, then follow the [quickstart](quickstart.md). If you come from ActivitySim, watch
-the second and the ninth. The voice is computer-generated, and every sentence is also on screen.
+the second, the ninth and the twelfth. The voice is computer-generated, and every sentence is also on screen.

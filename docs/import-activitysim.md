@@ -60,6 +60,10 @@ ActivitySim does.
 
 ## Shadow prices
 
+```{raw} html
+:file: _generated/showcase/video-shadow-prices.html
+```
+
 Configs with `use_shadow_pricing: True` give a project that uses shadow prices from its first run. The three methods of
 ActivitySim are all here, and the block has the settings that its method reads, by their names in lower case:
 
