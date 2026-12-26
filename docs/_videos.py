@@ -104,6 +104,15 @@ VIDEOS = (
         section="#check-that-it-chooses-the-same",
     ),
     Video(
+        "terminal-colours",
+        "What the colours in the terminal mean",
+        "1:11",
+        "cli",
+        "Green, red, yellow, light blue and dim mean the same in every command, and a file gets plain text.",
+        commit="a0b2e06b72f3e8a85461b3b1a3bd38a1dc0b937e",
+        section="#colours",
+    ),
+    Video(
         "choice-log",
         "The choice log",
         "1:55",

@@ -13,6 +13,7 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
+from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import DataError
 from choicegraph.extensions.activitysim.compare import comparison, known, report
 from choicegraph.extensions.activitysim.compare.comparison import compare
@@ -23,6 +24,12 @@ from choicegraph.extensions.activitysim.departures import schedule
 from compared_project import CHOOSERS, N, drawn, make, save, write_run
 from mtcdata import ASIM_RUN, asim_configs, copy_slice
 from projects import write_project
+
+
+def printed(found: Comparison, folder: report.Path) -> list[str]:
+    """What is printed, without its colours."""
+    return [bare(line) for line in report.lines(found, folder)]
+
 
 TRAVEL = "packages/travel/"
 PEOPLE = np.arange(1, 2 * N + 1)
@@ -617,7 +624,7 @@ def test_the_number_of_choosers_is_read_from_the_line_of_the_choice():
 def test_a_column_that_differs_after_two_steps_is_counted_once():
     differ = pl.DataFrame({"person_id": [1], "activitysim": [1], "choicegraph": [2], "known_fault": [None]})
     twice = [ColumnFound(step, "persons", "area", 9, differ) for step in ("free_parking", "cdap_simulate")]
-    said = report.lines(Comparison(10, 0, columns=twice, columns_compared=5), report.Path("out"))
+    said = printed(Comparison(10, 0, columns=twice, columns_compared=5), report.Path("out"))
     assert said[0] == "4 of the 5 columns that both sides have hold the same values."
     assert said[1] == "There is something to look into, named below."
 
@@ -629,7 +636,7 @@ def test_a_choice_whose_probability_no_model_shows_is_told_without_it():
     found = Comparison(
         10, 0, models=[ModelFound("vehicle_allocation", ["vehicle_allocation"], choices=9, differ=differ)]
     )
-    said = report.lines(found, report.Path("out"))
+    said = printed(found, report.Path("out"))
     assert "first: tour 7, Car_5_Gas in ActivitySim, Van_9_Gas here" in "\n".join(said)
 
 
@@ -707,7 +714,7 @@ def told(tmp_path_factory) -> tuple[int, str]:
         "python: own.fewer_cars\nreads: [households]\nwrites: [households.auto_ownership]\n"
     )
     found = compare(ASIM_RUN, folder / "mtc", options={"inputs_dir": data, "skims_dir": data})
-    return int(found.unexplained), "\n".join(report.lines(found, folder))
+    return int(found.unexplained), "\n".join(printed(found, folder))
 
 
 @pytest.mark.slow

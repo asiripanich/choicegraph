@@ -66,6 +66,7 @@ from ...spec_tree import (
     param_reads_in,
 )
 from ..choices.party import NOT_OBSERVED
+from ..reporting.colour import mark
 from ..world.links import households_of
 
 if TYPE_CHECKING:
@@ -107,7 +108,7 @@ class Written:
     sample: tuple[int, float] | None = None  # the draws a chooser made, and how many alternatives they have in the mean
 
     def lines(self) -> list[str]:
-        out = [f"{self.model}: {self.written:,} of {self.choosers:,} choosers written"]
+        out = [f"{mark('strong', self.model)}: {self.written:,} of {self.choosers:,} choosers written"]
         if self.sample is not None:
             draws, have = self.sample
             out.append(
@@ -115,7 +116,7 @@ class Written:
             )
         for reason, n in self.left_out.items():
             what = f": {self.examples[reason]}" if self.examples.get(reason) else ""
-            out.append(f"  left out {n:,}: {reason}{what}")
+            out.append(f"  {mark('care', f'left out {n:,}:')} {reason}{what}")
             if reason == BLANK:
                 out += [f"    {what}" for what in self.blank]
         if self.never:

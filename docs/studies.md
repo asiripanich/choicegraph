@@ -85,7 +85,7 @@ $ choicegraph study fares_and_fuel
 draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory-and-time):
 
 ```{literalinclude} study_output/run.txt
-:language: text
+:language: console
 ```
 
 - **Stopped, or a run failed?** Give the same command again, without `--again`. It keeps the runs that finished and makes
@@ -105,7 +105,7 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
 The command prints the same, and more results:
 
 ```{literalinclude} study_output/results.txt
-:language: text
+:language: console
 :class: cg-wide
 :end-before: trips_by_purpose_count
 ```
@@ -121,7 +121,7 @@ The command prints the same, and more results:
 What a scenario changes is taken draw by draw, each run of the scenario beside the project's run with the same draw:
 
 ```{literalinclude} study_output/results.txt
-:language: text
+:language: console
 :class: cg-wide
 :start-at: free_transit beside the base
 :end-before: "  and 14 more"

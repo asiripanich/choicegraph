@@ -13,6 +13,7 @@ import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core.estimation import estimate, estimation
 from choicegraph.core.estimation.fit import Fitted, ScaleOrder
+from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings import coefficient_rows, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
@@ -270,7 +271,7 @@ def test_a_long_fit_says_how_far_it_is(city, monkeypatch):
     now_and_then = estimation.now_and_then
     monkeypatch.setattr(estimation, "now_and_then", lambda say: now_and_then(say, every=0))
     lines: list[str] = []
-    fitted(city, "  - {rows: {tour_mode: b_cost}}\n", lines.append)
+    fitted(city, "  - {rows: {tour_mode: b_cost}}\n", lambda line: lines.append(bare(line)))
     steps = [line for line in lines if line.startswith("  fit: step ")]
     assert "tour_mode: writing the bundle" in lines and steps and "log-likelihood" in steps[0]
     quick: list[str] = []

@@ -12,6 +12,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core.reporting import screen
 from choicegraph.core.reporting.board import Board
+from choicegraph.core.reporting.colour import bare
 from choicegraph.core.reporting.progress import At
 from citydata import copy_city, copy_loop
 
@@ -140,8 +141,17 @@ def test_no_screen_when_quiet_or_verbose_or_the_terminal_cannot(tmp_path, termin
     if why == "dumb":
         monkeypatch.setenv("TERM", why)
     assert run(terminal, str(copy_city(tmp_path / "city")), *OPT, *([] if why == "dumb" else [why])) == 0
-    assert "\x1b" not in terminal.getvalue() and "✓" not in terminal.getvalue()
+    assert "\x1b[?25l" not in terminal.getvalue() and "✓" not in terminal.getvalue()
+    assert ("\x1b" in terminal.getvalue()) == (why != "dumb")  # lines in colour
     assert ("make_tours" in terminal.getvalue()) == (why != "-q")
+
+
+def test_the_log_of_a_run_in_colour_is_plain(tmp_path, terminal):
+    city = copy_city(tmp_path / "city")
+    assert run(terminal, str(city), *OPT, "--verbose") == 0
+    log = (city / "runs" / "base" / "run.log").read_text(encoding="utf-8")
+    assert "\x1b[1;32mdone in " in terminal.getvalue() and "done in " in log
+    assert "\x1b" not in log and bare(log) == log
 
 
 @pytest.mark.slow
