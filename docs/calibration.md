@@ -406,8 +406,8 @@ have the choice: they need fewer passes and have no drawing noise.
 <details>
 <summary>What to know before you use one</summary>
 
-- **It has drawing noise.** A share of 6% counted from 5,000 households moves by about 0.3 points from seed to seed. A
-  tolerance under that cannot be told from chance: take more households, or a wider tolerance.
+- **It has drawing noise.** In the example, 12 random seeds gave from 5.5% to 6.7% of the 5,000 households. A tolerance
+  under about half a point there cannot be told from chance: take more households, or a wider tolerance.
 - **A pass stops after the last step that changes what the summary reads.** So name the columns under `reads:`
   (`persons.cdap_activity`): with the whole table (`persons`), a pass runs until the last step that writes to it.
 - **It needs passes.** Four or five in our trials: one number with one shift (above), and the share of trips by the mode of
