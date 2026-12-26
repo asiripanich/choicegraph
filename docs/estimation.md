@@ -251,9 +251,9 @@ So each model is fitted as its turn in your project's run finds the day:
 
 ```yaml
 models:
-  mandatory_tour_scheduling_work:     # observed in the columns it keeps: tours.start, end and duration
+  mandatory_tour_scheduling_work:   # observed: tours.start and end
   joint_tour_scheduling:
-  non_mandatory_tour_frequency:       # reads the longest time still free, so it sees the hours of these two alone
+  non_mandatory_tour_frequency:     # reads the longest free time
 ```
 
 - **The survey needs the number of each tour** that `rounds:` names (`tour_num`): the order in which a person's tours are
@@ -276,9 +276,9 @@ alternatives are the combinations.
 
 ```yaml
 models:
-  cdap:                               # observed: persons.cdap_activity, of everyone in the household
-  joint_tour_participation:           # observed: the rows of joint_tour_participants
-    weight: tours.survey_weight       # of the tour or the household, not of the person
+  cdap:                          # observed: persons.cdap_activity
+  joint_tour_participation:      # the rows of joint_tour_participants
+    weight: tours.survey_weight  # of the tour, not the person
 ```
 
 - **One missing answer leaves the whole household out**, as nobody can say which combination it chose. The report counts them.
