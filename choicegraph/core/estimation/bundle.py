@@ -195,7 +195,7 @@ def _names_outside(spec: ChoiceModel, sizes: set[str]) -> set[str]:
 
 def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | None, about: dict[str, Any]) -> Written:
     """Write the bundle of one model into `folder`. observed: `key`, `observed` and `weight` of every row of the
-    chooser table. flag: the alternative that True stands for when what was observed is a yes or no. about: what
+    chooser table, and `at`, the alternative's place, where `observed` does not name it. flag: the alternative that True stands for when what was observed is a yes or no. about: what
     bundle.json also says."""
     (folder / "utilities").mkdir(parents=True)
     spec, compiled, project = call.spec, call.compiled, call.project
@@ -203,7 +203,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     names = call.alternatives
     prepared = call.choosers
     seen = prepared.select(pl.col(key).alias("key")).join(observed, on="key", how="left", maintain_order="left")
-    at = positions(seen["observed"], names, flag)
+    at = positions(seen["observed"], names, flag) if "at" not in seen.columns else seen["at"].fill_null(-1).to_numpy()
     why = np.full(seen.height, -1, np.int8)  # the index in REASONS, -1: in the bundle
 
     def leave_out(reason: str, rows: np.ndarray) -> None:
@@ -225,10 +225,9 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     zones: list[dict[str, np.ndarray]] = []  # of each size term
     values: list[dict[str, np.ndarray]] = []
     offered = np.zeros(len(names), np.int64)  # to how many choosers each alternative is there
-    done, held_rows, said = 0, 0, False
-    for k, bound in enumerate(call.design(prepared[todo], at[todo]) if len(todo) else ()):
-        rows = todo[done : done + bound.n]
-        done += bound.n
+    order: list[np.ndarray] = []  # the places of the choosers written, as utilities/ has them
+    held_rows, said = 0, False
+    for k, (rows, bound) in enumerate(call.design(at, todo) if len(todo) else ()):
         r, c, found = _alternatives(bound, at[rows])
         held_rows += len(r)
         for reason, hit in found.items():
@@ -262,7 +261,8 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         offered += np.bincount(c, minlength=len(names))
         good = why[rows] < 0
         values.append({text: v[good] for text, v in at_values.items()})
-    kept = np.flatnonzero(why < 0)
+        order.append(rows[good])
+    kept = np.concatenate(order) if order else todo
     households = households_of(project.world, spec.choosers, seen["key"].to_numpy()) or {}
     own = [c for c in prepared.columns if c not in (key, "observed", "weight", "household")]
     prepared[kept].select(

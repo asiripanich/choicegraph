@@ -166,6 +166,11 @@ class Kind:
     and key numbering use them. Lint reports a column in `reads` that a setting names and no table has. `plain` says the
     kind makes one plain choice per chooser, so `cg.model` may compute utilities for it alone.
 
+    `on_survey(step, model)` is for a kind that chooses in rounds only because a choice settles what the next row reads
+    (where a stop ends, the next one starts). A survey holds all of that, so each row is one plain choice and `choicegraph
+    estimate` computes its utilities alone. The hook writes to the world what a row held before its choice, where the
+    survey has the choice in its place; what it writes is undone after the model.
+
     `call_inputs(call, shadow)` is for a plain kind that adds terms to the project's spec when it
     runs (shadow prices): it returns the extra keyword arguments `cg.model` binds the
     model with, `{"shadow": ShadowPrices}`, or {} for none. `shadow` is what the caller passed:
@@ -196,6 +201,7 @@ class Kind:
     reads: Touches | None = None
     chooses: bool = True
     plain: bool = False
+    on_survey: Callable[..., None] | None = None
     call_inputs: Callable[..., dict[str, Any]] | None = None
     meets: WhyMeet | None = None
     summed: bool = False

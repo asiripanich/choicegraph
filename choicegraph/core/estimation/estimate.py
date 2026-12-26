@@ -180,8 +180,7 @@ def plan(found: Survey, project: Project) -> Plan:
     logsums = {}
     for one in found.models:
         package = project.declarations.packages[one.package]
-        # as its bundle has it: every zone, so with no sample
-        read = _inside_logsums(project.model(f"{one.package}.{one.model}", shadow=None).compiled, package)
+        read = _inside_logsums(project._compiled(one.step)[1], package)
         logsums[one.model] = {(homes[one.package, file], name) for file, name in read if (one.package, file) in homes}
     lots = [[_at_home(e, home) for e in est.parameters]]  # a list for each file: two files may use one name
     named = {m for e in lots[0] for m in e.rows}

@@ -1,0 +1,206 @@
+"""The survey's tables as a run has them when the turn of a model comes.
+
+A survey holds the whole day at once: the hours of every tour are there. A run makes them step by step, and some models
+read what is there by then: how much of a person's day is still free, and what the round before chose. So for one model
+
+    the hours that it and the later scheduling models of our run choose are empty (`Turns.at`), and
+    the time windows and the chains hold those that people gave the tours of the models before it.
+
+    our run            mandatory -> joint -> non-mandatory -> at-work
+    fitting joint      windows      empty    empty            empty
+
+The order is that of our project's run: a survey project need not list its models. A scheduling model here is any with
+a `sequence:`. What it chose for a tour is the row of its alternatives with the tour's own start and end (its `keep:`
+columns).
+"""
+
+from __future__ import annotations
+
+import contextlib
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+import polars as pl
+
+from ...errors import DataError, SpecError
+from ...narrow import widen
+from ...spec import ChoiceModel, Sequence
+from ...spec_tree import _refs
+from ..choices import rounds
+from ..packages.extensions import find_kind
+from ..project import Project
+from ..steps.step_context import StepContext
+from ..steps.steps import ModelStep
+
+if TYPE_CHECKING:
+    from ..packages.decl import Declarations, LinkDecl, PackageDecl
+
+
+@dataclass
+class _Scheduler:
+    """A model of our run that chooses in rounds."""
+
+    package: PackageDecl
+    step: ModelStep
+    model: ChoiceModel
+    compiled: Any
+
+    @property
+    def rounds(self) -> Sequence:
+        assert self.model.sequence is not None
+        return self.model.sequence
+
+
+@dataclass
+class Turns:
+    """The turns of our run's models, on the survey's tables."""
+
+    ours: Project
+    survey: Project
+    order: list[tuple[str, str]] = field(init=False)  # (package, step) of every step of our run
+    schedulers: dict[int, _Scheduler] = field(init=False)  # by their place in it
+
+    def __post_init__(self) -> None:
+        self.order, self.schedulers = [], {}
+        for place, (name, i) in enumerate(self.ours.plan.steps):
+            package = self.ours.declarations.packages[name]
+            step = package.steps[i]
+            self.order.append((name, step.label))
+            if isinstance(step, ModelStep):
+                model, compiled = self.ours._compiled(step)
+                if isinstance(model, ChoiceModel) and model.sequence is not None:
+                    self.schedulers[place] = _Scheduler(package, step, model, compiled)
+
+    def before(self, package: str, model: str) -> list[_Scheduler]:
+        """The scheduling models whose choices the windows and chains hold when the turn of this one comes. Raises when
+        our run does not have the model."""
+        if (package, model) not in self.order:
+            raise SpecError(f"{model} is not in the run of your project, so what is scheduled before it is not known")
+        turn = self.order.index((package, model))
+        return [s for place, s in self.schedulers.items() if place < turn]
+
+    @contextlib.contextmanager
+    def at(self, package: str, step: ModelStep, model: Any) -> Iterator[None]:
+        """Inside, the survey project has the tables, windows and chains of this model's turn."""
+        name = (package, step.label)
+        turn = self.order.index(name) if name in self.order else len(self.order)
+        later = [s for place, s in self.schedulers.items() if place >= turn]
+        with self.survey._scratch():
+            for s in later:
+                self._empty(s)
+            if isinstance(model, ChoiceModel) and model.sequence is not None and model.sequence.timetable:
+                ctx = StepContext(self.survey, self.survey.declarations.packages[package], step, "micro")
+                before = {s.model.name: s for s in self.before(package, step.label)}
+                rounds.rewind(ctx, model, [s.model for s in before.values()], lambda m: self._scheduled(before[m.name]))
+            hook = find_kind(step.options["kind"]).on_survey if "kind" in step.options else None
+            if hook is not None:
+                hook(StepContext(self.survey, self.survey.declarations.packages[package], step, "micro"), model)
+            yield
+
+    def _empty(self, s: _Scheduler) -> None:
+        """Empty what a model keeps on the rows that it chooses for."""
+        table = s.model.choosers
+        entities = self.survey.declarations.entities
+        columns = [c for c in s.rounds.keep if table in entities and c in entities[table].attrs]
+        if not columns:
+            return
+        key = entities[table].key
+        now = self.survey.view(table, columns=frozenset(columns))
+        keys = self._rows(s)
+        self.survey.world.update(
+            table,
+            now.filter(pl.col(key).is_in(keys.implode())).select(
+                key, *(pl.lit(None, dtype=now.schema[c]).alias(c) for c in columns)
+            ),
+        )
+
+    def _rows(self, s: _Scheduler) -> pl.Series:
+        """The keys of the rows a scheduling model chooses for: those its filter: keeps."""
+        table, project = s.model.choosers, self.survey
+        key = project.declarations.entities[table].key
+        if s.model.filter is None:
+            return project.view(table, columns=frozenset())[key]
+        reads = set(_refs(s.model.filter.tree))
+        made = set() if s.model.prepare is None else set(s.model.prepare.columns)
+        if any(r.ns != "chooser" or r.name in made for r in reads):  # it reads what the step prepares
+            rows, data = StepContext(project, s.package, s.step, "micro").prepare(s.model).ready()
+        else:
+            rows = project.view(table, columns=frozenset(r.name for r in reads))
+            view = lambda name: project.view(name, columns=frozenset())
+            data = project.world.snapshot().context(table, choosers=rows, table=view, also=s.model.alternatives_entity)
+        return rows.filter(pl.Series(s.compiled.keeps(data, rows)))[key]
+
+    def _scheduled(self, s: _Scheduler) -> pl.DataFrame:
+        """key, option: the place among its alternatives of what people chose where a scheduling model chooses, in the
+        order it chooses in."""
+        table, number = s.model.choosers, s.rounds.rounds
+        key = self.survey.declarations.entities[table].key
+        alternatives, _ = rounds.alternatives(StepContext(self.survey, s.package, s.step, "micro"), s.model)
+        columns = kept(self.survey, s.model)
+        if not columns:
+            raise SpecError(
+                f"{s.step.label} schedules before it, and keeps no hours that would say what people chose: "
+                f"give its sequence: a keep:, such as [start, end]"
+            )
+        rows = self.survey.view(table, columns=frozenset([*columns, number]))
+        rows = rows.filter(pl.col(key).is_in(self._rows(s).implode()))
+        out = rows.select(pl.col(key).alias("key"), number, option=matched(rows, columns, alternatives, s.step.label))
+        return out.drop_nulls().sort(number, maintain_order=True).select("key", "option")
+
+
+def kept(project: Project, model: ChoiceModel) -> list[str]:
+    """The columns of the choosers that say which alternative a model in rounds chose: those it keeps, and the table
+    declares."""
+    assert model.sequence is not None
+    e = project.declarations.entities[model.choosers]
+    return [c for c in model.sequence.keep if c in e.attrs]
+
+
+def matched(rows: pl.DataFrame, columns: list[str], alternatives: pl.DataFrame, model: str) -> pl.Series:
+    """The place among the alternatives of the one with each row's values in these columns, empty for a row that has
+    those of none, or lacks one."""
+    if missing := [c for c in columns if c not in rows.columns]:
+        raise DataError(f"{model}: the survey has no {', '.join(missing)}")
+    table = widen(alternatives.select(columns)).with_columns(_at=pl.int_range(pl.len(), dtype=pl.Int64))
+    if table.select(columns).is_duplicated().any():
+        raise SpecError(
+            f"{model}: several of its alternatives have one {' and '.join(columns)}, so those do not say which was "
+            f"chosen: name the column that holds the alternative with observed:"
+        )
+    ask = rows.select(
+        pl.col(c).cast(table.schema[c], strict=False) if table.schema[c].is_numeric() else pl.col(c) for c in columns
+    )
+    return ask.join(table, on=columns, how="left", maintain_order="left")["_at"]
+
+
+def ends_of(decl: Declarations, link: LinkDecl, tables: Iterable[str]) -> tuple[str, str, str] | None:
+    """(table, its link to the source, its link to the target): the first of these tables whose rows can hold a link to
+    many rows (a joint tour's participants), None when none does."""
+    for table in (t for t in tables if t in decl.entities):
+        ends = {k.target: k.name for k in decl.one_links(table)}
+        if link.source in ends and link.target in ends:
+            return table, ends[link.source], ends[link.target]
+    return None
+
+
+def fill_links(ours: Project, survey: Project) -> None:
+    """Fill the links to many rows that a step of our run fills and a survey's files cannot hold (a joint tour's
+    participants), from the table the same step makes the rows of, whose own links are the two ends."""
+    decl = survey.declarations
+    for name, i in ours.plan.steps:
+        step = ours.declarations.packages[name].steps[i]
+        if not isinstance(step, ModelStep) or "kind" not in step.options:
+            continue
+        writes = find_kind(step.options["kind"]).touches(
+            "writes", ours._compiled(step)[0], step.own_options(ours.declarations)
+        )
+        for link in (decl.links[w] for w in writes if w in decl.links and decl.links[w].many):
+            found = ends_of(decl, link, (w for w in writes if w in survey.world._rows))
+            if found is None or survey.world.snapshot().links(link.id).height:
+                continue
+            table, source, target = found
+            pairs = survey.view(table, columns=frozenset()).select(source, target)
+            pairs = pairs.drop_nulls().unique(maintain_order=True)
+            survey.world.link(link.id, *(pairs[c].to_numpy().astype(np.int64) for c in pairs.columns))

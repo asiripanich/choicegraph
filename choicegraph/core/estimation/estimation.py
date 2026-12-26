@@ -44,8 +44,10 @@ from ..._near import near
 from ..._yaml import read_yaml
 from ...errors import DataError, SpecError
 from ...machine.files import discard, insist
+from ...spec import ChoiceModel
 from ...spec_tree import CONSTANT_PREFIX
 from ...yaml_lines import key_lines, shown
+from ..choices.rounds import alternatives
 from ..lint.graph import SystemGraph, describe
 from ..lint.problems import Problem
 from ..lint.unread import missing_files
@@ -59,11 +61,14 @@ from ..saved import runs
 from ..settings import extends, local
 from ..settings.parameters import Parameter, Pattern, parse
 from ..settings.project_decl import ProjectDecl
+from ..steps.call import open_call
 from ..steps.package_files import step_names
+from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, StepDecl
 from ..world.inputs import SAMPLE_OPTION, InputDecl, file_columns, need_problems, table_file
 from ..world.model_files import model_files, read_model_files
 from . import bundle, estimate
+from .turns import Turns, ends_of, fill_links, kept, matched
 
 if TYPE_CHECKING:
     from ..settings.extends import Layer
@@ -206,7 +211,7 @@ class Listed:
     step: ModelStep
     index: int
     choosers: str
-    observed: str  # the column of the choosers
+    observed: tuple[str, ...]  # the column of the choosers, or those that say it together (start and end)
     flag: str | None = None  # the alternative that True stands for in it
     weight: str | None = None
     sample: int | None = None
@@ -214,6 +219,11 @@ class Listed:
     @property
     def node(self) -> str:
         return node_id(self.package, self.index)
+
+    @property
+    def where(self) -> str:
+        """`tours.start, end`, for people."""
+        return f"{self.choosers}.{', '.join(self.observed)}"
 
 
 @dataclass
@@ -249,7 +259,7 @@ class Survey:
             out.append(f"  drawn, not observed: what {', '.join(self.draws)} choose")
         width = max((len(m.model) for m in self.models), default=0)
         for m in self.models:
-            what = f"{m.choosers}.{m.observed}" + (f" (true: {m.flag})" if m.flag else "")
+            what = m.where + (f" (true: {m.flag})" if m.flag else "")
             weighted = f", weighted by {m.choosers}.{m.weight}" if m.weight else ""
             weighted += f", a sample of {m.sample:,} zones each" if m.sample else ""
             out.append(f"  {m.model:<{width}}  observed: {what}{weighted}")
@@ -388,8 +398,22 @@ def _lacking(found: Survey) -> list[Problem]:
     listed = {(p, label) for p, labels in (found.decl.estimated or {}).items() for label in labels}
     out: list[Problem] = []
     steps: dict[str, dict[str, list[str]]] = {}  # package -> its steps, each with the columns that are missing
+    declared = Project(found.project, build=False).declarations
     for need, text in lacking:
         maker = makers.get((need.entity, need.column))
+        link = declared.links.get(f"{need.entity}.{need.column}")
+        if maker is not None and link is not None and link.many:  # no file holds it (turns.fill_links)
+            held = ends_of(declared, link, sorted({table for table, _ in maker.writes}))
+            if held is not None and held[0] in found.decl.inputs:
+                continue
+            if held is not None:
+                out.append(
+                    Problem(
+                        f"{found.estimation.survey / 'project.yaml'}: inputs: the models read {link.id}, which the survey "
+                        f"holds as rows of {held[0]}, each with its {held[1]} and {held[2]}; give that table a file"
+                    )
+                )
+                continue
         label = ours.nodes[maker.step].label if maker is not None and maker.step in ours.nodes else None
         if maker is None or label is None or not found.own or (maker.package, label) in listed:
             must = f"; {label} makes it in a run, and the survey must hold it" if label else ""
@@ -447,17 +471,20 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
     there, and no step that runs overwrites what the survey observed."""
     est, decl, graph = found.estimation, found.decl, found.graph
     project = Project(decl, build=False, graph=graph)
+    turns = Turns(Project(found.project, build=False), project)
     for w in est.models:
         package, label = where[w.model]
         try:
             m = _listed(project, w, package, label)
-            call = project.model(f"{package}.{label}", sample=w.sample, shadow=None)
+            call = open_call(project, f"{package}.{label}", w.sample, None, survey=True)
             spec = call.spec
             if spec.sequence is not None:
-                raise SpecError(
-                    f"{label} chooses in rounds, each seeing what the rounds before chose, and the bundle of such a "
-                    f"model is not built yet"
-                )
+                if spec.sequence.timetable is None:
+                    raise SpecError(
+                        f"{label} chooses in rounds without a timetable:, each seeing what the rounds before chose, and "
+                        f"the bundle of such a model is not built yet"
+                    )
+                turns.before(package, label)
         except (SpecError, DataError) as exc:
             found.problems.append(Problem(f"{est.at('models', w.model)}: {exc}"))
         else:
@@ -474,9 +501,9 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
                     f"{label}: its shadow prices are left out, so the fit takes each alternative to have room for all "
                     f"who want it"
                 )
-            if spec.alternatives_table is not None:
+            if spec.alternatives_table is not None and spec.sequence is None:
                 found.notes.append(
-                    f"{label}: its alternatives are the rows of its grid, so {m.choosers}.{m.observed} is a row's "
+                    f"{label}: its alternatives are the rows of its grid, so {m.where} is a row's "
                     f"number, 0 to {spec.alternatives_table.height - 1}, and not its {spec.alternatives_table.columns[1]}"
                 )
             own = getattr(project._compiled(m.step)[0], "sample", None)
@@ -488,8 +515,8 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
             if spec.prepare is not None and spec.prepare.python:
                 found.notes.append(
                     f"{label} takes {', '.join(spec.prepare.adds)} from {spec.prepare.python}, a function that reads the "
-                    f"survey's tables whole; in a run it sees only what earlier steps made (the tours scheduled so "
-                    f"far), so what it gives can differ from a run's"
+                    f"survey's tables whole: the hours that later models choose are empty for it, as in a run, but what "
+                    f"else they make is there"
                 )
     running = [t for t in graph.touched if t.in_plan]
     steps = {node_id(p, i): project.declarations.packages[p].steps[i] for p, i in project.plan.steps}
@@ -615,12 +642,13 @@ def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
     if isinstance(writes, dict):  # as: {free_parking_at_work: free} makes a yes or no
         writes, flag = next(iter(writes.items()))
         flag = str(flag)
-    if w.observed is None and writes is None:
+    rounds = kept(project, model) if isinstance(model, ChoiceModel) and model.sequence is not None else []
+    if w.observed is None and writes is None and not rounds:
         raise SpecError(
             f"{label} makes no column of its own, so say which one holds what was observed: "
             f"observed: {choosers}.<column>"
         )
-    columns = {"observed": str(writes), "weight": None}
+    columns = {"observed": None if writes is None else str(writes), "weight": None}
     for key in COLUMN_KEYS:
         text = getattr(w, key)
         if text is None:
@@ -629,8 +657,8 @@ def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
         if table != choosers:
             raise SpecError(f"{key}: {text}: {label} is a choice of {choosers}, so name a column of {choosers}")
         columns[key] = column
-    observed = columns["observed"]
-    assert observed is not None
+    named = columns["observed"]
+    observed = tuple(rounds) if w.observed is None and rounds else (str(named),)
     return Listed(label, package, step, pkg.steps.index(step), choosers, observed, flag, columns["weight"], w.sample)
 
 
@@ -647,7 +675,7 @@ def _columns_there(found: Survey, m: Listed, made: set[tuple[str, str]], project
     decl, est = found.decl, found.estimation
     e = project.declarations.entities[m.choosers]
     by_data = bool(decl.data) and m.choosers not in decl.inputs  # a data: function makes what lint cannot see
-    for key, column in (("observed", m.observed), ("weight", m.weight)):
+    for key, column in (*(("observed", c) for c in m.observed), ("weight", m.weight)):
         if column is None or (m.choosers, column) in made:
             continue
         link = project.declarations.link(m.choosers, column)
@@ -730,18 +758,19 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
     done = Done(out, [])
     try:
         project = Project(decl, run_id=est.name, run_dir=partial / "state", graph=found.graph)
-        _alternatives_files(found.project, project)
-        began = estimate.fingerprints(
-            Project(found.project, build=False), {m.model: m.package for m in found.models} if fit else {}
-        )
+        ours = Project(found.project, build=False)
+        _alternatives_files(ours, project)
+        fill_links(ours, project)
+        turns = Turns(ours, project)
+        began = estimate.fingerprints(ours, {m.model: m.package for m in found.models} if fit else {})
         read = {(m.package, m.index) for m in found.models}
         for k, at in enumerate(project.plan.steps):
             if at not in read:
                 project._walk(project.plan, k, k + 1, project._mode, loops=False)
         if fit:
-            _fit_in_order(found, project, partial, done, say)
+            _fit_in_order(found, turns, partial, done, say)
         else:
-            done.written = [_write(found, project, m, partial, [], say) for m in found.models]
+            done.written = [_write(found, turns, m, partial, [], say) for m in found.models]
         (partial / "report.md").write_text(_report(found, done.written), encoding="utf-8")
         if fit:
             done.scenario = estimate.finish(found, root, partial, done.lots, began)
@@ -768,10 +797,10 @@ def now_and_then(say: Callable[[str], None], every: float = 5.0) -> Callable[[st
     return maybe
 
 
-def _fit_in_order(found: Survey, project: Project, folder: Path, done: Done, say: Callable[[str], None]) -> None:
+def _fit_in_order(found: Survey, turns: Turns, folder: Path, done: Done, say: Callable[[str], None]) -> None:
     """Write the bundles of a lot of models and fit them, then those of the next, with what was fitted before in the
     logsums they read. A lot that reads a model whose fit failed is not fitted."""
-    plan, est = found.plan, found.estimation
+    plan, est, project = found.plan, found.estimation, turns.survey
     assert plan is not None
     listed = {m.model: m for m in found.models}
     limit = budget.settle(None, found.project)
@@ -787,7 +816,7 @@ def _fit_in_order(found: Survey, project: Project, folder: Path, done: Done, say
             lot = estimate.skipped(models, groups, why)
         else:
             after = [n for n in needs if n in moved]
-            done.written += [_write(found, project, listed[m], folder, after, say) for m in models]
+            done.written += [_write(found, turns, listed[m], folder, after, say) for m in models]
             bundles = {m: bundle.Bundle(folder / m) for m in models}
             steps = now_and_then(lambda text: say(f"  fit: {text}"))
             lot = estimate.fit_lot(
@@ -805,14 +834,16 @@ def _fit_in_order(found: Survey, project: Project, folder: Path, done: Done, say
             moved |= set(models)
     for m in found.models:
         if m.model not in fitted:  # fixed: holds all it has
-            done.written.append(_write(found, project, m, folder, [n for n in plan.needs(m.model) if n in moved], say))
+            done.written.append(_write(found, turns, m, folder, [n for n in plan.needs(m.model) if n in moved], say))
 
 
 def _write(
-    found: Survey, project: Project, m: Listed, folder: Path, after: list[str], say: Callable[[str], None]
+    found: Survey, turns: Turns, m: Listed, folder: Path, after: list[str], say: Callable[[str], None]
 ) -> bundle.Written:
-    """Write the bundle of one model. after: the models whose new values its logsums have."""
+    """Write the bundle of one model, on the tables as its turn finds them. after: the models whose new values its
+    logsums have."""
     t0 = time.perf_counter()
+    project, name = turns.survey, f"{m.package}.{m.model}"
     root = found.project.root
     says = {
         "choicegraph": runs.version(),
@@ -822,38 +853,42 @@ def _write(
         "git": runs.git_state(root),
         "survey": str(found.decl.root.resolve()),
         "step": f"{m.package}.{m.model}",
-        "observed": f"{m.choosers}.{m.observed}",
+        "observed": m.where,
         "weight": f"{m.choosers}.{m.weight}" if m.weight else None,
         "logsums_with_fitted": after,
     }
-    call = project.model(f"{m.package}.{m.model}", sample=m.sample, shadow=None)
-    if m.sample is not None and m.sample >= (zones := len(call.alternatives)):  # draws would miss some of them
-        say(f"{m.model}: sample: {m.sample:,} is not under its {zones:,} zones, so every zone is used")
-        call = project.model(f"{m.package}.{m.model}", sample=None, shadow=None)
-    own = getattr(project._compiled(m.step)[0], "sample", None)  # whether the model has one to draw from
-    if m.sample is None and own and (rows := call.choosers.height * len(call.alternatives)) > MANY_ROWS:
-        say(
-            f"{m.model}: {call.choosers.height:,} choosers over {len(call.alternatives):,} zones are {rows / 1e6:,.0f} "
-            f"million rows to write and to read at each step of the fit; sample: 200 under it fits it to a sample"
-        )
-    say(f"{m.model}: writing the bundle")
-    written = replace(bundle.write(folder / m.model, call, _observed(project, m), m.flag, says), model=m.model)
+    observed = _observed(project, m)  # before `at` empties the hours it chooses
+    with turns.at(m.package, m.step, project._compiled(m.step)[0]):
+        call = open_call(project, name, m.sample, None, survey=True)
+        if m.sample is not None and m.sample >= (zones := len(call.alternatives)):  # draws would miss some of them
+            say(f"{m.model}: sample: {m.sample:,} is not under its {zones:,} zones, so every zone is used")
+            call = open_call(project, name, None, None, survey=True)
+        own = getattr(project._compiled(m.step)[0], "sample", None)  # whether the model has one to draw from
+        if m.sample is None and own and (rows := call.choosers.height * len(call.alternatives)) > MANY_ROWS:
+            say(
+                f"{m.model}: {call.choosers.height:,} choosers over {len(call.alternatives):,} zones are "
+                f"{rows / 1e6:,.0f} million rows to write and to read at each step of the fit; sample: 200 under it "
+                f"fits it to a sample"
+            )
+        say(f"{m.model}: writing the bundle")
+        written = replace(bundle.write(folder / m.model, call, observed, m.flag, says), model=m.model)
     for line in written.lines():
         say(line)
     say(f"  {time.perf_counter() - t0:.1f} s")
     return written
 
 
-def _alternatives_files(ours: ProjectDecl, survey: Project) -> None:
+def _alternatives_files(ours: Project, survey: Project) -> None:
     """Fill the tables that specs of our project name under files: (the start and end hours of tours) and no step of
     the survey does: a model reads such a table without naming its file when an earlier step of a run does."""
-    named = model_files(Project(ours, build=False)._specs())
+    named = model_files(ours._specs())
     read_model_files(survey.world, {t: f for t, f in named.items() if t not in survey.world._rows}, whole=False)
 
 
 def _observed(project: Project, m: Listed) -> pl.DataFrame:
-    """key, observed and weight of every row of the choosers."""
-    columns = frozenset(c for c in (m.observed, m.weight) if c is not None)
+    """key, observed and weight of every row of the choosers, and `at`, the place of the alternative they chose, when
+    several columns say it together."""
+    columns = frozenset(c for c in (*m.observed, m.weight) if c is not None)
     e = project.declarations.entities[m.choosers]
     df = project.view(m.choosers, derived={c for c in columns if c in e.derived}, columns=columns)
     if missing := columns - set(df.columns):
@@ -861,10 +896,15 @@ def _observed(project: Project, m: Listed) -> pl.DataFrame:
     given = pl.lit(1.0) if m.weight is None else pl.col(m.weight)
     out = df.select(
         pl.col(e.key).alias("key"),
-        pl.col(m.observed).alias("observed"),
+        _observed_text(m.observed).alias("observed"),
         given.cast(pl.Float64, strict=False).alias("weight"),
         given.alias("given"),
     )
+    model = project._compiled(m.step)[0]
+    if isinstance(model, ChoiceModel) and model.sequence is not None and list(m.observed) == kept(project, model):
+        ctx = StepContext(project, project.declarations.packages[m.package], m.step, "micro")
+        table, _ = alternatives(ctx, model)
+        out = out.with_columns(at=matched(df, list(m.observed), table, m.model))
     odd = out.filter(pl.col("weight").is_null() & pl.col("given").is_not_null())["given"]
     if len(odd):
         raise DataError(
@@ -872,6 +912,13 @@ def _observed(project: Project, m: Listed) -> pl.DataFrame:
             f"a column of numbers, or empty those cells to leave their rows out"
         )
     return out.drop("given")
+
+
+def _observed_text(columns: tuple[str, ...]) -> pl.Expr:
+    """What was observed: the one column, or `start 5, end 30`, empty when one of them is."""
+    if len(columns) == 1:
+        return pl.col(columns[0])
+    return pl.concat_str([pl.format(f"{c} {{}}", pl.col(c)) for c in columns], separator=", ")
 
 
 def _report(found: Survey, done: list[bundle.Written]) -> str:
