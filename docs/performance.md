@@ -29,7 +29,7 @@ The first whole-region row is the only one with ActivitySim beside it, so read i
 ```
 
 ```{image} _static/performance/v010-memory.svg
-:alt: Peak memory. MTC 100,000 households on 1 core: choicegraph 4.9 GB, ActivitySim 13.6 GB. On 4 cores: 7.3 and 14.3 GB. SANDAG 50,000 on 1 core: 2.0 and 11.8 GB.
+:alt: Peak memory. MTC 100,000 households on 1 core: choicegraph 5.1 GB, ActivitySim 13.6 GB. On 4 cores: 7.1 and 14.3 GB. SANDAG 50,000 on 1 core: 2.5 and 11.8 GB.
 :width: 100%
 ```
 
@@ -126,6 +126,32 @@ At 100,000 households the counts agree within 0.5%.
 - choicegraph at commit `bd2cfa4d`, measured on 23 December 2026 on mains power with Low Power Mode off. ActivitySim 1.6.0 with sharrow 2.16.2, run through [abench](https://github.com/ActivitySim/abench) with a small local change so both tools read and write data the same way. ActivitySim's chunking was off.
 - Both tools got the same households, the same list of models and the same number of cores. ActivitySim ran on 17 and 18 December 2026, choicegraph on 23 December 2026.
 - Compiling is done beforehand and is not in the times. Both tools started with the data files cleared from the cache.
+
+</details>
+
+## Compiled kernels
+
+The larger models run as machine code that Numba compiles on the first run and every later run loads.
+
+- **Where they are kept:** in `.cache/choicegraph` in your user folder. That is `~/.cache/choicegraph` on Linux and macOS and
+  `C:\Users\<you>\.cache\choicegraph` on Windows. To keep them elsewhere, set `CHOICEGRAPH_CACHE` to a folder.
+- **How long it takes:** about 55 seconds for the 34 kernels of the MTC starter on 4 cores (2026-12-26). It depends on the models' utilities, not on
+  the number of households, so a run of 3 million households compiles for as long as one of 5,000.
+- **Whether to keep them:** you can delete the folder (23 MB for the MTC starter) when nothing runs. No choice changes; the next run compiles again.
+
+`choicegraph compile PROJECT` compiles them ahead of a run ([compile](cli.md#compile)).
+
+<details>
+<summary>More on the folder</summary>
+
+Every project and every choicegraph version shares it: a kernel written from a spec is named by its own text, so an upgrade or a
+scenario that does not change it does not compile it again, and one not loaded for 30 days is removed. Another model of CPU compiles
+its own. Scenarios that start together compile each kernel once: the others wait for it under a lock on a file
+beside the kernel's source. The hand-written kernels are there too, in `numba`.
+
+Only you can use the folder: it is made with mode 0700, and choicegraph refuses one that belongs to another user. Windows has no such
+mode: there the folder is private because it is in your user folder, so set `CHOICEGRAPH_CACHE` only to a folder that nobody else
+can write to. When the folder cannot be made, `choicegraph-<user id>` in the temporary folder is used.
 
 </details>
 
@@ -366,7 +392,7 @@ widest:
 
 | Check | Result |
 | --- | --- |
-| **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55): three because of ActivitySim, one not explained yet (55 of 95,634 trips). The check also found two small choicegraph bugs, now fixed |
+| **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim. The check also found two small choicegraph bugs, now fixed |
 | **Whole region**, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run | About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance |
 | **40 seeds a side**, 5,000 households | 336 of 377 summaries within two standard errors; the gaps beyond that are small |
 
@@ -379,20 +405,21 @@ chooser, and compared each choice. If the specs and the code agree, every choice
 They are the same in 20 of the 24 steps, including all the location,
 scheduling, tour mode and trip mode choices (logsums within 1e-6).
 [`choicegraph compare activitysim`](import-activitysim.md#6-check-that-it-chooses-the-same) makes the same check on your own
-project.
+project. With it the MTC starter and six imported examples were checked again on 25 December, and everything that differs but one
+logsum is again a fault of ActivitySim's ([the results](import-activitysim.md#what-is-left-in-activitysims-examples)).
 
 The check found two real bugs in choicegraph's MTC starter, fixed in
 [PR 437](https://github.com/asiripanich/choicegraph/pull/437): school location computed its
 logsum for the wrong period (3% of school choices moved), and the logsum for at-work
-subtours left drive-to-transit available (19 of 2,954 choices moved). Four steps still differ. Three do so
-because of ActivitySim, and stop frequency is not explained yet:
+subtours left drive-to-transit available (19 of 2,954 choices moved). Four steps still differ, because of
+ActivitySim:
 
 | Step | Choices that differ | Why |
 | --- | --- | --- |
 | Trip mode, trips in school escort bundles | 14 of 12,024 | ActivitySim gives the driver the last child's mode (the second cause below), and labels 14 university trips "school" |
 | School escorting | 9 of 30,673 | ActivitySim tests that a work zone is above 0 after zone numbers start at 0, so a worker in the first zone looks like they have no work location |
 | Non-mandatory tour frequency | 7 persons of 58,628 | ActivitySim keeps a person's old time windows when escorting moved their tour |
-| Stop frequency | 55 of 95,634 trips (origin only) | Inbound escort trips, not chased further |
+| Stop frequency | 55 of 95,634 trips (origin only) | ActivitySim starts an escorted child's first trip home at home, until its trip destination step puts it right |
 
 ### The whole region
 
