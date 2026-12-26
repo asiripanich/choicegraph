@@ -300,7 +300,7 @@ A name the utilities do not read is an error.
 | `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
 | `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](inputs.md#constants)) |
 
-Functions: `log`, `exp`, `log1p`, `isnull` (a missing number), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
+Functions: `log`, `exp`, `log1p`, `isnull` (a missing value), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
 `clip`, `where` and `boxcox`; `min` and `max` take any number of values. Of a text code, `left(x, 2)` is the
 first two letters and `to_number(x)` the number it is (missing when it is none); a compiled kernel reads neither,
 so make them columns in `prepare:` or `derived:`. The same functions work in entity

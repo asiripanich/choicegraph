@@ -74,6 +74,16 @@ def _of_number(op: np.ufunc) -> Callable[[Any], Any]:
     return lambda x: op(_num(x))
 
 
+def isnull(x: Any) -> np.ndarray:
+    """Which values are missing: NaN, or None in a column that holds no numbers."""
+    values = np.asarray(x)
+    if values.dtype.kind == "f":
+        return np.isnan(values)
+    if values.dtype.kind == "O":
+        return np.fromiter((v is None or v != v for v in values.ravel()), bool, values.size).reshape(values.shape)
+    return np.zeros(values.shape, dtype=bool)
+
+
 def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
     """== and != that also take a column with no values yet against text. Such a
     column (of a table no rows were added to, say) is read as NaN floats, which
@@ -237,11 +247,11 @@ FUNCTIONS: dict[str, Op] = {
         Op("sin", (1, 1), _of_number(np.sin), lambda x: x.sin(), _t("np.sin({0})")),
         Op("cos", (1, 1), _of_number(np.cos), lambda x: x.cos(), _t("np.cos({0})")),
         Op("log1p", (1, 1), _of_number(np.log1p), _pl_or_null(lambda x: x.log1p()), _t("np.log1p({0})")),
-        # a missing number: a NaN in an array, a null in a column
+        # a missing value: a NaN or a None in an array, a null in a column
         Op(
             "isnull",
             (1, 1),
-            lambda x: np.isnan(np.asarray(x, dtype=float)),
+            isnull,
             _pl_isnull,
             _t("np.float64({0} != {0})"),
             numbers=False,

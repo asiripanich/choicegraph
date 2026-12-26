@@ -74,6 +74,8 @@ def test_a_missing_value_that_decides_stops_and_is_named(rule):
         ("not chooser.has_x or chooser.x > 0", True),
         ("isnull(chooser.x) or chooser.x > 0", True),
         ("not isnull(chooser.x) and chooser.x > 0", False),
+        ("isnull(chooser.text) or chooser.text == 'yes'", True),  # a column of text too
+        ("not isnull(chooser.text) and chooser.text == 'yes'", False),
         ("where(chooser.has_x, chooser.x, 2) > 1", True),
     ],
 )

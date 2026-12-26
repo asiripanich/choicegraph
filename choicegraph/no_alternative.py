@@ -19,6 +19,7 @@ import numpy as np
 import polars as pl
 
 from .errors import DataError
+from .expressions import isnull
 from .spec_tree import Ref, ref_of, unparse, values_read_in
 
 if TYPE_CHECKING:
@@ -384,15 +385,6 @@ def _blank_terms(
 
 
 # ---------------------------------------------------------------- blank values in availability:
-def _blank(values: np.ndarray) -> np.ndarray:
-    """Which values are missing: NaN, or None in a column that is not a number."""
-    if values.dtype.kind == "f":
-        return np.isnan(values)
-    if values.dtype.kind == "O":
-        return np.fromiter((v is None or v != v for v in values.ravel()), bool, values.size).reshape(values.shape)
-    return np.zeros(values.shape, dtype=bool)
-
-
 def has_blank(column: pl.Series) -> bool:
     """Whether a column has a missing value: null, or NaN."""
     return column.null_count() > 0 or (column.dtype.is_float() and bool(column.is_nan().any()))
@@ -423,7 +415,7 @@ def blank_refs(view: "Evaluator") -> set[Ref]:
             table = spec.alternatives_from if ref.ns == "alt" else ctx.zones
             blank = table is not None and has_blank(ctx.table(table)[ref.name])
         elif ref.ns in ctx.relations:
-            blank = bool(_blank(np.asarray(view.resolve(ref, False))).any())
+            blank = bool(isnull(view.resolve(ref, False)).any())
         else:
             continue
         if blank:
@@ -447,7 +439,7 @@ def _undecided(view: "Evaluator", node: ast.AST, template: bool, refs: set[Ref])
         ref = next(
             (r for r in refs if isinstance(node.value, ast.Name) and (r.ns, r.name) == (node.value.id, node.attr)), None
         )
-        return np.zeros((), dtype=bool) if ref is None else _blank(np.asarray(view.resolve(ref, template)))
+        return np.zeros((), dtype=bool) if ref is None else isnull(view.resolve(ref, template))
     if isinstance(node, ast.BoolOp):
         stop = isinstance(node.op, ast.Or)  # the value that decides the whole: true for or, false for and
         blank, decided = np.zeros((), dtype=bool), np.zeros((), dtype=bool)
@@ -505,7 +497,7 @@ def blank_availability(bound: "Evaluator", refs: set[Ref] | None = None) -> Blan
                     continue
                 gone = {
                     str(ref) if ref.ns != "chooser" else f"{unit}.{ref.name}": np.broadcast_to(
-                        _blank(np.asarray(view.resolve(ref, template))), shape
+                        isnull(view.resolve(ref, template)), shape
                     )
                     & hit
                     for ref in sorted(refs, key=str)
