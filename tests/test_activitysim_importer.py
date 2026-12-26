@@ -282,6 +282,20 @@ def test_the_numbered_name_of_a_merged_term_is_no_other_terms():
     assert (values["a_2", "work"], values["a_3", "work"], values["a_4", "shop"]) == (4.0, 1.0, 1.0)
 
 
+@pytest.mark.parametrize(
+    "term, name, merged",
+    [
+        ("2e-05 * x", "fixed_2em05", "p.fixed_2em05[purpose] * x"),
+        ("-1e+20 * x", "fixed_m1e20", "p.fixed_m1e20[purpose] * x"),
+        ("0.5", "fixed_0_5", "p.fixed_0_5[purpose]"),
+    ],
+)
+def test_any_number_can_be_the_coefficient_of_a_segments_term(term, name, merged):
+    terms, values = _merged(work=[term], shop=["p.a"])
+    assert terms == [merged, "p.a[purpose]"]
+    assert values[name, "work"] == float(term.split(" ")[0]) and values[name, "shop"] == 0
+
+
 @pytest.mark.parametrize("asim", ["@df.mode ==  'Walk  Local'", "mode == 'Walk  Local'", "mode ==\n 'Walk  Local'"])
 def test_a_text_keeps_its_spaces(asim):
     assert _t(asim) == "chooser.mode == 'Walk  Local'"

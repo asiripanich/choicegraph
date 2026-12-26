@@ -51,7 +51,7 @@ def terms(utilities: list) -> list[tuple[str, bool, str | None]]:
     return out
 
 
-NUMBER_TERM = re.compile(r"^(-?\d+(?:\.\d+)?) \* (.+)$", re.S)
+NUMBER_TERM = re.compile(r"^(-?\d+(?:\.\d+)?(?:e[-+]\d+)?)( \* .+)?$", re.S)  # 0.5 * x, 2e-05 * x, 0.5
 
 
 def _named_numbers(specs: dict[str, dict], tables: dict[str, pl.DataFrame]) -> tuple[dict, dict]:
@@ -64,8 +64,8 @@ def _named_numbers(specs: dict[str, dict], tables: dict[str, pl.DataFrame]) -> t
         for i, t in enumerate(spec["utilities"]):
             m = NUMBER_TERM.match(str(t).strip())
             if m:
-                name = "fixed_" + m.group(1).replace("-", "m").replace(".", "_")
-                spec["utilities"][i] = f"p.{name} * {m.group(2)}"
+                name = "fixed_" + m.group(1).replace("-", "m").replace(".", "_").replace("+", "")
+                spec["utilities"][i] = f"p.{name}{m.group(2) or ''}"
                 if name not in {r["name"] for r in extra}:
                     extra.append({"name": name, "value": float(m.group(1))})
         if extra:

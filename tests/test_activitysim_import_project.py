@@ -324,9 +324,9 @@ def test_every_skim_file_that_the_configs_list_is_kept(tmp_path):
             {
                 "stop_frequency.yaml": "SEGMENT_COL: primary_purpose\n"
                 "SPEC_SEGMENTS: [{primary_purpose: work, SPEC: stops_work.csv}]\n",
-                "stops_work.csv": "Description,Expression,none,one\nthe same in both,1,0.5,0.5\n",
+                "stops_work.csv": "Description,Expression,none,one\nno number to write,1,inf,inf\n",
             },
-            "cannot read term '0.5'",
+            "cannot read term '1e309'",
         ),
         (
             "stop_frequency",
