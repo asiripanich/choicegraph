@@ -1,0 +1,125 @@
+# Making a change
+
+One feature is one pull request. Run only the quick tests that touch your change while
+you work; CI is the gate before merge.
+
+```{raw} html
+:file: ../_generated/showcase/dev-workflow.html
+```
+
+| Command | When |
+| --- | --- |
+| `uv run pytest` | while you work: the quick tier, every core |
+| `uv run pytest -n 0` | one process, for pdb or a single test |
+| `uv run pytest --runslow` | also Numba compiles and large examples; CI runs this |
+| `uv run pytest --runbenchmark` | tests that need outside data (`CHOICEGRAPH_BENCH_DATA`) |
+| `uv run pytest --browser chrome tests/test_browser.py` | the browser app, clicked in your Chrome (or `msedge`, `chromium`, `firefox`, `webkit`); after `uv sync --group browser` |
+| `uv run ruff check .` and `uv run ruff format .` | lint and style |
+| `uv run mypy` | types |
+
+<details>
+<summary>Test tiers</summary>
+
+An unmarked test must do its setup and call in 3 seconds of CPU time, or it fails: speed it up or
+mark it `slow`. `benchmark` tests need data from outside the repository, such as the
+ActivitySim parity check and the memory ceiling test. `tests/conftest.py` explains the
+tiers.
+
+</details>
+
+<details open>
+<summary>What CI checks of the app, estimation and calibration</summary>
+
+```{raw} html
+:file: ../_generated/showcase/ci-checks.html
+```
+
+The browser test fails when the page has an error of its own or asks anything of another machine. It does not check how the page
+looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari itself. A calibration is started from the
+command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
+in `tests/data/asim_estimation/`.
+
+The nightly job fits, when code changed, the 24 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
+compare with for cars, parking and four of the destination models. The log-likelihoods of all 24 must stay as recorded in
+`tests/test_example_mtc_estimation.py`: when a change moves them on purpose, change them there and in the example's README.
+
+</details>
+
+<details>
+<summary>CI</summary>
+
+GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
+The tests run on Linux and Windows each time (`ubuntu-latest` and `windows-latest`), side by side; `main` takes 3.11 and 3.14 on Windows.
+macOS (`macos-latest`) runs on `main` only, after a merge: GitHub is short of Macs, and a pull request would wait for one or fail without one.
+It is one job, on Python 3.14, that also clicks through the browser app in WebKit. So a fault that only macOS has shows after the merge.
+To test a branch on macOS first, start the run by hand (Actions > tests > Run workflow). A release needs a green macOS job on its exact commit.
+For a pull request, the tests on Linux and Windows are split over two and three machines, so each job runs a part of them. `uv run pytest --runslow --part 2/3` runs the same part on yours.
+The browser app has jobs of its own on Linux and Windows (`browser.yml`).
+`nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
+run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).
+A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
+Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
+`scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
+
+</details>
+
+<details>
+<summary>Changes that need numbers</summary>
+
+- **Speed:** time medians of three warm runs, before and after, and report how many
+  choices differ (the answer should be 0). Scripts are in `benchmarks/kernels/`.
+- **Memory:** a change that stores, copies or keeps data runs `benchmarks/memory/` and
+  `uv run pytest --runbenchmark tests/test_memory_held.py`, and lowers the ceilings when
+  it can.
+- **Against ActivitySim:** run choicegraph, ActivitySim and sharrow on the same machine
+  in the same session; never compare numbers across machines.
+
+</details>
+
+<details>
+<summary>Docs</summary>
+
+`uv sync --group docs`, then
+`uv run sphinx-build -W --keep-going -b html docs docs/_build/html`. Pages lead with a
+picture or a two-sentence summary and keep the detail in collapsed blocks like this one.
+
+The [demo of the browser app](../demo.md) is recorded by `uv run python scripts/ui_demo/record.py` into `docs/_generated/demo`, which the site
+serves at `demo/`. `docs.yml` does that before it builds the site; a build without it is complete but for the demo, whose links then lead nowhere.
+It takes about three minutes and downloads ActivitySim's example data (18 MB). `tests/test_browser.py` holds the demo to the app.
+
+</details>
+
+## Figures
+
+Every figure of these docs has the same letters and colours, and both follow the light and the dark theme. They are set in one
+file, `docs/_static/style.css`: change a colour there and every page and figure changes with it.
+
+![The colours of a figure: grey boxes and bars for what is there, violet for what to look at, violet with orange and teal for
+things of equal weight, and orange to violet for less and more than a middle](../_static/figure-style.svg)
+
+- **Grey is what is there, violet is what to look at.** In a chart of us and them, we are violet and they are grey.
+- **Orange and teal** only tell things of equal weight apart, such as three scenarios.
+- **Titles and names** are in Outfit, everything else in Inter, and what is typed in JetBrains Mono.
+- **Write the numbers** beside the bars, so that no colour has to be read alone.
+
+<details>
+<summary>Draw one</summary>
+
+Write an SVG in `docs/_static/` with the names of the colours, each with its light value for when the picture stands alone:
+`fill="var(--cg-focus, #6d28e8)"`. A title takes `class="cg-title"` and the name of a box `class="cg-name"`. Name it in the page as any
+image, `![what it shows](../_static/NAME.svg)`: the build puts it into the page, where the colours reach it. A Python script gets
+them from `docs/_look.py`: `token("focus")`. For a picture in the README, which has no style sheet, `alone(svg, dark=True)` writes the
+colours out.
+
+Look at it in both themes before you open the pull request, and check that no text runs out of its box.
+
+</details>
+
+<details>
+<summary>Colour code</summary>
+
+Name the language of a block: `yaml`, `python`, `csv`, `console` for what goes in a terminal, or `text` for no colour. In a `console` block
+put `$ ` before a command: it gets its colours, what it printed stays plain, and the copy button takes the commands alone.
+`docs/_highlight.py` reads the blocks, and `style.css` has their colours.
+
+</details>

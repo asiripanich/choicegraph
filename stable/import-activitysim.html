@@ -3,38 +3,39 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Writing a model" href="models/index.html"><link rel="prev" title="Examples" href="examples.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Writing a model" href="models/index.html"><link rel="prev" title="Calibrate the Bay Area to its surveys" href="bay-area-calibration.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/import-activitysim.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Import your ActivitySim configs - choicegraph 0.1.0</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+        <title>Import your ActivitySim configs - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -166,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -201,8 +202,11 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 </ul>
@@ -210,6 +214,13 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul class="current">
@@ -226,12 +237,18 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
@@ -255,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -325,15 +343,76 @@
 <p><strong>One command turns an ActivitySim configs folder into a choicegraph project.</strong> It converts the settings, the
 specs, the coefficients, the annotate files and the preprocessors, and writes a report of anything it could
 not convert. Most of the work after that is reading the report.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>import<span class="w"> </span>activitysim<span class="w"> </span>configs<span class="w"> </span>myproject
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/import.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/import.mp4" aria-label="Video: Bring your ActivitySim model, 2:37"></video>
+<figcaption><strong>Video, 2:37.</strong> One command converts a configs folder; then read the report, run it and check it. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">import</span> activitysim configs myproject
 <span class="go">made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md</span>
 </pre></div>
 </div>
-<p>That line is from prototype_mtc's configs, where every one of its 4,037 spec and preprocessor rows converts.</p>
+<p>That line is from prototype_mtc's configs, where every one of its 4,046 spec and preprocessor rows converts.</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 316" role="img" aria-label="The way from ActivitySim to choicegraph. One command reads the configs folder and writes a project: the settings, the run order, the models and the constants. Then you read the report, finish what it names, run a sample on your data, and compare each model with a finished ActivitySim run.">
+  <defs><marker id="cg-aihead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub" x="10" y="18">what you have</text>
+  <rect class="cg-box" x="10" y="28" width="210" height="124" rx="10"/>
+  <text class="cg-name" x="24" y="52">ActivitySim configs</text>
+  <text class="cg-sub" x="24" y="76">settings.yaml</text>
+  <text class="cg-sub" x="24" y="96">specs and coefficients (CSV)</text>
+  <text class="cg-sub" x="24" y="116">annotate files, preprocessors</text>
+  <text class="cg-sub" x="24" y="136">CONSTANTS</text>
+  <path class="cg-arrow" d="M220,90 L246,90" marker-end="url(#cg-aihead)"/>
+  <text class="cg-sub" x="250" y="18">1 one command, in seconds</text>
+  <rect class="cg-cmd" x="250" y="28" width="200" height="124" rx="10"/>
+  <text class="cg-mono" x="264" y="52">choicegraph import</text>
+  <text class="cg-mono" x="264" y="72">activitysim</text>
+  <text class="cg-sub" x="264" y="100">rewrites each row and</text>
+  <text class="cg-sub" x="264" y="117">writes down each one</text>
+  <text class="cg-sub" x="264" y="134">that it could not</text>
+  <path class="cg-arrow" d="M450,90 L476,90" marker-end="url(#cg-aihead)"/>
+  <text class="cg-sub" x="480" y="18">what you get</text>
+  <rect class="cg-box" x="480" y="28" width="390" height="124" rx="10"/>
+  <text class="cg-name" x="494" y="52">A choicegraph project</text>
+  <text class="cg-code" x="494" y="76">project.yaml</text>
+  <text class="cg-sub" x="650" y="76">the input files and the settings</text>
+  <text class="cg-code" x="494" y="96">package.yaml</text>
+  <text class="cg-sub" x="650" y="96">the run order</text>
+  <text class="cg-code" x="494" y="116">models/*.yaml, *.csv</text>
+  <text class="cg-sub" x="650" y="116">each spec with its coefficients</text>
+  <text class="cg-code" x="494" y="136">constants.yaml</text>
+  <text class="cg-sub" x="650" y="136">the numbers, each by its name</text>
+  <path class="cg-arrow" d="M675,152 L675,174 L110,174 L110,198" marker-end="url(#cg-aihead)"/>
+  <rect class="cg-box" x="10" y="200" width="200" height="98" rx="10"/>
+  <text class="cg-name" x="24" y="224">2 Read the report</text>
+  <text class="cg-sub" x="24" y="246">import_report.md names each</text>
+  <text class="cg-sub" x="24" y="263">row, setting and model that</text>
+  <text class="cg-sub" x="24" y="280">did not convert, and why</text>
+  <rect class="cg-box" x="230" y="200" width="200" height="98" rx="10"/>
+  <text class="cg-name" x="244" y="224">3 Finish what is left</text>
+  <text class="cg-sub" x="244" y="246">lint and run fail until</text>
+  <text class="cg-sub" x="244" y="263">nothing is: so no row is</text>
+  <text class="cg-sub" x="244" y="280">forgotten</text>
+  <path class="cg-arrow" d="M210,249 L226,249" marker-end="url(#cg-aihead)"/>
+  <rect class="cg-box" x="450" y="200" width="200" height="98" rx="10"/>
+  <text class="cg-name" x="464" y="224">4, 5 Run it small</text>
+  <text class="cg-sub" x="464" y="246">your own input files,</text>
+  <text class="cg-sub" x="464" y="263">a sample of 5,000</text>
+  <text class="cg-sub" x="464" y="280">households</text>
+  <path class="cg-arrow" d="M430,249 L446,249" marker-end="url(#cg-aihead)"/>
+  <rect class="cg-cmd" x="670" y="200" width="200" height="98" rx="10"/>
+  <text class="cg-name" x="684" y="224">6 Compare</text>
+  <text class="cg-sub" x="684" y="246">each model beside a</text>
+  <text class="cg-sub" x="684" y="263">finished ActivitySim run,</text>
+  <text class="cg-sub" x="684" y="280">choice by choice</text>
+  <path class="cg-arrow" d="M650,249 L666,249" marker-end="url(#cg-aihead)"/>
+</svg>
+</div>
 <section id="which-activitysim-examples-import">
 <h2>Which ActivitySim examples import<a class="headerlink" href="#which-activitysim-examples-import" title="Link to this heading">¶</a></h2>
-<p>Each ActivitySim 1.6.0 example below was imported, and the first four were run on the data that ActivitySim ships
-with them.</p>
+<p>Each ActivitySim 1.6.0 example below was imported and run on the data that ActivitySim ships with it.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -344,34 +423,35 @@ with them.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>prototype_mtc</p></td>
-<td><p>4,037 of 4,037</p></td>
+<td><p>4,046 of 4,046</p></td>
 <td><p>yes, as imported</p></td>
 </tr>
 <tr class="row-odd"><td><p>placeholder_psrc (two zones)</p></td>
-<td><p>4,022 of 4,022</p></td>
+<td><p>4,032 of 4,032</p></td>
 <td><p>yes, as imported</p></td>
 </tr>
 <tr class="row-even"><td><p>prototype_arc</p></td>
-<td><p>5,257 of 5,257</p></td>
-<td><p>after two edits that the report names: the skims file under <code class="docutils literal notranslate"><span class="pre">skims:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, and a column <code class="docutils literal notranslate"><span class="pre">auto_ownership</span></code> of 0 in <code class="docutils literal notranslate"><span class="pre">households.csv</span></code></p></td>
+<td><p>5,320 of 5,320</p></td>
+<td><p>yes, as imported</p></td>
 </tr>
 <tr class="row-odd"><td><p>prototype_mwcog</p></td>
-<td><p>4,890 of 4,890</p></td>
-<td><p>after two edits that the report names: the skims file, and a <code class="docutils literal notranslate"><span class="pre">rename</span></code> line for a column the persons file lacks</p></td>
+<td><p>4,943 of 4,943</p></td>
+<td><p>yes, as imported</p></td>
 </tr>
 <tr class="row-even"><td><p>prototype_mtc_extended</p></td>
-<td><p>4,416 of 4,475</p></td>
-<td><p>not yet: school escorting and disaggregate accessibility run here (the MTC starter has them), but the import does not add them; 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are left to write</p></td>
+<td><p>5,338 of 5,338</p></td>
+<td><p>yes, as imported</p></td>
 </tr>
-<tr class="row-odd"><td><p>production_semcog</p></td>
-<td><p>4,773 of 4,779</p></td>
-<td><p>not as imported: 6 rows are left to write (text methods on NAICS codes, two <code class="docutils literal notranslate"><span class="pre">other_than</span></code> rows), and its data needs edits; its four university models and <code class="docutils literal notranslate"><span class="pre">input_checker</span></code> are not imported</p></td>
+<tr class="row-odd"><td><p>production_semcog (two zones)</p></td>
+<td><p>5,092 of 5,092</p></td>
+<td><p>yes, as imported, without its four university models: the report names them</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>A model written in a region's own Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> is not imported, and three-zone transit (TVPB) is not
-supported.</p>
+<p>Where <code class="docutils literal notranslate"><span class="pre">network_los.yaml</span></code> names the skims by a pattern (<code class="docutils literal notranslate"><span class="pre">skims*.omx</span></code>), the import looks for the files in the <code class="docutils literal notranslate"><span class="pre">data</span></code>
+folder next to the configs. If yours are elsewhere, name them under <code class="docutils literal notranslate"><span class="pre">skims:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
+<p>A model written in a region's own Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> is not imported.</p>
 </section>
 <section id="what-becomes-what">
 <h2>What becomes what<a class="headerlink" href="#what-becomes-what" title="Link to this heading">¶</a></h2>
@@ -398,19 +478,28 @@ supported.</p>
 <tr class="row-even"><td><p>a model's preprocessor</p></td>
 <td><p>that spec's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> block</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">school_escorting.yaml</span></code> and its specs</p></td>
+<td><p>a model for each of its three choices, and the MTC starter's steps that give the tours their escorts</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">disaggregate_accessibility.yaml</span></code> and the made-up households</p></td>
+<td><p>the step <code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code> and its template files</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<td><p>a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block in the spec of each location model (<a class="reference internal" href="#shadow-prices">below</a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, read as <code class="docutils literal notranslate"><span class="pre">c.name</span></code> (<a class="reference internal" href="#constants">below</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>: the <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc">final tables</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/trip_matrices.yaml</span></code>: the same OMX files with the same matrix names</p></td>
 </tr>
-<tr class="row-even"><td><p>(none)</p></td>
+<tr class="row-odd"><td><p>(none)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>: the MTC starter's summaries whose columns the project has, for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
 <td><p>not converted: write the summaries you need in <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code></p></td>
 </tr>
 </tbody>
@@ -419,13 +508,119 @@ supported.</p>
 <p>The import also sets <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, so that the project draws its choices as
 ActivitySim does.</p>
 </section>
+<section id="shadow-prices">
+<h2>Shadow prices<a class="headerlink" href="#shadow-prices" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/shadow-prices.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/shadow-prices.mp4" aria-label="Video: Shadow prices come over too, 1:09"></video>
+<figcaption><strong>Video, 1:09.</strong> The import writes ActivitySim&#x27;s shadow pricing settings into each location model, and the zones fill as well. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Configs with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> give a project that uses shadow prices from its first run. The three methods of
+ActivitySim are all here, and the block has the settings that its method reads, by their names in lower case:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="How the import carries shadow prices over. On the left, shadow_pricing.yaml of ActivitySim: the method, its settings, and the column of jobs or school places that each segment is held to. On the right, the shadow_pricing block that the import writes in school_location.yaml: the same method and settings by their names in lower case, the segment, and the supply as one expression over the segments. A setting that is at its default is left out.">
+  <defs><marker id="cg-ashead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub" x="10" y="18">ActivitySim: one file for all the location models</text>
+  <rect class="cg-box" x="10" y="28" width="340" height="262" rx="10"/>
+  <text class="cg-name" x="24" y="52">shadow_pricing.yaml</text>
+  <text class="cg-sub" x="430" y="18">choicegraph: a block in the spec of each model</text>
+  <rect class="cg-cmd" x="430" y="28" width="440" height="262" rx="10"/>
+  <text class="cg-name" x="444" y="52">school_location.yaml</text>
+  <text class="cg-code" x="444" y="78">shadow_pricing:</text>
+  <text class="cg-code" x="24" y="100">SHADOW_PRICE_METHOD: simulation</text>
+  <text class="cg-code" x="458" y="100">method: simulation</text>
+  <path class="cg-arrow" d="M356,96 L424,96" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="122">MAX_ITERATIONS: 10</text>
+  <text class="cg-code" x="458" y="122">max_iterations: 10</text>
+  <path class="cg-arrow" d="M356,118 L424,118" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="144">FAIL_THRESHOLD: 1</text>
+  <text class="cg-code" x="458" y="144">fail_threshold: 1</text>
+  <path class="cg-arrow" d="M356,140 L424,140" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="166">PERCENT_TOLERANCE: 5</text>
+  <text class="cg-sub" x="196" y="166">the default, so left out</text>
+  <text class="cg-code" x="458" y="166">segment: chooser.school_segment</text>
+  <text class="cg-code" x="24" y="206">school_segmentation_targets:</text>
+  <rect class="cg-c1" x="38" y="217" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="226">university: TOTENR_univ</text>
+  <rect class="cg-c2" x="38" y="239" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="248">highschool: HSENROLL</text>
+  <rect class="cg-c3" x="38" y="261" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="270">gradeschool: AGE0519</text>
+  <path class="cg-arrow" d="M356,224 L424,224" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="458" y="206">supply:</text>
+  <rect class="cg-c1" x="458" y="217" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="472" y="226">where(chooser.school_segment == 3, dest.TOTENR_univ,</text>
+  <rect class="cg-c2" x="472" y="239" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="486" y="248">where(chooser.school_segment == 2, dest.HSENROLL,</text>
+  <rect class="cg-c3" x="486" y="261" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="500" y="270">dest.AGE0519))</text>
+</svg>
+</div>
+<ul class="simple">
+<li><p><strong>What each zone should attract</strong> (<code class="docutils literal notranslate"><span class="pre">supply:</span></code>) is the column that <code class="docutils literal notranslate"><span class="pre">school_segmentation_targets</span></code> or
+<code class="docutils literal notranslate"><span class="pre">workplace_segmentation_targets</span></code> names for each segment with the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method, and the size term with <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> and
+<code class="docutils literal notranslate"><span class="pre">daysim</span></code>.</p></li>
+<li><p><strong>A sample works with every method.</strong> ActivitySim uses <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> and <code class="docutils literal notranslate"><span class="pre">daysim</span></code> only in a run of every household, and by
+default compares the choosers with the size terms as they are. The project scales the size terms to the number of
+choosers. For ActivitySim's way, write <code class="docutils literal notranslate"><span class="pre">scale_targets:</span> <span class="pre">false</span></code> in the block.</p></li>
+<li><p><strong>Saved prices are not read.</strong> ActivitySim starts from a file of its data folder if there is one
+(<code class="docutils literal notranslate"><span class="pre">LOAD_SAVED_SHADOW_PRICES</span></code>). Here a run starts afresh, or from an earlier run with
+<code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">shadow_prices=runs/NAME</span></code> (<code class="docutils literal notranslate"><span class="pre">ctramp</span></code> and <code class="docutils literal notranslate"><span class="pre">daysim</span></code>).</p></li>
+<li><p><strong>What a block can't say</strong> is a line of the report's notes, and the model runs without shadow prices: a segment with no
+column of targets, or <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> with a size term that isn't <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">size)</span></code> with a coefficient of 1.</p></li>
+</ul>
+<details>
+<summary>Checked against ActivitySim</summary>
+<p>ActivitySim 1.6.0 and the imported project ran on all 5,000 households of its 25-zone example, up to 10 rounds, with
+size terms scaled to the choosers in both. The table has the share of people who would have to go to another zone for every
+zone to have its target. Without shadow prices it is 4 to 5% of workers and 6 to 7% of pupils and students. The draws
+differ, so the people do too.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Method</p></th>
+<th class="head"><p>Workers: ActivitySim</p></th>
+<th class="head"><p>Workers: choicegraph</p></th>
+<th class="head"><p>Pupils and students: ActivitySim</p></th>
+<th class="head"><p>Pupils and students: choicegraph</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ctramp</span></code></p></td>
+<td><p>4.9%</p></td>
+<td><p>1.5%</p></td>
+<td><p>4.4%</p></td>
+<td><p>1.4%</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">daysim</span></code></p></td>
+<td><p>3.8%</p></td>
+<td><p>1.1%</p></td>
+<td><p>3.8%</p></td>
+<td><p>3.0%</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">simulation</span></code></p></td>
+<td><p>1.4%</p></td>
+<td><p>1.3%</p></td>
+<td><p>1.6%</p></td>
+<td><p>1.9%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>With so few people <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> and <code class="docutils literal notranslate"><span class="pre">daysim</span></code> do not settle in ActivitySim, which draws new random numbers in each round (unless it
+chooses with explicit error terms). Here every round has the same draws, so only the prices move the choices.</p>
+</details>
+<p><a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">Shadow pricing</span></a> says how each method works and how to change it in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
+</section>
 <section id="import">
 <span id="1-import"></span><h2>1. Import<a class="headerlink" href="#import" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>import<span class="w"> </span>activitysim<span class="w"> </span>CONFIGS_DIR<span class="w"> </span>OUT_DIR<span class="w"> </span><span class="o">[</span>--configs-dir<span class="w"> </span>MORE<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">import</span> activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [--name NAME]
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">CONFIGS_DIR</span></code> is the first of <code class="docutils literal notranslate"><span class="pre">activitysim</span> <span class="pre">run</span></code>'s <code class="docutils literal notranslate"><span class="pre">-c</span></code> folders. <code class="docutils literal notranslate"><span class="pre">--configs-dir</span></code> adds the later ones, and a file
-comes from the first folder that has it, as in ActivitySim.</p>
+comes from the first folder that has it, as in ActivitySim. A YAML with <code class="docutils literal notranslate"><span class="pre">inherit_settings:</span> <span class="pre">True</span></code> also takes the
+keys that it does not set from the file of that name in the folders after it.</p>
 <p>The import takes seconds and copies no data. <code class="docutils literal notranslate"><span class="pre">OUT_DIR</span></code> is a new folder: the import refuses one that holds
 files, so it never writes over an edit. Put the folder under Git before you edit it.</p>
 </section>
@@ -457,36 +652,97 @@ files, so it never writes over an edit. Put the folder under Git before you edit
 <td><p>the names made into <code class="docutils literal notranslate"><span class="pre">c.name</span></code>, renamed, or left as plain values</p></td>
 <td><p>no</p></td>
 </tr>
-<tr class="row-even"><td><p>Notes</p></td>
-<td><p>settings the import changed or does not read, such as <code class="docutils literal notranslate"><span class="pre">households_sample_size</span></code> (use <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">N</span></code>), <code class="docutils literal notranslate"><span class="pre">FAILFIX:</span> <span class="pre">drop_and_cleanup</span></code> and <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code></p></td>
+<tr class="row-even"><td><p>Shared and fixed coefficients</p></td>
+<td><p>how many coefficients each model has, over how many cells, what ActivitySim holds, and which models read the same files there (<a class="reference internal" href="#how-a-spec-is-converted">below</a>)</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-odd"><td><p>Notes</p></td>
+<td><p>settings the import changed or does not read, such as <code class="docutils literal notranslate"><span class="pre">households_sample_size</span></code> (use <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">N</span></code>) and <code class="docutils literal notranslate"><span class="pre">FAILFIX:</span> <span class="pre">drop_and_cleanup</span></code>, how the project's <a class="reference internal" href="#shadow-prices">shadow prices</a> differ, and rows that convert but may not do what they seem to</p></td>
 <td><p>read it before the first run</p></td>
 </tr>
-<tr class="row-odd"><td><p>Unavailable (-999) made availability</p></td>
+<tr class="row-even"><td><p>Unavailable (-999) made availability</p></td>
 <td><p>-999 terms that became <code class="docutils literal notranslate"><span class="pre">availability:</span></code> rules</p></td>
 <td><p>only if a -999 was a calibrated value</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>A setting in the YAML of a model, or in <code class="docutils literal notranslate"><span class="pre">network_los.yaml</span></code>, that the import did not ask for is in the notes: <code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">import</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">read</span> <span class="pre">...</span></code>. It passes over in silence only the settings that change no choice, as far as it knows them: the
+names of tables and columns, how ActivitySim runs the model (chunks, sharrow, caches), and a value that is what the
+project does anyway.</p>
 </section>
 <section id="finish-what-is-left">
 <span id="3-finish-what-is-left"></span><h2>3. Finish what is left<a class="headerlink" href="#finish-what-is-left" title="Link to this heading">¶</a></h2>
-<p>A step with rows not converted has <code class="docutils literal notranslate"><span class="pre">not_imported:</span></code> in its spec, so <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> fails until you write
-those rows as terms (<a class="reference internal" href="models/spec.html"><span class="std std-doc">Choice model specs</span></a>) and delete the key. Then check the project:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>OUT_DIR
+<p>Each row that was not converted is named under <code class="docutils literal notranslate"><span class="pre">not_imported:</span></code>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code>
+fail until you write it and delete the key:</p>
+<ul class="simple">
+<li><p>in a step's spec, for a row of its spec or preprocessor: write it as a term or under <code class="docutils literal notranslate"><span class="pre">prepare:</span></code>
+(<a class="reference internal" href="models/spec.html"><span class="std std-doc">Choice model specs</span></a>);</p></li>
+<li><p>on a table in the package's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, for a row of an annotate file: write it under <code class="docutils literal notranslate"><span class="pre">derived:</span></code>.</p></li>
+</ul>
+<p>Then check the project:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> OUT_DIR
 </pre></div>
 </div>
-<p>Three of ActivitySim's ways to write a row need care:</p>
+<p>A file that a YAML names and no folder has, or that is not a table with the columns it needs, is named there too.
+Import again with the folder that has it (<code class="docutils literal notranslate"><span class="pre">--configs-dir</span></code>).</p>
+<p>Some of ActivitySim's ways to write a row need care:</p>
 <ul class="simple">
 <li><p><strong>The size of a destination</strong> (<code class="docutils literal notranslate"><span class="pre">size_term</span></code>, or <code class="docutils literal notranslate"><span class="pre">size_terms.get(...)</span></code> in trip destination) becomes the sum of land
 use columns that <code class="docutils literal notranslate"><span class="pre">destination_choice_size_terms.csv</span></code> gives, with the row's own coefficient. A zone with no size
 is not available.</p></li>
 <li><p><strong>Blanks</strong> are made and filled where pandas does it: <code class="docutils literal notranslate"><span class="pre">fillna(0)</span></code>, a <code class="docutils literal notranslate"><span class="pre">map</span></code> with no value for a key, <code class="docutils literal notranslate"><span class="pre">pd.cut</span></code>
-outside its bins.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">&amp;</span></code> and <code class="docutils literal notranslate"><span class="pre">|</span></code> between two numbers</strong>, which pandas takes bit by bit, are refused and reported. Between flags
-they are <code class="docutils literal notranslate"><span class="pre">and</span></code> and <code class="docutils literal notranslate"><span class="pre">or</span></code>.</p></li>
+outside its bins, a person whose household has no row in a <code class="docutils literal notranslate"><span class="pre">groupby</span></code>. A comparison with a blank is false, as
+in pandas.</p></li>
+<li><p><strong>A division of whole numbers by 0</strong> (<code class="docutils literal notranslate"><span class="pre">df.cars</span> <span class="pre">//</span> <span class="pre">df.workers</span></code>, <code class="docutils literal notranslate"><span class="pre">%</span></code>) is infinite or a blank in a row that starts with
+<code class="docutils literal notranslate"><span class="pre">&#64;</span></code> or makes a column, and 0 in the other rows of a spec, as in ActivitySim. A utility that comes out infinite or
+blank stops the run, here too.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">persons.age</span></code> and <code class="docutils literal notranslate"><span class="pre">age</span></code></strong> are two things in a file that makes columns: <code class="docutils literal notranslate"><span class="pre">persons.age</span></code> (or <code class="docutils literal notranslate"><span class="pre">df.age</span></code>) is the
+column from before the file, also after a row of the file gave <code class="docutils literal notranslate"><span class="pre">age</span></code> again, and a plain <code class="docutils literal notranslate"><span class="pre">age</span></code> is what the file gave.
+The project keeps the earlier one under another name (<code class="docutils literal notranslate"><span class="pre">age_input</span></code>, <code class="docutils literal notranslate"><span class="pre">own_age</span></code>) where a row reads it.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">'x'</span> <span class="pre">in</span> <span class="pre">persons.columns</span></code></strong> is settled when you import, by the columns that ActivitySim's table has at that point of
+the run. So it is false for a column that a later model makes, and in a tour mode choice it depends on who asks: a tour
+has a <code class="docutils literal notranslate"><span class="pre">tour_type</span></code> and hours, a person who weighs up a workplace has not. When the settings do not list a table's columns
+(<code class="docutils literal notranslate"><span class="pre">keep_columns</span></code>), the import cannot tell and leaves the row out.</p></li>
+<li><p><strong>A random draw in a mode choice</strong> (<code class="docutils literal notranslate"><span class="pre">rng.lognormal_for_df</span></code>, the wait for a taxi) is its mean where all the deviations
+are 0, as in ActivitySim's examples. With another deviation the row is left out: a mode choice here draws no waits. In
+an annotate file a draw becomes a column that the project draws, such as the value of time.</p></li>
+<li><p><strong>The number of a zone in a row</strong> (<code class="docutils literal notranslate"><span class="pre">home_zone_id</span> <span class="pre">&lt;</span> <span class="pre">10</span></code>, <code class="docutils literal notranslate"><span class="pre">.isin([1,</span> <span class="pre">2])</span></code>, <code class="docutils literal notranslate"><span class="pre">%</span> <span class="pre">2</span></code>) is another zone's in ActivitySim when the
+settings have <code class="docutils literal notranslate"><span class="pre">recode_pipeline_columns:</span> <span class="pre">True</span></code>: it then numbers the zones itself, from 0. The project reads your own
+numbers, and the notes name each such row.</p></li>
+<li><p><strong>Numbers that outgrow their type.</strong> ActivitySim keeps the hours of a tour in 8 bits, which hold -128 to 127, so
+<code class="docutils literal notranslate"><span class="pre">(df.duration</span> <span class="pre">**</span> <span class="pre">2)</span> <span class="pre">/</span> <span class="pre">100</span></code> in a tour scheduling spec is wrong there from 12 hours on. The project works out the right
+number, so the two choose differently. The notes name a row that asks for 8 bits itself (<code class="docutils literal notranslate"><span class="pre">.astype(np.int8)</span> <span class="pre">*</span> <span class="pre">5</span></code>).</p></li>
+<li><p><strong>Numbers with fewer digits.</strong> ActivitySim keeps the logarithm of a column of small whole numbers, such as ARC's
+<code class="docutils literal notranslate"><span class="pre">np.log1p(time_window_overlap_adult)</span></code>, in 16 bits: 2.83398 for the logarithm of 17, which is 2.83321. It adds skims in 32
+bits. choicegraph works with 64, so a choice can differ now and then, where the random number is within a thousandth of the
+edge, or where a sum of skims comes out exactly at a limit of the row (a detour of 2.00 miles, and <code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">2</span></code>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">df.tour_type.shift(-1)</span></code></strong> is the next row of ActivitySim's table, whoever's it is. In the preprocessor of
+the mandatory tours that is the person's next tour, when the person has one, and the project reads it so. In a tour scheduling
+spec the table has a row for each start and end of a tour, so the next row is the same tour's: the row reads the
+tour's own type there, in ActivitySim and in the project, which is probably not what its author meant. The notes name both.</p></li>
+<li><p><strong>A row with an empty Expression</strong> is left out, as in ActivitySim, and the notes name it if it has a coefficient.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">|</span></code> and <code class="docutils literal notranslate"><span class="pre">~</span></code> on numbers</strong>, which pandas takes bit by bit, are refused and reported. Between flags they
+are <code class="docutils literal notranslate"><span class="pre">and</span></code>, <code class="docutils literal notranslate"><span class="pre">or</span></code> and <code class="docutils literal notranslate"><span class="pre">not</span></code>.</p></li>
+<li><p><strong>A column of your data</strong> can be numbers or flags, and the configs do not say which. The import takes it for
+a flag beside <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">|</span></code> and <code class="docutils literal notranslate"><span class="pre">~</span></code> and for a number beside <code class="docutils literal notranslate"><span class="pre">+</span></code>, and <code class="docutils literal notranslate"><span class="pre">.astype(int)</span></code> leaves it as it is, for a
+column of whole numbers. A column that some row compares with a number other than 0 or 1 is a number
+everywhere. Look at such a row if your column is another kind: two columns of true and false that a row adds
+up are <code class="docutils literal notranslate"><span class="pre">or</span></code> in pandas.</p></li>
+<li><p><strong>A <code class="docutils literal notranslate"><span class="pre">#</span></code> outside quotes</strong> ends its row, as ActivitySim reads the files. The report's notes name the lines where
+that leaves out cells, and a row with a note in quotes that starts with <code class="docutils literal notranslate"><span class="pre">#</span></code> counts.</p></li>
+<li><p><strong>A keyword or an argument that the import does not read</strong>, such as <code class="docutils literal notranslate"><span class="pre">case=False</span></code>, leaves the row out: the
+report's reason names it.</p></li>
+<li><p><strong>A count of all of a person's tours</strong> in an annotate file is left out while a later model makes more tours,
+because the project's column would count those too. Test <code class="docutils literal notranslate"><span class="pre">tour_category</span></code> or <code class="docutils literal notranslate"><span class="pre">tour_type</span></code> in the row.</p></li>
+<li><p><strong>A column that a later annotate file gives again</strong> is left out there when a model that runs before that file, or a
+column of another table, reads it: the project has one column of a name, and they would read the later value. Give it
+another name in that file and in the specs after it.</p></li>
+<li><p><strong>A type of tour that ActivitySim's examples do not have</strong>, in the alternatives file of a tour frequency model,
+is reported and not made: the step that makes the tours knows the examples' types only.</p></li>
 </ul>
-<p>The import reads ActivitySim 1.6 only (<a class="reference internal" href="#which-activitysim-examples-import">which examples import</a>).
+<p>The import reads ActivitySim 1.6, and the two <a class="reference internal" href="extensions/activitysim/telework.html"><span class="std std-doc">telework models</span></a> that came after it
+(<a class="reference internal" href="#which-activitysim-examples-import">which examples import</a>).
 <a class="reference internal" href="extensions/activitysim/coverage.html"><span class="std std-doc">Coverage</span></a> lists every ActivitySim step and how it runs here.</p>
 </section>
 <section id="point-it-at-your-data">
@@ -495,18 +751,555 @@ they are <code class="docutils literal notranslate"><span class="pre">and</span>
 <code class="docutils literal notranslate"><span class="pre">skims.omx</span></code> files in <code class="docutils literal notranslate"><span class="pre">OUT_DIR/inputs/</span></code>, or leave them where they are and write <code class="docutils literal notranslate"><span class="pre">inputs_dir:</span> <span class="pre">FOLDER</span></code> in
 <code class="docutils literal notranslate"><span class="pre">OUT_DIR/local.yaml</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> then lists the columns the models read that the files lack.</p>
 </section>
-<section id="run-it-small-then-check-it">
-<span id="5-run-it-small-then-check-it"></span><h2>5. Run it small, then check it<a class="headerlink" href="#run-it-small-then-check-it" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>OUT_DIR<span class="w"> </span>--sample<span class="w"> </span><span class="m">5000</span>
+<section id="run-it-small">
+<span id="5-run-it-small"></span><h2>5. Run it small<a class="headerlink" href="#run-it-small" title="Link to this heading">¶</a></h2>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> OUT_DIR <span class="na">--sample</span> <span class="m">5000</span>
 </pre></div>
 </div>
 <p>A failed run names the file and the line. The results go to <code class="docutils literal notranslate"><span class="pre">runs/base/outputs/activitysim/</span></code>, with the same
 table names as ActivitySim's.</p>
-<p>To check that the project chooses as ActivitySim does, run both on the same households (ActivitySim's
-<code class="docutils literal notranslate"><span class="pre">households_sample_size</span></code> takes the first N households, <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">N</span></code> draws them at random) with several seeds
-each (<code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">3</span></code>), and compare the counts. A gap between one run of each is chance; one that stays over every
-seed is a real difference. The Gaps section of <a class="reference internal" href="extensions/activitysim/coverage.html"><span class="std std-doc">Coverage</span></a> lists the
-differences that are known.</p>
+</section>
+<section id="check-that-it-chooses-the-same">
+<span id="6-check-that-it-chooses-the-same"></span><h2>6. Check that it chooses the same<a class="headerlink" href="#check-that-it-chooses-the-same" title="Link to this heading">¶</a></h2>
+<p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code> lists every choice your project makes that ActivitySim did not.</strong> It reads the
+output folder of one finished ActivitySim run. For each ActivitySim step it takes ActivitySim's own tables from just
+before that step, runs your project's step on them with the random numbers ActivitySim drew, and compares the choices and
+the columns that the step changed. So no difference is chance, and one in an early model does not spread to the models
+after it. It needs neither ActivitySim nor pandas.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/switching.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/switching.mp4" aria-label="Video: Does it choose the same?, 2:17"></video>
+<figcaption><strong>Video, 2:17.</strong> Compare every choice with your own ActivitySim run, find a wrong sign, and see how six example regions do. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 424" role="img" aria-label="How choicegraph compare activitysim works. An ActivitySim run leaves its tables after each step. Each step of your project starts from ActivitySim's tables of just before it, with the same random numbers, and its choices are held against ActivitySim's tables of just after it. The next step starts from ActivitySim's tables again, not from your project's, so a difference stays in the model that made it.">
+  <defs><marker id="cg-achead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub" x="10" y="18">one finished ActivitySim run, with the tables after every step</text>
+  <rect class="cg-box" x="10" y="30" width="140" height="46" rx="10"/>
+  <text class="cg-name" x="80" y="58" text-anchor="middle">tables before</text>
+  <rect class="cg-box" x="370" y="30" width="140" height="46" rx="10"/>
+  <text class="cg-name" x="440" y="58" text-anchor="middle">tables between</text>
+  <rect class="cg-box" x="730" y="30" width="140" height="46" rx="10"/>
+  <text class="cg-name" x="800" y="58" text-anchor="middle">tables after</text>
+  <rect class="cg-done" x="185" y="30" width="150" height="46" rx="10"/>
+  <text class="cg-code" x="260" y="57" text-anchor="middle">auto_ownership</text>
+  <rect class="cg-done" x="545" y="30" width="150" height="46" rx="10"/>
+  <text class="cg-code" x="620" y="57" text-anchor="middle">stop_frequency</text>
+  <path class="cg-arrow" d="M150,53 L183,53" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" d="M335,53 L368,53" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" d="M510,53 L543,53" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" d="M695,53 L728,53" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" d="M80,76 L80,247 L183,247" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" stroke-dasharray="4 3" d="M260,76 L260,210" marker-end="url(#cg-achead)"/>
+  <text class="cg-sub" x="268" y="160">the same</text>
+  <text class="cg-sub" x="268" y="176">random numbers</text>
+  <rect class="cg-cmd" x="185" y="212" width="150" height="70" rx="10"/>
+  <text class="cg-code cg-strong" x="260" y="241" text-anchor="middle">auto_ownership</text>
+  <text class="cg-sub" x="260" y="262" text-anchor="middle">your project's step</text>
+  <path class="cg-arrow" d="M420,76 L420,128 L520,128 L520,247 L543,247" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" stroke-dasharray="4 3" d="M620,76 L620,210" marker-end="url(#cg-achead)"/>
+  <text class="cg-sub" x="628" y="160">the same</text>
+  <text class="cg-sub" x="628" y="176">random numbers</text>
+  <rect class="cg-cmd" x="545" y="212" width="150" height="70" rx="10"/>
+  <text class="cg-code cg-strong" x="620" y="241" text-anchor="middle">stop_frequency</text>
+  <text class="cg-sub" x="620" y="262" text-anchor="middle">your project's step</text>
+  <text class="cg-sub cg-strong" x="72" y="160" text-anchor="end">starts from</text>
+  <text class="cg-sub" x="72" y="176" text-anchor="end">these</text>
+  <path class="cg-arrow" d="M335,247 L368,247" marker-end="url(#cg-achead)"/>
+  <rect class="cg-box" x="370" y="212" width="120" height="70" rx="10"/>
+  <circle class="cg-f-rest" cx="388" cy="236" r="6"/>
+  <text class="cg-name" x="402" y="241">the same</text>
+  <text class="cg-sub" x="382" y="262">0 of 2,000 differ</text>
+  <path class="cg-arrow" d="M695,247 L728,247" marker-end="url(#cg-achead)"/>
+  <rect class="cg-box" x="730" y="212" width="140" height="70" rx="10"/>
+  <circle class="cg-c1" cx="748" cy="236" r="6"/>
+  <text class="cg-name" x="762" y="241">some differ</text>
+  <text class="cg-sub" x="742" y="262">39 of 3,970</text>
+  <path class="cg-bracket" stroke-dasharray="1.5 3" d="M385,80 L385,208 M800,80 L800,208"/>
+  <text class="cg-sub cg-strong" x="393" y="176">compared</text>
+  <text class="cg-sub cg-strong" x="792" y="160" text-anchor="end">compared</text>
+  <text class="cg-sub cg-strong" x="430" y="98">starts from</text>
+  <text class="cg-sub" x="430" y="114">these again</text>
+  <text class="cg-sub" x="10" y="304">your project, one step at a time</text>
+  <path class="cg-bracket" d="M10,324 L870,324"/>
+  <text class="cg-sub" x="10" y="350">the answer, for you and for a script</text>
+  <rect class="cg-f-rest" x="10" y="364" width="6" height="50" rx="3"/>
+  <text class="cg-code cg-strong" x="26" y="376">exit 0</text>
+  <text class="cg-sub cg-strong" x="26" y="393">nothing is left to look into:</text>
+  <text class="cg-sub" x="26" y="410">the same, or a fault of ActivitySim's own</text>
+  <rect class="cg-c2" x="310" y="364" width="6" height="50" rx="3"/>
+  <text class="cg-code cg-strong" x="326" y="376">exit 1</text>
+  <text class="cg-sub cg-strong" x="326" y="393">something to look into:</text>
+  <text class="cg-sub" x="326" y="410">the report names the model and the rows</text>
+  <rect class="cg-q-far" x="600" y="364" width="6" height="50" rx="3"/>
+  <text class="cg-code cg-strong" x="616" y="376">exit 2</text>
+  <text class="cg-sub cg-strong" x="616" y="393">the two cannot be compared:</text>
+  <text class="cg-sub" x="616" y="410">the message says what is missing</text>
+</svg>
+</div>
+<p>Run ActivitySim 1.6 once with these lines in the <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code> of its first configs folder. A few thousand households
+are enough for most models:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">households_sample_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5000</span>
+<span class="nt">checkpoints</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">True</span><span class="w">             </span><span class="c1"># keep the tables after every step</span>
+<span class="nt">checkpoint_format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">parquet</span>
+<span class="nt">multiprocess</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">False</span>
+<span class="nt">use_shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">False</span>
+<span class="nt">use_explicit_error_terms</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">False</span>
+</pre></div>
+</div>
+<p>Then give the command its output folder and your project, which must read the same input files:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> activitysim ASIM_OUTPUT OUT_DIR
+<span class="go">24 of 25 models choose what ActivitySim chose, for 200 households.</span>
+<span class="go">1 of ActivitySim's 27 models was not compared, for the reasons below.</span>
+<span class="go">All 161 columns that both sides have hold the same values.</span>
+<span class="go">What differs comes from faults of ActivitySim's own, named below: nothing to correct in what was compared.</span>
+
+<span class="go">model                          choices  differ  logsums off by</span>
+<span class="go">school_location                     55       0           4e-07</span>
+<span class="go">workplace_location                 158       0           1e-07</span>
+<span class="go">auto_ownership_simulate            200       0</span>
+<span class="go">...</span>
+<span class="go">stop_frequency                     380       4                  first: tour 171019444, 2out_1in in ActivitySim (we give it 0.0044), 2out_0in here</span>
+<span class="go">                                                                4 of these: ActivitySim counts the shopping and maintenance tours of the household whose number is the person's</span>
+<span class="go">...</span>
+<span class="go">Few choices to go by, compare more households to be sure of: school_location (55), joint_tour_frequency (68), ...</span>
+
+<span class="go">Differ: stop_frequency (4 of 380)</span>
+
+<span class="go">Not compared:</span>
+<span class="go">  trip_purpose_and_destination: nobody had this choice to make in the run</span>
+<span class="go">  how many chose in each model, whether several processes shared the run, whether it chose with explicit error terms, whether it used shadow prices: only the run's activitysim.log says it, and ASIM_OUTPUT has none that does</span>
+<span class="go">  write_trip_matrices, summarize: it writes files, which this command does not read</span>
+
+<span class="go">All differences: compare-activitysim/differences.csv</span>
+</pre></div>
+</div>
+<p>That is prototype_mtc's import on the 200 households of the test data (the table is shortened), whose ActivitySim run is
+kept without its log. The first lines are the answer: how many models make all of ActivitySim's choices, how many of
+ActivitySim's models were not compared, how many columns (of the input files, the annotate files and the preprocessors)
+hold the same values, and whether there is something to look into. Then comes a line per model, what differs, and what was
+not compared and why.</p>
+<p>The exit code says whether something is left for you to do:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>exit code</p></th>
+<th class="head"><p>meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>nothing: all that was compared is the same, but for rounding and faults of ActivitySim's own that the command recognises. Read &quot;Not compared&quot;, as what is named there was not checked</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>there is something to look into: a choice, a logsum or a column that differs, a choice that others had to make, a model that your project lacks or that could not run, a step of your own that changes what ActivitySim's models left or what a compared model reads, or steps in another order</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>the two cannot be compared, and the message says why: such as a run without the tables of every step, or persons or zones that only one side has</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>The same choices prove little for a model with few choices.</strong> A wrong coefficient moves a few choices in a hundred,
+so a model with 41 choices often makes all of them right with a wrong sign in its spec. Look at the <code class="docutils literal notranslate"><span class="pre">choices</span></code> column:
+the report names the models with fewer than 100. Joint tours are the usual ones. Run ActivitySim on more households, all of
+them if need be, before you rely on those. In the same way, a wrong column that your project alone has shows only once it
+changes a choice.</p>
+<p><code class="docutils literal notranslate"><span class="pre">compare-activitysim/differences.csv</span></code> has a row for each differing choice: both choices, the probability your project
+gives each, the random number, and how far that number lies from the edge of ActivitySim's choice. A small distance is a
+small difference in a utility. A choice that one side alone made has nothing on the other side. <code class="docutils literal notranslate"><span class="pre">columns.csv</span></code> has the
+values that differ in a column. Both name ActivitySim's own fault where the command recognises one.</p>
+<p>A comparison takes far less than the ActivitySim run it reads. With 10,000 households of the whole MTC region (1,454
+zones) the MTC starter's 28 models took under a minute and 3.5 GB on four cores, against ActivitySim's 5.9 minutes and
+8.4 GB. The first one also compiles the project's kernels and converts its skims.</p>
+<section id="find-the-cause-of-a-difference">
+<h3>Find the cause of a difference<a class="headerlink" href="#find-the-cause-of-a-difference" title="Link to this heading">¶</a></h3>
+<p>Take the first model that differs, and correct the columns that differ before the models that read them:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> activitysim ASIM_OUTPUT OUT_DIR <span class="na">--model</span> stop_frequency
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--model</span></code> compares that model alone and prints the terms of your project's utilities for the first three choices that
+differ. To see ActivitySim's side of one, run it again with <code class="docutils literal notranslate"><span class="pre">trace_hh_id:</span></code> set to the <code class="docutils literal notranslate"><span class="pre">household</span></code> in
+<code class="docutils literal notranslate"><span class="pre">differences.csv</span></code>, and compare the terms one by one.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>What the report says</p></th>
+<th class="head"><p>What it usually means</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a model differs in many choices</p></td>
+<td><p>a coefficient, a rule of availability or a term of its spec is not ActivitySim's</p></td>
+</tr>
+<tr class="row-odd"><td><p>only a model's logsums differ, or its choices and logsums both</p></td>
+<td><p>the mode choice spec it reads, or what the model gives it (<code class="docutils literal notranslate"><span class="pre">logsum_inputs:</span></code>), such as the period</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Differ</span> <span class="pre">and</span> <span class="pre">read</span> <span class="pre">the</span> <span class="pre">logsums</span> <span class="pre">of</span> <span class="pre">...</span></code></p></td>
+<td><p>the fault is in the model whose logsums they read: correct that one first</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">persons</span> <span class="pre">had</span> <span class="pre">this</span> <span class="pre">choice</span> <span class="pre">to</span> <span class="pre">make</span> <span class="pre">in</span> <span class="pre">ActivitySim,</span> <span class="pre">as</span> <span class="pre">its</span> <span class="pre">log</span> <span class="pre">says,</span> <span class="pre">and</span> <span class="pre">M</span> <span class="pre">here</span></code>, or <code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">of</span> <span class="pre">these</span> <span class="pre">had</span> <span class="pre">a</span> <span class="pre">choice</span> <span class="pre">in</span> <span class="pre">ActivitySim</span> <span class="pre">and</span> <span class="pre">none</span> <span class="pre">here</span></code>, or the reverse</p></td>
+<td><p>who makes the choice: the model's <code class="docutils literal notranslate"><span class="pre">filter:</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pay</span> <span class="pre">or</span> <span class="pre">no</span> <span class="pre">choice</span> <span class="pre">in</span> <span class="pre">ActivitySim</span></code></p></td>
+<td><p>fewer had the choice to make in ActivitySim, whose table holds the same for one who chose to pay and for one who had nothing to choose: look at the <code class="docutils literal notranslate"><span class="pre">filter:</span></code> first</p></td>
+</tr>
+<tr class="row-odd"><td><p>a column differs</p></td>
+<td><p>its row of an annotate file; the models after it are compared with ActivitySim's values, so it is counted once</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">persons.household</span></code>, <code class="docutils literal notranslate"><span class="pre">households.home_zone_id</span></code> or another link differs</p></td>
+<td><p>the input files, or the column of them that your project reads</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">To</span> <span class="pre">look</span> <span class="pre">into,</span> <span class="pre">as</span> <span class="pre">the</span> <span class="pre">project</span> <span class="pre">keeps</span> <span class="pre">them</span> <span class="pre">from</span> <span class="pre">being</span> <span class="pre">compared</span></code></p></td>
+<td><p>your project has no step for a model that ActivitySim ran, or a step of its own that changes ActivitySim's columns or what a compared model reads; the line says which</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Run</span> <span class="pre">in</span> <span class="pre">another</span> <span class="pre">order</span> <span class="pre">than</span> <span class="pre">ActivitySim's</span></code></p></td>
+<td><p>the order of the steps in the package's <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>: a model then reads columns before they are worked out, or after a later step changed them</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">of</span> <span class="pre">these:</span> <span class="pre">ActivitySim</span> <span class="pre">...</span></code></p></td>
+<td><p>a fault of ActivitySim's own that the command recognises; nothing to correct in your project</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">N</span> <span class="pre">more</span> <span class="pre">by</span> <span class="pre">rounding</span></code></p></td>
+<td><p>nothing: the random number lies within a millionth of the edge between two alternatives</p></td>
+</tr>
+<tr class="row-odd"><td><p>rows made by one side alone</p></td>
+<td><p>the step makes other tours or trips, so look at the choice that makes them</p></td>
+</tr>
+<tr class="row-even"><td><p>nearly every choice differs</p></td>
+<td><p>ActivitySim's run had an <code class="docutils literal notranslate"><span class="pre">rng_base_seed</span></code>: give it with <code class="docutils literal notranslate"><span class="pre">--base-seed</span></code>. Or it chose with explicit error terms, and its log, which says so, is not there</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="what-it-does-not-compare">
+<h3>What it does not compare<a class="headerlink" href="#what-it-does-not-compare" title="Link to this heading">¶</a></h3>
+<p>The report lists each of these under &quot;Not compared&quot;, so that nothing is passed over in silence:</p>
+<ul class="simple">
+<li><p><strong>Location models with shadow prices.</strong> Run ActivitySim with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">False</span></code> to compare them; the other
+models are compared either way.</p></li>
+<li><p><strong>Destinations sampled among two-zone small zones</strong> (PSRC, SEMCOG, SANDAG). ActivitySim draws a sample of large zones and then
+a small zone in each, choicegraph draws small zones at once, so the samples hold other zones. Who has a destination to
+choose is compared.</p></li>
+<li><p><strong>A model that nobody in the run had to choose in</strong>, and disaggregate accessibilities, which ActivitySim works out on
+made-up households.</p></li>
+<li><p><strong>A step that only your project has</strong>, where it changes no column that ActivitySim has, none that such a column is worked
+out from, and none that a compared model reads.</p></li>
+<li><p><strong>Files</strong>, such as trip matrices and summaries: only the tables are read.</p></li>
+<li><p><strong>Choices that a later part of the same step replaces.</strong> School escorting sets the stops and the modes of its tours after
+they were drawn, and ActivitySim's tables keep the last value only. The model's line says how many.</p></li>
+<li><p><strong>A mode choice with too few choices</strong> to tell how many random numbers ActivitySim drew before it. Who chooses is
+compared.</p></li>
+<li><p><strong>What only <code class="docutils literal notranslate"><span class="pre">activitysim.log</span></code> says</strong>, if the output folder has no log: how many chose in each model, and whether the run
+had several processes, explicit error terms, shadow prices or matched modes of children and drivers. The tables hold the
+same for a person who chose to pay for parking and for one who had nothing to choose, so only the log's number shows that
+your project left the first one out. The same goes for those who chose not to work from home, no joint tours or no other
+tours. ActivitySim logs no number for <code class="docutils literal notranslate"><span class="pre">trip_scheduling_choice</span></code>, whose table holds the same for a tour that got no time
+for its stops and for one without stops.</p></li>
+<li><p><strong>Columns that only number rows</strong>, and a workplace that ActivitySim's <code class="docutils literal notranslate"><span class="pre">work_from_home</span></code> empties and your project keeps: the
+value from before is compared, and the line says for how many persons.</p></li>
+</ul>
+<p>For these, compare counts over several seeds of whole runs: a gap that stays over every seed is a real difference.</p>
+<p>A run made with several processes, without the tables of every step, or with explicit error terms is refused, and the
+message says which setting to change. ActivitySim's log says the first and the last, so keep it in the output folder.</p>
+</section>
+<section id="what-is-left-in-activitysim-s-examples">
+<span id="what-is-left-in-activitysims-examples"></span><h3>What is left in ActivitySim's examples<a class="headerlink" href="#what-is-left-in-activitysim-s-examples" title="Link to this heading">¶</a></h3>
+<p>The examples were imported and compared with ActivitySim 1.6.0 on 2,000 households each (prototype_mtc_extended on
+5,000, production_semcog on 3,000), and the MTC starter with ActivitySim on 10,000 households of the whole region:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 306" role="img" aria-label="Each ActivitySim example, with a square for each of its models. Nearly all models choose the same as ActivitySim. One to four in each differ by faults of ActivitySim's own, one to seven were not compared, and one model of the MTC starter has one logsum that is slightly off.">
+  <defs><marker id="cg-axhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-f-rest" x="10" y="8" width="14" height="14" rx="3"/>
+  <text class="cg-sub" x="30" y="20">chooses the same</text>
+  <rect class="cg-c1" x="158.8" y="8" width="14" height="14" rx="3"/>
+  <text class="cg-sub" x="178.8" y="20">differs by a fault of ActivitySim's</text>
+  <rect class="cg-c2" x="427.3" y="8" width="14" height="14" rx="3"/>
+  <text class="cg-sub" x="447.3" y="20">a logsum to look into</text>
+  <rect class="cg-wait" x="607.6" y="8" width="14" height="14" rx="3"/>
+  <text class="cg-sub" x="627.6" y="20">not compared, with the reason</text>
+  <text class="cg-sub cg-strong" x="10" y="58">prototype_mtc</text>
+  <rect class="cg-f-rest" x="200" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="220" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="240" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="260" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="280" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="300" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="320" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="340" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="360" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="380" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="400" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="420" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="440" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="460" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="480" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="500" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="520" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="540" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="560" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="580" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="600" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="620" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="640" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="660" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="680" y="44" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="700" y="44" width="16" height="18" rx="3"/>
+  <text class="cg-sub" x="726" y="58">24 of 25</text>
+  <text class="cg-sub cg-strong" x="10" y="93">prototype_mtc_extended</text>
+  <rect class="cg-f-rest" x="200" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="220" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="240" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="260" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="280" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="300" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="320" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="340" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="360" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="380" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="400" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="420" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="440" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="460" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="480" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="500" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="520" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="540" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="560" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="580" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="600" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="620" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="640" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="660" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="680" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="700" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="720" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="740" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="760" y="79" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="780" y="79" width="16" height="18" rx="3"/>
+  <text class="cg-sub" x="806" y="93">26 of 28</text>
+  <text class="cg-sub cg-strong" x="10" y="128">prototype_arc</text>
+  <rect class="cg-f-rest" x="200" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="220" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="240" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="260" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="280" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="300" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="320" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="340" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="360" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="380" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="400" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="420" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="440" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="460" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="480" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="500" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="520" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="540" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="560" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="580" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="600" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="620" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="640" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="660" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="680" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="700" y="114" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="720" y="114" width="16" height="18" rx="3"/>
+  <text class="cg-sub" x="746" y="128">25 of 26</text>
+  <text class="cg-sub cg-strong" x="10" y="163">prototype_mwcog</text>
+  <rect class="cg-f-rest" x="200" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="220" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="240" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="260" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="280" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="300" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="320" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="340" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="360" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="380" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="400" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="420" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="440" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="460" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="480" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="500" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="520" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="540" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="560" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="580" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="600" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="620" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="640" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="660" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="680" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="700" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="720" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="740" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="760" y="149" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="780" y="149" width="16" height="18" rx="3"/>
+  <text class="cg-sub" x="806" y="163">27 of 29</text>
+  <text class="cg-sub cg-strong" x="10" y="198">placeholder_psrc</text>
+  <rect class="cg-f-rest" x="200" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="220" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="240" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="260" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="280" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="300" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="320" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="340" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="360" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="380" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="400" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="420" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="440" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="460" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="480" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="500" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="520" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="540" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="560" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="580" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="600" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="620" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="640" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="660" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="680" y="184" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="700" y="184" width="16" height="18" rx="3"/>
+  <text class="cg-sub" x="726" y="198">18 of 19</text>
+  <text class="cg-sub cg-strong" x="10" y="233">production_semcog</text>
+  <rect class="cg-f-rest" x="200" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="220" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="240" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="260" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="280" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="300" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="320" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="340" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="360" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="380" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="400" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="420" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="440" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="460" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="480" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="500" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="520" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="540" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="560" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="580" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="600" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="620" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="640" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="660" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="680" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="700" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="720" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="740" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="760" y="219" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="780" y="219" width="16" height="18" rx="3"/>
+  <text class="cg-sub" x="806" y="233">22 of 23</text>
+  <text class="cg-sub cg-strong" x="10" y="268">MTC starter, whole region</text>
+  <rect class="cg-f-rest" x="200" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="220" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="240" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="260" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="280" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="300" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="320" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="340" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="360" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="380" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="400" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="420" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="440" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="460" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="480" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="500" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="520" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="540" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="560" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="580" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="600" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="620" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-f-rest" x="640" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="660" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="680" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="700" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-c1" x="720" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-c2" x="740" y="254" width="16" height="18" rx="3"/>
+  <rect class="cg-wait" x="760" y="254" width="16" height="18" rx="3"/>
+  <text class="cg-sub" x="786" y="268">23 of 28</text>
+  <text class="cg-sub" x="10" y="300">One square for each model, and beside them how many of the compared ones choose the same. 2,000 to 5,000 households, the starter 10,000.</text>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Example</p></th>
+<th class="head"><p>Models that choose the same</p></th>
+<th class="head"><p>What differs, all by faults of ActivitySim's</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>prototype_mtc</p></td>
+<td><p>24 of 25</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code>, 39 of 3,970 choices</p></td>
+</tr>
+<tr class="row-odd"><td><p>prototype_mtc_extended</p></td>
+<td><p>26 of 28</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code>, 108 of 9,303; <code class="docutils literal notranslate"><span class="pre">trip_mode_choice</span></code>, 97 of 26,998; and 5 of 202 columns of escort tours and trips</p></td>
+</tr>
+<tr class="row-even"><td><p>prototype_arc</p></td>
+<td><p>25 of 26</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code>, 82 of 6,388</p></td>
+</tr>
+<tr class="row-odd"><td><p>prototype_mwcog</p></td>
+<td><p>27 of 29</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code>, 34 of 3,397; <code class="docutils literal notranslate"><span class="pre">non_mandatory_tour_scheduling</span></code>, 2 of 1,409</p></td>
+</tr>
+<tr class="row-even"><td><p>placeholder_psrc</p></td>
+<td><p>18 of 19</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code>, 75 of 5,890</p></td>
+</tr>
+<tr class="row-odd"><td><p>production_semcog</p></td>
+<td><p>22 of 23</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code>, 124 of 7,025</p></td>
+</tr>
+<tr class="row-even"><td><p>the MTC starter</p></td>
+<td><p>23 of 28</p></td>
+<td><p>1,910 choices of four models, 1,876 of them in <code class="docutils literal notranslate"><span class="pre">trip_mode_choice</span></code>; the same 5 of 192 columns; and no fault of ActivitySim's, one logsum of 15,174 in <code class="docutils literal notranslate"><span class="pre">non_mandatory_tour_destination</span></code> that is 0.007 off, as a random number of its sample lies on the edge between two zones</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The six destination models of placeholder_psrc and production_semcog are sampled among two-zone small zones and not
+compared. ActivitySim ran production_semcog without its four university models. <code class="docutils literal notranslate"><span class="pre">trip_purpose_and_destination</span></code> was compared
+in none, as nobody had this choice, and neither were the disaggregate accessibilities of prototype_mtc_extended. The
+command ends with 0 for each example, and with 1 for the starter because of its logsum.</p>
+<p>The faults of ActivitySim 1.6 that the command recognises, each written beside the choices or the column it changes. It
+names one only where the run shows it: your project makes ActivitySim's choice once it has the same fault, or ActivitySim's
+value is the one that the fault gives and your project's is the right one:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code> looks up a household's shopping and maintenance tours by the person's number
+(<a class="reference external" href="https://github.com/asiripanich/choicegraph/issues/429">issue 429</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">trip_mode_choice</span></code> is to give the children in a car the mode of their driver, and never does. The driver gets the mode
+drawn for the last child whose trip comes after the driver's in the trips table. Where the driver's trip comes last,
+everyone keeps their own. The command names this one only if the log says that ActivitySim matched the modes
+(<code class="docutils literal notranslate"><span class="pre">FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH</span></code>) and the tables show it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">trip_scheduling</span></code> holds a trip back that found no hour to the last trip out when it tries again, but only as long as some
+tour of the run has a trip out left to place. So another household decides its hour.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">joint_tour_frequency</span></code>, <code class="docutils literal notranslate"><span class="pre">non_mandatory_tour_frequency</span></code> and the other models that read a person's free hours take the
+hours a tour had before school escorting moved it for busy still.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">non_mandatory_tour_scheduling</span></code> multiplies a count of tours by an hour in 8 bits, where 8 times 16 is -128. It
+concerns a person with six or more escort tours, or with three or more tours where the day has 48 periods.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">school_escorting</span></code> leaves a tour that it moved its old <code class="docutils literal notranslate"><span class="pre">duration</span></code>, gives a tour that picks several children up the last
+school as its <code class="docutils literal notranslate"><span class="pre">destination</span></code>, not the first, and gives an escorted university student's trips the purpose school. The
+<code class="docutils literal notranslate"><span class="pre">origin</span></code> of an escorted child's first trip home is home, until <code class="docutils literal notranslate"><span class="pre">trip_destination</span></code> puts it right.</p></li>
+</ul>
+<p><a class="reference internal" href="extensions/activitysim/coverage.html"><span class="std std-doc">Coverage</span></a> lists the other known differences.</p>
+</section>
 </section>
 <section id="how-a-spec-is-converted">
 <h2>How a spec is converted<a class="headerlink" href="#how-a-spec-is-converted" title="Link to this heading">¶</a></h2>
@@ -520,7 +1313,26 @@ of the coefficients CSV:</p>
 </div>
 <p>A row whose cells all name one coefficient, in every alternative, reads it without <code class="docutils literal notranslate"><span class="pre">[alt]</span></code> and fills <code class="docutils literal notranslate"><span class="pre">value</span></code>.
 Otherwise the cells fill the alternatives' columns. A coefficient that the sheet repeats across alternatives or
-rows is then copied into each cell, so changing it, or estimating it, treats the copies as separate.</p>
+rows is then copied into each cell, so the CSV alone cannot say which cells are one number, and changing one
+leaves the copies as they were.</p>
+<p>The import therefore writes <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;.parameters.yaml</span></code> beside each spec, which
+<a class="reference internal" href="estimation.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code></span></a> reads to fit the coefficients to a survey:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">parameters:</span></code> has an entry for each ActivitySim coefficient, under its ActivitySim name. Its <code class="docutils literal notranslate"><span class="pre">rows:</span></code> are the
+cells it fills, and <code class="docutils literal notranslate"><span class="pre">group:</span> <span class="pre">one</span></code> makes them one number.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fixed:</span></code> lists the cells ActivitySim holds (<code class="docutils literal notranslate"><span class="pre">constrain</span></code> is <code class="docutils literal notranslate"><span class="pre">T</span></code>) and the numbers its spec writes.
+A model whose spec has only numbers has no free coefficient. To fit some, name them under <code class="docutils literal notranslate"><span class="pre">parameters:</span></code> in
+estimation.yaml, which takes the place of the file.</p></li>
+<li><p>The weights of <code class="docutils literal notranslate"><span class="pre">destination_choice_size_terms.csv</span></code> are entries too, one for each segment and column. Its zeros
+are under <code class="docutils literal notranslate"><span class="pre">fixed:</span></code>.</p></li>
+</ul>
+<p>Two models that read the same spec and coefficients in ActivitySim (joint and non-mandatory tour destination) each get a
+copy, and the report names them. To keep a coefficient one number, list both models in estimation.yaml and name both in one
+entry of <code class="docutils literal notranslate"><span class="pre">parameters:</span></code>. That takes the place of both models' files, so name every other coefficient to fit there too.</p>
+<p>A coefficient in a segment's own coefficients file is a coefficient of that file. The import checks that each
+pattern picks exactly its cells, and the report lists how many coefficients and cells each model has.</p>
+<p>A model that first draws a sample of zones has a second spec and CSV for that, <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;_sample</span></code>, so a coefficient that both
+of ActivitySim's sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.</p>
 <p>For one spec on its own, <code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/asim_spec.py</span></code> does the same conversion.</p>
 <details>
 <summary>How annotate files and preprocessors are converted</summary>
@@ -589,14 +1401,14 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="examples.html">
+          <a class="prev-page" href="bay-area-calibration.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Examples</div>
+                <div class="title">Calibrate the Bay Area to its surveys</div>
                 
               </div>
             </a>
@@ -633,11 +1445,18 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
 <li><a class="reference internal" href="#">Import your ActivitySim configs</a><ul>
 <li><a class="reference internal" href="#which-activitysim-examples-import">Which ActivitySim examples import</a></li>
 <li><a class="reference internal" href="#what-becomes-what">What becomes what</a></li>
+<li><a class="reference internal" href="#shadow-prices">Shadow prices</a></li>
 <li><a class="reference internal" href="#import">1. Import</a></li>
 <li><a class="reference internal" href="#read-the-report">2. Read the report</a></li>
 <li><a class="reference internal" href="#finish-what-is-left">3. Finish what is left</a></li>
 <li><a class="reference internal" href="#point-it-at-your-data">4. Point it at your data</a></li>
-<li><a class="reference internal" href="#run-it-small-then-check-it">5. Run it small, then check it</a></li>
+<li><a class="reference internal" href="#run-it-small">5. Run it small</a></li>
+<li><a class="reference internal" href="#check-that-it-chooses-the-same">6. Check that it chooses the same</a><ul>
+<li><a class="reference internal" href="#find-the-cause-of-a-difference">Find the cause of a difference</a></li>
+<li><a class="reference internal" href="#what-it-does-not-compare">What it does not compare</a></li>
+<li><a class="reference internal" href="#what-is-left-in-activitysim-s-examples">What is left in ActivitySim's examples</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#how-a-spec-is-converted">How a spec is converted</a></li>
 <li><a class="reference internal" href="#constants">Constants</a></li>
 </ul>
@@ -651,7 +1470,7 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=01f34227"></script>
+</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

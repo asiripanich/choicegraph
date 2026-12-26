@@ -9,32 +9,33 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Developer guide - choicegraph 0.1.0</title>
-      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+        <title>Developer guide - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=fd8cf619" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -166,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -201,8 +202,11 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../demo.html">Try the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 </ul>
@@ -210,6 +214,13 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -226,12 +237,18 @@
 <li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
@@ -255,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -377,21 +395,23 @@ draws a choice for each row and records it, and the next step reads the result.<
 <summary>The same flow, file by file</summary>
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">core/launch.py</span></code> starts the run, whoever asked for it (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> or <code class="docutils literal notranslate"><span class="pre">choicegraph.run</span></code>): the run's folder, the
-kernels, and whether it runs in one piece or in blocks. <code class="docutils literal notranslate"><span class="pre">core/runplan.py</span></code> turns <code class="docutils literal notranslate"><span class="pre">run:</span></code> into one list of steps and loops.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">core/project.py</span></code> takes the next step from that list. Each type of step is a class in <code class="docutils literal notranslate"><span class="pre">core/steps.py</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">core/step_context.py</span></code> is what a step sees. The class also draws the step for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span></code> and checks it for
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, with what the types share in <code class="docutils literal notranslate"><span class="pre">core/step_checks.py</span></code>, and says which phase
-of a run in blocks it belongs to (<code class="docutils literal notranslate"><span class="pre">core/phases.py</span></code>).</p></li>
-<li><p>It builds a snapshot of the tables the step reads from <code class="docutils literal notranslate"><span class="pre">core/store.py</span></code>: the stored
-frames, plus the derived columns the step needs.</p></li>
-<li><p>A plain model goes to <code class="docutils literal notranslate"><span class="pre">core/choice.py</span></code>; a step that names a kind goes to that kind's
+kernels, and whether it runs in one piece or in blocks. <code class="docutils literal notranslate"><span class="pre">core/packages/runplan.py</span></code> turns <code class="docutils literal notranslate"><span class="pre">run:</span></code> into one list of steps and loops.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">core/project.py</span></code> takes the next step from that list. Each type of step is a class in <code class="docutils literal notranslate"><span class="pre">core/steps/steps.py</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">core/steps/step_context.py</span></code> is what a step sees. The class also draws the step for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span></code> and checks it for
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, with what the types share in <code class="docutils literal notranslate"><span class="pre">core/steps/step_checks.py</span></code>, and says which phase
+of a run in blocks it belongs to (<code class="docutils literal notranslate"><span class="pre">core/packages/phases.py</span></code>).</p></li>
+<li><p>It builds a snapshot of the tables the step reads (<code class="docutils literal notranslate"><span class="pre">core/world/snapshot.py</span></code>): the stored
+frames, plus the derived columns the step needs (<code class="docutils literal notranslate"><span class="pre">core/packages/depends.py</span></code> knows which) and the columns made for this run
+alone (<code class="docutils literal notranslate"><span class="pre">core/saved/state.py</span></code>).</p></li>
+<li><p>A plain model goes to <code class="docutils literal notranslate"><span class="pre">core/choices/choice.py</span></code>; a step that names a kind goes to that kind's
 code in an extension, which calls the same machinery.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">engine.py</span></code> binds the compiled model to the rows in chunks. A Numba kernel computes their
-utilities when one fits (see <a class="reference internal" href="kernels.html"><span class="std std-doc">Kernels</span></a>); NumPy computes the rest.</p></li>
+utilities when one fits (see <a class="reference internal" href="kernels.html"><span class="std std-doc">Kernels</span></a>); NumPy computes the rest, from the values
+<code class="docutils literal notranslate"><span class="pre">evaluator.py</span></code> reads. <code class="docutils literal notranslate"><span class="pre">zonesample.py</span></code> first draws the zones of a model with <code class="docutils literal notranslate"><span class="pre">sample:</span></code>.</p></li>
 <li><p>Draws come from <code class="docutils literal notranslate"><span class="pre">rng.py</span></code>: each is a function of the seed, the step, the chooser and
 the draw number, so a run repeats exactly.</p></li>
-<li><p>Choices go to the log (<code class="docutils literal notranslate"><span class="pre">core/log.py</span></code>) and the chosen values back to the store. The
-step's time, memory and engine go to the run table (<code class="docutils literal notranslate"><span class="pre">core/progress.py</span></code>).</p></li>
+<li><p>Choices go to the log (<code class="docutils literal notranslate"><span class="pre">core/world/log.py</span></code>) and the chosen values back to the store. The
+step's time, memory and engine go to the run table (<code class="docutils literal notranslate"><span class="pre">core/reporting/progress.py</span></code>).</p></li>
 </ol>
 </details>
 </section>
@@ -428,60 +448,75 @@ step's time, memory and engine go to the run table (<code class="docutils litera
 </div>
 <details>
 <summary>Where every file lives</summary>
-<p>Most changes touch one part: specs to kernels, choosing, a kind, or one of the three stores.</p>
+<p>The folders of <code class="docutils literal notranslate"><span class="pre">core/</span></code> are layers: each uses only the ones below it, and <code class="docutils literal notranslate"><span class="pre">tests/test_layout.py</span></code> checks that. So most changes
+touch one folder, and a folder can be read without those above it.</p>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" role="img" aria-label="Where the code lives. The command line and the Python API call the project, which runs steps. A step goes through the spec compiler, plans and generated kernels, the choice engine, or an extension kind. All of them read and write the world store, the choice log and the skim store.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 664" role="img" aria-label="Where the code lives, as layers that import only from those below. The command line and the Python API are on top, then the modules of core for each command, runs in blocks, the project, saved runs and lint, settings, steps, choices, the world store, packages and tables. Extensions use core through choicegraph.extend, and every layer may use reporting. Below core is the library of choice models, with the kernels and the machine.">
   <defs><marker id="cg-codehead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-  <rect class="cg-box" x="40" y="20" width="680" height="56" rx="10"/>
-  <text class="cg-name" x="54" y="45">Command line and Python API</text>
-  <text class="cg-sub" x="54" y="65">cli.py: lint, graph, compile, run, explain   ·   cg.run, cg.open, cg.model, cg.resume</text>
-  <rect class="cg-cmd" x="40" y="112" width="680" height="72" rx="10"/>
-  <text class="cg-name" x="54" y="137">Project: core/project.py</text>
-  <text class="cg-sub" x="54" y="157">reads project.yaml and packages (project_decl.py, decl.py), runs steps in order (runplan.py, steps.py),</text>
-  <text class="cg-sub" x="54" y="173">draws and lints them (graph.py, step_checks.py), loops demand and supply, blocks (blocks.py, phases.py)</text>
-  <rect class="cg-box" x="40" y="220" width="216" height="136" rx="10"/>
-  <text class="cg-name" x="54" y="245">Specs to kernels</text>
-  <text class="cg-sub" x="54" y="265">spec.py: YAML to model IR</text>
-  <text class="cg-sub" x="54" y="281">expressions.py: every function</text>
-  <text class="cg-sub" x="54" y="297">*_plan.py: what to compute</text>
-  <text class="cg-sub" x="54" y="313">*_numba.py: generated Numba</text>
-  <text class="cg-sub" x="54" y="329">compile_kernels.py, _cache.py</text>
-  <rect class="cg-box" x="272" y="220" width="216" height="136" rx="10"/>
-  <text class="cg-name" x="286" y="245">Choosing</text>
-  <text class="cg-sub" x="286" y="265">core/choice.py: runs a model</text>
-  <text class="cg-sub" x="286" y="281">  on the snapshot, in chunks</text>
-  <text class="cg-sub" x="286" y="297">engine.py: CompiledModel,</text>
-  <text class="cg-sub" x="286" y="313">  BoundModel, NumPy path</text>
-  <text class="cg-sub" x="286" y="329">rng.py: keyed random draws</text>
-  <rect class="cg-box" x="504" y="220" width="216" height="136" rx="10"/>
-  <text class="cg-name" x="518" y="245">Kinds (extensions)</text>
-  <text class="cg-sub" x="518" y="265">extensions/activitysim/*.py:</text>
-  <text class="cg-sub" x="518" y="281">  location, generation, stops,</text>
-  <text class="cg-sub" x="518" y="297">  cdap, allocation ...</text>
-  <text class="cg-sub" x="518" y="313">core/rounds.py: scheduling</text>
-  <text class="cg-sub" x="518" y="329">extensions/aequilibrae: roads</text>
-  <rect class="cg-box" x="40" y="392" width="216" height="104" rx="10"/>
-  <text class="cg-name" x="54" y="417">World store</text>
-  <text class="cg-sub" x="54" y="437">core/store.py: the tables</text>
-  <text class="cg-sub" x="54" y="453">core/decl.py: entities, links</text>
-  <text class="cg-sub" x="54" y="469">core/expr.py: derived columns</text>
-  <rect class="cg-box" x="272" y="392" width="216" height="104" rx="10"/>
-  <text class="cg-name" x="286" y="417">Choice log</text>
-  <text class="cg-sub" x="286" y="437">core/log.py: one record</text>
-  <text class="cg-sub" x="286" y="453">core/outputs.py, summaries.py</text>
-  <text class="cg-sub" x="286" y="469">core/matrices.py: OD trips</text>
-  <rect class="cg-box" x="504" y="392" width="216" height="104" rx="10"/>
-  <text class="cg-name" x="518" y="417">Skim store</text>
-  <text class="cg-sub" x="518" y="437">skimstore.py: mapped skims.bin</text>
-  <text class="cg-sub" x="518" y="453">core/catalog.py: which version</text>
-  <text class="cg-sub" x="518" y="469">twozone.py: small zones</text>
-  <path class="cg-arrow" d="M380,76 L380,110" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M148,184 L148,218" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M380,184 L380,218" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M612,184 L612,218" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M148,356 L148,390" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M380,356 L380,390" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M612,356 L612,390" marker-end="url(#cg-codehead)"/>
+  <rect class="cg-box" x="40" y="16" width="680" height="48" rx="10"/>
+  <text class="cg-name" x="54" y="45">cli.py, choicegraph.run</text>
+  <text class="cg-sub" x="262" y="45">the command line and the Python API</text>
+  <path class="cg-arrow" d="M270,64 L270,86" marker-end="url(#cg-codehead)"/>
+  <rect class="cg-box" x="40" y="88" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="111">core/*.py</text>
+  <text class="cg-sub" x="212" y="111">a module per command: launch.py, compare.py, new.py ...</text>
+  <rect class="cg-box" x="40" y="128" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="151">core/parallel/</text>
+  <text class="cg-sub" x="212" y="151">one run in blocks of households, on several processes</text>
+  <rect class="cg-cmd" x="40" y="168" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="191">core/project.py</text>
+  <text class="cg-sub" x="212" y="191">Project: one run, step by step</text>
+  <rect class="cg-box" x="40" y="208" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="231">core/saved/, core/lint/</text>
+  <text class="cg-sub" x="212" y="231">runs on disk; the graph of the system and its problems</text>
+  <rect class="cg-box" x="40" y="248" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="271">core/settings/</text>
+  <text class="cg-sub" x="212" y="271">project.yaml, local.yaml and scenarios</text>
+  <rect class="cg-box" x="40" y="288" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="311">core/steps/</text>
+  <text class="cg-sub" x="212" y="311">the types of step, reading them, what each is given</text>
+  <rect class="cg-box" x="40" y="328" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="351">core/choices/</text>
+  <text class="cg-sub" x="212" y="351">running a model on rows: chunks, rounds, shadow prices</text>
+  <rect class="cg-box" x="40" y="368" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="391">core/world/</text>
+  <text class="cg-sub" x="212" y="391">the tables, the skims and the choice log of a run</text>
+  <rect class="cg-box" x="40" y="408" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="431">core/packages/</text>
+  <text class="cg-sub" x="212" y="431">declarations: tables, links, steps and their order</text>
+  <rect class="cg-box" x="40" y="448" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="471">core/tables/</text>
+  <text class="cg-sub" x="212" y="471">formulas, summaries and trip matrices</text>
+  <rect class="cg-box" x="560" y="88" width="160" height="196" rx="10"/>
+  <text class="cg-name" x="574" y="113">extensions/</text>
+  <text class="cg-sub" x="574" y="133">the kinds of model and</text>
+  <text class="cg-sub" x="574" y="149">steps that ship with it:</text>
+  <text class="cg-sub" x="574" y="165">activitysim/ (location,</text>
+  <text class="cg-sub" x="574" y="181">tours, CDAP, vehicles ...)</text>
+  <text class="cg-sub" x="574" y="197">aequilibrae/ (roads,</text>
+  <text class="cg-sub" x="574" y="213">transit)</text>
+  <text class="cg-sub" x="574" y="245">Models import only from</text>
+  <text class="cg-sub" x="574" y="261">choicegraph.extend.</text>
+  <rect class="cg-box" x="560" y="300" width="160" height="184" rx="10"/>
+  <text class="cg-name" x="574" y="325">core/reporting/</text>
+  <text class="cg-sub" x="574" y="345">what a run says: the</text>
+  <text class="cg-sub" x="574" y="361">screen, run.log, times</text>
+  <text class="cg-sub" x="574" y="377">and errors. Every layer</text>
+  <text class="cg-sub" x="574" y="393">may use it.</text>
+  <path class="cg-arrow" d="M270,484 L270,506" marker-end="url(#cg-codehead)"/>
+  <path class="cg-arrow" d="M640,484 L640,506" marker-end="url(#cg-codehead)"/>
+  <rect class="cg-box" x="40" y="508" width="680" height="84" rx="10"/>
+  <text class="cg-name" x="54" y="533">choicegraph/*.py: choice models without a project</text>
+  <text class="cg-sub" x="54" y="554">spec.py: a YAML spec, read and checked</text>
+  <text class="cg-sub" x="380" y="554">skimstore.py, twozone.py: skims, mapped from disk</text>
+  <text class="cg-sub" x="54" y="572">engine.py: a spec on rows of choosers</text>
+  <text class="cg-sub" x="380" y="572">rng.py: draws keyed by chooser</text>
+  <rect class="cg-box" x="40" y="600" width="330" height="48" rx="10"/>
+  <text class="cg-name" x="54" y="620">kernels/</text>
+  <text class="cg-sub" x="54" y="637">specs to Numba source, compiled once and cached</text>
+  <rect class="cg-box" x="390" y="600" width="330" height="48" rx="10"/>
+  <text class="cg-name" x="404" y="620">machine/</text>
+  <text class="cg-sub" x="404" y="637">cores, memory, new processes, file locks</text>
 </svg>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">AGENTS.md</span></code> in the repository keeps a generated map of every folder and the commands
@@ -494,7 +529,7 @@ it is stale.</p>
 (<code class="docutils literal notranslate"><span class="pre">kind:</span> <span class="pre">activitysim.location</span></code>). The project still owns the spec, coefficients and run order. The
 ActivitySim extension's kinds are listed in
 <a class="reference internal" href="../extensions/activitysim/kinds.html"><span class="std std-doc">ActivitySim kinds</span></a>. A new kind should reuse
-<code class="docutils literal notranslate"><span class="pre">core/choice.py</span></code> for utilities and draws, so kernels, reasons and <code class="docutils literal notranslate"><span class="pre">explain</span></code> work for it.</p>
+<code class="docutils literal notranslate"><span class="pre">core/choices/choice.py</span></code> for utilities and draws, so kernels, reasons and <code class="docutils literal notranslate"><span class="pre">explain</span></code> work for it.</p>
 <p>A kind computes utilities within the step's memory budget (<code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code>), so nothing the size of the whole table
 is prepared at once. Pick the call by what the kind does:</p>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -516,7 +551,7 @@ is prepared at once. Pick the call by what the kind does:</p>
 </tr>
 <tr class="row-even"><td><p>calls the model more than once on the same rows (shadow price rounds)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prepared</span> <span class="pre">=</span> <span class="pre">step.prepare(model,</span> <span class="pre">rows=None)</span></code> once, then <code class="docutils literal notranslate"><span class="pre">prepared.run(compiled,</span> <span class="pre">...)</span></code> or <code class="docutils literal notranslate"><span class="pre">prepared.model_chunks(compiled,</span> <span class="pre">...)</span></code> as often as it needs</p></td>
-<td><p>the python prepare function and the related tables are made once</p></td>
+<td><p>the python prepare function and the related tables are made once; each run reads the skims as they are then (a derived column of a table that reads a skim is part of the rows, and keeps its value)</p></td>
 </tr>
 <tr class="row-odd"><td><p>prepared its choosers itself</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">step.chunks(compiled,</span> <span class="pre">data,</span> <span class="pre">choosers)</span></code></p></td>
@@ -559,8 +594,8 @@ choices and tables in one chunk as in tiny ones.</p>
 <summary>The extensions that ship with choicegraph</summary>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">extensions/activitysim/</span></code>: every ActivitySim model and its kinds, with starter
-projects for MTC, MWCOG and SANDAG ABM3.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">extensions/aequilibrae/</span></code>: road assignment inside the demand and supply loop.</p></li>
+projects for MTC and SANDAG ABM3.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">extensions/aequilibrae/</span></code>: road assignment and transit skims inside the demand and supply loop, and transit assignment after it.</p></li>
 </ul>
 </details>
 </section>
@@ -635,7 +670,7 @@ projects for MTC, MWCOG and SANDAG ABM3.</p></li>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

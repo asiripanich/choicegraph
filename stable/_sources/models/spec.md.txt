@@ -10,6 +10,10 @@ rows of the coefficients CSV ([how the import converts them](../import-activitys
 An `availability:` rule replaces a -999 term.
 
 ```{raw} html
+:file: ../_generated/showcase/video-read-a-model.html
+```
+
+```{raw} html
 :file: ../_generated/showcase/spec-to-choice.html
 ```
 
@@ -64,6 +68,7 @@ nests:
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
+| `labels` | what `choicegraph explain` calls the parts of the utility ([below](#labels)) |
 | `reasons` | whose reasons this model's choice log keeps, over `save: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](../concepts/choice-log.md#whose-reasons-are-kept)) |
 
 ## Attributes
@@ -193,7 +198,12 @@ stops the run and says why. `choicegraph lint` notes each used coefficient at or
 `and`) is worked out on its own for the choosers that fail, and the error lists the
 clauses that matter most, for example `tt.fits leaves 0 of 190; the other clauses
 together leave 6`, with up to five chooser ids and their households. The file holds
-every stranded chooser and clause.
+every stranded chooser and clause (for a logsum or a sample worked out by a compiled
+kernel or by large zones, those of the first 1,000 that fail).
+
+A model that reads a logsum also stops when the logsum's own model has no available
+alternative or a blank utility: `allow_zero_probs` and `skip_failed_households` do not
+reach into it.
 
 **Minus infinity.** `log(dest.size)` of a size of 0 is minus infinity, which closes that
 zone to the chooser and leaves the others: it works like an availability clause. When it
@@ -246,8 +256,27 @@ Each term is worked out once where it is the same for every alternative, then mu
 by each alternative's coefficient. Explain output names a term at each alternative as
 `term @ alternative`, and each line traces to its CSV row:
 
-- the choice log's reasons, which `choicegraph explain` lists, by coefficient: `b_workers[alt] @ two`
+- the choice log's reasons, by coefficient: `b_workers[alt] @ two`
 - `BoundModel.explain` by whole term: `b_workers[alt] * hh.workers @ two`
+
+### Labels
+
+`choicegraph explain` names a part of the utility by its coefficient, such as `coef_ivt`. `labels:` gives it plain words:
+
+```yaml
+labels:
+  parking: [daily_parking_cost]                    # a column
+  fare: [FAR]                                      # a skim, or the end of its name: WLK_LRF_WLK_FAR
+  cars owned: [ASC_no_auto, ASC_auto_deficient]    # coefficients
+  travel time: [coef_ivt]                          # what is left of coef_ivt
+```
+
+A label takes every part that reads one of its names: a coefficient, an attribute, a column, a constant or a skim. Where
+one term adds up several things, as a generalised cost adds time, fare and parking, each of them finds its own label, so
+`explain` can tell parking from time although both share `coef_ivt`. The first label that fits wins, so put the
+special ones first. They are also the names that
+`explain --what-if parking=2` takes. Labels are read only by `explain`: they change no utility and cost a run nothing.
+A name the utilities do not read is an error.
 
 ## Names in expressions
 
@@ -266,7 +295,9 @@ by each alternative's coefficient. Explain output names a term at each alternati
 | `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](inputs.md#constants)) |
 
 Functions: `log`, `exp`, `log1p`, `isnull` (a missing number), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
-`clip`, `where` and `boxcox`; `min` and `max` take any number of values. The same functions work in entity
+`clip`, `where` and `boxcox`; `min` and `max` take any number of values. Of a text code, `left(x, 2)` is the
+first two letters and `to_number(x)` the number it is (missing when it is none); a compiled kernel reads neither,
+so make them columns in `prepare:` or `derived:`. The same functions work in entity
 expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
 are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
 Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as
@@ -519,7 +550,7 @@ match.
 - Speed: about 0.7 microseconds a pair on one core on the full MTC region, where NumPy took about 6.
 - Compiled once on a machine (about 10 s for a 21-mode nested logit) and kept in
   `~/.cache/choicegraph`, or the folder `CHOICEGRAPH_CACHE` names, for the user alone
-  (see [install](../install.md)).
+  (see [compiled kernels](../performance.md#compiled-kernels)).
 - Computed with NumPy instead: a logsum model with `alternatives_from:`, a `sample:` or
   `logsums:` of its own, legs through a third zone (`dp.`, `ov.` and the like),
   [two zone levels](../two-zone.md), or fewer than 4,096 pairs.

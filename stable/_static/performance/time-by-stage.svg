@@ -1,94 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 730" width="720" height="730" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">
-<rect width="720" height="730" rx="6" fill="#fff"/>
-<text x="16.0" y="24.0" text-anchor="start" font-weight="600">Seconds by model stage</text>
-<rect x="16" y="40" width="12" height="12" rx="2" fill="#257de0"/>
-<text x="34.0" y="51.0" text-anchor="start" font-weight="400">choicegraph</text>
-<rect x="226" y="40" width="12" height="12" rx="2" fill="#f47230"/>
-<text x="244.0" y="51.0" text-anchor="start" font-weight="400">ActivitySim</text>
-<rect x="436" y="40" width="12" height="12" rx="2" fill="#00b894"/>
-<text x="454.0" y="51.0" text-anchor="start" font-weight="400">ActivitySim with sharrow</text>
-<text x="232.0" y="97.0" text-anchor="end" font-weight="400">Start-up and loading</text>
-<rect x="240" y="74" width="102.9" height="12" rx="2" fill="#257de0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 730" width="720" height="730" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="730" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Seconds by model stage</text>
+<rect x="16" y="40" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="34.0" y="51.0" text-anchor="start">choicegraph</text>
+<rect x="226" y="40" width="12" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="244.0" y="51.0" text-anchor="start">ActivitySim</text>
+<rect x="436" y="40" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="454.0" y="51.0" text-anchor="start">ActivitySim with sharrow</text>
+<text x="232.0" y="97.0" text-anchor="end">Start-up and loading</text>
+<rect x="240" y="74" width="102.9" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="348.9" y="84" font-size="11">7.8</text>
-<rect x="240" y="88" width="42.1" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="88" width="42.1" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="288.1" y="98" font-size="11">3.2</text>
-<rect x="240" y="102" width="32.0" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="102" width="32.0" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="278.0" y="112" font-size="11">2.4</text>
-<text x="232.0" y="151.0" text-anchor="end" font-weight="400">Accessibility</text>
-<rect x="240" y="128" width="1.0" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="151.0" text-anchor="end">Accessibility</text>
+<rect x="240" y="128" width="1.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="246.8" y="138" font-size="11">0.1</text>
-<rect x="240" y="142" width="18.9" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="142" width="18.9" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="264.9" y="152" font-size="11">1.4</text>
-<rect x="240" y="156" width="36.9" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="156" width="36.9" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="282.9" y="166" font-size="11">2.8</text>
-<text x="232.0" y="205.0" text-anchor="end" font-weight="400">Long-term choices</text>
-<rect x="240" y="182" width="28.3" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="205.0" text-anchor="end">Long-term choices</text>
+<rect x="240" y="182" width="28.3" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="274.3" y="192" font-size="11">2.1</text>
-<rect x="240" y="196" width="188.7" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="196" width="188.7" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="434.7" y="206" font-size="11">14.3</text>
-<rect x="240" y="210" width="149.4" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="210" width="149.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="395.4" y="220" font-size="11">11.3</text>
-<text x="232.0" y="259.0" text-anchor="end" font-weight="400">Vehicles</text>
-<rect x="240" y="236" width="13.5" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="259.0" text-anchor="end">Vehicles</text>
+<rect x="240" y="236" width="13.5" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="259.5" y="246" font-size="11">1.0</text>
-<rect x="240" y="250" width="42.4" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="250" width="42.4" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="288.4" y="260" font-size="11">3.2</text>
-<rect x="240" y="264" width="14.1" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="264" width="14.1" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="260.1" y="274" font-size="11">1.1</text>
-<text x="232.0" y="313.0" text-anchor="end" font-weight="400">Daily pattern and mandatory tours</text>
-<rect x="240" y="290" width="29.5" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="313.0" text-anchor="end">Daily pattern and mandatory tours</text>
+<rect x="240" y="290" width="29.5" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="275.5" y="300" font-size="11">2.2</text>
-<rect x="240" y="304" width="176.6" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="304" width="176.6" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="422.6" y="314" font-size="11">13.4</text>
-<rect x="240" y="318" width="113.4" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="318" width="113.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="359.4" y="328" font-size="11">8.6</text>
-<text x="232.0" y="367.0" text-anchor="end" font-weight="400">School escorting</text>
-<rect x="240" y="344" width="14.8" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="367.0" text-anchor="end">School escorting</text>
+<rect x="240" y="344" width="14.8" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="260.8" y="354" font-size="11">1.1</text>
-<rect x="240" y="358" width="30.5" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="358" width="30.5" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="276.5" y="368" font-size="11">2.3</text>
-<rect x="240" y="372" width="26.6" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="372" width="26.6" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="272.6" y="382" font-size="11">2.0</text>
-<text x="232.0" y="421.0" text-anchor="end" font-weight="400">Joint tours</text>
-<rect x="240" y="398" width="10.6" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="421.0" text-anchor="end">Joint tours</text>
+<rect x="240" y="398" width="10.6" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="256.6" y="408" font-size="11">0.8</text>
-<rect x="240" y="412" width="51.8" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="412" width="51.8" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="297.8" y="422" font-size="11">3.9</text>
-<rect x="240" y="426" width="45.2" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="426" width="45.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="291.2" y="436" font-size="11">3.4</text>
-<text x="232.0" y="475.0" text-anchor="end" font-weight="400">Non-mandatory tours</text>
-<rect x="240" y="452" width="30.3" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="475.0" text-anchor="end">Non-mandatory tours</text>
+<rect x="240" y="452" width="30.3" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="276.3" y="462" font-size="11">2.3</text>
-<rect x="240" y="466" width="102.4" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="466" width="102.4" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="348.4" y="476" font-size="11">7.8</text>
-<rect x="240" y="480" width="60.4" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="480" width="60.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="306.4" y="490" font-size="11">4.6</text>
-<text x="232.0" y="529.0" text-anchor="end" font-weight="400">Tour mode</text>
-<rect x="240" y="506" width="10.0" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="529.0" text-anchor="end">Tour mode</text>
+<rect x="240" y="506" width="10.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="256.0" y="516" font-size="11">0.8</text>
-<rect x="240" y="520" width="63.0" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="520" width="63.0" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="309.0" y="530" font-size="11">4.8</text>
-<rect x="240" y="534" width="51.1" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="534" width="51.1" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="297.1" y="544" font-size="11">3.9</text>
-<text x="232.0" y="583.0" text-anchor="end" font-weight="400">At-work subtours</text>
-<rect x="240" y="560" width="11.9" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="583.0" text-anchor="end">At-work subtours</text>
+<rect x="240" y="560" width="11.9" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="257.9" y="570" font-size="11">0.9</text>
-<rect x="240" y="574" width="19.8" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="574" width="19.8" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="265.8" y="584" font-size="11">1.5</text>
-<rect x="240" y="588" width="25.2" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="588" width="25.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="271.2" y="598" font-size="11">1.9</text>
-<text x="232.0" y="637.0" text-anchor="end" font-weight="400">Trips</text>
-<rect x="240" y="614" width="79.0" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="637.0" text-anchor="end">Trips</text>
+<rect x="240" y="614" width="79.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="325.0" y="624" font-size="11">6.0</text>
-<rect x="240" y="628" width="420.0" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="628" width="420.0" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="666.0" y="638" font-size="11">31.8</text>
-<rect x="240" y="642" width="328.2" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="642" width="328.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="574.2" y="652" font-size="11">24.8</text>
-<text x="232.0" y="691.0" text-anchor="end" font-weight="400">Writing outputs</text>
-<rect x="240" y="668" width="4.8" height="12" rx="2" fill="#257de0"/>
+<text x="232.0" y="691.0" text-anchor="end">Writing outputs</text>
+<rect x="240" y="668" width="4.8" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="250.8" y="678" font-size="11">0.4</text>
-<rect x="240" y="682" width="17.7" height="12" rx="2" fill="#f47230"/>
+<rect x="240" y="682" width="17.7" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="263.7" y="692" font-size="11">1.3</text>
-<rect x="240" y="696" width="19.3" height="12" rx="2" fill="#00b894"/>
+<rect x="240" y="696" width="19.3" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="265.3" y="706" font-size="11">1.5</text>
 </svg>

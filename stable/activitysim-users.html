@@ -3,38 +3,39 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Status" href="status.html"><link rel="prev" title="Quickstart" href="quickstart.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Status" href="status.html"><link rel="prev" title="Videos" href="videos.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/activitysim-users.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Coming from ActivitySim - choicegraph 0.1.0</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+        <title>Coming from ActivitySim - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -166,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -201,8 +202,11 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 </ul>
@@ -210,6 +214,13 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -226,12 +237,18 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
@@ -255,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -385,7 +403,11 @@ differently&quot;.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code> with only the changes, run with <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code></p></td>
 <td><p><a class="reference internal" href="scenarios.html"><span class="std std-doc">Scenarios</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> with <code class="docutils literal notranslate"><span class="pre">&#64;workflow.step</span></code></p></td>
+<tr class="row-odd"><td><p>many runs by hand to see how sure a result is</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">studies/NAME.yaml</span></code> with the ranges of the uncertain numbers, run with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span> <span class="pre">NAME</span></code></p></td>
+<td><p><a class="reference internal" href="studies.html"><span class="std std-doc">Studies</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> with <code class="docutils literal notranslate"><span class="pre">&#64;workflow.step</span></code></p></td>
 <td><p>a Python step in a package, which says what it reads and writes</p></td>
 <td><p><a class="reference internal" href="models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a></p></td>
 </tr>
@@ -448,8 +470,8 @@ differently&quot;.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">trace_hh_id</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{reasons:</span> <span class="pre">...}</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code>, after the run</p></td>
-<td><p><a class="reference internal" href="concepts/choice-log.html"><span class="std std-doc">The choice log</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span> <span class="pre">RUN</span> <span class="pre">MODEL</span> <span class="pre">--where</span> <span class="pre">household=ID</span> <span class="pre">--detail</span></code>, after any run</p></td>
+<td><p><a class="reference internal" href="explain.html"><span class="std std-doc">Explain a choice</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables</span></code> (the <code class="docutils literal notranslate"><span class="pre">final_*</span></code> tables)</p></td>
 <td><p>the <code class="docutils literal notranslate"><span class="pre">write_tables</span></code> step, with the same table names</p></td>
@@ -479,8 +501,11 @@ configs folder into a project and lists what it could not convert.</p>
 <ul class="simple">
 <li><p><strong>The models.</strong> Every ActivitySim 1.6 model of prototype_mtc runs. On its 5,000 households, 336 of 377
 summaries are within two standard errors of ActivitySim's over 40 seeds
-(<a class="reference internal" href="performance.html#parity-with-activitysim"><span class="std std-ref">parity</span></a>). The MTC, SANDAG and MWCOG starters
+(<a class="reference internal" href="performance.html#parity-with-activitysim"><span class="std std-ref">parity</span></a>). The MTC and SANDAG starters
 use ActivitySim's own specs and coefficients.</p></li>
+<li><p><strong>The choices, which you can check.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code> runs each model of your project from an
+ActivitySim run's own tables, with ActivitySim's random numbers, and lists every choice that differs
+(<a class="reference internal" href="import-activitysim.html#check-that-it-chooses-the-same"><span class="std std-ref">check that it chooses the same</span></a>).</p></li>
 <li><p><strong>The inputs.</strong> The same households, persons and land use files, and the same <code class="docutils literal notranslate"><span class="pre">skims.omx</span></code>.</p></li>
 <li><p><strong>The outputs.</strong> The same <code class="docutils literal notranslate"><span class="pre">final_households</span></code>, <code class="docutils literal notranslate"><span class="pre">final_persons</span></code>, <code class="docutils literal notranslate"><span class="pre">final_tours</span></code> and <code class="docutils literal notranslate"><span class="pre">final_trips</span></code> tables, and the
 same trip matrices.</p></li>
@@ -494,8 +519,8 @@ same trip matrices.</p></li>
 <li><p><strong>A model is YAML, and it is checked before it runs.</strong> A spec's terms are formulas, not Python. So
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks every model, link and column without loading data, at once, and a typo stops
 the run before the first model instead of an hour in.</p></li>
-<li><p><strong>It is faster and uses less memory.</strong> 2.5 to 6 times faster than ActivitySim 1.6 with sharrow, with a
-half to a sixth of its peak memory (<a class="reference internal" href="why-faster.html"><span class="std std-doc">why</span></a>). The whole MTC region runs in one go on a laptop.</p></li>
+<li><p><strong>It is faster and uses less memory.</strong> 3 to 7 times faster than ActivitySim 1.6 with sharrow, with a
+half to a fifth of its peak memory (<a class="reference internal" href="why-faster.html"><span class="std std-doc">why</span></a>). The whole MTC region runs in one go on a laptop.</p></li>
 <li><p><strong>Memory is one setting.</strong> <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> and choicegraph works out how to split the households. There is no
 chunk training, and the choices are the same however the run is split.</p></li>
 <li><p><strong>A choice does not move unless its options changed.</strong> By default each chooser keeps its own random error
@@ -504,7 +529,7 @@ so the difference between two runs is the policy, not noise. <code class="docuti
 does, and the starters set it so that their runs compare with ActivitySim's.</p></li>
 <li><p><strong>Every choice goes into one log.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> tells you why a chooser chose what they chose,
 term by term, from a saved run, for most models without tracing set up in advance
-(<a class="reference internal" href="concepts/choice-log.html#whose-reasons-are-kept"><span class="std std-ref">which need it</span></a>).</p></li>
+(<a class="reference internal" href="explain.html#what-explain-cannot-say"><span class="std std-ref">which need it</span></a>).</p></li>
 <li><p><strong>Your project holds only what you change.</strong> It <code class="docutils literal notranslate"><span class="pre">extends:</span></code> a starter, and changes one step or a few
 coefficient rows in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. You don't copy a whole configs folder to change one number.</p></li>
 <li><p><strong>The demand and supply loop is part of a run.</strong> <code class="docutils literal notranslate"><span class="pre">run:</span></code> can repeat the models and a road assignment until
@@ -529,7 +554,7 @@ trips settle (<a class="reference internal" href="models/loops.html"><span class
 <td><p>a configs folder plus its data folder</p></td>
 </tr>
 <tr class="row-odd"><td><p>starter</p></td>
-<td><p>a ready project to start from: <code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">sandag</span></code> or <code class="docutils literal notranslate"><span class="pre">mwcog</span></code></p></td>
+<td><p>a ready project to start from: <code class="docutils literal notranslate"><span class="pre">mtc</span></code> or <code class="docutils literal notranslate"><span class="pre">sandag</span></code></p></td>
 <td><p>an example such as prototype_mtc</p></td>
 </tr>
 <tr class="row-even"><td><p>package</p></td>
@@ -617,14 +642,14 @@ trips settle (<a class="reference internal" href="models/loops.html"><span class
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="quickstart.html">
+          <a class="prev-page" href="videos.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Quickstart</div>
+                <div class="title">Videos</div>
                 
               </div>
             </a>
@@ -680,7 +705,7 @@ trips settle (<a class="reference internal" href="models/loops.html"><span class
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=01f34227"></script>
+</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

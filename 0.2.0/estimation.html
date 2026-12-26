@@ -1,0 +1,2061 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="The browser app" href="ui.html"><link rel="prev" title="Calling one model" href="models/call.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/estimation.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Estimation - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.2.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/estimation.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/estimation.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="estimation">
+<h1>Estimation<a class="headerlink" href="#estimation" title="Link to this heading">¶</a></h1>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><strong>Experimental.</strong> The settings and the files may change.</p>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> finds the coefficients that make what a survey's people chose most likely:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 242" role="img" aria-label="A survey project and your project go into choicegraph estimate. It writes a bundle of what each coefficient multiplies and fits the values that make the observed choices most likely. The result is a report and a scenario, and accepting it changes your project.">
+  <defs><marker id="cg-esthead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="12" width="190" height="80" rx="10"/>
+  <text class="cg-name" x="105" y="39" text-anchor="middle">Survey project</text>
+  <text class="cg-sub" x="105" y="57" text-anchor="middle">people, tours and trips,</text>
+  <text class="cg-sub" x="105" y="74" text-anchor="middle">with what they chose</text>
+  <rect class="cg-box" x="10" y="122" width="190" height="80" rx="10"/>
+  <text class="cg-name" x="105" y="149" text-anchor="middle">Your project</text>
+  <text class="cg-sub" x="105" y="167" text-anchor="middle">model specs,</text>
+  <text class="cg-sub" x="105" y="184" text-anchor="middle">coefficients and skims</text>
+  <rect class="cg-cmd" x="250" y="67" width="170" height="80" rx="10"/>
+  <text class="cg-mono" x="335" y="102.5" text-anchor="middle">estimate modes</text>
+  <text class="cg-sub" x="335" y="120.5" text-anchor="middle">checks each choice</text>
+  <rect class="cg-box" x="470" y="12" width="170" height="80" rx="10"/>
+  <text class="cg-name" x="555" y="39" text-anchor="middle">A bundle</text>
+  <text class="cg-sub" x="555" y="57" text-anchor="middle">what each coefficient</text>
+  <text class="cg-sub" x="555" y="74" text-anchor="middle">multiplies, per chooser</text>
+  <rect class="cg-box" x="470" y="122" width="170" height="80" rx="10"/>
+  <text class="cg-name" x="555" y="149" text-anchor="middle">The fit</text>
+  <text class="cg-sub" x="555" y="167" text-anchor="middle">the values that make</text>
+  <text class="cg-sub" x="555" y="184" text-anchor="middle">the choices most likely</text>
+  <rect class="cg-box" x="690" y="12" width="160" height="80" rx="10"/>
+  <text class="cg-mono" x="770" y="39" text-anchor="middle">report.md</text>
+  <text class="cg-sub" x="770" y="57" text-anchor="middle">shares, values and</text>
+  <text class="cg-sub" x="770" y="74" text-anchor="middle">how sure each is</text>
+  <rect class="cg-box" x="690" y="122" width="160" height="80" rx="10"/>
+  <text class="cg-name" x="770" y="140.5" text-anchor="middle">A scenario</text>
+  <text class="cg-code" x="770" y="158.5" text-anchor="middle">modes_estimated</text>
+  <text class="cg-sub" x="770" y="175.5" text-anchor="middle">to run beside your</text>
+  <text class="cg-sub" x="770" y="192.5" text-anchor="middle">present values</text>
+  <path class="cg-arrow" d="M200,52 C225,52 225,92 248,97" marker-end="url(#cg-esthead)"/>
+  <path class="cg-arrow" d="M200,162 C225,162 225,122 248,117" marker-end="url(#cg-esthead)"/>
+  <path class="cg-arrow" d="M420,97 C445,92 445,52 468,52" marker-end="url(#cg-esthead)"/>
+  <path class="cg-arrow" d="M555,92 L555,120" marker-end="url(#cg-esthead)"/>
+  <path class="cg-arrow" d="M640,152 C665,152 665,52 688,52" marker-end="url(#cg-esthead)"/>
+  <path class="cg-arrow" d="M640,162 L688,162" marker-end="url(#cg-esthead)"/>
+  <path class="cg-arrow" stroke-dasharray="5 4" d="M770,202 L770,232 L105,232 L105,204" marker-end="url(#cg-esthead)"/>
+  <text class="cg-code" x="437" y="226" text-anchor="middle">estimate modes --accept: the new values become your project's own</text>
+</svg>
+</div>
+<p>The model is the one you run. Its spec, its skims and its engine compute what each coefficient multiplies (the
+<em>bundle</em>), so an estimated coefficient means the same in the fit as in a run.</p>
+<p>Here is a fit of tour modes to 5,000 households of the Bay Area example. The survey is made up, so the answer is known: its
+people mind time in the vehicle 1.4 times as much as the project says. The fit starts from the project's values:</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 357" role="img" aria-label="Left: the shares of modes are up to 2.3 percentage points from the survey&#x27;s before the fit and up to 0.2 after. Right: the fitted time coefficient of each purpose, as a multiple of the project&#x27;s value, beside the 1.4 the survey was made with.">
+<text class="cg-title" x="0" y="16">Shares of modes: how far from the survey</text>
+<circle class="cg-hollow" cx="6" cy="37" r="4.5"/><text class="cg-value" x="16" y="41">before the fit</text>
+<circle class="cg-dot cg-s1" cx="106" cy="37" r="5"/><text class="cg-value" x="116" y="41">after</text>
+<text class="cg-title" x="455" y="16">Time in the vehicle: how much people mind it</text>
+<circle class="cg-dot cg-s1" cx="461" cy="37" r="5"/>
+<text class="cg-value" x="471" y="41">fitted, with its 95% range</text>
+<line class="cg-truth" x1="640" y1="29" x2="640" y2="45"/>
+<text class="cg-value" x="648" y="41">what made the survey</text>
+<line class="cg-grid" x1="125.0" y1="56" x2="125.0" y2="313"/>
+<text class="cg-tick" x="125.0" y="329" text-anchor="middle">-3</text>
+<line class="cg-grid" x1="171.7" y1="56" x2="171.7" y2="313"/>
+<text class="cg-tick" x="171.7" y="329" text-anchor="middle">-2</text>
+<line class="cg-grid" x1="218.3" y1="56" x2="218.3" y2="313"/>
+<text class="cg-tick" x="218.3" y="329" text-anchor="middle">-1</text>
+<line class="cg-grid" x1="265.0" y1="56" x2="265.0" y2="313"/>
+<text class="cg-tick" x="265.0" y="329" text-anchor="middle">0</text>
+<line class="cg-grid" x1="311.7" y1="56" x2="311.7" y2="313"/>
+<text class="cg-tick" x="311.7" y="329" text-anchor="middle">+1</text>
+<line class="cg-grid" x1="358.3" y1="56" x2="358.3" y2="313"/>
+<text class="cg-tick" x="358.3" y="329" text-anchor="middle">+2</text>
+<line class="cg-grid" x1="405.0" y1="56" x2="405.0" y2="313"/>
+<text class="cg-tick" x="405.0" y="329" text-anchor="middle">+3</text>
+<text class="cg-tick" x="265.0" y="347" text-anchor="middle">percentage points above or below the survey</text>
+<line class="cg-grid" x1="617.0" y1="56" x2="617.0" y2="313"/>
+<text class="cg-tick" x="617.0" y="329" text-anchor="middle">1</text>
+<line class="cg-grid" x1="674.0" y1="56" x2="674.0" y2="313"/>
+<text class="cg-tick" x="674.0" y="329" text-anchor="middle">1.2</text>
+<line class="cg-grid" x1="731.0" y1="56" x2="731.0" y2="313"/>
+<text class="cg-tick" x="731.0" y="329" text-anchor="middle">1.4</text>
+<line class="cg-grid" x1="788.0" y1="56" x2="788.0" y2="313"/>
+<text class="cg-tick" x="788.0" y="329" text-anchor="middle">1.6</text>
+<line class="cg-grid" x1="845.0" y1="56" x2="845.0" y2="313"/>
+<text class="cg-tick" x="845.0" y="329" text-anchor="middle">1.8</text>
+<text class="cg-tick" x="731.0" y="347" text-anchor="middle">times the project's present value</text>
+<line class="cg-axis" x1="265.0" y1="56" x2="265.0" y2="313"/>
+<line class="cg-truth" x1="731.0" y1="56" x2="731.0" y2="313"/>
+<text class="cg-label" x="112" y="76" text-anchor="end">Drive alone</text>
+<line class="cg-leader" x1="232.3" y1="72" x2="269.7" y2="72"/>
+<circle class="cg-hollow" cx="232.3" cy="72" r="4.5"/>
+<circle class="cg-dot cg-s1" cx="269.7" cy="72" r="5"><title>Drive alone: 34.4% in the survey, 33.7% before, 34.5% after</title></circle>
+<text class="cg-label" x="112" y="103" text-anchor="end">Shared, 2 people</text>
+<line class="cg-leader" x1="218.3" y1="99" x2="274.3" y2="99"/>
+<circle class="cg-hollow" cx="218.3" cy="99" r="4.5"/>
+<circle class="cg-dot cg-s1" cx="274.3" cy="99" r="5"><title>Shared, 2 people: 23.7% in the survey, 22.7% before, 23.9% after</title></circle>
+<text class="cg-label" x="112" y="130" text-anchor="end">Shared, 3 or more</text>
+<line class="cg-leader" x1="167.0" y1="126" x2="255.7" y2="126"/>
+<circle class="cg-hollow" cx="167.0" cy="126" r="4.5"/>
+<circle class="cg-dot cg-s1" cx="255.7" cy="126" r="5"><title>Shared, 3 or more: 26.5% in the survey, 24.4% before, 26.3% after</title></circle>
+<text class="cg-label" x="112" y="157" text-anchor="end">Walk</text>
+<line class="cg-leader" x1="372.3" y1="153" x2="274.3" y2="153"/>
+<circle class="cg-hollow" cx="372.3" cy="153" r="4.5"/>
+<circle class="cg-dot cg-s1" cx="274.3" cy="153" r="5"><title>Walk: 3.5% in the survey, 5.8% before, 3.7% after</title></circle>
+<text class="cg-label" x="112" y="184" text-anchor="end">Bike</text>
+<line class="cg-leader" x1="251.0" y1="180" x2="255.7" y2="180"/>
+<circle class="cg-hollow" cx="251.0" cy="180" r="4.5"/>
+<circle class="cg-dot cg-s1" cx="255.7" cy="180" r="5"><title>Bike: 1.7% in the survey, 1.4% before, 1.5% after</title></circle>
+<text class="cg-label" x="112" y="211" text-anchor="end">Transit, on foot</text>
+<line class="cg-leader" x1="288.3" y1="207" x2="260.3" y2="207"/>
+<circle class="cg-hollow" cx="288.3" cy="207" r="4.5"/>
+<circle class="cg-dot cg-s1" cx="260.3" cy="207" r="5"><title>Transit, on foot: 6.3% in the survey, 6.8% before, 6.2% after</title></circle>
+<text class="cg-label" x="112" y="238" text-anchor="end">Transit, by car</text>
+<line class="cg-leader" x1="283.7" y1="234" x2="260.3" y2="234"/>
+<circle class="cg-hollow" cx="283.7" cy="234" r="4.5"/>
+<circle class="cg-dot cg-s1" cx="260.3" cy="234" r="5"><title>Transit, by car: 1.6% in the survey, 2.0% before, 1.5% after</title></circle>
+<text class="cg-label" x="112" y="265" text-anchor="end">Taxi or ride-hail</text>
+<line class="cg-leader" x1="302.3" y1="261" x2="265.0" y2="261"/>
+<circle class="cg-hollow" cx="302.3" cy="261" r="4.5"/>
+<circle class="cg-dot cg-s1" cx="265.0" cy="261" r="5"><title>Taxi or ride-hail: 2.6% in the survey, 3.4% before, 2.6% after</title></circle>
+<text class="cg-label" x="547" y="76" text-anchor="end">Eat out</text>
+<line class="cg-line cg-s1" x1="641.6" y1="72" x2="736.8" y2="72"/>
+<circle class="cg-dot cg-s1" cx="689.2" cy="72" r="5"><title>eatout: 1.25 times, standard error 0.09</title></circle>
+<text class="cg-label" x="547" y="103" text-anchor="end">Escort</text>
+<line class="cg-line cg-s1" x1="698.8" y1="99" x2="747.2" y2="99"/>
+<circle class="cg-dot cg-s1" cx="723.0" cy="99" r="5"><title>escort: 1.37 times, standard error 0.04</title></circle>
+<text class="cg-label" x="547" y="130" text-anchor="end">Other leisure</text>
+<line class="cg-line cg-s1" x1="701.1" y1="126" x2="775.9" y2="126"/>
+<circle class="cg-dot cg-s1" cx="738.5" cy="126" r="5"><title>othdiscr: 1.43 times, standard error 0.07</title></circle>
+<text class="cg-label" x="547" y="157" text-anchor="end">Other errands</text>
+<line class="cg-line cg-s1" x1="727.6" y1="153" x2="814.2" y2="153"/>
+<circle class="cg-dot cg-s1" cx="770.9" cy="153" r="5"><title>othmaint: 1.54 times, standard error 0.08</title></circle>
+<text class="cg-label" x="547" y="184" text-anchor="end">School</text>
+<line class="cg-line cg-s1" x1="694.5" y1="180" x2="757.2" y2="180"/>
+<circle class="cg-dot cg-s1" cx="725.9" cy="180" r="5"><title>school: 1.38 times, standard error 0.06</title></circle>
+<text class="cg-label" x="547" y="211" text-anchor="end">Shopping</text>
+<line class="cg-line cg-s1" x1="689.7" y1="207" x2="755.7" y2="207"/>
+<circle class="cg-dot cg-s1" cx="722.7" cy="207" r="5"><title>shopping: 1.37 times, standard error 0.06</title></circle>
+<text class="cg-label" x="547" y="238" text-anchor="end">Social</text>
+<line class="cg-line cg-s1" x1="677.6" y1="234" x2="770.0" y2="234"/>
+<circle class="cg-dot cg-s1" cx="723.8" cy="234" r="5"><title>social: 1.37 times, standard error 0.08</title></circle>
+<text class="cg-label" x="547" y="265" text-anchor="end">University</text>
+<line class="cg-line cg-s1" x1="680.4" y1="261" x2="758.2" y2="261"/>
+<circle class="cg-dot cg-s1" cx="719.3" cy="261" r="5"><title>univ: 1.36 times, standard error 0.07</title></circle>
+<text class="cg-label" x="547" y="292" text-anchor="end">Work</text>
+<line class="cg-line cg-s1" x1="707.6" y1="288" x2="744.6" y2="288"/>
+<circle class="cg-dot cg-s1" cx="726.1" cy="288" r="5"><title>work: 1.38 times, standard error 0.03</title></circle>
+</svg>
+</div>
+<p>Before the fit the project has too many people walking and too few sharing a car. After it, each share is within half a
+percentage point of the survey's, and every purpose's 95% range has the 1.4 in it.</p>
+<p>And here is the survey of ActivitySim's own estimation example, fitted by both tools. Each dot is a coefficient, and on the
+dashed line the two agree:</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 420" role="img" aria-label="ActivitySim&#x27;s published estimates against choicegraph&#x27;s, each near the line where they are equal. Cars and free parking: 49 of 49 coefficients shown. Where people go: 39 of 39 coefficients shown">
+<text class="cg-title" x="20" y="16">Cars and free parking</text>
+<text class="cg-value" x="20" y="38">The same rows for both</text>
+<line class="cg-grid" x1="60.0" y1="72" x2="60.0" y2="372"/>
+<line class="cg-grid" x1="60" y1="372.0" x2="360" y2="372.0"/>
+<text class="cg-tick" x="60.0" y="390" text-anchor="middle">−3</text>
+<text class="cg-tick" x="52" y="376.0" text-anchor="end">−3</text>
+<line class="cg-grid" x1="135.0" y1="72" x2="135.0" y2="372"/>
+<line class="cg-grid" x1="60" y1="297.0" x2="360" y2="297.0"/>
+<text class="cg-tick" x="135.0" y="390" text-anchor="middle">0</text>
+<text class="cg-tick" x="52" y="301.0" text-anchor="end">0</text>
+<line class="cg-grid" x1="210.0" y1="72" x2="210.0" y2="372"/>
+<line class="cg-grid" x1="60" y1="222.0" x2="360" y2="222.0"/>
+<text class="cg-tick" x="210.0" y="390" text-anchor="middle">3</text>
+<text class="cg-tick" x="52" y="226.0" text-anchor="end">3</text>
+<line class="cg-grid" x1="285.0" y1="72" x2="285.0" y2="372"/>
+<line class="cg-grid" x1="60" y1="147.0" x2="360" y2="147.0"/>
+<text class="cg-tick" x="285.0" y="390" text-anchor="middle">6</text>
+<text class="cg-tick" x="52" y="151.0" text-anchor="end">6</text>
+<line class="cg-grid" x1="360.0" y1="72" x2="360.0" y2="372"/>
+<line class="cg-grid" x1="60" y1="72.0" x2="360" y2="72.0"/>
+<text class="cg-tick" x="360.0" y="390" text-anchor="middle">9</text>
+<text class="cg-tick" x="52" y="76.0" text-anchor="end">9</text>
+<text class="cg-tick" x="210.0" y="410" text-anchor="middle">ActivitySim's estimate</text>
+<text class="cg-tick" x="20" y="62">choicegraph's estimate</text>
+<line class="cg-truth" x1="60" y1="372" x2="360" y2="72"/>
+<circle class="cg-dot cg-s1" cx="208.6" cy="223.4" r="4"><title>coef_cars2_drivers_2: 2.943 here, 2.945 by ActivitySim, standard error 0.260</title></circle>
+<circle class="cg-dot cg-s1" cx="193.8" cy="238.3" r="4"><title>coef_cars3_drivers_2: 2.348 here, 2.353 by ActivitySim, standard error 0.786</title></circle>
+<circle class="cg-dot cg-s1" cx="224.9" cy="207.2" r="4"><title>coef_cars2_drivers_3: 3.593 here, 3.595 by ActivitySim, standard error 0.351</title></circle>
+<circle class="cg-dot cg-s1" cx="261.2" cy="170.9" r="4"><title>coef_cars3_drivers_3: 5.044 here, 5.048 by ActivitySim, standard error 0.806</title></circle>
+<circle class="cg-dot cg-s1" cx="186.1" cy="245.9" r="4"><title>coef_cars1_drivers_4_up: 2.045 here, 2.046 by ActivitySim, standard error 0.524</title></circle>
+<circle class="cg-dot cg-s1" cx="306.4" cy="125.7" r="4"><title>coef_cars2_drivers_4_up: 6.853 here, 6.856 by ActivitySim, standard error 0.673</title></circle>
+<circle class="cg-dot cg-s1" cx="342.9" cy="89.2" r="4"><title>coef_cars3_drivers_4_up: 8.312 here, 8.318 by ActivitySim, standard error 1.007</title></circle>
+<circle class="cg-dot cg-s1" cx="99.0" cy="333.0" r="4"><title>coef_cars2_persons_16_17: -1.439 here, -1.439 by ActivitySim, standard error 0.382</title></circle>
+<circle class="cg-dot cg-s1" cx="86.1" cy="345.9" r="4"><title>coef_cars34_persons_16_17: -1.956 here, -1.955 by ActivitySim, standard error 0.518</title></circle>
+<circle class="cg-dot cg-s1" cx="123.8" cy="308.2" r="4"><title>coef_cars1_persons_18_24: -0.448 here, -0.448 by ActivitySim, standard error 0.122</title></circle>
+<circle class="cg-dot cg-s1" cx="111.4" cy="320.6" r="4"><title>coef_cars2_persons_18_24: -0.942 here, -0.943 by ActivitySim, standard error 0.172</title></circle>
+<circle class="cg-dot cg-s1" cx="110.3" cy="321.7" r="4"><title>coef_cars34_persons_18_24: -0.988 here, -0.988 by ActivitySim, standard error 0.211</title></circle>
+<circle class="cg-dot cg-s1" cx="123.2" cy="308.8" r="4"><title>coef_cars2_persons_25_34: -0.471 here, -0.472 by ActivitySim, standard error 0.098</title></circle>
+<circle class="cg-dot cg-s1" cx="112.1" cy="319.9" r="4"><title>coef_cars34_persons_25_34: -0.915 here, -0.915 by ActivitySim, standard error 0.163</title></circle>
+<circle class="cg-dot cg-s1" cx="147.2" cy="284.8" r="4"><title>coef_cars1_presence_children_0_4: 0.486 here, 0.486 by ActivitySim, standard error 0.261</title></circle>
+<circle class="cg-dot cg-s1" cx="149.8" cy="282.2" r="4"><title>coef_cars234_presence_children_0_4: 0.591 here, 0.590 by ActivitySim, standard error 0.331</title></circle>
+<circle class="cg-dot cg-s1" cx="129.1" cy="302.9" r="4"><title>coef_cars1_presence_children_5_17: -0.234 here, -0.234 by ActivitySim, standard error 0.197</title></circle>
+<circle class="cg-dot cg-s1" cx="139.1" cy="292.9" r="4"><title>coef_cars2_presence_children_5_17: 0.165 here, 0.165 by ActivitySim, standard error 0.268</title></circle>
+<circle class="cg-dot cg-s1" cx="146.6" cy="285.3" r="4"><title>coef_cars34_presence_children_5_17: 0.468 here, 0.465 by ActivitySim, standard error 0.364</title></circle>
+<circle class="cg-dot cg-s1" cx="134.3" cy="297.7" r="4"><title>coef_cars2_num_workers_clip_3: -0.027 here, -0.028 by ActivitySim, standard error 0.148</title></circle>
+<circle class="cg-dot cg-s1" cx="144.4" cy="287.6" r="4"><title>coef_cars3_num_workers_clip_3: 0.375 here, 0.374 by ActivitySim, standard error 0.233</title></circle>
+<circle class="cg-dot cg-s1" cx="152.5" cy="279.3" r="4"><title>coef_cars4_num_workers_clip_3: 0.708 here, 0.700 by ActivitySim, standard error 0.359</title></circle>
+<circle class="cg-dot cg-s1" cx="135.7" cy="296.3" r="4"><title>coef_cars1_hh_income_0_30k: 0.029 here, 0.029 by ActivitySim, standard error 0.006</title></circle>
+<circle class="cg-dot cg-s1" cx="136.6" cy="295.4" r="4"><title>coef_cars2_hh_income_0_30k: 0.062 here, 0.062 by ActivitySim, standard error 0.015</title></circle>
+<circle class="cg-dot cg-s1" cx="136.3" cy="295.7" r="4"><title>coef_cars3_hh_income_0_30k: 0.052 here, 0.052 by ActivitySim, standard error 0.031</title></circle>
+<circle class="cg-dot cg-s1" cx="135.9" cy="296.1" r="4"><title>coef_cars4_hh_income_0_30k: 0.036 here, 0.036 by ActivitySim, standard error 0.044</title></circle>
+<circle class="cg-dot cg-s1" cx="135.2" cy="296.8" r="4"><title>coef_cars2_hh_income_30_up: 0.007 here, 0.007 by ActivitySim, standard error 0.003</title></circle>
+<circle class="cg-dot cg-s1" cx="135.1" cy="296.9" r="4"><title>coef_cars3_hh_income_30_up: 0.005 here, 0.005 by ActivitySim, standard error 0.005</title></circle>
+<circle class="cg-dot cg-s1" cx="135.3" cy="296.7" r="4"><title>coef_cars4_hh_income_30_up: 0.013 here, 0.013 by ActivitySim, standard error 0.007</title></circle>
+<circle class="cg-dot cg-s1" cx="130.3" cy="301.7" r="4"><title>coef_cars2_density_0_10_no_workers: -0.189 here, -0.189 by ActivitySim, standard error 0.035</title></circle>
+<circle class="cg-dot cg-s1" cx="125.6" cy="306.4" r="4"><title>coef_cars34_density_0_10_no_workers: -0.377 here, -0.377 by ActivitySim, standard error 0.060</title></circle>
+<circle class="cg-dot cg-s1" cx="134.8" cy="297.2" r="4"><title>coef_cars1_density_10_up_no_workers: -0.007 here, -0.007 by ActivitySim, standard error 0.005</title></circle>
+<circle class="cg-dot cg-s1" cx="132.0" cy="300.0" r="4"><title>coef_cars2_density_10_up_no_workers: -0.121 here, -0.121 by ActivitySim, standard error 0.019</title></circle>
+<circle class="cg-dot cg-s1" cx="129.7" cy="302.3" r="4"><title>coef_cars34_density_10_up_no_workers: -0.211 here, -0.211 by ActivitySim, standard error 0.053</title></circle>
+<circle class="cg-dot cg-s1" cx="134.6" cy="297.4" r="4"><title>coef_cars1_density_10_up_workers: -0.016 here, -0.016 by ActivitySim, standard error 0.004</title></circle>
+<circle class="cg-dot cg-s1" cx="119.1" cy="313.0" r="4"><title>coef_retail_auto_no_workers: -0.638 here, -0.638 by ActivitySim, standard error 0.604</title></circle>
+<circle class="cg-dot cg-s1" cx="121.7" cy="310.3" r="4"><title>coef_retail_auto_workers: -0.532 here, -0.531 by ActivitySim, standard error 0.595</title></circle>
+<circle class="cg-dot cg-s1" cx="126.7" cy="305.3" r="4"><title>coef_retail_transit_no_workers: -0.333 here, -0.333 by ActivitySim, standard error 0.189</title></circle>
+<circle class="cg-dot cg-s1" cx="123.4" cy="308.6" r="4"><title>coef_retail_transit_workers: -0.464 here, -0.464 by ActivitySim, standard error 0.162</title></circle>
+<circle class="cg-dot cg-s1" cx="134.0" cy="298.0" r="4"><title>coef_cars1_auto_time_saving_per_worker: -0.039 here, -0.039 by ActivitySim, standard error 0.544</title></circle>
+<circle class="cg-dot cg-s1" cx="135.3" cy="296.8" r="4"><title>coef_cars2_auto_time_saving_per_worker: 0.010 here, 0.011 by ActivitySim, standard error 0.704</title></circle>
+<circle class="cg-dot cg-s1" cx="135.2" cy="296.8" r="4"><title>coef_cars3_auto_time_saving_per_worker: 0.008 here, 0.009 by ActivitySim, standard error 1.039</title></circle>
+<circle class="cg-dot cg-s1" cx="131.3" cy="300.4" r="4"><title>coef_cars4_auto_time_saving_per_worker: -0.136 here, -0.147 by ActivitySim, standard error 1.434</title></circle>
+<circle class="cg-dot cg-s1" cx="73.6" cy="358.4" r="4"><title>coef_asc_san_francisco: -2.456 here, -2.456 by ActivitySim, standard error 0.158</title></circle>
+<circle class="cg-dot cg-s1" cx="142.4" cy="289.6" r="4"><title>coef_income_very_high: 0.297 here, 0.297 by ActivitySim, standard error 0.211</title></circle>
+<circle class="cg-dot cg-s1" cx="133.7" cy="298.3" r="4"><title>coef_income_high: -0.053 here, -0.053 by ActivitySim, standard error 0.243</title></circle>
+<circle class="cg-dot cg-s1" cx="142.0" cy="290.0" r="4"><title>coef_hh_size_4_up: 0.279 here, 0.279 by ActivitySim, standard error 0.203</title></circle>
+<circle class="cg-dot cg-s1" cx="140.6" cy="291.4" r="4"><title>coef_more_autos_than_workers: 0.223 here, 0.224 by ActivitySim, standard error 0.255</title></circle>
+<circle class="cg-dot cg-s1" cx="94.5" cy="337.5" r="4"><title>coef_fewer_autos_than_workers: -1.619 here, -1.619 by ActivitySim, standard error 0.219</title></circle>
+<text class="cg-title" x="460" y="16">Where people go</text>
+<text class="cg-value" x="460" y="38">Ours: every zone, with its 95% range. Theirs: 30 draws</text>
+<line class="cg-grid" x1="500.0" y1="72" x2="500.0" y2="372"/>
+<line class="cg-grid" x1="500" y1="372.0" x2="800" y2="372.0"/>
+<text class="cg-tick" x="500.0" y="390" text-anchor="middle">−0.8</text>
+<text class="cg-tick" x="492" y="376.0" text-anchor="end">−0.8</text>
+<line class="cg-grid" x1="575.0" y1="72" x2="575.0" y2="372"/>
+<line class="cg-grid" x1="500" y1="297.0" x2="800" y2="297.0"/>
+<text class="cg-tick" x="575.0" y="390" text-anchor="middle">−0.4</text>
+<text class="cg-tick" x="492" y="301.0" text-anchor="end">−0.4</text>
+<line class="cg-grid" x1="650.0" y1="72" x2="650.0" y2="372"/>
+<line class="cg-grid" x1="500" y1="222.0" x2="800" y2="222.0"/>
+<text class="cg-tick" x="650.0" y="390" text-anchor="middle">0</text>
+<text class="cg-tick" x="492" y="226.0" text-anchor="end">0</text>
+<line class="cg-grid" x1="725.0" y1="72" x2="725.0" y2="372"/>
+<line class="cg-grid" x1="500" y1="147.0" x2="800" y2="147.0"/>
+<text class="cg-tick" x="725.0" y="390" text-anchor="middle">0.4</text>
+<text class="cg-tick" x="492" y="151.0" text-anchor="end">0.4</text>
+<line class="cg-grid" x1="800.0" y1="72" x2="800.0" y2="372"/>
+<line class="cg-grid" x1="500" y1="72.0" x2="800" y2="72.0"/>
+<text class="cg-tick" x="800.0" y="390" text-anchor="middle">0.8</text>
+<text class="cg-tick" x="492" y="76.0" text-anchor="end">0.8</text>
+<text class="cg-tick" x="650.0" y="410" text-anchor="middle">ActivitySim's estimate</text>
+<text class="cg-tick" x="460" y="62">choicegraph's estimate</text>
+<line class="cg-truth" x1="500" y1="372" x2="800" y2="72"/>
+<line class="cg-leader" x1="586.2" y1="372.0" x2="586.2" y2="72.0"/>
+<line class="cg-leader" x1="567.7" y1="372.0" x2="567.7" y2="72.0"/>
+<line class="cg-leader" x1="668.2" y1="372.0" x2="668.2" y2="72.0"/>
+<line class="cg-leader" x1="570.8" y1="372.0" x2="570.8" y2="192.3"/>
+<line class="cg-leader" x1="598.0" y1="348.9" x2="598.0" y2="210.9"/>
+<line class="cg-leader" x1="667.3" y1="239.9" x2="667.3" y2="171.2"/>
+<line class="cg-leader" x1="626.3" y1="266.8" x2="626.3" y2="230.1"/>
+<line class="cg-leader" x1="623.5" y1="284.7" x2="623.5" y2="203.5"/>
+<line class="cg-leader" x1="627.1" y1="291.5" x2="627.1" y2="185.7"/>
+<line class="cg-leader" x1="652.3" y1="242.0" x2="652.3" y2="198.7"/>
+<line class="cg-leader" x1="704.2" y1="191.7" x2="704.2" y2="147.7"/>
+<line class="cg-leader" x1="594.5" y1="372.0" x2="594.5" y2="168.7"/>
+<line class="cg-leader" x1="718.4" y1="202.8" x2="718.4" y2="113.2"/>
+<line class="cg-leader" x1="664.0" y1="218.6" x2="664.0" y2="191.8"/>
+<line class="cg-leader" x1="657.9" y1="231.2" x2="657.9" y2="194.3"/>
+<line class="cg-leader" x1="642.9" y1="248.4" x2="642.9" y2="218.8"/>
+<line class="cg-leader" x1="633.0" y1="259.2" x2="633.0" y2="207.3"/>
+<line class="cg-leader" x1="707.9" y1="186.6" x2="707.9" y2="152.6"/>
+<line class="cg-leader" x1="720.0" y1="221.4" x2="720.0" y2="72.0"/>
+<line class="cg-leader" x1="582.0" y1="344.2" x2="582.0" y2="234.4"/>
+<line class="cg-leader" x1="643.6" y1="276.3" x2="643.6" y2="177.2"/>
+<line class="cg-leader" x1="654.1" y1="242.8" x2="654.1" y2="194.1"/>
+<line class="cg-leader" x1="634.2" y1="254.1" x2="634.2" y2="218.0"/>
+<line class="cg-leader" x1="677.3" y1="225.1" x2="677.3" y2="164.5"/>
+<line class="cg-leader" x1="658.8" y1="237.1" x2="658.8" y2="187.7"/>
+<line class="cg-leader" x1="679.8" y1="231.2" x2="679.8" y2="157.9"/>
+<line class="cg-leader" x1="637.9" y1="255.9" x2="637.9" y2="214.9"/>
+<line class="cg-leader" x1="628.0" y1="267.2" x2="628.0" y2="204.9"/>
+<line class="cg-leader" x1="654.5" y1="243.0" x2="654.5" y2="190.4"/>
+<line class="cg-leader" x1="630.6" y1="291.8" x2="630.6" y2="201.1"/>
+<line class="cg-leader" x1="636.8" y1="280.9" x2="636.8" y2="201.5"/>
+<line class="cg-leader" x1="639.3" y1="292.6" x2="639.3" y2="167.3"/>
+<line class="cg-leader" x1="673.2" y1="225.3" x2="673.2" y2="173.5"/>
+<line class="cg-leader" x1="758.9" y1="135.8" x2="758.9" y2="89.8"/>
+<line class="cg-leader" x1="573.7" y1="372.0" x2="573.7" y2="164.1"/>
+<line class="cg-leader" x1="737.6" y1="247.3" x2="737.6" y2="72.0"/>
+<line class="cg-leader" x1="672.1" y1="242.1" x2="672.1" y2="180.0"/>
+<line class="cg-leader" x1="698.0" y1="213.2" x2="698.0" y2="138.7"/>
+<line class="cg-leader" x1="787.0" y1="135.1" x2="787.0" y2="72.0"/>
+<circle class="cg-dot cg-s1" cx="586.2" cy="168.6" r="4"><title>coef_univ_dist_0_1: 0.285 here, -0.340 by ActivitySim, standard error 1.105</title></circle>
+<circle class="cg-dot cg-s1" cx="567.7" cy="306.5" r="4"><title>coef_high_dist_0_1: -0.451 here, -0.439 by ActivitySim, standard error 0.984</title></circle>
+<circle class="cg-dot cg-s1" cx="668.2" cy="207.6" r="4"><title>coef_grade_dist_0_1: 0.077 here, 0.097 by ActivitySim, standard error 0.459</title></circle>
+<circle class="cg-dot cg-s1" cx="570.8" cy="352.1" r="4"><title>coef_univ_dist_1_2: -0.694 here, -0.423 by ActivitySim, standard error 0.435</title></circle>
+<circle class="cg-dot cg-s1" cx="598.0" cy="279.9" r="4"><title>coef_high_grade_dist_1_2: -0.309 here, -0.277 by ActivitySim, standard error 0.188</title></circle>
+<circle class="cg-dot cg-s1" cx="667.3" cy="205.6" r="4"><title>coef_univ_dist_2_5: 0.088 here, 0.092 by ActivitySim, standard error 0.093</title></circle>
+<circle class="cg-dot cg-s1" cx="626.3" cy="248.4" r="4"><title>coef_high_grade_dist_2_5: -0.141 here, -0.126 by ActivitySim, standard error 0.050</title></circle>
+<circle class="cg-dot cg-s1" cx="623.5" cy="244.1" r="4"><title>coef_univ_dist_5_15: -0.118 here, -0.141 by ActivitySim, standard error 0.110</title></circle>
+<circle class="cg-dot cg-s1" cx="627.1" cy="238.6" r="4"><title>coef_high_dist_5_15: -0.089 here, -0.122 by ActivitySim, standard error 0.144</title></circle>
+<circle class="cg-dot cg-s1" cx="652.3" cy="220.4" r="4"><title>coef_grade_dist_5_15: 0.009 here, 0.013 by ActivitySim, standard error 0.059</title></circle>
+<circle class="cg-dot cg-s1" cx="704.2" cy="169.7" r="4"><title>coef_mode_logsum: 0.279 here, 0.289 by ActivitySim, standard error 0.060</title></circle>
+<circle class="cg-dot cg-s1" cx="594.5" cy="272.1" r="4"><title>coef_dist_0_1: -0.267 here, -0.296 by ActivitySim, standard error 0.282</title></circle>
+<circle class="cg-dot cg-s1" cx="718.4" cy="158.0" r="4"><title>coef_dist_1_2: 0.341 here, 0.365 by ActivitySim, standard error 0.122</title></circle>
+<circle class="cg-dot cg-s1" cx="664.0" cy="205.2" r="4"><title>coef_dist_2_5: 0.090 here, 0.075 by ActivitySim, standard error 0.036</title></circle>
+<circle class="cg-dot cg-s1" cx="657.9" cy="212.8" r="4"><title>coef_dist_5_15: 0.049 here, 0.042 by ActivitySim, standard error 0.050</title></circle>
+<circle class="cg-dot cg-s1" cx="642.9" cy="233.6" r="4"><title>coef_dist_0_5_high: -0.062 here, -0.038 by ActivitySim, standard error 0.040</title></circle>
+<circle class="cg-dot cg-s1" cx="633.0" cy="233.3" r="4"><title>coef_dist_5_up_high: -0.060 here, -0.091 by ActivitySim, standard error 0.071</title></circle>
+<circle class="cg-dot cg-s1" cx="707.9" cy="169.6" r="4"><title>coef_mode_logsum: 0.279 here, 0.309 by ActivitySim, standard error 0.046</title></circle>
+<circle class="cg-dot cg-s1" cx="720.0" cy="145.7" r="4"><title>coef_escort_dist_0_2: 0.407 here, 0.373 by ActivitySim, standard error 0.206</title></circle>
+<circle class="cg-dot cg-s1" cx="582.0" cy="289.3" r="4"><title>coef_eatout_dist_0_2: -0.359 here, -0.362 by ActivitySim, standard error 0.149</title></circle>
+<circle class="cg-dot cg-s1" cx="643.6" cy="226.8" r="4"><title>coef_othdiscr_dist_0_2: -0.025 here, -0.034 by ActivitySim, standard error 0.135</title></circle>
+<circle class="cg-dot cg-s1" cx="654.1" cy="218.5" r="4"><title>coef_escort_dist_2_5: 0.019 here, 0.022 by ActivitySim, standard error 0.066</title></circle>
+<circle class="cg-dot cg-s1" cx="634.2" cy="236.1" r="4"><title>coef_shopping_dist_2_5: -0.075 here, -0.084 by ActivitySim, standard error 0.049</title></circle>
+<circle class="cg-dot cg-s1" cx="677.3" cy="194.8" r="4"><title>coef_eatout_dist_2_5: 0.145 here, 0.146 by ActivitySim, standard error 0.082</title></circle>
+<circle class="cg-dot cg-s1" cx="658.8" cy="212.4" r="4"><title>coef_othmaint_dist_2_5: 0.051 here, 0.047 by ActivitySim, standard error 0.067</title></circle>
+<circle class="cg-dot cg-s1" cx="679.8" cy="194.6" r="4"><title>coef_social_dist_2_5: 0.146 here, 0.159 by ActivitySim, standard error 0.100</title></circle>
+<circle class="cg-dot cg-s1" cx="637.9" cy="235.4" r="4"><title>coef_othdiscr_dist_2_5: -0.072 here, -0.065 by ActivitySim, standard error 0.056</title></circle>
+<circle class="cg-dot cg-s1" cx="628.0" cy="236.0" r="4"><title>coef_escort_dist_5_plus: -0.075 here, -0.117 by ActivitySim, standard error 0.085</title></circle>
+<circle class="cg-dot cg-s1" cx="654.5" cy="216.7" r="4"><title>coef_shopping_dist_5_plus: 0.028 here, 0.024 by ActivitySim, standard error 0.072</title></circle>
+<circle class="cg-dot cg-s1" cx="630.6" cy="246.4" r="4"><title>coef_eatout_dist_5_plus: -0.130 here, -0.103 by ActivitySim, standard error 0.123</title></circle>
+<circle class="cg-dot cg-s1" cx="636.8" cy="241.2" r="4"><title>coef_othmaint_dist_5_plus: -0.102 here, -0.070 by ActivitySim, standard error 0.108</title></circle>
+<circle class="cg-dot cg-s1" cx="639.3" cy="230.0" r="4"><title>coef_social_dist_5_plus: -0.043 here, -0.057 by ActivitySim, standard error 0.171</title></circle>
+<circle class="cg-dot cg-s1" cx="673.2" cy="199.4" r="4"><title>coef_othdiscr_dist_5_plus: 0.120 here, 0.124 by ActivitySim, standard error 0.071</title></circle>
+<circle class="cg-dot cg-s1" cx="758.9" cy="112.8" r="4"><title>coef_mode_logsum: 0.582 here, 0.581 by ActivitySim, standard error 0.063</title></circle>
+<circle class="cg-dot cg-s1" cx="573.7" cy="328.2" r="4"><title>coef_distance_piecewise_linear_from_0_to_1_miles: -0.566 here, -0.407 by ActivitySim, standard error 0.447</title></circle>
+<circle class="cg-dot cg-s1" cx="737.6" cy="154.7" r="4"><title>coef_distance_piecewise_linear_from_1_to_2_miles: 0.359 here, 0.467 by ActivitySim, standard error 0.252</title></circle>
+<circle class="cg-dot cg-s1" cx="672.1" cy="211.0" r="4"><title>coef_distance_piecewise_linear_from_2_to_5_miles: 0.059 here, 0.118 by ActivitySim, standard error 0.084</title></circle>
+<circle class="cg-dot cg-s1" cx="698.0" cy="176.0" r="4"><title>coef_distance_piecewise_linear_from_5_to_15_miles: 0.246 here, 0.256 by ActivitySim, standard error 0.101</title></circle>
+<circle class="cg-dot cg-s1" cx="787.0" cy="102.4" r="4"><title>coef_mode_choice_logsum: 0.638 here, 0.731 by ActivitySim, standard error 0.089</title></circle>
+</svg>
+</div>
+<p>You can run it: <a class="reference internal" href="examples.html#mtc-estimation"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">examples/mtc_estimation</span></code></span></a> fetches the survey and fits 24 models in about a minute
+and a half.</p>
+<details>
+<summary>What was compared, and what is left out of the chart</summary>
+<ul class="simple">
+<li><p><strong>The utilities are ActivitySim's</strong>: for every tour and trip by every mode, and every zone its destination models sample,
+the largest difference is 0.000004.</p></li>
+<li><p><strong>Cars and free parking</strong>: 49 of 55 coefficients are within a tenth of a standard error. The other six are not shown, as
+only sums of them count: everyone in the survey lives in San Francisco, so a constant and its San Francisco one move together. The
+sums agree. We <a class="reference internal" href="#what-is-held">hold one of the two</a>; ActivitySim moves both, and some run off (one is 568, ours is 10).
+CI fits these two models again on every change and compares them with the published values, and all 24 of the example at night when code changed.</p></li>
+<li><p><strong>Where people go</strong>: all 39 are within 1.1 standard errors. They need not be equal, as ActivitySim fits to a sample of zones.
+The survey's destinations look almost random: even fitted, these models are less likely than an equal chance for every zone.
+So they check the tool, and say nothing about how far people travel.</p></li>
+<li><p><strong>Tour and trip modes</strong> are not in the chart. ActivitySim's tool fits them a little differently from how ActivitySim runs them.
+With the same model and the same coefficients the two agree within 0.005 standard errors. The example's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> says what differs.</p></li>
+<li><p>ActivitySim made this survey with a model run. It checks the tool, not how San Francisco travels.</p></li>
+</ul>
+</details>
+<section id="estimate-a-model">
+<h2>Estimate a model<a class="headerlink" href="#estimate-a-model" title="Link to this heading">¶</a></h2>
+<p><strong>1. Make a project of the survey.</strong> It <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> yours and has the
+survey's own tables, with the choices as columns:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># survey/project.yaml</span>
+<span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../my_project</span>
+<span class="nt">skims</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../my_project/inputs/skims.omx</span><span class="w">    </span><span class="c1"># from the survey's inputs/ folder</span>
+<span class="nt">inputs</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">zones</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">land_use</span><span class="p p-Indicator">,</span><span class="nt"> rename</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">TAZ</span><span class="p">:</span><span class="w"> </span><span class="nv">zone_id</span><span class="p p-Indicator">,</span><span class="nt"> COUNTY</span><span class="p">:</span><span class="w"> </span><span class="nv">county_id</span><span class="p p-Indicator">}}</span><span class="w">    </span><span class="c1"># an entry replaces your project's whole</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">households</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">persons</span><span class="p p-Indicator">,</span><span class="nt"> links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">household</span><span class="p">:</span><span class="w"> </span><span class="nv">household_id</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">tours</span><span class="p p-Indicator">,</span><span class="nt"> links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">person</span><span class="p">:</span><span class="w"> </span><span class="nv">person_id</span><span class="p p-Indicator">,</span><span class="nt"> parent_tour</span><span class="p">:</span><span class="w"> </span><span class="nv">parent_tour_id</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="nt">trips</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">trips</span><span class="p p-Indicator">,</span><span class="nt"> links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_id</span><span class="p p-Indicator">,</span><span class="nt"> person</span><span class="p">:</span><span class="w"> </span><span class="nv">person_id</span><span class="p p-Indicator">}}</span>
+</pre></div>
+</div>
+<p>A column that your project does not declare, such as an observed choice under another name or a weight, goes in an
+entities.yaml of the survey's own:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># survey/packages/activitysim/entities.yaml</span>
+<span class="nt">entities</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">trips</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="nv">trip_id</span><span class="p p-Indicator">,</span><span class="nt"> attrs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">reported_mode</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">expansion_factor</span><span class="p p-Indicator">]}</span>
+</pre></div>
+</div>
+<p>When the survey's files hold every column the models read, that is all. When they lack one, <code class="docutils literal notranslate"><span class="pre">lint</span></code> names the step that
+makes it. If another model chooses it (a tour's start), the survey must hold it. If a step works it out (accessibility), list
+that step in a package.yaml of the survey's own; the models need not be there:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># survey/packages/activitysim/package.yaml</span>
+<span class="nt">package</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activitysim</span>
+<span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">accessibility</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">accessibility_peak</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">accessibility_offpeak</span><span class="p p-Indicator">]</span><span class="w">    </span><span class="c1"># an import from ActivitySim has one: accessibility</span>
+</pre></div>
+</div>
+<p>The survey does not take your project's <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, nor the stages and loops of its <code class="docutils literal notranslate"><span class="pre">run:</span></code>, and it needs no input that the
+models do not read, such as a road network. Keep changed coefficients in your project, not in the survey's.</p>
+<p><strong>2. Name the models</strong>, in your project:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_project/estimations/modes/estimation.yaml</span>
+<span class="nt">survey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../../survey</span><span class="w">                 </span><span class="c1"># from this file's folder</span>
+<span class="nt">models</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w">                     </span><span class="c1"># observed in the column the model writes, tours.tour_mode</span>
+<span class="w">  </span><span class="nt">trip_mode_choice</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">observed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips.reported_mode</span><span class="w">       </span><span class="c1"># or in another column</span>
+<span class="w">    </span><span class="nt">weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips.expansion_factor</span><span class="w">      </span><span class="c1"># leave out to count every chooser once</span>
+</pre></div>
+</div>
+<p>A yes or no may be observed in any True/False column. For alternatives that are the rows of a grid
+(<code class="docutils literal notranslate"><span class="pre">alternatives_from:</span> <span class="pre">{grid:</span> <span class="pre">...}</span></code>) the column holds the row's number, from 0. Two models of one name, in two packages, go in
+two estimations.</p>
+<p><strong>3. Say which coefficients to fit.</strong> A project made by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> has this already: a
+<code class="docutils literal notranslate"><span class="pre">&lt;spec&gt;.parameters.yaml</span></code> beside each spec, with ActivitySim's own coefficients. Where ActivitySim's spec has the numbers
+themselves (most of ARC's), that file holds them all, so name the ones to fit yourself. Otherwise add it to estimation.yaml. The
+shortest way fits every coefficient the survey can tell, each by itself, and holds the rest:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">trip_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"*"</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">each</span>
+</pre></div>
+</div>
+<p>Or name them. A coefficient belongs to one entry:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">trip_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"asc[*/bus]"</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># name[index/alternative], as in the coefficients CSV</span>
+<span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">index</span><span class="w">                                </span><span class="c1"># one number for each value of the index</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">trip_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">b_time</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">b_wait</span><span class="p p-Indicator">]}</span><span class="w">  </span><span class="c1"># one number for all these cells</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">time</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">trip_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="nv">b_cost</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">keep_sign</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">fixed</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">trip_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"asc[*/walk]"</span><span class="p p-Indicator">]</span><span class="w">             </span><span class="c1"># cells that keep their values</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>In <code class="docutils literal notranslate"><span class="pre">rows:</span></code> and <code class="docutils literal notranslate"><span class="pre">fixed:</span></code></p></th>
+<th class="head"><p>Picks</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">asc</span></code></p></td>
+<td><p>every cell of that name</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">asc[*/bus]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*</span></code> is any text</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">asc[low/bus|rail]</span></code></p></td>
+<td><p>either</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">asc[[*]/bus]</span></code></p></td>
+<td><p>only the CSV's own <code class="docutils literal notranslate"><span class="pre">*</span></code> row</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">{re:</span> <span class="pre">&quot;^asc&quot;}</span></code></p></td>
+<td><p>what the regular expression finds</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">group:</span></code></p></th>
+<th class="head"><p>Fits</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>nothing, or <code class="docutils literal notranslate"><span class="pre">one</span></code></p></td>
+<td><p><strong>one number for all the cells of the entry</strong>. Cells that differ now become equal, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">each</span></code></p></td>
+<td><p>a number for every cell</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code>, <code class="docutils literal notranslate"><span class="pre">alt</span></code> or a list of them</p></td>
+<td><p>a number for each value of these</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For a constant with a cell per income and mode:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 180" role="img" aria-label="Four ways to fit the nine cells of a constant by income and mode. Without group, one number for all. With group: index a number for each income. With group: alt a number for each mode. With group: each a number for every cell.">
+  <defs><marker id="cg-egnone" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-code cg-strong" x="128" y="20" text-anchor="middle">no group:, or one</text>
+  <text class="cg-sub" x="128" y="38" text-anchor="middle">1 number</text>
+  <text class="cg-sub" x="84" y="60" text-anchor="middle">bus</text>
+  <text class="cg-sub" x="128" y="60" text-anchor="middle">rail</text>
+  <text class="cg-sub" x="172" y="60" text-anchor="middle">walk</text>
+  <text class="cg-sub" x="54" y="83" text-anchor="end">low</text>
+  <rect class="cg-e1" x="64" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="84" y="82" text-anchor="middle">a</text>
+  <rect class="cg-e1" x="108" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="128" y="82" text-anchor="middle">a</text>
+  <rect class="cg-e1" x="152" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="172" y="82" text-anchor="middle">a</text>
+  <text class="cg-sub" x="54" y="111" text-anchor="end">mid</text>
+  <rect class="cg-e1" x="64" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="84" y="110" text-anchor="middle">a</text>
+  <rect class="cg-e1" x="108" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="128" y="110" text-anchor="middle">a</text>
+  <rect class="cg-e1" x="152" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="172" y="110" text-anchor="middle">a</text>
+  <text class="cg-sub" x="54" y="139" text-anchor="end">high</text>
+  <rect class="cg-e1" x="64" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="84" y="138" text-anchor="middle">a</text>
+  <rect class="cg-e1" x="108" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="128" y="138" text-anchor="middle">a</text>
+  <rect class="cg-e1" x="152" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="172" y="138" text-anchor="middle">a</text>
+  <text class="cg-code cg-strong" x="340" y="20" text-anchor="middle">group: index</text>
+  <text class="cg-sub" x="340" y="38" text-anchor="middle">3: one per income</text>
+  <text class="cg-sub" x="296" y="60" text-anchor="middle">bus</text>
+  <text class="cg-sub" x="340" y="60" text-anchor="middle">rail</text>
+  <text class="cg-sub" x="384" y="60" text-anchor="middle">walk</text>
+  <text class="cg-sub" x="266" y="83" text-anchor="end">low</text>
+  <rect class="cg-e1" x="276" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="296" y="82" text-anchor="middle">a</text>
+  <rect class="cg-e1" x="320" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="340" y="82" text-anchor="middle">a</text>
+  <rect class="cg-e1" x="364" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="384" y="82" text-anchor="middle">a</text>
+  <text class="cg-sub" x="266" y="111" text-anchor="end">mid</text>
+  <rect class="cg-e2" x="276" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="296" y="110" text-anchor="middle">b</text>
+  <rect class="cg-e2" x="320" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="340" y="110" text-anchor="middle">b</text>
+  <rect class="cg-e2" x="364" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="384" y="110" text-anchor="middle">b</text>
+  <text class="cg-sub" x="266" y="139" text-anchor="end">high</text>
+  <rect class="cg-e3" x="276" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="296" y="138" text-anchor="middle">c</text>
+  <rect class="cg-e3" x="320" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="340" y="138" text-anchor="middle">c</text>
+  <rect class="cg-e3" x="364" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="384" y="138" text-anchor="middle">c</text>
+  <text class="cg-code cg-strong" x="552" y="20" text-anchor="middle">group: alt</text>
+  <text class="cg-sub" x="552" y="38" text-anchor="middle">3: one per mode</text>
+  <text class="cg-sub" x="508" y="60" text-anchor="middle">bus</text>
+  <text class="cg-sub" x="552" y="60" text-anchor="middle">rail</text>
+  <text class="cg-sub" x="596" y="60" text-anchor="middle">walk</text>
+  <text class="cg-sub" x="478" y="83" text-anchor="end">low</text>
+  <rect class="cg-e1" x="488" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="508" y="82" text-anchor="middle">a</text>
+  <rect class="cg-e2" x="532" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="552" y="82" text-anchor="middle">b</text>
+  <rect class="cg-e3" x="576" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="596" y="82" text-anchor="middle">c</text>
+  <text class="cg-sub" x="478" y="111" text-anchor="end">mid</text>
+  <rect class="cg-e1" x="488" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="508" y="110" text-anchor="middle">a</text>
+  <rect class="cg-e2" x="532" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="552" y="110" text-anchor="middle">b</text>
+  <rect class="cg-e3" x="576" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="596" y="110" text-anchor="middle">c</text>
+  <text class="cg-sub" x="478" y="139" text-anchor="end">high</text>
+  <rect class="cg-e1" x="488" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="508" y="138" text-anchor="middle">a</text>
+  <rect class="cg-e2" x="532" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="552" y="138" text-anchor="middle">b</text>
+  <rect class="cg-e3" x="576" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="596" y="138" text-anchor="middle">c</text>
+  <text class="cg-code cg-strong" x="764" y="20" text-anchor="middle">group: each</text>
+  <text class="cg-sub" x="764" y="38" text-anchor="middle">9: every cell by itself</text>
+  <text class="cg-sub" x="720" y="60" text-anchor="middle">bus</text>
+  <text class="cg-sub" x="764" y="60" text-anchor="middle">rail</text>
+  <text class="cg-sub" x="808" y="60" text-anchor="middle">walk</text>
+  <text class="cg-sub" x="690" y="83" text-anchor="end">low</text>
+  <rect class="cg-cell" x="700" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="720" y="82" text-anchor="middle">a</text>
+  <rect class="cg-cell" x="744" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="764" y="82" text-anchor="middle">b</text>
+  <rect class="cg-cell" x="788" y="66" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="808" y="82" text-anchor="middle">c</text>
+  <text class="cg-sub" x="690" y="111" text-anchor="end">mid</text>
+  <rect class="cg-cell" x="700" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="720" y="110" text-anchor="middle">d</text>
+  <rect class="cg-cell" x="744" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="764" y="110" text-anchor="middle">e</text>
+  <rect class="cg-cell" x="788" y="94" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="808" y="110" text-anchor="middle">f</text>
+  <text class="cg-sub" x="690" y="139" text-anchor="end">high</text>
+  <rect class="cg-cell" x="700" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="720" y="138" text-anchor="middle">g</text>
+  <rect class="cg-cell" x="744" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="764" y="138" text-anchor="middle">h</text>
+  <rect class="cg-cell" x="788" y="122" width="40" height="24" rx="4"/>
+  <text class="cg-code" x="808" y="138" text-anchor="middle">i</text>
+  <text class="cg-sub" x="430" y="172" text-anchor="middle">Cells with the same letter get one number</text>
+</svg>
+</div>
+<p>A row of the CSV for several keys (<code class="docutils literal notranslate"><span class="pre">work|school</span></code>) is one cell. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">schema</span> <span class="pre">my_project</span> <span class="pre">--vscode</span></code> makes VS Code check
+these files as you type.</p>
+<p><strong>4. Check it, then fit:</strong></p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project <span class="na">--estimation</span> modes
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project
+<span class="go">modes: 2 models on the tables of /work/survey</span>
+<span class="go">  runs first: accessibility_peak, accessibility_offpeak</span>
+<span class="go">  tour_mode_choice  observed: tours.tour_mode</span>
+<span class="go">  trip_mode_choice  observed: trips.reported_mode, weighted by trips.expansion_factor</span>
+<span class="go">  fits 279 coefficients of tour_mode_choice</span>
+<span class="go">  fits 264 coefficients of trip_mode_choice</span>
+<span class="go">tour_mode_choice: writing the bundle</span>
+<span class="go">tour_mode_choice: 35,609 of 35,788 choosers written</span>
+<span class="go">  left out 179: the observed alternative is not available to them: DRIVE_HVY 54, WALK_HVY 22, WALK_LRF 20, ...</span>
+<span class="go">...</span>
+</pre></div>
+</div>
+<p>Then, for each model, what the fit did. This one is of 5,000 made-up households in the Bay Area example:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>trip_mode_choice: 95 of 264 coefficients fitted to 43,580 choosers
+  log-likelihood -18,338.1 now, -18,291.3 fitted; 4 steps, 9.4 s
+  held 100: too few choices tell
+  held 69: changes no one's choice
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--estimation</span></code> loads no data. <code class="docutils literal notranslate"><span class="pre">estimate</span></code> checks each observed choice. A long fit says how far it is.</p>
+<p>A list of several models is fitted <a class="reference internal" href="#several-models-in-order">one after the other</a>.</p>
+<p><strong>5. Read <code class="docutils literal notranslate"><span class="pre">runs/modes/estimation/report.md</span></code>, and try the new values.</strong> They are a scenario, so your project has not changed.
+The report sets the share of each mode as observed beside the shares by the present and the fitted values; look there
+first when a constant is fixed, held or shared:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> my_project <span class="na">--scenario</span> modes_estimated
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--accept</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--accept</span></code> makes them the project's own. A row your project already changes gets its new value where it stands, and the
+rest go to a CSV under <code class="docutils literal notranslate"><span class="pre">coefficients/</span></code> that project.yaml then names. It does not fit again. It refuses, and writes nothing,
+when the last fit did not settle, or when a fitted model has changed since: a coefficient, a constant, its spec or a
+logsum it reads.</p>
+</section>
+<section id="what-is-fitted">
+<h2>What is fitted<a class="headerlink" href="#what-is-fitted" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>Plain and nested logit</strong>, with each coefficient that multiplies something in the utilities. Two may multiply each other,
+as in cost times the value of time. The cost may start at 0 or with the wrong sign. When it has <code class="docutils literal notranslate"><span class="pre">keep_sign:</span> <span class="pre">true</span></code> and
+the choices want it on the other side of 0, it stops at 0 and the report says so. If a value of time that multiplies it is
+fitted too, the fit does not settle, as the two would run away together.</p></li>
+<li><p><strong>Models that share a coefficients file are fitted together</strong>, as ActivitySim's tour mode and at-work subtour mode
+are. So are models that one entry of <code class="docutils literal notranslate"><span class="pre">parameters:</span></code> names together.</p></li>
+<li><p><strong>An entry for a model in estimation.yaml replaces its <code class="docutils literal notranslate"><span class="pre">.parameters.yaml</span></code> whole.</strong> <code class="docutils literal notranslate"><span class="pre">fixed:</span></code> always counts. The report says
+which file was used.</p></li>
+<li><p><strong>One number for cells that differ now</strong> can fit worse than the values they have. The report warns when it does.</p></li>
+<li><p><strong>The scales of nests</strong>, each between 0 and that of the nest around its own (<a class="reference internal" href="#nest-scales">more</a>).</p></li>
+<li><p><strong>The weights in the size of a zone</strong> (<a class="reference internal" href="#the-size-of-a-zone">more</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">move:</span></code> and <code class="docutils literal notranslate"><span class="pre">bounds:</span></code> limit a number: <code class="docutils literal notranslate"><span class="pre">move:</span> <span class="pre">[-0.5,</span> <span class="pre">0.5]</span></code> from where it is now, <code class="docutils literal notranslate"><span class="pre">bounds:</span> <span class="pre">[0,</span> <span class="pre">1]</span></code> in all. Without them it
+goes where the choices take it.</p></li>
+<li><p>A coefficient cannot be called <code class="docutils literal notranslate"><span class="pre">fixed</span></code>, <code class="docutils literal notranslate"><span class="pre">chosen</span></code>, <code class="docutils literal notranslate"><span class="pre">alternative</span></code> or <code class="docutils literal notranslate"><span class="pre">sample_correction</span></code>, nor a weight of a size <code class="docutils literal notranslate"><span class="pre">base</span></code>: the
+bundle has columns of those names. <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so.</p></li>
+</ul>
+<section id="several-models-in-order">
+<h3>Several models, in order<a class="headerlink" href="#several-models-in-order" title="Link to this heading">¶</a></h3>
+<p>A destination model reads the logsum of tour mode choice: how easy each zone is to reach by all the modes together. So
+fit the modes first. Models are fitted in the order of <code class="docutils literal notranslate"><span class="pre">models:</span></code>, and each one reads the new values of those before it:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 94" role="img" aria-label="Models are fitted in order: tour mode choice first, its new values give a new logsum, and the destination model is fitted with that logsum.">
+  <defs><marker id="cg-ordhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="10" width="180" height="74" rx="10"/>
+  <text class="cg-name" x="100" y="34" text-anchor="middle">Fit 1</text>
+  <text class="cg-code" x="100" y="52" text-anchor="middle">tours.tour_mode</text>
+  <text class="cg-sub" x="100" y="69" text-anchor="middle">the choice of mode</text>
+  <rect class="cg-on" x="240" y="10" width="150" height="74" rx="10"/>
+  <text class="cg-name" x="315" y="34" text-anchor="middle">New values</text>
+  <text class="cg-sub" x="315" y="52" text-anchor="middle">of time, cost and</text>
+  <text class="cg-sub" x="315" y="69" text-anchor="middle">each mode</text>
+  <rect class="cg-on" x="440" y="10" width="160" height="74" rx="10"/>
+  <text class="cg-name" x="520" y="34" text-anchor="middle">New logsum</text>
+  <text class="cg-sub" x="520" y="52" text-anchor="middle">how easy each zone is</text>
+  <text class="cg-sub" x="520" y="69" text-anchor="middle">to reach, all modes</text>
+  <rect class="cg-box" x="650" y="10" width="200" height="74" rx="10"/>
+  <text class="cg-name" x="750" y="34" text-anchor="middle">Fit 2</text>
+  <text class="cg-code" x="750" y="52" text-anchor="middle">tours.destination</text>
+  <text class="cg-sub" x="750" y="69" text-anchor="middle">the choice of destination</text>
+  <path class="cg-arrow" d="M190,47 L238,47" marker-end="url(#cg-ordhead)"/>
+  <path class="cg-arrow" d="M390,47 L438,47" marker-end="url(#cg-ordhead)"/>
+  <path class="cg-arrow" d="M600,47 L648,47" marker-end="url(#cg-ordhead)"/>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">models</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w">                 </span><span class="c1"># fitted first</span>
+<span class="w">  </span><span class="nt">non_mandatory_tour_destination</span><span class="p">:</span><span class="w">   </span><span class="c1"># its logsum has the new tour mode values</span>
+<span class="w">    </span><span class="nt">observed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours.destination</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>In the wrong order, <code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate</span></code> stop and print the right one.</p></li>
+<li><p>You can also accept the modes first and fit the destination in an estimation of its own. Its logsum has the accepted values.</p></li>
+<li><p>When a fit does not settle, the models that read its logsum are not fitted. The others are. No value is kept.</p></li>
+<li><p>The standard errors take the logsum as known: its own error is not in them. The report says so.</p></li>
+<li><p>A step that runs before the models, such as disaggregate accessibility, has the project's old values. Lint and the
+report name it.</p></li>
+</ul>
+</section>
+<section id="tours-in-rounds">
+<h3>Tours in rounds<a class="headerlink" href="#tours-in-rounds" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/estimate-day.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/estimate-day.mp4" aria-label="Video: Fit a whole day to your survey, 1:48"></video>
+<figcaption><strong>Video, 1:48.</strong> Day patterns, joint tours, tour times and stops, each fitted to what its turn in a run would see. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Tours are scheduled one after the other, and each takes the hours that are still free. A survey has the whole day at once.
+So each model is fitted as its turn in your project's run finds the day:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 226" role="img" aria-label="A person's day at the turn of each scheduling model. The survey holds the whole day: work from 8 to 17, dinner from 18 to 20 and shopping from 20 to 22. When work tours are fitted every hour is free. When joint tours are fitted the hours of work are taken. When other tours are fitted those of work and dinner are taken.">
+  <text class="cg-sub" x="342.0" y="16" text-anchor="middle">6:00</text>
+  <text class="cg-sub" x="398.0" y="16" text-anchor="middle">8:00</text>
+  <text class="cg-sub" x="454.0" y="16" text-anchor="middle">10:00</text>
+  <text class="cg-sub" x="510.0" y="16" text-anchor="middle">12:00</text>
+  <text class="cg-sub" x="566.0" y="16" text-anchor="middle">14:00</text>
+  <text class="cg-sub" x="622.0" y="16" text-anchor="middle">16:00</text>
+  <text class="cg-sub" x="678.0" y="16" text-anchor="middle">18:00</text>
+  <text class="cg-sub" x="734.0" y="16" text-anchor="middle">20:00</text>
+  <text class="cg-sub" x="790.0" y="16" text-anchor="middle">22:00</text>
+  <text class="cg-name" x="10" y="41">What the person told us</text>
+  <text class="cg-sub" x="10" y="58">the whole day at once</text>
+  <rect class="cg-cell" x="301" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="329" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="357" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="385" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="413" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="441" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="469" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="497" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="525" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="553" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="581" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="609" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="637" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="665" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="693" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="721" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="749" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="777" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="805" y="28" width="26" height="34" rx="3"/>
+  <rect class="cg-box" x="385" y="28" width="250" height="34" rx="3"/>
+  <text class="cg-sub" x="510.0" y="49" text-anchor="middle">work</text>
+  <rect class="cg-box" x="665" y="28" width="54" height="34" rx="3"/>
+  <text class="cg-sub" x="692.0" y="49" text-anchor="middle">dinner</text>
+  <rect class="cg-box" x="721" y="28" width="54" height="34" rx="3"/>
+  <text class="cg-sub" x="748.0" y="49" text-anchor="middle">shop</text>
+  <line class="cg-zoomline" x1="10" y1="76" x2="850" y2="76"/>
+  <text class="cg-name" x="10" y="103">Fit work tours</text>
+  <text class="cg-sub" x="10" y="120">every hour is still free</text>
+  <rect class="cg-cell" x="301" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="329" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="357" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="385" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="413" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="441" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="469" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="497" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="525" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="553" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="581" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="609" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="637" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="665" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="693" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="721" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="749" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="777" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="805" y="90" width="26" height="34" rx="3"/>
+  <rect class="cg-on" x="385" y="90" width="250" height="34" rx="3"/>
+  <text class="cg-name" x="510.0" y="111" text-anchor="middle">chosen</text>
+  <text class="cg-name" x="10" y="149">Fit joint tours</text>
+  <text class="cg-sub" x="10" y="166">work has its hours</text>
+  <rect class="cg-cell" x="301" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="329" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="357" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="385" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="413" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="441" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="469" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="497" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="525" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="553" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="581" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="609" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="637" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="665" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="693" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="721" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="749" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="777" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="805" y="136" width="26" height="34" rx="3"/>
+  <rect class="cg-box" x="385" y="136" width="250" height="34" rx="3"/>
+  <text class="cg-sub" x="510.0" y="157" text-anchor="middle">work</text>
+  <rect class="cg-on" x="665" y="136" width="54" height="34" rx="3"/>
+  <text class="cg-name" x="692.0" y="157" text-anchor="middle">chosen</text>
+  <text class="cg-name" x="10" y="195">Fit other tours</text>
+  <text class="cg-sub" x="10" y="212">so has dinner</text>
+  <rect class="cg-cell" x="301" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="329" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="357" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="385" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="413" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="441" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="469" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="497" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="525" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="553" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="581" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="609" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="637" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="665" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="693" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="721" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="749" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="777" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-cell" x="805" y="182" width="26" height="34" rx="3"/>
+  <rect class="cg-box" x="385" y="182" width="250" height="34" rx="3"/>
+  <text class="cg-sub" x="510.0" y="203" text-anchor="middle">work</text>
+  <rect class="cg-box" x="665" y="182" width="54" height="34" rx="3"/>
+  <text class="cg-sub" x="692.0" y="203" text-anchor="middle">dinner</text>
+  <rect class="cg-on" x="721" y="182" width="54" height="34" rx="3"/>
+  <text class="cg-name" x="748.0" y="203" text-anchor="middle">chosen</text>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">models</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">mandatory_tour_scheduling_work</span><span class="p">:</span><span class="w">   </span><span class="c1"># observed: tours.start and end</span>
+<span class="w">  </span><span class="nt">joint_tour_scheduling</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">non_mandatory_tour_frequency</span><span class="p">:</span><span class="w">     </span><span class="c1"># reads the longest free time</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>The survey needs the number of each tour</strong> that <code class="docutils literal notranslate"><span class="pre">rounds:</span></code> names (<code class="docutils literal notranslate"><span class="pre">tour_num</span></code>): the order in which a person's tours are
+scheduled. <code class="docutils literal notranslate"><span class="pre">examples/mtc_estimation/survey/adapters.py</span></code> makes it from the tours' types.</p></li>
+<li><p><strong>The hours of a joint tour are those of everyone on it.</strong> They come from the survey's <code class="docutils literal notranslate"><span class="pre">joint_tour_participants</span></code>, a row
+for each person on each joint tour. Lint asks for the table when a model needs it.</p></li>
+<li><p><strong>A stop is chosen on the way to the end of its leg</strong>, so trip destination reads the time from there to where the leg ends.
+Give the trips their own start (<code class="docutils literal notranslate"><span class="pre">trips.origin</span></code>) and <code class="docutils literal notranslate"><span class="pre">trips.school_escort</span></code>, true or false, when the project has escorting.</p></li>
+</ul>
+</section>
+<section id="vehicles">
+<h3>Vehicles<a class="headerlink" href="#vehicles" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/estimate-vehicles.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/6896f9e83016ef8c7c71e2af65626e0363522aa4/videos/estimate-vehicles.mp4" aria-label="Video: Fit the vehicles of your survey, 1:29"></video>
+<figcaption><strong>Video, 1:29.</strong> The types of vehicle a household owns, chosen one by one, and the vehicle each tour uses. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>A household's vehicles are chosen one by one, and each depends on those before it: a household with an SUV may want no
+second one. A survey has them all at once, so each is fitted with only the earlier ones in view:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 226" role="img" aria-label="The vehicles of a household as each is fitted. The survey holds all three: an SUV, a car and a van. When the first is fitted the household has none yet. When the second is fitted it has the SUV. When the third is fitted it has the SUV and the car.">
+  <text class="cg-sub" x="390.0" y="16" text-anchor="middle">vehicle 1</text>
+  <text class="cg-sub" x="576.0" y="16" text-anchor="middle">vehicle 2</text>
+  <text class="cg-sub" x="762.0" y="16" text-anchor="middle">vehicle 3</text>
+  <text class="cg-name" x="10" y="41">What the household told us</text>
+  <text class="cg-sub" x="10" y="58">every vehicle at once</text>
+  <rect class="cg-box" x="301" y="28" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="390.0" y="49" text-anchor="middle">SUV, 4 years, gas</text>
+  <rect class="cg-box" x="487" y="28" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="576.0" y="49" text-anchor="middle">Car, 10 years, gas</text>
+  <rect class="cg-box" x="673" y="28" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="762.0" y="49" text-anchor="middle">Van, 2 years, hybrid</text>
+  <line class="cg-zoomline" x1="10" y1="76" x2="850" y2="76"/>
+  <text class="cg-name" x="10" y="103">Fit vehicle 1</text>
+  <text class="cg-sub" x="10" y="120">the household has none yet</text>
+  <rect class="cg-on" x="301" y="90" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="390.0" y="111" text-anchor="middle">chosen of 500 types</text>
+  <rect class="cg-cell" x="487" y="90" width="178" height="34" rx="3"/>
+  <rect class="cg-cell" x="673" y="90" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="10" y="149">Fit vehicle 2</text>
+  <text class="cg-sub" x="10" y="166">it has an SUV</text>
+  <rect class="cg-box" x="301" y="136" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="390.0" y="157" text-anchor="middle">SUV, 4 years, gas</text>
+  <rect class="cg-on" x="487" y="136" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="576.0" y="157" text-anchor="middle">chosen of 500 types</text>
+  <rect class="cg-cell" x="673" y="136" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="10" y="195">Fit vehicle 3</text>
+  <text class="cg-sub" x="10" y="212">an SUV and a car</text>
+  <rect class="cg-box" x="301" y="182" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="390.0" y="203" text-anchor="middle">SUV, 4 years, gas</text>
+  <rect class="cg-box" x="487" y="182" width="178" height="34" rx="3"/>
+  <text class="cg-sub" x="576.0" y="203" text-anchor="middle">Car, 10 years, gas</text>
+  <rect class="cg-on" x="673" y="182" width="178" height="34" rx="3"/>
+  <text class="cg-name" x="762.0" y="203" text-anchor="middle">chosen of 500 types</text>
+</svg>
+</div>
+<p>Then each tour takes one of them. A run asks this three times, as it does not know yet how many will be in the vehicle. A
+survey knows, so it fills one cell for a tour:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 212" role="img" aria-label="Four tours of a household and the vehicle each used, in the column of the number of people in it. Work was driven alone in the car. Two went shopping in the SUV. All four went to dinner in the van. School was walked, so its row is empty and it is left out. Each filled cell is fitted as one choice among the vehicles of the household and another vehicle.">
+  <text class="cg-sub" x="236.0" y="16" text-anchor="middle">1 person</text>
+  <text class="cg-sub" x="356.0" y="16" text-anchor="middle">2 people</text>
+  <text class="cg-sub" x="476.0" y="16" text-anchor="middle">3 or more</text>
+  <text class="cg-sub" x="560" y="16">what is fitted</text>
+  <text class="cg-name" x="10" y="41">Work</text>
+  <text class="cg-sub" x="10" y="58">drove alone</text>
+  <rect class="cg-on" x="180" y="28" width="112" height="34" rx="3"/>
+  <text class="cg-name" x="236.0" y="49" text-anchor="middle">the car</text>
+  <rect class="cg-cell" x="300" y="28" width="112" height="34" rx="3"/>
+  <rect class="cg-cell" x="420" y="28" width="112" height="34" rx="3"/>
+  <text class="cg-sub" x="560" y="49">1 in it: car, SUV, van or another?</text>
+  <text class="cg-name" x="10" y="87">Shopping</text>
+  <text class="cg-sub" x="10" y="104">two went</text>
+  <rect class="cg-cell" x="180" y="74" width="112" height="34" rx="3"/>
+  <rect class="cg-on" x="300" y="74" width="112" height="34" rx="3"/>
+  <text class="cg-name" x="356.0" y="95" text-anchor="middle">the SUV</text>
+  <rect class="cg-cell" x="420" y="74" width="112" height="34" rx="3"/>
+  <text class="cg-sub" x="560" y="95">2 in it: car, SUV, van or another?</text>
+  <text class="cg-name" x="10" y="133">Dinner</text>
+  <text class="cg-sub" x="10" y="150">all four went</text>
+  <rect class="cg-cell" x="180" y="120" width="112" height="34" rx="3"/>
+  <rect class="cg-cell" x="300" y="120" width="112" height="34" rx="3"/>
+  <rect class="cg-on" x="420" y="120" width="112" height="34" rx="3"/>
+  <text class="cg-name" x="476.0" y="141" text-anchor="middle">the van</text>
+  <text class="cg-sub" x="560" y="141">3 or more: car, SUV, van or another?</text>
+  <text class="cg-name" x="10" y="179">School</text>
+  <text class="cg-sub" x="10" y="196">walked</text>
+  <rect class="cg-cell" x="180" y="166" width="112" height="34" rx="3"/>
+  <rect class="cg-cell" x="300" y="166" width="112" height="34" rx="3"/>
+  <rect class="cg-cell" x="420" y="166" width="112" height="34" rx="3"/>
+  <text class="cg-sub" x="560" y="187">no vehicle: left out</text>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">models</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">vehicle_type_choice</span><span class="p">:</span><span class="w">    </span><span class="c1"># observed: vehicles.body_type, age, fuel_type</span>
+<span class="w">  </span><span class="nt">vehicle_allocation</span><span class="p">:</span><span class="w">     </span><span class="c1"># observed: tours.vehicle_occup_1, _2 and _3_5</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>The survey's table</p></th>
+<th class="head"><p>Holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">vehicles</span></code></p></td>
+<td><p>a row for each vehicle: its <code class="docutils literal notranslate"><span class="pre">household</span></code>, its number there (<code class="docutils literal notranslate"><span class="pre">vehicle_num</span></code>, from 1), and <code class="docutils literal notranslate"><span class="pre">body_type</span></code>, <code class="docutils literal notranslate"><span class="pre">age</span></code> and <code class="docutils literal notranslate"><span class="pre">fuel_type</span></code>, which say its type</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tours</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">vehicle_occup_1</span></code>, <code class="docutils literal notranslate"><span class="pre">vehicle_occup_2</span></code> and <code class="docutils literal notranslate"><span class="pre">vehicle_occup_3_5</span></code>, the vehicle by the number of people in it. Declare them in the survey's entities.yaml, and leave out a column you have nothing for</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>A cell of <code class="docutils literal notranslate"><span class="pre">tours</span></code> holds</strong> the vehicle's number (<code class="docutils literal notranslate"><span class="pre">2</span></code>), its type as a run writes it (<code class="docutils literal notranslate"><span class="pre">SUV_4_Gas</span></code>), or <code class="docutils literal notranslate"><span class="pre">non_hh_veh</span></code> for a vehicle
+from outside the household. A tour with no vehicle has empty cells, and is left out.</p></li>
+<li><p><strong>What follows from the type is filled in</strong>: a vehicle's range, fuel use and cost per mile come from the table of types.</p></li>
+<li><p><strong>A vehicle whose type is not in that table</strong> is left out, and still counts for the ones after it.</p></li>
+<li><p><strong>Number the vehicles in the order your model takes them.</strong> The survey rarely says which was bought first, and the terms on
+what the household already has are read in that order.</p></li>
+</ul>
+<details>
+<summary>Make the columns from a survey that has a vehicle number and a number of people</summary>
+<p>In the survey's <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, give tours a function, <code class="docutils literal notranslate"><span class="pre">python:</span> <span class="pre">adapters.py:tours</span></code>, and write it beside project.yaml:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">tours</span><span class="p">(</span><span class="n">world</span><span class="p">,</span> <span class="n">df</span><span class="p">):</span>
+    <span class="n">people</span><span class="p">,</span> <span class="n">vehicle</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"people_in_vehicle"</span><span class="p">),</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"vehicle_num"</span><span class="p">)</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">String</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+        <span class="n">vehicle_occup_1</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">people</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">vehicle</span><span class="p">),</span>
+        <span class="n">vehicle_occup_2</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">people</span> <span class="o">==</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">vehicle</span><span class="p">),</span>
+        <span class="n">vehicle_occup_3_5</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">people</span> <span class="o">&gt;=</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">vehicle</span><span class="p">),</span>
+    <span class="p">)</span>
+</pre></div>
+</div>
+</details>
+<details>
+<summary>Does it find the right values? 5,000 households of the Bay Area example</summary>
+<p>A run of the MTC starter chose 8,667 vehicles, and one for each tour at each number of people. We took these for a survey
+and fitted every coefficient, on 4 cores:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>Choices</p></th>
+<th class="head"><p>Alternatives</p></th>
+<th class="head"><p>Fitted</p></th>
+<th class="head"><p>Within 1.96 standard errors of the run's value</p></th>
+<th class="head"><p>Bundle</p></th>
+<th class="head"><p>Fit</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Vehicle type</p></td>
+<td><p>8,667</p></td>
+<td><p>500</p></td>
+<td><p>100 of 124</p></td>
+<td><p>98</p></td>
+<td><p>12 s</p></td>
+<td><p>44 s</p></td>
+</tr>
+<tr class="row-odd"><td><p>Vehicle allocation</p></td>
+<td><p>51,456</p></td>
+<td><p>up to 5</p></td>
+<td><p>43 of 44</p></td>
+<td><p>43</p></td>
+<td><p>0.6 s</p></td>
+<td><p>2 s</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>By chance alone about 1 in 20 would fall outside. The other coefficients are held, as these choices cannot tell them.</p>
+</details>
+</section>
+<section id="choices-made-together">
+<h3>Choices made together<a class="headerlink" href="#choices-made-together" title="Link to this heading">¶</a></h3>
+<p>Two models choose for several people at once: the household's day patterns (<code class="docutils literal notranslate"><span class="pre">activitysim.cdap</span></code>) and who goes on a joint tour
+(<code class="docutils literal notranslate"><span class="pre">activitysim.participation</span></code>). They are fitted as they choose: the household, or the party, is one chooser, and its
+alternatives are the combinations.</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 232" role="img" aria-label="Two choices made together. A household of two has 9 combinations of the day patterns M, N and H; Ann works and Ben makes other trips, so they chose MN. A tour of adults and children, with two adults and a child at home, has 3 parties that fit: Ann and the child, Ben and the child, or all three. Two adults alone and a child alone do not fit.">
+  <text class="cg-name" x="10" y="18">A household of two: 9 combinations</text>
+  <text class="cg-name" x="450" y="18">A tour of adults and children: 3 parties fit</text>
+  <text class="cg-name" x="168" y="46" text-anchor="middle">M</text>
+  <text class="cg-name" x="242" y="46" text-anchor="middle">N</text>
+  <text class="cg-name" x="316" y="46" text-anchor="middle">H</text>
+  <text class="cg-sub" x="130" y="46" text-anchor="end">Ben</text>
+  <text class="cg-name" x="100" y="75" text-anchor="middle">M</text>
+  <rect class="cg-cell" x="135" y="54" width="66" height="34" rx="3"/>
+  <text class="cg-code" x="168" y="76" text-anchor="middle">MM</text>
+  <rect class="cg-on" x="209" y="54" width="66" height="34" rx="3"/>
+  <text class="cg-name" x="242" y="76" text-anchor="middle">MN</text>
+  <rect class="cg-cell" x="283" y="54" width="66" height="34" rx="3"/>
+  <text class="cg-code" x="316" y="76" text-anchor="middle">MH</text>
+  <text class="cg-name" x="100" y="117" text-anchor="middle">N</text>
+  <rect class="cg-cell" x="135" y="96" width="66" height="34" rx="3"/>
+  <text class="cg-code" x="168" y="118" text-anchor="middle">NM</text>
+  <rect class="cg-cell" x="209" y="96" width="66" height="34" rx="3"/>
+  <text class="cg-code" x="242" y="118" text-anchor="middle">NN</text>
+  <rect class="cg-cell" x="283" y="96" width="66" height="34" rx="3"/>
+  <text class="cg-code" x="316" y="118" text-anchor="middle">NH</text>
+  <text class="cg-name" x="100" y="159" text-anchor="middle">H</text>
+  <rect class="cg-cell" x="135" y="138" width="66" height="34" rx="3"/>
+  <text class="cg-code" x="168" y="160" text-anchor="middle">HM</text>
+  <rect class="cg-cell" x="209" y="138" width="66" height="34" rx="3"/>
+  <text class="cg-code" x="242" y="160" text-anchor="middle">HN</text>
+  <rect class="cg-cell" x="283" y="138" width="66" height="34" rx="3"/>
+  <text class="cg-code" x="316" y="160" text-anchor="middle">HH</text>
+  <text class="cg-sub" x="10" y="75">Ann</text>
+  <text class="cg-sub" x="10" y="204">Ann works and Ben shops: they chose MN, one of 9.</text>
+  <text class="cg-sub" x="10" y="222">M work or school, N other trips, H home</text>
+  <text class="cg-sub" x="560" y="46" text-anchor="middle">Ann</text>
+  <text class="cg-sub" x="622" y="46" text-anchor="middle">Ben</text>
+  <text class="cg-sub" x="684" y="46" text-anchor="middle">child</text>
+  <rect class="cg-on" x="450" y="54" width="390" height="22" rx="3"/>
+  <text class="cg-name" x="460" y="69">chosen</text>
+  <circle class="cg-c1" cx="560" cy="65" r="5"/>
+  <circle class="cg-cell" cx="622" cy="65" r="5"/>
+  <circle class="cg-c1" cx="684" cy="65" r="5"/>
+  <text class="cg-sub" x="760" y="69">fits</text>
+  <rect class="cg-cell" x="450" y="81" width="390" height="22" rx="3"/>
+  <text class="cg-name" x="460" y="96"></text>
+  <circle class="cg-cell" cx="560" cy="92" r="5"/>
+  <circle class="cg-c1" cx="622" cy="92" r="5"/>
+  <circle class="cg-c1" cx="684" cy="92" r="5"/>
+  <text class="cg-sub" x="760" y="96">fits</text>
+  <rect class="cg-cell" x="450" y="108" width="390" height="22" rx="3"/>
+  <text class="cg-name" x="460" y="123"></text>
+  <circle class="cg-c1" cx="560" cy="119" r="5"/>
+  <circle class="cg-c1" cx="622" cy="119" r="5"/>
+  <circle class="cg-c1" cx="684" cy="119" r="5"/>
+  <text class="cg-sub" x="760" y="123">fits</text>
+  <text class="cg-name" x="460" y="150"></text>
+  <circle class="cg-c1" cx="560" cy="146" r="5"/>
+  <circle class="cg-c1" cx="622" cy="146" r="5"/>
+  <circle class="cg-cell" cx="684" cy="146" r="5"/>
+  <text class="cg-sub" x="760" y="150">no child</text>
+  <text class="cg-name" x="460" y="177"></text>
+  <circle class="cg-cell" cx="560" cy="173" r="5"/>
+  <circle class="cg-cell" cx="622" cy="173" r="5"/>
+  <circle class="cg-c1" cx="684" cy="173" r="5"/>
+  <text class="cg-sub" x="760" y="177">no adult</text>
+  <text class="cg-sub" x="450" y="204">Ann took the child: one of the 3 parties that fit.</text>
+  <text class="cg-sub" x="450" y="222">The others were never possible, so they do not count.</text>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">models</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">cdap</span><span class="p">:</span><span class="w">                          </span><span class="c1"># observed: persons.cdap_activity</span>
+<span class="w">  </span><span class="nt">joint_tour_participation</span><span class="p">:</span><span class="w">      </span><span class="c1"># the rows of joint_tour_participants</span>
+<span class="w">    </span><span class="nt">weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours.survey_weight</span><span class="w">  </span><span class="c1"># of the tour, not the person</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>One missing answer leaves the whole household out</strong>, as nobody can say which combination it chose. The report counts them.</p></li>
+<li><p><strong>Members beyond <code class="docutils literal notranslate"><span class="pre">max_members:</span></code></strong> (five in ActivitySim's day patterns) choose by a model of their own, <code class="docutils literal notranslate"><span class="pre">overflow_model:</span></code>,
+which keeps its values.</p></li>
+<li><p><strong>A party is one of those that fit the tour</strong>: two adults or more, two children or more, or at least one of each. A run
+draws until the party fits, which gives the same chances. A tour with more than 12 candidates is left out.</p></li>
+<li><p>The report's shares are of the members: how many took M, N and H.</p></li>
+</ul>
+<details>
+<summary>Why not each person apart, as ActivitySim's tool fits who goes</summary>
+<p>ActivitySim's tool takes each candidate as a choice of their own between going and not going. But a run never keeps a party that
+does not fit, such as one person alone, so more people go than each alone would, and the fit takes that for a wish to go. We
+made up 30,000 tours of two to five candidates who had no such wish (a constant of 0) and a taste of 1:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Fitted</p></th>
+<th class="head"><p>Constant</p></th>
+<th class="head"><p>Taste</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Each person apart</p></td>
+<td><p>0.89</p></td>
+<td><p>0.85</p></td>
+</tr>
+<tr class="row-odd"><td><p>The party together, as here</p></td>
+<td><p>0.01</p></td>
+<td><p>0.99</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+</section>
+<section id="destinations">
+<h3>Destinations<a class="headerlink" href="#destinations" title="Link to this heading">¶</a></h3>
+<p>A destination model is fitted over every zone, whatever its <code class="docutils literal notranslate"><span class="pre">sample:</span></code> says. The
+rows are read from the bundle's files at each step, so memory does not grow with the survey. With 1,454 zones, on 4 cores:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tours</p></th>
+<th class="head"><p>Bundle</p></th>
+<th class="head"><p>Fit of 17 coefficients</p></th>
+<th class="head"><p>Own memory of the command</p></th>
+<th class="head"><p>Disk</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>7,312</p></td>
+<td><p>8 s</p></td>
+<td><p>3.5 s</p></td>
+<td><p>1.0 GB</p></td>
+<td><p>88 MB</p></td>
+</tr>
+<tr class="row-odd"><td><p>29,824</p></td>
+<td><p>37 s</p></td>
+<td><p>15 s</p></td>
+<td><p>1.1 GB</p></td>
+<td><p>352 MB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>With 10 weights of the size among 29 coefficients, the fit of 7,312 tours takes 8 s.</p>
+<section id="a-sample-of-zones">
+<h4>A sample of zones<a class="headerlink" href="#a-sample-of-zones" title="Link to this heading">¶</a></h4>
+<p>With tens of thousands of zones, every zone for every chooser is too much to write and read. Fit to a sample:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 170" role="img" aria-label="A sample of zones: from every zone, the model's own sample model draws some for each chooser, the zone they chose is added, and the fit is corrected for the draws.">
+  <defs><marker id="cg-samhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-name" x="10" y="18">1. Every zone</text>
+  <text class="cg-name" x="300" y="18">2. Draw, and add the chosen</text>
+  <text class="cg-name" x="590" y="18">3. Fit to those</text>
+  <rect class="cg-cell" x="10" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="27" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="44" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="61" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="78" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="95" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="112" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="129" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="146" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="163" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="10" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="27" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="44" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="61" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="78" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="95" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="112" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="129" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="146" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="163" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="10" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="27" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="44" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="61" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="78" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="95" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="112" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="129" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="146" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="163" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="10" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="27" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="44" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="61" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="78" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="95" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="112" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="129" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="146" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="163" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="10" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="27" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="44" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="61" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="78" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="95" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="112" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="129" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="146" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="163" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="10" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="27" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="44" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="61" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="78" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="95" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="112" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="129" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="146" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="163" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="300" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="317" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="334" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="351" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="368" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="385" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="402" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="419" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="436" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="453" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="300" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="317" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="334" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="351" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="368" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="385" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="402" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="419" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="436" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="453" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="300" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="317" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="334" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="351" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="368" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="385" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="402" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="419" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="436" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="453" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="300" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="317" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="334" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="351" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="368" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="385" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="402" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-c2" x="419" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="436" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="453" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="300" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="317" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="334" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="351" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="368" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="385" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="402" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="419" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="436" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="453" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="300" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="317" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="334" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="351" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="368" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="385" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="402" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="419" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="436" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-cell" x="453" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="658" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="726" y="34" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="675" y="51" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="641" y="68" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="590" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="658" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-c2" x="709" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="726" y="85" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="590" y="102" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="658" y="119" width="13" height="13" rx="2"/>
+  <rect class="cg-c1" x="726" y="119" width="13" height="13" rx="2"/>
+  <path class="cg-arrow" d="M192,83 L288,83" marker-end="url(#cg-samhead)"/>
+  <path class="cg-arrow" d="M482,83 L578,83" marker-end="url(#cg-samhead)"/>
+  <text class="cg-sub" x="240" y="72" text-anchor="middle">the model's own</text>
+  <text class="cg-sub" x="240" y="102" text-anchor="middle">sample: draws</text>
+  <text class="cg-sub" x="530" y="72" text-anchor="middle">corrected for</text>
+  <text class="cg-sub" x="530" y="102" text-anchor="middle">the draws</text>
+  <rect class="cg-c1" x="300" y="150" width="11" height="11" rx="2"/>
+  <text class="cg-sub" x="317" y="160">drawn</text>
+  <rect class="cg-c2" x="370" y="150" width="11" height="11" rx="2"/>
+  <text class="cg-sub" x="387" y="160">the zone they chose</text>
+  <text class="cg-sub" x="10" y="160">too much to write for every chooser</text>
+  <text class="cg-sub" x="590" y="160">the same coefficients, a little less sure</text>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">models</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">workplace_location</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">sample</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">200</span><span class="w">                     </span><span class="c1"># draws for each chooser</span>
+</pre></div>
+</div>
+<p>Each chooser draws that many zones from the model's own <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">sample:</span></code> model</span></a>, and the
+zone they chose is put in. The utilities are corrected for the draws, so the coefficients are those of the choice among
+all the zones, not among the sample.</p>
+<details>
+<summary>How much a sample saves, and what it costs in standard errors</summary>
+<p>Two simulated surveys, fitted on 4 cores (of a slower machine than the table above). The errors are the coefficients' standard errors, as a multiple of those with
+every zone (the median, and the largest):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Survey</p></th>
+<th class="head"><p>Draws</p></th>
+<th class="head"><p>Different zones</p></th>
+<th class="head"><p>Bundle</p></th>
+<th class="head"><p>Fit</p></th>
+<th class="head"><p>Disk</p></th>
+<th class="head"><p>Errors</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Bay Area: 1,454 zones, 7,312 tours, 17 coefficients</p></td>
+<td><p>30</p></td>
+<td><p>24</p></td>
+<td><p>5 s</p></td>
+<td><p>0.4 s</p></td>
+<td><p>5 MB</p></td>
+<td><p>1.02 (1.06)</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>200</p></td>
+<td><p>98</p></td>
+<td><p>4 s</p></td>
+<td><p>0.9 s</p></td>
+<td><p>18 MB</p></td>
+<td><p>1.00 (1.01)</p></td>
+</tr>
+<tr class="row-even"><td><p></p></td>
+<td><p>every zone</p></td>
+<td><p>1,454</p></td>
+<td><p>22 s</p></td>
+<td><p>6 s</p></td>
+<td><p>80 MB</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>San Diego's small example: 874 zones, 11,937 tours, 13 coefficients</p></td>
+<td><p>30</p></td>
+<td><p>25</p></td>
+<td><p>16 s</p></td>
+<td><p>1.5 s</p></td>
+<td><p>19 MB</p></td>
+<td><p>1.15 (1.48)</p></td>
+</tr>
+<tr class="row-even"><td><p></p></td>
+<td><p>200</p></td>
+<td><p>109</p></td>
+<td><p>62 s</p></td>
+<td><p>3.6 s</p></td>
+<td><p>62 MB</p></td>
+<td><p>1.03 (1.12)</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>every zone</p></td>
+<td><p>874</p></td>
+<td><p>386 s</p></td>
+<td><p>9 s</p></td>
+<td><p>110 MB</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>The same with 26 copies of each zone: 22,724 zones</p></td>
+<td><p>30</p></td>
+<td><p>31</p></td>
+<td><p>35 s</p></td>
+<td><p>2 s</p></td>
+<td><p>21 MB</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>200</p></td>
+<td><p>186</p></td>
+<td><p>160 s</p></td>
+<td><p>6 s</p></td>
+<td><p>91 MB</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>All of them gave back the values the choices were simulated with, within about two standard errors. None took more than 1.2 GB of its
+own memory. In San Diego most of the time is the tour mode logsum, which is computed for the sampled zones only.</p>
+</details>
+<ul class="simple">
+<li><p><strong>The number is yours to pick</strong>, and need not be the <code class="docutils literal notranslate"><span class="pre">size:</span></code> a run draws. More draws give smaller standard errors, up to
+those of every zone; the standard errors in the report count what the sample leaves out. A number at or above the number of
+zones takes every zone.</p></li>
+<li><p><strong>Draws are with replacement</strong>, whatever <code class="docutils literal notranslate"><span class="pre">method:</span></code> the spec has. The likely zones are drawn several times, so 200 draws
+give fewer than 200 zones.</p></li>
+<li><p><strong>Log-likelihoods are of the choice among the sampled zones.</strong> Compare them only between fits of the same sample. The same
+survey and number of draws give the same sample, as long as the sample model's coefficients are the same.</p></li>
+<li><p><strong>A run that draws few zones does not quite follow the model.</strong> With 30 draws, 76% of San Diego's tours went to a zone
+within a mile; by the same coefficients over every zone it is 80%. If a run misses the survey's distances though the fit
+matches them, raise <code class="docutils literal notranslate"><span class="pre">size:</span></code> in the spec's <code class="docutils literal notranslate"><span class="pre">sample:</span></code>.</p></li>
+<li><p>A chooser whose zone the sample model gives no chance is left out, and counted.</p></li>
+<li><p>The spec needs a <code class="docutils literal notranslate"><span class="pre">sample:</span></code> model to draw from.</p></li>
+</ul>
+<p><strong>Shadow prices are left out</strong>: a school or work location model is fitted as if each zone had room for all who want it, and
+a choice among dwellings as if each were free.</p>
+</section>
+</section>
+<section id="nest-scales">
+<h3>Nest scales<a class="headerlink" href="#nest-scales" title="Link to this heading">¶</a></h3>
+<p>Name a nest's scale as any coefficient: <code class="docutils literal notranslate"><span class="pre">mu[TRANSIT]</span></code>. Its t in the report says whether the nest is there: how far the scale
+is below that of the nest around its own (1 for the outermost), in standard errors.</p>
+<p>A scale that reaches the one around it stops there, and the report says the nest changes nothing. A scale you hold limits
+those inside it and around it too.</p>
+</section>
+<section id="the-size-of-a-zone">
+<h3>The size of a zone<a class="headerlink" href="#the-size-of-a-zone" title="Link to this heading">¶</a></h3>
+<p>In <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">p.size_jobs</span> <span class="pre">*</span> <span class="pre">dest.jobs</span> <span class="pre">+</span> <span class="pre">p.size_homes</span> <span class="pre">*</span> <span class="pre">dest.homes)</span></code>, <code class="docutils literal notranslate"><span class="pre">size_jobs</span></code> and <code class="docutils literal notranslate"><span class="pre">size_homes</span></code> are weights:</p>
+<ul class="simple">
+<li><p><strong>Only their ratio says much, so one weight is held as the unit</strong>: the one that makes up most of the size of the zones
+people chose. The report names it. Hold another in <code class="docutils literal notranslate"><span class="pre">fixed:</span></code> to make it the unit, or fit every weight with
+<code class="docutils literal notranslate"><span class="pre">hold_size_unit:</span> <span class="pre">false</span></code>. Segments whose sizes share a weight have one unit in all.</p></li>
+<li><p><strong>A weight of 0 stays 0.</strong> To see whether a column belongs in the size, start its weight above 0. One that falls to a
+thousandth of its start is reported as going to zero.</p></li>
+<li><p><strong>A weight stops at a thousand times its start</strong>, and the report says so. The unit then often adds next to nothing: hold
+another weight in <code class="docutils literal notranslate"><span class="pre">fixed:</span></code>.</p></li>
+<li><p>A weight has a standard error and no t, as it cannot be below 0.</p></li>
+<li><p>The term is <code class="docutils literal notranslate"><span class="pre">log(...)</span></code> or <code class="docutils literal notranslate"><span class="pre">log1p(...)</span></code>, with or without a coefficient before it. A number before it (<code class="docutils literal notranslate"><span class="pre">0.5</span> <span class="pre">*</span> <span class="pre">log(...)</span></code>)
+leaves the weights held.</p></li>
+<li><p>The size must be the same for everyone, or everyone of a segment (<code class="docutils literal notranslate"><span class="pre">p.size_jobs[income_group]</span></code>): it reads only
+<code class="docutils literal notranslate"><span class="pre">dest.</span></code> columns. The weights of another keep their values.</p></li>
+</ul>
+<p>An import from ActivitySim lists the weights above 0 of its size terms, and has the zeros under <code class="docutils literal notranslate"><span class="pre">fixed:</span></code>.</p>
+</section>
+<section id="weights-of-the-survey">
+<h3>Weights of the survey<a class="headerlink" href="#weights-of-the-survey" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">weight:</span></code> names a column of the model's own table. When the weight is the household's, give the table a
+<a class="reference internal" href="concepts/entities.html"><span class="std std-doc">derived column</span></a> in the survey, and write <code class="docutils literal notranslate"><span class="pre">weight:</span> <span class="pre">tours.household_weight</span></code>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># survey/packages/activitysim/entities.yaml</span>
+<span class="nt">entities</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="nv">household_id</span><span class="p p-Indicator">,</span><span class="nt"> attrs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">survey_weight</span><span class="p p-Indicator">]}</span>
+<span class="w">  </span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_id</span><span class="p p-Indicator">,</span><span class="nt"> derived</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">household_weight</span><span class="p">:</span><span class="w"> </span><span class="nv">person.household.survey_weight</span><span class="p p-Indicator">}}</span>
+</pre></div>
+</div>
+<p>An empty weight leaves the row out. Text that is no number stops the estimation, which names it.</p>
+<p>Weights count as shares: doubling them all changes nothing. The report says how many choosers of equal weight would say as
+much. The log-likelihoods are weighted sums, so do not test one model against another with their difference.</p>
+</section>
+<section id="what-is-held">
+<h3>What is held<a class="headerlink" href="#what-is-held" title="Link to this heading">¶</a></h3>
+<p>A coefficient the survey cannot tell keeps its value. The report names each one and says why it is held:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Why it is held</p></th>
+<th class="head"><p></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>too few choices tell</p></td>
+<td><p>fewer than 10 choosers ask for a higher value, or for a lower one. <code class="docutils literal notranslate"><span class="pre">min_choosers:</span></code> sets the number</p></td>
+</tr>
+<tr class="row-odd"><td><p>changes no one's choice, or no chooser reads it</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>only moves together with others</p></td>
+<td><p>the choices give their sum or their ratio, not each. The last one is held; name another in <code class="docutils literal notranslate"><span class="pre">fixed:</span></code> to hold that one</p></td>
+</tr>
+<tr class="row-odd"><td><p>inside a term</p></td>
+<td><p>a power, such as a Box-Cox one</p></td>
+</tr>
+<tr class="row-even"><td><p>the unit of its size, or 0 in its size</p></td>
+<td><p><a class="reference internal" href="#the-size-of-a-zone">the size of a zone</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>What is held is judged where the fit starts, and again where it settles. If the choices tell a number by then, such as a
+value of time when the cost started at 0, the fit goes on with it. If two run away together, such as a constant and a
+column that is the same for nearly everyone, one goes back to its value and is held.</p>
+<p><strong>Standard errors</strong> are robust and take the choices of a household together, because one household's choices
+are not independent. They take what is held as known.</p>
+</section>
+</section>
+<section id="who-is-left-out">
+<h2>Who is left out<a class="headerlink" href="#who-is-left-out" title="Link to this heading">¶</a></h2>
+<p>A chooser is left out, and counted, when the model could not have made its choice:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Reason</p></th>
+<th class="head"><p>Usually</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>no observed choice</p></td>
+<td><p>the question was not answered</p></td>
+</tr>
+<tr class="row-odd"><td><p>no weight, or one that is not above 0</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>the observed choice is not an alternative of the model</p></td>
+<td><p>another code or spelling: recode the survey's column</p></td>
+</tr>
+<tr class="row-odd"><td><p>a utility is blank</p></td>
+<td><p>a value the model reads is missing: in a term, in <code class="docutils literal notranslate"><span class="pre">availability:</span></code>, in the model whose logsum it reads, a link (a tour with no person), or the zone or period a skim is read by. The line names the column</p></td>
+</tr>
+<tr class="row-even"><td><p>no alternative is available to them</p></td>
+<td><p>with a sample, also when the sample model leaves them no zone</p></td>
+</tr>
+<tr class="row-odd"><td><p>the observed alternative is not available to them</p></td>
+<td><p>the survey and the model disagree: a transit trip where the skims have no transit</p></td>
+</tr>
+<tr class="row-even"><td><p>the observed alternative is switched off</p></td>
+<td><p>the same, where the spec uses a -999 term. Or a coefficient is in the wrong unit now, such as dollars an hour for dollars a minute</p></td>
+</tr>
+<tr class="row-odd"><td><p>the sample model gives the observed alternative no chance</p></td>
+<td><p>the same, with <a class="reference internal" href="#a-sample-of-zones">a sample of zones</a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">left_out.parquet</span></code> in each bundle names them. Many of one kind point at the spec, the skims or the coding.</p>
+<p>A formula can hide a missing value: <code class="docutils literal notranslate"><span class="pre">where(start</span> <span class="pre">&lt;=</span> <span class="pre">5,</span> <span class="pre">'EA',</span> <span class="pre">...,</span> <span class="pre">'EV')</span></code> makes a tour with no start hour an evening tour.
+Have the survey check for it, and the estimation stops with the tours' ids:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># survey/packages/activitysim/entities.yaml</span>
+<span class="nt">entities</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_id</span><span class="p p-Indicator">,</span><span class="nt"> checks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">that</span><span class="p">:</span><span class="w"> </span><span class="nv">isnull(start) == 0</span><span class="p p-Indicator">,</span><span class="nt"> says</span><span class="p">:</span><span class="w"> </span><span class="nv">a tour has a start hour</span><span class="p p-Indicator">}]}</span>
+</pre></div>
+</div>
+</section>
+<section id="the-files">
+<h2>The files<a class="headerlink" href="#the-files" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">runs/modes/estimation/</span></code> holds the result:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>File</p></th>
+<th class="head"><p>A row per</p></th>
+<th class="head"><p>Holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">report.md</span></code></p></td>
+<td><p></p></td>
+<td><p>the fit, to read</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">estimates.csv</span></code></p></td>
+<td><p>number</p></td>
+<td><p>the value before and after, its standard error, or why it is held. For one number of several cells, <code class="docutils literal notranslate"><span class="pre">before</span></code> is their mean; <code class="docutils literal notranslate"><span class="pre">before_lowest</span></code> and <code class="docutils literal notranslate"><span class="pre">before_highest</span></code> say how far they differ</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cells.csv</span></code></p></td>
+<td><p>cell of a coefficients file</p></td>
+<td><p>the value before and after</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fit.json</span></code></p></td>
+<td><p></p></td>
+<td><p>log-likelihoods, steps, whether each fit settled, and what the models were, for <code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>and <code class="docutils literal notranslate"><span class="pre">runs/modes/estimation/&lt;model&gt;/</span></code> the bundle it was fitted to. <code class="docutils literal notranslate"><span class="pre">--bundle-only</span></code> writes the bundles and stops, for a fit of
+your own. It replaces the last fit's report, so <code class="docutils literal notranslate"><span class="pre">--accept</span></code> then needs a new fit:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>File</p></th>
+<th class="head"><p>A row per</p></th>
+<th class="head"><p>Holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">utilities/*.parquet</span></code></p></td>
+<td><p>chooser and alternative it can choose</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chosen</span></code>, <code class="docutils literal notranslate"><span class="pre">fixed</span></code>, and a column per coefficient: what it multiplies. With a sample of zones, <code class="docutils literal notranslate"><span class="pre">sample_correction</span></code> too, which <code class="docutils literal notranslate"><span class="pre">fixed</span></code> includes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">choosers.parquet</span></code></p></td>
+<td><p>chooser</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">observed</span></code>, <code class="docutils literal notranslate"><span class="pre">weight</span></code>, <code class="docutils literal notranslate"><span class="pre">household</span></code> and the columns the model reads</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">coefficients.csv</span></code></p></td>
+<td><p>value</p></td>
+<td><p>the model's coefficients and constants, as they are now</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">patterns.parquet</span></code></p></td>
+<td><p>combination</p></td>
+<td><p>for a <a class="reference internal" href="#choices-made-together">choice made together</a>: how many of its members take each alternative. The files of <code class="docutils literal notranslate"><span class="pre">utilities/</span></code> then have the number of members first in their names</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parameters.parquet</span></code></p></td>
+<td><p>chooser</p></td>
+<td><p>which row of <code class="docutils literal notranslate"><span class="pre">coefficients.csv</span></code> each coefficient reads (they may differ by purpose or income)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">alternatives.parquet</span></code></p></td>
+<td><p>alternative</p></td>
+<td><p>for a model with size terms: what each weight multiplies, and the rest of the size</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bundle.json</span></code></p></td>
+<td><p></p></td>
+<td><p>the alternatives, the nests, the size terms, each coefficient's formula, what is held, and counts</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">left_out.parquet</span></code>, <code class="docutils literal notranslate"><span class="pre">spec.yaml</span></code></p></td>
+<td><p></p></td>
+<td><p>who is not in the bundle, and the spec</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The utility is <code class="docutils literal notranslate"><span class="pre">fixed</span></code> plus each column times its coefficient, plus the size terms (<code class="docutils literal notranslate"><span class="pre">sizes</span></code> in <code class="docutils literal notranslate"><span class="pre">bundle.json</span></code>). In Python,
+with your own values if you like:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">choicegraph.core.estimation.bundle</span><span class="w"> </span><span class="kn">import</span> <span class="n">Bundle</span>
+
+<span class="n">b</span> <span class="o">=</span> <span class="n">Bundle</span><span class="p">(</span><span class="s2">"my_project/runs/modes/estimation/tour_mode_choice"</span><span class="p">)</span>
+<span class="n">values</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">coefficients</span><span class="p">[</span><span class="s2">"value"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>  <span class="c1"># one per row of coefficients.csv</span>
+<span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*=</span> <span class="mf">1.1</span>
+<span class="n">b</span><span class="o">.</span><span class="n">utilities</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>  <span class="c1"># tour_id, alternative, chosen, utility</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">held</span></code> in <code class="docutils literal notranslate"><span class="pre">bundle.json</span></code> names the values that no column stands for, because they are inside a term (a Box-Cox power).
+<code class="docutils literal notranslate"><span class="pre">logsums_of</span></code> names the models whose logsum this one reads. They have the project's coefficients, or new ones for the models
+of <code class="docutils literal notranslate"><span class="pre">logsums_with_fitted</span></code>, which were fitted before.</p>
+</section>
+<section id="what-it-cannot-do-yet">
+<h2>What it cannot do yet<a class="headerlink" href="#what-it-cannot-do-yet" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>A Python function of <code class="docutils literal notranslate"><span class="pre">prepare:</span></code></strong> reads the survey's tables whole. The hours that later models choose are empty for
+it, as in a run, but the tours they make are there. Lint names the models that have one.</p></li>
+<li><p><strong>Escorted schoolchildren.</strong> In a project with ActivitySim's school escorting, a step after tour mode choice gives a child who is
+driven to school the driver's mode. So give those tours an empty weight: otherwise the fit takes the ride for the child's
+own choice, and the school coefficients come out wrong.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="ui.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">The browser app</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="models/call.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Calling one model</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Estimation</a><ul>
+<li><a class="reference internal" href="#estimate-a-model">Estimate a model</a></li>
+<li><a class="reference internal" href="#what-is-fitted">What is fitted</a><ul>
+<li><a class="reference internal" href="#several-models-in-order">Several models, in order</a></li>
+<li><a class="reference internal" href="#tours-in-rounds">Tours in rounds</a></li>
+<li><a class="reference internal" href="#vehicles">Vehicles</a></li>
+<li><a class="reference internal" href="#choices-made-together">Choices made together</a></li>
+<li><a class="reference internal" href="#destinations">Destinations</a><ul>
+<li><a class="reference internal" href="#a-sample-of-zones">A sample of zones</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#nest-scales">Nest scales</a></li>
+<li><a class="reference internal" href="#the-size-of-a-zone">The size of a zone</a></li>
+<li><a class="reference internal" href="#weights-of-the-survey">Weights of the survey</a></li>
+<li><a class="reference internal" href="#what-is-held">What is held</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#who-is-left-out">Who is left out</a></li>
+<li><a class="reference internal" href="#the-files">The files</a></li>
+<li><a class="reference internal" href="#what-it-cannot-do-yet">What it cannot do yet</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

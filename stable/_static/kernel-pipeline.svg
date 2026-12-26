@@ -1,30 +1,31 @@
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 480" role="img" aria-label="From spec to kernel: a spec becomes a plan, the plan becomes Python source, Numba compiles it into a kernel kept in the cache folder, and the bound model asks the kernel first and falls back to NumPy.">
   <defs><marker id="cg-knhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="24" y="16" width="300" height="64" rx="10"/>
-  <text class="cg-name" x="38" y="41" text-anchor="start">Spec</text>
-  <text class="cg-sub" x="38" y="60" text-anchor="start">YAML terms + CSV coefficients</text>
+  <text class="cg-name" x="38" y="36" text-anchor="start">Spec</text>
+  <text class="cg-sub" x="38" y="55" text-anchor="start">YAML terms + CSV coefficients</text>
   <rect class="cg-box" x="24" y="112" width="300" height="64" rx="10"/>
-  <text class="cg-name" x="38" y="137" text-anchor="start">Plan</text>
-  <text class="cg-sub" x="38" y="156" text-anchor="start">what to compute, value by value: constants,</text>
-  <text class="cg-sub" x="38" y="172" text-anchor="start">coefficient slots, row, zone and skim values</text>
+  <text class="cg-name" x="38" y="132" text-anchor="start">Plan</text>
+  <text class="cg-sub" x="38" y="151" text-anchor="start">what to compute, value by value: constants,</text>
+  <text class="cg-sub" x="38" y="167" text-anchor="start">coefficient slots, row, zone and skim values</text>
   <rect class="cg-box" x="24" y="208" width="300" height="64" rx="10"/>
-  <text class="cg-name" x="38" y="233" text-anchor="start">Python source</text>
-  <text class="cg-sub" x="38" y="252" text-anchor="start">imports only numpy and numba</text>
+  <text class="cg-name" x="38" y="228" text-anchor="start">Python source</text>
+  <text class="cg-sub" x="38" y="247" text-anchor="start">imports only numpy and numba</text>
   <rect class="cg-cmd" x="24" y="304" width="300" height="64" rx="10"/>
-  <text class="cg-name" x="38" y="329" text-anchor="start">Compiled kernel</text>
-  <text class="cg-sub" x="38" y="348" text-anchor="start">Numba machine code</text>
+  <text class="cg-name" x="38" y="324" text-anchor="start">Compiled kernel</text>
+  <text class="cg-sub" x="38" y="343" text-anchor="start">Numba machine code, compiled once and run on</text>
+  <text class="cg-sub" x="38" y="359" text-anchor="start">every core by runtime.py</text>
   <rect class="cg-box" x="24" y="400" width="300" height="64" rx="10"/>
-  <text class="cg-mono" x="38" y="425" text-anchor="start">engine.BoundModel</text>
-  <text class="cg-sub" x="38" y="444" text-anchor="start">asks the kernel first, falls back to NumPy,</text>
-  <text class="cg-sub" x="38" y="460" text-anchor="start">reports which one ran (kernel_report.py)</text>
+  <text class="cg-mono" x="38" y="420" text-anchor="start">engine.BoundModel</text>
+  <text class="cg-sub" x="38" y="439" text-anchor="start">asks the kernel first, falls back to NumPy,</text>
+  <text class="cg-sub" x="38" y="455" text-anchor="start">reports which one ran (report.py)</text>
   <rect class="cg-box" x="460" y="304" width="276" height="64" rx="10"/>
-  <text class="cg-name" x="474" y="329" text-anchor="start">Cache folder</text>
-  <text class="cg-sub" x="474" y="348" text-anchor="start">_cache.py: one file per kernel,</text>
-  <text class="cg-sub" x="474" y="364" text-anchor="start">named by the hash of its source</text>
+  <text class="cg-name" x="474" y="324" text-anchor="start">Cache folder</text>
+  <text class="cg-sub" x="474" y="343" text-anchor="start">cache.py: one file per kernel,</text>
+  <text class="cg-sub" x="474" y="359" text-anchor="start">named by the hash of its source</text>
   <path class="cg-arrow" d="M174.0,82 L174.0,110" marker-end="url(#cg-knhead)"/>
   <text class="cg-code" x="186.0" y="100.0" text-anchor="start">utility_plan.py, logsum_plan.py</text>
   <path class="cg-arrow" d="M174.0,178 L174.0,206" marker-end="url(#cg-knhead)"/>
-  <text class="cg-code" x="186.0" y="196.0" text-anchor="start">kernel_source.py</text>
+  <text class="cg-code" x="186.0" y="196.0" text-anchor="start">source.py</text>
   <path class="cg-arrow" d="M174.0,274 L174.0,302" marker-end="url(#cg-knhead)"/>
   <text class="cg-code" x="186.0" y="292.0" text-anchor="start">utility_numba.py, logsum_numba.py</text>
   <path class="cg-arrow" d="M174.0,370 L174.0,398" marker-end="url(#cg-knhead)"/>

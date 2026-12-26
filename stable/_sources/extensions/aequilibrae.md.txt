@@ -105,7 +105,8 @@ so a package with both steps writes the settings once and has the other step sta
 | `matrices` | the `od_matrices` step to assign (`aequilibrae.assign` needs it; `aequilibrae.free_flow` takes none and writes the skims of the empty network) |
 | `classes` | the matrices' classes that drive. A class may also have `closed` (a column, true on links it can't use) and `pce` (how many cars its vehicles count as). Other classes are ignored |
 | `skims` | for each class, the skims it writes: `time`, or a column of links added up along the path |
-| `scale` | multiplies the trips, for traffic the model doesn't make. A random sample of households is scaled up before this, by `od_matrices` |
+| `trips` | for a class, matrices of vehicles to add to its own: [traffic the models don't make](#traffic-the-models-dont-make) |
+| `scale` | multiplies the trips the run made, when its households stand for more than themselves. A random sample of households is scaled up before this, by `od_matrices` |
 
 There are no defaults for the delay curve, gap, iterations or cores: each changes the
 result or the run time, so the project states them.
@@ -116,6 +117,28 @@ with alpha 0 never slows. A time within a zone is half the time to the nearest o
 zone. A pair of zones with no open path stops the run, and an assignment that ends above
 its gap gives a warning.
 
+### In a loop
+
+A pass does not start afresh:
+
+```{raw} html
+:file: ../_generated/showcase/pass-start.html
+```
+
+```{raw} html
+:file: ../_generated/showcase/video-faster-loop.html
+```
+
+| pass | starts from | stops at |
+| --- | --- | --- |
+| first | empty roads | 10 times `gap:` (0.01 at most), since the second pass's trips [replace these](../models/loops.md#averaging) |
+| second | empty roads as a rule, since its trips are all new: the first pass's are not kept | `gap:` |
+| later ones | the last pass's volumes: the part of its trips that is still made stays where it is, and the new trips are spread over the paths that carried most of them | `gap:` |
+
+The less the trips change, the less there is left to do: on the Bay Area's roads with 50,000 households, AequilibraE needs 17
+iterations in the third pass and 8 in the fourth, where it needs 54 and 48 from empty roads. An assignment also starts from
+empty roads when the links, or the matrices of `trips:`, are not those of the last pass, and with `algorithm: msa`.
+
 Put an `aequilibrae.free_flow` step before the first model when the project's own
 skims come from another network or another program. Otherwise the first iteration reads
 one network's times and the second another's, and part of the change in demand is only
@@ -125,11 +148,45 @@ Sum only the trips the step assigns in the loop's `od_matrices`, and sum the oth
 the loop. `until:` counts every trip the loop sums, so walking and transit trips in it
 can hide car trips that still move.
 
+## Traffic the models don't make
+
+Trucks, and cars that come from outside the region, take room on the roads too.
+
+```{raw} html
+:file: ../_generated/showcase/traffic-trips.html
+```
+
+Give their trips as matrices, one per name and period, in an OMX file with the zones of the skims (`SMALL_TRUCKS__AM`,
+`SMALL_TRUCKS__PM`, ...), in vehicles. List the file after the skims, and name its matrices under `trips:`:
+
+```yaml
+# project.yaml
+skims: [skims.omx, other_traffic.omx]
+```
+
+```yaml
+# packages/aequilibrae/models/classes.yaml
+classes:
+  car:
+    modes: [drive_alone]
+    trips: OUTSIDE_CARS                  # added to the cars that the households drive
+    cost: "toll_{period}"
+    skims: {time: CAR_TIME, distance: CAR_DIST}
+  truck: {trips: [SMALL_TRUCKS, LARGE_TRUCKS], cost: "truck_toll_{period}", pce: 2}   # no trips of the models, and no skims
+```
+
+- A class with `trips:` alone takes none of the run's trips. One that writes skims as well says `modes: []`.
+- They are the same in every pass of a loop, and `demand_change` doesn't count them.
+- They are for the whole region: `scale:`, and the share of households in a sample, leave them alone.
+- Traffic that uses the same roads at the same cost belongs in one class: each class costs a path search per iteration.
+- A [scenario](../scenarios.md) with other trucks names another small file, `skims: [skims.omx, more_trucks.omx]`, and
+  shares the skims with the base run.
+
 ## Transit skims
 
 With `transit:`, `aequilibrae.assign` (and `aequilibrae.free_flow`) also skims the transit lines in each period, on the
 roads as it just assigned them, and writes the transit skims into the same skim version as the road skims (the models
-read one version at a time, so the two always come from the same pass):
+read one version at a time, so the two always belong together):
 
 ```yaml
 # packages/aequilibrae/models/assign.yaml
@@ -146,6 +203,7 @@ with:
     per_minute: 100    # the skims' units a minute (MTC's are hundredths); boardings are counts
     ride_share: 0.4    # an `in_vehicle on` time counts where this many boardings a rider are on those lines
     key_within: 3      # or where riding a class's key lines alone feels at most 3 minutes slower
+    skim_again: 1      # a period keeps its skims while no line has become more than a minute slower or faster
     perceived: {walk: 2, wait: 2, transfer: 5}   # how minutes feel when riders pick a strategy
 ```
 
@@ -188,8 +246,31 @@ A piece of a line whose `road_link` names a link of the road network takes that 
 `delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
 their `minutes`. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
 1 s a class and period on 25 zones and about 9 s on 4 cores on MTC's 1,454 zones (MTC's 1,369 lines): five classes
-in five periods add close to 4 minutes to each pass of the region. Each class and period is written as soon as it is
-found, so the skims never sit in memory together (the region run peaks at 2.1 GB with 50,000 households).
+in five periods take 4 to 6 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
+(`skim_again`, below). Each class and period is written as soon as it is
+found, so the skims never sit in memory together (the region run peaks at 2.6 GB with 50,000 households).
+
+Only the buses that share roads with cars change from pass to pass, and in quiet periods and later passes they hardly do.
+With `skim_again: 1`, a period keeps the skims it has until some line takes over a minute more or less than when they were
+made, all its pieces' changes added up. Left out it is 0, and every change counts. A period that is never skimmed again
+keeps the times of the empty roads, so its buses are up to that much too fast, never too slow: keep it small. A scenario that
+[starts from its base run](../scenarios.md) always skims the lines on its own roads first. To compare scenarios that change a
+line by less than this, set it to 0 in both.
+
+```{raw} html
+:file: ../_generated/showcase/skim-again.html
+```
+
+The picture is of the Bay Area with 50,000 households: the four passes skim 9 periods, where every pass used to skim all five.
+
+Both together, the start of the roads and the skims kept, on that run:
+
+```{raw} html
+:file: ../_generated/showcase/loop-before-after.html
+```
+
+The old run with transit took three passes and the new one four: its third pass ended right at the loop's limit, with 1.00% of the
+car trips moved, where the old run had 0.94%. The same machine ran both, at a speed that varies by about a tenth.
 
 ## Transit assignment
 
@@ -256,8 +337,8 @@ so a sample's trips cost less than a full matrix. `benchmarks/aequilibrae/transi
 - `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)
   and `vehicle_hours` for each iteration of the loop.
 - The run's `outputs/aequilibrae/links.parquet` holds the last assignment: each link's
-  time, volume and volume over capacity by period, its volume by class, and its distance when
-  `links:` names a `distance` column. [`choicegraph compare`](../scenarios.md) sums vehicle
+  time, volume (vehicles) and volume over capacity (each vehicle counted by its `pce`) by period, its volume by class,
+  and its distance when `links:` names a `distance` column. [`choicegraph compare`](../scenarios.md) sums vehicle
   distance and vehicle hours from it.
 - `outputs/aequilibrae/transit.parquet` holds the transit assignment: for each piece of a line and period it runs
   in, its minutes (and `distance` when `transit_segments` has one), the riders who board at its first node

@@ -1,5 +1,7 @@
 # Vehicles
 
+Both models here can be [fitted to a survey](../../estimation.md#vehicles) with `choicegraph estimate`.
+
 `activitysim.initialize_vehicles` is a step the extension ships, listed after auto ownership. It
 makes one `vehicles` row for each car a household owns, numbered 1..n by
 `vehicle_num` and linked by `vehicles.household`. `activitysim.vehicle_type_choice`
@@ -8,12 +10,13 @@ then picks among the project's `vehicle_types` table, one vehicle number per rou
 the vehicles row, so household counts such as `count(vehicles, body_type == 'Van')`
 see the vehicles picked in earlier rounds, as ActivitySim's preprocessor does. Over 10
 runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
-operating cost all match ActivitySim within 2 standard errors
-(`benchmarks/activitysim/scripts/mtc_vehicle_parity.py`).
+operating cost all match ActivitySim within 2 standard errors.
 
 `activitysim.scale_operating_cost` can follow it, as in SANDAG's ABM3. It multiplies every
 vehicle's `auto_operating_cost` by one number, so that their mean is the step's
-`with: {mean: 32.5}`.
+`with: {mean: 32.5}`. The mean is that of every household's vehicles, so a run in
+[blocks](../../workers-memory-chunks.md) runs the step, and those before it, on all households together, with
+`--workers N` on N processes that add the costs up.
 
 `activitysim.vehicle_allocation` (kind `allocation`) then picks, for each tour, which of
 its household's vehicles it uses, or `non_hh_veh` for one from outside the household. It

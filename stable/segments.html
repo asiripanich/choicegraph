@@ -1,0 +1,701 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Calibration" href="calibration.html"><link rel="prev" title="Scenarios" href="scenarios.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/segments.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Segments - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.2.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/segments.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/segments.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="segments">
+<h1>Segments<a class="headerlink" href="#segments" title="Link to this heading">¶</a></h1>
+<p>Whom does a scenario help, and whom does it hurt? A segment is a part of the population with a name: poorer households, two
+counties, work trips by transit. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts runs beside each other for a segment, and so does the
+<a class="reference internal" href="ui.html#compare"><span class="std std-ref">Compare screen</span></a>. It counts the rows that the saved runs have, so no run is made again.</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 258" role="img" aria-label="The change of each mode&#x27;s share of trips with free transit, in points. AUTO: −3.2 for everyone, −5.5 for the segment; NONMOTORIZED: −1.0 for everyone, −1.6 for the segment; TRANSIT: +4.4 for everyone, +7.3 for the segment; RIDEHAIL: −0.2 for everyone, −0.2 for the segment">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Free transit moves poorer households of the East Bay more than the average one</text>
+<rect class="cg-bar-all" x="0" y="32" width="12" height="12" rx="2"/>
+<text class="cg-label" x="18.0" y="42.0" text-anchor="start">everyone</text>
+<rect class="cg-f1" x="91.6" y="32" width="12" height="12" rx="2"/>
+<text class="cg-label" x="109.6" y="42.0" text-anchor="start">low_income_east_bay</text>
+<text class="cg-label" x="0.0" y="86.0" text-anchor="start">AUTO</text>
+<rect class="cg-bar-all" x="272.9" y="66.0" width="127.1" height="13" rx="2"/>
+<text class="cg-value" x="265.9" y="77.0" text-anchor="end">−3.2</text>
+<rect class="cg-f1" x="181.5" y="82.0" width="218.5" height="13" rx="2"/>
+<text class="cg-value" x="174.5" y="93.0" text-anchor="end">−5.5</text>
+<line class="cg-grid" x1="130.0" y1="103.0" x2="760.0" y2="103.0"/>
+<text class="cg-label" x="0.0" y="130.0" text-anchor="start">NONMOTORIZED</text>
+<rect class="cg-bar-all" x="360.3" y="110.0" width="39.7" height="13" rx="2"/>
+<text class="cg-value" x="353.3" y="121.0" text-anchor="end">−1.0</text>
+<rect class="cg-f1" x="336.4" y="126.0" width="63.6" height="13" rx="2"/>
+<text class="cg-value" x="329.4" y="137.0" text-anchor="end">−1.6</text>
+<line class="cg-grid" x1="130.0" y1="147.0" x2="760.0" y2="147.0"/>
+<text class="cg-label" x="0.0" y="174.0" text-anchor="start">TRANSIT</text>
+<rect class="cg-bar-all" x="400.0" y="154.0" width="174.8" height="13" rx="2"/>
+<text class="cg-value" x="581.8" y="165.0" text-anchor="start">+4.4</text>
+<rect class="cg-f1" x="400.0" y="170.0" width="290.0" height="13" rx="2"/>
+<text class="cg-value" x="697.0" y="181.0" text-anchor="start">+7.3</text>
+<line class="cg-grid" x1="130.0" y1="191.0" x2="760.0" y2="191.0"/>
+<text class="cg-label" x="0.0" y="218.0" text-anchor="start">RIDEHAIL</text>
+<rect class="cg-bar-all" x="392.1" y="198.0" width="7.9" height="13" rx="2"/>
+<text class="cg-value" x="385.1" y="209.0" text-anchor="end">−0.2</text>
+<rect class="cg-f1" x="392.1" y="214.0" width="7.9" height="13" rx="2"/>
+<text class="cg-value" x="385.1" y="225.0" text-anchor="end">−0.2</text>
+<line class="cg-grid" x1="130.0" y1="235.0" x2="760.0" y2="235.0"/>
+<line class="cg-axis" x1="400.0" y1="60.0" x2="400.0" y2="235.0"/>
+<text class="cg-tick" x="400.0" y="252.0" text-anchor="middle">points of the share of trips, beside the base</text>
+</svg>
+</div>
+<p>Free transit brings everyone's transit share up by 4.4 points, and that of poorer households in two counties by 7.3: the
+average hides who gains.</p>
+<section id="write-one">
+<h2>Write one<a class="headerlink" href="#write-one" title="Link to this heading">¶</a></h2>
+<p>Segments stand in one file, <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> in the project, a name and its filters each:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># segments.yaml</span>
+<span class="nt">low_income</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">households under $50,000</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">income &lt; 50000</span>
+
+<span class="nt">low_income_east_bay</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">income &lt; 50000 and home_zone_id.county_id in [4, 5]</span>
+
+<span class="nt">commuters</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">full-time workers' work tours</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ptype == 1</span>
+<span class="w">  </span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_type == 'work'</span>
+</pre></div>
+</div>
+<p>A filter is written like the <code class="docutils literal notranslate"><span class="pre">where:</span></code> of a <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summary</span></a>, over the columns of its table, those that a model
+made too (<code class="docutils literal notranslate"><span class="pre">trips:</span> <span class="pre">trip_mode</span> <span class="pre">==</span> <span class="pre">'WALK'</span></code>). It may follow links to one row: <code class="docutils literal notranslate"><span class="pre">home_zone_id.county_id</span></code> is the county a household
+lives in. Several filters of a segment hold together. A row without a value is kept by no comparison, not by <code class="docutils literal notranslate"><span class="pre">!=</span></code> either:
+<code class="docutils literal notranslate"><span class="pre">isnull(workplace_zone_id)</span></code> keeps the persons who have no workplace, and <code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">isnull(workplace_zone_id)</span></code> the others.</p>
+<p><strong>A filter reaches down, never up.</strong> It keeps the rows of its own table and what belongs to them:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" role="img" aria-label="Two segments, level by level. low_income has a filter on households: two of four households are kept, and with them their persons, tours and trips. commuters has filters on persons and on tours: all households are kept, some persons, and of those persons the work tours and their trips. A filter reaches down, never up.">
+  <defs><marker id="cg-reach" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-name" x="230" y="22">households</text>
+  <text class="cg-name" x="390" y="22">persons</text>
+  <text class="cg-name" x="550" y="22">tours</text>
+  <text class="cg-name" x="710" y="22">trips</text>
+  <path class="cg-arrow" d="M316,17 L378,17" marker-end="url(#cg-reach)"/>
+  <path class="cg-arrow" d="M476,17 L538,17" marker-end="url(#cg-reach)"/>
+  <path class="cg-arrow" d="M636,17 L698,17" marker-end="url(#cg-reach)"/>
+  <rect class="cg-box" x="10" y="38" width="840" height="132" rx="10"/>
+  <text class="cg-mono" x="26" y="68">low_income</text>
+  <text class="cg-sub" x="26" y="90">poorer households, and all</text>
+  <text class="cg-sub" x="26" y="106">that they do</text>
+  <rect class="cg-c1" x="230" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="250" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="270" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="290" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="390" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="410" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="430" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="450" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="470" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="490" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="550" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="570" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="590" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="610" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="630" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="650" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="550" y="80" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="570" y="80" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="710" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="730" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="750" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="770" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="790" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="810" y="60" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="710" y="80" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="730" y="80" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="750" y="80" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="770" y="80" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="790" y="80" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="810" y="80" width="15" height="15" rx="3"/>
+  <rect class="cg-cmd" x="224" y="110" width="135" height="24" rx="6"/>
+  <text class="cg-code" x="232" y="126">income &lt; 50000</text>
+  <text class="cg-sub" x="230" y="156">The filter is on households, so their persons, tours and trips follow.</text>
+  <rect class="cg-box" x="10" y="184" width="840" height="132" rx="10"/>
+  <text class="cg-mono" x="26" y="214">commuters</text>
+  <text class="cg-sub" x="26" y="236">full-time workers' work</text>
+  <text class="cg-sub" x="26" y="252">tours</text>
+  <rect class="cg-c1" x="230" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="250" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="270" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="290" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="390" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="410" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="430" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="450" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="470" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="490" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="550" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="570" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="590" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="610" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="630" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="650" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="550" y="226" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="570" y="226" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="710" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="730" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="750" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="770" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="790" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="810" y="206" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="710" y="226" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="730" y="226" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="750" y="226" width="15" height="15" rx="3"/>
+  <rect class="cg-cell" x="770" y="226" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="790" y="226" width="15" height="15" rx="3"/>
+  <rect class="cg-c1" x="810" y="226" width="15" height="15" rx="3"/>
+  <rect class="cg-cmd" x="384" y="256" width="86" height="24" rx="6"/>
+  <text class="cg-code" x="392" y="272">ptype == 1</text>
+  <rect class="cg-cmd" x="544" y="256" width="149" height="24" rx="6"/>
+  <text class="cg-code" x="552" y="272">tour_type == 'work'</text>
+  <text class="cg-sub" x="230" y="302">No filter on households, so all of them are kept: a filter never reaches up.</text>
+</svg>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">commuters</span></code> keeps all households, so how many cars they own is then a table of everyone, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> says so. A joint tour is
+kept when one of its participants is.</p>
+<p>A project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> another has its segments too. Of two with the same name the project's own
+counts, whole. The Compare screen writes a segment into this file for you.</p>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks the filters:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> .
+<span class="go">region: </span><span class=" -Cg -Cg-Bad">2 problems</span>
+<span class="go">  - segments.yaml:2: low_income: households: households has no column 'incme'; did you mean '</span><span class=" -Cg -Cg-Next">income</span><span class="go">'?</span>
+<span class="go">  - segments.yaml:4: east_bay: households: compares home_zone_id.county_id with 55, which is not one of the codes of zones.county_id (1, 2, 3, 4, 5, 6, 7, 8, 9)</span>
+</pre></div>
+</div>
+</section>
+<section id="compare-runs-for-a-segment">
+<h2>Compare runs for a segment<a class="headerlink" href="#compare-runs-for-a-segment" title="Link to this heading">¶</a></h2>
+<p>Three scenarios beside their base, on 5,000 households of the Bay Area:</p>
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving,fast_transit,free_transit <span class="na">--segment</span> low_income_east_bay
+<span class=" -Cg -Cg-Strong">dearer_driving, fast_transit and free_transit beside base, for low_income_east_bay</span>
+<span class="go">  households: income &lt; 50000 and home_zone_id.county_id in [4, 5]</span>
+<span class="go">  keeps 832 of 5,000 households, 1,725 of 13,074 persons, 1,090 of 8,661 vehicles, 259 of 2,048</span>
+<span class="go">    escort_bundles, 2,321 of 18,868 tours, 5,860 of 47,279 trips, 100 of 806 joint_tour_participants</span>
+
+<span class=" -Cg -Cg-Quiet">                                              base  dearer_driving  fast_transit  free_transit</span>
+<span class="go">escort_bundles                                 259           </span><span class=" -Cg -Cg-More">+0.8%</span><span class="go">             </span><span class=" -Cg -Cg-Quiet">0</span><span class="go">         </span><span class=" -Cg -Cg-More">+2.3%</span>
+<span class="go">tours                                        2,321           </span><span class=" -Cg -Cg-More">+0.1%</span><span class="go">        </span><span class=" -Cg -Cg-More">+0.04%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-0.6%</span>
+<span class="go">trips                                        5,860           </span><span class=" -Cg -Cg-More">+0.1%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-0.2%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-1.1%</span>
+<span class="go">person_tours                                 2,378           </span><span class=" -Cg -Cg-More">+0.1%</span><span class="go">        </span><span class=" -Cg -Cg-More">+0.04%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-0.6%</span>
+<span class="go">person_trips                                 6,011           </span><span class=" -Cg -Cg-More">+0.2%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-0.2%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-1.0%</span>
+<span class="go">total_vmt                                   24,120          </span><span class=" -Cg -Cg-Less">-11.0%</span><span class="go">         </span><span class=" -Cg -Cg-More">+0.6%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-8.6%</span>
+<span class="go">vmt_per_capita                                  14          </span><span class=" -Cg -Cg-Less">-11.0%</span><span class="go">         </span><span class=" -Cg -Cg-More">+0.6%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-8.6%</span>
+<span class="go">tours_per_household_count                     2.86           </span><span class=" -Cg -Cg-More">+0.1%</span><span class="go">        </span><span class=" -Cg -Cg-More">+0.04%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-0.6%</span>
+<span class="go">trips_per_household_count                     7.22           </span><span class=" -Cg -Cg-More">+0.2%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-0.2%</span><span class="go">         </span><span class=" -Cg -Cg-Less">-1.0%</span>
+
+<span class=" -Cg -Cg-Strong">trip_mode_choice (share): 5,860 trips by trip_mode</span>
+<span class="go">  AUTO                                       71.4%        </span><span class=" -Cg -Cg-Less">-2.2 pts</span><span class="go">      </span><span class=" -Cg -Cg-Less">-0.1 pts</span><span class="go">      </span><span class=" -Cg -Cg-Less">-5.5 pts</span>
+<span class="go">    DRIVEALONEFREE                           38.8%        </span><span class=" -Cg -Cg-Less">-0.8 pts</span><span class="go">      </span><span class=" -Cg -Cg-Less">-0.2 pts</span><span class="go">      </span><span class=" -Cg -Cg-Less">-3.6 pts</span>
+<span class="go">  NONMOTORIZED                               14.6%        </span><span class=" -Cg -Cg-More">+1.1 pts</span><span class="go">      </span><span class=" -Cg -Cg-Less">-0.2 pts</span><span class="go">      </span><span class=" -Cg -Cg-Less">-1.6 pts</span>
+<span class="go">  TRANSIT                                     9.1%        </span><span class=" -Cg -Cg-More">+0.9 pts</span><span class="go">      </span><span class=" -Cg -Cg-More">+0.3 pts</span><span class="go">      </span><span class=" -Cg -Cg-More">+7.3 pts</span>
+<span class="go">    WALK_EXP                                  1.4%        </span><span class=" -Cg -Cg-More">+0.1 pts</span><span class="go">     </span><span class=" -Cg -Cg-Less">-0.03 pts</span><span class="go">      </span><span class=" -Cg -Cg-More">+1.3 pts</span>
+<span class="go">    WALK_HVY                                  1.8%        </span><span class=" -Cg -Cg-More">+0.1 pts</span><span class="go">      </span><span class=" -Cg -Cg-Less">-0.1 pts</span><span class="go">      </span><span class=" -Cg -Cg-More">+2.1 pts</span>
+<span class="go">    WALK_LOC                                  4.0%        </span><span class=" -Cg -Cg-More">+0.5 pts</span><span class="go">      </span><span class=" -Cg -Cg-More">+0.2 pts</span><span class="go">      </span><span class=" -Cg -Cg-More">+2.5 pts</span>
+<span class="go">  RIDEHAIL                                    4.9%        </span><span class=" -Cg -Cg-More">+0.3 pts</span><span class="go">     </span><span class=" -Cg -Cg-More">+0.03 pts</span><span class="go">      </span><span class=" -Cg -Cg-Less">-0.2 pts</span>
+<span class=" -Cg -Cg-Quiet">  and 15 alternatives that changed less</span>
+</pre></div>
+</div>
+<p>Free transit brings these households' transit share from 9.1% to 16.4%. Of these 7.3 points 5.5 come from cars, and 1.6 from
+walking and cycling.</p>
+<p>More tables follow. After the totals come the models and <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a> of which most rows changed. Of a model with nests,
+the nests come first, each with the alternatives in it that changed most. A model that picks a zone is shown by how far away the
+zone is.</p>
+<p>With one run beside the base, the table has that run's own numbers too. Over <a class="reference internal" href="scenarios.html#is-the-change-real-or-chance"><span class="std std-ref">several seeds</span></a>
+it has the range of each change, and a <code class="docutils literal notranslate"><span class="pre">?</span></code> marks a change that may be chance. Of what
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">dearer_seeds</span> <span class="pre">--base</span> <span class="pre">base_seeds</span> <span class="pre">--segment</span> <span class="pre">low_income_east_bay</span></code> prints:</p>
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class=" -Cg -Cg-Strong">tour_mode_choice (share): 2,186 tours by tour_mode</span>
+<span class="go">  AUTO                                    75.7%         74.3%          </span><span class=" -Cg -Cg-Less">-1.4 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">-1.7 to -1.1 pts  </span>
+<span class="go">    DRIVEALONEFREE                        30.5%         30.1%          </span><span class=" -Cg -Cg-Less">-0.4 pts</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">-0.8 to -0.03 pts  </span>
+<span class="go">    SHARED2FREE                           22.3%         21.6%          </span><span class=" -Cg -Cg-Quiet">-0.7 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">-1.6 to +0.2 pts ?</span>
+<span class="go">  NONMOTORIZED                            10.1%         10.7%          </span><span class=" -Cg -Cg-More">+0.6 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">+0.3 to +0.8 pts  </span>
+<span class="go">    WALK                                   8.4%          8.9%          </span><span class=" -Cg -Cg-More">+0.5 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">+0.3 to +0.8 pts  </span>
+<span class="go">  TRANSIT                                 10.4%         11.2%          </span><span class=" -Cg -Cg-More">+0.8 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">+0.3 to +1.3 pts  </span>
+<span class="go">    WALK_LOC                               4.1%          4.5%          </span><span class=" -Cg -Cg-More">+0.3 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">+0.2 to +0.5 pts  </span>
+<span class="go">  RIDEHAIL                                 3.7%          3.8%          </span><span class=" -Cg -Cg-Quiet">+0.1 pts</span><span class="go">   </span><span class=" -Cg -Cg-Quiet">-0.2 to +0.4 pts ?</span>
+<span class=" -Cg -Cg-Quiet">  and 14 alternatives that changed less</span>
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 216" role="img" aria-label="The change of each mode&#x27;s share of tours with its range over four seeds. AUTO −1.4, from −1.7 to −1.1; NONMOTORIZED +0.6, from +0.3 to +0.8; TRANSIT +0.8, from +0.3 to +1.3; RIDEHAIL +0.1, from −0.2 to +0.4, may be chance">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Four seeds: which changes could be chance?</text>
+<line class="cg-axis" x1="360.0" y1="50.0" x2="360.0" y2="192.0"/>
+<text class="cg-tick" x="360.0" y="44.0" text-anchor="middle">no change</text>
+<text class="cg-label" x="0.0" y="76.0" text-anchor="start">AUTO</text>
+<path class="cg-line cg-s1" d="M165.6,72 L234.2,72"/>
+<circle class="cg-s1" cx="199.9" cy="72" r="6"/>
+<text class="cg-value" x="594.0" y="76.0" text-anchor="start">clear</text>
+<text class="cg-label" x="0.0" y="110.0" text-anchor="start">NONMOTORIZED</text>
+<path class="cg-line cg-s1" d="M394.3,106 L451.5,106"/>
+<circle class="cg-s1" cx="428.6" cy="106" r="6"/>
+<text class="cg-value" x="594.0" y="110.0" text-anchor="start">clear</text>
+<text class="cg-label" x="0.0" y="144.0" text-anchor="start">TRANSIT</text>
+<path class="cg-line cg-s1" d="M394.3,140 L508.7,140"/>
+<circle class="cg-s1" cx="451.5" cy="140" r="6"/>
+<text class="cg-value" x="594.0" y="144.0" text-anchor="start">clear</text>
+<text class="cg-label" x="0.0" y="178.0" text-anchor="start">RIDEHAIL</text>
+<path class="cg-line cg-s1" d="M337.1,174 L405.8,174"/>
+<circle class="cg-hollow" cx="371.4" cy="174" r="6"/>
+<text class="cg-label" x="594.0" y="178.0" text-anchor="start">may be chance  ?</text>
+<text class="cg-tick" x="360.0" y="210.0" text-anchor="middle">points of the share of tours</text>
+</svg>
+</div>
+</section>
+<section id="the-files">
+<h2>The files<a class="headerlink" href="#the-files" title="Link to this heading">¶</a></h2>
+<p>Each run gets a folder of its own for the segment, <code class="docutils literal notranslate"><span class="pre">runs/&lt;run&gt;/compare/&lt;segment&gt;/</span></code>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>file</p></th>
+<th class="head"><p>what it holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">models/&lt;model&gt;.csv</span></code></p></td>
+<td><p>the alternatives of each model, or the bins of a distance: each value as <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_base</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_scenario</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_change</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summaries/&lt;name&gt;.csv</span></code></p></td>
+<td><p>the project's summaries, in the same columns</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seeds.csv</span></code></p></td>
+<td><p>with several seeds: each seed's totals</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">compare.json</span></code></p></td>
+<td><p>the two runs, the segment's filters, how many rows of each table they keep, and <code class="docutils literal notranslate"><span class="pre">not_narrowed</span></code>: what no filter reaches, which has no file here</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="what-a-segment-does-not-reach">
+<h2>What a segment does not reach<a class="headerlink" href="#what-a-segment-does-not-reach" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>The trips in the matrices, the volumes on the roads, the transit riders, and a run's time and memory: these are not kept
+by household.</p></li>
+<li><p>A Python summary that <a class="reference internal" href="models/summaries.html"><span class="std std-doc">reads tables</span></a> itself. One that is worked out from other summaries is narrowed with
+them.</p></li>
+<li><p>A run that keeps its results only (<code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code>), and the runs of a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>: their rows are gone. They work out
+their tables for the segments that are in <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> when they run, so write the segment first.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="calibration.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Calibration</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="scenarios.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Scenarios</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Segments</a><ul>
+<li><a class="reference internal" href="#write-one">Write one</a></li>
+<li><a class="reference internal" href="#compare-runs-for-a-segment">Compare runs for a segment</a></li>
+<li><a class="reference internal" href="#the-files">The files</a></li>
+<li><a class="reference internal" href="#what-a-segment-does-not-reach">What a segment does not reach</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

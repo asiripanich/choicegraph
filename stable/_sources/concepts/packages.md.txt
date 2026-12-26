@@ -33,7 +33,7 @@ That is a whole project. The other keys are there when you need them:
 | to change one step | [`steps:`](#changing-one-step) |
 | to change a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
 | to start from another project | [`extends:`](#extending-another-project) |
-| to keep the reasons as the run goes ([`explain`](choice-log.md#reasons-of-a-run-that-kept-none) works out most of them without) | [`save: {reasons: 1%}`](choice-log.md#whose-reasons-are-kept) |
+| to keep the reasons as the run goes ([`explain`](../explain.md) needs them only for a few models) | [`save: {reasons: 1%}`](choice-log.md#whose-reasons-are-kept) |
 | to carry a long run on from a step | [`save: {checkpoints: all}`](../models/call.md#checkpoints-as-the-run-goes) |
 | this machine's folders, memory and cores | [local.yaml](../cli.md#local-yaml), not project.yaml |
 
@@ -216,7 +216,7 @@ coefficients:
   tour_mode_choice: coefficients/tour_mode.csv    # a path in this project's folder
 ```
 
-```
+```csv
 name,index,value
 walk_ferry_ASC,eatout/WALK_LRF,1.2
 coef_age010_trn_multiplier,eatout,0.1
@@ -226,8 +226,11 @@ coef_age010_trn_multiplier,eatout,0.1
 - **Every step that reads the CSV gets the rows**, so tour mode choice and the logsum that work location takes from it
   stay the same model. The model that draws a location model's sample is reached as `sample.<name>`, when it has a CSV
   of its own.
-- **Along `extends:`** the parent's rows apply first and the child's over them, cell by cell;
-  `tour_mode_choice: null` drops the parent's.
+- **Along `extends:`** the parent's rows apply first, the child's over them and a scenario's last, cell by cell,
+  also when they name different models that read the same CSV. `tour_mode_choice: null` drops the parent's rows for that
+  name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
+  are an error; drop them with `null`.
+- **A row for several keys** (`work|school`) is one row, and takes those keys out of the rows that had them.
 - A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name.
 - A saved run's `config/` holds the whole CSV with the changes in.
 
@@ -251,7 +254,7 @@ run writes only what its `run:` lists. `save:` in `project.yaml` says what a run
 save:
   reasons: 1%            # whose reasons to keep, for `choicegraph explain`; default: none
   checkpoints: all       # save the run after each step, to carry on from; default: none
-  state: false           # leave out the tables and the choices of every step; default: true
+  state: false           # keep the results only, not what `state/` holds to read back; default: true
 ```
 
 | key | takes | more |
@@ -267,19 +270,29 @@ its `outputs` stage. It reads the package's `models/write_tables.yaml`, in Activ
 (see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
 writes none, and one that replaces the file writes its own.
 
-A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every output stays.
+A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints, and `state/dashboard/`, made when the [Compare screen](../ui.md#compare) or `compare --segment` first reads the run and made again when it is gone. Delete `state/` and every output stays.
 
-By default a run also keeps the world and the choice log, which `choicegraph explain`
-reads and which take most of the disk. `state: false` leaves them out, and that run
-can't be explained or loaded again. To decide for one run, use
-`--option save.state=false`. A study can then keep its base run whole and only the
-tables of its scenarios. Everything in `outputs/` is always kept.
+`state/` takes most of the disk: with a road assignment loop, each skim version a run keeps can be hundreds of MB. With
+`state: false`, or `--option save.state=false` for one run, a run keeps its results only: once it has finished, everything
+in `state/` goes but the shadow prices, which a later run can start from. `outputs/`, `config/`, `run.json`, `steps.csv`
+and `run.log` are those of any run, so `choicegraph list`, `status` and `compare` read it as before. What it can't do:
+
+- It can't be loaded, explained or carried on from. The message says so.
+- The Compare screen of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran, as
+  it leaves those tables in `outputs/panels.parquet`. No other filter reaches it.
+- A scenario's loop can't [start from its road times](../scenarios.md#memory-and-time). Keep the base run whole, and only
+  the results of its scenarios.
+- `compare` can't leave out the households that either run skipped, as it works the summaries out again for that.
+
+While it goes, the run still needs its skim versions and, in blocks, each block's own files, so they are on disk until it
+ends. `keep_versions: 1` on the [loop](../models/loops.md) keeps one skim version instead of two. A checkpoint that
+`--until` saves is there to go on from, so it always has its state.
 
 ## Packages
 
 A package is a part of the model system with its own entities, models and steps:
 
-```
+```text
 packages/travel/
   package.yaml          which steps run, in order
   entities.yaml         entities and links the package uses
@@ -400,16 +413,18 @@ steps can read them.
 
 An extension lists its kinds in its module's `KINDS`, each a `choicegraph.extend.Kind`.
 `run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
-says tells `graph` and `lint` so, with functions of the step's parsed spec and `with:` options:
+says tells `graph` and `lint` so, with functions of the step's parsed spec and its settings:
 
 | field of `Kind` | is |
 |---|---|
 | `run` | `(step, model, compiled)`: the ChoiceResult to log, or `None` for a kind that only writes columns |
+| `options` | `(model, given, decl)` to the step's settings, checked and with the defaults filled in, from what it has under `with:` (`given`); a `SpecError` it raises is a problem in `lint` and stops the run. `run` gets the settings as `step.options`, the functions below as `options`. A kind without it takes no `with:` |
 | `writes` | `(model, options)` to the names a python step lists under `writes:`: `tours.stops` for a column or a link, `tours` for new rows |
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
 | `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
+| `summed` | `True` when `run` adds up what they meet over with `step.team`, so that several processes can run the step together (default `False`: one process runs it) |
 
 ```python
 from choicegraph.extend import Kind, never
@@ -425,7 +440,7 @@ def writes(model, options):
 KINDS = {"my_kind": Kind(run=run, writes=writes, meets=never)}
 ```
 
-A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, is an error, and so is a kind without `meets`:
+A `writes` or `reads` that raises, or returns anything but a list of names, is an error, and so is a kind without `meets`:
 `lint` reports it against the step, and a run stops with it.
 
 An extension can also add a type of spec that the core does not run. The module lists

@@ -3,38 +3,39 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Import your ActivitySim configs" href="import-activitysim.html"><link rel="prev" title="Run the MTC loop example" href="mtc-loop.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="The Bay Area, step by step" href="bay-area.html"><link rel="prev" title="Run the MTC loop example" href="mtc-loop.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/examples.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Examples - choicegraph 0.1.0</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+        <title>Examples - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -166,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -201,8 +202,11 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 </ul>
@@ -210,6 +214,13 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -226,12 +237,18 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
@@ -255,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -342,7 +360,11 @@ then <code class="docutils literal notranslate"><span class="pre">uv</span> <spa
 <td><p>the same loop, small: 25 zones of San Francisco, 5,000 households</p></td>
 <td><p><a class="reference internal" href="mtc-loop.html#the-small-version"><span class="std std-ref">The small version</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#own-code"><code class="docutils literal notranslate"><span class="pre">own_code</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mtc-estimation"><code class="docutils literal notranslate"><span class="pre">mtc_estimation</span></code></a></p></td>
+<td><p>the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example</p></td>
+<td><p><a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#own-code"><code class="docutils literal notranslate"><span class="pre">own_code</span></code></a></p></td>
 <td><p>the MTC models plus a Python step, a summary and an extension kind of the project's own</p></td>
 <td><p><a class="reference internal" href="models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a>, <a class="reference internal" href="develop/extensions.html"><span class="std std-doc">Writing an extension</span></a></p></td>
 </tr>
@@ -350,7 +372,7 @@ then <code class="docutils literal notranslate"><span class="pre">uv</span> <spa
 </table>
 </div>
 <p>To start a project of your own, not run an example, use a starter:
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">NAME</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> (or <code class="docutils literal notranslate"><span class="pre">sandag</span></code>, <code class="docutils literal notranslate"><span class="pre">mwcog</span></code>) makes one that extends the starter and holds only
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">NAME</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> (or <code class="docutils literal notranslate"><span class="pre">sandag</span></code>) makes one that extends the starter and holds only
 what you change (<a class="reference internal" href="cli.html#new"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">new</span></code></span></a>). A starter is a starting point; an example is a finished project that shows one idea.</p>
 <section id="mtc-small">
 <span id="mtc_small"></span><h2>mtc_small<a class="headerlink" href="#mtc-small" title="Link to this heading">¶</a></h2>
@@ -363,21 +385,22 @@ roads, go back to the models until under 1% of the car trips move. The project <
 assignment's settings), <code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/models/classes.yaml</span></code> (the classes of traffic, and under <code class="docutils literal notranslate"><span class="pre">transit:</span></code> the
 transit riders: the skims each writes, and the lines each is assigned to after the loop). The folder's
 <code class="docutils literal notranslate"><span class="pre">README.md</span></code> lists every difference from the starter. <code class="docutils literal notranslate"><span class="pre">scenarios/dearer_driving.yaml</span></code> is a
-<a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> of it: <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span></code> runs it with driving at 25 cents a mile. The traffic is
+<a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> of it: <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span></code> runs it with driving at 25 cents a mile. <code class="docutils literal notranslate"><span class="pre">studies/fares_and_fuel.yaml</span></code> is a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> of
+it. The traffic is
 scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.</p>
 <p><strong>How to run it.</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>aequilibrae
-<span class="gp">$ </span><span class="nv">B</span><span class="o">=</span>https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-<span class="gp">$ </span>mkdir<span class="w"> </span>-p<span class="w"> </span>examples/mtc_small/inputs
-<span class="gp">$ </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>examples/mtc_small/inputs<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/land_use.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/households.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/persons.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/skims.omx<span class="o">)</span>
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>benchmarks/aequilibrae/network.py<span class="w"> </span>/tmp/cache<span class="w"> </span>examples/mtc_small/inputs/network/links.parquet
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>benchmarks/aequilibrae/transit.py<span class="w"> </span>/tmp/cache<span class="w"> </span>examples/mtc_small/inputs/network
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>examples/mtc_small<span class="w"> </span>--name<span class="w"> </span>mtc_small
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
+<span class="gp">$ </span>B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+<span class="gp">$ </span><span class="k">mkdir</span> <span class="na">-p</span> examples/mtc_small/inputs
+<span class="gp">$ </span>(<span class="k">cd</span> examples/mtc_small/inputs &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/land_use.csv <span class="na">-O</span> $B/households.csv <span class="na">-O</span> $B/persons.csv <span class="na">-O</span> $B/skims.omx)
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/mtc_small <span class="na">--name</span> mtc_small
 </pre></div>
 </div>
-<p>On a Mac, run <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code> first. The <code class="docutils literal notranslate"><span class="pre">curl</span></code> line downloads the example's data (4.7 MB), and the two scripts
+<p>On a Mac, run <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code> first; on Windows, run these lines in Git Bash. The <code class="docutils literal notranslate"><span class="pre">curl</span></code> line downloads the example's data (4.7 MB), and the two scripts
 make its roads and its transit lines.</p>
-<p><strong>Expected output.</strong> Three passes, about 3 minutes on a 4-core cloud machine, <code class="docutils literal notranslate"><span class="pre">done</span> <span class="pre">in</span> <span class="pre">169.0</span> <span class="pre">s:</span> <span class="pre">162,011</span> <span class="pre">choice</span> <span class="pre">rows,</span> <span class="pre">1.01</span> <span class="pre">GB</span> <span class="pre">peak</span></code>. <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> (the share of car trips that moved) is 2.23% after pass 2, then 0.29% after
+<p><strong>Expected output.</strong> Three passes, a little over a minute on a 4-core cloud machine, <code class="docutils literal notranslate"><span class="pre">done</span> <span class="pre">in</span> <span class="pre">74.0</span> <span class="pre">s:</span> <span class="pre">162,000</span> <span class="pre">choice</span> <span class="pre">rows,</span> <span class="pre">0.94</span> <span class="pre">GB</span> <span class="pre">peak</span></code>. <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after
 pass 3, which stops the loop. <a class="reference internal" href="mtc-loop.html"><span class="std std-doc">The walkthrough</span></a> shows every command's real output, from a run of the region version.</p>
 </section>
 <section id="mtc-region">
@@ -388,21 +411,48 @@ region. It is the example <a class="reference internal" href="mtc-loop.html"><sp
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">build.py</span></code>, which downloads and checks the data, draws the households and writes
 <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>, a project that extends <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> lists what differs
 (the data paths, the assignment's <code class="docutils literal notranslate"><span class="pre">scale:</span></code>, the household to explain and the loop's passes). Transit is opt-in
-here: <code class="docutils literal notranslate"><span class="pre">--transit</span></code> skims the lines each pass and assigns the riders after the loop, which adds close to 4 minutes a
+here: <code class="docutils literal notranslate"><span class="pre">--transit</span></code> skims the lines each pass and assigns the riders after the loop, which adds 2 to 5 minutes a
 pass on 4 cores; without it the models read the input transit skims. Shadow pricing is opt-in too:
 <code class="docutils literal notranslate"><span class="pre">--shadow-pricing</span> <span class="pre">[METHOD]</span></code> holds each zone's workers and pupils to its jobs and school places, and the README compares
 the methods.</p>
 <p><strong>How to run it.</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>aequilibrae
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>examples/mtc_region/build.py<span class="w"> </span>WORK<span class="w"> </span>--households<span class="w"> </span><span class="m">50000</span>
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>WORK/project<span class="w"> </span>--out<span class="w"> </span>WORK/run
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--out</span> WORK/run
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. The first <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 1.0 GB into it.</p>
-<p><strong>Expected output.</strong> On a Mac laptop in Docker (8 cores, 30 GB) with warm kernels and skim store, the loop settles in
-four passes (4.48%, 1.11% and 0.67% of car trips moved after passes 2, 3 and 4) in 254 seconds, with a 3.5 GB
+<p><strong>Expected output.</strong> On a cloud machine with 4 cores and 16 GB, with warm kernels and skim store, the loop settles in
+four passes (4.49%, 1.13% and 0.66% of car trips moved after passes 2, 3 and 4) in 405 seconds, with a 1.5 GB
 peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
-later runs share: 316 seconds. Nothing larger than 50,000 households has been run with the loop.</p>
+later runs share. The <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">whole region</a> has been
+run too, in blocks.</p>
+</section>
+<section id="mtc-estimation">
+<span id="mtc_estimation"></span><h2>mtc_estimation<a class="headerlink" href="#mtc-estimation" title="Link to this heading">¶</a></h2>
+<p><strong>What it shows.</strong> <a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a> from a survey's own files: 2,000 households of San Francisco (190 zones) with
+5,778 tours and 14,352 trips. It is the survey of ActivitySim's estimation example, so the answers can be set beside
+the ones ActivitySim publishes. ActivitySim made it with a model run.</p>
+<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">survey/</span></code> is what a survey of your own would need: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> (its files and links), <code class="docutils literal notranslate"><span class="pre">adapters.py</span></code>
+(the columns that a run works out as it goes) and <code class="docutils literal notranslate"><span class="pre">packages/activitysim/package.yaml</span></code> (the one step the models need first).
+<code class="docutils literal notranslate"><span class="pre">estimations/</span></code> has five: <code class="docutils literal notranslate"><span class="pre">modes</span></code>, <code class="docutils literal notranslate"><span class="pre">destinations</span></code>, <code class="docutils literal notranslate"><span class="pre">frequencies</span></code>, <code class="docutils literal notranslate"><span class="pre">days</span></code> (day patterns, joint tours and when tours are made) and <code class="docutils literal notranslate"><span class="pre">stops</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> compares the results with ActivitySim's.</p>
+<p><strong>How to run it.</strong></p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_estimation/build.py WORK
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> modes WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> destinations WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> frequencies WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> days WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> stops WORK/project
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 97 MB into it, imports ActivitySim's configs as <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>
+and puts the survey beside it.</p>
+<p><strong>Expected output.</strong> They take 18, 10, 4, 33 and 28 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
+  log-likelihood -10,420.8 now, -8,144.9 fitted; 8 steps, 3.3 s
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">WORK/project/runs/modes/estimation/report.md</span></code> has each coefficient and the share of each mode before and after.</p>
 </section>
 <section id="own-code">
 <span id="own_code"></span><h2>own_code<a class="headerlink" href="#own-code" title="Link to this heading">¶</a></h2>
@@ -422,12 +472,12 @@ file of each in <code class="docutils literal notranslate"><span class="pre">pac
 <code class="docutils literal notranslate"><span class="pre">cg_av/</span></code> (its <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> entry point and <code class="docutils literal notranslate"><span class="pre">KINDS</span></code>). The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> has the file-by-file guide.</p>
 <p><strong>How to run it.</strong> The kind comes from the <code class="docutils literal notranslate"><span class="pre">cg-av</span></code> package, which <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> installs here. Get ActivitySim's
 data (4.7 MB) once, then run:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>mkdir<span class="w"> </span>-p<span class="w"> </span>/tmp/asim_data<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>/tmp/asim_data
-<span class="gp">$ </span><span class="nv">B</span><span class="o">=</span>https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-<span class="gp">$ </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/land_use.csv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/households.csv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/persons.csv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/skims.omx
-<span class="gp">$ </span><span class="nb">cd</span><span class="w"> </span>-
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>examples/own_code
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>examples/own_code<span class="w"> </span>--inputs-dir<span class="w"> </span>/tmp/asim_data<span class="w"> </span>--sample<span class="w"> </span><span class="m">500</span><span class="w"> </span>--out<span class="w"> </span>runs/own
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">mkdir</span> <span class="na">-p</span> /tmp/asim_data &amp;&amp; <span class="k">cd</span> /tmp/asim_data
+<span class="gp">$ </span>B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+<span class="gp">$ </span><span class="k">curl</span> <span class="na">-fsSLO</span> $B/land_use.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/households.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/persons.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/skims.omx
+<span class="gp">$ </span><span class="k">cd</span> <span class="na">-</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">lint</span> examples/own_code
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/own_code <span class="na">--inputs-dir</span> /tmp/asim_data <span class="na">--sample</span> <span class="m">500</span> <span class="na">--out</span> runs/own
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">lint</span></code> needs no data: it prints the run order and what each step touches.
@@ -451,12 +501,12 @@ The starter's final persons (806), tours (971) and trips (2,301) are the same as
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="import-activitysim.html">
+          <a class="next-page" href="bay-area.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Import your ActivitySim configs</div>
+                <div class="title">The Bay Area, step by step</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -504,6 +554,7 @@ The starter's final persons (806), tours (971) and trips (2,301) are the same as
 <li><a class="reference internal" href="#">Examples</a><ul>
 <li><a class="reference internal" href="#mtc-small">mtc_small</a></li>
 <li><a class="reference internal" href="#mtc-region">mtc_region</a></li>
+<li><a class="reference internal" href="#mtc-estimation">mtc_estimation</a></li>
 <li><a class="reference internal" href="#own-code">own_code</a></li>
 </ul>
 </li>
@@ -516,7 +567,7 @@ The starter's final persons (806), tours (971) and trips (2,301) are the same as
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=01f34227"></script>
+</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

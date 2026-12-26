@@ -16,21 +16,23 @@ draws a choice for each row and records it, and the next step reads the result.
 <summary>The same flow, file by file</summary>
 
 1. `core/launch.py` starts the run, whoever asked for it (`choicegraph run` or `choicegraph.run`): the run's folder, the
-   kernels, and whether it runs in one piece or in blocks. `core/runplan.py` turns `run:` into one list of steps and loops.
-2. `core/project.py` takes the next step from that list. Each type of step is a class in `core/steps.py`, and
-   `core/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
-   `choicegraph lint`, with what the types share in `core/step_checks.py`, and says which phase
-   of a run in blocks it belongs to (`core/phases.py`).
-3. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
-   frames, plus the derived columns the step needs.
-4. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
+   kernels, and whether it runs in one piece or in blocks. `core/packages/runplan.py` turns `run:` into one list of steps and loops.
+2. `core/project.py` takes the next step from that list. Each type of step is a class in `core/steps/steps.py`, and
+   `core/steps/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
+   `choicegraph lint`, with what the types share in `core/steps/step_checks.py`, and says which phase
+   of a run in blocks it belongs to (`core/packages/phases.py`).
+3. It builds a snapshot of the tables the step reads (`core/world/snapshot.py`): the stored
+   frames, plus the derived columns the step needs (`core/packages/depends.py` knows which) and the columns made for this run
+   alone (`core/saved/state.py`).
+4. A plain model goes to `core/choices/choice.py`; a step that names a kind goes to that kind's
    code in an extension, which calls the same machinery.
 5. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their
-   utilities when one fits (see [Kernels](kernels.md)); NumPy computes the rest.
+   utilities when one fits (see [Kernels](kernels.md)); NumPy computes the rest, from the values
+   `evaluator.py` reads. `zonesample.py` first draws the zones of a model with `sample:`.
 6. Draws come from `rng.py`: each is a function of the seed, the step, the chooser and
    the draw number, so a run repeats exactly.
-7. Choices go to the log (`core/log.py`) and the chosen values back to the store. The
-   step's time, memory and engine go to the run table (`core/progress.py`).
+7. Choices go to the log (`core/world/log.py`) and the chosen values back to the store. The
+   step's time, memory and engine go to the run table (`core/reporting/progress.py`).
 
 </details>
 
@@ -48,7 +50,8 @@ draws a choice for each row and records it, and the next step reads the result.
 <details>
 <summary>Where every file lives</summary>
 
-Most changes touch one part: specs to kernels, choosing, a kind, or one of the three stores.
+The folders of `core/` are layers: each uses only the ones below it, and `tests/test_layout.py` checks that. So most changes
+touch one folder, and a folder can be read without those above it.
 
 ```{raw} html
 :file: ../_generated/showcase/code-map.html
@@ -67,7 +70,7 @@ A kind is library code in an extension, declared as a `Kind` object and named by
 (`kind: activitysim.location`). The project still owns the spec, coefficients and run order. The
 ActivitySim extension's kinds are listed in
 [ActivitySim kinds](../extensions/activitysim/kinds.md). A new kind should reuse
-`core/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
+`core/choices/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
 
 A kind computes utilities within the step's memory budget (`chunk_mb`), so nothing the size of the whole table
 is prepared at once. Pick the call by what the kind does:
@@ -76,7 +79,7 @@ is prepared at once. Pick the call by what the kind does:
 | --- | --- | --- |
 | chooses with the step's model | `step.run(model, compiled, rows=None, keep=...)` | core slices the rows (default: the step's table of the choosers) a chunk at a time, gives each chunk its `prepare:` columns, binds and chooses; `keep` names chooser columns (`prepare:` ones too) handed back in `result.kept` |
 | binds the model itself | `step.model_chunks(compiled, model, rows=None, keep=..., variants=...)` | the model bound to one prepared chunk at a time (details below) |
-| calls the model more than once on the same rows (shadow price rounds) | `prepared = step.prepare(model, rows=None)` once, then `prepared.run(compiled, ...)` or `prepared.model_chunks(compiled, ...)` as often as it needs | the python prepare function and the related tables are made once |
+| calls the model more than once on the same rows (shadow price rounds) | `prepared = step.prepare(model, rows=None)` once, then `prepared.run(compiled, ...)` or `prepared.model_chunks(compiled, ...)` as often as it needs | the python prepare function and the related tables are made once; each run reads the skims as they are then (a derived column of a table that reads a skim is part of the rows, and keeps its value) |
 | prepared its choosers itself | `step.chunks(compiled, data, choosers)` | the model bound to one chunk of choosers at a time |
 | has memory that is not one plain bind | `step.row_chunks(frame, bytes_per_row)` | its own rows, cut into chunks |
 | needs every row at once (shadow prices on a choice among entities) | `with step.all_at_once("why"):` | the reason shows in the step's row of steps.csv |
@@ -110,7 +113,7 @@ choices and tables in one chunk as in tiny ones.
 <summary>The extensions that ship with choicegraph</summary>
 
 - `extensions/activitysim/`: every ActivitySim model and its kinds, with starter
-  projects for MTC, MWCOG and SANDAG ABM3.
-- `extensions/aequilibrae/`: road assignment inside the demand and supply loop.
+  projects for MTC and SANDAG ABM3.
+- `extensions/aequilibrae/`: road assignment and transit skims inside the demand and supply loop, and transit assignment after it.
 
 </details>

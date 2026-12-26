@@ -3,38 +3,39 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="School escorting" href="school-escorting.html"><link rel="prev" title="Location models and accessibility" href="location-models.html">
+<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Telework" href="telework.html"><link rel="prev" title="Location models and accessibility" href="location-models.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/extensions/activitysim/vehicles.html">
         <link rel="prefetch" href="../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Vehicles - choicegraph 0.1.0</title>
-      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
+        <title>Vehicles - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="../../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=fd8cf619" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -166,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -201,8 +202,11 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../demo.html">Try the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../status.html">Status</a></li>
 </ul>
@@ -210,6 +214,13 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../mtc-loop.html">Run the MTC loop example</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -226,12 +237,18 @@
 <li class="toctree-l2"><a class="reference internal" href="../../models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../../estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command line</a></li>
@@ -255,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="stops-and-trips.html">Stops and trips</a></li>
@@ -322,6 +340,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="vehicles">
 <h1>Vehicles<a class="headerlink" href="#vehicles" title="Link to this heading">¶</a></h1>
+<p>Both models here can be <a class="reference internal" href="../../estimation.html#vehicles"><span class="std std-ref">fitted to a survey</span></a> with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">activitysim.initialize_vehicles</span></code> is a step the extension ships, listed after auto ownership. It
 makes one <code class="docutils literal notranslate"><span class="pre">vehicles</span></code> row for each car a household owns, numbered 1..n by
 <code class="docutils literal notranslate"><span class="pre">vehicle_num</span></code> and linked by <code class="docutils literal notranslate"><span class="pre">vehicles.household</span></code>. <code class="docutils literal notranslate"><span class="pre">activitysim.vehicle_type_choice</span></code>
@@ -330,11 +349,12 @@ then picks among the project's <code class="docutils literal notranslate"><span 
 the vehicles row, so household counts such as <code class="docutils literal notranslate"><span class="pre">count(vehicles,</span> <span class="pre">body_type</span> <span class="pre">==</span> <span class="pre">'Van')</span></code>
 see the vehicles picked in earlier rounds, as ActivitySim's preprocessor does. Over 10
 runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
-operating cost all match ActivitySim within 2 standard errors
-(<code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/mtc_vehicle_parity.py</span></code>).</p>
+operating cost all match ActivitySim within 2 standard errors.</p>
 <p><code class="docutils literal notranslate"><span class="pre">activitysim.scale_operating_cost</span></code> can follow it, as in SANDAG's ABM3. It multiplies every
 vehicle's <code class="docutils literal notranslate"><span class="pre">auto_operating_cost</span></code> by one number, so that their mean is the step's
-<code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{mean:</span> <span class="pre">32.5}</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{mean:</span> <span class="pre">32.5}</span></code>. The mean is that of every household's vehicles, so a run in
+<a class="reference internal" href="../../workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> runs the step, and those before it, on all households together, with
+<code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> on N processes that add the costs up.</p>
 <p><code class="docutils literal notranslate"><span class="pre">activitysim.vehicle_allocation</span></code> (kind <code class="docutils literal notranslate"><span class="pre">allocation</span></code>) then picks, for each tour, which of
 its household's vehicles it uses, or <code class="docutils literal notranslate"><span class="pre">non_hh_veh</span></code> for one from outside the household. It
 runs once for each occupancy level in the step's <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{levels:</span> <span class="pre">[1,</span> <span class="pre">2,</span> <span class="pre">3.5]}</span></code>, and
@@ -355,12 +375,12 @@ extended tour mode choice reads these columns; our MTC tour mode spec doesn't ye
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="school-escorting.html">
+          <a class="next-page" href="telework.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">School escorting</div>
+                <div class="title">Telework</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -399,7 +419,7 @@ extended tour mode choice reads these columns; our MTC tour mode spec doesn't ye
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

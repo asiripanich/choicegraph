@@ -3,38 +3,39 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Tour scheduling, cross-border and joint tours" href="tours.html"><link rel="prev" title="Vehicles" href="vehicles.html">
+<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Tour scheduling, cross-border and joint tours" href="tours.html"><link rel="prev" title="Telework" href="telework.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/extensions/activitysim/school-escorting.html">
         <link rel="prefetch" href="../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>School escorting - choicegraph 0.1.0</title>
-      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
+        <title>School escorting - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="../../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=fd8cf619" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -166,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -201,8 +202,11 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../demo.html">Try the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../status.html">Status</a></li>
 </ul>
@@ -210,6 +214,13 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../mtc-loop.html">Run the MTC loop example</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -226,12 +237,18 @@
 <li class="toctree-l2"><a class="reference internal" href="../../models/call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../../estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command line</a></li>
@@ -255,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="telework.html">Telework</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="stops-and-trips.html">Stops and trips</a></li>
@@ -346,8 +364,9 @@ choose to escort on seed 1, against ActivitySim's 201 of 429.</p>
 <p>Five more steps the extension ships then build what ActivitySim builds from these choices
 (its school_escort_tours_trips.py):</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">activitysim.school_escort_tours</span></code> (after <code class="docutils literal notranslate"><span class="pre">school_escorting_outbound_cond</span></code>, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{order:</span> <span class="pre">...}</span></code> names the
-persons column that orders the children in a bundle, <code class="docutils literal notranslate"><span class="pre">time_home_to_school</span></code> on MTC) makes
+<li><p><code class="docutils literal notranslate"><span class="pre">activitysim.school_escort_tours</span></code> (after <code class="docutils literal notranslate"><span class="pre">school_escorting_outbound_cond</span></code>, <code class="docutils literal notranslate"><span class="pre">drop_off_order:</span></code> and <code class="docutils literal notranslate"><span class="pre">pick_up_order:</span></code> under
+<code class="docutils literal notranslate"><span class="pre">with:</span></code> name the persons columns that order the children in a bundle, the car time from home to school in the
+morning and in the evening on MTC) makes
 an <code class="docutils literal notranslate"><span class="pre">escort_bundles</span></code> row per bundle, adds a pure escort tour for each pure escort bundle,
 tags the chauffeur's and children's tours (<code class="docutils literal notranslate"><span class="pre">school_esc_outbound</span></code>, <code class="docutils literal notranslate"><span class="pre">school_esc_inbound</span></code>,
 <code class="docutils literal notranslate"><span class="pre">num_escortees</span></code>), moves their start or end to the school times and marks the persons'
@@ -373,6 +392,18 @@ in a full MTC run). Three more things differ on purpose: an escorted tour's dura
 out again from its new start and end, a child escorted only home starts that trip at school
 (not at the chauffeur's last stop), a trip's <code class="docutils literal notranslate"><span class="pre">num_escortees</span></code> counts the children in the
 car (ActivitySim gives every trip 1, so drive alone is never available on its trips).</p>
+<p>Who is escorted, and by whom, can be changed. These are the numbers that <code class="docutils literal notranslate"><span class="pre">school_escort_participants</span></code> has when its file
+does not give them, under the names of ActivitySim's <code class="docutils literal notranslate"><span class="pre">school_escorting.yaml</span></code> in small letters. The two adults of a
+household with the highest sum of the three weights are its chauffeurs:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/school_escort_participants.yaml</span>
+<span class="nt">with</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">escortee_age_cutoff</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span><span class="w">     </span><span class="c1"># a child to escort is younger</span>
+<span class="w">  </span><span class="nt">chaperone_age_cutoff</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">18</span><span class="w">    </span><span class="c1"># a chauffeur is older</span>
+<span class="w">  </span><span class="nt">person_weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span><span class="w">          </span><span class="c1"># times ptype</span>
+<span class="w">  </span><span class="nt">gender_weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span><span class="w">           </span><span class="c1"># times 1 for a man, 2 for a woman</span>
+<span class="w">  </span><span class="nt">age_weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">               </span><span class="c1"># for one over 25</span>
+</pre></div>
+</div>
 </section>
 
         </article>
@@ -389,14 +420,14 @@ car (ActivitySim gives every trip 1, so drive alone is never available on its tr
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="vehicles.html">
+          <a class="prev-page" href="telework.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Vehicles</div>
+                <div class="title">Telework</div>
                 
               </div>
             </a>
@@ -424,7 +455,7 @@ car (ActivitySim gives every trip 1, so drive alone is never available on its tr
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

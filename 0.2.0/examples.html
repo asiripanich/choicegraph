@@ -1,0 +1,578 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="The Bay Area, step by step" href="bay-area.html"><link rel="prev" title="Run the MTC loop example" href="mtc-loop.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/examples.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Examples - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.2.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/examples.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/examples.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="examples">
+<h1>Examples<a class="headerlink" href="#examples" title="Link to this heading">¶</a></h1>
+<p>Every folder under <code class="docutils literal notranslate"><span class="pre">examples/</span></code> is a project you can run. Each is explained the same four ways: what it shows,
+what to look at, how to run it and what you should see. They run from a clone of the repository (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">clone</span></code>,
+then <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code>), because the example folders are not in the pip package.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>example</p></th>
+<th class="head"><p>what it is</p></th>
+<th class="head"><p>goes deeper</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference internal" href="#mtc-region"><code class="docutils literal notranslate"><span class="pre">mtc_region</span></code></a></p></td>
+<td><p>the MTC models with a road assignment loop on the whole Bay Area, 50,000 households</p></td>
+<td><p><a class="reference internal" href="mtc-loop.html"><span class="std std-doc">Run the MTC loop example</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mtc-small"><code class="docutils literal notranslate"><span class="pre">mtc_small</span></code></a></p></td>
+<td><p>the same loop, small: 25 zones of San Francisco, 5,000 households</p></td>
+<td><p><a class="reference internal" href="mtc-loop.html#the-small-version"><span class="std std-ref">The small version</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mtc-estimation"><code class="docutils literal notranslate"><span class="pre">mtc_estimation</span></code></a></p></td>
+<td><p>the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example</p></td>
+<td><p><a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#own-code"><code class="docutils literal notranslate"><span class="pre">own_code</span></code></a></p></td>
+<td><p>the MTC models plus a Python step, a summary and an extension kind of the project's own</p></td>
+<td><p><a class="reference internal" href="models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a>, <a class="reference internal" href="develop/extensions.html"><span class="std std-doc">Writing an extension</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>To start a project of your own, not run an example, use a starter:
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">NAME</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> (or <code class="docutils literal notranslate"><span class="pre">sandag</span></code>) makes one that extends the starter and holds only
+what you change (<a class="reference internal" href="cli.html#new"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">new</span></code></span></a>). A starter is a starting point; an example is a finished project that shows one idea.</p>
+<section id="mtc-small">
+<span id="mtc_small"></span><h2>mtc_small<a class="headerlink" href="#mtc-small" title="Link to this heading">¶</a></h2>
+<p><strong>What it shows.</strong> The small version of <a class="reference internal" href="#mtc-region">the region example</a>: the same loop on a few zones, quick to run
+and to change. Demand and supply repeating until they agree. ActivitySim's prototype_mtc example
+(25 zones of downtown San Francisco, 5,000 households) on choicegraph's models, with AequilibraE assigning
+the car trips to MTC's road network. The congested times, and walk to transit skims of MTC's 2015 lines on those
+roads, go back to the models until under 1% of the car trips move. The project <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mtc</span></code> and holds only what the loop changes.</p>
+<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> (<code class="docutils literal notranslate"><span class="pre">run:</span></code> has a <code class="docutils literal notranslate"><span class="pre">loop:</span></code>), <code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/models/free_flow.yaml</span></code> (the
+assignment's settings), <code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/models/classes.yaml</span></code> (the classes of traffic, and under <code class="docutils literal notranslate"><span class="pre">transit:</span></code> the
+transit riders: the skims each writes, and the lines each is assigned to after the loop). The folder's
+<code class="docutils literal notranslate"><span class="pre">README.md</span></code> lists every difference from the starter. <code class="docutils literal notranslate"><span class="pre">scenarios/dearer_driving.yaml</span></code> is a
+<a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> of it: <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span></code> runs it with driving at 25 cents a mile. <code class="docutils literal notranslate"><span class="pre">studies/fares_and_fuel.yaml</span></code> is a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> of
+it. The traffic is
+scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.</p>
+<p><strong>How to run it.</strong></p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
+<span class="gp">$ </span>B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+<span class="gp">$ </span><span class="k">mkdir</span> <span class="na">-p</span> examples/mtc_small/inputs
+<span class="gp">$ </span>(<span class="k">cd</span> examples/mtc_small/inputs &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/land_use.csv <span class="na">-O</span> $B/households.csv <span class="na">-O</span> $B/persons.csv <span class="na">-O</span> $B/skims.omx)
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/mtc_small <span class="na">--name</span> mtc_small
+</pre></div>
+</div>
+<p>On a Mac, run <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code> first; on Windows, run these lines in Git Bash. The <code class="docutils literal notranslate"><span class="pre">curl</span></code> line downloads the example's data (4.7 MB), and the two scripts
+make its roads and its transit lines.</p>
+<p><strong>Expected output.</strong> Three passes, a little over a minute on a 4-core cloud machine, <code class="docutils literal notranslate"><span class="pre">done</span> <span class="pre">in</span> <span class="pre">74.0</span> <span class="pre">s:</span> <span class="pre">162,000</span> <span class="pre">choice</span> <span class="pre">rows,</span> <span class="pre">0.94</span> <span class="pre">GB</span> <span class="pre">peak</span></code>. <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after
+pass 3, which stops the loop. <a class="reference internal" href="mtc-loop.html"><span class="std std-doc">The walkthrough</span></a> shows every command's real output, from a run of the region version.</p>
+</section>
+<section id="mtc-region">
+<span id="mtc_region"></span><h2>mtc_region<a class="headerlink" href="#mtc-region" title="Link to this heading">¶</a></h2>
+<p><strong>What it shows.</strong> The same models and loop at full size: all 1,454 zones of the Bay Area, a sample of the
+region's households (50,000 by default) and no invented traffic, because the sample stands for the whole
+region. It is the example <a class="reference internal" href="mtc-loop.html"><span class="std std-doc">the walkthrough</span></a> runs and captures.</p>
+<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">build.py</span></code>, which downloads and checks the data, draws the households and writes
+<code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>, a project that extends <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> lists what differs
+(the data paths, the assignment's <code class="docutils literal notranslate"><span class="pre">scale:</span></code>, the household to explain and the loop's passes). Transit is opt-in
+here: <code class="docutils literal notranslate"><span class="pre">--transit</span></code> skims the lines each pass and assigns the riders after the loop, which adds 2 to 5 minutes a
+pass on 4 cores; without it the models read the input transit skims. Shadow pricing is opt-in too:
+<code class="docutils literal notranslate"><span class="pre">--shadow-pricing</span> <span class="pre">[METHOD]</span></code> holds each zone's workers and pupils to its jobs and school places, and the README compares
+the methods.</p>
+<p><strong>How to run it.</strong></p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--out</span> WORK/run
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. The first <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 1.0 GB into it.</p>
+<p><strong>Expected output.</strong> On a cloud machine with 4 cores and 16 GB, with warm kernels and skim store, the loop settles in
+four passes (4.49%, 1.13% and 0.66% of car trips moved after passes 2, 3 and 4) in 405 seconds, with a 1.5 GB
+peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
+later runs share. The <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">whole region</a> has been
+run too, in blocks.</p>
+</section>
+<section id="mtc-estimation">
+<span id="mtc_estimation"></span><h2>mtc_estimation<a class="headerlink" href="#mtc-estimation" title="Link to this heading">¶</a></h2>
+<p><strong>What it shows.</strong> <a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a> from a survey's own files: 2,000 households of San Francisco (190 zones) with
+5,778 tours and 14,352 trips. It is the survey of ActivitySim's estimation example, so the answers can be set beside
+the ones ActivitySim publishes. ActivitySim made it with a model run.</p>
+<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">survey/</span></code> is what a survey of your own would need: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> (its files and links), <code class="docutils literal notranslate"><span class="pre">adapters.py</span></code>
+(the columns that a run works out as it goes) and <code class="docutils literal notranslate"><span class="pre">packages/activitysim/package.yaml</span></code> (the one step the models need first).
+<code class="docutils literal notranslate"><span class="pre">estimations/</span></code> has five: <code class="docutils literal notranslate"><span class="pre">modes</span></code>, <code class="docutils literal notranslate"><span class="pre">destinations</span></code>, <code class="docutils literal notranslate"><span class="pre">frequencies</span></code>, <code class="docutils literal notranslate"><span class="pre">days</span></code> (day patterns, joint tours and when tours are made) and <code class="docutils literal notranslate"><span class="pre">stops</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> compares the results with ActivitySim's.</p>
+<p><strong>How to run it.</strong></p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_estimation/build.py WORK
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> modes WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> destinations WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> frequencies WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> days WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> stops WORK/project
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 97 MB into it, imports ActivitySim's configs as <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>
+and puts the survey beside it.</p>
+<p><strong>Expected output.</strong> They take 18, 10, 4, 33 and 28 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
+  log-likelihood -10,420.8 now, -8,144.9 fitted; 8 steps, 3.3 s
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">WORK/project/runs/modes/estimation/report.md</span></code> has each coefficient and the share of each mode before and after.</p>
+</section>
+<section id="own-code">
+<span id="own_code"></span><h2>own_code<a class="headerlink" href="#own-code" title="Link to this heading">¶</a></h2>
+<p><strong>What it shows.</strong> Two ways a project adds code of its own to a run, on the MTC starter (500 households of
+ActivitySim's prototype_mtc data):</p>
+<ol class="arabic simple">
+<li><p>a <strong>Python step</strong> and a <strong>summary</strong>: <code class="docutils literal notranslate"><span class="pre">cars_per_worker</span></code> adds a column to the households, and
+<code class="docutils literal notranslate"><span class="pre">car_sufficiency</span></code> counts households by whether they have enough cars;</p></li>
+<li><p>a <strong>model kind</strong> from a small pip package: <code class="docutils literal notranslate"><span class="pre">av.target_share</span></code> makes autonomous vehicle ownership (a SANDAG ABM3
+model that ActivitySim 1.6.0 does not have) come out at a 10% share.</p></li>
+</ol>
+<p>Neither changes a choice of the starter's models.</p>
+<p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>: a <code class="docutils literal notranslate"><span class="pre">run:</span></code> that names the new package's
+two stages (a package that <code class="docutils literal notranslate"><span class="pre">run:</span></code> does not name does not run). <code class="docutils literal notranslate"><span class="pre">packages/mysteps/package.yaml</span></code> (the two steps) and the
+file of each in <code class="docutils literal notranslate"><span class="pre">packages/mysteps/models/</span></code>,
+<code class="docutils literal notranslate"><span class="pre">packages/mysteps/steps.py</span></code> (plain Polars), <code class="docutils literal notranslate"><span class="pre">packages/mysteps/models/summaries.yaml</span></code> and, for the kind,
+<code class="docutils literal notranslate"><span class="pre">cg_av/</span></code> (its <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> entry point and <code class="docutils literal notranslate"><span class="pre">KINDS</span></code>). The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> has the file-by-file guide.</p>
+<p><strong>How to run it.</strong> The kind comes from the <code class="docutils literal notranslate"><span class="pre">cg-av</span></code> package, which <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> installs here. Get ActivitySim's
+data (4.7 MB) once, then run:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">mkdir</span> <span class="na">-p</span> /tmp/asim_data &amp;&amp; <span class="k">cd</span> /tmp/asim_data
+<span class="gp">$ </span>B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+<span class="gp">$ </span><span class="k">curl</span> <span class="na">-fsSLO</span> $B/land_use.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/households.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/persons.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/skims.omx
+<span class="gp">$ </span><span class="k">cd</span> <span class="na">-</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">lint</span> examples/own_code
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/own_code <span class="na">--inputs-dir</span> /tmp/asim_data <span class="na">--sample</span> <span class="m">500</span> <span class="na">--out</span> runs/own
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> needs no data: it prints the run order and what each step touches.
+The first run builds the skim store from <code class="docutils literal notranslate"><span class="pre">skims.omx</span></code> and takes about a minute on 4 cores.
+Add <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">2</span></code> to run the households in two blocks: the choices, summaries and final tables come out the same.</p>
+<p><strong>Expected output.</strong> 10 seconds once the store is built, with <code class="docutils literal notranslate"><span class="pre">done</span> <span class="pre">in</span> <span class="pre">10.2</span> <span class="pre">s:</span> <span class="pre">16,175</span> <span class="pre">choice</span> <span class="pre">rows,</span> <span class="pre">0.28</span> <span class="pre">GB</span> <span class="pre">peak</span></code>.
+The kind prints its line above the step's row:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>av_ownership: coef_av_target_share 0.0000 -&gt; 1.6820; expected share 0.1000, chosen 0.1100 (target 0.1000)
+</pre></div>
+</div>
+<p>The constant moved from 0 to 1.6820, so that the probabilities add up to 10.00% of the households; 55 of the 500
+then chose to own an AV (11.0%, within the noise of drawing). <code class="docutils literal notranslate"><span class="pre">runs/own/outputs/mysteps/summaries/</span></code> holds
+<code class="docutils literal notranslate"><span class="pre">car_sufficiency.csv</span></code> (no car 339, fewer cars than workers 35, enough cars 126) and <code class="docutils literal notranslate"><span class="pre">av_ownership.csv</span></code> (445
+without, 55 with). <code class="docutils literal notranslate"><span class="pre">final_households.parquet</span></code> has the new columns <code class="docutils literal notranslate"><span class="pre">cars_per_worker</span></code> and <code class="docutils literal notranslate"><span class="pre">av_ownership</span></code>.
+The starter's final persons (806), tours (971) and trips (2,301) are the same as without the added steps.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="bay-area.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">The Bay Area, step by step</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="mtc-loop.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Run the MTC loop example</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Examples</a><ul>
+<li><a class="reference internal" href="#mtc-small">mtc_small</a></li>
+<li><a class="reference internal" href="#mtc-region">mtc_region</a></li>
+<li><a class="reference internal" href="#mtc-estimation">mtc_estimation</a></li>
+<li><a class="reference internal" href="#own-code">own_code</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

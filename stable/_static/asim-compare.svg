@@ -1,0 +1,64 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 424" role="img" aria-label="How choicegraph compare activitysim works. An ActivitySim run leaves its tables after each step. Each step of your project starts from ActivitySim's tables of just before it, with the same random numbers, and its choices are held against ActivitySim's tables of just after it. The next step starts from ActivitySim's tables again, not from your project's, so a difference stays in the model that made it.">
+  <defs><marker id="cg-achead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub" x="10" y="18">one finished ActivitySim run, with the tables after every step</text>
+  <rect class="cg-box" x="10" y="30" width="140" height="46" rx="10"/>
+  <text class="cg-name" x="80" y="58" text-anchor="middle">tables before</text>
+  <rect class="cg-box" x="370" y="30" width="140" height="46" rx="10"/>
+  <text class="cg-name" x="440" y="58" text-anchor="middle">tables between</text>
+  <rect class="cg-box" x="730" y="30" width="140" height="46" rx="10"/>
+  <text class="cg-name" x="800" y="58" text-anchor="middle">tables after</text>
+  <rect class="cg-done" x="185" y="30" width="150" height="46" rx="10"/>
+  <text class="cg-code" x="260" y="57" text-anchor="middle">auto_ownership</text>
+  <rect class="cg-done" x="545" y="30" width="150" height="46" rx="10"/>
+  <text class="cg-code" x="620" y="57" text-anchor="middle">stop_frequency</text>
+  <path class="cg-arrow" d="M150,53 L183,53" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" d="M335,53 L368,53" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" d="M510,53 L543,53" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" d="M695,53 L728,53" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" d="M80,76 L80,247 L183,247" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" stroke-dasharray="4 3" d="M260,76 L260,210" marker-end="url(#cg-achead)"/>
+  <text class="cg-sub" x="268" y="160">the same</text>
+  <text class="cg-sub" x="268" y="176">random numbers</text>
+  <rect class="cg-cmd" x="185" y="212" width="150" height="70" rx="10"/>
+  <text class="cg-code cg-strong" x="260" y="241" text-anchor="middle">auto_ownership</text>
+  <text class="cg-sub" x="260" y="262" text-anchor="middle">your project's step</text>
+  <path class="cg-arrow" d="M420,76 L420,128 L520,128 L520,247 L543,247" marker-end="url(#cg-achead)"/>
+  <path class="cg-arrow" stroke-dasharray="4 3" d="M620,76 L620,210" marker-end="url(#cg-achead)"/>
+  <text class="cg-sub" x="628" y="160">the same</text>
+  <text class="cg-sub" x="628" y="176">random numbers</text>
+  <rect class="cg-cmd" x="545" y="212" width="150" height="70" rx="10"/>
+  <text class="cg-code cg-strong" x="620" y="241" text-anchor="middle">stop_frequency</text>
+  <text class="cg-sub" x="620" y="262" text-anchor="middle">your project's step</text>
+  <text class="cg-sub cg-strong" x="72" y="160" text-anchor="end">starts from</text>
+  <text class="cg-sub" x="72" y="176" text-anchor="end">these</text>
+  <path class="cg-arrow" d="M335,247 L368,247" marker-end="url(#cg-achead)"/>
+  <rect class="cg-box" x="370" y="212" width="120" height="70" rx="10"/>
+  <circle class="cg-f-rest" cx="388" cy="236" r="6"/>
+  <text class="cg-name" x="402" y="241">the same</text>
+  <text class="cg-sub" x="382" y="262">0 of 2,000 differ</text>
+  <path class="cg-arrow" d="M695,247 L728,247" marker-end="url(#cg-achead)"/>
+  <rect class="cg-box" x="730" y="212" width="140" height="70" rx="10"/>
+  <circle class="cg-c1" cx="748" cy="236" r="6"/>
+  <text class="cg-name" x="762" y="241">some differ</text>
+  <text class="cg-sub" x="742" y="262">39 of 3,970</text>
+  <path class="cg-bracket" stroke-dasharray="1.5 3" d="M385,80 L385,208 M800,80 L800,208"/>
+  <text class="cg-sub cg-strong" x="393" y="176">compared</text>
+  <text class="cg-sub cg-strong" x="792" y="160" text-anchor="end">compared</text>
+  <text class="cg-sub cg-strong" x="430" y="98">starts from</text>
+  <text class="cg-sub" x="430" y="114">these again</text>
+  <text class="cg-sub" x="10" y="304">your project, one step at a time</text>
+  <path class="cg-bracket" d="M10,324 L870,324"/>
+  <text class="cg-sub" x="10" y="350">the answer, for you and for a script</text>
+  <rect class="cg-f-rest" x="10" y="364" width="6" height="50" rx="3"/>
+  <text class="cg-code cg-strong" x="26" y="376">exit 0</text>
+  <text class="cg-sub cg-strong" x="26" y="393">nothing is left to look into:</text>
+  <text class="cg-sub" x="26" y="410">the same, or a fault of ActivitySim's own</text>
+  <rect class="cg-c2" x="310" y="364" width="6" height="50" rx="3"/>
+  <text class="cg-code cg-strong" x="326" y="376">exit 1</text>
+  <text class="cg-sub cg-strong" x="326" y="393">something to look into:</text>
+  <text class="cg-sub" x="326" y="410">the report names the model and the rows</text>
+  <rect class="cg-q-far" x="600" y="364" width="6" height="50" rx="3"/>
+  <text class="cg-code cg-strong" x="616" y="376">exit 2</text>
+  <text class="cg-sub cg-strong" x="616" y="393">the two cannot be compared:</text>
+  <text class="cg-sub" x="616" y="410">the message says what is missing</text>
+</svg>

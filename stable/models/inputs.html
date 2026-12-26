@@ -3,38 +3,39 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Scenarios" href="../scenarios.html"><link rel="prev" title="Projects and packages" href="../concepts/packages.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Explain a choice" href="../explain.html"><link rel="prev" title="Projects and packages" href="../concepts/packages.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/models/inputs.html">
         <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Inputs and constants - choicegraph 0.1.0</title>
-      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+        <title>Inputs and constants - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a57fbe77" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=fd8cf619" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -166,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -192,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.1.0</p>
+</a><p class="cg-version">Version 0.2.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -201,8 +202,11 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../demo.html">Try the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 </ul>
@@ -210,6 +214,13 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -226,12 +237,18 @@
 <li class="toctree-l2"><a class="reference internal" href="call.html">Calling one model</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies</a></li>
 <li class="toctree-l1"><a class="reference internal" href="loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
@@ -255,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -478,10 +496,10 @@ not scaled up.</p>
 <p>A run checks its tables once they are loaded, before any model runs, against
 <a class="reference internal" href="../concepts/entities.html#what-a-column-holds"><span class="std std-ref">what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> says each column holds</span></a>.
 One report lists every problem:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>input checks found 3 problems:
-  persons.age: 2 rows above 120, e.g. person_id 4, 88
-  persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17
-  persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">input checks found </span><span class=" -Cg -Cg-Bad">3 problems</span><span class="go">:</span>
+<span class="go">  persons.age: 2 rows above 120, e.g. person_id 4, 88</span>
+<span class="go">  persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17</span>
+<span class="go">  persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5</span>
 </pre></div>
 </div>
 <p>It covers types, ranges, codes, missing values and the <code class="docutils literal notranslate"><span class="pre">checks:</span></code> formulas. Links need no
@@ -507,9 +525,9 @@ in the spec. A table is read with an index, as a parameter is:</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_fare * c.fare_factor[alt] * od.FARE</span><span class="w">        </span><span class="c1"># a table, by the alternative</span>
 </pre></div>
 </div>
-<p>Where <code class="docutils literal notranslate"><span class="pre">c.name</span></code> can be read: spec utilities, attributes, availability, filters and <code class="docutils literal notranslate"><span class="pre">prepare:</span></code>
-formulas, and the derived columns and <code class="docutils literal notranslate"><span class="pre">checks:</span></code> of <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>. A table needs a value for each key the
-data or the alternatives take; one with no value is an error that names the key.</p>
+<p>Where <code class="docutils literal notranslate"><span class="pre">c.name</span></code> can be read: spec utilities, attributes, availability, filters, the <code class="docutils literal notranslate"><span class="pre">supply:</span></code> of
+<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> and <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> formulas, and the derived columns and <code class="docutils literal notranslate"><span class="pre">checks:</span></code> of <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>. A table needs
+a value for each key the data or the alternatives take; one with no value is an error that names the key.</p>
 <p>A constant is not an estimate. Calibration changes coefficients, never a constant, and <code class="docutils literal notranslate"><span class="pre">p.</span></code> is the
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.</p>
@@ -532,7 +550,7 @@ again only what reads it.</p>
 <span class="c1"># also: coefficients (a CSV of the changed rows), inputs (an entry replaced whole), skims, options</span>
 </pre></div>
 </div>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>free_bus
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> free_bus
 </pre></div>
 </div>
 <p>writes <code class="docutils literal notranslate"><span class="pre">runs/free_bus/</span></code> with the base's seed. Because random draws are keyed to each chooser, a
@@ -548,12 +566,12 @@ has the whole page.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="../scenarios.html">
+          <a class="next-page" href="../explain.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Scenarios</div>
+                <div class="title">Explain a choice</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -619,7 +637,7 @@ has the whole page.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

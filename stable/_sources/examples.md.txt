@@ -8,10 +8,11 @@ then `uv sync`), because the example folders are not in the pip package.
 |---|---|---|
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
-`choicegraph new NAME --from mtc` (or `sandag`, `mwcog`) makes one that extends the starter and holds only
+`choicegraph new NAME --from mtc` (or `sandag`) makes one that extends the starter and holds only
 what you change ([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
 
 ## mtc_small
@@ -26,7 +27,8 @@ roads, go back to the models until under 1% of the car trips move. The project `
 assignment's settings), `packages/aequilibrae/models/classes.yaml` (the classes of traffic, and under `transit:` the
 transit riders: the skims each writes, and the lines each is assigned to after the loop). The folder's
 `README.md` lists every difference from the starter. `scenarios/dearer_driving.yaml` is a
-[scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. The traffic is
+[scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. `studies/fares_and_fuel.yaml` is a [study](studies.md) of
+it. The traffic is
 scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.
 
 **How to run it.**
@@ -41,11 +43,11 @@ $ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/
 $ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
-On a Mac, run `brew install libomp` first. The `curl` line downloads the example's data (4.7 MB), and the two scripts
+On a Mac, run `brew install libomp` first; on Windows, run these lines in Git Bash. The `curl` line downloads the example's data (4.7 MB), and the two scripts
 make its roads and its transit lines.
 
-**Expected output.** Three passes, about 3 minutes on a 4-core cloud machine, `done in 169.0 s: 162,011 choice
-rows, 1.01 GB peak`. `demand_change` (the share of car trips that moved) is 2.23% after pass 2, then 0.29% after
+**Expected output.** Three passes, a little over a minute on a 4-core cloud machine, `done in 74.0 s: 162,000 choice
+rows, 0.94 GB peak`. `demand_change` (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after
 pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output, from a run of the region version.
 
 ## mtc_region
@@ -57,7 +59,7 @@ region. It is the example [the walkthrough](mtc-loop.md) runs and captures.
 **What to look at.** `build.py`, which downloads and checks the data, draws the households and writes
 `WORK/project`, a project that extends `examples/mtc_small`. The folder's `README.md` lists what differs
 (the data paths, the assignment's `scale:`, the household to explain and the loop's passes). Transit is opt-in
-here: `--transit` skims the lines each pass and assigns the riders after the loop, which adds close to 4 minutes a
+here: `--transit` skims the lines each pass and assigns the riders after the loop, which adds 2 to 5 minutes a
 pass on 4 cores; without it the models read the input transit skims. Shadow pricing is opt-in too:
 `--shadow-pricing [METHOD]` holds each zone's workers and pupils to its jobs and school places, and the README compares
 the methods.
@@ -72,10 +74,44 @@ $ uv run choicegraph run WORK/project --out WORK/run
 
 `WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB into it.
 
-**Expected output.** On a Mac laptop in Docker (8 cores, 30 GB) with warm kernels and skim store, the loop settles in
-four passes (4.48%, 1.11% and 0.67% of car trips moved after passes 2, 3 and 4) in 254 seconds, with a 3.5 GB
+**Expected output.** On a cloud machine with 4 cores and 16 GB, with warm kernels and skim store, the loop settles in
+four passes (4.49%, 1.13% and 0.66% of car trips moved after passes 2, 3 and 4) in 405 seconds, with a 1.5 GB
 peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
-later runs share: 316 seconds. Nothing larger than 50,000 households has been run with the loop.
+later runs share. The [whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region) has been
+run too, in blocks.
+
+## mtc_estimation
+
+**What it shows.** [Estimation](estimation.md) from a survey's own files: 2,000 households of San Francisco (190 zones) with
+5,778 tours and 14,352 trips. It is the survey of ActivitySim's estimation example, so the answers can be set beside
+the ones ActivitySim publishes. ActivitySim made it with a model run.
+
+**What to look at.** `survey/` is what a survey of your own would need: `project.yaml` (its files and links), `adapters.py`
+(the columns that a run works out as it goes) and `packages/activitysim/package.yaml` (the one step the models need first).
+`estimations/` has five: `modes`, `destinations`, `frequencies`, `days` (day patterns, joint tours and when tours are made) and `stops`. The folder's `README.md` compares the results with ActivitySim's.
+
+**How to run it.**
+
+```console
+$ uv run python examples/mtc_estimation/build.py WORK
+$ uv run choicegraph estimate modes WORK/project
+$ uv run choicegraph estimate destinations WORK/project
+$ uv run choicegraph estimate frequencies WORK/project
+$ uv run choicegraph estimate days WORK/project
+$ uv run choicegraph estimate stops WORK/project
+```
+
+`WORK` is a folder of your choosing. `build.py` downloads 97 MB into it, imports ActivitySim's configs as `WORK/project`
+and puts the survey beside it.
+
+**Expected output.** They take 18, 10, 4, 33 and 28 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:
+
+```text
+trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
+  log-likelihood -10,420.8 now, -8,144.9 fitted; 8 steps, 3.3 s
+```
+
+`WORK/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after.
 
 ## own_code
 

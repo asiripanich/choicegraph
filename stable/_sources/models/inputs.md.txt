@@ -138,7 +138,7 @@ A run checks its tables once they are loaded, before any model runs, against
 [what `entities.yaml` says each column holds](../concepts/entities.md#what-a-column-holds).
 One report lists every problem:
 
-```text
+```console
 input checks found 3 problems:
   persons.age: 2 rows above 120, e.g. person_id 4, 88
   persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17
@@ -173,9 +173,9 @@ utilities:
   - p.b_fare * c.fare_factor[alt] * od.FARE        # a table, by the alternative
 ```
 
-Where `c.name` can be read: spec utilities, attributes, availability, filters and `prepare:`
-formulas, and the derived columns and `checks:` of `entities.yaml`. A table needs a value for each key the
-data or the alternatives take; one with no value is an error that names the key.
+Where `c.name` can be read: spec utilities, attributes, availability, filters, the `supply:` of
+`shadow_pricing:` and `prepare:` formulas, and the derived columns and `checks:` of `entities.yaml`. A table needs
+a value for each key the data or the alternatives take; one with no value is an error that names the key.
 
 A constant is not an estimate. Calibration changes coefficients, never a constant, and `p.` is the
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a

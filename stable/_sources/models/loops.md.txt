@@ -43,7 +43,9 @@ included, and a person may make fewer tours in a later iteration. What carries o
 
 - the skims the loop's steps wrote,
 - the measures they published, which a step early in the loop reads from the iteration before,
-- the averaged matrices.
+- the averaged matrices,
+- what a Python step or an extension's step keeps for itself (`step.keep`, [below](#a-python-step-in-a-loop)), such as an
+  assignment's volumes to start from.
 
 A column does not carry over: to pass a value to the next iteration, publish it as a
 measure.
@@ -126,6 +128,7 @@ file beside it (`classes: classes.yaml#classes` under `od_matrices:`), which the
 classes:
   car:   {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}, pce: 1}
   truck: {from: trucks, pce: 2.5}      # summed by an od_matrices step with from: trucks
+  outside: {trips: OUTSIDE_CARS}       # not summed: the assignment reads them from a file
 ```
 
 - A class sums the rows whose mode it lists, each counting its weight divided by
@@ -134,7 +137,8 @@ classes:
   the assignment step.
 - A class with no `modes:` counts every row of its table by its `weight` column
   (or 1). A class with `from:` belongs to the `od_matrices` step that reads that
-  table.
+  table, and one with only `trips:` to the assignment, which
+  [reads them from a file](../extensions/aequilibrae.md#traffic-the-models-dont-make).
 - `mode:` names a model run before the step. Its choices give each row's mode: in
   a micro run, the drawn mode with the row's weight; in a fractional run, every
   mode with the row's weight times its probability.
@@ -156,6 +160,12 @@ classes:
   column such as `person.household.home_zone` counts). A zone that isn't in the
   skims, or a missing one, stops the run with the count of rows affected.
 
+### A Python step in a loop
+
+```{raw} html
+:file: ../_generated/showcase/step-keep.html
+```
+
 A python step reads the matrices with `step.matrices("demand")`, naming
 `od_matrices.demand` under `reads:`:
 
@@ -167,6 +177,11 @@ def roads(step):
             w.add("CAR_TIME", period, congested(m.dense((cls, period))))
     step.report(gap=final_gap, vehicle_hours=vht)  # adds columns to log.loops
 ```
+
+A step can start from where it ended in the last pass: what it gives to `step.keep(...)` is what `step.kept()` hands it in
+the next pass (`None` in the first). `step.goes_on` is true in the first pass of a loop that may run more: the next pass
+replaces what the step finds there, so a rougher answer will do. `keep` is for a step that one process runs in each pass, as
+a step that reads the loop's matrices is; a step that several processes share the households of is refused.
 
 ## Averaging
 
@@ -222,6 +237,8 @@ in the roads, and the loop settled under 1% at the fourth pass where one draw wa
   loop, the demand the last assignment loaded, as rows of name, class, period,
   origin, destination and trips (cells with trips only), saved as
   `state/log/demand.parquet` in the run folder (`loop.parquet` holds `log.loops`).
-- **Skim versions:** the newest `keep_versions`. The loop starts from the catalog's skims.
+- **Skim versions:** the newest `keep_versions`. The loop starts from the catalog's skims. `run_until` a step of
+  the loop keeps every version of that run, as the step read an earlier one than the last.
 
-Matrices summed outside a loop last the run and are not saved.
+Matrices summed outside a loop last the run: a finished run does not keep them, and a
+[checkpoint](call.md#carrying-on-from-a-checkpoint) does, for the steps still to run.

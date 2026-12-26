@@ -8,6 +8,10 @@ compiling the models' kernels.
 :file: _generated/showcase/quickstart-steps.html
 ```
 
+```{raw} html
+:file: _generated/showcase/video-getting-started.html
+```
+
 You need Python 3.11 or newer (see [Install](install.md)).
 
 ## 1. Install and make a project
@@ -28,10 +32,11 @@ The MTC starter reads ActivitySim's prototype_mtc example: 25 zones of San Franc
 
 ```console
 $ cd inputs
-$ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-$ curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
+$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
 $ cd ..
 ```
+
+In Windows PowerShell 5.1, write `curl.exe` in place of `curl`.
 
 These are ActivitySim's files, under ActivitySim's licence. `choicegraph lint .` checks the
 project without loading data, and says which columns are missing.
@@ -45,7 +50,7 @@ $ choicegraph run . --sample 1000
 The terminal shows which step the run is in, and its memory ([more](cli.md#run)). The time and
 memory of every step are in `run.log`. The first run takes longer: it makes a
 float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
-later runs ([more](install.md#compiled-kernels)). Leave `--sample 1000` out
+later runs ([more](performance.md#compiled-kernels)). Leave `--sample 1000` out
 to run all 5,000.
 
 ## 4. Read the results
@@ -58,6 +63,7 @@ writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet)
 ```console
 $ choicegraph list
 $ choicegraph explain runs/base tour_mode_choice --shares
+$ choicegraph explain runs/base tour_mode_choice --where option=WALK
 ```
 
 ```python
@@ -89,5 +95,6 @@ runs four blocks at once. See [Workers, memory and chunks](workers-memory-chunks
 
 ## Next
 
+- [Agent skills](agent-skills.md): ask an AI agent for the change you want, and it knows how choicegraph works.
 - [Run the MTC loop example](mtc-loop.md): demand and a road assignment repeating until trips settle.
 - [Writing a model](models/index.md) and the [concepts](concepts/index.md) behind them.

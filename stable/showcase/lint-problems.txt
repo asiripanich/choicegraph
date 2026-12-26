@@ -1,0 +1,9 @@
+$ choicegraph lint
+[2mextends activitysim/mtc[0m
+[1mbay_area:[0m runs activitysim
+[1mbay_area:[0m [1;33m2 notes[0m
+  - inputs: not there, so their columns were not checked: inputs/land_use.csv (zones), inputs/households.csv (households), inputs/persons.csv (persons)
+  - skims: neither the store inputs/skims nor inputs/skims.omx is there, so skim names were not checked; a path in skims: counts from inputs/
+[1mbay_area:[0m [1;31m2 problems[0m
+  - [1mpackages/activitysim/models/tour_mode_choice.yaml[0m: activitysim.steps[27] tour_mode_choice: tour_mode_choice: reads c.costPerMle, which constants.yaml does not have; did you mean [36mc.costPerMile[0m?
+  - [1mpackages/activitysim/models/tour_mode_choice.yaml[0m: activitysim.steps[32] atwork_subtour_mode_choice: atwork_subtour_mode_choice: reads c.costPerMle, which constants.yaml does not have; did you mean [36mc.costPerMile[0m?

@@ -1,0 +1,628 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Micro and fractional runs" href="micro-fractional.html"><link rel="prev" title="Entities and links" href="entities.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/concepts/choice-log.html">
+        <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>The choice log - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=fd8cf619" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.2.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../demo.html">Try the app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Estimation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../calibration.html">Calibration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="entities.html">Entities and links</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/concepts/choice-log.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/concepts/choice-log.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="the-choice-log">
+<h1>The choice log<a class="headerlink" href="#the-choice-log" title="Link to this heading">¶</a></h1>
+<p>Every model writes every choice to one log. There is no separate output table per
+model: outputs are views of the log.</p>
+<p><strong>Coming from ActivitySim:</strong> in place of each model writing its own columns and of <code class="docutils literal notranslate"><span class="pre">trace_hh_id</span></code> set before a
+run, every choice goes to the log, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> gives the reasons behind any choice afterwards.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/choice-log.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/choice-log.mp4" aria-label="Video: The choice log, 1:55"></video>
+<figcaption><strong>Video, 1:55.</strong> What a run keeps of every choice, and what that is good for: ask why, carry on, see who is better off. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 260" role="img" aria-label="Every model step writes its choices, and if asked its reasons, to one choice log. Everything else reads the log: the columns later steps see, the tables and summaries in outputs, explain, and shares.">
+  <defs><marker id="cg-clhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-cmd" x="10" y="30" width="190" height="50" rx="10"/>
+  <text class="cg-mono" x="105" y="52" text-anchor="middle">workplace_location</text>
+  <text class="cg-sub" x="105" y="69" text-anchor="middle">model step</text>
+  <rect class="cg-cmd" x="10" y="105" width="190" height="50" rx="10"/>
+  <text class="cg-mono" x="105" y="127" text-anchor="middle">tour_mode_choice</text>
+  <text class="cg-sub" x="105" y="144" text-anchor="middle">model step</text>
+  <rect class="cg-cmd" x="10" y="180" width="190" height="50" rx="10"/>
+  <text class="cg-mono" x="105" y="202" text-anchor="middle">trip_mode_choice</text>
+  <text class="cg-sub" x="105" y="219" text-anchor="middle">model step</text>
+
+  <rect class="cg-zone" x="255" y="12" width="310" height="236" rx="12"/>
+  <text class="cg-name" x="410" y="36" text-anchor="middle">The choice log</text>
+  <rect class="cg-box" x="275" y="50" width="270" height="92" rx="8"/>
+  <text class="cg-name" x="290" y="72">choices</text>
+  <text class="cg-sub" x="290" y="92">one row per choice:</text>
+  <text class="cg-code" x="290" y="110">model, chooser, key, option,</text>
+  <text class="cg-code" x="290" y="127">prob, logsum, weight, margin</text>
+  <rect class="cg-box" x="275" y="156" width="270" height="78" rx="8"/>
+  <text class="cg-name" x="290" y="178">reasons <tspan class="cg-sub">(only if asked for)</tspan></text>
+  <text class="cg-sub" x="290" y="198">how much each utility term pushed</text>
+  <text class="cg-sub" x="290" y="215">the chooser toward the option chosen</text>
+
+  <path class="cg-arrow" d="M200,55 L253,80" marker-end="url(#cg-clhead)"/>
+  <path class="cg-arrow" d="M200,130 L253,130" marker-end="url(#cg-clhead)"/>
+  <path class="cg-arrow" d="M200,205 L253,180" marker-end="url(#cg-clhead)"/>
+
+  <rect class="cg-box" x="620" y="12" width="230" height="52" rx="10"/>
+  <text class="cg-name" x="635" y="34">Columns for later steps</text>
+  <text class="cg-sub" x="635" y="52">as: tour_mode gives tours.tour_mode</text>
+  <rect class="cg-box" x="620" y="74" width="230" height="52" rx="10"/>
+  <text class="cg-name" x="635" y="96">Tables and summaries</text>
+  <text class="cg-sub" x="635" y="114">in runs/NAME/outputs/</text>
+  <rect class="cg-cmd" x="620" y="136" width="230" height="52" rx="10"/>
+  <text class="cg-mono" x="635" y="158">explain</text>
+  <text class="cg-sub" x="635" y="176">why: kept reasons, or worked out</text>
+  <rect class="cg-cmd" x="620" y="198" width="230" height="52" rx="10"/>
+  <text class="cg-mono" x="635" y="220">shares()</text>
+  <text class="cg-sub" x="635" y="238">weighted shares, micro or fractional</text>
+
+  <path class="cg-arrow" d="M565,75 L618,40" marker-end="url(#cg-clhead)"/>
+  <path class="cg-arrow" d="M565,100 L618,100" marker-end="url(#cg-clhead)"/>
+  <path class="cg-arrow" d="M565,180 L618,162" marker-end="url(#cg-clhead)"/>
+  <path class="cg-arrow" d="M565,215 L618,224" marker-end="url(#cg-clhead)"/>
+</svg>
+</div>
+<p>The choices are always kept, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> computes the utilities behind them again from the saved run. Reasons kept as
+the run goes are only for the models it can't do that for (<a class="reference internal" href="#whose-reasons-are-kept">below</a>).</p>
+<section id="what-it-holds">
+<h2>What it holds<a class="headerlink" href="#what-it-holds" title="Link to this heading">¶</a></h2>
+<p>One row per choice in a micro run, or one row per chooser and option in a
+fractional run:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>column</p></th>
+<th class="head"><p>meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run</span></code></p></td>
+<td><p>the run's id</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">model</span></code></p></td>
+<td><p>the model that made the choice</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">chooser</span></code></p></td>
+<td><p>the entity that chose (households, persons, tours, trips)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
+<td><p>the chooser's key</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">option</span></code></p></td>
+<td><p>the option chosen (micro) or the option this row is for (fractional)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">prob</span></code></p></td>
+<td><p>probability of that option</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logsum</span></code></p></td>
+<td><p>the chooser's logsum over all options</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">weight</span></code></p></td>
+<td><p>the chooser's weight</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">margin</span></code></p></td>
+<td><p>with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, the chosen option's utility plus error less the runner-up's (<code class="docutils literal notranslate"><span class="pre">inf</span></code> when the chooser had one option); empty for a choice drawn another way</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A second table, the <strong>reasons</strong>, holds for each chosen option and utility term the
+term's value at the chosen option minus its probability-weighted mean over all
+options. A term that adds nothing to a choice has no row for it. <code class="docutils literal notranslate"><span class="pre">explain</span></code> needs them only for the few models it
+<a class="reference internal" href="../explain.html#what-explain-cannot-say"><span class="std std-ref">can't compute again</span></a>.</p>
+</section>
+<section id="whose-reasons-are-kept">
+<h2>Whose reasons are kept<a class="headerlink" href="#whose-reasons-are-kept" title="Link to this heading">¶</a></h2>
+<p>A run keeps no reasons unless it asks for them, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> needs none for most models. They come to about five rows per
+choice, so a run with 20 million trips would keep about 600 million, and working them
+out costs time and memory. <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> chooses whose reasons are
+kept; choices and probabilities are logged for everyone either way.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">save</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">reasons</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">                         </span><span class="c1"># every chooser</span>
+<span class="w">  </span><span class="c1"># reasons: 1%                        # a fixed sample of households</span>
+<span class="w">  </span><span class="c1"># reasons: {households: [1001, 1002]} # these households</span>
+<span class="w">  </span><span class="c1"># reasons: none                      # no reasons (the default)</span>
+</pre></div>
+</div>
+<p>A sample or a list of households keeps every chooser linked to those households:
+their persons, the persons' tours, and so on through the links the packages declare,
+in every model. The sample is keyed by household alone, not by the project's
+<code class="docutils literal notranslate"><span class="pre">seed</span></code>, so the same households are explained in every run and scenario and two runs
+can be compared household by household. A chooser with no link to households is
+sampled on its own key; a list of households keeps none of them.</p>
+<p>A model's spec can set its own <code class="docutils literal notranslate"><span class="pre">reasons:</span></code> with the same values, which wins for that
+model. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--option</span> <span class="pre">save.reasons=all</span></code> sets it for one run, over both
+(<code class="docutils literal notranslate"><span class="pre">=1%</span></code>, <code class="docutils literal notranslate"><span class="pre">=none</span></code>, or <code class="docutils literal notranslate"><span class="pre">=&quot;{households:</span> <span class="pre">[1001]}&quot;</span></code> work too).</p>
+<p>Some models record no reasons whatever the setting: joint choices (<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">activitysim.joint</span></code>, such
+as <code class="docutils literal notranslate"><span class="pre">cdap</span></code>) and the activitysim extension's trip scheduling, vehicle allocation and
+origin-destination kinds.</p>
+</section>
+<section id="views">
+<h2>Views<a class="headerlink" href="#views" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">log.view(&quot;tour_mode&quot;)</span></code> gives one row per tour with its chosen mode and
+probability, as if the model had written a column. A model step with <code class="docutils literal notranslate"><span class="pre">as:</span></code> makes
+its choice a column of the chooser for the rest of the run; that column is a view
+of the log, not a stored copy. The column holds the alternative's name, or a whole
+number when the spec names its alternatives by whole numbers (<code class="docutils literal notranslate"><span class="pre">alternatives:</span> <span class="pre">[0,</span> <span class="pre">1,</span> <span class="pre">2]</span></code>).</p>
+</section>
+<section id="ask-why">
+<h2>Ask why<a class="headerlink" href="#ask-why" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> reads the log and says why choosers chose what they chose: <a class="reference internal" href="../explain.html"><span class="std std-doc">Explain a choice</span></a>.</p>
+</section>
+<section id="what-else-the-log-holds">
+<h2>What else the log holds<a class="headerlink" href="#what-else-the-log-holds" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">shares()</span></code> gives weighted shares by option, so micro and fractional runs give the
+same table.</p>
+<p><code class="docutils literal notranslate"><span class="pre">log.skims</span></code> says which skims each model read in each run: the
+store folder and its digest, and any skim version a step wrote
+with its digest and iteration (see <a class="reference internal" href="../skims.html"><span class="std std-doc">the skims catalog</span></a>). It
+is saved next to the choices as <code class="docutils literal notranslate"><span class="pre">skims.parquet</span></code>.</p>
+<p>A <a class="reference internal" href="../models/loops.html"><span class="std std-doc">demand and supply loop</span></a> adds two tables: <code class="docutils literal notranslate"><span class="pre">log.loops</span></code>, one
+row per iteration with its demand change, total trips, largest skim change and
+the numbers its steps reported, and <code class="docutils literal notranslate"><span class="pre">log.demand</span></code>, the final averaged
+origin-destination matrices the last assignment loaded. They are saved as
+<code class="docutils literal notranslate"><span class="pre">loop.parquet</span></code> (in the run's <code class="docutils literal notranslate"><span class="pre">outputs/</span></code>, where you read whether the loop settled) and <code class="docutils literal notranslate"><span class="pre">demand.parquet</span></code> (in <code class="docutils literal notranslate"><span class="pre">state/log/</span></code>, with the choices). A run with no loop writes neither. The choices kept are the last iteration's.</p>
+<p>A model with <a class="reference internal" href="../models/shadow-pricing.html"><span class="std std-doc">shadow prices</span></a> adds <code class="docutils literal notranslate"><span class="pre">log.shadow_rounds</span></code>, one
+row per round of each model's shadow pricing: <code class="docutils literal notranslate"><span class="pre">model</span></code>, <code class="docutils literal notranslate"><span class="pre">method</span></code>, the loop <code class="docutils literal notranslate"><span class="pre">iteration</span></code> it
+ran in (0 outside a loop), <code class="docutils literal notranslate"><span class="pre">round</span></code>, <code class="docutils literal notranslate"><span class="pre">zones_off</span></code> (segment and zone pairs further from their
+target than the tolerance), <code class="docutils literal notranslate"><span class="pre">worst_gap</span></code> (the largest gap, as the method measures it) and
+<code class="docutils literal notranslate"><span class="pre">converged</span></code>. It is saved as <code class="docutils literal notranslate"><span class="pre">shadow_rounds.parquet</span></code> in <code class="docutils literal notranslate"><span class="pre">state/log/</span></code>, so you can see whether
+the prices settled or ran out of rounds.</p>
+</section>
+<section id="on-disk">
+<h2>On disk<a class="headerlink" href="#on-disk" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> writes each model step's choices and reasons to Parquet as soon as
+the step logs them, and keeps none of them in memory, so a run holds one step's
+choices at a time however long it runs. They go into the run's folder (<code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>, or <code class="docutils literal notranslate"><span class="pre">--out</span></code>), or to a
+folder that is deleted when the run ends with <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>runs/base/state/log/choices/iteration=0/model=tour_mode/part.parquet
+runs/base/state/log/reasons/iteration=0/model=tour_mode/part.parquet
+runs/base/state/log/models.json, skims.parquet
+runs/base/state/log/demand.parquet, shadow_rounds.parquet
+runs/base/outputs/loop.parquet
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">iteration</span></code> is the skim version the step read: 0 for the skims from the
+catalog, 1, 2, ... for versions a demand-supply loop wrote. When a model runs again,
+its new choices replace the earlier ones, so only the final
+iteration is kept; <code class="docutils literal notranslate"><span class="pre">ChoiceLog(keep_iterations=True)</span></code> keeps each iteration's choices
+beside the final one.</p>
+<p><code class="docutils literal notranslate"><span class="pre">where(model=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">view()</span></code> and <code class="docutils literal notranslate"><span class="pre">explain</span></code> read only the partitions they
+need, so explaining one model of a long run reads that model
+alone. A saved run, opened with <code class="docutils literal notranslate"><span class="pre">choicegraph.load</span></code>, reads the same way. In Python,
+<code class="docutils literal notranslate"><span class="pre">project.log.stream_to(folder)</span></code> streams a run the same way; without it the log stays
+in memory until <code class="docutils literal notranslate"><span class="pre">save</span></code>.</p>
+</section>
+<section id="planned">
+<h2>Planned<a class="headerlink" href="#planned" title="Link to this heading">¶</a></h2>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Designed, not built yet:</p>
+<ul class="simple">
+<li><p>Models that run in rounds (scheduling, trip destination) record each round under
+its own name.</p></li>
+</ul>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="micro-fractional.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Micro and fractional runs</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="entities.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Entities and links</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">The choice log</a><ul>
+<li><a class="reference internal" href="#what-it-holds">What it holds</a></li>
+<li><a class="reference internal" href="#whose-reasons-are-kept">Whose reasons are kept</a></li>
+<li><a class="reference internal" href="#views">Views</a></li>
+<li><a class="reference internal" href="#ask-why">Ask why</a></li>
+<li><a class="reference internal" href="#what-else-the-log-holds">What else the log holds</a></li>
+<li><a class="reference internal" href="#on-disk">On disk</a></li>
+<li><a class="reference internal" href="#planned">Planned</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

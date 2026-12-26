@@ -8,7 +8,7 @@ files, and `choicegraph lint` can check it before anything runs.
 
 ## A project's files
 
-```
+```text
 myregion/
   project.yaml            what runs, and which files fill the tables (or extends: a starter)
   inputs/                 input files: households, persons, zones, skims
@@ -28,8 +28,15 @@ there. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}
-**Planned:** targets (observed values with their source) are designed, not built. `scenarios/` holds
-[scenarios](../scenarios.md): only what differs from the base.
+A project may hold more, each for one command:
+
+| | |
+| --- | --- |
+| `scenarios/` | [scenarios](../scenarios.md): only what differs from the base |
+| `studies/` | [studies](../studies.md): which numbers are uncertain, and by how much |
+| `calibrations/` | [calibrations](../calibration.md): the targets, and the coefficients that may move to meet them |
+| `estimations/` | [estimations](../estimation.md): the survey, and the coefficients to fit to it |
+| `segments.yaml` | [segments](../segments.md): named parts of the population |
 :::
 
 ## Where Python is allowed
