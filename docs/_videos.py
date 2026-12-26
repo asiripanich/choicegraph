@@ -161,6 +161,15 @@ VIDEOS = (
         section="#tours-in-rounds",
     ),
     Video(
+        "estimate-vehicles",
+        "Fit the vehicles of your survey",
+        "1:29",
+        "estimation",
+        "The types of vehicle a household owns, chosen one by one, and the vehicle each tour uses.",
+        commit="6896f9e83016ef8c7c71e2af65626e0363522aa4",
+        section="#vehicles",
+    ),
+    Video(
         "try-the-app",
         "Try the app in your browser",
         "0:53",
