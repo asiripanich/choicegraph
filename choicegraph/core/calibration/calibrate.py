@@ -1974,6 +1974,8 @@ def run(
         return Row(number, float(far(v).max()), int((far_all(v)[fitted] <= 1).sum()), int(fitted.sum()), seconds)
 
     rows = [row_of(1, values, current.seconds)]
+    if into is not None:
+        _write_passes(rows, Path(into) / FOLDER)
     say(_said(rows[-1]))
     if not at.whole and (cal.watch or at.reported):
         # what is watched, and a target that is only reported, are read from a full run: before, this one
@@ -2059,6 +2061,8 @@ def run(
         table = None if solved.table is None else solved.table + seen
         x, values = solved.x, measured
         rows.append(row_of(len(rows) + 1, values, current.seconds))
+        if into is not None:
+            _write_passes(rows, Path(into) / FOLDER)
         say(_said(rows[-1]))
         off = np.asarray(np.where(fitted, np.abs(surprise / tolerance), 0.0), dtype=float)
         if off.max() > 1:  # the rerun moved a value the calls of the pass before could not see moving
@@ -2235,19 +2239,7 @@ def write(result: Result, folder: Path) -> Path:
     targets = targets.with_columns(pl.concat(extra)) if extra else targets
     targets.write_csv(out / "targets.csv")
     (out / ABOUT).write_text(json.dumps(_about(result, every), indent=1), encoding="utf-8")
-    passes = pl.DataFrame(
-        {
-            "pass": [r.number for r in result.passes],
-            "rows_inside": [r.inside for r in result.passes],
-            "target_rows": [r.rows for r in result.passes],
-            "furthest_gap_in_tolerances": [r.furthest for r in result.passes],
-            "run_seconds": [round(r.seconds, 1) for r in result.passes],
-            "solve_model_calls": [r.solve_calls for r in result.passes],
-            "solve_seconds": [round(r.solve_seconds, 1) for r in result.passes],
-            "note": [r.note for r in result.passes],
-        }
-    )
-    passes.write_csv(out / "passes.csv")
+    passes = _write_passes(result.passes, out)
     if result.table is not None:
         sensitivity = (
             targets.head(result.target.size)  # every calibrated target's row, a row left out too
@@ -2286,6 +2278,25 @@ def write(result: Result, folder: Path) -> Path:
     return out
 
 
+def _write_passes(rows: Sequence[Row], out: Path) -> pl.DataFrame:
+    """passes.csv in a calibration's folder. It is written again after each pass, for a program that follows the run."""
+    table = pl.DataFrame(
+        {
+            "pass": [r.number for r in rows],
+            "rows_inside": [r.inside for r in rows],
+            "target_rows": [r.rows for r in rows],
+            "furthest_gap_in_tolerances": [r.furthest for r in rows],
+            "run_seconds": [round(r.seconds, 1) for r in rows],
+            "solve_model_calls": [r.solve_calls for r in rows],
+            "solve_seconds": [round(r.solve_seconds, 1) for r in rows],
+            "note": [r.note for r in rows],
+        }
+    )
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "passes.csv").write_bytes(table.write_csv().encode())  # whole, as another program may be reading it
+    return table
+
+
 def _sample(rows: pl.DataFrame) -> pl.Series:
     """The observations behind each target row, from its CSV's `n` column; none where it gives no number."""
     if "n" not in rows.columns:
@@ -2295,7 +2306,7 @@ def _sample(rows: pl.DataFrame) -> pl.Series:
 
 def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
     """What no CSV of the folder says, for a program that shows the calibration (`choicegraph ui`): how it ended, and
-    what each target counts. The keys of a target are those of its rows, in the order of targets.csv."""
+    what each target counts (`counts`), its keys in the order of targets.csv."""
     cal = result.plan.cal
     return {
         "name": cal.name,
@@ -2307,20 +2318,22 @@ def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
         "notes": result.plan.notes,
         "apart": result.apart,
         "few": result.few,
-        "targets": [
-            {
-                "name": m.name,
-                "package": m.package,
-                "from": m.summary.table,
-                "by": (by := m.target.groups(m.summary, m.rows.columns)),
-                "bins": m.summary.value if m.summary.kind == "bins" else None,
-                "value": m.target.column(m.summary),
-                "source": m.target.source,
-                "warn": m.target.warn,
-                "keys": [[_key(v) for v in r] for r in m.rows.select(by).iter_rows()] if by else [[]],
-            }
-            for m in targets
-        ],
+        "targets": [counts(m) for m in targets],
+    }
+
+
+def counts(m: "Matched | Reported") -> dict:
+    """What a target counts: its summary's table and groups, and the key of each of its rows."""
+    return {
+        "name": m.name,
+        "package": m.package,
+        "from": m.summary.table,
+        "by": (by := m.target.groups(m.summary, m.rows.columns)),
+        "bins": m.summary.value if m.summary.kind == "bins" else None,
+        "value": m.target.column(m.summary),
+        "source": m.target.source,
+        "warn": m.target.warn,
+        "keys": [[_key(v) for v in r] for r in m.rows.select(by).iter_rows()] if by else [[]],
     }
 
 

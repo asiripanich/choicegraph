@@ -156,7 +156,7 @@ def held(camera: Camera, pid: int, name: str, scroll: bool = False) -> None:
         row.evaluate("row => row.scrollIntoView({block: 'center'})")
     camera.shoot(name)
     os.kill(pid, signal.SIGCONT)
-    camera.page.get_by_text("Start a run").wait_for(timeout=120_000)
+    camera.page.get_by_role("button", name="Start the run").wait_for(timeout=120_000)
 
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:

@@ -12,6 +12,7 @@ import functools
 import json
 import math
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -142,7 +143,7 @@ def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, l
                     "sample": _number(r["n"]),
                     "asked": float(r["asked"]),
                     "error": error,
-                    "few": 0 if error is None else (error >= t["warn"][0]) + (error > t["warn"][1]),
+                    "few": _few(error, t["warn"]),
                     "before": before,
                     "after": after,
                     "drawn": _number(r["saved_run"]) if calibrated else None,
@@ -165,6 +166,11 @@ def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, l
             }
         )
     return sorted(out, key=lambda t: not t["calibrated"])
+
+
+def _few(error: float | None, warn: Sequence[float]) -> int:
+    """How many of a target's two levels of `warn:` a row's sampling error reaches."""
+    return 0 if error is None else (error >= warn[0]) + (error > warn[1])
 
 
 def _key_said(key: list[str], target: dict, words: Words, loaded: "_Loaded | None") -> list[str]:

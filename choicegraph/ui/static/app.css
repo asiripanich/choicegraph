@@ -424,6 +424,33 @@ tr.run-stopped td, tr.run-failed td { color: var(--bad); }
 details.summary { border-top: 1px solid var(--line); padding: 8px 0; }
 details.summary summary { cursor: pointer; }
 
+/* a calibration on the Run screen: what it will do, and how each pass went */
+.run-cols .card > .vtabs { margin: -4px 0 12px; }
+.run-cols .step.again { box-shadow: inset 3px 0 0 #8f7bd0; border-radius: 0 6px 6px 0; }
+.run-cols .step.again .sl { color: var(--ink); }
+.cpick { margin: 0 -8px 12px; max-width: 640px; }
+.cfile { background: var(--soft); border-radius: 8px; padding: 10px 12px; font-size: 12px; overflow: auto; }
+.cplan { margin: 4px 0 14px; }
+.cloop { list-style: none; display: flex; gap: 26px; margin: 0; padding: 0; max-width: 860px; }
+.cloop li { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.cloop li + li::before { content: "\2192"; content: "\2192" / ""; position: absolute; left: -21px; top: 50%; margin-top: -12px; font-size: 16px; color: var(--mut); }
+.cloop b { font-weight: 500; font-size: 12px; color: var(--mut); }
+.cloop strong { font-size: 17px; font-weight: 600; }
+.cloop .link { font-size: 12.5px; }
+.cback { margin: 8px 0 12px; }
+.cback > span { color: #6d56b8; font-size: 16px; }
+.cplan details.summary { max-width: 860px; }
+.cfew summary { color: #6f5500; }
+.cgoing { margin: 10px 0 14px; }
+.cgoing ol { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.cgoing li { display: grid; grid-template-columns: 74px minmax(80px, 220px) minmax(150px, max-content) 1fr; gap: 4px 14px; align-items: center; }
+.cgoing b { font-weight: 500; }
+.cpass { height: 10px; border-radius: 5px; background: #e6d3c4; overflow: hidden; }
+.cpass i { display: block; height: 100%; background: var(--good); }
+.cpass.now { background: repeating-linear-gradient(90deg, #f6e3b4 0 10px, #fff3d3 10px 20px); }
+.cdoing { grid-column: 3 / -1; color: #8a4b06; }
+@media (max-width: 760px) { .cloop { flex-direction: column; } .cloop li + li::before { display: none; } .cgoing li { grid-template-columns: 74px 1fr; } .cgoing li > span:nth-child(n+3) { grid-column: 2; } }
+
 /* the report of a calibration, on the Results screen */
 .vtabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin: 0 0 14px; max-width: 980px; }
 .calib .card h2 { font-size: 16px; }

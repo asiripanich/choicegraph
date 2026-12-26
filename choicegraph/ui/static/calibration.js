@@ -14,9 +14,9 @@ const minus = (text) => text.replace("-", MINUS);
 const digits = (a) => a >= 100 || a === 0 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3;
 
 // a value of a target: a share in percent, a count whole, any other number to three digits or so
-const value = (x, t) => x === null ? "none" : minus(t.share ? `${group(100 * x, 1)}%` : group(x, t.value === "count" ? 0 : digits(Math.abs(x))));
+export const value = (x, t) => x === null ? "none" : minus(t.share ? `${group(100 * x, 1)}%` : group(x, t.value === "count" ? 0 : digits(Math.abs(x))));
 // a difference between two values, in points for a share
-function apart(x, t, sign = true, more = false) {
+export function apart(x, t, sign = true, more = false) {
   const v = Math.abs(t.share ? 100 * x : x);
   const text = t.share ? group(v, more || v < 0.095 && v >= 0.005 ? 2 : 1) : group(v, t.value === "count" ? 0 : digits(v));
   return `${!sign || !Number(text.replace(/,/g, "")) ? "" : x > 0 ? "+" : MINUS}${text}${t.share ? text === "1.0" ? " point" : " points" : ""}`;
@@ -83,7 +83,7 @@ const Dot = ({ met, before }) => before ? html`<svg class="cmark" viewBox="0 0 1
   html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8 11.2 6 6 11.2 .8 6Z" fill="var(--bad)" /></svg>`;
 
 // the observations behind a target, marked where a calibration warns that they are few
-const Sample = ({ r }) => r.few ? html`<b class=${`vfew${r.few > 1 ? " far" : ""}`} title=${`One standard error is ${group(100 * r.error, 0)}% of the target`}>${group(r.sample, 0)}<span class="sr-only">, ${r.few > 1 ? "far too few" : "few"}</span></b>` : r.sample === null ? "" : group(r.sample, 0);
+export const Sample = ({ r }) => r.few ? html`<b class=${`vfew${r.few > 1 ? " far" : ""}`} title=${`One standard error is ${group(100 * r.error, 0)}% of the target`}>${group(r.sample, 0)}<span class="sr-only">, ${r.few > 1 ? "far too few" : "few"}</span></b>` : r.sample === null ? "" : group(r.sample, 0);
 
 const Key = ({ few }) => html`<div class="clegend"><span><${Dot} before=${true} />before</span><span><${Dot} met=${true} />after, met</span><span><${Dot} met=${false} />after, still off</span>
   <span><i class="vband"></i>inside the tolerance</span>${few ? html`<span><b class="vfew">123</b>a small sample: the target itself is unsure</span>` : null}${few > 1 ? html`<span><b class="vfew far">123</b>far too small</span>` : null}

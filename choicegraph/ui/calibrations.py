@@ -1,0 +1,108 @@
+"""What the Run screen shows of the calibrations a project can run: the folders of calibrations/, and what each would do.
+
+A calibration's plan is the one that `choicegraph lint --calibration NAME` says (core.calibration.calibrate.plan): it loads
+no data and writes nothing. Words are those of the project (words.py).
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from ..errors import SpecError
+from .calibration import _bins_of, _few, _key_said, _shift_said
+
+if TYPE_CHECKING:
+    from .workspace import Workspace, _Loaded
+
+
+def listed(loaded: "_Loaded") -> list[dict]:
+    """Every calibration by name, with its description; `error` for a file that does not read."""
+    from ..core.settings import calibration
+
+    out = []
+    for name in calibration.names(loaded.decl.chain):
+        try:
+            cal = calibration.read(loaded.decl.chain, name)
+            out.append({"name": name, "description": cal.description, "flow": cal.flow, "error": None})
+        except (SpecError, OSError, ValueError) as exc:
+            out.append({"name": name, "description": None, "flow": None, "error": str(exc)})
+    return out
+
+
+def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
+    """What calibration `name` would do, on the project read with the flow it runs: the target rows it aims at, the numbers it
+    may move, and the steps that a pass runs again. `problems`: why it cannot run."""
+    from ..core.calibration import calibrate
+    from ..core.project import Project
+    from ..core.settings import calibration
+    from ..core.settings.project_decl import ProjectDecl
+
+    cal = calibration.read(loaded.decl.chain, name)
+    out: dict = {
+        "name": name,
+        "file": ws._shown(cal.file),
+        "flow": loaded.graph.flow,
+        "passes": cal.passes,
+        "problems": [],
+    }
+    if loaded.graph.problems:  # lint says them, and the command would stop at them
+        return {**out, "plan": None}
+    # read afresh: the plan declares the calibration's own summaries in the project it is given
+    light = Project(ProjectDecl.load(ws.root, flow=loaded.graph.flow), None, build=False)
+    light.graph = loaded.graph
+    at, problems = calibrate.problems(light, cal)
+    if at is None:
+        return {**out, "problems": problems, "plan": None}
+    words = loaded.words
+    ids = {place: sid for sid, place in loaded.ids.items()}
+    order = [ids[place] for place in loaded.graph.plan.steps]
+    models = {sid.partition(".")[2]: sid for sid in order}
+    targets = []
+    aims: list[calibrate.Matched | calibrate.Reported] = [*at.matched, *at.reported]
+    for m in aims:
+        said = calibrate.counts(m)
+        has = m.rows.columns
+        targets.append(
+            {
+                "name": m.name,
+                "calibrated": isinstance(m, calibrate.Matched),
+                "share": said["value"] == "share",
+                "value": said["value"],
+                "source": said["source"],
+                "of": _bins_of(said, words),
+                "models": [models[d.name] for d in at.drivers.get(m.name, [])],
+                "rows": [
+                    {
+                        "said": _key_said(key, said, words, loaded),
+                        "target": r["target"],
+                        "tolerance": r["tolerance"],
+                        "sample": r["n"] if "n" in has else None,
+                        "error": r.get("error"),
+                        "few": _few(r.get("error"), said["warn"]),
+                        "used": r.get("use") is not False,
+                    }
+                    for key, r in zip(said["keys"], m.rows.to_dicts(), strict=True)
+                ],
+            }
+        )
+    return {
+        **out,
+        "plan": {
+            "targets": targets,
+            "shifts": [
+                {
+                    "said": _shift_said(s.name, words),
+                    "steps": sorted({models[c.model] for c in s.cells}, key=order.index),
+                    "cells": len(s.cells),
+                    "lowest": s.lo,
+                    "highest": s.hi,
+                }
+                for s in at.shifts
+            ],
+            "again": order[at.start : at.stop],
+            "steps": len(order),
+            "method": cal.method.shown,
+            "warnings": at.warnings,
+            "notes": at.notes,
+        },
+    }

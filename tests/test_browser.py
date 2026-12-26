@@ -97,6 +97,14 @@ def calibrated(tmp_path):
     yield from served(calibration_city.reported(tmp_path / "city"))
 
 
+@pytest.fixture
+def to_calibrate(tmp_path):
+    """The test city with a calibration to run, and none run yet."""
+    city = calibration_city.make(tmp_path / "city")
+    (city / "local.yaml").write_text("options: {households: 600}\n")
+    yield from served(city)
+
+
 @pytest.fixture(scope="module")
 def starter(tmp_path_factory):
     """A project that extends the MTC starter, as `choicegraph new` makes: every kind of model page is in it."""
@@ -123,7 +131,7 @@ def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     sees(page, "Every step fits", "header")
     assert words(page, "main h1") == "tour_mode"  # the first model, when the address names no step
     screens = page.get_by_role("navigation", name="Screens")
-    for name, shows in (("Run", "Start a run"), ("Results", "Time per step"), ("Compare", "Who and what to count")):
+    for name, shows in (("Run", "Run order"), ("Results", "Time per step"), ("Compare", "Who and what to count")):
         screens.get_by_role("button", name=name).click()
         page.get_by_role("heading", name=shows).wait_for()
     page.reload()
@@ -340,6 +348,28 @@ def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrat
     sees(page, "Time per step")
     page.get_by_role("button", name="Calibration").click()
     sees(page, "Before and after")
+
+
+def test_a_calibration_starts_from_the_app_and_each_pass_shows_as_it_ends(to_calibrate, page):
+    go(page, to_calibrate, "run")
+    page.get_by_role("button", name="Calibrate it").click()
+    what = page.get_by_role("region", name="What it will do")
+    what.wait_for()
+    said = " ".join(what.inner_text().split())
+    assert "7 target rows" in said and "in 3 groups" in said
+    assert page.locator(".step.again").count() == 1  # tour_mode, the last step and the one that reads the numbers
+    page.get_by_text("choicegraph calibrate modes,").wait_for()
+    page.get_by_role("button", name="Start the calibration").click()
+    page.get_by_role("button", name="See the report").wait_for(timeout=60_000)
+    went = page.get_by_role("region", name="Passes").inner_text()
+    assert "Pass 1" in went and "7 of 7 target rows met" in went
+    page.get_by_role("button", name="See the report").click()
+    sees(page, "choicegraph calibrate modes --accept")
+    page.get_by_role("button", name="Calibrate again").click()
+    sees(page, "Last time: 7 of 7 target rows met")
+    page.get_by_role("button", name="Start the calibration").click()  # it asks before it replaces the result
+    page.get_by_role("button", name="Replace runs/modes").wait_for()
+    assert page.url.endswith("#run/calibrate/modes")
 
 
 # ------------------------------------------------------------------ the demo of the docs site (scripts/ui_demo)

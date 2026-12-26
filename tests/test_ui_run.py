@@ -7,11 +7,12 @@ import time
 
 import pytest
 
+import calibration_city
 from choicegraph.core.saved import runs, seeds
 from choicegraph.core.saved.runs import process
 from choicegraph.errors import SpecError
 from choicegraph.machine import interrupt
-from choicegraph.ui.runner import Runner, _reason, command, free_name, summarise
+from choicegraph.ui.runner import Runner, _reason, command, free_name, summarise, typed
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
 
@@ -23,6 +24,16 @@ def test_the_command_is_the_one_a_person_would_type(tmp_path):
     for bad in ({"name": "../x"}, {"name": "-x"}, {"memory": "--out /etc"}, {"workers": "2 --no-save"}):
         with pytest.raises(SpecError):
             command(tmp_path, bad)
+
+
+def test_the_command_of_a_calibration_saves_to_its_name(tmp_path):
+    cmd = command(tmp_path, {"calibration": "modes", "sample": "10%", "passes": "3"})
+    assert cmd[4:] == ["calibrate", "modes", str(tmp_path), "--name", "modes", "--sample", "10%", "--passes", "3"]
+    assert typed(cmd) == "choicegraph calibrate modes --sample 10% --passes 3"
+    assert typed(command(tmp_path, {"calibration": "modes", "name": "b"})) == "choicegraph calibrate modes --name b"
+    for bad in ({"passes": "0"}, {"passes": "many"}, {"calibration": "--accept"}, {"sample": "--accept"}):
+        with pytest.raises(SpecError):
+            command(tmp_path, {"calibration": "modes", **bad})
 
 
 def test_a_saved_run_is_replaced_only_when_the_request_names_it(tmp_path):
@@ -410,3 +421,37 @@ def test_runs_are_where_local_yaml_puts_them_and_are_not_watched(tmp_path):
 
     (city / "local.yaml").write_text("runs_dir: [\n")
     assert "local.yaml" in ws.project()["error"]
+
+
+def test_a_calibration_from_the_app_shows_its_passes_and_a_stopped_one_puts_the_last_result_back(tmp_path):
+    root = calibration_city.make(tmp_path / "city")
+    (root / "local.yaml").write_text("options: {households: 600}\n")
+    runner = Workspace(root).runner
+    with pytest.raises(SpecError, match="no calibrations/nodes/calibration.yaml; closest: modes"):
+        runner.start({"calibration": "nodes"})
+
+    def wait(until):
+        for _ in range(600):
+            st = runner.status()
+            if until(st):
+                return st
+            time.sleep(0.05)
+        raise AssertionError(st)
+
+    runner.start({"calibration": "modes"})
+    wait(lambda s: s["running"] and s["calibration"]["passes"])  # the first pass shows while the next one goes
+    st = wait(lambda s: not s["running"])
+    done = st["calibration"]
+    assert (st["status"], st["name"], done["name"], done["limit"]) == ("finished", "modes", "modes", 6)
+    assert [p["number"] for p in done["passes"]] == list(range(1, len(done["passes"]) + 1))
+    assert done["passes"][0]["met"] < done["passes"][-1]["met"] == done["passes"][-1]["rows"] == 7
+
+    was = {f: f.read_bytes() for f in (root / "scenarios").iterdir()}
+    with pytest.raises(SpecError, match="runs/modes holds a saved run"):
+        runner.start({"calibration": "modes"})
+    runner.start({"calibration": "modes", "replace": "modes"})
+    wait(lambda s: s["calibration"]["passes"])
+    runner.stop()
+    st = wait(lambda s: not s["running"])
+    assert (st["status"], st["put_back"]) == ("stopped", True) and st["calibration"]["passes"]
+    assert {f: f.read_bytes() for f in (root / "scenarios").iterdir()} == was

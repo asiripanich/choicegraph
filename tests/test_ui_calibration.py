@@ -113,3 +113,44 @@ def test_a_run_that_is_no_calibration_has_no_report(city):
     assert main(["run", str(city), "--name", "plain", "--option", "households=80", "-q", "--no-compile"]) == 0
     assert report(city, "plain") is None
     assert {r["name"]: r["calibration"] for r in Workspace(city).runs()["runs"]}["plain"] is None
+
+
+# --------------------------------------------------------------------- what one will do, on the Run screen
+def test_a_calibration_says_what_it_will_do_before_it_runs(made):
+    ws = Workspace(made)
+    assert [(c["name"], c["description"]) for c in ws.calibrations()["calibrations"]] == [
+        ("modes", "mode shares to invented targets"),
+        ("tight", "mode shares to invented targets"),
+    ]
+    said = ws.calibration("tight")
+    json.dumps(said, allow_nan=False)
+    plan = said["plan"]
+    assert (said["file"], said["passes"], said["problems"]) == ("calibrations/tight/calibration.yaml", 6, [])
+    assert (plan["again"], plan["steps"]) == (["travel.tour_mode"], len(ws.steps()["steps"]))
+    aim, only = plan["targets"]
+    assert (aim["name"], aim["models"], len(aim["rows"])) == ("mode_shares", ["travel.tour_mode"], 7)
+    train = next(r for r in aim["rows"] if r["said"] == ["Train"])
+    written = {r["said"][0]: r for r in report(made, "tight")["targets"][0]["rows"]}["Train"]
+    assert {k: train[k] for k in ("target", "tolerance", "sample", "few")} == {
+        k: written[k] for k in ("target", "tolerance", "sample", "few")
+    }
+    assert not only["calibrated"] and only["rows"][0]["sample"] is None
+    assert [(s["said"], s["steps"], s["lowest"], s["highest"]) for s in plan["shifts"]][0] == (
+        "asc: Train",
+        ["travel.tour_mode"],
+        -0.1,
+        0.1,
+    )
+    # what it declares for itself does not stay in the project the app shows
+    assert "by_income" not in ws.state().loaded.declarations.packages["travel"].summaries
+
+
+def test_a_calibration_that_cannot_run_says_why(city):
+    (city / "calibrations" / "modes" / "calibration.yaml").write_text("targets: [mode_shares]\nparameter: []\n")
+    path = city / "calibrations" / "tight" / "calibration.yaml"
+    path.write_text(path.read_text().replace("asc[*/train|bike|walk]", "ask[*/train]"))
+    ws = Workspace(city)
+    listed = {c["name"]: c["error"] for c in ws.calibrations()["calibrations"]}
+    assert "did you mean 'parameters'" in listed["modes"] and listed["tight"] is None
+    said = ws.calibration("tight")
+    assert said["plan"] is None and "ask" in said["problems"][0]

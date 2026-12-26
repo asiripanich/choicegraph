@@ -14,20 +14,21 @@ import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #graph, #graph/STEP, #run, #results, #results/RUN, #results/RUN/steps (of a calibration: the run itself), #compare?... (compare-state.js), or a step: #package.step or #package.step|its file
+// #graph, #graph/STEP, #run, #run/calibrate/NAME, #results, #results/RUN, #results/RUN/steps (of a calibration: the run itself), #compare?... (compare-state.js), or a step: #package.step or #package.step|its file
 function placeFromHash() {
   if (/^#compare(\?|$)/.test(location.hash)) return { screen: "compare", hash: location.hash };
   let parts;
   try { parts = location.hash.slice(1).split("/").map(decodeURIComponent); } catch (e) { parts = [""]; }  // cut short
   const [head, run, part] = parts;
   if (head === "graph") return { screen: "graph", picked: run || null };
-  if (head === "run") return { screen: "run" };
+  if (head === "run") return { screen: "run", calibrates: run === "calibrate", picked: part || "" };
   if (head === "results") return { screen: "results", picked: run || "", part: part || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
 }
 const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id);
 const graphAddress = (step) => ["graph", step].filter(Boolean).map(encodeURIComponent).join("/");
+const calibrateAddress = (name) => ["run", "calibrate", name].filter(Boolean).map(encodeURIComponent).join("/");
 const resultsAddress = (run, part) => ["results", run, part].filter(Boolean).map(encodeURIComponent).join("/");
 
 // what the bar says when nothing is changed: what can be edited in the open tab
@@ -55,7 +56,7 @@ function App() {
   const [signature, setSignature] = useState(null);
   const [reads, setReads] = useState(0);  // the times the project was read: the open step is read again with it
   const [stopped, setStopped] = useState(false);  // the server no longer answers
-  const [form, setForm] = useState({ name: null, flow: "", scenario: "", memory: "", workers: "" });  // the Run screen's
+  const [form, setForm] = useState({ name: null, flow: "", scenario: "", memory: "", workers: "", as: "", sample: "", passes: "" });  // the Run screen's
   const [saving, setSaving] = useState(0);  // the edits on their way to the files
   const later = useRef(null);
   const now = useRef(null);  // the project as it was last read
@@ -220,10 +221,10 @@ function App() {
     ${body}</div><//>`;
   if (place.screen === "graph") return frame(html`<${GraphScreen} picked=${place.picked} pick=${(step) => visit(graphAddress(step))} open=${open} reads=${reads} />`);
   if (place.screen === "results") return frame(html`<${ResultsScreen} open=${open} picked=${place.picked} part=${place.part}
-    setPicked=${(run, part) => visit(resultsAddress(run, part))} compare=${(to) => visit(to.slice(1))} />`);
+    setPicked=${(run, part) => visit(resultsAddress(run, part))} compare=${(to) => visit(to.slice(1))} calibrate=${(name) => visit(calibrateAddress(name))} />`);
   if (place.screen === "compare") return frame(html`<${CompareScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} open=${open} form=${form} setForm=${setForm}
-    seeResults=${(run) => visit(resultsAddress(run))} />`);
+    seeResults=${(run) => visit(resultsAddress(run))} calibrates=${place.calibrates} picked=${place.picked} calibrate=${(name) => visit(name === null ? "run" : calibrateAddress(name))} />`);
   const unread = project.error;
   return frame(html`<div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />

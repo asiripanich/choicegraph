@@ -1173,14 +1173,40 @@ class Workspace:
         return change(project, put)
 
     # ------------------------------------------------------------------ runs
+    def _on_flow(self, flow: str | None) -> "Workspace":
+        """The project read with a flow of run:, which may be another than the app shows."""
+        if not flow or flow == self.project().get("flow"):
+            return self
+        with self._lock:
+            return self._flows.setdefault(flow, Workspace(self.root, flow))
+
     def of_flow(self, flow: str) -> dict:
-        """The run order and lint's problems of a flow of run:, which may be another than the app shows."""
-        ws = self
-        if flow and flow != self.project().get("flow"):
-            with self._lock:
-                ws = self._flows.setdefault(flow, Workspace(self.root, flow))
+        """The run order and lint's problems of a flow of run:."""
+        ws = self._on_flow(flow)
         project = ws.project()
         return {"flow": flow, "error": project["error"], "problems": project.get("problems", []), "order": ws.steps()}
+
+    def calibrations(self) -> dict:
+        """The calibrations the project can run, for the Run screen."""
+        from .calibrations import listed
+
+        loaded = self.state().loaded
+        return {"calibrations": listed(loaded) if loaded else []}
+
+    def calibration(self, name: str) -> dict:
+        """What a calibration would do: calibrations.plan, with the flow the calibration runs."""
+        from ..core.settings import calibration
+        from .calibrations import plan
+
+        loaded = self.state().loaded
+        if loaded is None:
+            raise SpecError(self.state().error or "the project could not be read")
+        # one that names no flow runs the first
+        ws = self._on_flow(calibration.read(loaded.decl.chain, name).flow or next(iter(loaded.decl.flows), None))
+        state = ws.state()
+        if state.loaded is None:
+            raise SpecError(state.error or "the project could not be read")
+        return plan(ws, state.loaded, name)
 
     def runs(self) -> dict:
         """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the

@@ -1,4 +1,5 @@
-"""Starting, watching and stopping a run from the app: `choicegraph run` in a child process, as from a shell.
+"""Starting, watching and stopping a run from the app: `choicegraph run` or `choicegraph calibrate` in a child process, as
+from a shell.
 
 The app runs exactly the command the person could type (`python -m choicegraph run PROJECT --name NAME ...`, shown
 on the page), so a run started here is the same run, saved to the same `runs/NAME`, with the same lint check
@@ -8,6 +9,7 @@ before it starts. The app keeps no record of its own: what it shows of a run com
     progress.jsonl  one line per step start, beat (memory every few seconds) and end, from each process of the run
                     (`where` names the block or phase); summarised here to one row per step of the run order
     run.json        the run's status: running, finished, failed, stopped
+    calibration/passes.csv   how near each pass of a calibration came to its targets, written again after each pass
 
 The run's output goes to a file in the temporary folder, not a pipe, so a run goes on when the app is stopped.
 One run at a time from one app (one person, one machine). Stop sends Ctrl-C, so the run writes `stopped` to its
@@ -15,7 +17,8 @@ run.json as it does when stopped in a shell; a run that goes on is asked again, 
 
 A run is never replaced by accident: with no name given it takes a free one (`free_name`), and a name that a saved
 run has is refused unless the request says it replaces that run by name. The run sets the old one aside (runs/NAME.before)
-and deletes it when it finishes (core.saved.runs.prepare).
+and deletes it when it finishes (core.saved.runs.prepare). A calibration that stops puts it back
+(core.calibration.calibrate.Previous).
 
 When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
 run.json holds its process, so the page can show it and stop it (core.saved.runs.going says whether it still goes). Of a run of
@@ -24,9 +27,11 @@ several seeds it shows the seed that started last, and Stop stops them all.
 
 from __future__ import annotations
 
+import csv
 import itertools
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -36,9 +41,13 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..errors import SpecError
 from ..machine import interrupt
+
+if TYPE_CHECKING:
+    from ..core.settings.calibration import Calibration
 
 STOP_WAIT = 20.0
 ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
@@ -56,21 +65,71 @@ def free_name(root: Path) -> str:
     return next(n for n in names if not runs.run_folder(root, n).exists())
 
 
-def command(root: Path, args: dict) -> list[str]:
-    """The `choicegraph run` command for the page's form."""
-    # -P: the `choicegraph` command does not look for modules in the project's folder either (a queue.py there)
-    cmd = [sys.executable, "-P", "-m", "choicegraph", "run", str(root)]
-    name = str(args.get("name") or "").strip() or free_name(root)
-    if not set(name) <= NAME_CHARS or name[0] in ".-":
-        raise SpecError(f"{name!r} is not a run name: letters, digits, _ . and -, not starting with . or -")
-    cmd += ["--name", name]  # always named, so the app knows the folder it watches
-    for key, flag in (("flow", "--flow"), ("scenario", "--scenario"), ("memory", "--memory"), ("workers", "--workers")):
+def _flags(args: dict, flags: dict[str, str]) -> list[str]:
+    """The flags of what the page's form was given."""
+    cmd = []
+    for key, flag in flags.items():
         value = str(args.get(key) or "").strip()
         if value:
             if value.startswith("-") or any(c.isspace() for c in value):
                 raise SpecError(f"{key}: {value!r} is not a value")
             cmd += [flag, value]
     return cmd
+
+
+def command(root: Path, args: dict) -> list[str]:
+    """The command for the page's form: `choicegraph run`, or `choicegraph calibrate` for one with a calibration."""
+    # -P: the `choicegraph` command does not look for modules in the project's folder either (a queue.py there)
+    cmd = [sys.executable, "-P", "-m", "choicegraph"]
+    calibration = str(args.get("calibration") or "")
+    name = str(args.get("name") or "").strip() or calibration or free_name(root)
+    if not set(name) <= NAME_CHARS or name[0] in ".-":
+        raise SpecError(f"{name!r} is not a run name: letters, digits, _ . and -, not starting with . or -")
+    # always named, so the app knows the folder it watches
+    if not calibration:
+        flags = {"flow": "--flow", "scenario": "--scenario", "memory": "--memory", "workers": "--workers"}
+        return [*cmd, "run", str(root), "--name", name, *_flags(args, flags)]
+    if calibration.startswith("-"):
+        raise SpecError(f"{calibration!r} is not a calibration")
+    passes = str(args.get("passes") or "").strip()
+    if passes and (not passes.isdecimal() or int(passes) < 1):
+        raise SpecError(f"passes: {passes!r} is not a number of passes, 1 or more")
+    return [
+        *cmd,
+        "calibrate",
+        calibration,
+        str(root),
+        "--name",
+        name,
+        *_flags(args, {"sample": "--sample", "passes": "--passes"}),
+    ]
+
+
+def typed(cmd: list[str]) -> str:
+    """The command as a person types it in the project's folder."""
+    verb, *rest = cmd[4:]
+    if verb == "run":
+        return " ".join(["choicegraph", verb, ".", *rest[1:]])
+    calibration, _, flag, name, *more = rest  # it finds the project it is in, and saves to the calibration's name
+    return " ".join(["choicegraph", verb, calibration, *([] if name == calibration else [flag, name]), *more])
+
+
+def passes_of(folder: Path) -> list[dict]:
+    """The passes that a calibration has ended, from the CSV it writes in its run's folder; none in any other run."""
+    try:
+        with (folder / "calibration" / "passes.csv").open(encoding="utf-8", newline="") as f:
+            return [
+                {
+                    "number": int(r["pass"]),
+                    "met": int(r["rows_inside"]),
+                    "rows": int(r["target_rows"]),
+                    "furthest": float(r["furthest_gap_in_tolerances"]),
+                    "seconds": float(r["run_seconds"]),
+                }
+                for r in csv.DictReader(f)
+            ]
+    except (OSError, ValueError, TypeError, KeyError):  # none yet, or one being written
+        return []
 
 
 def summarise(path: Path, going: bool = True) -> dict:
@@ -154,7 +213,7 @@ def _seconds(meta: dict, going: bool) -> float | None:
 
 
 def _reason(console: list[str]) -> str | None:
-    """Why the command did not run, from what it printed: its last message (`choicegraph run: `), else its last report
+    """Why the command did not run, from what it printed: its last message (`choicegraph run: ` and the like), else its last report
     of a failure (core.reporting.failure.report), else its last line."""
 
     def beside(line: str) -> bool:  # what may stand around the reason, and is none
@@ -162,11 +221,11 @@ def _reason(console: list[str]) -> str | None:
             ("no step ran, so ", "full traceback: ", "Traceback (most recent call last)", "kernels: ")
         )
 
-    for starts in (("choicegraph run: ",), ("stopped: ", "FAILED: ", "FAILED in ")):
+    for starts in (("choicegraph run: ", "choicegraph calibrate: "), ("stopped: ", "FAILED: ", "FAILED in ")):
         at = max((k for k, line in enumerate(console) if line.startswith(starts)), default=None)
         if at is not None:
             said = "\n".join(itertools.takewhile(lambda line: not beside(line), console[at:])).strip()
-            return said if said.startswith("FAILED") else said.removeprefix(starts[0])
+            return said if said.startswith("FAILED") else re.sub(r"^(choicegraph \w+|stopped): ", "", said)
     return next((line.strip() for line in reversed(console) if line.strip() and not beside(line)), None)
 
 
@@ -188,6 +247,7 @@ class Runner:
         self.cmd: list[str] = []
         self.name = ""
         self.flow = ""  # the flow asked for; empty: the first of run:
+        self.calibration: dict | None = None  # {name, limit, passes} of a calibration, with the passes last seen
         self.started = 0.0
         self.ended: float | None = None
         self.output: Path | None = None  # what the run prints, until its folder has a run.log
@@ -206,6 +266,7 @@ class Runner:
             if self.running():
                 raise SpecError(f"run {self.name} is still going; stop it first")
             cmd = command(self.root, args)
+            aim = self._aim(str(args.get("calibration") or ""))
             folder = runs.run_folder(self.root, cmd[cmd.index("--name") + 1])
             if folder.exists() and args.get("replace") != folder.name:
                 raise SpecError(
@@ -225,10 +286,19 @@ class Runner:
                     env=env,
                     **interrupt.apart(),  # Ctrl-C in the app's terminal stops the app, not the run
                 )
-            self.flow = cmd[cmd.index("--flow") + 1] if "--flow" in cmd else ""
+            self.flow = aim.flow or "" if aim else str(args.get("flow") or "").strip()
+            limit = aim and int(cmd[cmd.index("--passes") + 1] if "--passes" in cmd else aim.passes)
+            self.calibration = {"name": aim.name, "limit": limit, "passes": []} if aim else None
             self.cmd, self.started, self.ended = cmd, time.time(), None
             self.told_to_stop, self.followed = False, None
         return self.status()
+
+    def _aim(self, name: str) -> "Calibration | None":
+        """The calibration of a name, read from its file; None for no name."""
+        from ..core.settings import calibration
+        from ..core.settings.project_decl import ProjectDecl
+
+        return calibration.read(ProjectDecl.load(self.root).chain, name) if name else None
 
     def console(self) -> list[str]:
         """The last lines the run printed."""
@@ -341,6 +411,8 @@ class Runner:
                 folder = seeds.folder_of(folder, seed)
                 shown = f"{name}/{folder.name}"
         status = "running" if now is not None else runs.status(meta)
+        progress = summarise(folder / "progress.jsonl", now is not None)
+        calibrates = any(s["part"] for s in progress["steps"])
         return {
             "started": True,
             "followed": True,
@@ -354,12 +426,15 @@ class Runner:
             "status": status,
             "message": message,
             "console": self._tail(folder / "run.log"),
-            "progress": _failed_steps(summarise(folder / "progress.jsonl", now is not None), status),
+            "progress": _failed_steps(progress, status),
+            "calibration": {"name": None, "limit": None, "passes": passes_of(folder)} if calibrates else None,
+            "put_back": False,
         }
 
     def status(self) -> dict:
         """The run the app started (or follows): its command, whether it goes, its output, and its steps so far.
-        shown: the run whose steps they are, name/seed_K in a run of several seeds. seconds: None until it has begun."""
+        shown: the run whose steps they are, name/seed_K in a run of several seeds. seconds: None until it has begun.
+        calibration: its passes so far, of a calibration. put_back: the run it was to replace is there again."""
         from ..core.saved import runs
 
         if not self.running():
@@ -389,12 +464,14 @@ class Runner:
         if seconds is None and self.ended is not None:
             seconds = round(self.ended - self.started, 1)
         progress = summarise(folder / "progress.jsonl", going) if ours else summarise(Path(""))
+        if self.calibration is not None and ours:
+            self.calibration["passes"] = passes_of(folder) or self.calibration["passes"]
         return {
             "started": True,
             "followed": False,
             "name": folder.name,
             "shown": folder.name if ours else None,
-            "command": " ".join(["choicegraph", "run", ".", *self.cmd[6:]]),  # as typed in the project's folder
+            "command": typed(self.cmd) if self.cmd else None,
             "flow": self.flow or None,
             "running": going,
             "returncode": code,
@@ -403,4 +480,6 @@ class Runner:
             "message": message,
             "console": console,
             "progress": _failed_steps(progress, status),
+            "calibration": self.calibration,
+            "put_back": self.replaces is not None and not going and meta.get("key") == self.replaces,
         }
