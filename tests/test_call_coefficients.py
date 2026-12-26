@@ -1,5 +1,7 @@
 """m.with_coefficients(changes): other coefficients, computed again without reading the tables again."""
 
+import re
+
 import polars as pl
 import pytest
 
@@ -205,3 +207,38 @@ def test_what_is_not_known_to_be_free_of_a_changed_value_is_worked_out_again(tmp
     new = m.with_coefficients({"b_cost": -0.3})._bound
     assert ("mystery", 1) not in new._cache and ("local", "x", False) not in new._cache
     assert any(k[0] == "term" for k in new._cache)  # what is data alone stays
+
+
+def test_coefficients_are_saved_in_a_new_folder(tmp_path):
+    path = tmp_path / "calibrated" / "models" / "tour_mode.csv"
+    stopped(project(tmp_path)).save_coefficients(path)
+    assert path.is_file()
+
+
+@pytest.mark.parametrize(
+    "change, says",
+    [
+        (lambda s: "", "is empty; its first line names the columns, such as name,index,value"),
+        (lambda s: s.replace("b_pass,", ",", 1), "a row has no name: "),
+        (lambda s: s.replace("name,", "nam,", 1), "needs a name column"),
+    ],
+)
+def test_a_csv_that_is_not_of_coefficients_says_why(tmp_path, change, says):
+    path = tmp_path / "tour_mode.csv"
+    path.write_text(change((CITY / "packages" / "travel" / "models" / "tour_mode.csv").read_text()))
+    with pytest.raises(SpecError, match=re.escape(says)) as e:
+        load_coefficients(path)
+    assert str(path) in str(e.value)
+
+
+def test_a_csv_in_another_encoding_says_so(tmp_path):
+    path = tmp_path / "tour_mode.csv"
+    path.write_bytes("name,index,value,note\nb,,1.0,dépense\n".encode("latin-1"))
+    with pytest.raises(SpecError, match="save it as UTF-8 text"):
+        load_coefficients(path)
+
+
+def test_empty_lines_of_a_csv_say_nothing(tmp_path):
+    path = tmp_path / "tour_mode.csv"
+    path.write_text("name,index,value,note\nb,,1.0,\n,,,\n\nc,,2.0,\n")
+    assert load_coefficients(path)["name"].to_list() == ["b", "c"]

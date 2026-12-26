@@ -139,6 +139,8 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
     later = plan.in_phase(COMBINE)
     if not saving and not later:
         return  # nobody reads what the blocks left
+    ours = runs.claim(folder, job.key) if saving and job.key is not None else lambda: None
+    ours()
     decl = job.request.decl()
     declarations = decl.declarations(job.request.packages)
     save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
@@ -184,6 +186,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         for planned in later:
             project._run_once(planned.package, planned.index)
     finally:  # of a run that stops here too
+        ours()
         rows = pl.concat([*steps, pl.DataFrame(project.progress.rows, schema=SCHEMA)])
         if rows.height:
             rows.write_csv(Layout(folder).steps)

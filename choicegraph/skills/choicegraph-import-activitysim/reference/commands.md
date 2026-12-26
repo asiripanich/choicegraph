@@ -109,7 +109,7 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --packages PACKAGES
+  --packages PACKAGES   comma-separated subset of packages
   --flow FLOW           the flow of run: to check, by name (default: the first one in
                         project.yaml)
   --scenario NAME|FILE  check the project with scenarios/NAME.yaml, or the scenario file FILE
@@ -356,7 +356,7 @@ positional arguments:
 
 options:
   -h, --help           show this help message and exit
-  --packages PACKAGES
+  --packages PACKAGES  comma-separated subset of packages
   --json               print the steps as JSON
 ```
 
@@ -391,7 +391,7 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --packages PACKAGES
+  --packages PACKAGES   comma-separated subset of packages
   --flow FLOW           the flow of run: to compile for, by name (default: the first one in
                         project.yaml)
   --option OPTION       one of the project's own options, name=value (repeatable)
@@ -433,7 +433,7 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --packages PACKAGES
+  --packages PACKAGES   comma-separated subset of packages
   --flow FLOW           the flow of run: to run, by name (default: the first one in project.yaml;
                         the run is then named after the flow unless --name is given, when it is
                         not the default flow)
@@ -441,7 +441,7 @@ options:
                         file FILE, a path that ends in .yaml: the constants, coefficient rows,
                         inputs, skims and options it changes. The run is saved to runs/NAME (the
                         file's name without .yaml) unless --name is given, and keeps the base's
-                        seed
+                        seed. Several, a,b, run side by side
   --seed K              the seed of the random draws, instead of project.yaml's seed:
   --seeds N             run the project, or each scenario of --scenario, N times, with the seed
                         and the ones after it, each saved to runs/NAME/seed_K. Run the base and a
@@ -470,16 +470,17 @@ options:
                         when it ends
   --until STEP          stop before this step and save a checkpoint to the run's folder, to carry
                         on from with --from
-  --checkpoint STEPS    save a checkpoint to the run's checkpoints/ folder after these steps as
-                        the run goes: all, none or step names a,b (default: checkpoints: under
+  --checkpoint STEPS    save a checkpoint to the run's state/checkpoints/ folder after these steps
+                        as the run goes: all, none or step names a,b (default: checkpoints: under
                         save: in project.yaml, else none)
   --checkpoint-keep {all,latest}
                         latest leaves only the newest checkpoint folder, for tight disks
   --resume-after STEP   with --from a run's folder: carry on from the checkpoint made after this
-                        step; left out, from the latest
-  --from FOLDER         carry on from a checkpoint (made with --until, or in a run's --checkpoint
-                        folder), through the rest of the run; --name (or --out) then gets the
-                        finished run and the checkpoint is left as it was
+                        step (default: the latest before the first step that `choicegraph status`
+                        calls stale)
+  --from FOLDER         carry on from a checkpoint (made with --until or --checkpoint: the folder
+                        of the run or of one checkpoint), through the rest of the run; --name (or
+                        --out) then gets the finished run and the checkpoint is left as it was
   --workers N           run N blocks of households at the same time, for speed (a number, or auto:
                         what the memory budget picks). The shared phase (steps where households
                         meet) runs on N processes too when shadow prices are the only place they
@@ -635,7 +636,7 @@ positional arguments:
 
 options:
   -h, --help           show this help message and exit
-  --packages PACKAGES
+  --packages PACKAGES  comma-separated subset of packages
   -o OUT, --out OUT    file to write; without it, the text goes to stdout
 ```
 

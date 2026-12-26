@@ -20,22 +20,24 @@ import ast
 import hashlib
 import json
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
+from ..._near import near
 from ...errors import SpecError, not_imported
 from ...narrow import WEIGHT
 from ...spec import ChoiceModel
 from ...spec_files import file_names
-from ...yaml_lines import shown
+from ...yaml_lines import key_lines, shown
 from ..tables import expr as cexpr
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import Summary
 from ..tables.targets import Target
 from .columns import CheckDecl, ColumnDecl, merge
 from .contract import Contract, parse
-from .own_code import load_file
+from .own_code import constants_read, leaves, load_file
 from .phases import InBlocks, Meets
 from .step_changes import Place, also
 
@@ -142,12 +144,22 @@ class StepDecl:
         return self.options.get("with") or {}
 
     def constants(self, models: Models) -> dict[str, str]:
-        """The constants the step reads, {name: a hash of its value}."""
-        return {}
+        """The constants the step reads, {name: a hash of its value}: here, those its own Python reads."""
+        have, told = models.decl.constants, {str(v) for v in leaves(self.options)}
+        read = [constants_read(f, have.names(), told) for f in self.own_code(models)]
+        return {n: have.digest(n) for n in sorted(set().union(*read))}
+
+    def own_code(self, models: Models) -> list[Path]:
+        """The package's Python files that hold the step's functions."""
+        return [f for f in [self.module(models, self.options.get("then"))] if f is not None]
 
     def adds(self, decl: Declarations) -> frozenset[str]:
         """The tables it may add rows to."""
         return frozenset()
+
+    def micro_only(self, decl: Declarations) -> str:
+        """Why the step needs one choice for each chooser, which a fractional run doesn't make; "" when it does not."""
+        return ""
 
     # a run in blocks (core.parallel.blocks)
     def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
@@ -427,26 +439,32 @@ class Declarations:
         self.constants_read = set()
         backs: dict[tuple[str, str], str] = {}
         for link in self.links.values():
+            at = partial(self.place_of, link.source, "links", link.name)  # read when there is a problem
             if link.target not in self.entities:
-                problems.append(f"link {link.id}: entity {link.target!r} is not declared by any loaded package")
+                problems.append(
+                    f"{at()}link {link.id}: entity {link.target!r} is not declared by any loaded package"
+                    + near(link.target, self.entities)
+                )
             source = self.entities.get(link.source, EntityDecl("", ""))
             if link.name in source.attrs or link.name in source.derived or link.name == source.key:
                 problems.append(
-                    f"link {link.id}: clashes with an attribute of {link.source}; "
+                    f"{at()}link {link.id}: clashes with an attribute of {link.source}; "
                     f"name a link after the thing it points to, in a word {link.source} doesn't use"
                 )
             if link.back:
                 other = backs.setdefault((link.target, link.back), link.id)
                 if other != link.id:
                     problems.append(
-                        f"links {other} and {link.id} both name their rows {link.back!r} "
+                        f"{at()}links {other} and {link.id} both name their rows {link.back!r} "
                         f"on {link.target}; give each its own back: name"
                     )
         aliases: dict[str, str] = {}
         for e in self.entities.values():
             if e.alias:
                 if e.alias in aliases:
-                    problems.append(f"alias {e.alias!r} is used by {aliases[e.alias]} and {e.name}")
+                    problems.append(
+                        f"{self.place_of(e.name, 'as')}alias {e.alias!r} is used by {aliases[e.alias]} and {e.name}"
+                    )
                 aliases[e.alias] = e.name
             if e.not_imported:
                 problems.append(
@@ -457,21 +475,24 @@ class Declarations:
             formulas = [(d, src) for d, src in e.derived.items()]
             formulas += [(f"checks[{i}]", c.that) for i, c in enumerate(e.checks)]
             for d, src in formulas:
+                at = partial(
+                    self.place_of, e.name, *(("checks", int(d[7:-1])) if d.startswith("checks[") else ("derived", d))
+                )
                 tree = cexpr.parse(src)
                 for name in sorted(cexpr.constants_read(tree)):
                     self.constants_read.add(name)
                     if constants is not None and name not in constants:
                         problems.append(
-                            f"{e.name}.{d}: reads c.{name}, which constants.yaml does not have{constants.near(name)}"
+                            f"{at()}{e.name}.{d}: reads c.{name}, which constants.yaml does not have{constants.near(name)}"
                         )
-                problems += [f"{e.name}.{d}: {p}" for p in self.unknown_codes(e.name, tree)]
+                problems += [f"{at()}{e.name}.{d}: {p}" for p in self.unknown_codes(e.name, tree)]
                 for agg in cexpr.aggregates(tree):
                     rows = agg.args[0]
                     assert isinstance(rows, ast.Name)
                     try:
                         _, related = self.rows_of(e.name, rows.id)
                     except SpecError as exc:
-                        problems.append(f"{e.name}.{d}: {exc}")
+                        problems.append(f"{at()}{e.name}.{d}: {exc}")
                         continue
                     r = self.entities.get(related)
                     if r is None:
@@ -481,19 +502,56 @@ class Declarations:
                         for n in sorted(cexpr.names(arg)):
                             if n not in r_known:
                                 problems.append(
-                                    f"{e.name}.{d}: {rows.id} rows read {n!r}, which {related} does not declare"
+                                    f"{at()}{e.name}.{d}: {rows.id} rows read {n!r}, which {related} does not declare"
+                                    + near(n, r_known)
                                 )
                 for n in sorted(cexpr.names(tree)):
                     if n not in known:
-                        problems.append(f"{e.name}.{d}: reads {n!r}, which {e.name} does not declare")
+                        problems.append(
+                            f"{at()}{e.name}.{d}: reads {n!r}, which {e.name} does not declare{near(n, known)}"
+                        )
                 for p in sorted(cexpr.paths(tree)):
                     if self.resolve_path(e.name, p) is None:
-                        problems.append(f"{e.name}.{d}: link path {p!r} does not resolve")
+                        problems.append(
+                            f"{at()}{e.name}.{d}: link path {p!r} does not resolve{self._broken_at(e.name, p)}"
+                        )
         for pkg in self.packages.values():
             for read in pkg.reads:
                 if read not in self.measures:
                     problems.append(f"package {pkg.name} reads {read!r}, which no loaded package publishes")
         return problems + loops(self)
+
+    def place_of(self, table: str, *path: str | int) -> str:
+        """The start of a message about a key of a table: `entities.yaml:12: `, "" when no file has it (a table of the
+        project's code). The project's own file comes first."""
+        for pkg in self.packages.values():
+            for file in pkg.entity_files():
+                line = key_lines(file.read_text(encoding="utf-8")).get(("entities", table, *path))
+                if line is not None:
+                    return f"{shown(file)}:{line}: "
+        return ""
+
+    def _broken_at(self, table: str, path: str) -> str:
+        """Which part of a path of links is not there, and the nearest that is."""
+        parts = path.split(".")
+        for i, part in enumerate(parts):
+            if self.resolve_path(table, ".".join(parts[: i + 1])) is None:
+                before = parts[:i]
+                there = table if not before else (self._link_target(table, before) or table)
+                e = self.entities.get(there)
+                have = {link.name for link in self.one_links(there)}
+                have |= set(e.columns) | set(e.derived) if e is not None and i == len(parts) - 1 else set()
+                return f": {there} has no {'link ' if i < len(parts) - 1 else ''}{part!r}{near(part, have)}"
+        return ""
+
+    def _link_target(self, table: str, hops: list[str]) -> str | None:
+        """The table that a path of links leads to from a table; None where one is not there."""
+        for name in hops:
+            link = self.link(table, name)
+            if link is None or link.many:
+                return None
+            table = link.target
+        return table
 
     def unknown_codes(self, entity: str, tree: ast.AST) -> list[str]:
         """Comparisons in a formula on `entity` of a column that has codes: with a value

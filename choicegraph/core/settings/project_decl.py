@@ -199,7 +199,7 @@ class ProjectDecl:
                 heartbeat=here.heartbeat,
                 constants=constants,
                 scenario=chosen,
-                step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
+                step_changes=step_changes.parse(raw.get(step_changes.KEY), packages, written=resolved.step_places),
                 step_places=resolved.step_places,
                 changed_rows=resolved.rows,
                 fetch=parse_fetch(

@@ -318,3 +318,16 @@ def test_a_logged_choice_is_found_among_a_choosers_own_alternatives():
     ids, sampled = np.array([1, 2, 3, 4]), np.array([[5, 7], [7, 8], [7, 9], [5, 7]])
     assert _logged_positions(tap, ids, sampled).tolist() == [1, 0, -1, -1]
     assert _logged_positions(tap, ids, np.array([5, 7, 9])).tolist() == [1, 1, -1, 2]
+
+
+def test_a_model_that_has_no_choices_is_refused_with_the_nearest(world):
+    log = ChoiceLog(world)
+    with pytest.raises(SpecError, match="no model called 'tour_mode' has choices in the log; it has none"):
+        log.choices("tour_mode")
+    _modes(log)
+    assert log.choices("tour_mode").height == 4
+    for read in (log.choices, lambda name: log.where(model=name)):
+        with pytest.raises(
+            SpecError, match="no model called 'tour_mod' has choices in the log; did you mean 'tour_mode'"
+        ):
+            read("tour_mod")

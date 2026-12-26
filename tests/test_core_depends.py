@@ -42,6 +42,27 @@ def test_the_example_citys_dependencies():
     assert writes["firm_location"] == ["buildings.price", "firms.building"] and writes["tour_mode"] == []
 
 
+def test_a_step_that_reads_a_table_whole_follows_what_its_derived_columns_read(tmp_path):
+    """persons.income is worked out from the households, which the step does not name."""
+    proj = copy_city(tmp_path / "city")
+    travel = proj / "packages" / "travel"
+    reads = "\n\ndef reads(step):\n    step.table('persons')\n"
+    raises = "\n\ndef raises(households):\n    return households.select('hh_id', income=pl.col('income') * 2)\n"
+    (travel / "steps.py").write_text((travel / "steps.py").read_text() + reads + raises)
+    entities = (travel / "entities.yaml").read_text()
+    (travel / "entities.yaml").write_text(
+        entities.replace("      licensed_adult:", "      income: household.income\n      licensed_adult:")
+    )
+    package = (travel / "package.yaml").read_text()
+    (travel / "package.yaml").write_text(
+        package
+        + "  - {python: steps.raises, reads: [households], writes: [households.income]}\n"
+        + "  - {python: steps.reads, reads: [persons], writes: []}\n"
+    )
+    g = describe(proj)
+    assert g.problems == [] and arrows(g)["raises", "reads"] == ["households.income"]
+
+
 def test_json_holds_dependencies_stages_and_writes():
     out = json.loads(to_json(describe(CITY)))
     assert {"src", "dst", "columns", "implied", "feedback"} == set(out["depends"][0])

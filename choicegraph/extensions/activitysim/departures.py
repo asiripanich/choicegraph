@@ -56,8 +56,6 @@ def options(model, given, decl) -> dict:
 def departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.departures)"
     opts = step.options
-    if step.mode != "micro":
-        raise SpecError(f"{where}: each trip leaves after the one before, so it runs in micro mode only")
     if model.prepare is None or model.prepare.lookup is None:
         raise SpecError(f"{where}: the spec is a probabilities: table, one column per hour")
     trips = legs(step)
@@ -165,7 +163,7 @@ def reads(model, options) -> list[str]:
     return [*(f"tours.{c}" for c in tours), *(f"trips.{c}" for c in trips)]
 
 
-KIND = Kind(run=departures, options=options, reads=reads, meets=never)
+KIND = Kind(run=departures, options=options, reads=reads, meets=never, micro="each trip leaves after the one before")
 
 
 def legs(step) -> pl.DataFrame:

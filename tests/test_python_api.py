@@ -55,6 +55,11 @@ def test_every_error_of_its_own_has_one_base_class(tmp_path, saved):
     run = city / "runs" / "broken"
     run.mkdir()
     (run / "run.json").write_text(json.dumps({"status": "failed", "project": "../.."}))
+    with pytest.raises(
+        DataError, match="broken failed, so it cannot be read back$"
+    ):  # a run from Python has no run.log
+        choicegraph.load(run)
+    (run / "run.log").write_text("")
     with pytest.raises(DataError, match="broken failed, so it cannot be read back .*run.log"):
         choicegraph.load(run)
 

@@ -29,12 +29,13 @@ from typing import Any
 
 from ..._near import near
 from ..._yaml import NOT_YAML
-from ...errors import SpecError
+from ...errors import DataError, SpecError
 from ...machine.memory import no_garbage_collection
 from ...schema import NO_FORM, check
+from ...skimstore import ALL as EVERY_PERIOD
 from ...spec_files import reuse_loaded_specs
 from ...spec_tree import SKIM_NS
-from ...yaml_lines import shown
+from ...yaml_lines import located, shown
 from ..packages.decl import Declarations, PackageDecl
 from ..packages.depends import (
     ALL,
@@ -59,9 +60,10 @@ from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import Summary
-from ..world.catalog import held_skims, store_folders
-from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
+from ..world.catalog import held_periods, held_skims, store_folders
+from ..world.inputs import SAMPLE_OPTION, InputDecl, input_problems, need_notes, need_problems, sample_file
 from ..world.model_files import model_files
+from ..world.store import parse_sample
 from .problems import Problem
 from .ready import ToGet, missing_skims, to_get
 from .unread import packages_never_run, unread_rows
@@ -120,6 +122,7 @@ class SystemGraph:
     not_loaded: list[str] = field(default_factory=list)  # model steps whose spec does not load
     # id of a logsum sub-model -> (the model, why it has no kernel plan or None): many steps read one logsum
     logsum_plans: dict[int, tuple] = field(default_factory=dict, repr=False)
+    compiled: dict[int, Any] = field(default_factory=dict, repr=False)  # the same: the sub-models that were compiled
     make_details: list[Callable[[], list[str]]] = field(
         default_factory=list, repr=False
     )  # what `details` puts together
@@ -133,7 +136,7 @@ class SystemGraph:
 
     def __getstate__(self) -> dict:
         """What a process of a run is handed: all but what makes `details`, which holds the models."""
-        return {**vars(self), "make_details": []}
+        return {**vars(self), "make_details": [], "compiled": {}}
 
     def add(self, *args, **kw) -> None:
         node = Node(*args, **kw)
@@ -263,6 +266,12 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     all_options = {**pdecl.options, **(options or {})}
     g = SystemGraph(pdecl.name if whole else f"{pdecl.name}: {', '.join(names)}", [], list(names))
     g.report(*option_problems(options or {}, pdecl))
+    if sample_file(all_options, pdecl.root) is None:  # else its ids are read when the run starts
+        try:
+            parse_sample(all_options.get(SAMPLE_OPTION), SAMPLE_OPTION)
+        except DataError as exc:
+            given = SAMPLE_OPTION in (options or {})  # else project.yaml says it
+            g.report(str(exc if given else located(SpecError(str(exc)), _project_files(pdecl))))
     g.constants = pdecl.constants
     decl, failed = _load(g, pdecl, names)
     in_files = [p.located() for p in g.problems]  # all there is to say when a package does not load
@@ -271,7 +280,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     try:
         plan = make_run_plan(decl, pdecl.run, names, packages=pdecl.packages)
     except SpecError as exc:
-        g.report(str(exc))
+        g.report(str(located(exc, _project_files(pdecl))))
         plan = make_run_plan(decl, None, names, packages=pdecl.packages)  # so that the rest is still checked
     g.plan, g.run, g.order_text = plan, plan.packages, plan.order(decl)
     g.flow = pdecl.flow
@@ -293,7 +302,10 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
                 f"measure {m.qualified}: no step of {m.package} publishes it; list the one that does in the survey "
                 f"project's packages/{m.package}/package.yaml"
             )
-    g.report(*_skim_problems(g, all_options, pdecl, checks.values()))
+    g.report(
+        *_skim_problems(g, all_options, pdecl, checks.values()),
+        *_derived_skim_problems(decl, pdecl, all_options, checks.values()),
+    )
     if whole:
         g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options))
         g.report(*segments.lint(pdecl.chain, decl, made))
@@ -323,6 +335,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
             undeclared = [(e, c) for e, c in t.reads if e in decl.entities and c not in (ALL, *known(decl, made, e))]
             g.lacking += [(Need(e, c, first=g.nodes[t.step].label), "") for e, c in sorted(undeclared)]
     _check_loops(g)
+    _check_order(g, decl, checks)
     g.to_get = to_get(g, decl, pdecl, all_options)
     g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, g.touched)]
     if whole:
@@ -331,11 +344,21 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     return g
 
 
+def _project_files(pdecl: ProjectDecl) -> list[Path]:
+    """The project's project.yaml, and those of the projects it extends."""
+    return [f for folder in pdecl.folders if (f := folder / "project.yaml").exists()]
+
+
 def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declarations, list[str]]:
     """What the packages declare, and the packages that do not load. Reports what is wrong with their files."""
     decl = Declarations(constants=pdecl.constants)
     failed: dict[str, str] = {}  # the packages that do not load, and why
     for name in names:
+        try:
+            package_roots(pdecl.folders, name)
+        except SpecError as exc:  # there is no such package: run: names it
+            failed[name] = str(located(SpecError(f"run: {exc}"), _project_files(pdecl)))
+            continue
         try:
             decl.add(pdecl.load_package(name))
         except (SpecError, OSError) as exc:
@@ -436,6 +459,25 @@ def _put_in_order(g: SystemGraph, checks: dict[str, StepChecks]) -> list[Touched
             if checks[a].pkg is checks[b].pkg:
                 g.edge(a, b, "next")
     return [c.touched for c in ordered]
+
+
+def _check_order(g: SystemGraph, decl: Declarations, checks: dict[str, StepChecks]) -> None:
+    """A step that names a column which no table declares, and which only steps after it make."""
+    makers: dict[tuple[str, str], list[int]] = {}
+    for k, t in enumerate(g.touched):
+        for pair in t.writes:
+            makers.setdefault(pair, []).append(k)
+    for k, t in enumerate(g.touched):
+        for entity, column in sorted(t.reads):
+            made = makers.get((entity, column))
+            e = decl.entities.get(entity)
+            if made is None or e is None or min(made) <= k or not t.in_plan:
+                continue
+            if column == ALL or column in e.columns or column in e.derived or decl.link(entity, column) is not None:
+                continue
+            first = g.nodes[g.touched[min(made)].step].label
+            said = f"{g.nodes[t.step].label}: reads {entity}.{column}, which {first} makes, a step that runs after it"
+            g.problems.append(_at_step(Problem(said, step=t.step), checks))
 
 
 def _estimated_last(
@@ -541,6 +583,33 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[Step
         )
         for (at, step, labels), names in found.items()
     ]
+
+
+def _derived_skim_problems(
+    decl: Declarations, pdecl: ProjectDecl, options: dict, checks: Collection[StepChecks]
+) -> list[Problem]:
+    """The derived columns of entities.yaml that read a skim, or a period of one, that no store holds."""
+    stores = store_folders(pdecl.skims, pdecl.root, options)
+    if not stores or not all((s / "manifest.json").exists() for s in stores):
+        return []
+    written = {name for c in checks for where, name in c.touched.writes if where == "skims"}
+    periods = held_periods(stores)
+    out = []
+    for e in decl.entities.values():
+        for column, src in e.derived.items():
+            for name, period in sorted(cexpr.skims_used(cexpr.parse(src))):
+                have = periods.get(name)
+                if name in written or (have is not None and (period in have or EVERY_PERIOD in have)):
+                    continue
+                if have is None:
+                    wrong = f"skim {name!r}, which no store holds{near(name, periods)}"
+                else:
+                    wrong = (
+                        f"skim {name!r} in the period {period!r}, which the store holds for {', '.join(sorted(have))}"
+                    )
+                at = decl.place_of(e.name, "derived", column)
+                out.append(Problem(f"{at}{e.name}.{column}: a derived column reads {wrong}").located())
+    return out
 
 
 def _check_settings(checks: dict[str, StepChecks]) -> None:

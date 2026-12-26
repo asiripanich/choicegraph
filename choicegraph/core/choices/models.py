@@ -21,7 +21,7 @@ from ...spec_tree import CONSTANT_PREFIX, is_constant_name
 from ...viazone import VIA_KEY
 from ...yaml_lines import at_file
 from ..packages.decl import Declarations, PackageDecl
-from ..packages.extensions import find_spec_type
+from ..packages.extensions import ask, find_spec_type
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from .entity_choice import EntityChoice, parse_entity_choice
@@ -91,7 +91,7 @@ def _load_model(path: Path, filter: str | None, name: str | None, folders: tuple
     if own:
         if "model" in raw:
             model_name(raw)
-        return find_spec_type(raw["type"]).load(path, folders)
+        return ask(f"load() of the spec type {raw['type']}", find_spec_type(raw["type"]).load, path, folders)
     if "chooser" in raw and "utility" in raw:
         model = parse_entity_choice(raw, str(path))
         if not model.spec.coefficients and model.spec.parameter_names():

@@ -65,6 +65,7 @@ from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
 from .packages.depends import StepReads
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
 from .panels import kept as panels_kept
+from .reporting import runlog
 from .reporting.progress import Progress, saved_steps
 from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
 from .saved.why import explain
@@ -545,6 +546,8 @@ class Project:
         to the end; the tables are then put back as the loop's last iteration found them before step `stop`.
         keep: collect the steps' full results for the caller; otherwise each is dropped once logged.
         loops: False runs the steps of a loop once each."""
+        if wrong := self._not_fractional(mode, plan, first, stop):
+            raise SpecError("; ".join(wrong))
         if plan is self.plan:
             for name in self.packages:  # packages of tables alone have no steps to run, and ran
                 if not self.declarations.packages[name].steps and name not in self._ran:
@@ -554,6 +557,16 @@ class Project:
             return self._walk_steps(plan, first, stop, mode, hold, keep, loops)
         finally:
             self._walking = was
+
+    def _not_fractional(self, mode: str, plan: RunPlan, first: int, stop: int) -> list[str]:
+        """The steps among those that need one choice for each chooser, which a run in fractional mode doesn't make."""
+        if mode != "fractional":
+            return []
+        decl = self.declarations
+        steps = [decl.packages[name].steps[i] for name, i in plan.steps[first:stop]]
+        return [
+            f"{st.package}.{st.label} runs in micro mode only: {why}" for st in steps if (why := st.micro_only(decl))
+        ]
 
     def _step_at(self, plan: RunPlan, k: int, mode: str) -> tuple[PackageDecl, int]:
         """The step at position k of the plan, the run having reached its package first."""
@@ -988,6 +1001,7 @@ class Project:
     def _run_once(self, package: str, index: int) -> None:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
         every block has finished."""
+        self._still_there()
         if package not in self._ran:
             self._enter(package, self._mode)
         pkg = self.declarations.packages[package]
@@ -1037,7 +1051,7 @@ class Project:
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
-            folder = runs.run_folder(self.decl.root, self.run_id) if self._temporary else self.run_dir
+            folder = self._own_folder() if self._temporary else self.run_dir
         folder = Path(folder)
         if not final:
             return self._save(folder, reuse, final)
@@ -1059,6 +1073,12 @@ class Project:
         if replaced is not None:
             replaced.delete()
         return folder
+
+    def _own_folder(self) -> Path:
+        """runs/NAME of the project, as the command names a run: after its flow and its scenario when it is not the
+        project's own run."""
+        named = None if self.run_id == runs.default_name(self.decl) else self.run_id
+        return runs.run_folder(self.decl.root, runs.saved_as(self.decl, named))
 
     def _save_over(self, folder: Path) -> Path:
         """Save into a run folder that the command running this project holds already, though the project ran in
@@ -1092,10 +1112,10 @@ class Project:
         runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed, git=False)
         self._take(self.run_dir)
 
-    def _take(self, folder: Path) -> None:
-        """The run in `folder` is this one. Another may be opened or saved there later, and this one is then over: its
-        files are gone, so it runs no step, reads no choices from there, and is not saved."""
-        self._still_there = self.log._still_there = runs.claim(folder)
+    def _take(self, folder: Path, key: str | None = None) -> None:
+        """The run in `folder` is this one (key: the one with this key). Another may be opened or saved there later, and
+        this one is then over: its files are gone, so it runs no step, reads no choices from there, and is not saved."""
+        self._still_there = self.log._still_there = runs.claim(folder, key)
 
     def _save_in_place(self, reuse: Any) -> Path:
         """Save into run_dir, which holds nothing but this run: what was there was set aside when it began."""
@@ -1262,7 +1282,7 @@ class Project:
             runs.Record.start(into, runs.project_of(folder), into.name, None, git=False)
             project = cls._resume(folder, into)
         except BaseException:
-            runs.clear(into)
+            runs.clear(runs.real(into))
             if replaced is not None:
                 replaced.put_back()
             raise
@@ -1334,6 +1354,10 @@ class Project:
             project._segments = panels_kept.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
             project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
+            prices = Layout(into).shadow  # its own copy: the checkpoint's folder may be written again as this run goes
+            if project._saved_from is not None and project._saved_from.exists():
+                shutil.copytree(project._saved_from, prices, dirs_exist_ok=True)
+            project._saved_from = prices
         return project
 
     @classmethod
@@ -1354,7 +1378,9 @@ class Project:
         meta = runs.read(folder)
         if "saved_run" not in meta:  # written when the run is saved, at its end
             state = {"failed": "failed", "running": "is still going"}.get(runs.status(meta) or "", "was stopped")
-            raise DataError(f"the run in {folder} {state}, so it cannot be read back (see {folder / 'run.log'})")
+            log = folder / runlog.FILE  # which a run in Python (Project.save) has none of
+            see = f" (see {log})" if log.exists() else f": {meta['message']}" if meta.get("message") else ""
+            raise DataError(f"the run in {folder} {state}, so it cannot be read back{see}")
         if not meta["saved_run"]:
             raise DataError(
                 f"{folder} was run with save: {{state: false}}, so it kept its results only: its tables, summaries and "
@@ -1455,7 +1481,8 @@ def open(
     # absolute: the working folder may change before the run is saved
     decl = ProjectDecl.load(Path(project).absolute(), flow=flow, scenario=scenario, seed=seed)
     run_dir = None if run_dir is None else Path(run_dir).absolute()
-    opened = Project(decl, packages, given_options(options, sample, inputs_dir, skims_dir), run_dir=run_dir)
+    given = given_options(options, sample, inputs_dir, skims_dir)
+    opened = Project(decl, packages, given, run_id=runs.default_name(decl), run_dir=run_dir)
     if run_dir is None:
         opened._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))
     else:

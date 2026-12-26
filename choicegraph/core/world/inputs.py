@@ -394,6 +394,9 @@ def need_problems(
         columns = file_columns(path, d.comment) if path.exists() else None
         if columns is None:
             continue
+        for name in d.rename:
+            if name not in columns:
+                out.append(f"{at}.rename: {path.name} has no {name!r}{near(name, columns)}")
         have = {d.rename.get(c, c) for c in columns}
         entity = decl.entities[table]
         if d.number_rows:

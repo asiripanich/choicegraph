@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
-from ...machine.shared_log import open_shared
+from ...machine.shared_log import Log, open_shared
 from . import colour
 from .progress import FILE as EVENTS, Tell, rows_to, working
 
@@ -113,14 +113,14 @@ def forget() -> None:
     _early.clear()
 
 
-def open_log(path: str | Path) -> TextIO:
+def open_log(path: str | Path) -> Log:
     """The log, to add to, a line at a time: other processes write to it too."""
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     return open_shared(path)
 
 
 @contextmanager
-def logged(path: str | Path | None) -> Iterator[TextIO | None]:
+def logged(path: str | Path | None) -> Iterator[Log | None]:
     """What this process prints also goes to the log. None: a run that is not saved has no log."""
     if path is None:
         yield None

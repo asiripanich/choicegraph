@@ -128,22 +128,25 @@ def _alone(folder: Path) -> Iterator[None]:
     folder.parent.mkdir(parents=True, exist_ok=True)
     with lock_file(folder.with_name(f".{folder.name}.lock"), waiting=taken):
         if going := _going(folder):
-            some = ", ".join(f"{name} (process {pid})" for name, pid in going.items())
+            some = ", ".join(f"{name} ({process})" for name, process in going.items())
             raise NotRun(
-                f"runs of a study that was killed are still going in {folder}: {some}; wait for them, or stop them"
+                f"runs of a study that was killed are still going in {folder}: {some}; wait for them, or stop them. "
+                "If one is not going any more, remove its folder"
             )
         yield
 
 
-def _going(folder: Path) -> dict[str, int]:
-    """The runs in a study's folder that a process of this machine still writes, and which one."""
+def _going(folder: Path) -> dict[str, str]:
+    """The runs in a study's folder that a process still writes, and which one. Of one on another machine nobody can say
+    here whether it still goes, so it counts."""
     out = {}
     for name, run in (study_runs.read(folder)["runs"] if study_runs.is_study(folder) else {}).items():
         where = study_runs.run_folder(folder, name)
         if run["status"] == "running" and runs.is_run(where):
             meta = runs.read(where)
-            if runs.status(meta) == "running" and meta.get("host") == runs.process()["host"]:
-                out[name] = meta["pid"]
+            if runs.going(meta):
+                away = meta.get("host") not in (None, runs.process()["host"])
+                out[name] = f"process {meta['pid']}" + (f" on {meta['host']}" if away else "")
     return out
 
 

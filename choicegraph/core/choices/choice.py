@@ -397,7 +397,7 @@ def _run_chunk(
     """run_prepared for one chunk of prepared choosers. bind: what the model is bound with (engine.CompiledModel.bind)."""
     id_column = ctx.id_column(compiled.spec.choosers)
     zero = compiled.spec.allow_zero_probs  # stranded choosers make no choice and are left out
-    skips = zero or (SKIPPER.get() is not None and not compiled.allow_stranded)  # skip_failed_households is on
+    skips = zero or SKIPPER.get() is not None  # skip_failed_households is on
 
     def bound_to(rows: pl.DataFrame) -> BoundModel:
         # a chunk none of whose choosers has reasons kept asks for no term values, so a model over an

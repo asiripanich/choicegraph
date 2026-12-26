@@ -289,9 +289,9 @@ class _Sampling:
     def go_past(self, error: DataError, rows: np.ndarray) -> None:
         """Raise the error, or leave the choosers at `rows` an empty sample when a missing value does not stop the
         draw."""
-        if isinstance(error, BlankUtilities):  # of every chooser, not of one for each group
+        if isinstance(error, NoAlternative):  # of every chooser, not of one for each group
             error = type(error)(error.model, error.unit, self.main.ids[rows], error.rows)
-            if self.past_blanks:
+            if self.past_blanks and isinstance(error, BlankUtilities):
                 self.stops.append(error)
                 return
         raise error
@@ -409,14 +409,18 @@ class _Sampling:
     def probabilities(self, groups: _Groups, which: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """(the sample model's probability of every zone, how many draws) for the groups with these numbers."""
         main, choosers = self.main, groups.first[which]
-        bound = self.sampler.bind(
-            main.ctx,
-            main.choosers[choosers],
-            apply_filter=False,
-            unit=main.unit,
-            terms=False,
-            skip_stranded=self.skip_stranded,  # they get an empty sample, and the model's own bind says so
-        )
+        try:
+            bound = self.sampler.bind(
+                main.ctx,
+                main.choosers[choosers],
+                apply_filter=False,
+                unit=main.unit,
+                terms=False,
+                skip_stranded=self.skip_stranded,  # they get an empty sample, and the model's own bind says so
+            )
+        except NoAlternative as exc:
+            self.go_past(exc, groups.every(which[np.isin(main.ids[choosers], exc.ids)]))
+            raise
         for error in bound.stops:
             if isinstance(error, BlankUtilities):
                 self.go_past(error, groups.every(which[np.isin(bound.ids, error.ids)]))

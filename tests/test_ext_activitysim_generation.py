@@ -467,3 +467,17 @@ def test_model_files_read_once_and_must_agree(tmp_path):
     assert found == {"a_alts": (a, "m1.yaml"), "b_alts": (b, "m2.yaml")}  # a file two models name, once
     with pytest.raises(SpecError, match=r"m2.yaml: files: reads a_alts from .*b.csv, but m1.yaml reads it from"):
         model_files([("m1.yaml", spec({"a_alts": a})), ("m2.yaml", spec({"a_alts": b}))])
+
+
+@pytest.mark.parametrize("with_", [WITH, WITH.replace("tour_category: mandatory", "weight: 2.0")])
+def test_a_table_of_no_choosers_makes_no_rows(tmp_path, with_):
+    """As a block or a small sample may have: the steps after it read an empty table of the right types."""
+    root = make(tmp_path, with_)
+    data = root / "data.py"
+    data.write_text(
+        data.read_text().replace("[1, 2, 3, 4]", "pl.Series([], dtype=pl.Int64)").replace("[1, 1, 1, 0]", "[]")
+    )
+    cg = choicegraph.open(root)
+    cg.simulate()
+    tours = cg.view("tours")
+    assert tours.height == 0 and tours["person"].dtype == pl.Int64 and tours["tour_num"].dtype.is_integer()

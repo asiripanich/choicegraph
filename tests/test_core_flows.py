@@ -101,5 +101,6 @@ def test_lint_checks_every_flow_and_names_the_broken_one(tmp_path, capsys):
         "run:\n  peak: [travel, landuse, housing]\n  full: [travel, travel]",
     )
     assert main(["lint", str(city)]) == 1
-    assert "flow full: run: travel is named twice" in capsys.readouterr().out
+    broken = [line for line in capsys.readouterr().out.splitlines() if "travel is named twice" in line]
+    assert len(broken) == 1 and "flow full: " in broken[0] and "project.yaml:" in broken[0]
     assert main(["lint", str(city), "--flow", "peak"]) == 0

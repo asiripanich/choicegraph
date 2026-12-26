@@ -21,6 +21,16 @@ can change between releases, and no compatibility shims are kept.
 - **What a block cannot do is refused before the run**, in place of a file or a number that went missing: a step that runs in every block and writes to
   `step.outputs`, or gives a loop's pass a number with `step.report`. A column that is text in some blocks and numbers in others stops the run with its name.
   A run in blocks that fails says what its blocks left on the disk.
+- **Two machines or containers that share a folder never mix two runs of one name.** A run looks before every step whether the folder is still its own, and
+  stops when another run took it. The unfinished run of another machine is no longer replaced: wait for it, or remove its folder. The same holds for a
+  run of `--seeds` that still goes after its command was killed.
+- **`runs/NAME` may be a link to a folder on another disk.** A rerun keeps the link, and sets the old run aside on that disk. Before, it wrote the new run to the
+  project's disk. A folder where a disk is mounted is refused with the way out.
+- **From Python, `save()` of a project opened with a scenario or another flow writes to that name's folder**, as the command does. It replaced `runs/base`.
+- A run carried on from a checkpoint keeps the checkpoint's shadow prices, also when the checkpoint's folder is written again before it ends. A run's name
+  does not end in `.before`, where the run that is being replaced waits.
+- **`status` lists two more kinds of stale steps**: one whose Python reads a constant that changed, and one that reads a table whole whose derived columns follow
+  another table. `lint` no longer says that nothing reads such a constant.
 - **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
   the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
   make fewer choices again than with it.
@@ -30,10 +40,20 @@ can change between releases, and no compatibility shims are kept.
 - **`fetch:` in `project.yaml`** holds the command that brings a project's data files, for these messages. choicegraph shows it and never runs it.
   The MTC starter, `examples/mtc_small` and `examples/brisbane` have theirs ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). A step of an extension
   names the packages it needs with [`libraries`](docs/develop/extensions.md).
-
 - **When two steps write skims, a model reads the newest of each.** With road times from one step and transit times from another, models went back to
   the first step's skims of the store once the second had run. This holds for a scenario that starts from its base run's times too.
 - **`--sample` works in every project**, also where a `data:` function that has no `sample` argument makes the households. It was ignored there.
+- **A small sample or a small block no longer stops where nobody has a tour or a trip**, in steps that make rows, allocate vehicles or look up
+  probabilities.
+- **A full disk.** A run that cannot write its first files puts the run it would have replaced back. Later, a run log that cannot be written no longer
+  stops the run or hides the error that did, and `run.json` still says that the run failed. A run folder that a program on a network drive
+  holds open is said, as on Windows.
+- **`--mode fractional` is refused before the run** when a step needs one choice for each chooser, with the names of those steps and why. The run used to
+  get as far as the first of them. An extension's kind of model says so with [`micro`](docs/develop/extensions.md).
+- **`status` of a run that failed or was stopped** compares its latest checkpoint. After `--until` a step inside a loop, `run` no longer offers a
+  command that is then refused, and a run whose process died is said to have stopped, not to be running.
+- `steps.csv` of a run in blocks has the pairs that every block computed, and the engine of the block that had most.
+- `skip_failed_households` also skips a household whose trip destination or origin has blank utilities. It stopped the run.
 
 ### Python steps
 
@@ -42,6 +62,8 @@ can change between releases, and no compatibility shims are kept.
   a step or a `then:` hook returns where nothing reads it, and text for some rows of a column of numbers.
 - **A model that a step made ready with `step.prepare` stops** when the step has changed a table that it reads, in place of mixing old and new values.
 - **A call on a scheduling model of a finished run stops** when a later step has numbered the tours again, and names that step. It gave wrong probabilities.
+- `log.choices("tour_mod")` and `log.reasons_for` refuse a model that has no choices, with the nearest name. They gave an empty table.
+- `save_coefficients` makes the folder it writes to. Rows with a weight can be added to a table that stores none, whatever the order of their columns.
 
 ### Calibration
 
@@ -88,6 +110,8 @@ can change between releases, and no compatibility shims are kept.
 - **The trip matrices count a car to its parking zone** where `parking_location` runs, and from there on the way back, as ActivitySim's do. The new step
   [`parked_trip_ends`](docs/extensions/activitysim/location-models.md#cars-that-park-in-the-trip-matrices) does so in any project. On ARC's example
   the matrices are the same as ActivitySim's, but for its evening ones, which hold the trips of the whole day there. Import again to get the step.
+- The import takes every skim file that `network_los.yaml` lists. It left them out when there were several. Its report names the coefficient without a
+  value and its file, and shows an expression that it cannot read as it is written.
 - `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
   a trip with no parking zone in reach.
 
@@ -97,6 +121,11 @@ can change between releases, and no compatibility shims are kept.
   value could differ between a small run and a large one, or were right to a few digits only.
 - A `grid:` of alternatives keeps decimals (1.5) that come after 100 rows of whole numbers. They were cut to whole numbers.
 - The error of a model behind a logsum says that `skip_failed_households` and `allow_zero_probs` do not reach into it.
+- **Errors that name the mistake.** Text where a number belongs is said with the term, the column and the text. An empty CSV of coefficients, a row
+  with no name and a file that is not UTF-8 say so. A name that an attribute cannot have says what it already means. A missing logsum or
+  sample spec is said with the model that names it, also from Python. Constants and quoted text are shown as the spec writes them.
+- When no alternative is left, the error of a model with a sample counts over the zones each chooser drew, and names every chooser with nothing to draw.
+- A derived column finds row `1` of a constants table for the value 1.0 also in a column that has a 1.5.
 - `logsum_via: lots.yaml` in a mode choice spec: where another model reads its logsum, a lot is drawn for each destination with that spec, and
   the logsum goes through it. So destination choice sees how near a lot makes a place. `via.X` reads a column of the lot.
 - In a spec with `od: {via: alt}`, `od.`, `do.` and `dest.` now read the chooser's own trip. Before, lint refused them.
@@ -109,10 +138,18 @@ can change between releases, and no compatibility shims are kept.
 - In `project.yaml`: a changed coefficient row with a key that no row of the CSV has (`lwo` for `low`) is noted, and so it is by
   `with_coefficients`. Under `steps:`, a `null` for a setting the step does not have is refused, and `chunk_mb: null` now gives the step all its rows at once.
 - `as:` with the name of a derived column, a link, the weight or the key of the table.
+- A column that a derived column or a step reads before any step has made it, and a skim, or a period of one, that a derived column reads and no store holds.
+- The coefficients of a model that is only used for a logsum or a sample, a misspelt column under `rename:`, a `sample:` that a run refuses, and
+  a top-level key of an extension's `models.yaml`.
 - A mode that no trip can have, in `od_matrices`, in `trip_distances` and in the `pnr:` settings of tour mode choice.
 - In other settings of the extensions: a vehicle allocation `column:` that the spec's `prepare:` does not make, unknown settings inside
   `disaggregate_accessibility` (and a run warns when its `where:` matches nothing), person types of the daily pattern that are not lists of
   whole numbers, and a road assignment's `scale:`, `gap:`, `algorithm:`, `periods:`, `max_iterations:`, `cores:` and `pce:`.
+
+Its messages improved too. A mistake in `entities.yaml`, `run:`, `sample:` or `steps:` has the file and line of the key to change, in the project that wrote it
+when that is a parent, and the nearest name. A `steps.py` that is not Python, and an extension whose code fails, are one line with the place in place of a
+traceback. A list, a number or a blank where a setting of an extension takes a name is refused. `add`, `remove` and `update` on a list or a set of
+your own are no longer read as writes to a table.
 
 ### Speed
 
@@ -264,6 +301,9 @@ they refuse, as a setting of its school escorting changed. Import ActivitySim co
 
 ### Import from ActivitySim
 
+- **Every -999 of a model with a coefficient template is made an `availability:` rule.** A -999 under a name that the template does not have stayed a term, so a
+  trip with no possible mode was given one. Import the project again to get the rules.
+- `write_trip_matrices` refuses two periods with one file name, which kept only the last period.
 - `choicegraph import activitysim` converts every row of ActivitySim 1.6's prototype_mtc_extended and production_semcog, and both
   projects run every step on the data that ActivitySim ships. The import now writes the vehicle type and allocation models, school
   escorting with its steps, and the disaggregate accessibilities with their templates. SEMCOG's four university models are left out on

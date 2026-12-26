@@ -58,6 +58,8 @@ def options(model, given, decl) -> dict:
     )
     settings.takes(given, _OPTS, says, needs=("origins",))
     opts = {**_OPTS, **given}
+    for key in ("origins", "origin", "destination", *(["home"] if opts["home"] is not None else [])):
+        settings.name(f"with: {key}:", opts[key])
     ends = {"origin": "tours", "destination": "tours"} | ({"home": "households"} if opts["home"] else {})
     for name, table in ends.items():
         link = decl.link(table, opts[name])
@@ -69,8 +71,6 @@ def options(model, given, decl) -> dict:
 def od(step, model, compiled):
     where = f"{model.name} (kind activitysim.od)"
     opts = step.options
-    if step.mode != "micro":
-        raise SpecError(f"{where}: each tour moves to one origin and destination, so it runs in micro mode only")
     spec = compiled.spec
     orig = spec.od.get("orig")
     if spec.alternatives_from != "zones" or getattr(orig, "ns", None) != "chooser":
@@ -140,7 +140,14 @@ def reads(model, options) -> list[str]:
     return [f"zones.{options['origins']}", *home]
 
 
-KIND = Kind(run=od, options=options, writes=writes, reads=reads, meets=never)
+KIND = Kind(
+    run=od,
+    options=options,
+    writes=writes,
+    reads=reads,
+    meets=never,
+    micro="each tour moves to one origin and destination",
+)
 
 
 def _choose(compiled, data, choosers, origins: pl.Series, J: int, sample_draws, draws, pair_keys) -> ChoiceResult:

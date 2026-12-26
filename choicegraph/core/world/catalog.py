@@ -116,6 +116,15 @@ def _fits(pattern: str, names: Iterable[str]) -> list[str]:
     return sorted(n for n in names if re.fullmatch(either, n))
 
 
+def held_periods(folders: Iterable[Path]) -> dict[str, set[str]]:
+    """The periods of each skim that these stores hold, from their manifests alone."""
+    out: dict[str, set[str]] = {}
+    for folder in folders:
+        for e in json.loads((folder / "manifest.json").read_bytes())["matrices"]:
+            out.setdefault(e["name"], set()).add(e["period"])
+    return out
+
+
 def held_skims(folders: Iterable[Path]) -> set[str]:
     """The names of the skims in these stores and small zones folders, from their manifests alone."""
     return {e["name"] for f in folders for e in json.loads((f / "manifest.json").read_bytes())["matrices"]}

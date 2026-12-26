@@ -572,8 +572,8 @@ This holds for draws with replacement and for a Poisson sample, with shadow pric
 - A model with shadow prices, or one that samples by `method: poisson`, computes its
   sample model the same way.
 
-Results by zone (`attractions()`, `branch()`, `probabilities_frame()`) are spread back
-over every zone.
+To see the utilities and probabilities of every zone, not only of the zones drawn, call the model:
+[`cg.model(NAME).probabilities(keys=[...])`](https://cg.amarin.dev/stable/models/call.html#destination-models).
 
 </details>
 

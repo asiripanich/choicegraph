@@ -115,6 +115,9 @@ def test_a_models_coefficient_files(tmp_path):
     assert coefs.unavailable("coef_x") == ("work",) and coefs.unavailable("coef_ivt") == ()
     reads = {name: ast.unparse(tree) for name, tree in coefs.expressions().items()}
     assert reads["coef_ivt"] == "where(chooser.purpose == 'shop', -0.3, -0.1)" and reads["coef_no"] == "-999.0"
+    assert coefs.unavailable("coef_no") is None  # the template has it
+    (tmp_path / "t2.csv").write_text("coefficient_name,work,school\ncoef_ivt,,\n")  # and here not
+    assert Coefficients.read(tmp_path / "c.csv", tmp_path / "t2.csv", "chooser.purpose").unavailable("coef_no") is None
     assert "coef_none" not in coefs and "coef_x" in coefs
     alone = Coefficients.read(tmp_path / "c.csv")
     assert alone.segments == [] and alone.unavailable("coef_no") is None and alone.unavailable(-1000.0) is None
@@ -639,3 +642,9 @@ def test_a_temporary_of_the_escorting_preprocessor_is_a_column():
     """Given twice it is one for each time, and a row that only gives a column another name is left out."""
     rows = [("_t", "a + 1"), ("_t", "_t * 2"), ("b", "_t"), ("_c", "b"), ("d", "_c + _t")]
     assert escorting.as_columns(rows) == [("t_1", "a + 1"), ("t", "t_1 * 2"), ("b", "t"), ("d", "b + t")]
+
+
+def test_a_bin_that_cannot_be_read_is_shown_as_it_is_written():
+    with pytest.raises(ImportError_, match=r"^\w+\(.*\) is not a number, a text or a constant$") as e:
+        _t("pd.cut(df.age, bins=[0, max(1, 2), 99], labels=[1, 2])")
+    assert " at 0x" not in str(e.value)
