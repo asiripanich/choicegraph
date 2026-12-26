@@ -1,0 +1,45 @@
+# Where a tour from work goes.
+model: atwork_subtour_destination
+unit: tours
+filter: chooser.tour_category == 'atwork'
+alternatives_from: zones
+od: {orig: chooser.origin, period: MD}
+coefficients: atwork_subtour_destination.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: atwork_subtour_destination_sample.yaml, cap_at_available: true}
+prepare:
+  derived:   # what the mode choice logsum reads
+    purpose: "'atwork'"
+    origin: parent_tour.destination
+    out_period: "'MD'"
+    in_period: "'MD'"
+    joint: "False"
+    party: 1
+    parent_mode: parent_tour.tour_mode
+    age: person.age
+    female: person.female
+    hhsize: person.household.hhsize
+    no_cars: person.household.no_cars
+    few_cars: person.household.few_cars
+    after_covid: person.household.after_covid
+    cheap_fares: person.household.cheap_fares
+
+alternatives: [zone]
+keys:
+  tour_type: {from: chooser.tour_type, values: [eat, business, maint]}
+attributes:
+  km: od.CAR_DIST
+utilities:
+  - p.km_0_2[tour_type] * min(km, 2)
+  - p.km_2_10[tour_type] * clip(km - 2, 0, 8)
+  - p.km_10_25[tour_type] * clip(km - 10, 0, 15)
+  - p.km_25_up[tour_type] * max(km - 25, 0)
+  - p.same_zone[tour_type] * (chooser.origin == dest.zone_id)
+  - >-
+    log(1 + p.size_food * dest.food + p.size_shops * dest.shops + p.size_offices * dest.offices + p.size_errands * dest.errands + p.size_residents * dest.residents)
+  - p.mode_logsum * logsum.tour_mode_choice
+labels:
+  distance: [CAR_DIST]
+  ease of travel: [mode_logsum]
+availability:
+  zone: dest.in_use
