@@ -1107,10 +1107,17 @@ class _Settled(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_BoolOp(self, node):
-        inner = [n for value in node.values for n in [value, *getattr(value, "values", [])]]
-        compares = any(isinstance(n, ast.Compare) and self.blank(n) for n in inner)
+        compares = self.compares(node)
         test = self.test(node)
         return call("where", test, ast.Constant(True), ast.Constant(False)) if compares else test
+
+    def compares(self, node: ast.expr) -> bool:
+        """Does a test compare something that may be a blank: Python nests `a & b & c & d` as deep as it is long."""
+        if isinstance(node, ast.BoolOp):
+            return any(map(self.compares, node.values))
+        if isinstance(node, ast.BinOp) and kind_of(node) == FLAG:
+            return self.compares(node.left) or self.compares(node.right)
+        return isinstance(node, ast.Compare) and self.blank(node)
 
     def visit_Compare(self, node):
         self.generic_visit(node)

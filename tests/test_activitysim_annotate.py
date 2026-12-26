@@ -517,3 +517,20 @@ def test_a_comparison_with_a_blank_inside_another_is_false_too(tmp_path):
         "grown": [1, 0, 1, 0],
         "not_old": [True, True, False, True],
     }
+
+
+def test_a_test_of_many_conditions_is_false_where_the_first_is_of_a_blank(tmp_path):
+    """Python reads a & b & c & d as ((a & b) & c) & d: with four conditions the first two are three levels down."""
+    four = "(persons.workplace_zone_id > 0) & (persons.age > 5) & (persons.ptype < 9) & (persons.age < 99)"
+    rows = [f"works,{four}", f"idle,~({four})", f'code,"np.where(~({four}), 1, 2)"']
+    rows += ["adult,persons.age >= 18", f"earns,({four}) * adult"]
+    assert values(tmp_path, rows) == {
+        "works": [True, False, True, False],
+        "idle": [False, True, False, True],
+        "code": [2, 1, 2, 1],
+        "adult": [True, False, True, False],
+        "earns": [True, False, True, False],
+    }
+    flags = "((persons.workplace_zone_id > 0) * (persons.age > 5)) | (persons.ptype > 9)"  # numpy's other `and`
+    got = run(tmp_path, "persons", [f",either,{flags}"], columns={"persons": set(ADULTS)})
+    assert got.derived["either"] == "where((workplace_zone_id > 0) * (age > 5) or ptype > 9, True, False)"
