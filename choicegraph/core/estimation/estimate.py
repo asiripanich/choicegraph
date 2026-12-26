@@ -301,7 +301,7 @@ def _inside_logsums(compiled: CompiledModel, package: PackageDecl) -> set[tuple[
         if name == SAMPLE_KEY:
             continue
         if sub.spec.coefficients:
-            path = compiled.spec.logsum_via if name == VIA_KEY else compiled.spec.logsums[name]
+            path = str(compiled.spec.logsum_via) if name == VIA_KEY else compiled.spec.logsums[name]
             file = package.relative(path).parent / Path(sub.spec.coefficients).name
             out |= {(file, n) for n in sub.spec.parameter_names()}
         out |= _inside_logsums(sub, package)
@@ -1149,7 +1149,7 @@ def _hashes(compiled: CompiledModel) -> dict[str, str]:
     out = {what: _hash(those) for what, those in rows.items()}
     for name, sub in compiled.submodels.items():
         if name == VIA_KEY:
-            out["the via zone of its logsum"] = _hash([_spec_hash(compiled.spec.logsum_via), _hashes(sub)])
+            out["the via zone of its logsum"] = _hash([_spec_hash(str(compiled.spec.logsum_via)), _hashes(sub)])
         elif name != SAMPLE_KEY:
             out[f"the logsum of {name}"] = _hash([_spec_hash(compiled.spec.logsums[name]), _hashes(sub)])
     return out

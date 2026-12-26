@@ -49,11 +49,8 @@ class LotDraws:
 
     def settle(self) -> None:
         """All the rows have been seen: each has its id from now on."""
-        rows = (
-            pl.concat(self._seen).unique()
-            if self._seen
-            else self._rows("", *[np.empty(0, np.int64)] * 2, pl.DataFrame())
-        )
+        none = np.empty(0, np.int64)
+        rows = pl.concat([self._rows("", none, none, pl.DataFrame()), *self._seen], how="vertical").unique()
         most = pl.len().over(_OF).max().over("stream", "segment")
         self._ids = (
             rows.sort(_ROW)

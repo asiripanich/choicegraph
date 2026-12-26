@@ -177,6 +177,8 @@ class ModelsFolder:
             borrowed = _logsum_columns(body, [bodies.get(file) or {} for file in through])
             for logsum in logsums.values():
                 borrowed |= self.logsum_columns.get(logsum, {})
+            if unit == "persons":  # who has no tour yet, and so no lot, in a logsum that draws none
+                borrowed.setdefault(LINK, "None")
             add = {}
             for column in sorted(wanted - tables.all_columns(unit) - set(derived)):
                 if reach := borrowed.get(column) or tables.through(unit, column):

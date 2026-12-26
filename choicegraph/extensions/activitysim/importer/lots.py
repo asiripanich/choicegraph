@@ -124,8 +124,11 @@ class Lots:
         elif self.yml.get("TRANSIT_SKIMS_FOR_ELIGIBILITY") is not None:
             tests.append(f"dest.{ACCESS} > 0")
         if given := self.yml.get("CHOOSER_FILTER_EXPR"):
-            tree = translator.translate(str(given))
-            tests += [ast.unparse(test) for test in (tree.values if _is_and(tree) else [tree])]
+            match translator.translate(str(given)):
+                case ast.BoolOp(ast.And(), those):
+                    tests += map(ast.unparse, those)
+                case tree:
+                    tests.append(ast.unparse(tree))
         return " and ".join(f"({test})" if " or " in test else test for test in tests)
 
     def screen(self) -> dict[str, Any] | None:
@@ -152,7 +155,3 @@ class Lots:
         if self.yml.get("ALLOW_ZERO_PROBS"):
             out["allow_zero_probs"] = True
         return out
-
-
-def _is_and(tree: ast.expr) -> bool:
-    return isinstance(tree, ast.BoolOp) and isinstance(tree.op, ast.And)
