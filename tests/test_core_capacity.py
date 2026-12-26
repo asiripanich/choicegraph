@@ -144,6 +144,25 @@ def test_a_household_never_takes_a_dwelling_that_is_ruled_out_for_it():
     assert took.options[3:].tolist() == [21] * 7
 
 
+@pytest.mark.parametrize("told, column, wrong", [("demand", "people", None), ("supply", "free", float("nan"))])
+def test_a_demand_or_supply_that_is_no_amount_names_its_column_and_rows(told, column, wrong):
+    raw = {"model": "home", "chooser": "households", "alternatives": "dwellings", "utility": ["p.b * price"]}
+    raw |= {"coefficients": "home.csv", "shadow_pricing": {"supply": "free", "demand": "people"}}
+    model = parse_entity_choice(raw)
+    homes = pl.DataFrame({"household_id": [1, 2, 3, 4], "people": [1.0, 2.0, 3.0, 4.0]})
+    dwellings = pl.DataFrame({"dwelling_id": [11, 12, 21, 22], "price": [1.0, 1.0, 0.0, 2.0], "free": [3.0, 3, 4, 9]})
+    amounts = pl.Series(column, [1.0, wrong, 2.0, -1.0], strict=False)
+    homes, dwellings = (t.with_columns(amounts) if column in t.columns else t for t in (homes, dwellings))
+    keys = {"households": "household_id", "dwellings": "dwelling_id"}
+    data = DataContext({"households": homes, "dwellings": dwellings}, keys, zones="dwellings")
+    bound = compile_model(model.spec, {"b": -1.0}).bind(data, homes)
+    rows = {"demand": "households, e.g. ids 2, 4", "supply": "dwellings, e.g. ids 12, 22"}[told]
+    with pytest.raises(
+        DataError, match=f"shadow_pricing.{told}: {column} is missing, infinite or below 0 for 2 {rows}"
+    ):
+        prices(model, bound, dwellings, Solve())
+
+
 def test_an_alternative_far_below_the_others_is_not_ruled_out():
     """400 choosers take the last one 6e-9 times with no prices: only a price brings it in, or a lower one of the others."""
     U = np.tile([25.0, 5.0, 0.0], (400, 1))

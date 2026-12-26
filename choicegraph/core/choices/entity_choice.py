@@ -274,6 +274,16 @@ def inputs(
     return data, choosers, alternatives
 
 
+def _amounts(told: str, column: str, table: pl.DataFrame, entity: str, ids: np.ndarray) -> np.ndarray:
+    """The column of a shadow_pricing: demand or supply, which has an amount for every row."""
+    amounts = table[column].to_numpy().astype(float)
+    bad = ids[~(np.isfinite(amounts) & (amounts >= 0))]
+    if len(bad):
+        some = ", ".join(map(str, bad[:5].tolist())) + (", ..." if len(bad) > 5 else "")
+        raise DataError(f"{told}: {column} is missing, infinite or below 0 for {len(bad):,} {entity}, e.g. ids {some}")
+    return amounts
+
+
 def prices(
     model: EntityChoice, bound: BoundModel, alternatives: pl.DataFrame, how: Solve, start: np.ndarray | None = None
 ) -> CapacityResult:
@@ -281,11 +291,13 @@ def prices(
     (the spec's shadow_pricing:). start: the constants to start from (default: 0)."""
     cap = model.shadow_pricing
     assert cap is not None  # the caller asks only for a spec that has the block
-    size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else 1.0
+    where, size = f"{model.name}.shadow_pricing", np.ones(len(bound.ids))
+    if cap.demand:
+        size = _amounts(f"{where}.demand", cap.demand, bound.choosers, model.chooser, bound.ids)
     found = balance(
         bound.utilities(),
         size * weights_of(bound),
-        alternatives[cap.supply].to_numpy().astype(float),
+        _amounts(f"{where}.supply", cap.supply, alternatives, model.alternatives, bound.alt_ids),
         cap.balance,
         damping=how.damping,
         tol=how.tolerance,
