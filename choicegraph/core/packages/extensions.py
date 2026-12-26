@@ -281,6 +281,17 @@ class Kind:
 
 
 @dataclass(frozen=True)
+class Library:
+    """A Python package that a step needs and that does not come with its extension. When a run's step needs one that is
+    not installed, lint, the run and the browser app say so before the run, with the command (core.lint.ready)."""
+
+    module: str  # what the step imports: aequilibrae
+    name: str  # as a message says it: AequilibraE
+    requirement: str  # as pip takes it: choicegraph[aequilibrae]
+    mac_first: str = ""  # a command that a Mac needs before it
+
+
+@dataclass(frozen=True)
 class ExtensionStep:
     """A step an extension ships: `run(step)` takes the step context. `options(with, find, where)`
     returns the step's checked settings, with the files they name loaded (`find(rel)` looks a
@@ -295,7 +306,8 @@ class ExtensionStep:
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
     `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a
     run in blocks runs any other step once in each block, on that block's households alone. `summed` is a Kind's too.
-    `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables)."""
+    `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables).
+    `libraries` are the Python packages it needs beside those of its extension (`Library`)."""
 
     run: Callable[[Any], None]
     options: Callable[[dict[str, Any], Callable[[str], Path | None], str], dict[str, Any]]
@@ -308,6 +320,7 @@ class ExtensionStep:
     rest: str = ""
     meets: Callable[[dict[str, Any]], str | None] | None = None
     summed: bool = False
+    libraries: tuple[Library, ...] = ()
 
 
 def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:

@@ -6,8 +6,8 @@
 The parent may extend another; the chain runs from the project up to the root parent and a
 cycle is an error. Three things are looked up through the chain, nothing else:
 
-- project.yaml. A key the child sets replaces the parent's whole, except `options:` and
-  `inputs:`, which merge by key (the child's entry wins; a new key comes after the parent's
+- project.yaml. A key the child sets replaces the parent's whole, except `options:`,
+  `inputs:` and `fetch:`, which merge by key (the child's entry wins; a new key comes after the parent's
   keys, which is the order tables load in), and `steps:`, the changes to single steps of the packages
   (core.packages.step_changes), where the child's change of a step applies after the parent's.
 - `coefficients:`, the coefficient rows a project changes (core.settings.coefficient_rows), of which a parent's apply first.
@@ -37,11 +37,11 @@ from ..packages.decl import DEFAULT_CHUNK_MB
 from ..packages.runplan import packages_of, parse_flows
 from ..steps.package_files import step_names
 from ..tables import constants
-from . import coefficient_rows, local
+from . import coefficient_rows, fetch, local
 from .options import FLAGS
 
 KEY = "extends"
-MERGED = ("options", "inputs")  # the project.yaml keys that merge by key; every other key replaces whole
+MERGED = ("options", "inputs", fetch.KEY)  # the project.yaml keys that merge by key; every other key replaces whole
 OWN = "project.yaml"  # how a project's own project.yaml is named in messages
 
 
@@ -296,7 +296,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
                         _origin(decl, overrides, name),
                     )
                 )
-        elif key in ("inputs", step_changes.KEY) and isinstance(value, dict):
+        elif key in ("inputs", fetch.KEY, step_changes.KEY) and isinstance(value, dict):
             rows += [
                 (f"{key}.{name}", _value(entry), resolved.origins.get(f"{key}.{name}", OWN))
                 for name, entry in value.items()

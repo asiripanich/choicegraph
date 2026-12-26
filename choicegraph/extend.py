@@ -9,8 +9,8 @@ missing here is added here.
 Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecError`, `DataError`, `RandomStreams` and
 `ShadowPrices`. The other names serve the shipped extensions first, and change with them.
 
-- Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is),
-  `Declarations` (the tables, links and packages of the project, which a check of settings is given).
+- Declare: `Kind`, `never`, `ExtensionStep`, `Library` (a Python package that a step needs), `SpecError` (the project's
+  files are wrong), `DataError` (its data is), `Declarations` (the tables, links and packages of the project, which a check of settings is given).
 - Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `TAP`, `combine`,
   `extension_model`, `Layout` (a run's folder, or the save of a block of one).
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
@@ -38,7 +38,7 @@ from .core.choices.models import ExtensionModel
 from .core.choices.party import MOST, NOT_OBSERVED, TOO_LARGE, LeftOut, Party
 from .core.choices.shadow_targets import ShadowTargets
 from .core.packages.decl import Declarations
-from .core.packages.extensions import ExtensionStep, Kind, extension_model, never
+from .core.packages.extensions import ExtensionStep, Kind, Library, extension_model, never
 from .core.steps import outputs
 from .core.steps.step_context import StepContext
 from .core.tables.matrices import OdMatrices
@@ -87,6 +87,7 @@ __all__ = [
     "Kind",
     "Layout",
     "LeftOut",
+    "Library",
     "MOST",
     "NOT_OBSERVED",
     "OdMatrices",

@@ -4,7 +4,7 @@ import { api, labelOf, plural, soft, stageName } from "./common.js";
 import { beside, start, writeHash } from "./compare-state.js";
 import { CalibrateForm, CarryOn, Going } from "./calibrate.js";
 import { Calibration } from "./calibration.js";
-import { Problems } from "./problems.js";
+import { Problems, ToGet } from "./problems.js";
 
 // ---------------------------------------------------------------------- the Run screen
 // It starts `choicegraph run` (the command is shown) and follows the run's progress.jsonl: one row per step.
@@ -60,7 +60,7 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
     api(`flow?name=${encodeURIComponent(shown)}`).then((o) => { if (!stop) setOther(o); }, (e) => { if (!stop) setError(String(e.message || e)); });
     return () => { stop = true; };
   }, [shown, project.flow, project.signature]);
-  const plan = shown === project.flow ? { order, problems: project.problems || [], error: project.error } : other && other.flow === shown ? other : null;
+  const plan = shown === project.flow ? { order, problems: project.problems || [], to_get: project.to_get || [], error: project.error } : other && other.flow === shown ? other : null;
   const problems = plan ? plan.error ? [plan.error] : plan.problems : [];
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const send = async (body, next) => {
@@ -87,9 +87,12 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
   const lint = problems.length ? html`<div class="fit bad">${plan.error ? `The project does not read, so a run would not start: ${plan.error}` :
     html`Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${shown}` : ""}, so a run would stop before it starts.
     <${Problems} problems=${problems} open=${open} here=${here} />`}</div>` : null;
+  const lacks = plan && !plan.error ? plan.to_get : [];  // what a run needs and this machine does not have
+  const blocked = !plan || problems.length > 0 || lacks.length > 0;
+  const before = html`${lint}${lacks.length ? html`<${ToGet} items=${lacks} />` : null}`;
   const again = doing && doing.plan ? new Set(doing.plan.again) : null;
   const cut = calibrates && active && active.started && !going ? (list || []).find((c) => c.name === active.name && c.stopped) : null;  // the one that just stopped
-  const now = active && active.started ? html`<${RunNow} carry=${cut ? html`<${CarryOn} key=${cut.name} c=${cut} send=${send} lint=${!plan || problems.length > 0} />` : null} run=${active} stop=${stopRun} stopping=${stopping} seeResults=${seeResults} open=${open} here=${here} />` : null;
+  const now = active && active.started ? html`<${RunNow} carry=${cut ? html`<${CarryOn} key=${cut.name} c=${cut} send=${send} lint=${blocked} />` : null} run=${active} stop=${stopRun} stopping=${stopping} seeResults=${seeResults} open=${open} here=${here} />` : null;
   const shownFirst = calibrates && active && active.calibration;  // how it ended, over the long form of the next
   const kind = (on, to, name) => html`<button class="sht" aria-current=${on ? "true" : "false"} onClick=${() => { if (!on) calibrate(to); }}>${name}</button>`;
   return html`<div class="cols run-cols">
@@ -104,8 +107,8 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
       ${shownFirst ? now : null}
       ${data && !going ? html`<section class="card">
         <nav class="vtabs" aria-label="What to start">${kind(!calibrates, null, "Run the model")}${kind(calibrates, "", "Calibrate it")}</nav>
-        ${calibrates ? list ? html`${lint}<${CalibrateForm} list=${list} name=${aim} pick=${calibrate} what=${doing} form=${form} setForm=${setForm} runs=${data.runs}
-          send=${send} lint=${!plan || problems.length > 0} open=${open} here=${here} above=${cut && cut.name} />` : html`<p class="mut">Reading…</p>` : html`
+        ${calibrates ? list ? html`${before}<${CalibrateForm} list=${list} name=${aim} pick=${calibrate} what=${doing} form=${form} setForm=${setForm} runs=${data.runs}
+          send=${send} lint=${blocked} open=${open} here=${here} above=${cut && cut.name} />` : html`<p class="mut">Reading…</p>` : html`
         <div class="run-form">
           <label>Name <input class="mono" value=${form.name === null ? free : form.name} placeholder=${free}
             onInput=${(e) => { setAsking(null); set("name")(e); }} /></label>
@@ -120,9 +123,9 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
         ${asking && asking === name && replaces ? html`<div class="notice" role="alert"><span>The results saved in${" "}
           <span class="mono">runs/${name}</span> are deleted once the new run finishes. To keep them, give the new run another name, such as <span class="mono">${data.free_name}</span>.</span>
           <button class="btn" onClick=${() => setAsking(null)}>Keep them</button></div>` : null}
-        ${lint}
+        ${before}
         <div class="run-tools">
-          <button class="btn strong" disabled=${!plan || problems.length > 0} onClick=${start}>${asking && asking === name && replaces ? `Replace runs/${name}` : "Start the run"}</button>
+          <button class="btn strong" disabled=${blocked} onClick=${start}>${asking && asking === name && replaces ? `Replace runs/${name}` : "Start the run"}</button>
         </div>
         `}
       </section>` : null}

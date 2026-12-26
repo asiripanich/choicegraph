@@ -101,6 +101,7 @@ road assignment. It runs as a Python step:
 | `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
 | `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
 | `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one |
+| `libraries` | the Python packages the step needs that choicegraph does not install, each a `Library(module, name, requirement)`, such as `Library("aequilibrae", "AequilibraE", "choicegraph[aequilibrae]")`: the module to import, its name in a message, and what `pip install` takes. When one is not installed, lint, a run and the browser app say so [before the first step](../cli.md#what-a-run-needs), with the command that installs it |
 | `summed` | as a kind's: `True` when `run` adds up its mean, share or total with `step.team.sum`, so that several processes can run it together |
 | `rest` | the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: `write_tables.yaml` is its `tables` |
 
