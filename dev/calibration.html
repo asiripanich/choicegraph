@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=38268ebd" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=80407b76" />
     
     
 
@@ -394,7 +394,7 @@ their targets, all of them together and across models. Nothing of the project ch
   <text x="360" y="315" font-size="12" text-anchor="middle">the result: scenarios/NAME.yaml, the best pass in runs/NAME, and a report; --accept makes it the project's own</text>
 </svg>
 </div>
-<p>You write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it. Then four commands:</p>
+<p>You write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it, or the name of <a class="reference internal" href="#targets-from-a-survey">your survey</a>. Then four commands:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes    <span class="c"># what will move, and for which targets</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes               <span class="c"># find the shifts, run them, report</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes                 <span class="c"># what else moved, beside the base run</span>
@@ -694,7 +694,8 @@ sees both effects, then moves all the shifts together to make one sum as small a
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p>A share that a survey worked out from 19 tours is not known to a percentage point. Say how many <strong>observations</strong> are
-behind each row, in an <code class="docutils literal notranslate"><span class="pre">n</span></code> column, and choicegraph does three things with it:</p>
+behind each share, in an <code class="docutils literal notranslate"><span class="pre">n</span></code> column, and choicegraph does three things with it. <code class="docutils literal notranslate"><span class="pre">n</span></code> is the whole that the shares are of, here
+all the work tours of the car group, so it is the same on each row of the group:</p>
 <div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/small_survey/survey.csv</span>
 <span class="nt">car_group,way,target,n</span>
 a car each,drive alone,<span class="m">0.48951</span>,<span class="m">286</span>
@@ -797,8 +798,8 @@ take small groups together. A row left out still appears in the results, so you 
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> small_survey
 <span class="go">...</span>
 <span class="go">target work_modes: 19 rows (n 19 to 286; 17 held to twice their sampling error, wider than the tolerance), ...</span>
-<span class="go">warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (n 286, error 70%); ...</span>
-<span class="go">warning: work_modes: 4 of 19 rows have few observations: an error of 25% to 50% of the target: a car each, bike (n 286, error 37%); ...</span>
+<span class="go">warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (2 observations, error 70%); ...</span>
+<span class="go">warning: work_modes: 4 of 19 rows have few observations: an error of 25% to 50% of the target: a car each, bike (7 observations, error 37%); ...</span>
 </pre></div>
 </div>
 <p>After the passes, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> also warns of a <strong>shift</strong> that hardly anything else holds: at least three quarters of what decides it
@@ -936,7 +937,198 @@ weights, squared, divided by the sum of the squared weights.</p></li>
 <li><p>Leave <code class="docutils literal notranslate"><span class="pre">n</span></code> blank where the value is a full count, such as a census or ticket sales. The row keeps its tolerance.</p></li>
 <li><p>A row with a <code class="docutils literal notranslate"><span class="pre">tolerance</span></code> of its own keeps it: you have said how precise it is.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">widen:</span> <span class="pre">false</span></code> on a target keeps <code class="docutils literal notranslate"><span class="pre">tolerance:</span></code> for all its rows. <code class="docutils literal notranslate"><span class="pre">warn:</span> <span class="pre">[10%,</span> <span class="pre">30%]</span></code> sets other levels to warn at.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">targets.csv</span></code> has the tolerance used under <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>, the one you wrote under <code class="docutils literal notranslate"><span class="pre">asked</span></code>, and <code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code> and <code class="docutils literal notranslate"><span class="pre">use</span></code>.</p></li>
+<li><p>The warnings, the report and <code class="docutils literal notranslate"><span class="pre">targets.csv</span></code> also show each row's own <strong><code class="docutils literal notranslate"><span class="pre">count</span></code></strong>: the observations of the row itself, such as the
+tours by bike. It is the share times <code class="docutils literal notranslate"><span class="pre">n</span></code>, unless the CSV has a <code class="docutils literal notranslate"><span class="pre">count</span></code> column. It is there to read; the error comes from <code class="docutils literal notranslate"><span class="pre">n</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">targets.csv</span></code> has the tolerance used under <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>, the one you wrote under <code class="docutils literal notranslate"><span class="pre">asked</span></code>, and <code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code> and <code class="docutils literal notranslate"><span class="pre">use</span></code>.</p></li>
+</ul>
+</details>
+</section>
+<section id="targets-from-a-survey">
+<h2>Targets from a survey<a class="headerlink" href="#targets-from-a-survey" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/calibrate-to-your-survey.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/1001a1ca6a7acc1d591129c58dc9e45e7d717796/videos/calibrate-to-your-survey.mp4" aria-label="Video: Calibrate to your survey, 1:34"></video>
+<figcaption><strong>Video, 1:34.</strong> Name the survey, and choicegraph works out the targets from it, counted the way the run is. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>If you have the survey itself, you need no target CSV. Name the survey, and choicegraph works out each target from it, with
+the same summary that it uses for the run:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 206" role="img" aria-label="One summary is worked out twice: from the survey project's tours it gives the target and the number of observations behind it, from the run's tours it gives what the model says. The calibration moves the shifts until the two are close.">
+  <defs><marker id="cg-calsurhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="12" width="180" height="70" rx="10"/>
+  <text class="cg-name" x="100" y="40" text-anchor="middle">Survey project</text>
+  <text class="cg-sub" x="100" y="60" text-anchor="middle">tours people reported</text>
+  <rect class="cg-box" x="10" y="124" width="180" height="70" rx="10"/>
+  <text class="cg-name" x="100" y="152" text-anchor="middle">Your run</text>
+  <text class="cg-sub" x="100" y="172" text-anchor="middle">tours the models made</text>
+  <rect class="cg-cmd" x="250" y="60" width="180" height="86" rx="10"/>
+  <text class="cg-name" x="340" y="88" text-anchor="middle">One summary</text>
+  <text class="cg-code" x="340" y="108" text-anchor="middle">share_of: tour_mode</text>
+  <text class="cg-sub" x="340" y="128" text-anchor="middle">the same for both</text>
+  <rect class="cg-box" x="490" y="12" width="170" height="70" rx="10"/>
+  <text class="cg-name" x="575" y="40" text-anchor="middle">The target</text>
+  <text class="cg-sub" x="575" y="60" text-anchor="middle">and how sure it is, n</text>
+  <rect class="cg-box" x="490" y="124" width="170" height="70" rx="10"/>
+  <text class="cg-name" x="575" y="152" text-anchor="middle">The model</text>
+  <text class="cg-sub" x="575" y="172" text-anchor="middle">what it says now</text>
+  <rect class="cg-cmd" x="710" y="60" width="140" height="86" rx="10"/>
+  <text class="cg-mono" x="780" y="96" text-anchor="middle">calibrate</text>
+  <text class="cg-sub" x="780" y="116" text-anchor="middle">closes the gap</text>
+  <path class="cg-arrow" d="M190,47 C220,47 220,88 248,90" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M190,159 C220,159 220,118 248,116" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M430,90 C460,88 460,47 488,47" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M430,116 C460,118 460,159 488,159" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M660,47 C690,47 690,88 708,90" marker-end="url(#cg-calsurhead)"/>
+  <path class="cg-arrow" d="M660,159 C690,159 690,118 708,116" marker-end="url(#cg-calsurhead)"/>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># calibrations/work_modes/calibration.yaml</span>
+<span class="nt">survey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../../survey</span><span class="w">                </span><span class="c1"># the survey's project, from this file's folder</span>
+<span class="nt">targets</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">work_modes</span><span class="p">:</span><span class="w">                          </span><span class="c1"># tolerance: and no file: it comes from the survey</span>
+<span class="w">    </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="nv">tours</span><span class="p p-Indicator">,</span><span class="nt"> where</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_type == 'work'</span><span class="p p-Indicator">,</span><span class="nt"> share_of</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_mode</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">tolerance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01</span>
+</pre></div>
+</div>
+<p>The survey is a small project that <a class="reference internal" href="estimation.html#estimate-a-model"><span class="std std-ref">extends yours</span></a> and has the survey's tables. It is the
+one <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> reads, so one survey project serves both.</p>
+<p>The targets it makes are kept as a table, with two numbers from the survey beside each share:</p>
+<div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/work_modes/survey/work_modes.csv</span>
+<span class="c"># count: the tours of the row; n: all the tours its share is of</span>
+<span class="nt">tour_mode,target,count,n</span>
+DRIVEALONEFREE,<span class="m">0.3083804143126177</span>,<span class="m">655</span>,<span class="m">2124</span>
+WALK_LOC,<span class="m">0.14689265536723164</span>,<span class="m">312</span>,<span class="m">2124</span>
+TAXI,<span class="m">0.0032956685499058377</span>,<span class="m">7</span>,<span class="m">2124</span>
+...
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>column</p></th>
+<th class="head"><p>what it is</p></th>
+<th class="head"><p>here</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">target</span></code></p></td>
+<td><p>the share, <code class="docutils literal notranslate"><span class="pre">count</span></code> ÷ <code class="docutils literal notranslate"><span class="pre">n</span></code> (with weights, the weighted share)</p></td>
+<td><p>655 ÷ 2,124 = 30.8% drive alone</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">count</span></code></p></td>
+<td><p>the tours of this row</p></td>
+<td><p>655 tours driving alone, and only 7 by taxi</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">n</span></code></p></td>
+<td><p><strong>all</strong> the tours the shares are of, so the same on every row</p></td>
+<td><p>2,124 work tours</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Together they say <a class="reference internal" href="#how-sure-is-a-target">how sure each row is</a>: the 7 taxi tours pull less than the 655, and are warned of.</p>
+<p>Here are the work tours of 2,000 San Francisco households, from ActivitySim's estimation example (a survey made with a
+model run, so it checks the tool, not how San Francisco travels). Six constants moved. Of 14
+modes, 7 were inside the tolerance before and 13 are after four passes, in 20 seconds:</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-label="drive alone: 30.8% in the survey, 22.3% before, 29.8% after; walk to local bus: 14.7% in the survey, 19.0% before, 15.0% after; walk to light rail or ferry: 13.2% in the survey, 15.7% before, 12.6% after; shared ride, 2: 10.6% in the survey, 7.6% before, 10.3% after; ride hail: 8.1% in the survey, 6.7% before, 8.4% after; shared ride, 3 or more: 6.3% in the survey, 4.8% before, 6.1% after; walk: 6.0% in the survey, 11.6% before, 5.9% after; bike: 5.1% in the survey, 6.1% before, 4.9% after; walk to BART: 4.3% in the survey, 4.8% before, 3.8% after">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Work tours by mode: the survey, and the model before and after</text>
+<rect class="cg-within" x="0.0" y="32.0" width="26.0" height="14" rx="2"/>
+<text class="cg-label" x="34.0" y="43.0" text-anchor="start">the survey, give or take the tolerance</text>
+<circle class="cg-hollow" cx="312" cy="39" r="5"/>
+<text class="cg-label" x="323.0" y="43.0" text-anchor="start">before</text>
+<circle class="cg-s1" cx="396" cy="39" r="5.5"/>
+<text class="cg-label" x="407.0" y="43.0" text-anchor="start">after</text>
+<line class="cg-grid" x1="190.0" y1="78.0" x2="190.0" y2="354.0"/>
+<text class="cg-tick" x="190.0" y="72.0" text-anchor="middle">0%</text>
+<line class="cg-grid" x1="352.1" y1="78.0" x2="352.1" y2="354.0"/>
+<text class="cg-tick" x="352.1" y="72.0" text-anchor="middle">10%</text>
+<line class="cg-grid" x1="514.3" y1="78.0" x2="514.3" y2="354.0"/>
+<text class="cg-tick" x="514.3" y="72.0" text-anchor="middle">20%</text>
+<line class="cg-grid" x1="676.4" y1="78.0" x2="676.4" y2="354.0"/>
+<text class="cg-tick" x="676.4" y="72.0" text-anchor="middle">30%</text>
+<text class="cg-label" x="0.0" y="102.0" text-anchor="start">drive alone</text>
+<rect class="cg-within" x="657.5" y="89.0" width="65.0" height="18" rx="2"/>
+<line class="cg-leader" x1="552.1" y1="98.0" x2="672.4" y2="98.0"/>
+<circle class="cg-hollow" cx="552.1" cy="98" r="5"/>
+<circle class="cg-s1" cx="672.4" cy="98" r="5.5"/>
+<text class="cg-label" x="0.0" y="132.0" text-anchor="start">walk to local bus</text>
+<rect class="cg-within" x="403.3" y="119.0" width="49.8" height="18" rx="2"/>
+<line class="cg-leader" x1="497.7" y1="128.0" x2="433.2" y2="128.0"/>
+<circle class="cg-hollow" cx="497.7" cy="128" r="5"/>
+<circle class="cg-s1" cx="433.2" cy="128" r="5.5"/>
+<text class="cg-label" x="0.0" y="162.0" text-anchor="start">walk to light rail or ferry</text>
+<rect class="cg-within" x="380.7" y="149.0" width="47.7" height="18" rx="2"/>
+<line class="cg-leader" x1="445.1" y1="158.0" x2="393.9" y2="158.0"/>
+<circle class="cg-hollow" cx="445.1" cy="158" r="5"/>
+<circle class="cg-s1" cx="393.9" cy="158" r="5.5"/>
+<text class="cg-label" x="0.0" y="192.0" text-anchor="start">shared ride, 2</text>
+<rect class="cg-within" x="340.8" y="179.0" width="43.4" height="18" rx="2"/>
+<line class="cg-leader" x1="312.9" y1="188.0" x2="357.5" y2="188.0"/>
+<circle class="cg-hollow" cx="312.9" cy="188" r="5"/>
+<circle class="cg-s1" cx="357.5" cy="188" r="5.5"/>
+<text class="cg-label" x="0.0" y="222.0" text-anchor="start">ride hail</text>
+<rect class="cg-within" x="302.8" y="209.0" width="38.5" height="18" rx="2"/>
+<line class="cg-leader" x1="298.6" y1="218.0" x2="325.6" y2="218.0"/>
+<circle class="cg-hollow" cx="298.6" cy="218" r="5"/>
+<circle class="cg-s1" cx="325.6" cy="218" r="5.5"/>
+<text class="cg-label" x="0.0" y="252.0" text-anchor="start">shared ride, 3 or more</text>
+<rect class="cg-within" x="274.5" y="239.0" width="34.1" height="18" rx="2"/>
+<line class="cg-leader" x1="267.9" y1="248.0" x2="288.7" y2="248.0"/>
+<circle class="cg-hollow" cx="267.9" cy="248" r="5"/>
+<circle class="cg-s1" cx="288.7" cy="248" r="5.5"/>
+<text class="cg-label" x="0.0" y="282.0" text-anchor="start">walk</text>
+<rect class="cg-within" x="271.0" y="269.0" width="33.5" height="18" rx="2"/>
+<line class="cg-leader" x1="378.2" y1="278.0" x2="285.3" y2="278.0"/>
+<circle class="cg-hollow" cx="378.2" cy="278" r="5"/>
+<circle class="cg-s1" cx="285.3" cy="278" r="5.5"/>
+<text class="cg-label" x="0.0" y="312.0" text-anchor="start">bike</text>
+<rect class="cg-within" x="256.2" y="299.0" width="32.4" height="18" rx="2"/>
+<line class="cg-leader" x1="288.4" y1="308.0" x2="270.0" y2="308.0"/>
+<circle class="cg-hollow" cx="288.4" cy="308" r="5"/>
+<circle class="cg-s1" cx="270.0" cy="308" r="5.5"/>
+<text class="cg-label" x="0.0" y="342.0" text-anchor="start">walk to BART</text>
+<rect class="cg-within" x="243.3" y="329.0" width="32.4" height="18" rx="2"/>
+<line class="cg-leader" x1="268.6" y1="338.0" x2="251.3" y2="338.0"/>
+<circle class="cg-hollow" cx="268.6" cy="338" r="5"/>
+<circle class="cg-s1" cx="251.3" cy="338" r="5.5"/>
+</svg>
+</div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes
+<span class="go">work_modes: its target is from 2,124 tours of the survey project survey</span>
+<span class="go">...</span>
+<span class="go">  target work_modes: 14 rows (n 2,124; 7 held to twice their sampling error, wider than the tolerance), ...</span>
+<span class="go">...</span>
+<span class=" -Cg -Cg-Good">done in 20.3 s</span><span class="go"> after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)</span>
+</pre></div>
+</div>
+<p>The one outside is driving to a local bus: 0.3% in the survey and 1.4% in the model. No shift was given to it.</p>
+<p><strong>Expansion weights</strong> go under <code class="docutils literal notranslate"><span class="pre">survey:</span></code>, by table. A count or a sum needs them, since it is of everyone:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">survey</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">project</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../../survey</span>
+<span class="w">  </span><span class="nt">weights</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="nv">person.weight_day</span><span class="p p-Indicator">,</span><span class="nt"> households</span><span class="p">:</span><span class="w"> </span><span class="nv">20</span><span class="p p-Indicator">}</span><span class="w">    </span><span class="c1"># a column, a path to one, or one number for every row</span>
+</pre></div>
+</div>
+<details>
+<summary>What is counted, and how to change a target by hand</summary>
+<ul class="simple">
+<li><p><strong>The CSV is written for you to see</strong>: <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/survey/&lt;target&gt;.csv</span></code>, by <code class="docutils literal notranslate"><span class="pre">lint</span></code> and by <code class="docutils literal notranslate"><span class="pre">calibrate</span></code>, each time
+anew. To leave a row out or give it a tolerance of its own, copy the file beside <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code>, edit the copy and
+name it with <code class="docutils literal notranslate"><span class="pre">file:</span></code>.</p></li>
+<li><p><strong>Rows that nobody told are left out</strong>: a tour with no mode, or with no weight. The output says how many.</p></li>
+<li><p><strong>With weights</strong>, <code class="docutils literal notranslate"><span class="pre">count</span></code> is still the tours counted, each as one, and <code class="docutils literal notranslate"><span class="pre">n</span></code> is what the survey is worth: the sum of the weights, squared, divided by the sum of the squared
+weights. It treats tours as separate observations. Tours of one person are alike, so the true error is somewhat larger.</p></li>
+<li><p><strong>A mode nobody in the survey used</strong> has no row, so nothing holds it. Give it a row in a copy of the CSV if it should
+stay at 0.</p></li>
+<li><p><strong>A table's own <code class="docutils literal notranslate"><span class="pre">weight</span></code> column</strong> counts without being named.</p></li>
+<li><p><strong>Names must be the project's.</strong> Where the survey calls a mode or a column something else, say so with <code class="docutils literal notranslate"><span class="pre">rename:</span></code> under its
+<code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, or with a <a class="reference internal" href="concepts/packages.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">python:</span></code> adapter</span></a>. A column of its own, such as a weight, goes in its
+entities.yaml.</p></li>
+<li><p><strong>A Python summary</strong> of <code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code> works too: <code class="docutils literal notranslate"><span class="pre">NAME:</span> <span class="pre">{value:</span> <span class="pre">share,</span> <span class="pre">tolerance:</span> <span class="pre">0.05}</span></code>. The text and whole-number
+columns of its table are the groups, and a column <code class="docutils literal notranslate"><span class="pre">n</span></code> the observations.</p></li>
+<li><p><strong>A step of the survey's own</strong> <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code> runs when it makes a column that a summary reads.</p></li>
+<li><p>Targets with a <code class="docutils literal notranslate"><span class="pre">file:</span></code> can stand beside these.</p></li>
 </ul>
 </details>
 </section>
@@ -1188,22 +1380,25 @@ the calibration's own runs; to have every run of the project report it, the loop
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">targets:</span></code></p></td>
 <td><p>what to meet: a mapping of each target's name to its settings (<a class="reference internal" href="#targets">targets</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">parameters:</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">survey:</span></code></p></td>
+<td><p>the survey project that targets with no <code class="docutils literal notranslate"><span class="pre">file:</span></code> are worked out from, or <code class="docutils literal notranslate"><span class="pre">{project:</span> <span class="pre">FOLDER,</span> <span class="pre">weights:</span> <span class="pre">{TABLE:</span> <span class="pre">COLUMN}}</span></code> (<a class="reference internal" href="#targets-from-a-survey">targets from a survey</a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parameters:</span></code></p></td>
 <td><p>what may move: a list of entries (<a class="reference internal" href="#parameters">parameters</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run:</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">run:</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{through:</span> <span class="pre">MODEL}</span></code>: the step a pass stops after. <code class="docutils literal notranslate"><span class="pre">{flow:</span> <span class="pre">NAME}</span></code>: the flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code> the passes run, when it is not the first (<a class="reference internal" href="#where-a-pass-stops">where a pass stops</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">watch:</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">watch:</span></code></p></td>
 <td><p>summaries reported before and after, with no target (<code class="docutils literal notranslate"><span class="pre">calibration/watch/</span></code>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">passes:</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">passes:</span></code></p></td>
 <td><p>reruns at most, 6 unless given (<code class="docutils literal notranslate"><span class="pre">--passes</span> <span class="pre">N</span></code> on the command line wins)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">method:</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">method:</span></code></p></td>
 <td><p>how a solve moves the shifts: <code class="docutils literal notranslate"><span class="pre">newton</span></code> unless given, or <code class="docutils literal notranslate"><span class="pre">log_ratio</span></code> or <code class="docutils literal notranslate"><span class="pre">spsa</span></code> (<a class="reference internal" href="#methods">methods</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
 <td><p>one line, kept in the scenario and the report</p></td>
 </tr>
 </tbody>
@@ -1232,14 +1427,18 @@ the calibration's own runs; to have every run of the project report it, the loop
 <td><p>the summary <code class="docutils literal notranslate"><span class="pre">NAME</span></code> of <code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code></p></td>
 <td><p>beside <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NAME:</span></code> (nothing more, or only <code class="docutils literal notranslate"><span class="pre">weight:</span></code>, <code class="docutils literal notranslate"><span class="pre">loss:</span></code>, <code class="docutils literal notranslate"><span class="pre">objective:</span></code>)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NAME:</span> <span class="pre">{summary:</span> <span class="pre">{...},</span> <span class="pre">tolerance:</span> <span class="pre">0.01}</span></code>, or without <code class="docutils literal notranslate"><span class="pre">summary:</span></code></p></td>
+<td><p>as in the two rows above</p></td>
+<td><p>worked out from the <a class="reference internal" href="#targets-from-a-survey">survey</a> named under <code class="docutils literal notranslate"><span class="pre">survey:</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NAME:</span></code> (nothing more, or only <code class="docutils literal notranslate"><span class="pre">weight:</span></code>, <code class="docutils literal notranslate"><span class="pre">loss:</span></code>, <code class="docutils literal notranslate"><span class="pre">objective:</span></code>)</p></td>
 <td><p>the summary <code class="docutils literal notranslate"><span class="pre">NAME</span></code> of <code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code></p></td>
 <td><p>the one <code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code> gives it under <a class="reference internal" href="models/summaries.html#targets"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">targets:</span></code></span></a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">targets:</span> <span class="pre">[work_tour_modes,</span> <span class="pre">work_distance]</span></code> is short for the third form.</p>
+<p><code class="docutils literal notranslate"><span class="pre">targets:</span> <span class="pre">[work_tour_modes,</span> <span class="pre">work_distance]</span></code> is short for the last form.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1252,7 +1451,7 @@ the calibration's own runs; to have every run of the project report it, the loop
 <td><p>the summary: <code class="docutils literal notranslate"><span class="pre">from:</span></code>, <code class="docutils literal notranslate"><span class="pre">where:</span></code>, and <code class="docutils literal notranslate"><span class="pre">share_of:</span></code>, <code class="docutils literal notranslate"><span class="pre">bins:</span></code> or <code class="docutils literal notranslate"><span class="pre">stat:</span></code>, as in <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">file:</span></code></p></td>
-<td><p>the target CSV: the summary's group columns, then <code class="docutils literal notranslate"><span class="pre">target</span></code>, and optionally <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>, <a class="reference internal" href="#how-sure-is-a-target"><code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">use</span></code></a> and <code class="docutils literal notranslate"><span class="pre">note</span></code></p></td>
+<td><p>the target CSV: the summary's group columns, then <code class="docutils literal notranslate"><span class="pre">target</span></code>, and optionally <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>, <a class="reference internal" href="#how-sure-is-a-target"><code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">use</span></code></a> and <code class="docutils literal notranslate"><span class="pre">note</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tolerance:</span></code></p></td>
 <td><p>how far the model may be from the target: a number in the value's unit, or a share of the target (<code class="docutils literal notranslate"><span class="pre">5%</span></code>)</p></td>
@@ -1959,6 +2158,7 @@ processes, so a pass needs the memory of a run in one piece and of its saved cho
 </li>
 <li><a class="reference internal" href="#several-targets-several-models">Several targets, several models</a></li>
 <li><a class="reference internal" href="#how-sure-is-a-target">How sure is a target?</a></li>
+<li><a class="reference internal" href="#targets-from-a-survey">Targets from a survey</a></li>
 <li><a class="reference internal" href="#any-number-a-run-gives">Any number a run gives</a></li>
 <li><a class="reference internal" href="#more-examples">More examples</a></li>
 <li><a class="reference internal" href="#the-calibration-file">The calibration file</a><ul>

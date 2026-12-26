@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=38268ebd" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=80407b76" />
     
     
 
@@ -735,7 +735,8 @@ that step in a package.yaml of the survey's own; the models need not be there:</
 </pre></div>
 </div>
 <p>The survey does not take your project's <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, nor the stages and loops of its <code class="docutils literal notranslate"><span class="pre">run:</span></code>, and it needs no input that the
-models do not read, such as a road network. Keep changed coefficients in your project, not in the survey's.</p>
+models do not read, such as a road network. Keep changed coefficients in your project, not in the survey's.
+A calibration can work its <a class="reference internal" href="calibration.html#targets-from-a-survey"><span class="std std-ref">targets</span></a> out from the same survey project.</p>
 <p><strong>2. Name the models</strong>, in your project:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_project/estimations/modes/estimation.yaml</span>
 <span class="nt">survey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../../survey</span><span class="w">                 </span><span class="c1"># from this file's folder</span>
