@@ -394,6 +394,8 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
 def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], object]) -> _Done:
     """Run a project that is ready, in this process, say how it went and save it."""
     project.name = saved.name
+    if saved.folder is not None:
+        project._take(saved.folder)
     every = _checkpoints(request, project.decl)
     if every.on and not request.until:
         if saved.folder is not None:
@@ -822,6 +824,10 @@ class Saved:
         """Write how the run ended, and settle the run it was to replace: deleted when this one finished, back in its
         place when no step of this one started, and else kept beside it."""
         if self.record is None:
+            return
+        if self.record.lost():
+            show(f"{self.folder} holds another run now, which is left as it is")
+            self.record = self.replaced = self.folder = None
             return
         failed = status in ("failed", "stopped")
         self.record.end(status, message, peak, no_step=failed and not self.began)

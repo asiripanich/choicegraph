@@ -6,11 +6,13 @@ import re
 import shutil
 import socket
 import warnings
+from datetime import UTC, datetime, timedelta
 
 import polars as pl
 import pytest
 
 import choicegraph
+import shadow_project
 from choicegraph.core.project import Project
 from choicegraph.core.saved import runs, seeds
 from choicegraph.core.status import status
@@ -258,9 +260,13 @@ def test_a_folder_with_files_that_are_no_run_is_refused(city, tmp_path):
 
 
 @pytest.mark.parametrize("marker", ONE_RUN)
-@pytest.mark.parametrize("pid, host", [(os.getppid, socket.gethostname), (os.getpid, lambda: "another")])
+@pytest.mark.parametrize(
+    "pid, host",
+    [(os.getppid, socket.gethostname), (os.getpid, lambda: "another"), (lambda: 2**22 + 12, lambda: "another")],
+)
 def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path, pid, host, marker):
-    """Also one with this process's id: in two containers that share a folder both may be process 1."""
+    """Also one with this process's id, as in two containers that share a folder both may be process 1, and one of another
+    machine whose number no process has here."""
     (tmp_path / "run").mkdir()
     (tmp_path / "run" / marker).write_text(
         json.dumps({"status": "running", "pid": pid(), "host": host(), "key": "another", "seeds": [1]})
@@ -278,9 +284,32 @@ def test_a_container_that_starts_again_replaces_the_run_it_was_killed_in(city, t
     else:
         runs.Record.start(run, city, "run", 0)
     said = json.loads((run / marker).read_text())
-    (run / marker).write_text(json.dumps({**said, "key": "of the container before"}))
+    before = {**said, "key": "of the container before", "written": "2026-01-01T00:00:00+00:00"}
+    (run / marker).write_text(json.dumps(before))
     choicegraph.open(city, run_dir=run)
     assert runs.read(run)["key"] != "of the container before"
+    # one that wrote it after this container began goes in another, which has the same name
+    later = {**before, "written": (datetime.now(UTC) + timedelta(minutes=1)).isoformat()}
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / marker).write_text(json.dumps(later))
+    with pytest.raises(SpecError, match="written by a run that is still going"):
+        choicegraph.open(city, run_dir=tmp_path / "other")
+
+
+def test_a_resumed_run_keeps_the_shadow_prices_of_its_checkpoint(tmp_path):
+    """The folder of the checkpoint may be written again, by another run, before the resumed one is saved."""
+    proj = shadow_project.make(tmp_path, "method: expected")
+    steps = proj / "packages" / "work" / "steps.py"
+    steps.write_text("def last(step):\n    step.table('persons')\n")
+    package = proj / "packages" / "work" / "package.yaml"
+    package.write_text(package.read_text().rstrip() + "\n  - {python: steps.last, reads: [persons], writes: []}\n")
+    choicegraph.open(proj).run_until("last", save=tmp_path / "ck")
+    (prices,) = (tmp_path / "ck" / "shadow_prices").iterdir()
+    was, resumed = prices.read_bytes(), choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")
+    prices.write_bytes(b"another run's")
+    resumed.finish()
+    resumed.save()
+    assert (tmp_path / "rest" / "state" / "shadow_prices" / prices.name).read_bytes() == was
 
 
 def test_a_run_whose_folder_another_took_is_over(loop, tmp_path):

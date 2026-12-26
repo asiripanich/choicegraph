@@ -10,7 +10,8 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core.saved import runs, study_runs
+from choicegraph.core.saved import runs, seeds, study_runs
+from choicegraph.errors import SpecError
 from choicegraph.machine.files import discard
 from citydata import dies_after
 
@@ -145,6 +146,97 @@ def test_a_copy_of_a_run_made_with_links_stays_when_the_run_is_replaced(city, tm
     shutil.copytree(base, kept, copy_function=os.link)
     assert main(["run", str(city), *OPT]) == 0
     assert meta(kept) == was and meta(base)["key"] != was["key"]
+
+
+TAKEN = """
+
+def takes(step):
+    \"""Another machine starts a run of the same name in the folder.\"""
+    import json
+    folder = step.project.run_dir
+    try:
+        folder.rename(folder.with_name("moved"))
+        folder.mkdir()
+    except PermissionError:  # Windows moves no folder with an open file, here the run's log: the other writes over it
+        pass
+    (folder / "run.json").write_text(json.dumps({"status": "running", "key": "another's", "pid": 1, "host": "another"}))
+"""
+
+
+@pytest.mark.parametrize("how", [[], pytest.param(["--blocks", "2"], marks=pytest.mark.slow)])
+def test_a_run_stops_once_another_took_its_folder(city, capsys, how):
+    travel, base = city / "packages" / "travel", city / "runs" / "base"
+    (travel / "steps.py").write_text((travel / "steps.py").read_text() + TAKEN)
+    package = (travel / "package.yaml").read_text()
+    takes = "  - {python: steps.takes, reads: [], writes: []}\n"
+    package = package.partition("  - python: steps.accessibility")[0].replace("  - model:", takes + "  - model:")
+    package = package.replace("publishes:\n  logsum: {key: zones, by: [purpose]}\n", "")
+    (travel / "package.yaml").write_text(package)
+    assert main(["run", str(city), *OPT, *how]) == 1
+    said = capsys.readouterr()
+    assert (
+        "no longer holds this run" in said.err and f"{base} holds another run now, which is left as it is" in said.out
+    )
+    assert meta(base)["status"] == "running" and meta(base)["key"] == "another's"
+    if (city / "runs" / "moved").exists():
+        assert {p.name for p in base.iterdir()} <= {"run.json", "progress.jsonl"}
+    assert main(["run", str(city), *OPT]) == 2  # it may still go, over there
+    assert "still going (process 1 on another machine, another)" in capsys.readouterr().err
+
+
+def test_a_seed_that_still_goes_keeps_the_folder_of_the_seeds(tmp_path):
+    """The command that ran the seeds was killed, and one of its runs goes on."""
+    folder = tmp_path / "base"
+    seeds.Record(folder, tmp_path, "base", None, [0, 1]).end("stopped")
+    going = {"status": "running", "pid": os.getppid(), "host": runs.process()["host"], "written": runs.now()}
+    (folder / "seed_1").mkdir()
+    runs.put(folder / "seed_1" / "run.json", going)
+    with pytest.raises(SpecError, match="still going"):
+        runs.prepare(folder)
+    runs.put(folder / "seed_1" / "run.json", {**going, "status": "finished"})
+    assert runs.prepare(folder) is not None
+
+
+@pytest.mark.parametrize("there", [True, False])
+def test_a_linked_run_folder_stays_a_link(city, tmp_path, there):
+    """runs/base on a bigger disk: the run it held is set aside there."""
+    big, base = tmp_path / "big" / "base", city / "runs" / "base"
+    base.parent.mkdir()
+    if there:
+        big.mkdir(parents=True)
+    base.symlink_to(big, target_is_directory=True)
+    for _ in range(2):
+        assert main(["run", str(city), *OPT]) == 0
+        assert base.is_symlink() and meta(big)["status"] == "finished"
+        assert [p.name for p in big.parent.iterdir()] == ["base"] and len(list(base.parent.iterdir())) == 1
+    assert main(["run", str(city), *OPT, "--option", "households=abc"]) == 1  # the last one is put back
+    assert base.is_symlink() and meta(big)["status"] == "finished"
+
+
+def test_a_run_on_a_mounted_disk_is_not_set_aside(tmp_path, monkeypatch):
+    run = tmp_path / "base"
+    runs.Record.start(run, tmp_path, "base", 0).end("finished")
+    monkeypatch.setattr(os.path, "ismount", lambda path: Path(path) == run)
+    with pytest.raises(SpecError, match="is where a disk is mounted.*--out"):
+        runs.prepare(run)
+    assert meta(run)["status"] == "finished"
+
+
+def test_a_run_is_not_named_as_one_that_is_set_aside(city, capsys):
+    assert main(["run", str(city), *OPT, "--name", "base.before"]) == 2
+    assert "a run's name does not end in .before" in capsys.readouterr().err
+    assert not (city / "runs" / "base.before").exists()
+
+
+def test_a_scenario_from_python_is_saved_as_the_command_saves_it(city):
+    (city / "scenarios").mkdir()
+    (city / "scenarios" / "same.yaml").write_text("constants: {}\n")
+    assert main(["run", str(city), *OPT]) == 0
+    was = meta(city / "runs" / "base")
+    cg = choicegraph.open(city, scenario="same", options={"households": 30})
+    cg.simulate()
+    assert cg.save() == city / "runs" / "same"
+    assert meta(city / "runs" / "same")["name"] == "same" and meta(city / "runs" / "base") == was
 
 
 def test_deleting_a_linked_run_leaves_what_the_link_leads_to(tmp_path):

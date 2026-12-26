@@ -35,7 +35,7 @@ from ..tables.summaries import Summary
 from ..tables.targets import Target
 from .columns import CheckDecl, ColumnDecl, merge
 from .contract import Contract, parse
-from .own_code import load_file
+from .own_code import constants_read, leaves, load_file
 from .phases import InBlocks, Meets
 from .step_changes import Place, also
 
@@ -142,8 +142,14 @@ class StepDecl:
         return self.options.get("with") or {}
 
     def constants(self, models: Models) -> dict[str, str]:
-        """The constants the step reads, {name: a hash of its value}."""
-        return {}
+        """The constants the step reads, {name: a hash of its value}: here, those its own Python reads."""
+        have, told = models.decl.constants, {str(v) for v in leaves(self.options)}
+        read = [constants_read(f, have.names(), told) for f in self.own_code(models)]
+        return {n: have.digest(n) for n in sorted(set().union(*read))}
+
+    def own_code(self, models: Models) -> list[Path]:
+        """The package's Python files that hold the step's functions."""
+        return [f for f in [self.module(models, self.options.get("then"))] if f is not None]
 
     def adds(self, decl: Declarations) -> frozenset[str]:
         """The tables it may add rows to."""
