@@ -16,6 +16,7 @@ The package's `pyproject.toml` names it under the entry point group `choicegraph
 importable module, and the name before the `=` is what a project writes before the dot:
 
 ```{literalinclude} ../../examples/own_code/cg_av/pyproject.toml
+:language: toml
 :caption: examples/own_code/cg_av/pyproject.toml
 ```
 

@@ -1,78 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 490" width="720" height="490" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">
-<rect width="720" height="490" rx="6" fill="#fff"/>
-<text x="16.0" y="24.0" text-anchor="start" font-weight="600">ActivitySim parity: summaries compared in each model, 40 seeds a side</text>
-<rect x="16" y="40" width="12" height="12" rx="2" fill="#9aa4b2"/>
-<text x="34.0" y="51.0" text-anchor="start" font-weight="400">within 2 standard errors</text>
-<rect x="236" y="40" width="12" height="12" rx="2" fill="#f2a600"/>
-<text x="254.0" y="51.0" text-anchor="start" font-weight="400">2 to 3</text>
-<rect x="456" y="40" width="12" height="12" rx="2" fill="#d92d20"/>
-<text x="474.0" y="51.0" text-anchor="start" font-weight="400">over 3</text>
-<text x="382.0" y="83.0" text-anchor="end" font-weight="400">school and workplace location</text>
-<rect x="390.0" y="72" width="165.7" height="14" fill="#9aa4b2"/>
-<rect x="556.7" y="72" width="14.3" height="14" fill="#f2a600"/>
-<rect x="572.0" y="72" width="2.9" height="14" fill="#d92d20"/>
-<text x="581.9" y="83.0" text-anchor="start" font-weight="400">64 (6 over 2)</text>
-<text x="382.0" y="107.0" text-anchor="end" font-weight="400">auto ownership</text>
-<rect x="390.0" y="96" width="14.3" height="14" fill="#9aa4b2"/>
-<text x="411.3" y="107.0" text-anchor="start" font-weight="400">5</text>
-<text x="382.0" y="131.0" text-anchor="end" font-weight="400">vehicle type choice</text>
-<rect x="390.0" y="120" width="34.3" height="14" fill="#9aa4b2"/>
-<text x="431.3" y="131.0" text-anchor="start" font-weight="400">12</text>
-<text x="382.0" y="155.0" text-anchor="end" font-weight="400">free parking</text>
-<rect x="390.0" y="144" width="5.7" height="14" fill="#9aa4b2"/>
-<text x="402.7" y="155.0" text-anchor="start" font-weight="400">2</text>
-<text x="382.0" y="179.0" text-anchor="end" font-weight="400">cdap</text>
-<rect x="390.0" y="168" width="51.4" height="14" fill="#9aa4b2"/>
-<rect x="442.4" y="168" width="11.4" height="14" fill="#f2a600"/>
-<text x="460.9" y="179.0" text-anchor="start" font-weight="400">22 (4 over 2)</text>
-<text x="382.0" y="203.0" text-anchor="end" font-weight="400">mandatory tour frequency</text>
-<rect x="390.0" y="192" width="31.4" height="14" fill="#9aa4b2"/>
-<rect x="422.4" y="192" width="11.4" height="14" fill="#f2a600"/>
-<text x="440.9" y="203.0" text-anchor="start" font-weight="400">15 (4 over 2)</text>
-<text x="382.0" y="227.0" text-anchor="end" font-weight="400">mandatory tour scheduling</text>
-<rect x="390.0" y="216" width="14.3" height="14" fill="#9aa4b2"/>
-<rect x="405.3" y="216" width="2.9" height="14" fill="#f2a600"/>
-<text x="415.1" y="227.0" text-anchor="start" font-weight="400">6 (1 over 2)</text>
-<text x="382.0" y="251.0" text-anchor="end" font-weight="400">school escorting</text>
-<rect x="390.0" y="240" width="11.4" height="14" fill="#9aa4b2"/>
-<text x="408.4" y="251.0" text-anchor="start" font-weight="400">4</text>
-<text x="382.0" y="275.0" text-anchor="end" font-weight="400">joint tour frequency, composition, participation</text>
-<rect x="390.0" y="264" width="28.6" height="14" fill="#9aa4b2"/>
-<text x="425.6" y="275.0" text-anchor="start" font-weight="400">10</text>
-<text x="382.0" y="299.0" text-anchor="end" font-weight="400">joint tour destination and scheduling</text>
-<rect x="390.0" y="288" width="2.9" height="14" fill="#9aa4b2"/>
-<rect x="393.9" y="288" width="5.7" height="14" fill="#f2a600"/>
-<text x="406.6" y="299.0" text-anchor="start" font-weight="400">3 (2 over 2)</text>
-<text x="382.0" y="323.0" text-anchor="end" font-weight="400">non-mandatory tour frequency</text>
-<rect x="390.0" y="312" width="11.4" height="14" fill="#9aa4b2"/>
-<rect x="402.4" y="312" width="5.7" height="14" fill="#f2a600"/>
-<text x="415.1" y="323.0" text-anchor="start" font-weight="400">6 (2 over 2)</text>
-<text x="382.0" y="347.0" text-anchor="end" font-weight="400">non-mandatory tour scheduling</text>
-<rect x="390.0" y="336" width="40.0" height="14" fill="#9aa4b2"/>
-<rect x="431.0" y="336" width="11.4" height="14" fill="#f2a600"/>
-<text x="449.4" y="347.0" text-anchor="start" font-weight="400">18 (4 over 2)</text>
-<text x="382.0" y="371.0" text-anchor="end" font-weight="400">tour mode choice</text>
-<rect x="390.0" y="360" width="97.1" height="14" fill="#9aa4b2"/>
-<rect x="488.1" y="360" width="2.9" height="14" fill="#f2a600"/>
-<rect x="492.0" y="360" width="2.9" height="14" fill="#d92d20"/>
-<text x="501.9" y="371.0" text-anchor="start" font-weight="400">36 (2 over 2)</text>
-<text x="382.0" y="395.0" text-anchor="end" font-weight="400">at-work subtours</text>
-<rect x="390.0" y="384" width="54.3" height="14" fill="#9aa4b2"/>
-<rect x="445.3" y="384" width="2.9" height="14" fill="#f2a600"/>
-<text x="455.1" y="395.0" text-anchor="start" font-weight="400">20 (1 over 2)</text>
-<text x="382.0" y="419.0" text-anchor="end" font-weight="400">stop frequency</text>
-<rect x="390.0" y="408" width="162.9" height="14" fill="#9aa4b2"/>
-<rect x="553.9" y="408" width="17.1" height="14" fill="#f2a600"/>
-<rect x="572.0" y="408" width="2.9" height="14" fill="#d92d20"/>
-<text x="581.9" y="419.0" text-anchor="start" font-weight="400">64 (7 over 2)</text>
-<text x="382.0" y="443.0" text-anchor="end" font-weight="400">trip purpose, destination, scheduling</text>
-<rect x="390.0" y="432" width="211.4" height="14" fill="#9aa4b2"/>
-<rect x="602.4" y="432" width="5.7" height="14" fill="#f2a600"/>
-<rect x="609.1" y="432" width="2.9" height="14" fill="#d92d20"/>
-<text x="619.0" y="443.0" text-anchor="start" font-weight="400">77 (3 over 2)</text>
-<text x="382.0" y="467.0" text-anchor="end" font-weight="400">trip mode choice</text>
-<rect x="390.0" y="456" width="22.9" height="14" fill="#9aa4b2"/>
-<rect x="413.9" y="456" width="5.7" height="14" fill="#f2a600"/>
-<rect x="420.6" y="456" width="8.6" height="14" fill="#d92d20"/>
-<text x="436.1" y="467.0" text-anchor="start" font-weight="400">13 (5 over 2)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 490" width="720" height="490" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="490" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">ActivitySim parity: summaries compared in each model, 40 seeds a side</text>
+<rect x="16" y="40" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="34.0" y="51.0" text-anchor="start">within 2 standard errors</text>
+<rect x="236" y="40" width="12" height="12" rx="2" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="254.0" y="51.0" text-anchor="start">2 to 3</text>
+<rect x="456" y="40" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="474.0" y="51.0" text-anchor="start">over 3</text>
+<text x="382.0" y="83.0" text-anchor="end">school and workplace location</text>
+<rect x="390.0" y="72" width="165.7" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="556.7" y="72" width="14.3" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="572.0" y="72" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="581.9" y="83.0" text-anchor="start">64 (6 over 2)</text>
+<text x="382.0" y="107.0" text-anchor="end">auto ownership</text>
+<rect x="390.0" y="96" width="14.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="411.3" y="107.0" text-anchor="start">5</text>
+<text x="382.0" y="131.0" text-anchor="end">vehicle type choice</text>
+<rect x="390.0" y="120" width="34.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="431.3" y="131.0" text-anchor="start">12</text>
+<text x="382.0" y="155.0" text-anchor="end">free parking</text>
+<rect x="390.0" y="144" width="5.7" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="402.7" y="155.0" text-anchor="start">2</text>
+<text x="382.0" y="179.0" text-anchor="end">cdap</text>
+<rect x="390.0" y="168" width="51.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="442.4" y="168" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="460.9" y="179.0" text-anchor="start">22 (4 over 2)</text>
+<text x="382.0" y="203.0" text-anchor="end">mandatory tour frequency</text>
+<rect x="390.0" y="192" width="31.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="422.4" y="192" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="440.9" y="203.0" text-anchor="start">15 (4 over 2)</text>
+<text x="382.0" y="227.0" text-anchor="end">mandatory tour scheduling</text>
+<rect x="390.0" y="216" width="14.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="405.3" y="216" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="415.1" y="227.0" text-anchor="start">6 (1 over 2)</text>
+<text x="382.0" y="251.0" text-anchor="end">school escorting</text>
+<rect x="390.0" y="240" width="11.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="408.4" y="251.0" text-anchor="start">4</text>
+<text x="382.0" y="275.0" text-anchor="end">joint tour frequency, composition, participation</text>
+<rect x="390.0" y="264" width="28.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="425.6" y="275.0" text-anchor="start">10</text>
+<text x="382.0" y="299.0" text-anchor="end">joint tour destination and scheduling</text>
+<rect x="390.0" y="288" width="2.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="393.9" y="288" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="406.6" y="299.0" text-anchor="start">3 (2 over 2)</text>
+<text x="382.0" y="323.0" text-anchor="end">non-mandatory tour frequency</text>
+<rect x="390.0" y="312" width="11.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="402.4" y="312" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="415.1" y="323.0" text-anchor="start">6 (2 over 2)</text>
+<text x="382.0" y="347.0" text-anchor="end">non-mandatory tour scheduling</text>
+<rect x="390.0" y="336" width="40.0" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="431.0" y="336" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="449.4" y="347.0" text-anchor="start">18 (4 over 2)</text>
+<text x="382.0" y="371.0" text-anchor="end">tour mode choice</text>
+<rect x="390.0" y="360" width="97.1" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="488.1" y="360" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="492.0" y="360" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="501.9" y="371.0" text-anchor="start">36 (2 over 2)</text>
+<text x="382.0" y="395.0" text-anchor="end">at-work subtours</text>
+<rect x="390.0" y="384" width="54.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="445.3" y="384" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="455.1" y="395.0" text-anchor="start">20 (1 over 2)</text>
+<text x="382.0" y="419.0" text-anchor="end">stop frequency</text>
+<rect x="390.0" y="408" width="162.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="553.9" y="408" width="17.1" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="572.0" y="408" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="581.9" y="419.0" text-anchor="start">64 (7 over 2)</text>
+<text x="382.0" y="443.0" text-anchor="end">trip purpose, destination, scheduling</text>
+<rect x="390.0" y="432" width="211.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="602.4" y="432" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="609.1" y="432" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="619.0" y="443.0" text-anchor="start">77 (3 over 2)</text>
+<text x="382.0" y="467.0" text-anchor="end">trip mode choice</text>
+<rect x="390.0" y="456" width="22.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="413.9" y="456" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="420.6" y="456" width="8.6" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="436.1" y="467.0" text-anchor="start">13 (5 over 2)</text>
 </svg>

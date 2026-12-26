@@ -50,7 +50,7 @@ parameters:
     name: drive to transit
 ```
 
-```text
+```csv
 # calibrations/work_modes/work_tour_modes.csv
 tour_mode,target
 DRIVEALONEFREE,0.384
@@ -288,7 +288,7 @@ entities:
       car_group: where(person.household.auto_ownership == 0, 'no car', where(person.household.auto_ownership < person.household.num_workers, 'fewer cars than workers', 'a car each'))
 ```
 
-```text
+```csv
 # calibrations/work_modes_by_cars/work_modes_by_cars.csv: a row's own tolerance where few tours stand behind it
 car_group,tour_mode,target,tolerance,n
 a car each,DRIVEALONEFREE,0.4506,,4166

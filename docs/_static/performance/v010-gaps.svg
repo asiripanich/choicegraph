@@ -1,38 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 406" width="720" height="406" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">
-<rect width="720" height="406" rx="6" fill="#fff"/>
-<text x="16" y="24" font-weight="600">Whole region: figures that differ from ActivitySim by more than N standard errors</text>
-<rect x="16" y="38" width="12" height="12" rx="2" fill="#9aa4b2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 406" width="720" height="406" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="406" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Whole region: figures that differ from ActivitySim by more than N standard errors</text>
+<rect x="16" y="38" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="34" y="49">expected by chance</text>
-<rect x="236" y="38" width="12" height="12" rx="2" fill="#f47230"/>
+<rect x="236" y="38" width="12" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
 <text x="254" y="49">as run</text>
-<rect x="456" y="38" width="12" height="12" rx="2" fill="#257de0"/>
+<rect x="456" y="38" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="474" y="49">four causes removed</text>
 <text x="112" y="94" text-anchor="end">over 3</text>
-<rect x="120" y="66" width="203.6" height="14" fill="#9aa4b2"/>
+<rect x="120" y="66" width="203.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="329.6" y="78">56</text>
-<rect x="120" y="86" width="360.0" height="14" fill="#f47230"/>
+<rect x="120" y="86" width="360.0" height="14" fill="var(--cg-rest, #9a96a6)"/>
 <text x="486.0" y="98">99</text>
-<rect x="120" y="106" width="207.3" height="14" fill="#257de0"/>
+<rect x="120" y="106" width="207.3" height="14" fill="var(--cg-focus, #6d28e8)"/>
 <text x="333.3" y="118">57</text>
 <text x="112" y="174" text-anchor="end">over 4</text>
-<rect x="120" y="146" width="43.6" height="14" fill="#9aa4b2"/>
+<rect x="120" y="146" width="43.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="169.6" y="158">12</text>
-<rect x="120" y="166" width="181.8" height="14" fill="#f47230"/>
+<rect x="120" y="166" width="181.8" height="14" fill="var(--cg-rest, #9a96a6)"/>
 <text x="307.8" y="178">50</text>
-<rect x="120" y="186" width="47.3" height="14" fill="#257de0"/>
+<rect x="120" y="186" width="47.3" height="14" fill="var(--cg-focus, #6d28e8)"/>
 <text x="173.3" y="198">13</text>
 <text x="112" y="254" text-anchor="end">over 5</text>
-<rect x="120" y="226" width="10.9" height="14" fill="#9aa4b2"/>
+<rect x="120" y="226" width="10.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="136.9" y="238">3</text>
-<rect x="120" y="246" width="130.9" height="14" fill="#f47230"/>
+<rect x="120" y="246" width="130.9" height="14" fill="var(--cg-rest, #9a96a6)"/>
 <text x="256.9" y="258">36</text>
-<rect x="120" y="266" width="10.9" height="14" fill="#257de0"/>
+<rect x="120" y="266" width="10.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
 <text x="136.9" y="278">3</text>
 <text x="112" y="334" text-anchor="end">over 8</text>
-<rect x="120" y="306" width="1.5" height="14" fill="#9aa4b2"/>
+<rect x="120" y="306" width="1.5" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="127.5" y="318">0</text>
-<rect x="120" y="326" width="76.4" height="14" fill="#f47230"/>
+<rect x="120" y="326" width="76.4" height="14" fill="var(--cg-rest, #9a96a6)"/>
 <text x="202.4" y="338">21</text>
-<rect x="120" y="346" width="1.5" height="14" fill="#257de0"/>
+<rect x="120" y="346" width="1.5" height="14" fill="var(--cg-focus, #6d28e8)"/>
 <text x="127.5" y="358">0</text>
 </svg>

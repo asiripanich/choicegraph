@@ -1,0 +1,82 @@
+/* The look of these docs: letters and colours, in light and dark. Every page and every figure takes both from here, so a
+   change here changes them all. How to draw a figure with it: docs/develop/workflow.md, "Figures".
+
+   The rule for a figure: grey is what is there, violet is what to look at. A second and third colour (orange, teal) only
+   tell things of equal weight apart, such as three scenarios. More and less than a middle are violet and orange. */
+
+@font-face { font-family: Outfit; src: url(fonts/outfit.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Inter; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
+
+body {
+  --cg-heading: Outfit, Inter, system-ui, sans-serif;
+  --font-stack: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-stack--monospace: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --cg-paper: #ffffff;      /* behind a figure */
+  --cg-ink: #17141f;        /* names and titles */
+  --cg-mid: #5e596b;        /* everything else that is written */
+  --cg-line: #e6e3ec;       /* grid lines */
+  --cg-edge: #c9c4d4;       /* the edge of a box, an axis */
+  --cg-box: #f8f7fa;        /* a box */
+  --cg-rest: #9a96a6;       /* a mark: what is there */
+  --cg-rest-soft: #d0ccd9;
+  --cg-focus: #6d28e8;      /* a mark: what to look at */
+  --cg-focus-soft: #bda6f6;
+  --cg-wash: #f3edfe;       /* the box to look at */
+  --cg-second: #e8641b;
+  --cg-third: #009a7d;
+  --cg-low-deep: #8f3305;  /* far under the middle, under it, then near it on both sides, and over it */
+  --cg-low: #d4520e;
+  --cg-low-soft: #f6b48f;
+  --cg-high-soft: #bda6f6;
+  --cg-high: #6d28e8;
+  --cg-code: #f8f7fa;      /* behind code, then its text, its numbers, and a run's typed options */
+  --cg-code-text: #00705a;
+  --cg-code-number: #ad430c;
+  --cg-ramp-1: #e4dafc;    /* little to much of one thing */
+  --cg-ramp-2: #c9b5f8;
+  --cg-ramp-3: #a985f2;
+  --cg-ramp-4: #8a55ec;
+  --cg-ramp-5: #6d28e8;
+  --cg-ramp-6: #3f0f9b;
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) {
+    --cg-paper: #131416; --cg-ink: #ece9f4; --cg-mid: #aca6bb; --cg-line: #2b2833; --cg-edge: #4a4557; --cg-box: #1c1a22;
+    --cg-rest: #7f7a8f; --cg-rest-soft: #4c4759; --cg-focus: #a384f7; --cg-focus-soft: #6a50b5; --cg-wash: #2a2145;
+    --cg-second: #e76624; --cg-third: #00a888;
+    --cg-low-deep: #ffb285; --cg-low: #f0762f; --cg-low-soft: #8f4a22; --cg-high-soft: #6a50b5; --cg-high: #a384f7;
+    --cg-code: #1c1a22; --cg-code-text: #4fcfb0; --cg-code-number: #f49a63;
+    --cg-ramp-1: #33275a; --cg-ramp-2: #47357f; --cg-ramp-3: #6248aa; --cg-ramp-4: #8163d6; --cg-ramp-5: #a384f7; --cg-ramp-6: #d3c3ff;
+  }
+}
+body[data-theme="dark"] {
+  --cg-paper: #131416; --cg-ink: #ece9f4; --cg-mid: #aca6bb; --cg-line: #2b2833; --cg-edge: #4a4557; --cg-box: #1c1a22;
+  --cg-rest: #7f7a8f; --cg-rest-soft: #4c4759; --cg-focus: #a384f7; --cg-focus-soft: #6a50b5; --cg-wash: #2a2145;
+  --cg-second: #e76624; --cg-third: #00a888;
+  --cg-low-deep: #ffb285; --cg-low: #f0762f; --cg-low-soft: #8f4a22; --cg-high-soft: #6a50b5; --cg-high: #a384f7;
+  --cg-code: #1c1a22; --cg-code-text: #4fcfb0; --cg-code-number: #f49a63;
+  --cg-ramp-1: #33275a; --cg-ramp-2: #47357f; --cg-ramp-3: #6248aa; --cg-ramp-4: #8163d6; --cg-ramp-5: #a384f7; --cg-ramp-6: #d3c3ff;
+}
+
+/* The pages: headings in the letters of the logo, links in violet. */
+body, body[data-theme] {
+  --color-brand-primary: var(--cg-focus);
+  --color-brand-content: var(--cg-focus);
+  --color-brand-visited: var(--cg-focus);
+}
+h1, h2, h3, h4, h5, h6 { font-family: var(--cg-heading); font-weight: 600; letter-spacing: -0.01em; }
+
+/* Code, read into parts by _highlight.py: violet for the program, the keys of a YAML file and the words of a language, teal for
+   text and options, orange for numbers, grey for notes. What a command printed has no colour here. */
+html body[data-theme] { --color-code-background: var(--cg-code); --color-code-foreground: var(--cg-ink); }
+code, pre, .cg-figure text { font-variant-ligatures: none; }  /* -> and == as they are typed */
+.highlight, body[data-theme] .highlight { background: var(--cg-code); color: var(--cg-ink); }
+.highlight :is(.k, .kn, .kd, .kc, .kr, .nt, .ow, .nd) { color: var(--cg-focus); }
+.highlight-console .highlight .k { font-weight: 600; }
+.highlight :is(.s, .s1, .s2, .sa, .sb, .sd, .se, .si, .na) { color: var(--cg-code-text); }
+.highlight :is(.m, .mi, .mf, .mh) { color: var(--cg-code-number); }
+.highlight :is(.c, .c1, .ch, .cm, .gp) { color: var(--cg-mid); }
+.highlight .gp { user-select: none; }
+.highlight :is(.nf, .nc) { font-weight: 600; }
