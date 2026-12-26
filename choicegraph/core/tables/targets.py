@@ -14,11 +14,11 @@ no row has no target.
 `n` is how many observations a value was worked out from: for a share, all those of its group (every work tour of
 the survey, not the ones by bike); for a count, those counted. It gives the row's `error`, one standard error of a
 simple random sample as a share of the target: 10% from 100 observations is 0.10 give or take 0.03, an error of 30%.
-A row with no tolerance of its own is then held no tighter than two of those errors, which the truth is within 19 times in
-20, so a target nobody knows well pulls less
-(`widen: false` keeps `tolerance:` for every row), and a calibration warns of the rows whose error is large (`warn: [25%, 50%]`). A sum or a
-mean needs the spread of its values, which `n` does not say, so its `n` is only shown. `use` is yes or no: a row that
-is not used is shown beside the others and counts for nothing.
+A row with no tolerance of its own is then held no tighter than two of those errors, which the truth is within 19
+times in 20, so a target nobody knows well pulls less (`widen: false` keeps `tolerance:` for every row), and a
+calibration warns of the rows whose error is large (`warn: [25%, 50%]`). A sum or a mean needs the spread of its
+values, which `n` does not say, so its `n` is only shown. `use` is yes or no: a row that is not used is shown beside
+the others and counts for nothing.
 
 `tolerance:` is how far the model may be from the target and still be inside: a number in the value's own unit
 (0.01 of a share is one percentage point), or `5%` of the target. `value:` names the summary's column the target is

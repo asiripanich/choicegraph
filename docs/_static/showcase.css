@@ -58,6 +58,8 @@ body[data-theme="dark"] {
 .cg-chart .cg-value, .cg-chart .cg-tick { font-size: 12px; fill: var(--color-foreground-secondary); font-variant-numeric: tabular-nums; }
 .cg-chart .cg-bar { fill: var(--cg-series-1); }
 .cg-chart .cg-f1 { fill: var(--cg-series-1); } .cg-chart .cg-f2 { fill: var(--cg-series-2); } .cg-chart .cg-f3 { fill: var(--cg-series-3); }
+.cg-chart .cg-halo { paint-order: stroke; stroke: var(--color-background-primary); stroke-width: 4px; }
+.cg-chart .cg-e1 { fill: var(--cg-series-1); } .cg-chart .cg-e2 { fill: var(--cg-series-2); } .cg-chart .cg-e4 { fill: var(--cg-series-4); }
 .cg-chart .cg-axis { stroke: var(--color-foreground-border); stroke-width: 1; }
 .cg-chart .cg-grid { stroke: var(--color-background-border); stroke-width: 1; }
 .cg-chart .cg-leader { stroke: var(--color-foreground-border); stroke-width: 1; }

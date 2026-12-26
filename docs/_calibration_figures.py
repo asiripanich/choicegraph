@@ -1,0 +1,96 @@
+"""The pictures of docs/calibration.md on targets from few observations, drawn from what the calibrations of eight small
+surveys gave (docs/calibration_output/, made with docs/capture_calibration.py). docs/_showcase.py calls `draw`."""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+from _svg import WIDE, bar, figure, rule, svg, text  # beside this file
+
+LEVELS = (0.25, 0.5)  # the errors calibrate warns of, and warns of strongly
+
+
+def draw(kept: Path, out: Path) -> None:
+    """Both pictures, from the folder of the kept results into the folder a page takes them from."""
+    with (kept / "survey.csv").open(encoding="utf-8", newline="") as f:
+        figure(out, "calibration-sure", _sure(list(csv.DictReader(f))))
+    with (kept / "shifts.csv").open(encoding="utf-8", newline="") as f:
+        figure(out, "calibration-surveys", _surveys(list(csv.DictReader(f))))
+
+
+def _sure(rows: list[dict[str, str]]) -> str:
+    """The error of each share of one survey, by car group, with the levels that are warned of."""
+    left, right, top, line = 150, WIDE - 60, 84, 21
+    most = max(float(r["error"]) for r in rows if r["error"])
+    x = lambda v: left + (right - left) * v / most
+    groups = list(dict.fromkeys(r["car_group"] for r in rows))
+    bottom = top + line * (len(rows) + 1.4 * len(groups))
+    body = [
+        text(0, 16, "How sure is each share of a survey of 400 work tours?", "cg-title"),
+        text(0, 36, "The bar is the sampling error, as a percentage of the share: shorter is surer", "cg-value"),
+    ]
+    for level, said in zip(LEVELS, ("few observations", "far too few")):
+        body += [
+            rule(x(level), top - 10, x(level), bottom - 4, "cg-rule"),
+            text(x(level), top - 16, f"{100 * level:.0f}%: {said}", "cg-tick", "middle"),
+        ]
+    y = float(top)
+    for group in groups:
+        of = [r for r in rows if r["car_group"] == group]
+        body.append(text(0, y + 13, f"{group}: {float(of[0]['n']):,.0f} tours", "cg-title"))
+        y += 1.2 * line
+        for r in sorted(of, key=lambda r: float(r["error"] or "inf")):
+            body.append(text(12, y + 12, f"{r['way']}, {100 * float(r['target']):.0f}%"))
+            if r["error"]:
+                error = float(r["error"])
+                kind = 1 if error < LEVELS[0] else 4 if error <= LEVELS[1] else 2
+                body.append(bar(left, x(error), y + 2, f"cg-e{kind}", 13))
+                body.append(text(x(error) + 7, y + 13, f"{100 * error:.0f}%", "cg-value cg-halo"))
+            else:
+                body.append(text(left, y + 13, "nobody seen: not known", "cg-value cg-halo"))
+            y += line
+        y += 0.2 * line
+    few = sum(float(r["error"] or 0) >= LEVELS[0] for r in rows)
+    label = f"The sampling error of each of {len(rows)} shares, as a percentage of the share. {few} are 25% or more."
+    return svg(y, label, body)
+
+
+def off(rows: list[dict[str, str]], survey: str, widen: str) -> float:
+    """How far a calibration's shifts ended from the right ones: the root of the mean square."""
+    gaps = [float(r["found"]) - float(r["right"]) for r in rows if (r["survey"], r["widen"]) == (survey, widen)]
+    return (sum(g * g for g in gaps) / len(gaps)) ** 0.5
+
+
+def _surveys(rows: list[dict[str, str]]) -> str:
+    """For each survey, how far the shifts ended from the right ones, with the sample size used and without."""
+    surveys = sorted({r["survey"] for r in rows}, key=int)
+    ends = {s: (off(rows, s, "true"), off(rows, s, "false")) for s in surveys}
+    left, right, top, line = 90, WIDE - 40, 84, 26
+    most = max(max(pair) for pair in ends.values())
+    x = lambda v: left + (right - left) * v / most
+    bottom = top + line * len(surveys)
+    body = [
+        text(0, 16, "How far the shifts end from the right ones, in eight small surveys", "cg-title"),
+        f'<circle class="cg-s1" cx="{left + 6}" cy="38" r="5.5"/>',
+        text(left + 17, 42, "held no tighter than the survey can say"),
+        f'<circle class="cg-s2" cx="{left + 296}" cy="38" r="5.5"/>',
+        text(left + 307, 42, "every row held to 1 percentage point (widen: false)"),
+        rule(x(0), top - 8, x(0), bottom, "cg-axis"),
+        text(x(0), top - 14, "0: exactly right", "cg-tick"),
+    ]
+    for i, (survey, (yes, no)) in enumerate(ends.items()):
+        y = top + line * i + 12
+        body += [
+            text(0, y + 4, f"survey {survey}"),
+            rule(x(min(yes, no)), y, x(max(yes, no)), y, "cg-leader"),
+            f'<circle class="cg-s1" cx="{x(yes):.1f}" cy="{y}" r="5.5"/>',
+            f'<circle class="cg-s2" cx="{x(no):.1f}" cy="{y}" r="5.5"/>',
+        ]
+        for v, other in ((yes, no), (no, yes)):
+            before = v < other
+            body.append(
+                text(x(v) + (-10 if before else 10), y + 4, f"{v:.2f}", "cg-value", "end" if before else "start")
+            )
+    label = "; ".join(f"survey {s}: {yes:.2f} against {no:.2f}" for s, (yes, no) in ends.items())
+    return svg(bottom + 6, f"The distance of the shifts from the right ones, with n used and without. {label}", body)
