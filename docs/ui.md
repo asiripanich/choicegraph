@@ -335,13 +335,14 @@ one met. The targets in these pictures are made up.
   compares them with the base, and the command that makes them the project's own.
 - **Before and after**: a line for each target row, from where it was (hollow) to where it is (filled). The green band is the
   tolerance. In a target of more than 12 rows, those that were met all along are folded.
-- **How sure each target is**: **sample** is how many observations are behind it, the `n` of the target's CSV, where it has one. Yellow marks a
+- **How sure each target is**: **sample** is how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey;
+  hold the mouse over it for the whole. Yellow marks a
   target that [few observations](calibration.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
 
 Click a row to see which changes moved it, by about how much, and what its sample did to its tolerance. When nothing that the calibration may change moves a row that is
 still off, it says so:
 
-![one row opened: from 3.1% to 0.9% against a target of 1.2%, a sample of 190 that makes the tolerance wider, and the shifts that moved it, each with a bar](ui-calibration-row.png)
+![one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar](ui-calibration-row.png)
 
 **What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
 with a link to the model. A shift that rests on few observations is named under the table:

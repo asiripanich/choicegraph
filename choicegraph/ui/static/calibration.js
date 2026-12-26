@@ -83,7 +83,8 @@ const Dot = ({ met, before }) => before ? html`<svg class="cmark" viewBox="0 0 1
   html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8 11.2 6 6 11.2 .8 6Z" fill="var(--bad)" /></svg>`;
 
 // the observations behind a target, marked where a calibration warns that they are few
-export const Sample = ({ r }) => r.few ? html`<b class=${`vfew${r.few > 1 ? " far" : ""}`} title=${`One standard error is ${group(100 * r.error, 0)}% of the target`}>${group(r.sample, 0)}<span class="sr-only">, ${r.few > 1 ? "far too few" : "few"}</span></b>` : r.sample === null ? "" : group(r.sample, 0);
+const ofAll = (r) => r.whole !== null && group(r.whole, 0) !== group(r.sample, 0) ? `${group(r.sample, 0)} of ${group(r.whole, 0)} observations` : "";
+export const Sample = ({ r }) => r.few ? html`<b class=${`vfew${r.few > 1 ? " far" : ""}`} title=${`${ofAll(r) ? `${ofAll(r)}. ` : ""}One standard error is ${group(100 * r.error, 0)}% of the target`}>${group(r.sample, 0)}<span class="sr-only">, ${r.few > 1 ? "far too few" : "few"}</span></b>` : r.sample === null ? "" : html`<span title=${ofAll(r)}>${group(r.sample, 0)}</span>`;
 
 const Key = ({ few }) => html`<div class="clegend"><span><${Dot} before=${true} />before</span><span><${Dot} met=${true} />after, met</span><span><${Dot} met=${false} />after, still off</span>
   <span><i class="vband"></i>inside the tolerance</span>${few ? html`<span><b class="vfew">123</b>a small sample: the target itself is unsure</span>` : null}${few > 1 ? html`<span><b class="vfew far">123</b>far too small</span>` : null}
@@ -110,7 +111,7 @@ function TargetRows({ t, shifts }) {
       <span class="mut sm">${[t.of && `by ${t.of.toLowerCase()}`, wide.length === 1 && t.rows.length ? `tolerance ${apart(wide[0], t, false)}` : "each row has its own tolerance", t.source].filter(Boolean).join(" · ")}</span></div>
     ${rows.length ? html`<div class=${`cchart vchart${sampled ? " sampled" : ""}`} role="table" aria-label=${`${t.name}: each row against its target`}>
       <div class="crow first" role="row"><span role="columnheader"><span class="sr-only">row</span></span><span class="vscale" role="columnheader"><span>under</span><span>target</span><span>over</span></span>
-        <span class="cnum" role="columnheader">target${unit}</span>${sampled ? html`<span class="cnum" role="columnheader" title="How many answers of the survey, or counts, are behind the target">sample</span>` : null}<span class="cnum" role="columnheader">before</span><span class="cnum" role="columnheader">after</span><span class="cnum" role="columnheader">off by</span></div>
+        <span class="cnum" role="columnheader">target${unit}</span>${sampled ? html`<span class="cnum" role="columnheader" title="How many observations the row itself has">sample</span>` : null}<span class="cnum" role="columnheader">before</span><span class="cnum" role="columnheader">after</span><span class="cnum" role="columnheader">off by</span></div>
       ${rows.map((r) => {
         const head = heads && r.said[0] !== under ? (under = r.said[0]) : null;
         const on = picked === r.name;
@@ -152,7 +153,7 @@ function Why({ r, t, shifts }) {
   return html`<div class="vdetail">
     <p>${r.before === null || r.after === null ? null : html`From ${value(r.before, t)} to <b>${value(r.after, t)}</b>. The target is ${value(r.target, t)}, give or take ${apart(r.tolerance, t, false)}.`}
       ${r.drawn !== null ? html` <span class="mut">The run itself drew ${value(r.drawn, t)}: chance moves it a little.</span>` : null}</p>
-    ${r.error !== null ? html`<p class=${r.few || wider ? "" : "mut"}>The target is from a sample of ${group(r.sample, 0)}, so it may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off, by the chance of who was asked.
+    ${r.error !== null ? html`<p class=${r.few || wider ? "" : "mut"}>The target rests on ${ofAll(r) || `a sample of ${group(r.sample, 0)}`}, so it may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off, by the chance of who was asked.
       ${wider ? ` That is why its tolerance is ${apart(r.tolerance, t, false)}, not the ${apart(r.asked, t, false)} asked for.` : null}
       ${r.few ? html` One standard error is ${group(100 * r.error, 0)}% of the target. To leave the row out, write <span class="mono">no</span> under a <span class="mono">use</span> column of the target's CSV.` : null}</p>` : null}
     ${seen.length ? html`<table class="vmoves"><thead><tr><th>What moved it</th><th></th><th class="r">by about</th></tr></thead><tbody>${seen.map((m) => html`<tr>

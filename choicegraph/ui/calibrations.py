@@ -61,7 +61,6 @@ def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     aims: list[calibrate.Matched | calibrate.Reported] = [*at.matched, *at.reported]
     for m in aims:
         said = calibrate.counts(m)
-        has = m.rows.columns
         targets.append(
             {
                 "name": m.name,
@@ -76,12 +75,13 @@ def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
                         "said": _key_said(key, said, words, loaded),
                         "target": r["target"],
                         "tolerance": r["tolerance"],
-                        "sample": r["n"] if "n" in has else None,
+                        "sample": own,
+                        "whole": r.get("n"),
                         "error": r.get("error"),
                         "few": _few(r.get("error"), said["warn"]),
                         "used": r.get("use") is not False,
                     }
-                    for key, r in zip(said["keys"], m.rows.to_dicts(), strict=True)
+                    for key, r, own in zip(said["keys"], m.rows.to_dicts(), calibrate.own_count(m), strict=True)
                 ],
             }
         )

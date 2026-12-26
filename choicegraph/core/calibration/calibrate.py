@@ -1417,7 +1417,7 @@ def _few(wanted: list[Matched], cal: Calibration) -> list[str]:
         ):
             at = np.flatnonzero(rows)
             if at.size:
-                count, error = _counted(m).to_list(), m.rows["error"].to_list()
+                count, error = own_count(m).to_list(), m.rows["error"].to_list()
                 shown = "; ".join(
                     f"{m.labels[i]} ({count[i]:,.0f} observation{'' if round(count[i]) == 1 else 's'}, "
                     f"error {100 * error[i]:.0f}%)"
@@ -2464,7 +2464,7 @@ def write(result: Result, folder: Path) -> Path:
             "loss": [m.loss if isinstance(m, Matched) else "" for m in every for _ in m.labels],
             "target": target,
             "tolerance": tolerance,
-            "count": pl.concat([_counted(m) for m in every]) if every else pl.Series(dtype=pl.Float64),
+            "count": pl.concat([own_count(m) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "n": pl.concat([_sample(m.rows) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "before": before,
             "after": after,
@@ -2545,7 +2545,7 @@ def _sample(rows: pl.DataFrame) -> pl.Series:
     return rows["n"].cast(pl.Float64, strict=False)
 
 
-def _counted(m: Matched | Reported) -> pl.Series:
+def own_count(m: Matched | Reported) -> pl.Series:
     """The observations of each target row itself: of a share, those of its `n` that are in the row; else all of `n`."""
     if "n" in m.rows.columns and COUNT in m.rows.columns and COUNT not in m.target.groups(m.summary, m.rows.columns):
         return m.rows[COUNT].cast(pl.Float64, strict=False)

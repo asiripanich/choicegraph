@@ -66,7 +66,9 @@ def test_a_row_that_is_still_off_and_a_shift_at_its_limit_are_told(made):
 def test_a_target_row_shows_its_sample_and_whether_it_is_few(made):
     c = report(made, "modes")
     rows = {r["name"]: r for r in c["targets"][0]["rows"]}
-    assert {r["sample"] for r in rows.values()} == {300}
+    # its own observations, and all those that its share is of
+    assert {r["whole"] for r in rows.values()} == {300}
+    assert all(r["sample"] == pytest.approx(300 * r["target"]) for r in rows.values())
     # held to twice its error, which is wider than the tolerance the target asks for
     train = rows["train"]
     assert train["asked"] == 0.005 and train["tolerance"] == pytest.approx(2 * train["error"] * train["target"])
@@ -131,9 +133,8 @@ def test_a_calibration_says_what_it_will_do_before_it_runs(made):
     assert (aim["name"], aim["models"], len(aim["rows"])) == ("mode_shares", ["travel.tour_mode"], 7)
     train = next(r for r in aim["rows"] if r["said"] == ["Train"])
     written = {r["said"][0]: r for r in report(made, "tight")["targets"][0]["rows"]}["Train"]
-    assert {k: train[k] for k in ("target", "tolerance", "sample", "few")} == {
-        k: written[k] for k in ("target", "tolerance", "sample", "few")
-    }
+    same = ("target", "tolerance", "sample", "whole", "few")
+    assert {k: train[k] for k in same} == {k: pytest.approx(written[k]) for k in same}
     assert not only["calibrated"] and only["rows"][0]["sample"] is None
     assert [(s["said"], s["steps"], s["lowest"], s["highest"]) for s in plan["shifts"]][0] == (
         "asc: Train",

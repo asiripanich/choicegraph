@@ -365,9 +365,11 @@ def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrat
     sees(page, "Still off")
     sees(page, "choicegraph calibrate tight --accept")
     row = page.get_by_role("row", name=re.compile("^train", re.I)).first
-    assert "300" in row.inner_text()  # the target's sample
+    train = targets.filter(pl.col("row") == "train")
+    assert f"{train['count'][0]:.0f}" in row.inner_text().split()  # the row's own observations, not all 300
     row.get_by_role("button").click()
     sees(page, "What moved it")
+    sees(page, f"{train['count'][0]:.0f} of 300 observations")
     changed = page.get_by_role("region", name="What it changed")
     changed.get_by_role("button", name=re.compile("train", re.I)).click()
     changed.get_by_role("button", name="tour_mode").click()
