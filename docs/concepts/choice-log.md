@@ -139,14 +139,14 @@ are put together when the last block is done.
 
 ## How big it is
 
-A run of 50,000 Bay Area households makes 3 million choices. Their log takes 25 MB on the disk; in 0.2.0 it took 60 MB, a third of it
-`margin`.
+A run of the whole Bay Area with `method: eet`, 2.9 million households, makes 174 million choices. Their log takes 1.34 GB on the disk; in
+0.2.0 it took 3.26 GB, a third of it `margin`.
 
-![The choice log of that run by what it holds: 60.3 MB in 0.2.0, 25.0 MB now, without the margin and with half the bytes for probabilities and logsums](../_static/log-size.svg)
+![The choice log of that run by what it holds: 3.26 GB in 0.2.0, 1.34 GB now, without the margin and with half the bytes for probabilities and logsums](../_static/log-size.svg)
 
 `margin` is left out because it takes the most room and is seldom asked for. It is the chosen option's utility plus its random error, less the
 runner-up's, so it says how close a call each choice was (`inf` when the chooser had one option). Only `method: eet` has it: a
-choice drawn against probabilities has no runner-up. To keep it, ask before the run:
+choice drawn against probabilities has no runner-up, and its log is 39% smaller than in 0.2.0. To keep it, ask before the run:
 
 ```yaml
 save:
