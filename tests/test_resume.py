@@ -12,6 +12,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+import sequence_project
 import shadow_project
 from choicegraph.core.project import Project
 from choicegraph.core.saved import runs, seeds
@@ -31,6 +32,19 @@ def test_a_resumed_run_equals_one_that_never_stopped(city, tmp_path):
     resumed = choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest").finish()
     assert resumed._upto is None
     assert_same(resumed, whole)
+
+
+def test_a_checkpoint_of_0_2_0_goes_on_with_its_chains(tmp_path):
+    """It has the last choice of each chain, but not who made it."""
+    project = sequence_project.make(tmp_path)
+    whole = choicegraph.open(project)
+    whole.simulate()
+    choicegraph.open(project).run_until("other_schedule", save=tmp_path / "ck")
+    (chain,) = tmp_path.glob("ck/state/chains/*.parquet")
+    pl.read_parquet(chain).drop("chooser").write_parquet(chain)
+    resumed = choicegraph.resume(tmp_path / "ck").finish()
+    assert_same(resumed, whole)
+    resumed.save(tmp_path / "done")
 
 
 def test_a_resumed_run_keeps_what_the_command_set_for_the_run(city, tmp_path):

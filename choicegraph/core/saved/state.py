@@ -241,6 +241,8 @@ class Held:
                     self.timetables[owner, alternatives] = Timetable(**got)
         for n, (choosers, previous_by, alternatives) in enumerate(saved["chains"]):
             df = pl.read_parquet(state / "chains" / f"{n}.parquet")
+            if "chooser" not in df.columns:  # choicegraph 0.2.0 saved it; only a run in blocks reads who chose
+                df = df.with_columns(chooser=pl.lit(-1, pl.Int64))
             if choosers in keep:  # those that these rows began: a chain's own key is of whatever previous_by names
                 df = df.filter(pl.col("chooser").is_in(pl.Series(keep[choosers]).implode()))
             self.chains[choosers, previous_by, alternatives] = Chain(*(df[c].to_numpy() for c in df.columns))
