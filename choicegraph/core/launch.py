@@ -229,6 +229,8 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
     for problem in aside:
         runlog.say(note(f"{problem}; the run goes on, as it does not read that file"))
+    for line in graph.said_by_run:
+        runlog.say(note(line))
     decl = request.decl() if request.scenario and not request.resume_from else None
     if decl is not None and decl.scenario is not None and fitted.written_by(decl.scenario.file, calibration.MARK):
         # a calibration's scenario that a killed pass left as its trial

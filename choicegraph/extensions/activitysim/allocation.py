@@ -29,7 +29,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import METHOD, ChoiceResult, Kind, SpecError, combine, never
+from choicegraph.extend import METHOD, ChoiceResult, Kind, SpecError, combine, near, never
 
 from . import settings
 
@@ -50,6 +50,12 @@ def options(model, given, decl) -> dict:
         raise SpecError(f"with: levels: lists the occupancy levels to run, e.g. [1, 2, 3.5], not {levels!r}")
     if not isinstance(keep, list | tuple) or not all(isinstance(c, str) for c in keep):
         raise SpecError(f"with: keep: lists vehicles columns, e.g. [auto_operating_cost], not {keep!r}")
+    made = [] if model.prepare is None else list(model.prepare.columns)
+    if "column" in given and opts["column"] not in made:  # each level would then be a run of the first one
+        raise SpecError(
+            f"with: column: names the column of the spec's prepare: block that takes each level, and the block makes no "
+            f"{opts['column']!r}{near(str(opts['column']), made)}"
+        )
     return opts
 
 

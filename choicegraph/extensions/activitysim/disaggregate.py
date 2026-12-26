@@ -43,6 +43,7 @@ households, which must declare them. The step reads the zones, the households an
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 from pathlib import Path
 
@@ -111,6 +112,12 @@ def accessibility(ctx: StepContext) -> None:
                     )
                 rows = rows.filter(key_texts(rows[col]) == key_text(value))
                 ls = ls.filter(pl.col(key).is_in(rows[decl.entities[table].key].implode()))
+            if not ls.height:
+                warnings.warn(
+                    f"{where}: columns: {column}: where: none of the {chooser} of the templates that {step} computes "
+                    f"utilities for has {', '.join(f'{c} {v}' for c, v in conditions.items())}, so the column is empty",
+                    stacklevel=2,
+                )
         per_household.append(ls.group_by(HOUSEHOLD).agg(pl.col("logsum").mean().alias(column)))
 
     _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, where)

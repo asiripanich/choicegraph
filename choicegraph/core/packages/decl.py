@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from ...errors import SpecError, not_imported
 from ...narrow import WEIGHT
+from ...spec import ChoiceModel
 from ...spec_files import file_names
 from ...yaml_lines import shown
 from ..tables import expr as cexpr
@@ -389,6 +390,28 @@ class Declarations:
                 lhave.packages.append(pkg.name)
         for m in pkg.publishes.values():
             self.measures[m.qualified] = m
+
+    def labels_of(self, table: str, column: str) -> list[str] | None:
+        """The alternatives of the models whose as: writes a column, which are all it can hold; None when it can hold
+        others: no model writes it, or a step of the project's own code does."""
+        out: dict[str, None] = {}
+        for step in (s for p in self.packages.values() for s in p.steps):
+            if "then" in step.options or not step.has_spec and "use" not in step.options:
+                says = step.contract(self)[0]
+                if table in says.rows or column in says.columns.get(table, ()):
+                    return None
+        for step in (s for p in self.packages.values() for s in p.models):
+            if step.as_column == (column, None):
+                try:
+                    model = step.load()
+                except (SpecError, OSError, KeyError, ValueError):
+                    return None  # reported where the step is described
+                if getattr(model, "choosers", table) != table:
+                    continue  # a column of this name in another table
+                if not isinstance(model, ChoiceModel) or model.alternatives_from:
+                    return None
+                out.update(dict.fromkeys(model.alternative_names))
+        return list(out) or None
 
     def check(self, constants=None) -> list[str]:
         """Problems that need no data: dangling links, name clashes, bad derived inputs, and (given the project's

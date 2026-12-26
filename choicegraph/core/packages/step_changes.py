@@ -16,7 +16,8 @@
 A step is named by its label, the name package.yaml lists it by and a saved run and `choicegraph graph` give
 it; where several packages have a step of that name, or none yet, it is `<package>.<step>`. A change is merged into the step's settings (models/<step>.yaml, or package.yaml
 where it writes the step out), key by key and mapping by mapping: a value replaces the step's, a mapping merges
-into the step's mapping, a list replaces the whole list, and null deletes the key (JSON merge patch, RFC 7396).
+into the step's mapping, a list replaces the whole list, and null deletes the key (JSON merge patch, RFC 7396), which
+the step must have. `chunk_mb: null` alone is a value: the step takes all its rows at once.
 The step is then read as if its own file had said so, with the same checks, and a file name means what it means
 there. `shadow_pricing:` changes how the spec's shadow prices are found (method:, max_iterations: and the rest);
 nothing else of a spec changes here (copy the file into the project for that).
@@ -39,12 +40,12 @@ opens.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..._near import closest
+from ..._near import closest, near
 from ...errors import SpecError
 from ...yaml_lines import key_lines, shown
 
@@ -105,12 +106,13 @@ class Names:
 
 @dataclass(frozen=True)
 class Place:
-    """Where settings of a step are written: the file, such as a project.yaml, the line of the step in it, and the
-    keys it gives."""
+    """Where settings of a step are written: the file, such as a project.yaml, the line of the step in it, the keys it
+    has there, and the settings it gives a value (`with`, `max_iterations`)."""
 
     file: str
     line: int | None
     keys: frozenset[str]
+    gives: frozenset[tuple] = frozenset()
 
     def __str__(self) -> str:
         return f"{shown(self.file)}:{self.line}" if self.line else shown(self.file)
@@ -123,7 +125,8 @@ def places(file: Path, raw: dict, full: dict, below: dict[str, list[Place]]) -> 
     out = dict(below)
     for written, (name, change) in zip(raw, full.items()):
         keys = frozenset(change) if isinstance(change, dict) else frozenset()
-        here = Place(str(file), lines.get((KEY, str(written))), keys)
+        gives = frozenset(_paths(change, null=False)) if isinstance(change, dict) else frozenset()
+        here = Place(str(file), lines.get((KEY, str(written))), keys, gives)
         out[name] = [here, *(below.get(name, []) if keys else [])]  # null drops what the parents change (combine)
     return out
 
@@ -274,7 +277,7 @@ def arrange(
         if at is not None:
             item: Item | None = items.pop(at) if place else items[at]
         elif adds:  # the step as written, without its place
-            item = Item(label, "", merge({}, rest), here, added=True)
+            item = Item(label, "", _merged({}, rest), here, added=True)
         else:
             item = named(label) if place else None
         if item is None:
@@ -352,11 +355,42 @@ def kind_of(change: dict | None) -> str:
     return "changes"
 
 
-def apply(step: object, change: dict) -> object:
-    """A step of package.yaml, as written (a mapping, or the bare text of a use: step), with `change` merged in."""
-    if isinstance(step, str):
+def apply(step: object, change: dict, where: str = "", at: Sequence[Place] = ()) -> dict:
+    """A step of package.yaml, as written (a mapping, or the bare text of a use: step), with `change` merged in. A null
+    for a setting that neither the step nor a parent's change (at) has is refused: it is misspelt, or does nothing."""
+    if not isinstance(step, dict):
         step = {"use": step}
-    return merge(step, change)
+    out = _merged(step, change)
+    given = {path for place in at for path in place.gives}
+    for path in _paths(change, null=True):
+        held: object = step
+        for key in path:
+            names = held if isinstance(held, dict) else {}
+            held = names.get(key, _NOTHING)
+        if held is _NOTHING and path not in given and path not in _paths(out, null=True):
+            raise SpecError(
+                f"{where}{': '.join(map(str, path))}: null takes a setting out, and the step has no {path[-1]}:"
+                f"{near(str(path[-1]), names)}"
+            )
+    return out
+
+
+_NOTHING = object()
+
+
+def _merged(step: dict, change: dict) -> dict:
+    """merge, but that `chunk_mb: null` is a value, as in local.yaml: the step takes all its rows at once."""
+    whole = "chunk_mb" in change and change["chunk_mb"] is None
+    return {**merge(step, change), **({"chunk_mb": None} if whole else {})}  # type: ignore[dict-item]
+
+
+def _paths(change: dict, null: bool) -> Iterator[tuple]:
+    """The settings a change takes out (null), or those it gives: ("with", "max_iterations")."""
+    for key, value in change.items():
+        if isinstance(value, dict):
+            yield from ((key, *rest) for rest in _paths(value, null))
+        if (value is None) == null:
+            yield (key,)
 
 
 def unknown(package: str, left: Iterable[str], labels: list[str]) -> SpecError:
