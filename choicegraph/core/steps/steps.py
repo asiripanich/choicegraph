@@ -870,6 +870,10 @@ class ShippedStep(PythonStep):
     def before(self, checks: StepChecks) -> None:
         StepDecl.before(self, checks)  # what it reads and writes comes from its settings, not from its code
 
+    def contract(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
+        found, problems = super().contract(decl, where)
+        return found, [self.mistake(p) for p in problems]  # a name that does not fit is one of its settings
+
     def check_settings(self, checks: StepChecks) -> list[str]:
         check = self.shipped.check
         if check is None:
