@@ -414,6 +414,13 @@ def test_a_column_that_a_row_tests_for_a_blank_may_be_one(tmp_path, test):
     assert _derived(tmp_path / "out", "persons")["other_hours"] == SETTLED
 
 
+def test_a_column_with_blanks_that_the_file_gives_again_has_them_under_its_other_name(tmp_path):
+    """The rows before it, and persons.hours after it, read the data file's column, which is hours_input here."""
+    configs = _with_persons_rows(tmp_path / "configs", f"{OTHER_HOURS},hours,persons.hours.fillna(0)\n")
+    import_project([configs], tmp_path / "out")
+    assert _derived(tmp_path / "out", "persons")["other_hours"] == SETTLED.replace("hours", "hours_input")
+
+
 def test_a_model_reads_a_later_models_column_as_annotate_starts_it(tmp_path):
     """ARC: a household has 0 cars until auto ownership has run, and the models before it read that."""
     configs = make_configs(tmp_path / "configs")

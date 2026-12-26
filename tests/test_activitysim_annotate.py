@@ -563,3 +563,18 @@ def test_flags_made_numbers_add_up_from_columns_of_their_own(tmp_path):
     ]
     got = values(tmp_path, rows)
     assert got["both"] == [0, 2, 0, 1] and got["left"] == [1, -2, 1, -1]
+
+
+@pytest.mark.parametrize(
+    "table, asim",
+    [
+        ("persons", "persons.groupby('household_id')['age'].mean().reindex(persons.household_id)"),
+        ("tours", "reindex(tours[tours.tour_type == 'school'].set_index('person_id').start, tours.person_id)"),
+    ],
+)
+def test_what_a_row_looks_up_may_be_a_blank(tmp_path, table, asim):
+    """The mean of no rows, and the start of a tour that the person has not."""
+    columns = {**COLUMNS, "persons": {"age", "household_id"}, "tours": {"tour_type", "start"}}
+    got = run(tmp_path, table, [f',found,"{asim}"', ',other,"np.where(found != 7, 1, 0)"'], columns=columns)
+    assert got.skipped == []
+    assert got.derived["other"] == "where(not where(found == 7, True, False), 1, 0)"

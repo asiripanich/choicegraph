@@ -868,8 +868,10 @@ class State:
             or (name not in have and name in self.columns.get(table, ()))
         ):
             name += "_"
-        have[name] = text
-        note_kind(self.kinds, name, ast.parse(text, mode="eval").body)
+        have[name], tree = text, ast.parse(text, mode="eval").body
+        note_kind(self.kinds, name, tree)
+        if may_be_blank(tree, self.blanks):
+            self.blanks.add(name)
         return name
 
     def aggregate(self, table: str, prefix: str, test: ast.AST | None, over: str = "members", fn: str = "count") -> str:

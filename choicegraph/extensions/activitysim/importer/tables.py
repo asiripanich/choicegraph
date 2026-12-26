@@ -181,6 +181,7 @@ class Tables:
         An input column that an annotate file assigns (ActivitySim's pstudent) is read as `<column>_input`."""
         self.constants = {**cfgs.yaml("constants"), **{f"setting:{k}": v for k, v in settings.items()}}
         self.kinds, self.blanks = dict(cfgs.kinds), {*MAY_BE_BLANK, *cfgs.blanks}
+        self.blanks |= {f"{column}{end}" for column in self.blanks for end in ("_input", "_data")}  # _read_as_input
         self.known = {t: {*columns, *self.written.get(t, ())} for t, columns in self.columns.items()}
         for table, entity in extension_yaml("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
             self.known.setdefault(table, set()).update(entity.get("attrs") or (), entity.get("links") or ())

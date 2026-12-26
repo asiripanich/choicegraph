@@ -1179,6 +1179,8 @@ def may_be_blank(node: ast.AST, blanks: Collection[str]) -> bool:
             return name in blanks or may_be_blank(link, blanks)
         case ast.Call(ast.Name("isnull" | "count" | "sum")):
             return False
+        case ast.Call(ast.Name("mean")):  # of no rows
+            return True
         case ast.BinOp(_, ast.Div() | ast.FloorDiv() | ast.Mod(), by) if not getattr(by, "value", None):
             return True  # 0 / 0
         case ast.Call(ast.Name("where"), [test, value, x]) if _holds_for_a_blank(test, x):
