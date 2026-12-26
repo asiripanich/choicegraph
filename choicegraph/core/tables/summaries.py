@@ -411,6 +411,14 @@ def equal_bins(s: Summary, value: float | np.ndarray) -> np.ndarray:
     return np.maximum(np.ceil((np.maximum(value, start) - start) / width - 1e-9), 1).astype(np.int64)
 
 
+def edges_named(s: Summary, numbers: np.ndarray) -> np.ndarray:
+    """The edges of equal bins (width:) that these numbers name, as `_edges` has them: 0.3, as a person writes it, is
+    0.30000000000000004, three times 0.1. A number that names none stays as it is."""
+    start, width = s.bins
+    near = start + width * np.rint((numbers - start) / width)
+    return np.where(np.abs(numbers - near) < 1e-6 * width, near, numbers)
+
+
 def bin_index(s: Summary, v: np.ndarray, where: str) -> np.ndarray:
     """The bin of each value, from 0. Bins hold values in (lo, hi]; the first also holds its lower edge. Equal bins are
     numbered from the edges these values reach, and not cut at the last of them: the bins of several blocks' rows line up."""

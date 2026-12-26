@@ -43,7 +43,7 @@ import polars as pl
 
 from ...errors import SpecError
 from ..reporting.colour import mark
-from .summaries import Summary
+from .summaries import Summary, edges_named
 
 FOLDER = "targets"  # outputs/<package>/targets/<name>.csv
 KEYS = {"file", "tolerance", "source", "value", "description", "widen", "warn"}
@@ -372,7 +372,11 @@ def against(
             f"{target.where}: {target.file.name}: a group value is not one the summary has: {str(exc).splitlines()[0]}"
         ) from None
     if groups:
+        written = rows.select(groups)
+        if summary.width:
+            rows = rows.with_columns(pl.Series(c, edges_named(summary, rows[c].to_numpy())) for c in ("lo", "hi"))
         out = rows.join(model, on=groups, how="left", nulls_equal=True, maintain_order="left")
+        out = out.with_columns(written.get_columns())
     else:
         out = pl.concat([rows, model.head(1)], how="horizontal")
     if summary.kind in ("share_of", "bins") or summary.stat in ("count", "sum"):

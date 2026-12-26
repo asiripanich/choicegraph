@@ -59,6 +59,22 @@ def test_a_summary_is_set_beside_its_target_row_by_row(tmp_path):
     assert out[1]["note"] == "few"
 
 
+@pytest.mark.parametrize("start", [0, -0.3])
+def test_a_target_finds_the_equal_bins_that_its_edges_name(tmp_path, start):
+    """Three times 0.1 is 0.30000000000000004 on a computer; a person writes 0.3, or copies what the summary's file has."""
+    s = _summary({"from": "trips", "value": "miles", "bins": {"start": start, "width": 0.1}})
+    trips = pl.DataFrame({"miles": [start + 0.1 * k + 0.05 for k in range(8)]})
+    table = summaries.compute(s, SimpleNamespace(name="p"), lambda summary, name: trips)
+    target = Target("s", tmp_path / "t.csv", tolerance=0.01, relative=False)
+    edges = [round(start + k / 10, 1) for k in range(10)]
+    for lo, hi in ((edges[:-1], edges[1:]), (table["lo"], table["hi"])):
+        rows = pl.DataFrame({"lo": lo, "hi": hi}).with_columns(target=0.1)
+        rows.write_csv(target.file)
+        out = against(s, target, table)
+        assert out["model"].to_list() == [0.125] * 8 + [0.0] * (len(rows) - 8)  # nobody is in the bin after the last
+        assert out.select("lo", "hi").equals(rows.select("lo", "hi"))  # as the file has them
+
+
 @pytest.mark.parametrize(
     "body, csv, problem",
     [
