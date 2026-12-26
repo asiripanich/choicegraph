@@ -84,6 +84,7 @@ COMMANDS = ("choicegraph-specs", "choicegraph-import-activitysim", "choicegraph-
 HELP_PYTHON = (3, 11)
 LANGUAGES = {".py": "python", ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".csv": "csv", ".txt": "text"}
 
+ESCAPES = re.compile(r"\x1b\[[0-9;]*m")  # the colours of a captured output (`:language: choicegraph`)
 FENCE = re.compile(r"^(\s*)(```+|~~~+)(.*)$")
 LINK = re.compile(r"\]\(([^)\s#]+)(#[^)\s]*)?\)")
 ROLE = re.compile(r"(?<!`)\{[a-z:]+\}`")  # a Sphinx role such as {doc}`page`
@@ -141,7 +142,7 @@ def _literal_include(options: list[str], source: str) -> list[str]:
     path = (DOCS / posixpath.dirname(source) / target).resolve()
     if not path.is_relative_to(ROOT) or not path.is_file():
         raise SystemExit(f"{source}: literalinclude {target} is not a file of the repository")
-    text = path.read_text(encoding="utf-8")
+    text = ESCAPES.sub("", path.read_text(encoding="utf-8"))
     lines = text.splitlines()
     if "pyobject" in settings:
         name = settings["pyobject"]
@@ -167,7 +168,7 @@ def _literal_include(options: list[str], source: str) -> list[str]:
         lines = lines[:end]
     while lines and not lines[-1].strip():  # blank lines between the quoted part and what follows it
         lines = lines[:-1]
-    language = settings.get("language") or LANGUAGES.get(path.suffix, "text")
+    language = settings.get("language", "").replace("choicegraph", "console") or LANGUAGES.get(path.suffix, "text")
     caption = [f"`{settings['caption']}`:", ""] if "caption" in settings else []
     return [*caption, f"```{language}", *lines, "```"]
 

@@ -1,24 +1,23 @@
-$ choicegraph run WORK/project
-memory: 13.6 GB (15.3 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 1.1 GB)
-replacing the run in WORK/project/runs/base from 2026-12-22 00:24 (finished)
-running activitysim_mtc (micro)
-run order: activitysim
-activitysim, 45 steps
-    time      step                                   seconds       rows    memory      peak  engine  chunks
-    00:26:14    1  accessibility_peak                    0.9              0.20 GB   0.20 GB  numpy        4
-    00:26:15    2  accessibility_offpeak                 1.1              0.19 GB   0.51 GB  numpy        4
-    00:26:18    3  school_location                       3.5     37,187   0.43 GB   0.51 GB  kernel       2
-    00:26:22    4  workplace_location                    3.8     69,795   0.47 GB   0.54 GB  kernel       2
-    00:26:22    5  auto_ownership                        0.3     50,000   0.53 GB   0.54 GB  numpy
-    00:26:22    6  free_parking                          0.1     69,795   0.54 GB   0.54 GB  numpy
-    00:26:23    7  initialize_vehicles                   0.1              0.54 GB   0.54 GB
+$ choicegraph run
+[2mmemory: 10.1 GB (11.8 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 1.1 GB)[0m
+[1mrunning bay_area[0m (micro)
+[2mrun order:[0m activitysim
+[1mactivitysim[0m, 45 steps
+    [2mtime      step                                   seconds       rows    memory      peak  engine  chunks[0m
+    [2m07:31:27[0m    1  accessibility_peak                    1.0             [2m 0.17 GB   0.17 GB  numpy        4[0m
+    [2m07:31:28[0m    2  accessibility_offpeak                 1.1             [2m 0.17 GB   0.48 GB  numpy        4[0m
+    [2m07:31:31[0m    3  school_location                       2.7     37,187  [2m 0.34 GB   0.48 GB  kernel       2[0m
+    [2m07:31:34[0m    4  workplace_location                    3.3     69,795  [2m 0.35 GB   0.48 GB  kernel       2[0m
+    [2m07:31:35[0m    5  auto_ownership                        0.6     50,000  [2m 0.41 GB   0.48 GB  numpy         [0m
+    [2m07:31:35[0m    6  free_parking                          0.1     69,795  [2m 0.41 GB   0.48 GB  numpy         [0m
+    [2m07:31:35[0m    7  initialize_vehicles                   0.0             [2m 0.41 GB   0.48 GB                [0m
     ...
-    00:27:02   40  trip_mode_choice                      3.6    474,888   0.72 GB   0.81 GB  kernel      20
-    00:27:02   41  school_escort_trip_modes              0.0              0.72 GB   0.81 GB
-    00:27:02   42  od_matrices.trip_matrices             0.2              0.73 GB   0.81 GB
-    00:27:08   43  write_trip_matrices                   5.4              0.61 GB   0.81 GB
-    00:27:08   44  trip_distances                        0.5              0.64 GB   0.81 GB
-    00:27:11   45  write_tables                          2.6              0.92 GB   1.02 GB               2
-done in 60.8 s: 3,026,068 choice rows, 1.02 GB peak
-slowest: trip_destination 5.5 s, write_trip_matrices 5.4 s, mandatory_tour_scheduling_work 4.2 s
-saved the world and the choice log and 9 tables, with steps.csv, to WORK/project/runs/base
+    [2m07:32:25[0m   40  trip_mode_choice                      4.1    475,421  [2m 0.57 GB   0.65 GB  kernel      20[0m
+    [2m07:32:25[0m   41  school_escort_trip_modes              0.0             [2m 0.58 GB   0.65 GB                [0m
+    [2m07:32:25[0m   42  od_matrices.trip_matrices             0.3             [2m 0.63 GB   0.65 GB                [0m
+    [2m07:32:27[0m   43  write_trip_matrices                   1.8             [2m 0.51 GB   0.65 GB                [0m
+    [2m07:32:27[0m   44  trip_distances                        0.2             [2m 0.55 GB   0.65 GB                [0m
+    [2m07:32:32[0m   45  write_tables                          4.5             [2m 0.72 GB   0.92 GB               2[0m
+[1;32mdone in 67.4 s[0m: 3,024,363 choice rows, 0.91 GB peak
+[2mslowest:[0m mandatory_tour_scheduling_work 7.4 s, trip_destination 6.8 s, non_mandatory_tour_scheduling 4.8 s
+saved the world and the choice log and 9 tables, with steps.csv, to [36mruns/base[0m

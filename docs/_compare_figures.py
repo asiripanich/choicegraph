@@ -8,6 +8,8 @@ from pathlib import Path
 
 from _svg import WIDE, bar, figure, rule, svg, text  # beside this file
 
+from choicegraph.core.reporting.colour import plain
+
 NESTS = ("AUTO", "NONMOTORIZED", "TRANSIT", "RIDEHAIL")
 
 
@@ -23,7 +25,7 @@ class _Table:
     """One model's table of a printed comparison: the cells of each row, by its name, under the names of the columns."""
 
     def __init__(self, file: Path, model: str):
-        lines = file.read_text(encoding="utf-8").splitlines()
+        lines = plain(file.read_text(encoding="utf-8")).splitlines()
         heads = next(line for line in lines[2:] if line.startswith("   ") and "base" in line)
         self.columns = re.split(r"\s{2,}", heads.strip())
         at = next(i for i, line in enumerate(lines) if line.startswith(f"{model} ("))

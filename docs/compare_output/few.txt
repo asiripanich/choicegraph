@@ -1,0 +1,26 @@
+$ choicegraph compare dearer_200 --base base_200
+[1mdearer_200 beside base_200[0m
+
+[2m                           base_200  dearer_200           change               range[0m
+tours_count                   770.5       768.8    [2m-1.75 (-0.2%)[0m      [2m-0.7% to +0.3% ?[0m
+trips_count                   1,900       1,892     [31m-7.5 (-0.4%)[0m     [2m-0.8% to -0.02%  [0m
+person_tours                  792.5         791     [2m-1.5 (-0.2%)[0m      [2m-0.8% to +0.4% ?[0m
+person_trips                  1,954       1,946     [31m-7.5 (-0.4%)[0m     [2m-0.8% to -0.02%  [0m
+total_vmt                     9,683       9,027   [31m-656.3 (-6.8%)[0m     [2m-10.9% to -2.7%  [0m
+vmt_per_capita                 18.1        16.8    [31m-1.23 (-6.8%)[0m     [2m-11.0% to -2.6%  [0m
+tours_per_household_count      3.96        3.96  [2m-0.0075 (-0.2%)[0m      [2m-0.8% to +0.4% ?[0m
+trips_per_household_count      9.77        9.73  [31m-0.0375 (-0.4%)[0m     [2m-0.8% to -0.02%  [0m
+
+[1mtrips_by_mode_count (sum)[0m
+  BIKE                         21.5          26    [32m+4.5 (+20.9%)[0m     [2m+6.8% to +35.1%  [0m
+  DRIVEALONEFREE              736.8         714    [31m-22.8 (-3.1%)[0m      [2m-4.1% to -2.0%  [0m
+  DRIVE_LRF                       8           8                [2m0[0m    [2m-36.3% to +36.3% ?[0m
+  SHARED2FREE                 342.5       348.8    [32m+6.25 (+1.8%)[0m      [2m+1.0% to +2.6%  [0m
+  SHARED3FREE                 291.8       279.2    [2m-12.5 (-4.3%)[0m     [2m-10.4% to +1.8% ?[0m
+  TNC_SHARED                     35        37.2    [2m+2.25 (+6.4%)[0m     [2m-9.9% to +22.8% ?[0m
+  WALK                        242.5       246.5       [2m+4 (+1.6%)[0m      [2m-1.0% to +4.3% ?[0m
+  WALK_LOC                     78.5        85.5       [32m+7 (+8.9%)[0m     [2m+5.2% to +12.6%  [0m
+[2m  and 12 rows that changed less[0m
+
+[2mmeans over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has[0m
+[2m  0 in it[0m

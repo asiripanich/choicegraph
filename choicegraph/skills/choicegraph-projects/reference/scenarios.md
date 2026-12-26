@@ -206,25 +206,25 @@ $ choicegraph compare dearer_driving,fast_transit,free_transit
 dearer_driving, fast_transit and free_transit beside base
 
                               base  dearer_driving  fast_transit  free_transit
-trips in the matrices       35,456          +0.05%        +0.00%         +0.2%
-tours                       18,847          -0.04%        -0.04%         -0.2%
-trips                       47,328           -0.2%         -0.1%         -0.6%
-person_tours                19,286          -0.04%        -0.04%         -0.2%
-person_trips                48,411           -0.2%         -0.1%         -0.6%
-total_vmt                  237,899           -9.0%         -0.8%         -4.2%
-vmt_per_capita                18.2           -9.0%         -0.8%         -4.2%
-tours_per_household_count     3.86          -0.04%        -0.04%         -0.2%
-trips_per_household_count     9.68           -0.2%         -0.1%         -0.6%
+trips in the matrices       35,716           +0.1%        -0.02%         +0.3%
+tours                       18,868           -0.1%        +0.01%         -0.2%
+trips                       47,279           -0.2%         -0.1%         -0.7%
+person_tours                19,362           -0.1%        +0.01%         -0.2%
+person_trips                48,551           -0.2%         -0.1%         -0.8%
+total_vmt                  244,186           -7.8%         -0.9%         -5.6%
+vmt_per_capita                18.7           -7.8%         -0.9%         -5.6%
+tours_per_household_count     3.87           -0.1%        +0.01%         -0.2%
+trips_per_household_count     9.71           -0.2%         -0.1%         -0.8%
 
-trip_mode_choice (share): 47,328 trips by trip_mode
-  AUTO                       73.3%        -2.0 pts      -0.5 pts      -3.1 pts
-    DRIVEALONEFREE           39.1%        -1.1 pts      -0.4 pts      -2.1 pts
-  NONMOTORIZED               12.6%        +1.0 pts     -0.03 pts      -0.9 pts
-    WALK                     11.3%        +0.8 pts     -0.03 pts      -0.7 pts
-  TRANSIT                     8.4%        +0.7 pts      +0.6 pts      +4.1 pts
-    WALK_HVY                  0.9%        +0.1 pts      +0.1 pts      +0.7 pts
-    WALK_LOC                  4.1%        +0.3 pts      +0.3 pts      +1.8 pts
-  RIDEHAIL                    5.8%        +0.4 pts     -0.04 pts      -0.1 pts
+trip_mode_choice (share): 47,279 trips by trip_mode
+  AUTO                       73.4%        -1.8 pts      -0.4 pts      -3.2 pts
+    DRIVEALONEFREE           39.9%        -0.8 pts      -0.3 pts      -2.2 pts
+  NONMOTORIZED               12.4%        +0.7 pts     -0.03 pts      -1.0 pts
+    WALK                     11.1%        +0.6 pts     -0.03 pts      -0.7 pts
+  TRANSIT                     8.6%        +0.7 pts      +0.4 pts      +4.4 pts
+    WALK_HVY                  0.9%        +0.1 pts     +0.04 pts      +0.9 pts
+    WALK_LOC                  4.0%        +0.3 pts      +0.1 pts      +1.9 pts
+  RIDEHAIL                    5.6%        +0.4 pts     -0.05 pts      -0.2 pts
   and 16 alternatives that changed less
 ```
 
@@ -248,29 +248,40 @@ $ choicegraph compare dearer_driving
 
 The runs are saved to `runs/base/seed_0` to `seed_4`, and the same under `runs/dearer_driving/`.
 
-This is the example above with 200 households instead of 5,000 (`--sample 200`), over 4 seeds, the runs named `base_seeds` and `dearer_seeds`:
+Of what the example above prints with 200 households instead of 5,000 (`--sample 200`), over 4 seeds, the runs named `base_200` and
+`dearer_200`:
 
-```text
-                            base_seeds  dearer_seeds             change              range
-vehicle distance               493,103       477,470    -15,633 (-3.2%)     -9.1% to +2.8% ?
-transit boardings               76,095        76,011      -83.7 (-0.1%)     -0.5% to +0.2% ?
-person_trips                       980         979.8     -0.25 (-0.03%)     -0.1% to +0.1% ?
-total_vmt                         40.2          38.6      -1.61 (-4.0%)    -13.4% to +5.4% ?
-...
+```console
+$ choicegraph compare dearer_200 --base base_200
+dearer_200 beside base_200
+
+                           base_200  dearer_200           change               range
+tours_count                   770.5       768.8    -1.75 (-0.2%)      -0.7% to +0.3% ?
+trips_count                   1,900       1,892     -7.5 (-0.4%)     -0.8% to -0.02%  
+person_tours                  792.5         791     -1.5 (-0.2%)      -0.8% to +0.4% ?
+person_trips                  1,954       1,946     -7.5 (-0.4%)     -0.8% to -0.02%  
+total_vmt                     9,683       9,027   -656.3 (-6.8%)     -10.9% to -2.7%  
+vmt_per_capita                 18.1        16.8    -1.23 (-6.8%)     -11.0% to -2.6%  
+tours_per_household_count      3.96        3.96  -0.0075 (-0.2%)      -0.8% to +0.4% ?
+trips_per_household_count      9.77        9.73  -0.0375 (-0.4%)     -0.8% to -0.02%  
 
 trips_by_mode_count (sum)
-  BIKE                            23.2          22.8       -0.5 (-2.2%)     -9.0% to +4.7% ?
-  DRIVEALONEFREE                   7.5          7.25      -0.25 (-3.3%)    -13.9% to +7.3% ?
-  SHARED2FREE                      6.5             6       -0.5 (-7.7%)   -32.2% to +16.8% ?
-  WALK                           646.5         647.8      +1.25 (+0.2%)     -0.5% to +0.8% ?
-  ...
+  BIKE                         21.5          26    +4.5 (+20.9%)     +6.8% to +35.1%  
+  DRIVEALONEFREE              736.8         714    -22.8 (-3.1%)      -4.1% to -2.0%  
+  DRIVE_LRF                       8           8                0    -36.3% to +36.3% ?
+  SHARED2FREE                 342.5       348.8    +6.25 (+1.8%)      +1.0% to +2.6%  
+  SHARED3FREE                 291.8       279.2    -12.5 (-4.3%)     -10.4% to +1.8% ?
+  TNC_SHARED                     35        37.2    +2.25 (+6.4%)     -9.9% to +22.8% ?
+  WALK                        242.5       246.5       +4 (+1.6%)      -1.0% to +4.3% ?
+  WALK_LOC                     78.5        85.5       +7 (+8.9%)     +5.2% to +12.6%  
+  and 12 rows that changed less
 
 means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
   0 in it
 ```
 
-Every line has a `?`: 200 households are too few to say that dearer driving cut driving at all. More households, or
-more seeds, narrow the range.
+200 households are enough to say that dearer driving cuts driving: the range of `total_vmt` stays below zero. They are too
+few to say what becomes of ride hailing or of long walks, whose lines have a `?`. More households, or more seeds, narrow the range.
 
 Seed 3 of the scenario is paired with seed 3 of the base, so each pair differs only by what the scenario changes.
 The change is the mean over the pairs, and the range is that mean plus or minus Student's t times the standard error

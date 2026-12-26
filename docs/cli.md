@@ -58,10 +58,34 @@ with 50,000 households (`examples/mtc_region`, which extends it). What needs no 
 (`lint`, `graph`, `coefficients`) the docs build runs itself; what needs a run is captured
 from one (`docs/capture_mtc_loop.py` makes it again).
 
+## Colours
+
+On a terminal, what a command prints is in colour, and a colour means the same in every command:
+
+```{raw} html
+:file: _generated/showcase/colours.html
+```
+
+Green is good or more, red is bad or less, yellow asks you to look, light blue is what to type or open next, and dim text can wait.
+`lint` on a project with a misspelt constant:
+
+```{literalinclude} _generated/showcase/lint-problems.txt
+:language: choicegraph
+```
+
+| Where the output goes | What it gets |
+|---|---|
+| a terminal | colour |
+| a file, a pipe, a run's `run.log` | plain text, the same words |
+| a terminal, with `NO_COLOR=1` set | plain text |
+| a file or a pipe, with `FORCE_COLOR=1` set | colour, for a CI log that shows it |
+
+The words and the signs say everything by themselves, so nothing is lost without the colours.
+
 ## lint
 
 ```{literalinclude} mtc_loop_output/lint.txt
-:language: console
+:language: choicegraph
 ```
 
 Checks each YAML file against its [schema](#schema) (a key that no loader reads,
@@ -428,14 +452,14 @@ built yet is built first, because a kernel compiles for the types of its skims.
 On a terminal, a run draws one screen and keeps it up to date:
 
 ```{literalinclude} mtc_loop_output/run-screen.txt
-:language: text
+:language: choicegraph
 ```
 
 The table of the steps goes to `run.log` in the run's folder. In a file or a pipe (`choicegraph run PROJECT | tee out.txt`),
 and with `--verbose`, a run in one piece prints that table instead:
 
 ```{literalinclude} mtc_loop_output/run-table.txt
-:language: console
+:language: choicegraph
 :class: cg-tall
 ```
 

@@ -80,7 +80,7 @@ $ choicegraph study fares_and_fuel
 `--plan` checks the study and says what it would run. Without it, the project runs once as it is, and then with every
 draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory-and-time):
 
-```text
+```console
 study fares_and_fuel: how far could transit demand be from our forecast?
   varies       in the project                  drawn
   costPerMile  18.29                           from -20% to +50%
@@ -108,7 +108,7 @@ base_000: finished in 19 s, 0.5 GB
 
 The command prints the same, and more results:
 
-```text
+```console
                                project   90 in 100 runs lie between   moved most by
 person_tours                    19,286   19,260 and 19,294            coef_ivt 84%, fares 6%
 person_trips                    48,411   48,170 and 48,490            coef_ivt 78%, costPerMile 16%
@@ -138,7 +138,7 @@ trips_by_mode_count (sum)
 
 What a scenario changes is taken draw by draw, each run of the scenario beside the project's run with the same draw:
 
-```text
+```console
 free_transit beside the base, same draws
                             project   90 in 100 runs lie between                             moved most by
 person_tours                    -46   -49 and -31                  down in 100 of 100 runs   coef_ivt 28%, fares 24%

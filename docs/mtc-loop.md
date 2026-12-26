@@ -162,7 +162,7 @@ assignment does with it: its cost, the links closed to it and the skims it write
 without loading any data:
 
 ```{literalinclude} mtc_loop_output/lint.txt
-:language: console
+:language: choicegraph
 ```
 
 `lint` may also print notes, which are information and not problems, such as an input file that is not there yet.
@@ -217,7 +217,7 @@ $ uv run choicegraph run WORK/project --out WORK/run
 ```
 
 ```{literalinclude} mtc_loop_output/run-short.txt
-:language: console
+:language: choicegraph
 :class: cg-tall
 ```
 

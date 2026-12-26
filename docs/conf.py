@@ -99,3 +99,9 @@ sys.path.insert(0, str(DOCS))
 import _showcase  # found on the path set above
 
 _showcase.build(DOCS, ROOT)
+
+
+def setup(app) -> None:
+    from _coloured import Printed
+
+    app.add_lexer("choicegraph", Printed)  # captured output with the colours of the terminal
