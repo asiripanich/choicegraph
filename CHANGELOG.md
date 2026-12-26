@@ -219,9 +219,9 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Windows
 
-- choicegraph runs on Windows. For each change the tests run on Linux, Windows and macOS, but on Windows without about 20 of some 4,500, which
+- choicegraph runs on Windows. The tests of each change run on Linux and Windows, and on macOS once it is merged, but on Windows without about 20 of some 4,500, which
   test what only Unix has, such as the owner of a file or a bash script. With the same seed a run chooses the same as on Linux: compared on the MTC starter and
-  ActivitySim's 5,000 households, in one process and in four blocks. The install page says [what differs](docs/install.md#on-windows): a run
+  ActivitySim's 5,000 households, in one process and in four blocks. What differs: a run
   cannot replace one that another program has open, paths of over about 250 characters need long paths turned on, a run holds more memory,
   and with Python 3.11 and 3.12 a larger `--workers` is cut to 60 blocks at once.
 - `list`, `status` and a new run no longer stop their own process, which was how Python on Windows answered whether an earlier run is alive.

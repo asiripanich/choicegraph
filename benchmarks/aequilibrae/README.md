@@ -45,7 +45,7 @@ does, and as the first with `scale: 9.7486` in its `assign.yaml`.
 ## The whole region
 
 `region.py` draws a sample of households from ActivitySim's full MTC example (1,454 zones,
-2.8 million households). `examples/mtc_region/build.py` calls it, and makes a project that
+2.9 million households). `examples/mtc_region/build.py` calls it, and makes a project that
 scales the sample's trips to every household:
 
 ```bash

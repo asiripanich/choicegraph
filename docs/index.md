@@ -24,6 +24,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | change a model | [Writing a model](models/index.md) |
 | read and edit a project in the browser (experimental) | [The browser app](ui.md) |
 | calibrate coefficients to observed targets | [Calibration](calibration.md) |
+| fit coefficients to a survey (experimental) | [Estimation](estimation.md) |
 | run a big region, or many scenarios | [Workers, memory and chunks](workers-memory-chunks.md), [Scenarios](scenarios.md) |
 | know why someone chose what they chose | [Explain a choice](explain.md) |
 | know how sure a forecast is | [Studies](studies.md) |
@@ -100,7 +101,8 @@ measured](performance.md#v0-1-0-benchmark) are on the Performance page.
   individuals only.
 - **A fast skim store:** float32 matrices, memory-mapped and shared by every process
   on a machine, with only the matrices a model uses read from disk.
-- **A command line:** `new`, `lint`, `graph`, `compile`, `run`, `calibrate`, `status` and `explain`.
+- **A command line** for all of it: [`run`, `lint`, `explain`, `compare`, `study`, `calibrate` and more](cli.md). `choicegraph ui`
+  opens a project in the browser.
 - **A run in a fixed amount of memory:** `--memory 16` runs the households in blocks,
   and `--workers N` runs N blocks at once, with the same choices as one piece.
 - **Choices among any entities:** a model can choose among the rows of any table, with

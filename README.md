@@ -17,9 +17,9 @@ less memory. The demand models are YAML specs and CSV coefficients, with a road 
 repeats until trips settle. In the v0.1.0 benchmark it ran 100,000 MTC households 6.7 times faster than
 ActivitySim with sharrow (65 s against 437 s on one core) and the whole MTC region (2.9 million
 households) in 31 min on one core and 6.3 min on eight. On the whole region without shadow pricing it took
-6.5 min on eight cores against ActivitySim's 2 hours
+6.3 min on eight cores against ActivitySim's 2 hours
 ([details](https://cg.amarin.dev/stable/performance.html#v0-1-0-benchmark)). These figures were measured on
-23 December 2026 (ActivitySim's on 17 and 18 December).
+23 and 24 December 2026 (ActivitySim's on 17 and 18 December).
 
 > **Early release.** Names and file formats may still change, with no backward compatibility.
 > [What works today](https://cg.amarin.dev/stable/status.html).
@@ -71,6 +71,7 @@ choicegraph graph . -o model.html
 | run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
 | change a setting, a coefficient or a model of the starter | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/stable/models/) |
+| make a model match what was observed | [Calibration](https://cg.amarin.dev/stable/calibration.html), [Estimation](https://cg.amarin.dev/stable/estimation.html) (experimental) |
 | read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/stable/ui.html): `choicegraph ui` |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/stable/develop/) |
 
