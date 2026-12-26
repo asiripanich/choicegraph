@@ -1097,6 +1097,7 @@ class _Settled(ast.NodeTransformer):
         if isinstance(node, ast.BinOp) and kind_of(node) == FLAG:  # (a > 0) * (b > 0)
             return ast.BinOp(self.test(node.left), node.op, self.test(node.right))
         if isinstance(node, ast.Compare) and not isinstance(node.ops[0], ast.NotEq):
+            self.generic_visit(node)  # what it compares may hold another comparison
             return node
         return self.visit(node)
 
@@ -1112,6 +1113,7 @@ class _Settled(ast.NodeTransformer):
         return call("where", test, ast.Constant(True), ast.Constant(False)) if compares else test
 
     def visit_Compare(self, node):
+        self.generic_visit(node)
         if not self.blank(node):
             return node
         if isinstance(node.ops[0], ast.NotEq) and len(node.ops) == 1:

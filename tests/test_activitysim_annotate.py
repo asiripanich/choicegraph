@@ -1,7 +1,11 @@
 """ActivitySim annotate CSVs become derived columns of the entity."""
 
+import ast
+
+import polars as pl
 import pytest
 
+from choicegraph.core.tables.expr import to_polars
 from choicegraph.extensions.activitysim.importer import annotate
 from choicegraph.extensions.activitysim.importer.periods import Periods
 
@@ -473,4 +477,43 @@ def test_blanks_and_types_are_kept(tmp_path):
         "grade": "where(isnull(pstudent), 0, pstudent)",
         "tens": "where(age / 10 >= 0, age / 10 // 1, -(-(age / 10) // 1))",
         "works": "pemploy != 0",
+    }
+
+
+ADULTS = {  # blanks as None: ActivitySim has -1 for no workplace and no school, and what pandas reads for an empty cell
+    "age": [30, 8, 45, 16],
+    "ptype": [1, 7, 2, 6],
+    "workplace_zone_id": [2, None, 1, None],
+    "school_zone_id": [None, 2, None, None],
+}
+
+
+def values(tmp_path, rows: list[str]) -> dict[str, list]:
+    """The columns that rows (target, expression) make of ADULTS, as the project works them out."""
+    got = run(tmp_path, "persons", [f",{row}" for row in rows], columns={"persons": set(ADULTS)})
+    assert got.skipped == []
+    table = pl.DataFrame(ADULTS)
+    for name, text in got.derived.items():
+        table = table.with_columns(to_polars(ast.parse(text, mode="eval").body, schema=table.schema).alias(name))
+    return {name: table[name].to_list() for name in got.derived}
+
+
+def test_a_comparison_with_a_blank_inside_another_is_false_too(tmp_path):
+    """A count of flags, compared: it was a blank for everyone who lacks one of the zones, and so never true."""
+    work, school = "(persons.workplace_zone_id > 0)", "(persons.school_zone_id > 0)"
+    rows = [
+        f"somewhere,({work}.astype(int) + {school}.astype(int)) > 0",
+        f"nowhere,({work}.astype(int) + {school}.astype(int)) == 0",
+        f'no_job,"np.where(({work} * 1) == 0, 1, 0)"',
+        'not_in_2,"np.where(persons.workplace_zone_id != 2, 1, 0) == 1"',
+        f'grown,"np.where({work}.astype(int) * (persons.age > 17).astype(int) == 1, 1, 0)"',
+        f"not_old,~(({work} * (persons.age > 40)) > 0)",
+    ]
+    assert values(tmp_path, rows) == {
+        "somewhere": [True, True, True, False],
+        "nowhere": [False, False, False, True],
+        "no_job": [0, 1, 0, 1],
+        "not_in_2": [False, True, True, True],
+        "grown": [1, 0, 1, 0],
+        "not_old": [True, True, False, True],
     }
