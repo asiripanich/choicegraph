@@ -104,6 +104,7 @@ def build(docs: Path, root: Path) -> None:
         "loop-before-after",
         "asim-import",
         "asim-shadow",
+        "asim-parking",
         "telework",
         "asim-compare",
         "asim-compare-examples",

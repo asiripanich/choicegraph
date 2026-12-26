@@ -306,14 +306,18 @@ class Checker:
                 watch.orders.append(self._order(model.alternatives_entity, special.order))
             if fault is not None:
                 watch.fault = lambda bound: fault.bound(bound, self.tables)
-            with tapping(Tap(see=watch.see, logged=theirs)):
+            with tapping(Tap(see=watch.see, logged=theirs, without=watch.without)):
                 result = project._run_step(pkg, step, "micro")
             self.explained += watch.explained
             if waits_of and (count := watch.shows) is not None and watch.choices() is not None:
                 self._waits[waits_of] = count
             columns = {(model.choosers, c) for c in columns_of(step, model)}
             who = asked.setdefault((model.choosers, *sorted(columns)), Asked(step, model))
-            ids = [*(ids for ids, _ in watch.logsums), np.empty(0, np.int64) if result is None else result.keys]
+            ids = [
+                *watch.unable,
+                *(ids for ids, _ in watch.logsums),
+                np.empty(0, np.int64) if result is None else result.keys,
+            ]
             who.ids += ids
             seen = watch.choices()
             if seen is None and result is not None:

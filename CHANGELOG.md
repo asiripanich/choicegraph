@@ -22,6 +22,14 @@ can change between releases, and no compatibility shims are kept.
 - **Compare uncertainty studies** on the Compare tab: a card says what each study takes as uncertain, side by side, and the Values view shows
   the range of every value, over the draws of a study or over seeds. Click a row of an open decision to see each run as a dot, and what moves it.
 
+### Coming from ActivitySim
+
+- **Parking location is imported rightly.** With `parking_location` switched on, as ARC's configs allow, the import took the spec's segments for
+  the alternatives, and `lint` refused the model. It is now a [choice among the parking zones](docs/import-activitysim.md#where-a-trip-parks). In
+  ActivitySim 1.6.0 and here, all 4,207 trips of an ARC run park in the same zone.
+- `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
+  a trip with no parking zone in reach.
+
 ## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
