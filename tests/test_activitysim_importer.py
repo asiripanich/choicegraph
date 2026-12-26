@@ -347,6 +347,24 @@ def test_a_999_row_that_compares_a_blank_closes_what_it_closes_in_pandas(tmp_pat
     assert (~bound.avail[:, 1]).tolist() == [h == 1 for h in holds]
 
 
+def test_a_term_reads_a_column_of_a_preprocessor_that_asks_for_a_no_as_activitysim_does(tmp_path):
+    """free is a yes or no that a model gives its choosers only: a blank here for everyone else, and False there."""
+    derived = {
+        "pays": "(chooser.free == False) * 1",
+        "paid": "where(chooser.free == 0, 1, 0)",
+        "not_free": "not chooser.free",
+        "twice": "pays * 2",
+    }
+    rows = "".join(f"util_{name},,{name},1,\n" for name in derived)
+    (tmp_path / "s.csv").write_text("Label,Description,Expression,car,bus\n" + rows)
+    sheet, given = read_table(tmp_path / "s.csv"), {"chosen": {"free"}, "derived": derived}
+    got = imp.import_spec(sheet, _coefficients({}), model="m", unit="persons", **given)
+    persons = pl.DataFrame({"id": [1, 2, 3], "free": [True, False, None]})
+    data = DataContext({"persons": persons}, {"persons": "id"}, {})
+    utilities = compile_model(parse_spec(got.yaml), got.coefficients).bind(data).utilities()
+    assert utilities[:, 0].tolist() == [0, 5, 5]
+
+
 def test_pandas_eval_precedence_joins_whole_comparisons():
     """Without @ a row is pandas.eval's: `ptype == 1 & x` is `(ptype == 1) & x`, not `ptype == (1 and x)`."""
     assert _t("ptype == 1 & work_from_home") == "chooser.ptype == 1 and chooser.work_from_home"

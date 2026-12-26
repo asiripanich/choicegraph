@@ -1204,16 +1204,16 @@ def parsed(text: str) -> ast.expr:
 
 
 def guarded_attributes(
-    attributes: dict[str, str], blanks: Collection[str], chosen: Collection[str], links: Collection[str]
+    attributes: dict[str, str], blanks: Collection[str], links: Collection[str]
 ) -> tuple[dict[str, str], set[str]]:
-    """A spec's attributes as a rule of availability has to read them (no_if_blank, guarded), and the names of those that
-    may be a blank."""
-    columns, out = {*blanks, *chosen}, {}
+    """A spec's attributes as a rule of availability has to read them (guarded), and the names of those that may be a
+    blank."""
+    out: dict[str, str] = {}
     blank: set[str] = set()
     for name, text in attributes.items():  # each may read those before it
-        tree = guarded(no_if_blank(parsed(text), chosen), columns, links, blank)
+        tree = guarded(parsed(text), blanks, links, blank)
         out[name] = ast.unparse(tree)
-        if _blank_parts(tree, columns, blank):
+        if _blank_parts(tree, blanks, blank):
             blank.add(name)
     return out, blank
 

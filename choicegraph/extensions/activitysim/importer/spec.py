@@ -25,7 +25,17 @@ from choicegraph._yaml import Dumper, to_yaml
 from . import ties
 from .coefficients import Coefficients
 from .configs import extension_yaml
-from .translator import ImportError_, Translator, guarded, guarded_attributes, inlined, no_if_blank, note_kind, says
+from .translator import (
+    ImportError_,
+    Translator,
+    guarded,
+    guarded_attributes,
+    inlined,
+    no_if_blank,
+    note_kind,
+    parsed,
+    says,
+)
 
 # The columns that say what a chooser of a tour mode choice is. A logsum has choosers that are no tours or have no hours
 OF_A_TOUR = ("is_tour", "has_hours")
@@ -219,7 +229,8 @@ def import_spec(
     one = next((c for c in columns if c.lower() == "coefficient"), None)  # the column of an interaction spec
     column_of = {"alt": one} if one else {a: a for a in alternatives or columns}
     alts = list(column_of)
-    derived = derived or {}
+    derived = {name: ast.unparse(no_if_blank(parsed(text), chosen)) for name, text in (derived or {}).items()}
+    blanks = {*blanks, *chosen}
     translator = Translator(
         constants or {},
         names,
@@ -235,7 +246,7 @@ def import_spec(
     unavailable: list[Unavailable] = []
     tables = extension_yaml("entities.yaml")["entities"].values()
     links = {link for table in tables for link in table.get("links", ())}
-    of_rules, blank = guarded_attributes(derived, blanks, chosen, links)
+    of_rules, blank = guarded_attributes(derived, blanks, links)
     skipped = []
     remarks: list[tuple[str, str]] = []
     if any(a.startswith("Unnamed: ") for a in alts):
@@ -276,7 +287,7 @@ def import_spec(
             if where != ():
                 condition = tree if where is None else ast.BoolOp(ast.And(), [tree, coefs.in_segments(where)])
                 name = coef if isinstance(coef, str) else cell
-                rule = ast.unparse(guarded(condition, {*blanks, *chosen}, links, blank))
+                rule = ast.unparse(guarded(condition, blanks, links, blank))
                 unavailable.append(Unavailable(label, a, name, where, rule))
             if where is not None and coef != 0:  # the row is a term for the other segments
                 row[a] = coef, factor
