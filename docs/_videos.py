@@ -270,10 +270,10 @@ VIDEOS = (
     Video(
         "loop-limits",
         "How long a loop runs",
-        "0:43",
+        "0:45",
         "ui",
         "Set the most passes of a demand and supply loop, and when it stops early, on the loop's page.",
-        commit="a0a578677c65ccd158fcee62922c6609bed663d0",
+        commit="9ddffa5216f01ea6d42580885ed95be1021dc56b",
         section="#the-limits-of-a-loop",
         group="videos-app",
     ),
