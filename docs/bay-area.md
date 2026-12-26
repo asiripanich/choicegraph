@@ -4,6 +4,10 @@
 and its planners, the Metropolitan Transportation Commission (MTC), publish what they counted and surveyed there in 2015. So every step
 here can be judged against what people really did.
 
+```{raw} html
+:file: _generated/showcase/video-bay-area.html
+```
+
 ## What we did
 
 ```{image} _static/bay-area/steps.svg
