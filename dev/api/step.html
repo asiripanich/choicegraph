@@ -273,6 +273,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -1333,7 +1334,7 @@ may end at one of them.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.world.snapshot.Snapshot.context">
-<span class="sig-name descname"><span class="pre">context</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chooser</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alt_table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">positions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">also</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.context"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.context" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">context</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chooser</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alt_table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">positions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">also</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/snapshot.html#Snapshot.context"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.snapshot.Snapshot.context" title="Link to this definition">¶</a></dt>
 <dd><p>A DataContext for the engine, with namespaces from the declared links.</p>
 <p><cite>table(name)</cite> supplies every table (default: this snapshot's); a project
 passes its view, so columns a choice or step made are
@@ -1342,6 +1343,7 @@ seen through links too (person.household.cars).</p>
 share one (the chunks of a step) work out the positions in a related table once.</p>
 <p><cite>also</cite>: a table that no link reaches, whose rows a model's alternatives are (vehicle_types).</p>
 <p><cite>skims</cite>: the skims the model reads, instead of the snapshot's own.</p>
+<p><cite>streams</cite>: the random numbers of the step, instead of the run's.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1352,6 +1354,7 @@ share one (the chunks of a step) work out the positions in a related table once.
 <li><p><strong>positions</strong> (<em>dict</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>also</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>skims</strong> (<em>Skims</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>streams</strong> (<a class="reference internal" href="engine.html#choicegraph.rng.RandomStreams" title="choicegraph.rng.RandomStreams"><em>RandomStreams</em></a><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

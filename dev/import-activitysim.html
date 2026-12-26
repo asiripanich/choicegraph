@@ -273,6 +273,7 @@
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -481,28 +482,31 @@ folder next to the configs. If yours are elsewhere, name them under <code class=
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">school_escorting.yaml</span></code> and its specs</p></td>
 <td><p>a model for each of its three choices, and the MTC starter's steps that give the tours their escorts</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">disaggregate_accessibility.yaml</span></code> and the made-up households</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">park_and_ride_lot_choice.yaml</span></code>, and what <code class="docutils literal notranslate"><span class="pre">tour_mode_choice.yaml</span></code> says of lots</p></td>
+<td><p>the lot choice, its step for tours from work, the rounds at full lots, and the lots in the logsums (<a class="reference internal" href="extensions/activitysim/park-and-ride.html#from-activitysim-s-configs"><span class="std std-ref">park and ride</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">disaggregate_accessibility.yaml</span></code> and the made-up households</p></td>
 <td><p>the step <code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code> and its template files</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p>a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block in the spec of each location model (<a class="reference internal" href="#shadow-prices">below</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parking_location_choice.yaml</span></code> and its spec</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">parking_location_choice.yaml</span></code> and its spec</p></td>
 <td><p>a choice among the parking zones, with the coefficients of each segment (<a class="reference internal" href="#where-a-trip-parks">below</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, read as <code class="docutils literal notranslate"><span class="pre">c.name</span></code> (<a class="reference internal" href="#constants">below</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>: the <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc">final tables</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/trip_matrices.yaml</span></code>: the same OMX files with the same matrix names</p></td>
 </tr>
-<tr class="row-even"><td><p>(none)</p></td>
+<tr class="row-odd"><td><p>(none)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>: the MTC starter's summaries whose columns the project has, for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
 <td><p>not converted: write the summaries you need in <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code></p></td>
 </tr>
 </tbody>

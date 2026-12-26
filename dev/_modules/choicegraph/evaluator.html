@@ -272,6 +272,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../extensions/activitysim/vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -365,6 +366,7 @@
     <span class="n">attribute_key</span><span class="p">,</span>
     <span class="n">is_param_leaf</span><span class="p">,</span>
     <span class="n">leg_by_alternative</span><span class="p">,</span>
+    <span class="n">own_destination</span><span class="p">,</span>
     <span class="n">param_read</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -614,10 +616,12 @@
         <span class="k">elif</span> <span class="n">ref</span><span class="o">.</span><span class="n">ns</span> <span class="o">==</span> <span class="s2">"orig"</span><span class="p">:</span>
             <span class="n">out</span> <span class="o">=</span> <span class="n">col</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">zone_values</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">(</span><span class="s2">"orig"</span><span class="p">)))</span>
         <span class="k">elif</span> <span class="n">ref</span><span class="o">.</span><span class="n">ns</span> <span class="o">==</span> <span class="s2">"dest"</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">template</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">template</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">own_destination</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">od</span><span class="p">):</span>
                 <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_per_row</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">zone_values</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">alt_ids</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">out</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">zone_values</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">(</span><span class="s2">"dest"</span><span class="p">))</span>
+                <span class="n">out</span> <span class="o">=</span> <span class="n">col</span><span class="p">(</span><span class="n">ctx</span><span class="o">.</span><span class="n">zone_values</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">(</span><span class="s2">"dest"</span><span class="p">)))</span>
+        <span class="k">elif</span> <span class="n">ref</span><span class="o">.</span><span class="n">ns</span> <span class="o">==</span> <span class="s2">"via"</span><span class="p">:</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">col</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_via_values</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
         <span class="k">elif</span> <span class="n">ref</span><span class="o">.</span><span class="n">ns</span> <span class="ow">in</span> <span class="n">LEGS</span><span class="p">:</span>
             <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leg</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">template</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">ref</span><span class="o">.</span><span class="n">ns</span> <span class="o">==</span> <span class="s2">"alt"</span><span class="p">:</span>  <span class="c1"># a column of the alternatives table</span>
@@ -640,6 +644,17 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">out</span>
         <span class="k">return</span> <span class="n">out</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_via_values</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""A column of the zone each chooser goes through, blank for one who has none (a tour without a lot)."""</span>
+        <span class="n">zones</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">od</span><span class="p">(</span><span class="s2">"via"</span><span class="p">))</span>
+        <span class="n">there</span> <span class="o">=</span> <span class="n">has_zone</span><span class="p">(</span><span class="n">zones</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">there</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">zone_values</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">zones</span><span class="p">)</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ctx</span><span class="o">.</span><span class="n">zone_values</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">zones</span><span class="p">[</span><span class="n">there</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">))</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span> <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">"biuf"</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+        <span class="n">out</span><span class="p">[</span><span class="n">there</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span>
+        <span class="k">return</span> <span class="n">out</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_table_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cols</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The row of the alternatives table in each (row, column)."""</span>

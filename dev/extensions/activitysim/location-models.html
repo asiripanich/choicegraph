@@ -273,6 +273,7 @@
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="stops-and-trips.html">Stops and trips</a></li>
@@ -388,49 +389,8 @@ The spec says what each zone supplies, per segment:</p>
 as in both prototype examples.
 <a class="reference internal" href="../../models/shadow-pricing.html"><span class="std std-doc">Shadow pricing</span></a> explains each method, and the core's
 expected method.</p>
-<p>Park and ride lot choice is a location model too, with the lot as the zone the tour
-passes through. <code class="docutils literal notranslate"><span class="pre">via:</span> <span class="pre">alt</span></code> makes each zone the via zone, and the <code class="docutils literal notranslate"><span class="pre">ov.</span></code> <code class="docutils literal notranslate"><span class="pre">vd.</span></code> <code class="docutils literal notranslate"><span class="pre">dv.</span></code>
-<code class="docutils literal notranslate"><span class="pre">vo.</span></code> legs go from the origin to the lot and on to the destination, and back
-(ActivitySim's <code class="docutils literal notranslate"><span class="pre">olt_skims</span></code>, <code class="docutils literal notranslate"><span class="pre">ldt_skims</span></code>, <code class="docutils literal notranslate"><span class="pre">dlt_skims</span></code> and <code class="docutils literal notranslate"><span class="pre">lot_skims</span></code>):</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">park_and_ride_lot_choice</span>
-<span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span>
-<span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.pnr_eligible</span><span class="w">            </span><span class="c1"># CHOOSER_FILTER_EXPR, or as here the destination's</span>
-<span class="nt">prepare</span><span class="p">:</span><span class="w">                                </span><span class="c1"># LANDUSE_COL_FOR_PNR_ELIGIBLE_DEST column</span>
-<span class="w">  </span><span class="nt">derived</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">pnr_eligible</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">destination.pnr_eligible</span>
-<span class="nt">alternatives_from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zones</span>
-<span class="nt">od</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">orig</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.origin</span><span class="p p-Indicator">,</span><span class="nt"> dest</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.destination</span><span class="p p-Indicator">,</span><span class="nt"> via</span><span class="p">:</span><span class="w"> </span><span class="nv">alt</span><span class="p p-Indicator">,</span>
-<span class="nt">     period</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.out_period</span><span class="p p-Indicator">,</span><span class="nt"> back_period</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.in_period</span><span class="p p-Indicator">}</span>
-<span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">zone</span><span class="p p-Indicator">]</span>
-<span class="nt">utilities</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)</span>
-<span class="nt">availability</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">zone</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">alt.pnr_spaces &gt; 0</span><span class="w">              </span><span class="c1"># LANDUSE_PNR_SPACES_COLUMN</span>
-</pre></div>
-</div>
-<p>The choice sets the tour's <code class="docutils literal notranslate"><span class="pre">pnr_zone</span></code> link. A tour mode spec reads the same legs
-through the chosen lot with <code class="docutils literal notranslate"><span class="pre">via:</span> <span class="pre">chooser.pnr_zone</span></code> in its <code class="docutils literal notranslate"><span class="pre">od</span></code> block, and makes the
-park and ride modes unavailable to a tour with no lot (<code class="docutils literal notranslate"><span class="pre">chooser.pnr_zone</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>).</p>
-<p>Lots have capacity when the tour mode step says so (ActivitySim's
-ITERATE_WITH_TOUR_MODE_CHOICE). The tours choose a mode; each lot counts the tours
-that chose a park and ride mode through it, and a lot is full once that count reaches
-<code class="docutils literal notranslate"><span class="pre">tolerance</span></code> of its spaces (times the share of households the run sampled, rounded up; <code class="docutils literal notranslate"><span class="pre">sample_rate</span></code> sets another share). At each lot over its
-spaces, as many tours as it is over give up the lot, latest start first
-(<code class="docutils literal notranslate"><span class="pre">resample:</span> <span class="pre">latest</span></code>), or each with chance (count - spaces) / count
-(<code class="docutils literal notranslate"><span class="pre">resample:</span> <span class="pre">random</span></code>). They choose a lot again with the zones column <code class="docutils literal notranslate"><span class="pre">full</span></code> set to 1 at
-full lots, then a mode again, up to <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> mode choices in all. When every
-lot is full they get no lot. The lot reruns are logged as
-<code class="docutils literal notranslate"><span class="pre">park_and_ride_lot_choice_1</span></code>, <code class="docutils literal notranslate"><span class="pre">_2</span></code> and so on.</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/tour_mode_choice.yaml, at its top</span>
-<span class="nt">with</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">pnr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">modes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">DRIVE_TRN_PNR</span><span class="p p-Indicator">],</span><span class="nt"> spaces</span><span class="p">:</span><span class="w"> </span><span class="nv">pnr_spaces</span><span class="p p-Indicator">,</span><span class="nt"> full</span><span class="p">:</span><span class="w"> </span><span class="nv">pnr_lot_full</span><span class="p p-Indicator">,</span>
-<span class="nt">        resample</span><span class="p">:</span><span class="w"> </span><span class="nv">latest</span><span class="p p-Indicator">,</span><span class="nt"> max_iterations</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">,</span><span class="nt"> tolerance</span><span class="p">:</span><span class="w"> </span><span class="nv">0.95</span><span class="p p-Indicator">}</span>
-</pre></div>
-</div>
-<p>The project gives <code class="docutils literal notranslate"><span class="pre">full</span></code> as a zones column that is 0 (a formula, <code class="docutils literal notranslate"><span class="pre">pnr_lot_full:</span> <span class="pre">0</span></code>),
-and the lot spec makes a full lot unavailable (<code class="docutils literal notranslate"><span class="pre">alt.pnr_lot_full</span> <span class="pre">==</span> <span class="pre">0</span></code>) or costly.</p>
-<p>Parking location choice is another location model through a via zone: each drive trip
+<p><a class="reference internal" href="park-and-ride.html"><span class="std std-doc">Park and ride</span></a> lot choice is a location model too, with the lot as the zone the tour passes through.</p>
+<p>Parking location choice is another one: each drive trip
 picks the zone it parks in, between its origin and its destination. ActivitySim's
 segments become coefficients keyed by the segment column, and its <code class="docutils literal notranslate"><span class="pre">op_skims</span></code> and
 <code class="docutils literal notranslate"><span class="pre">pd_skims</span></code> become the <code class="docutils literal notranslate"><span class="pre">ov.</span></code> and <code class="docutils literal notranslate"><span class="pre">vd.</span></code> legs (prototype_arc's spec, in full, is

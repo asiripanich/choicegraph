@@ -273,6 +273,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -478,19 +479,22 @@ draws the choice. The sections below take them in turn.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logsums</span></code></p></td>
 <td><p>the models whose logsums the utilities read, each by its spec file beside this one: <code class="docutils literal notranslate"><span class="pre">logsums:</span> <span class="pre">{tour_mode:</span> <span class="pre">tour_mode.yaml}</span></code>; one spec may serve under two names (<code class="docutils literal notranslate"><span class="pre">logsums:</span> <span class="pre">{mode_out:</span> <span class="pre">trip_mode.yaml,</span> <span class="pre">mode_back:</span> <span class="pre">trip_mode.yaml}</span></code>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">files</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logsum_via</span></code></p></td>
+<td><p>in a mode choice: the spec that draws the zone on the way (<code class="docutils literal notranslate"><span class="pre">od:</span> <span class="pre">{via:</span> <span class="pre">...}</span></code>), such as a park and ride lot, for each row where another model reads this one's logsum (<a class="reference internal" href="../extensions/activitysim/park-and-ride.html#let-destination-choice-see-the-lots"><span class="std std-ref">park and ride</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">files</span></code></p></td>
 <td><p>tables the model reads from files beside the spec, each read into its table before the run: <code class="docutils literal notranslate"><span class="pre">files:</span> <span class="pre">{tdd_alts:</span> <span class="pre">tour_departure_and_duration_alternatives.csv}</span></code>; models that read one table name the same file</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sample</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sample</span></code></p></td>
 <td><p>in a model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code>, choose among a sample of alternatives: <code class="docutils literal notranslate"><span class="pre">sample:</span> <span class="pre">{size:</span> <span class="pre">30,</span> <span class="pre">spec:</span> <span class="pre">work_sample.yaml}</span></code> (see below)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">probabilities</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">probabilities</span></code></p></td>
 <td><p>draw from a table of probabilities in place of <code class="docutils literal notranslate"><span class="pre">utilities:</span></code> (see below)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">labels</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">labels</span></code></p></td>
 <td><p>what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> calls the parts of the utility (<a class="reference internal" href="#labels">below</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">reasons</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reasons</span></code></p></td>
 <td><p>whose reasons this model's choice log keeps, over <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>: <code class="docutils literal notranslate"><span class="pre">all</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, a percent such as <code class="docutils literal notranslate"><span class="pre">1%</span></code>, or <code class="docutils literal notranslate"><span class="pre">{households:</span> <span class="pre">[1001]}</span></code> (see <a class="reference internal" href="../concepts/choice-log.html#whose-reasons-are-kept"><span class="std std-ref">the choice log</span></a>)</p></td>
 </tr>
 </tbody>
@@ -783,25 +787,28 @@ A name the utilities do not read is an error.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dest.x</span></code></p></td>
 <td><p>a column of the destination zone</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">alt.x</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">via.x</span></code></p></td>
+<td><p>a column of the zone on the way, that <code class="docutils literal notranslate"><span class="pre">via:</span></code> in the <code class="docutils literal notranslate"><span class="pre">od</span></code> block names, such as a park and ride lot</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">alt.x</span></code></p></td>
 <td><p>a column of the alternatives table, in a model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">od.x</span></code>, <code class="docutils literal notranslate"><span class="pre">do.x</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">od.x</span></code>, <code class="docutils literal notranslate"><span class="pre">do.x</span></code></p></td>
 <td><p>a skim on the outbound or return leg (below)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">od[alt].x</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">od[alt].x</span></code></p></td>
 <td><p>the skim <code class="docutils literal notranslate"><span class="pre">&lt;alt&gt;_x</span></code>, or <code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;_x</span></code> with a <a class="reference internal" href="#skim-sets">skim set</a>, inside <code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">alt</span> <span class="pre">in</span> <span class="pre">&lt;set&gt;</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">x</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">x</span></code></p></td>
 <td><p>the attribute <code class="docutils literal notranslate"><span class="pre">x</span></code> of the alternative (see <a class="reference internal" href="#attributes">attributes</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logsum.tour_mode</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logsum.tour_mode</span></code></p></td>
 <td><p>another model's logsum, from the spec named under <code class="docutils literal notranslate"><span class="pre">logsums:</span></code>; in a model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code> it is worked out for each alternative, with that alternative as the other model's <code class="docutils literal notranslate"><span class="pre">od</span></code> destination</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">p.name[purpose]</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p.name[purpose]</span></code></p></td>
 <td><p>a parameter indexed by the data a <a class="reference internal" href="#keys">key</a> names</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">c.name</span></code>, <code class="docutils literal notranslate"><span class="pre">c.name[chooser.area]</span></code>, <code class="docutils literal notranslate"><span class="pre">c.name[alt]</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">c.name</span></code>, <code class="docutils literal notranslate"><span class="pre">c.name[chooser.area]</span></code>, <code class="docutils literal notranslate"><span class="pre">c.name[alt]</span></code></p></td>
 <td><p>a named constant of <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>: a number, or a table of numbers by code or by alternative (see <a class="reference internal" href="inputs.html#constants"><span class="std std-ref">constants</span></a>)</p></td>
 </tr>
 </tbody>
@@ -972,9 +979,9 @@ legs are all fixed needs no <code class="docutils literal notranslate"><span cla
 second leg of a detour in stop location choice. The four via legs go through a zone
 on the way, such as a park and ride lot: <code class="docutils literal notranslate"><span class="pre">via:</span></code> in the <code class="docutils literal notranslate"><span class="pre">od</span></code> block is a chooser column
 (the tour's lot, in tour mode choice), or <code class="docutils literal notranslate"><span class="pre">alt</span></code> when each alternative zone is the via
-zone (choosing the lot). With <code class="docutils literal notranslate"><span class="pre">via:</span> <span class="pre">alt</span></code>, <code class="docutils literal notranslate"><span class="pre">od.</span></code>, <code class="docutils literal notranslate"><span class="pre">do.</span></code>, <code class="docutils literal notranslate"><span class="pre">dp.</span></code> and <code class="docutils literal notranslate"><span class="pre">dest.</span></code> have no
-alternative to read, so lint stops them; the lot's own columns are <code class="docutils literal notranslate"><span class="pre">alt.X</span></code>. A matrix stored without a period
-serves every period. See <a class="reference internal" href="../skims.html"><span class="std std-doc">the skim store</span></a> for how skims are stored.</p>
+zone (choosing the lot). The zone's own columns are <code class="docutils literal notranslate"><span class="pre">via.X</span></code>, blank for a chooser without one. With <code class="docutils literal notranslate"><span class="pre">via:</span> <span class="pre">alt</span></code> they are
+<code class="docutils literal notranslate"><span class="pre">alt.X</span></code>, and with <code class="docutils literal notranslate"><span class="pre">dest:</span></code> in the <code class="docutils literal notranslate"><span class="pre">od</span></code> block too, <code class="docutils literal notranslate"><span class="pre">od.</span></code>, <code class="docutils literal notranslate"><span class="pre">do.</span></code> and <code class="docutils literal notranslate"><span class="pre">dest.X</span></code> read the chooser's own trip. A matrix stored
+without a period serves every period. See <a class="reference internal" href="../skims.html"><span class="std std-doc">the skim store</span></a> for how skims are stored.</p>
 </section>
 <section id="keys">
 <h2>Keys<a class="headerlink" href="#keys" title="Link to this heading">¶</a></h2>
@@ -1190,7 +1197,7 @@ match.</p>
 <code class="docutils literal notranslate"><span class="pre">~/.cache/choicegraph</span></code>, or the folder <code class="docutils literal notranslate"><span class="pre">CHOICEGRAPH_CACHE</span></code> names, for the user alone
 (see <a class="reference internal" href="../performance.html#compiled-kernels"><span class="std std-ref">compiled kernels</span></a>).</p></li>
 <li><p>Computed with NumPy instead: a logsum model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code>, a <code class="docutils literal notranslate"><span class="pre">sample:</span></code> or
-<code class="docutils literal notranslate"><span class="pre">logsums:</span></code> of its own, legs through a third zone (<code class="docutils literal notranslate"><span class="pre">dp.</span></code>, <code class="docutils literal notranslate"><span class="pre">ov.</span></code> and the like),
+<code class="docutils literal notranslate"><span class="pre">logsums:</span></code> of its own, the leg to the primary destination (<code class="docutils literal notranslate"><span class="pre">dp.</span></code>),
 <a class="reference internal" href="../two-zone.html"><span class="std std-doc">two zone levels</span></a>, or fewer than 4,096 pairs.</p></li>
 <li><p>To check: each model step's row in <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code> has <code class="docutils literal notranslate"><span class="pre">engine</span></code> (<code class="docutils literal notranslate"><span class="pre">kernel</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy</span></code> or
 <code class="docutils literal notranslate"><span class="pre">mixed</span></code>) and, when a kernel was refused, <code class="docutils literal notranslate"><span class="pre">kernel_note</span></code> with the reason.

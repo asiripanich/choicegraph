@@ -273,6 +273,7 @@
 <li class="toctree-l2"><a class="reference internal" href="location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="stops-and-trips.html">Stops and trips</a></li>
@@ -431,8 +432,8 @@ one logsum was 0.007 off.</p>
 <td><p>40 seeds</p></td>
 </tr>
 <tr class="row-even"><td><p>park_and_ride_lot_choice</p></td>
-<td><p>plain model through the lot; lot capacity in the mode kind</p></td>
-<td><p>ActivitySim's unit test data only</p></td>
+<td><p>plain model through the lot (<a class="reference internal" href="park-and-ride.html"><span class="std std-doc">park and ride</span></a>); lot capacity in the mode kind; a lot for each destination in the logsums</p></td>
+<td><p>choice by choice on MTC with made-up lots, all the same</p></td>
 </tr>
 <tr class="row-odd"><td><p>atwork_subtour_frequency, _destination, _scheduling, _mode_choice</p></td>
 <td><p>generation kind, plain models</p></td>
@@ -489,7 +490,7 @@ to its parking zone (ActivitySim does when parking location ran; a project can
 give od_matrices its own origin and destination columns).</p></li>
 <li><p>The cross-border models have not run against ActivitySim's cross-border example,
 which needs SANDAG's own extension code, and no cross-border project ships here.</p></li>
-<li><p>Park and ride is checked only on ActivitySim's unit test data; no example uses it.</p></li>
+<li><p>Park and ride is checked with made-up lots, as no example of ActivitySim's has any.</p></li>
 <li><p>Parking location: no example ships parking data, so it is checked on made-up parking zones only.</p></li>
 <li><p>Shadow pricing: the simulation method can't start from saved prices. The ctramp method
 assumes the size term is log(1 + target) with a
