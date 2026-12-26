@@ -29,7 +29,7 @@ from ..world.layout import Layout
 from ..world.log import LOOP_COLUMNS, ChoiceLog
 from ..world.store import World
 from .loop import LoopState
-from .steps import ModelStep
+from .steps import ONE_FOR_ALL, ModelStep
 from .team import BlockTeam, Team
 
 if TYPE_CHECKING:
@@ -336,9 +336,11 @@ class StepContext:
     def outputs(self) -> Path:
         """The folder the step writes its files in: its package's, among the run's outputs. It is there when asked for.
         In a run in blocks, a step whose files the combine phase joins (`ExtensionStep.join`) writes to a folder of
-        its block's own."""
+        its block's own, and any other that every block runs is refused: no reader finds a block's files."""
         team, at = self.team, Layout(self.project.run_dir)
-        if isinstance(team, BlockTeam) and self.step.joins():
+        if isinstance(team, BlockTeam):
+            if not self.step.joins():
+                raise SpecError(self._for_all_blocks("writes files (step.outputs)"))
             at = Layout(team.save_dir, flat=True)
         folder = at.of_package(self.package.name)
         folder.mkdir(parents=True, exist_ok=True)
@@ -654,10 +656,15 @@ class StepContext:
         state = self.project._loop
         if state is None:
             raise SpecError(f"{self.package.name}.{self.step.label}: report() is for a step inside a loop:")
+        if state.block:
+            raise SpecError(self._for_all_blocks("gives numbers for the pass (step.report)"))
         for k, v in numbers.items():
             if not k.isidentifier() or k in LOOP_COLUMNS:
                 raise SpecError(f"{self.step.label}: report() takes plain names other than {sorted(LOOP_COLUMNS)}")
             state.reported[k] = float(v)
+
+    def _for_all_blocks(self, what: str) -> str:
+        return f"{self.package.name}.{self.step.label} {what}, {ONE_FOR_ALL}"
 
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         if self.contract is not None:

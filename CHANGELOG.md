@@ -15,6 +15,12 @@ can change between releases, and no compatibility shims are kept.
   written to the zones. Tours scheduled in the blocks forgot the person's tours scheduled before them. Choices made by zones were logged once
   for every block. A step or a `then:` hook that wrote a count of the choice log to the zones wrote one block's count: it is now refused, with the way out.
   A step that waits for every block also reads the whole log in a run with `--no-save`.
+- **A run in blocks keeps what it lost.** The rounds of the shadow prices of every pass are in the log after a loop (`shadow_rounds`), a measure
+  that a pass publishes stands in the next one, and `run.json` has the project's git commit. `steps.csv` lists the road assignment once a pass, with
+  the time that the last steps really took. A run that failed in its last steps stays failed when it is loaded and saved.
+- **What a block cannot do is refused before the run**, in place of a file or a number that went missing: a step that runs in every block and writes to
+  `step.outputs`, or gives a loop's pass a number with `step.report`. A column that is text in some blocks and numbers in others stops the run with its name.
+  A run in blocks that fails says what its blocks left on the disk.
 - **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
   the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
   make fewer choices again than with it.

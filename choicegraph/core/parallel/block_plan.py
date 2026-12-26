@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ..packages.depends import node_id, stored
+from ..packages.depends import ALL, node_id, stored
 from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import whole_region
@@ -335,7 +335,14 @@ def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned
                     f"--blocks: {planned} reads od_matrices.{w[1]}, which {made_in_1[w]} makes in the shared phase; its "
                     "matrices are not kept for a block or for the combine phase"
                 )
-            if w[0] == "log" and w in made_in_1:
+            if w == ("log", ALL) and planned.phase == BLOCKS and not pkg.steps[i].joins():  # which looks in the saves
+                chosen = [name for where, name in made_in_1 if where == "log" and name != ALL]
+                if chosen:
+                    plan.problems.append(
+                        f"--blocks: {planned} reads the choice log, and a block's holds only what the block chose: not the "
+                        f"choices of {', '.join(sorted(chosen))}, made in the shared phase"
+                    )
+            if w[0] == "log" and w in made_in_1 and planned.phase == BLOCKS:
                 plan.problems.append(
                     f"--blocks: {planned} reads the choices of {w[1]}, which {made_in_1[w]} made in the shared phase; a "
                     "block's log holds only what the block chose"

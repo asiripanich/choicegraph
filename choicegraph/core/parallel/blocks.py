@@ -23,7 +23,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..packages.phases import BLOCKS, COMBINE, SHARED
+from ..packages.phases import BLOCKS, SHARED
 from ..panels.kept import to_keep
 from ..reporting.board import Board
 from ..reporting.colour import mark
@@ -93,8 +93,7 @@ def _run_phases(job: Job, board: Board) -> Outcome:
         processes=hub.shared_procs,
     )
     board.say(f"{mark('good', 'shared done')} in {hub.seconds} s ({len(first.steps)} steps)")
-    steps = len(plan.in_phase(BLOCKS)) + len(plan.in_phase(COMBINE))  # a block passes those it puts off
-    done, saves = hub.blocks(Block(before), "blocks", steps)
+    done, saves = hub.blocks(Block(before), "blocks", len(plan.in_phase(BLOCKS)))
     hub.combine(before, saves)
     return hub.outcome(first.rows + done.rows)
 

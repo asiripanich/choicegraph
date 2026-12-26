@@ -310,6 +310,9 @@ the next pass (`None` in the first). `step.goes_on` is true in the first pass of
 replaces what the step finds there, so a rougher answer will do. `keep` is for a step that one process runs in each pass, as
 a step that reads the loop's matrices is; a step that several processes share the households of is refused.
 
+`step.report` is for such a step too: in a run in blocks, each block would report its own households' number, so a step that
+runs in the blocks and reports is refused.
+
 ## Averaging
 
 The first iteration's matrices are made on the skims from before the loop, often empty roads, far from where
