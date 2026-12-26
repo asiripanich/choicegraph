@@ -10,6 +10,7 @@ from choicegraph.cli import main
 from choicegraph.core.estimation import estimation
 from choicegraph.core.estimation.bundle import NOT_AN_ALTERNATIVE
 from choicegraph.errors import SpecError
+from choicegraph.testing import LOG_DIGITS
 from surveydata import ask, bundle_of, fit_of, ran, survey_of, tables_of, within
 
 BOTH = "survey: ../../survey\nmodels:\n  vehicle_type:\n  vehicle_use:\n"
@@ -130,7 +131,7 @@ def test_each_tour_is_computed_at_the_number_of_people_it_had(fleet, own):
         )
         both = mine.join(logged, left_on=["tour_id", "option"], right_on=["key", "option"], validate="1:1")
         assert both.height == 20
-        np.testing.assert_allclose(both["p"], both["prob"], rtol=0, atol=1e-12)
+        np.testing.assert_allclose(both["p"], both["prob"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_a_vehicle_is_named_by_its_number_or_its_type(own):

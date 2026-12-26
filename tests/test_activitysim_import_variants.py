@@ -4,6 +4,7 @@ rightly is in the report."""
 import re
 from pathlib import Path
 
+import polars as pl
 import yaml
 
 from choicegraph.core.lint.graph import describe
@@ -296,3 +297,82 @@ def test_a_column_that_a_later_model_makes_is_not_there_yet(tmp_path):
     entities = yaml.safe_load((tmp_path / "out/packages/activitysim/entities.yaml").read_text(encoding="utf-8"))
     derived = entities["entities"]["persons"]["derived"]
     assert [derived[name] for name in ("works", "parks", "aged")] == ["False", "False", "True"]
+
+
+PARKING = "parking_location_choice"
+AUTO = "AUTO_MODES: [DRIVEALONEFREE, DRIVEALONEPAY]\n"  # which ActivitySim 1.6 asks for, and ARC's own file has not
+
+
+def _by_segment(file: Path) -> dict[str, list[float]]:
+    """The numbers of each segment in a parking spec's coefficients, whatever their names: '*' is every segment."""
+    rows = pl.read_csv(file, comment_prefix="#").rows()
+    segments = ("mandatory_free", "mandatory_pay", "nonmandatory")
+    named = {name: dict.fromkeys(segments, 0.0) for name, *_ in rows}
+    for name, index, value in sorted(rows, key=lambda row: row[1] != "*"):
+        named[name] |= dict.fromkeys(segments if index == "*" else [index], value)
+    return {s: sorted(v for of in named.values() if (v := of[s])) for s in segments}
+
+
+def test_arcs_parking_model_is_a_choice_of_the_zone_to_park_in(tmp_path):
+    """ARC's example has it switched off. tests/data/parking_location is the same spec, written by hand."""
+    models = ["initialize_landuse", "initialize_households", "free_parking", "parking_location", "write_trip_matrices"]
+    yml = theirs("prototype_arc", f"{PARKING}.yaml") + AUTO
+    report = variant(tmp_path, ("prototype_arc", *MTC), models, {f"{PARKING}.yaml": yml})
+    assert not report.rows and not [note for note in report.notes if "parking" in note]
+    assert model(tmp_path, "parked_trip_ends") == {"with": {"modes": ["DRIVEALONEFREE", "DRIVEALONEPAY"]}}
+    od = model(tmp_path, "trip_matrices")["od_matrices"]
+    assert (od["origin"], od["destination"]) == ("matrix_origin", "matrix_destination")
+    package = yaml.safe_load((tmp_path / "out/packages/activitysim/package.yaml").read_text(encoding="utf-8"))
+    ran = [step for stage in package["steps"].values() for step in stage]
+    assert ran.index("parking_location_choice") < ran.index("parked_trip_ends") < ran.index("trip_matrices")
+    got = model(tmp_path, PARKING)
+    assert got["alternatives_from"] == "zones" and got["alternatives"] == ["zone"]
+    assert got["filter"] == "chooser.is_park_eligible" and got["allow_zero_probs"] is True
+    assert got["od"] == {"orig": "chooser.origin", "dest": "chooser.destination", "via": "alt"}
+    assert got["availability"]["zone"].startswith("alt.is_parking_zone and ")
+    assert got["keys"]["parking_segment"]["from"] == "chooser.parking_segment"
+    said = "\n".join(got["utilities"])
+    for part in (
+        "ov.SOV_FREE_DISTANCE__MD",
+        "vd.SOV_FREE_DISTANCE__MD",
+        "chooser.destination == alt.zone_id",
+        "alt.PROPFREE",
+    ):
+        assert part in said
+    assert "chooser.PROPFREE" not in said  # the trip has its destination's, which ActivitySim does not read here
+    hand = _by_segment(Path(__file__).parent / "data/parking_location" / f"{PARKING}.csv")
+    mine = _by_segment(tmp_path / f"out/packages/activitysim/models/{PARKING}.csv")
+    assert {s: [v for v in values if v not in (5, -9999)] for s, values in hand.items()} == mine
+    assert not [p for p in describe(tmp_path / "out").problems if f"{PARKING}.yaml" in str(p)]
+
+
+def test_a_parking_model_reads_the_skims_of_the_trips_period_and_columns_made_for_the_zones(tmp_path):
+    yml = theirs("prototype_arc", f"{PARKING}.yaml") + AUTO + "alts_preprocessor: {SPEC: parking_zones, DF: land_use}\n"
+    spec = theirs("prototype_arc", f"{PARKING}.csv").rstrip("\n").splitlines()
+    rows = [
+        "time in,@opt_skims['SOV_TIME'],-1,-1,-1",
+        "time out,@pdt_skims['SOV_TIME'],-1,-1,-1",
+        "empty,spaces_an_hour,-1,-1,-1",
+    ]
+    files = {
+        f"{PARKING}.yaml": yml,
+        f"{PARKING}.csv": "\n".join([*spec, *rows]) + "\n",
+        "parking_zones.csv": "Description,Target,Expression\n,spaces_an_hour,land_use.PARKTOT / (land_use.PARKLNG + 1)\n",
+    }
+    report = variant(
+        tmp_path, ("prototype_arc", *MTC), ["initialize_landuse", "free_parking", "parking_location"], files
+    )
+    assert not report.rows, report.rows
+    got = model(tmp_path, PARKING)
+    assert got["od"]["period"] == "chooser.trip_period" and "trip_period" in got["prepare"]["derived"]
+    said = "\n".join(got["utilities"])
+    for part in ("ov.SOV_TIME", "vd.SOV_TIME", "alt.spaces_an_hour"):
+        assert part in said
+
+
+def test_without_the_drive_modes_the_matrices_leave_parking_out_and_the_report_says_so(tmp_path):
+    models = ["initialize_landuse", "initialize_households", "free_parking", "parking_location", "write_trip_matrices"]
+    report = variant(tmp_path, ("prototype_arc", *MTC), models, {})
+    assert any("not to the zone it parks in" in line and "AUTO_MODES" in line for line in report.outputs)
+    assert model(tmp_path, "trip_matrices")["od_matrices"]["destination"] == "destination"
+    assert not (tmp_path / "out/packages/activitysim/models/parked_trip_ends.yaml").exists()

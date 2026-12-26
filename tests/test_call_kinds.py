@@ -10,6 +10,7 @@ import pytest
 import choicegraph
 from choicegraph.errors import SpecError
 from choicegraph.shadow import ShadowPrices
+from choicegraph.testing import LOG_DIGITS
 from od_project import make as make_od
 from pnr_capacity_project import PNR, make as make_pnr
 from shadow_project import make as make_location
@@ -31,10 +32,10 @@ def worst(call, cg, model):
 def test_a_location_call_computes_with_the_prices_the_run_settled_on(tmp_path, method):
     cg = choicegraph.open(make_location(tmp_path, SOLVE % method))
     cg.simulate()
-    assert worst(cg.model("workplace_location", sample="run"), cg, "workplace_location") < 1e-12
+    assert worst(cg.model("workplace_location", sample="run"), cg, "workplace_location") < LOG_DIGITS
     cg.save(tmp_path / "saved")
     loaded = choicegraph.load(tmp_path / "saved")  # the prices come from the saved run
-    assert worst(loaded.model("workplace_location", sample="run"), cg, "workplace_location") < 1e-12
+    assert worst(loaded.model("workplace_location", sample="run"), cg, "workplace_location") < LOG_DIGITS
 
 
 def test_the_prices_can_be_left_out_or_given(tmp_path):
@@ -55,7 +56,7 @@ def test_a_step_without_prices_computes_without_them(tmp_path):
     cg = choicegraph.open(make_location(tmp_path))  # no shadow_pricing: in with:
     cg.simulate()
     call = cg.model("workplace_location", sample="run")
-    assert worst(call, cg, "workplace_location") < 1e-12 and not call.warnings
+    assert worst(call, cg, "workplace_location") < LOG_DIGITS and not call.warnings
     with pytest.raises(SpecError, match="shadow= is 'run', None or shadow prices"):
         cg.model("workplace_location", shadow=3).probabilities()
 
@@ -86,7 +87,7 @@ def test_a_mode_step_with_park_and_ride_computes_the_tours_as_they_stand(tmp_pat
     cg = choicegraph.open(make_pnr(tmp_path, PNR % "latest"))
     cg.simulate()
     call = cg.model("tour_mode_choice")
-    assert worst(call, cg, "tour_mode_choice") < 1e-12  # the lots a finished run holds are the last ones
+    assert worst(call, cg, "tour_mode_choice") < LOG_DIGITS  # the lots a finished run holds are the last ones
     assert any("park and ride lot capacity" in w for w in call.warnings)
 
 
@@ -95,7 +96,7 @@ def test_a_start_end_step_is_one_plain_choice(tmp_path):
     cg.simulate()
     name = next(m.name for _, s, m in cg.models() if s.options.get("kind") == "activitysim.start_end")
     call = cg.model(name)
-    assert worst(call, cg, name) < 1e-12
+    assert worst(call, cg, name) < LOG_DIGITS
     assert set(call.alternatives) == set(cg.log.models[name].labels)  # <start>_<end>
 
 

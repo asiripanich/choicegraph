@@ -5,10 +5,12 @@ import shutil
 import numpy as np
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
+from choicegraph.testing import LOG_DIGITS
 from generation_project import ALTS, COUNTS, DATA, ENTITIES, SPEC, WITH, make
 
 
@@ -397,7 +399,8 @@ def test_a_frequency_choice_is_called_as_the_plain_choice_it_makes_under_its_row
     cg = choicegraph.open(make(tmp_path))
     cg.simulate()
     called = called_probability_of_choice(cg, "mandatory_tour_frequency")
-    assert called.height == 4 and called.equals(logged_probabilities(cg, "mandatory_tour_frequency"))
+    assert called.height == 4
+    assert_frame_equal(called, logged_probabilities(cg, "mandatory_tour_frequency"), rel_tol=LOG_DIGITS)
     rows = cg.view("tours").height
     cg.model("mandatory_tour_frequency").shares()
     assert cg.view("tours").height == rows  # no rows were made by the call
@@ -426,7 +429,7 @@ def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tm
     p = cg.model("non_mandatory_tour_frequency").probabilities()
     assert p.group_by("key").agg(pl.col("prob").sum()).select((pl.col("prob") - 1).abs().max()).item() < 1e-9
     called = called_probability_of_choice(cg, "non_mandatory_tour_frequency")
-    assert called.equals(logged_probabilities(cg, "non_mandatory_tour_frequency"))
+    assert_frame_equal(called, logged_probabilities(cg, "non_mandatory_tour_frequency"), rel_tol=LOG_DIGITS)
 
 
 def test_rows_are_numbered_within_each_choice_and_each_type():

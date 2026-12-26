@@ -9,6 +9,7 @@ from choicegraph.ui.model import read_model, tokens
 from choicegraph.ui.parts import given_by, nest_tree, read_parts
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
+from pnr_capacity_project import make as make_lots
 
 SPEC = """\
 model: m
@@ -177,3 +178,13 @@ def test_a_prepared_1_that_a_step_fills_in_is_an_amount_and_a_yes_or_no_is_not(t
 
     assert not yes_no("chooser.occup") and not yes_no("chooser.occup * (chooser.old == 1)")
     assert yes_no("chooser.joint") and yes_no("chooser.old") and yes_no("1")
+
+
+def test_a_column_of_the_lot_on_the_way_says_whose_it_is(tmp_path):
+    ws = Workspace(make_lots(tmp_path, "{}"))
+    path = tmp_path / "packages/trips/models/modes.yaml"
+    path.write_text(path.read_text().replace("- is_PNR * p.pnr\n", "- is_PNR * p.pnr * via.pnr_spaces\n"))
+    step = next(s for s in ws.steps()["steps"] if s["label"] == "tour_mode_choice")["id"]
+    names = ws.step(step)["model"]["names"]
+    assert "Of the zone chooser.pnr_zone" in names["via.pnr_spaces"]["says"]
+    assert "from via" not in names["ov.DRIVE_TIME"]["says"] and "to chooser.pnr_zone" in names["ov.DRIVE_TIME"]["says"]

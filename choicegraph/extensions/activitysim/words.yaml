@@ -46,6 +46,7 @@ steps:
   school_escort_trips: Replaces the trips of the escorted half tours with the drive from school to school.
   trip_purpose_and_destination: Tries again for trips whose stops found no zone, and drops the ones that still fail.
   school_escort_trip_modes: Gives the escorted children the trip mode of the adult who takes them.
+  parked_trip_ends: Ends each trip that parks at its parking zone, and starts the next drive trip there.
   od_matrices.trip_matrices: Adds the trips up into matrices, one for each class and time period.
   write_trip_matrices: Writes the trip matrices to OMX files.
   trip_distances: Looks up how far each trip goes, by the mode it uses.
@@ -512,6 +513,8 @@ columns:
   trips.auto_distance: distance by car, 0 for other modes
   trips.depart_period: EA, AM, MD, PM or EV, from the hour it leaves
   trips.destination: the zone it goes to
+  trips.matrix_destination: 'the zone it ends in for the trip matrices: where it parks, or its destination'
+  trips.matrix_origin: 'the zone it starts from for the trip matrices: where the car was left, or its origin'
   trips.nonmotorized_distance: distance on foot or by bike, 0 for other modes
   trips.number_of_participants: people on the tour
   trips.origin: the zone it leaves from
@@ -566,6 +569,8 @@ settings:
     destination: Where it goes to.
     period: The time period of the matrix.
     classes: One matrix per class. It counts people, or vehicles where people per vehicle is given.
+  parked_trip_ends:
+    modes: The drive modes. A trip by one of them starts where the car was left.
   write_trip_matrices:
     EA: Early morning, to 5
     AM: Morning peak, 6 to 9

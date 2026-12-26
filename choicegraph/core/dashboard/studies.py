@@ -41,6 +41,7 @@ from ..world.layout import Layout
 from .opened import opened
 
 FOLDER = "panels"  # in a study's folder: the sides worked out so far, a file for each set of filters
+FORM = 2  # of these files: one written in another form is worked out again
 HELD = 20  # files kept there: a study whose runs keep their rows answers any filter, and many are tried once
 GROUPS = "groups"  # tour_mode_choice/groups: the shares of a model's nests
 
@@ -62,6 +63,8 @@ class Side:
     # input that moves the row most, null for none), of the panel's shown value (results.value_shown). For the project
     # they are those of the value; for a scenario those of its change from the project, taken draw by draw
     ranges: dict[str, pl.DataFrame] = field(default_factory=dict)
+    # of a scenario, the ranges of the value itself, without `moved_by`; those of the project are `ranges`
+    of_value: dict[str, pl.DataFrame] = field(default_factory=dict)
     note: str = ""  # what a reader should know: tables that are missing, draws that do not have the segment
 
 
@@ -73,7 +76,7 @@ def sides(folder: str | Path, filters: dict[str, str]) -> list[Side]:
         raise SpecError(f"{folder} is not a study")
     meta = study_runs.read(folder)
     of = [folder.name, saved_runs.version(), meta.get("started")]  # a study that was copied, or an older choicegraph
-    state = _digest([*of, {n: meta["runs"][n] for n in study_runs.finished(meta)}, meta.get("wanted")])
+    state = _digest([FORM, *of, {n: meta["runs"][n] for n in study_runs.finished(meta)}, meta.get("wanted")])
     file = folder / FOLDER / f"{_digest(sorted(filters.items()))}-{state}.parquet"
     with contextlib.suppress(OSError, pl.exceptions.PolarsError):  # not there, or not whole
         out, no_skims = _read(file)
@@ -126,10 +129,7 @@ Pieces = dict[str, list[_Piece]]  # panel -> its pieces
 def _worked_out(folder: Path, meta: dict, filters: dict[str, str]) -> tuple[list[Side], str]:
     """The sides, and why tables that read skims are missing in them (Index.no_skims)."""
     by = study_runs.by_draw(meta)
-    if 0 not in by[BASE]:
-        raise SpecError(f"{folder.name}: its run of the project as it is has not finished, so there is nothing to show")
-
-    order: list[Run] = [(scenario, k) for scenario, names in by.items() for k in sorted(names)]
+    order = _order(folder, by)
     own, pieces, there, no_skims = _tables(folder, [by[s][k] for s, k in order], [not k for _, k in order], filters)
     draws = {s: {k for i, (of, k) in enumerate(order) if of == s and k and i in there} for s in by}
     first = {order[i][0]: tables for i, tables in own.items()}
@@ -155,7 +155,7 @@ def _worked_out(folder: Path, meta: dict, filters: dict[str, str]) -> tuple[list
         }
         for scenario, tables in first.items()
     }
-    found = _ranges(first, pieces, order, by_name, _inputs(folder))
+    found, of_value = _ranges(first, pieces, order, by_name, inputs_of(folder))
     notes = []
     if len(draws[BASE]) < wanted:
         notes.append(
@@ -175,11 +175,19 @@ def _worked_out(folder: Path, meta: dict, filters: dict[str, str]) -> tuple[list
             len(draws[scenario] & draws[BASE]),
             tables,
             {name: df for name, df in found[scenario].items() if name in tables},
+            {name: df for name, df in of_value[scenario].items() if name in tables},
             "; ".join(notes),
         )
         for scenario, tables in first.items()
     ]
     return out, no_skims
+
+
+def _order(folder: Path, by: Mapping[str, Mapping[int, str]]) -> list[Run]:
+    """The runs of a study, those of the project first, each scenario's by their draws."""
+    if 0 not in by[BASE]:
+        raise SpecError(f"{folder.name}: its run of the project as it is has not finished, so there is nothing to show")
+    return [(scenario, k) for scenario, names in by.items() for k in sorted(names)]
 
 
 def _tables(
@@ -345,9 +353,9 @@ def _ranges(
     order: Sequence[Run],
     panels: Mapping[str, Panel],
     inputs: pl.DataFrame | None,
-) -> dict[str, dict[str, pl.DataFrame]]:
-    """scenario -> panel -> its key columns, low, high and moved_by (see Side.ranges). first: scenario -> the tables of its
-    run without draws."""
+) -> tuple[dict[str, dict[str, pl.DataFrame]], dict[str, dict[str, pl.DataFrame]]]:
+    """scenario -> panel -> its key columns, low, high and moved_by (see Side.ranges), and for a scenario the same of its
+    value (Side.of_value). first: scenario -> the tables of its run without draws."""
     each: dict[str, _Rows] = {}
     alike: dict[bytes, list[str]] = {}  # the panels that the same runs have, whose ranges are found at once
     for name in first[BASE]:
@@ -358,6 +366,7 @@ def _ranges(
             each[name] = rows
             alike.setdefault(rows.has.tobytes(), []).append(name)
     out: dict[str, dict[str, pl.DataFrame]] = {scenario: {} for scenario in first}
+    of_value: dict[str, dict[str, pl.DataFrame]] = {scenario: {} for scenario in first}
     for names in alike.values():
         places = pl.concat(
             pl.DataFrame({"row": np.arange(each[n].keys.height)}).select(
@@ -373,8 +382,44 @@ def _ranges(
         for scenario, grid in grids.items():
             both = grid if scenario == BASE else changes(grid, grids[BASE])
             if drawn := [k for k in both.runs if k]:
-                out[scenario].update(_by_panel(ranges(both, _given(inputs, drawn)), each))
-    return out
+                out[scenario].update(_by_panel(ranges(both, given(inputs, drawn)), each))
+            if scenario != BASE and any(grid.runs):
+                values = _by_panel(ranges(grid, {}), each)
+                of_value[scenario].update({name: df.drop("moved_by") for name, df in values.items()})
+    return out, of_value
+
+
+# --------------------------------------------------------------------------- one panel in every run
+@dataclass(frozen=True)
+class EveryRun:
+    """The shown value of one panel in each run of a study."""
+
+    runs: list[tuple[str, int, str]]  # the scenario of each, its draw, and its name in the study's folder
+    keys: pl.DataFrame  # what names each row
+    value: str
+    number: np.ndarray  # rows x runs; NaN where a run has no such number
+
+
+def every_run(folder: str | Path, filters: dict[str, str], name: str) -> EveryRun | None:
+    """The panel (or `<panel>/groups`, its nests) in every run that has it under these filters; None when none has."""
+    folder = Path(folder)
+    by = study_runs.by_draw(study_runs.read(folder))
+    order, (called, nests, _) = _order(folder, by), name.partition(f"/{GROUPS}")
+    panel = _shown(study_runs.run_folder(folder, study_runs.FIRST)).get(called)
+    own, pieces, _, _ = _tables(folder, [by[s][k] for s, k in order], [not k for _, k in order], filters)
+    its = pieces.get(called, [])
+    if panel is None or not its:
+        return None
+    first = [t[called] for t in own.values() if called in t and not t[called].why]
+    nobody = _counts_nobody(panel, its)
+    if nests:
+        its = [replace(piece, frame=_nests(panel, piece.frame, [RUN])) for piece in its]
+        first = [by_nest(panel, table) for table in first]
+    rows = _in_every_run(panel, name, [t.frame for t in first], its, len(order), nobody) if first else None
+    if rows is None:
+        return None
+    at = [i for i in range(len(order)) if rows.has[i]]
+    return EveryRun([(*order[i], by[order[i][0]][order[i][1]]) for i in at], rows.keys, rows.value, rows.number[:, at])
 
 
 def _in_every_run(
@@ -425,13 +470,13 @@ def _by_panel(found: Found, rows: Mapping[str, _Rows]) -> dict[str, pl.DataFrame
     return out
 
 
-def _inputs(folder: Path) -> pl.DataFrame | None:
+def inputs_of(folder: Path) -> pl.DataFrame | None:
     """What every draw gave the inputs (inputs.csv). None when the study has not written it."""
     path = folder / study_runs.INPUTS
     return pl.read_csv(path, infer_schema_length=None) if path.is_file() else None
 
 
-def _given(inputs: pl.DataFrame | None, draws: list[int]) -> dict[str, np.ndarray]:
+def given(inputs: pl.DataFrame | None, draws: list[int]) -> dict[str, np.ndarray]:
     """input -> its value in each of these draws; none when the file does not have them all."""
     if inputs is None or not set(draws) <= set(inputs["draw"]):
         return {}
@@ -446,7 +491,8 @@ def _write(path: Path, all_sides: list[Side], no_skims: str) -> None:
     about = []
     for side in all_sides:
         sets.append(("tables", {}, dict(side.tables)))
-        sets.append(("ranges", {}, {name: Table(df) for name, df in side.ranges.items()}))
+        for ranges_ in (side.ranges, side.of_value):
+            sets.append(("ranges", {}, {name: Table(df) for name, df in ranges_.items()}))
         wide = [name for name, table in side.tables.items() if not table.narrowed]
         about.append({k: getattr(side, k) for k in ("name", "scenario", "draws", "note")} | {"not_narrowed": wide})
     new = path.with_name(f"{path.name}.{secrets.token_hex(4)}.new")
@@ -469,8 +515,9 @@ def _read(path: Path) -> tuple[list[Side], str]:
     head = kept.read_head(path)
     sets = kept.read_sets(path, head)
     out = []
-    for about, tables, found in zip(head["sides"], sets[::2], sets[1::2], strict=True):
+    for about, tables, *found in zip(head["sides"], sets[::3], sets[1::3], sets[2::3], strict=True):
         wide = set(about.pop("not_narrowed"))
         own = {name: replace(t, narrowed=name not in wide) for name, t in tables.tables().items()}
-        out.append(Side(**about, tables=own, ranges={name: t.frame for name, t in found.tables().items()}))
+        ranges_, of_value = ({name: t.frame for name, t in f.tables().items()} for f in found)
+        out.append(Side(**about, tables=own, ranges=ranges_, of_value=of_value))
     return out, head["no_skims"]

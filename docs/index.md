@@ -24,11 +24,13 @@ been reviewed by a person. Check results against a model you trust before relyin
 | see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
 | see how close a real region comes to its counts and surveys | [The Bay Area, step by step](bay-area.md) |
 | change a model | [Writing a model](models/index.md) |
-| read and edit a project in the browser (experimental) | [The browser app](ui.md) |
-| calibrate coefficients to observed targets | [Calibration](calibration.md) |
 | fit coefficients to a survey (experimental) | [Estimation](estimation.md) |
-| run a big region, or many scenarios | [Workers, memory and chunks](workers-memory-chunks.md), [Scenarios](scenarios.md) |
+| read, edit and run a project in the browser (experimental) | [The browser app](ui.md) |
+| run a big region | [Workers, memory and chunks](workers-memory-chunks.md) |
 | know why someone chose what they chose | [Explain a choice](explain.md) |
+| calibrate coefficients to observed targets | [Calibration](calibration.md) |
+| see what a policy changes | [Scenarios](scenarios.md) |
+| see whom it helps and whom it hurts | [Segments](segments.md) |
 | know how sure a forecast is | [Studies](studies.md) |
 | know what works today | [Status](status.md) |
 | see why it is faster | [Why choicegraph is faster](why-faster.md) |
@@ -177,25 +179,43 @@ bay-area-calibration
 :caption: Build your model
 
 import-activitysim
+concepts/packages
+models/inputs
 models/index
-estimation
-ui
+```
+
+```{toctree}
+:hidden:
+:caption: Estimation
+
+Fit a model to a survey <estimation>
 ```
 
 ```{toctree}
 :hidden:
 :caption: Run it
 
-concepts/packages
-models/inputs
-explain
-scenarios
-segments
-calibration
-studies
+ui
+cli
 models/loops
 workers-memory-chunks
-cli
+explain
+```
+
+```{toctree}
+:hidden:
+:caption: Calibration
+
+Match observed targets <calibration>
+```
+
+```{toctree}
+:hidden:
+:caption: Compare scenarios
+
+Scenarios: what if? <scenarios>
+Segments: who is affected? <segments>
+Studies: how sure is it? <studies>
 ```
 
 ```{toctree}

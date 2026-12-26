@@ -322,6 +322,14 @@ models:
       subtour before its second. The spec's sequence: block names the parent tour as the
       timetable (inside: its start and end) and keeps start, end and duration on the tours.
     choosers: tours
+  atwork_park_and_ride_lot_choice:
+    spec: park_and_ride_lot_choice
+    description: >
+      Each at-work subtour's park and ride lot, with the spec of park_and_ride_lot_choice, from
+      the workplace (ActivitySim's run_atwork_pnr_lot_choice). Without this step they have none.
+    choosers: tours
+    filter: chooser.tour_category == 'atwork'
+    link: pnr_zone
   atwork_subtour_mode_choice:
     spec: tour_mode_choice
     description: >

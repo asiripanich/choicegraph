@@ -110,21 +110,24 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(tmp_path):
         a.row_values,
         a.zone_values,
         a.coefs,
+        a.via,
+        a.via_pos,
+        a.via_values,
         a.skims,
         np.empty(len(pair)),
         *logsum_numba._NO_ROWS,
     )
     example = logsum_numba._example_arrays(plan)
     kinds = lambda arrays: [numba.typeof(x) for x in arrays]
-    assert kinds(example[:8]) == kinds(run[:8]) and kinds(example[9:]) == kinds(run[9:])
-    assert len(example[8]) == len(run[8]) == len(plan.legs) > 1
+    assert kinds(example[:11]) == kinds(run[:11]) and kinds(example[12:]) == kinds(run[12:])
+    assert len(example[11]) == len(run[11]) == len(plan.legs) > 1
     # the same function writes utilities: arrays of columns by choosers, and of choosers by columns (at least two of each)
-    utilities = (*run[:9], logsum_numba._NO_PAIRS, np.zeros((4, 20)), np.zeros((4, 20)), np.zeros((20, 4), dtype=bool))
-    assert kinds(example[9:]) == kinds(utilities[9:])
+    utilities = (*run[:12], logsum_numba._NO_PAIRS, np.zeros((4, 20)), np.zeros((4, 20)), np.zeros((20, 4), dtype=bool))
+    assert kinds(example[12:]) == kinds(utilities[12:])
     with SkimStoreWriter(tmp_path / "store", [1, 2, 3]) as w:
         w.add("A", "AM", np.arange(9, dtype=np.float32).reshape(3, 3))
     stored = SkimStore(tmp_path / "store").matrix("A", "AM")  # how the skim store opens a matrix: a view of its map
-    assert numba.typeof(example[8][0]) == numba.typeof(stored)
+    assert numba.typeof(example[11][0]) == numba.typeof(stored)
 
 
 def _logsum(name, utilities="p.b * od.dist", **extra):

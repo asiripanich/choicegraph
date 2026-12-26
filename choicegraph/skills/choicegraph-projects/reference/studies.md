@@ -7,6 +7,9 @@ survey. A study says how uncertain they are, runs the project many times with ot
 far each result can move and **which number moves it most**:
 
 
+A [scenario](scenarios.md) is one change you choose. A study draws many values for numbers you are not sure of, for the
+base or for a scenario against it.
+
 ## Write one
 
 A study is one file, `studies/NAME.yaml` in the project:
@@ -195,7 +198,8 @@ commuters:
 ```
 
 As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](ui.md#compare)
-then shows the study as one entry: the project's own value in every table, its range, and what moves it most.
+then shows the study as one entry: the project's own value in every table, its range, and what moves it most. It also puts
+[several studies side by side](ui.md#how-sure-the-numbers-are), and draws every run behind a number.
 `choicegraph compare NAME --segment low_income` prints it.
 
 - **Saved or changed a segment since?** The study goes on, and says how many of its runs have no tables for it.

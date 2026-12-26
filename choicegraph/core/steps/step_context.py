@@ -13,6 +13,7 @@ import polars as pl
 from ...data import DataContext
 from ...engine import CompiledModel, compile_model
 from ...errors import DataError, SpecError
+from ...kept_logsums import KeptLogsums
 from ...narrow import WEIGHT, narrow_frame, weighted, widen
 from ...rng import RandomStreams
 from ...spec import ChoiceModel, Lookup
@@ -95,7 +96,7 @@ class _Prepare:
     The positions the context finds are shared, so a related table's keys are indexed once per step."""
 
     def __init__(self, project: "Project", model: ChoiceModel, ctx: "StepContext", snap, rows, table):
-        self.project, self.model, self.snap = project, model, snap
+        self.project, self.model, self.ctx, self.snap = project, model, ctx, snap
         # the rows and the tables the chooser reaches through links stay in their stored (narrow) types for the
         # whole step; a chunk is widened when it is cut (chunk()), and a value read through a link is widened
         # when it is gathered (DataContext.related). The zones and the alternatives are read column by column
@@ -153,6 +154,7 @@ class _Prepare:
             positions=self.positions,
             also=self.model.alternatives_entity,
             skims=self.project.world.current_skims(),
+            streams=self.ctx.streams,
         )
 
     def chunk(self, rows: pl.DataFrame) -> pl.DataFrame:
@@ -242,8 +244,10 @@ class PreparedRows:
         redraw=None,
         shadow=None,
         stream: str | None = None,
+        kept: KeptLogsums | None = None,
     ) -> ChoiceResult:
-        """StepContext.run() on these rows."""
+        """StepContext.run() on these rows. kept: the logsums a kind that runs the model on them round after round
+        hands from one round to the next (KeptLogsums)."""
         return run_prepared(
             compiled,
             self.ready,
@@ -256,6 +260,7 @@ class PreparedRows:
             together=together,
             shadow=shadow,
             stream=stream,
+            kept=kept,
         )
 
     def row_chunks(
@@ -627,6 +632,8 @@ class StepContext:
         """Put what `result` chose in the choice log, under the name `model` (left out: the result's own)."""
         if self.contract is not None:
             self.contract.record()
+        if not self.project._keep_margin:  # save: margin:
+            result = replace(result, margin=None)
         self.project.log._record(result, run=self.project.run_id, model=model)
 
     def record_shadow(self, model: str, method: str, rounds: list[dict]) -> None:

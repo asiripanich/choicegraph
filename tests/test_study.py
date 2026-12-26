@@ -349,14 +349,18 @@ def test_runs_of_another_project_are_not_mixed(city, capsys, file, old, new, arg
     assert [p.name for p in (city.root / "runs").iterdir() if p.is_dir()] == ["limits"]  # the one it replaced is gone
 
 
-def test_a_study_that_cannot_go_on(city, capsys):
-    assert city.study("--runs", "3") == 0
+def test_a_study_whose_project_fails_as_it_is_stops_there(city, capsys):
+    assert city.study("--runs", "1") == 0
     before = (city.folder / "study.json").read_text()
     city.fails |= {"base_000"}
     assert city.study("--runs", "3", "--again") == 1 and city.names() == ["base_000"]
     out = capsys.readouterr().out
     assert "base_000, the project as it is, failed, so the study stops here" in out
     assert "no run finished, so" in out and (city.folder / "study.json").read_text() == before
+
+
+def test_a_study_whose_drawn_runs_all_fail_stops_and_keeps_the_finished_one(city, capsys):
+    assert city.study("--runs", "1") == 0
     city.fails = {f"{s}_{k:03d}" for s in ("base", "short") for k in range(9)} - {"base_000"}
     type(city).fails = city.fails
     assert city.study("--runs", "3", "--again") == 1 and len(city.names()) < 6

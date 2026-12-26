@@ -14,7 +14,8 @@ from .data import DataContext, factorise, key_text
 from .engine import SAMPLE_KEY, CompiledModel
 from .errors import DataError
 from .narrow import wide_numpy
-from .spec_tree import LEGS, VIA_NS, Ref
+from .spec_tree import LEGS, VIA_NS, Ref, own_destination
+from .viazone import VIA_KEY
 
 # the entries of od: a namespace is read by; a leg through od.via may lack a zone, and is blank then
 _READ_BY = {ns: leg[-1:] if ns in VIA_NS else leg for ns, leg in LEGS.items()}
@@ -28,6 +29,8 @@ def blank_keys(
     reads or its sample model needs. unit: the table the choosers are rows of. given: their columns that the reader of
     a logsum fills in."""
     spec, no = compiled.spec, np.zeros(choosers.height, bool)
+    if compiled.draws_via:
+        given = given | {spec.od["via"].name}
     found: dict[str, np.ndarray] = {}
 
     def place(ref: Ref) -> tuple[str, Ref | None]:
@@ -77,7 +80,11 @@ def blank_keys(
             read(ref)
         for end in _READ_BY.get(ref.ns, ()):
             key = spec.od.get(end)
-            if not isinstance(key, Ref) or is_given(key) or (end == "dest" and spec.alternatives_from):
+            if (
+                not isinstance(key, Ref)
+                or is_given(key)
+                or (end == "dest" and spec.alternatives_from and not own_destination(spec.od))
+            ):
                 continue  # one period or zone for all, or the alternatives
             if not (end.endswith("period") and (ref.pinned or _has_no_periods(ctx, ref))):
                 note(key, _empty(read(key)))
@@ -103,7 +110,7 @@ def blank_keys(
             dest = sub.spec.od.get("dest")
             filled = given | set(spec.logsum_inputs.get(name) or ())
             filled |= {dest.name} if spec.alternatives_from and isinstance(dest, Ref) else set()
-        elif name != SAMPLE_KEY:
+        elif name not in (SAMPLE_KEY, VIA_KEY):
             continue
         for column, rows in blank_keys(sub, ctx, choosers, unit, filled).items():
             found[column] = found.get(column, no) | rows

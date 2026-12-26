@@ -22,6 +22,7 @@ from typing import Any, TypeVar
 
 from .errors import SpecError
 from .spec import _ALTERNATIVES, ChoiceModel, parse_spec
+from .spec_tree import ALT
 
 T = TypeVar("T")
 
@@ -160,6 +161,8 @@ def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
         object.__setattr__(
             model, "sample", replace(model.sample, spec=str(named_file(path, model.sample.spec, folders)))
         )
+    if model.logsum_via:
+        object.__setattr__(model, "logsum_via", str(named_file(path, model.logsum_via, folders)))
     if model.files:
         object.__setattr__(model, "files", {t: str(named_file(path, f, folders)) for t, f in model.files.items()})
     return model
@@ -286,6 +289,19 @@ def _load_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
 def load_logsum_spec(model: ChoiceModel, name: str) -> ChoiceModel:
     """The model a spec names under logsums: as `name`. One spec may serve two logsums (to and from a stop)."""
     return load_spec(model.logsums[name], name=name, folders=model.folders)
+
+
+def load_via_spec(model: ChoiceModel) -> ChoiceModel:
+    """The model a spec names under logsum_via:, checked to choose a zone as od.via."""
+    if model.logsum_via is None:
+        raise SpecError(f"{model.name} has no logsum_via: to load")
+    sub = load_spec(model.logsum_via, folders=model.folders)
+    where = f"{model.name}: logsum_via: {Path(model.logsum_via).name}"
+    if not sub.alternatives_from or sub.od.get("via") != ALT:
+        raise SpecError(f"{where} must choose the via zone: a spec with alternatives_from: zones and od.via: alt")
+    if sub.sample or sub.logsums or sub.shadow_pricing or sub.sequence:
+        raise SpecError(f"{where} is worked out for every destination, so it has no sample, logsums, prices or rounds")
+    return sub
 
 
 def load_sample_spec(model: ChoiceModel) -> ChoiceModel:

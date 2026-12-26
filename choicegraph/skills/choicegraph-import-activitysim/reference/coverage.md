@@ -33,17 +33,17 @@ one logsum was 0.007 off.
 | joint_tour_destination, joint_tour_scheduling | plain models | 40 seeds |
 | non_mandatory_tour_frequency, non_mandatory_tour_destination, non_mandatory_tour_scheduling | generation kind, plain models | 40 seeds |
 | tour_mode_choice_simulate | `tour_mode_choice` (mode kind) | 40 seeds |
-| park_and_ride_lot_choice | plain model through the lot; lot capacity in the mode kind | ActivitySim's unit test data only |
+| park_and_ride_lot_choice | plain model through the lot ([park and ride](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html)); lot capacity in the mode kind; a lot for each destination in the logsums | choice by choice on MTC with made-up lots, all the same |
 | atwork_subtour_frequency, _destination, _scheduling, _mode_choice | generation kind, plain models | 40 seeds |
 | stop_frequency | generation kind | 40 seeds |
 | trip_purpose, trip_destination, trip_purpose_and_destination | plain, stops kind, step `activitysim.trip_purpose_and_destination` | 40 seeds (no trip fails on MTC, so the retries ran only in tests) |
 | trip_scheduling | departures kind | 40 seeds |
 | trip_scheduling_choice, trip_departure_choice | plain, leg_departures kind | same utilities to 3e-14 on MTC with ARC's specs |
 | trip_mode_choice | plain model | 40 seeds |
-| parking_location | plain model through the parking zone | choice by choice on prototype_arc with parking switched on: all 1,703 the same |
+| parking_location | plain model through the parking zone | choice by choice on prototype_arc, imported with parking switched on: all 4,207 the same |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
 | summarize | the core's `models/summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
-| write_trip_matrices | the core's `od_matrices` step and step `activitysim.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips |
+| write_trip_matrices | the core's `od_matrices` step and the steps `activitysim.write_trip_matrices` and, where trips park, `activitysim.parked_trip_ends` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips. ARC's with parking: all 70 equal ActivitySim's, [but for its evening hours](import.md#what-is-left-in-activitysims-examples) |
 
 ## Gaps
 
@@ -51,14 +51,11 @@ one logsum was 0.007 off.
   row a cell, not a column a mode or purpose, and bins as `lo` and `hi`. The trip
   preprocessor's times and costs are not ported, since no output reads them.
 - write_trip_matrices divides by one sample rate for the run, not by a sample_rate
-  column that differs by household, and does not move a drive trip's ends
-  to its parking zone (ActivitySim does when parking location ran; a project can
-  give od_matrices its own origin and destination columns).
+  column that differs by household.
 - The cross-border models have not run against ActivitySim's cross-border example,
   which needs SANDAG's own extension code, and no cross-border project ships here.
-- Park and ride is checked only on ActivitySim's unit test data; no example uses it.
-- Parking location: no example ships parking data. A trip with no parking zone
-  available stops the run, where ActivitySim gives it -1.
+- Park and ride is checked with made-up lots, as no example of ActivitySim's has any.
+- Parking location: no example ships parking data, so it is checked on made-up parking zones only.
 - Shadow pricing: the simulation method can't start from saved prices. The ctramp method
   assumes the size term is log(1 + target) with a
   coefficient of 1.

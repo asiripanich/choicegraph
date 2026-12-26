@@ -1,0 +1,29 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="How a drive trip chooses the zone it parks in. The trip goes from its origin to its destination. Four zones lie between them. Two are marked as parking zones and lie within half a mile of the destination, so the trip chooses between them: the skims from the origin to the parking zone are ov. (op_skims in ActivitySim), those from the parking zone on to the destination are vd. (pd_skims). The other two are not available: one is no parking zone, and one is more than half a mile from the destination.">
+  <defs><marker id="cg-apark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-name" x="205" y="22" text-anchor="middle">ov.</text>
+  <text class="cg-sub" x="205" y="40" text-anchor="middle">op_skims: by car</text>
+  <text class="cg-name" x="440" y="22" text-anchor="middle">alt.</text>
+  <text class="cg-sub" x="440" y="40" text-anchor="middle">the zones, one alternative each</text>
+  <text class="cg-name" x="675" y="22" text-anchor="middle">vd.</text>
+  <text class="cg-sub" x="675" y="40" text-anchor="middle">pd_skims: the rest of the way</text>
+  <rect class="cg-box" x="10" y="140" width="130" height="50" rx="10"/>
+  <text class="cg-name" x="75" y="170" text-anchor="middle">origin</text>
+  <rect class="cg-box" x="740" y="140" width="130" height="50" rx="10"/>
+  <text class="cg-name" x="805" y="170" text-anchor="middle">destination</text>
+  <rect class="cg-cmd" x="310" y="58" width="260" height="50" rx="10"/>
+  <text class="cg-name" x="440" y="79" text-anchor="middle">parking zone</text>
+  <text class="cg-sub" x="440" y="97" text-anchor="middle">price, free and long-term spaces</text>
+  <rect class="cg-cmd" x="310" y="118" width="260" height="50" rx="10"/>
+  <text class="cg-name" x="440" y="139" text-anchor="middle">parking zone</text>
+  <text class="cg-sub" x="440" y="157" text-anchor="middle">price, free and long-term spaces</text>
+  <rect class="cg-box" x="310" y="178" width="260" height="50" rx="10" stroke-dasharray="5 4"/>
+  <text class="cg-sub" x="440" y="199" text-anchor="middle">over half a mile from the destination:</text>
+  <text class="cg-sub" x="440" y="216" text-anchor="middle">not available</text>
+  <rect class="cg-box" x="310" y="238" width="260" height="50" rx="10" stroke-dasharray="5 4"/>
+  <text class="cg-sub" x="440" y="259" text-anchor="middle">is_parking_zone is false:</text>
+  <text class="cg-sub" x="440" y="276" text-anchor="middle">not available</text>
+  <path class="cg-arrow" d="M144,158 C220,150 230,83 304,83" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M144,166 C220,162 230,143 304,143" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M574,83 C650,83 660,150 734,158" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M574,143 C650,143 660,162 734,166" marker-end="url(#cg-apark)"/>
+</svg>

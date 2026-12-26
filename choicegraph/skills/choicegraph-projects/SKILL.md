@@ -116,7 +116,8 @@ says to delete it.
   `reference/loops.md` has every key.
 - **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: neither). `state: false`
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
-  resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole.
+  resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
+  (default false) fills the choice log's `margin` column: how far ahead of the runner-up each choice came, with `method: eet`.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
   project that extends another overrides one value by listing it alone. A
   coefficient is an estimated value (see "An estimation" below); a constant is not.
@@ -174,6 +175,9 @@ vary:
    `?`**, and say which numbers were varied: what the study does not vary is not in the range.
 
 Ask the user for the ranges, or say that they are your own guess: they decide the answer.
+
+To see it instead of reading it, the Compare tab of `choicegraph ui` puts several studies side by side: what each one varies,
+the ranges, and each run behind a number.
 
 ## A calibration
 

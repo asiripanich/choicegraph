@@ -84,8 +84,7 @@ choices. `run --seed K` runs with another, and `run --seeds N` with N of them
   some choosers between the alternatives that did not change. The ActivitySim starter projects set it, so
   their runs compare with ActivitySim's own.
 
-The shares are the same either way, and so is the run time. The log's `margin` column says how far ahead of
-the runner-up each choice came.
+The shares are the same either way, and so is the run time.
 
 <details>
 <summary>Which choices the method covers, and the exceptions</summary>
@@ -252,6 +251,7 @@ save:
   reasons: 1%            # whose reasons to keep, for `choicegraph explain`; default: none
   checkpoints: all       # save the run after each step, to carry on from; default: none
   state: false           # keep the results only, not what `state/` holds to read back; default: true
+  margin: true           # keep how far ahead of the runner-up each choice came; default: false
 ```
 
 | key | takes | more |
@@ -259,8 +259,9 @@ save:
 | `reasons` | `none`, `all`, a share of the households such as `1%`, or `{households: [1001, 1002]}` | [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
 | `checkpoints` | `none`, `all`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) |
 | `state` | `true` or `false` | below |
+| `margin` | `true` or `false` | [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#how-big-it-is) |
 
-Leave `save:` out and a run keeps its state, no reasons and no checkpoints.
+Leave `save:` out and a run keeps its state, no reasons, no checkpoints and no margins.
 
 The tables are the step `write_tables`, which an ActivitySim starter lists in
 its `outputs` stage. It reads the package's `models/write_tables.yaml`, in ActivitySim's names, with the id columns first

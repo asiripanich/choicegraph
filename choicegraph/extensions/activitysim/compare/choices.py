@@ -15,7 +15,7 @@ import polars as pl
 
 from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.core.steps.steps import ModelStep
-from choicegraph.data import positions
+from choicegraph.data import RowIndex, positions
 
 from .columns import differing
 from .tables import Tables, column_of, ids_in, whole
@@ -77,6 +77,8 @@ class Theirs:
         elif step.as_column is not None and result.labels is None and theirs is not None:  # the option is the value
             row = positions(theirs[theirs.columns[0]].to_numpy(), result.keys)
             their = whole(theirs[step.as_column[0]])[row].fill_null(-1).cast(pl.Int64).to_numpy()
+        elif result.labels is not None and (chosen := self.of(step, model, after)) is not None:
+            their = np.append(chosen["option"].to_numpy(), -1)[RowIndex(chosen["key"].to_numpy()).find(result.keys)]
         else:
             return None
         unknown = np.full(len(result.keys), np.nan)
