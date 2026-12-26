@@ -550,7 +550,7 @@ match.
 - Speed: about 0.7 microseconds a pair on one core on the full MTC region, where NumPy took about 6.
 - Compiled once on a machine (about 10 s for a 21-mode nested logit) and kept in
   `~/.cache/choicegraph`, or the folder `CHOICEGRAPH_CACHE` names, for the user alone
-  (see [install](../install.md)).
+  (see [compiled kernels](../performance.md#compiled-kernels)).
 - Computed with NumPy instead: a logsum model with `alternatives_from:`, a `sample:` or
   `logsums:` of its own, legs through a third zone (`dp.`, `ov.` and the like),
   [two zone levels](../two-zone.md), or fewer than 4,096 pairs.
