@@ -65,6 +65,8 @@ run side by side on one machine when they fit in memory. The whole region with t
   imported, SEMCOG's without its four university models, and with
   [shadow prices](import-activitysim.md#shadow-prices) where the configs use them
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
+- **Telework.** [Two models](extensions/activitysim/telework.md) of who works at home for some hours of the day and for
+  how long, as in ActivitySim's main version after 1.6.0, also from an import.
 - **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
   inside their tolerance.
 - **Calibration.** [`choicegraph calibrate NAME`](calibration.md) moves coefficients of several models together

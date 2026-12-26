@@ -141,6 +141,15 @@ VIDEOS = (
         commit="52fb0d89c7ef4f8b0fdbee78f4d3befdaffe997c",
         section="#shadow-prices",
     ),
+    Video(
+        "telework",
+        "Two telework models",
+        "0:55",
+        "extensions/activitysim/telework",
+        "Who does some of the day's work at home, and for how long, with the same choices as ActivitySim.",
+        "Made with the development version, December 2026",
+        commit="7e5a282f8656f0a3edec16ea5021b2314c1c844a",
+    ),
 )
 
 
