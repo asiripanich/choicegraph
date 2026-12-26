@@ -214,6 +214,7 @@ class Model:
             names=names,
             kinds=self.kinds,
             blanks=self.tables.with_blanks(),
+            chosen=self.tables.chosen(),
             folder=self.folder,
         )
         file = str(self.yml["INDIV_AND_HHSIZE1_SPEC"])
@@ -597,6 +598,7 @@ class Model:
             members=lambda cond: self.tables.count_members(cond, self.constants, self._choosers()),
             missing=self.tables.missing(self.unit),
             blanks=blank_with(self.prepare, self.tables.with_blanks()),
+            chosen=self.tables.chosen() - self.prepare.keys(),
             also="" if self.lots is None else str(self.over["spec"].get("filter", "")),
         )
 

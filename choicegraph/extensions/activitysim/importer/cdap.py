@@ -13,16 +13,17 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Collection
 from pathlib import Path
 
 import polars as pl
 
 from . import spec as imp, ties
 from .coefficients import Coefficients
-from .configs import Configs, extension_yaml, read_table
+from .configs import Configs, read_table
 from .folder import ModelsFolder
 from .tables import reasons
-from .translator import ImportError_, Translator
+from .translator import ImportError_, Translator, no_if_blank
 
 
 def interactions(csv: Path) -> list[dict]:
@@ -42,7 +43,9 @@ def interactions(csv: Path) -> list[dict]:
     return out
 
 
-def fixed_proportions(csv: Path, constants: dict, names: dict, kinds: dict[str, str] | None = None) -> dict:
+def fixed_proportions(
+    csv: Path, constants: dict, names: dict, kinds: dict[str, str] | None = None, chosen: Collection[str] = ()
+) -> dict:
     """FIXED_RELATIVE_PROPORTIONS_SPEC as a spec of log shares: a person's alternative is
     chosen in proportion to the row that its expression selects."""
     df = read_table(csv, "Expression")
@@ -55,7 +58,7 @@ def fixed_proportions(csv: Path, constants: dict, names: dict, kinds: dict[str, 
             value = (row[alt] or "").strip()
             if value in ("", "0", "0.0") or not row["Expression"]:
                 continue
-            cond = ast.unparse(translator.translate(row["Expression"]))
+            cond = ast.unparse(no_if_blank(translator.translate(row["Expression"]), chosen))
             terms.append(f"{value} * ({cond})")
         total = " + ".join(terms) or "0"
         attributes[alt] = {"fixed": f"log(max({total}, 1e-300))"}
@@ -72,23 +75,6 @@ def fixed_proportions(csv: Path, constants: dict, names: dict, kinds: dict[str, 
     }
 
 
-def _flags() -> set[str]:
-    """The persons columns a model writes as a yes or no for its choosers only (work_from_home): null for the rest."""
-    return {
-        str(col)
-        for entry in extension_yaml("models.yaml")["models"].values()
-        if isinstance(entry.get("as"), dict) and entry.get("choosers") == "persons"
-        for col in entry["as"]
-    }
-
-
-def _flag_reads(spec: dict) -> dict:
-    """chooser.work_from_home as `chooser.work_from_home == True`: ActivitySim has False for a person the model did
-    not choose for, and here the column is missing there (the way SANDAG's cdap specs read it)."""
-    read = re.compile(rf"(?<!isnull\()\bchooser\.({'|'.join(sorted(_flags()))})\b(?! ==)")
-    return imp.change_strings(spec, lambda text: read.sub(r"(chooser.\1 == True)", text))
-
-
 def import_cdap(
     yml: dict,
     cfgs: Configs,
@@ -97,6 +83,7 @@ def import_cdap(
     names: dict,
     kinds: dict[str, str],
     blanks: set[str],
+    chosen: set[str],
     folder: ModelsFolder,
 ) -> tuple[imp.Imported, int, dict]:
     """Put cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv into `folder`.
@@ -120,6 +107,7 @@ def import_cdap(
         names=names,
         kinds=kinds,
         blanks=blanks,
+        chosen=chosen,
         header="from ActivitySim's cdap_indiv_and_hhsize1.csv",
     )
     indiv.yaml["coefficients"] = "cdap.csv"
@@ -153,7 +141,7 @@ def import_cdap(
     more = [n for n in shared["name"] if n not in set(indiv.sources["name"])]
     more_sources = ties.records((n, "", "", *from_.get(n, (n, n in coefs.held))) for n in more)
     indiv.sources = pl.concat([indiv.sources, more_sources])
-    folder.add("cdap_indiv", _flag_reads(indiv.yaml), indiv.header)
+    folder.add("cdap_indiv", indiv.yaml, indiv.header)
     persons = yml.get("PERSON_TYPE_MAP") or {}
     members = {
         "model": "cdap",
@@ -172,5 +160,5 @@ def import_cdap(
         "interactions": rows,
     }
     folder.add("cdap", members)
-    folder.add("cdap_extra", _flag_reads(fixed_proportions(prop_csv, constants, names, kinds)))
+    folder.add("cdap_extra", fixed_proportions(prop_csv, constants, names, kinds, chosen))
     return indiv, len(rows), {"workers": persons.get("WORKER") or [], "children": persons.get("CHILD") or []}

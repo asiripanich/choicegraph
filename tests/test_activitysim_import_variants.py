@@ -8,8 +8,11 @@ import polars as pl
 import yaml
 
 from choicegraph.core.lint.graph import describe
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
 from choicegraph.extensions.activitysim.importer.project import import_project
 from choicegraph.extensions.activitysim.importer.report import Report
+from choicegraph.spec import parse_spec
 from mtcdata import asim_configs
 
 EXTENDED = ("prototype_mtc_extended", "prototype_mtc")
@@ -307,6 +310,27 @@ def test_an_interaction_of_cdap_keeps_its_number_where_a_term_has_its_name(tmp_p
     assert [e["rows"] for e in said["parameters"] if e["name"] == name] == [{"cdap": [f"{name}_interaction"]}]
 
 
+def test_a_term_of_cdap_reads_a_yes_or_no_as_a_no_for_those_a_model_did_not_choose_for(tmp_path):
+    """A blank here, and False in ActivitySim's table: each way to ask for it is one condition."""
+    spec = "cdap_indiv_and_hhsize1.csv"
+    asks = ["work_from_home == False", "work_from_home == 0", "~work_from_home", "@df.work_from_home < 1"]
+    asks += [
+        "@df.work_from_home.isin([0])",
+        "@~df.work_from_home.isna() & ~df.work_from_home",
+        "work_from_home != True",
+    ]
+    rows = "".join(f"\nAt work {i},{ask},,{i + 1},\n" for i, ask in enumerate(asks))
+    variant(
+        tmp_path, MTC, ["cdap"], {spec: theirs("prototype_mtc", spec) + rows + "\nAt home,work_from_home == True,,9,\n"}
+    )
+    terms = [u.partition(" * ")[2] for u in model(tmp_path, "cdap_indiv")["utilities"] if "work_from_home" in str(u)]
+    assert len(terms) == len(asks) + 1 and terms[-1] == "(chooser.work_from_home == True)"
+    m = {"model": "m", "unit": "persons", "alternatives": ["N"], "utilities": terms[:-1]}
+    persons = pl.DataFrame({"id": [1, 2, 3], "work_from_home": [True, False, None]})
+    got = compile_model(parse_spec(m), {}).bind(DataContext({"persons": persons}, {"persons": "id"}, {})).utilities()
+    assert got[:, 0].tolist() == [0, len(asks), len(asks)]
+
+
 def test_a_999_row_of_cdap_reads_a_blank_as_pandas_does(tmp_path):
     spec, persons = "cdap_indiv_and_hhsize1.csv", "annotate_persons.csv"
     files = {
@@ -317,7 +341,7 @@ def test_a_999_row_of_cdap_reads_a_blank_as_pandas_does(tmp_path):
     variant(tmp_path, MTC, ["initialize_households", "cdap"], files)
     rules = model(tmp_path, "cdap_indiv")["availability"]
     assert rules["M"].endswith("not (not isnull(chooser.class_size) and chooser.class_size < 20)")
-    assert rules["N"] == "not (isnull(chooser.work_from_home) or (chooser.work_from_home == True) != 1)"
+    assert rules["N"] == "not ((not isnull(chooser.work_from_home) and chooser.work_from_home == True) != 1)"
 
 
 def test_the_modes_of_a_chauffeur_and_an_escortee_match_unless_the_mode_choice_says_not(tmp_path):

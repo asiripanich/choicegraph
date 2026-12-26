@@ -1169,6 +1169,35 @@ def settled(tree: ast.expr, blanks: Collection[str] | None = None, *, test: bool
     return (settle.test if test else settle.visit)(copy.deepcopy(tree))
 
 
+def no_if_blank(tree: ast.expr, chosen: Collection[str], kept: Collection[ast.expr] = ()) -> ast.expr:
+    """tree with a blank of a column of `chosen`, a yes or no that a model gives its choosers only (work_from_home), read as
+    a no: ActivitySim has False for everyone else. kept: parts to leave as they are, the import's own tests."""
+
+    class Read(ast.NodeTransformer):
+        def visit(self, node: ast.AST) -> Any:
+            return node if node in kept else super().visit(node)
+
+        def visit_Attribute(self, node: ast.Attribute) -> ast.expr:
+            return ast.Compare(node, [ast.Eq()], [ast.Constant(True)]) if node.attr in chosen else node
+
+        def visit_Compare(self, node: ast.Compare) -> ast.AST:
+            match node:
+                case ast.Compare(ast.Attribute(_, name), [ast.Eq()], [ast.Constant(True)]) if name in chosen:
+                    return node  # it is so already
+            return self.generic_visit(node)
+
+        def visit_Call(self, node: ast.Call) -> ast.AST:
+            match node:
+                case ast.Call(ast.Name("isnull"), [ast.Attribute(_, name)]) if name in chosen:
+                    return ast.Constant(False)
+                case ast.Call(ast.Name("where"), [test, _, ast.Attribute(_, name) as x]) if name in chosen:
+                    if _holds_for_a_blank(test, x):  # x.fillna(value)
+                        return self.visit(x)
+            return self.generic_visit(node)
+
+    return Read().visit(tree)
+
+
 def guarded(tree: ast.expr, blanks: Collection[str], links: Collection[str] = ()) -> ast.expr:
     """A rule of availability: whose comparisons with a blank of one of `blanks` are false, as in pandas, and != true: a
     rule that a blank decides stops the run. Those with one of `links` itself are so already."""

@@ -194,6 +194,8 @@ Some of ActivitySim's ways to write a row need care:
   tests or fills (`.isna()`, `.fillna(0)`), those with an empty cell in the data file, and those that a row makes from one
   of them, also in a -999 row. It looks for the data files in the `data` folder next to the configs, and the notes of the
   report name those that are not there.
+- **A yes or no that a model gives its choosers only** (`work_from_home`, `free_parking_at_work`) is false in ActivitySim for
+  everyone else, and a blank here. A spec's row therefore reads `chooser.work_from_home == True`, which is false for a blank.
 - **A division of whole numbers by 0** (`df.cars // df.workers`, `%`) is infinite or a blank in a row that starts with
   `@` or makes a column, and 0 in the other rows of a spec, as in ActivitySim. A utility that comes out infinite or
   blank stops the run, here too.

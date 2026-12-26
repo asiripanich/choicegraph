@@ -360,6 +360,17 @@ class Tables:
         lookups = {c for made in self.needed.values() for c, text in made.items() if str(text).endswith(", None)")}
         return lookups | self.empty | self.blanks
 
+    def chosen(self) -> set[str]:
+        """The persons columns that a model gives its choosers only, as a yes or no (work_from_home): a blank for the others,
+        for whom ActivitySim has False. Not one that no model has written and the input file has."""
+        given = {
+            str(column)
+            for entry in extension_yaml("models.yaml")["models"].values()
+            if isinstance(entry.get("as"), dict) and entry["choosers"] == "persons"
+            for column in entry["as"]
+        }
+        return given - (set(self.columns.get("persons", ())) - self.done.get("persons", set()))
+
     def discover(self, table: str, column: str) -> None:
         """A spec reads this column. One that a table with no list of columns in the settings is not known to have is
         the input file's."""

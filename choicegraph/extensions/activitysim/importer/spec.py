@@ -25,7 +25,7 @@ from choicegraph._yaml import Dumper, to_yaml
 from . import ties
 from .coefficients import Coefficients
 from .configs import extension_yaml
-from .translator import ImportError_, Translator, guarded, inlined, note_kind, says
+from .translator import ImportError_, Translator, guarded, inlined, no_if_blank, note_kind, says
 
 # The columns that say what a chooser of a tour mode choice is. A logsum has choosers that are no tours or have no hours
 OF_A_TOUR = ("is_tour", "has_hours")
@@ -197,6 +197,7 @@ def import_spec(
     members: Callable[[ast.expr], str] | None = None,
     missing: Mapping[str, ast.expr] | None = None,
     blanks: Collection[str] = (),
+    chosen: Collection[str] = (),
     also: str = "",
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
@@ -207,6 +208,7 @@ def import_spec(
     kinds, members, missing: what the translator asks of the tables (Translator)
     also:      more text of the spec that reads the attributes `derived`
     blanks:    chooser columns that are a blank for some: a rule that compares one does not hold for them, as in pandas
+    chosen:    columns of a yes or no that a model gives its choosers only, and so a no for everyone else
 
     Each row is one term of `utilities:`. Its cells are one row of the coefficients CSV:
     `value` when every alternative reads the same coefficient, else a column per
@@ -252,6 +254,7 @@ def import_spec(
             continue  # a row with no coefficient in any column is no term, whatever its expression reads
         try:
             tree = translator.translate(temporary[2] if temporary else expr)
+            tree = no_if_blank(tree, chosen, kept=[*translator.missing.values()])
         except ImportError_ as exc:
             skipped.append((label, expr, str(exc)))
             continue
