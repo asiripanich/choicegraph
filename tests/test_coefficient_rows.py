@@ -149,6 +149,11 @@ def test_a_row_given_under_two_models_of_a_file_is_an_error(tmp_path, parent):
         ({"tour_mode": "name,value\nb_cots,-0.7\n"}, "no coefficient 'b_cots'; did you mean 'b_cost'?"),
         ({"tour_mod": "name,value\nb_cost,-0.7\n"}, "the project has no model tour_mod; closest: tour_mode"),
         ({"tour_mode": "name,value\nsample.b_cost,1\n"}, "no model 'sample' that it reads"),
+        (
+            {"tour_mode": "name,index,value\nasc,low/bus,1\nb_cost,,\n"},
+            "coefficients.tour_mode: tour_mode: b_cost has no value",
+        ),
+        ({"tour_mode": "name,index,value\nb_cost,,1\nasc,new/bus,\n"}, "asc[new/bus] has no value: a changed row"),
     ],
 )
 def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
