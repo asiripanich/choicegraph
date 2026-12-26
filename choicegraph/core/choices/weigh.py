@@ -13,7 +13,7 @@ from ...labels import labelled
 from ...rng import StepStream, alt_keys, error_terms
 
 PARTS = {"key": pl.Int64, "place": pl.Int64, "label": pl.String, "value": pl.Float64}
-SAME_MARGIN = 1e-6  # draws made again are the run's when the choice wins by the margin the run logged
+SAME = 1e-6  # draws made again are the run's when the choice wins by the logged margin, of which the log keeps seven digits
 
 
 @dataclass(frozen=True)
@@ -52,8 +52,8 @@ def draw_again(
     rows, best = np.arange(b.n), total.argmax(axis=1)
     won_by = total[rows, best] - np.where(np.arange(b.J) == best[:, None], -np.inf, total).max(axis=1, initial=-np.inf)
     margin = logged["margin"].fill_null(np.nan).to_numpy()
-    with np.errstate(invalid="ignore"):  # inf - inf: the only option it had
-        return draws, took[rows, best] & ((won_by == margin) | (np.abs(won_by - margin) < SAME_MARGIN))
+    # inf where it had one option only
+    return draws, took[rows, best] & np.isclose(won_by, margin, rtol=SAME, atol=SAME)
 
 
 def weigh(

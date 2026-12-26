@@ -59,6 +59,10 @@ SCHEMA = {
     "weight": pl.Float64,
     "margin": pl.Float64,  # method: eet: the choice's utility plus error, less the runner-up's (null otherwise)
 }
+# A row is held, in memory and on disk, with seven digits of these, not sixteen: random digits do not compress, and these
+# columns are most of the log. They are read as SCHEMA has them, so that sums over them lose nothing more.
+NARROW = dict.fromkeys(("prob", "logsum", "margin"), pl.Float32)
+HELD = {**SCHEMA, **NARROW}
 SKIMS_SCHEMA = {
     "run": pl.String,
     "model": pl.String,
@@ -201,7 +205,7 @@ class ChoiceLog:
                 ),
             },
             schema=SCHEMA,
-        )
+        ).cast(HELD)  # type: ignore[arg-type]  # polars stub: invariant Mapping key union
         why = None
         if result.reasons is not None and result.reasons.height:
             why = (
@@ -385,11 +389,11 @@ class ChoiceLog:
             at = TABLES.index(kind)
             held = [p[at] for (r, _, m), p in self._parts.items() if model in (None, m) and run in (None, r)]
             frames = [df for df in held if df is not None and df.height]
-            return pl.concat(frames).lazy() if frames else None
+            return _wide(pl.concat(frames).lazy(), kind) if frames else None
         files = self._stored(kind, model)
         if not files:
             return None
-        scan = pl.scan_parquet(files)
+        scan = _wide(pl.scan_parquet(files), kind)
         return scan if run is None else scan.filter(pl.col("run") == run)
 
     def _stored(self, kind: str, model: str | None) -> list[Path]:
@@ -622,6 +626,11 @@ def _write(folder: Path, kind: str, iteration: int, model: str, df: pl.DataFrame
     d.mkdir(parents=True, exist_ok=True)
     df.write_parquet(d / "part.tmp")  # then renamed: a checkpoint's hard link to the old file keeps its content
     (d / "part.tmp").replace(d / "part.parquet")
+
+
+def _wide(rows: pl.LazyFrame, kind: str) -> pl.LazyFrame:
+    """The choices as SCHEMA has them, or the reasons as they are."""
+    return rows.with_columns(pl.col(*NARROW).cast(pl.Float64)) if kind == "choices" else rows
 
 
 def _files(folder: Path, kind: str, model: str | None) -> list[Path]:
