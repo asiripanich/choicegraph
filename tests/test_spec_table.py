@@ -177,6 +177,20 @@ def test_tied_rows_are_an_error_unless_a_more_specific_row_settles_them():
     assert compile_model(m, coefs(*rows, ("asc", "work/0", None, 3.0, 3.0, 3.0)))
 
 
+def test_a_lone_star_matches_any_number_of_keys_and_the_alternative():
+    m = spec(["p.asc[hh.purpose, hh.cars, alt]", "p.b[alt] * hh.size"])
+    rows = [("asc", "*", None, 1.0, 1.0, 1.0), ("asc", "work/*", None, None, 2.0), ("b", "*", None, 3.0, 3.0, 3.0)]
+    model = compile_model(m, coefs(*rows))
+    assert model.parameter("asc", ("shop", "1", "bus")) == 1.0 and model.parameter("asc", ("work", "1", "bus")) == 2.0
+    assert model.parameter("asc", ("work", "1", "walk")) == 1.0  # work's walk cell is blank
+    assert model.parameter("b", ("car",)) == 3.0
+    row = model.value_row("asc", ("shop", "1", "bus"))
+    assert model.values.row(row) == ("asc", "*", 1.0, "bus")
+    assert model.coefficient_table("asc").rows() == [("work", "*", 1.0, 2.0, 1.0), ("*", "*", 1.0, 1.0, 1.0)]
+    both = compile_model(m, coefs(*rows, ("asc", "*/*", None, 4.0)))  # a * for each key says more than a lone one
+    assert both.parameter("asc", ("shop", "1", "car")) == 4.0 and both.parameter("asc", ("shop", "1", "bus")) == 1.0
+
+
 def test_a_lone_star_settles_no_tie():
     """It is the least specific row of all, so the lookup would take whichever tied row the file has first."""
     m = spec(["p.b[hh.income_group, hh.purpose, hh.cars]"])

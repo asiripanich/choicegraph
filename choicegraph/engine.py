@@ -346,17 +346,30 @@ class CompiledModel:
         where = self.spec.coefficients or f"{self.spec.name} coefficients"
         self._patterns: dict[str, list] = {}
         self._rows: dict[str, list] = {}
-        seen: dict[tuple, str] = {}
-        for n, idx, v, column in itertools.chain(self.coefficients.iter_rows(), self.constants.iter_rows()):
+        self._row_of: dict[tuple, int] = {}  # (name, pattern) -> the row of `values` it is from
+        lone: list[tuple[int, str, str, float, str]] = []  # the rows for any index of one alternative
+        given = itertools.chain(self.coefficients.iter_rows(), self.constants.iter_rows())
+        for i, (n, idx, v, column) in enumerate(given):
+            if idx == ANY and column:
+                lone.append((i, n, idx, v, key_text(column)))
             for keys in index_patterns(idx, f"{where}: {n}"):
                 pattern = (*keys, key_text(column)) if column else keys  # the alternative is the last key
-                if (n, pattern) in seen:
-                    raise SpecError(
-                        f"{where}: rows {n},{seen[(n, pattern)]} and {n},{idx} both give {n}[{KEY_SEP.join(pattern)}]"
-                    )
-                seen[(n, pattern)] = idx
+                if (n, pattern) in self._row_of:
+                    first = self.values["index"][self._row_of[n, pattern]]
+                    raise SpecError(f"{where}: rows {n},{first} and {n},{idx} both give {n}[{KEY_SEP.join(pattern)}]")
+                self._row_of[n, pattern] = i
                 self._patterns.setdefault(n, []).append((pattern, v))
                 self._rows.setdefault(n, []).append((pattern, idx))
+        lengths: dict[str, set[int]] = {}  # how many keys the spec reads a coefficient by
+        for read in self.spec.param_reads if lone else ():
+            lengths.setdefault(read.name, set()).add(len(read.index))
+        for i, n, idx, v, alt in lone:  # stands for a * for each key, where no row has those
+            for length in sorted(lengths.get(n, ())):
+                pattern = (*[ANY] * (length - 1), alt)
+                if (n, pattern) not in self._row_of:
+                    self._row_of[n, pattern] = i
+                    self._patterns[n].append((pattern, v))
+                    self._rows[n].append((pattern, idx))
         ties = [t for n, rows in self._rows.items() for t in _ties(n, rows, where)]
         if ties:
             raise SpecError("\n".join(ties))
@@ -422,14 +435,6 @@ class CompiledModel:
     def values(self) -> pl.DataFrame:
         """Every value a parameter can take: the rows of `coefficients`, then those of the project's `constants`."""
         return pl.concat([self.coefficients, self.constants.select(self.coefficients.columns)])
-
-    @functools.cached_property
-    def _row_of(self) -> dict[tuple, int]:
-        out = {}
-        for i, (n, idx, _, column) in enumerate(self.values.iter_rows()):
-            for keys in index_patterns(idx, n):
-                out[n, (*keys, key_text(column)) if column else keys] = i
-        return out
 
     def value_row(self, name: str, key: tuple = ()) -> int:
         """Which row of `values` gives parameter `name` its value at index `key`."""
