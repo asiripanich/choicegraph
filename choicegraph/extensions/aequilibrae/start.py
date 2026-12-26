@@ -73,7 +73,7 @@ def assignment(start: Start | None) -> Any:
             if self.iter > 1:
                 n = len(self._times)
                 parts = [np.eye(n)[-1], *(np.pad(aim, (0, n - len(aim))) for aim in self._aims)]
-                aim = sum(beta * part for beta, part in zip(self.betas, parts, strict=True))
+                aim = np.asarray(sum(beta * part for beta, part in zip(self.betas, parts, strict=True)))
                 now = np.pad(self._now, (0, n - len(self._now)))
                 self._now, self._aims = (1 - self.stepsize) * now + self.stepsize * aim, [aim, self._aims[0]]
             self._times.append(self.congested_time.astype(np.float32))
