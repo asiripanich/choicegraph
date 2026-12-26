@@ -7,7 +7,7 @@
 writes, so `choicegraph lint` can check the run before it starts and a run in blocks knows where it may go.
 
 
-```
+```text
 myregion/
   project.yaml                 names the package in run:
   packages/mysteps/

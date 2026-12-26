@@ -213,7 +213,7 @@ coefficients:
   tour_mode_choice: coefficients/tour_mode.csv    # a path in this project's folder
 ```
 
-```
+```csv
 name,index,value
 walk_ferry_ASC,eatout/WALK_LRF,1.2
 coef_age010_trn_multiplier,eatout,0.1
@@ -289,7 +289,7 @@ ends. `keep_versions: 1` on the [loop](loops.md) keeps one skim version instead 
 
 A package is a part of the model system with its own entities, models and steps:
 
-```
+```text
 packages/travel/
   package.yaml          which steps run, in order
   entities.yaml         entities and links the package uses

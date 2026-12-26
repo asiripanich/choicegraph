@@ -3,16 +3,6 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## Unreleased
-
-- `choicegraph estimate` fits the two vehicle models. Vehicle type: each vehicle of a household sees only those before it, as in a run.
-  Vehicle allocation: the vehicle a tour used, at the number of people who were in it. The survey needs what says each vehicle's type;
-  its range and cost come from the table of types.
-- The fit of a model with many coefficients over a long list of alternatives is about ten times as fast: 124 coefficients, 500 vehicle
-  types and 8,667 vehicles take 44 s on 4 cores.
-- An extension's kind that runs its model several times for each row can say how a survey holds those choices: `Kind.seen` and
-  `Kind.seen_in`.
-
 ## 0.2.0 (unreleased)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
@@ -277,7 +267,10 @@ Import a folder again to get the changes below: a project that an earlier versio
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
   corrected for the draws, for regions with tens of thousands of zones. Models that choose in rounds (tour scheduling,
   trip destination) see the hours that were free at their turn, and a household's day patterns and the party of a joint tour are fitted
-  as one choice. `examples/mtc_estimation` fits 24 models to the
+  as one choice. Each vehicle of a household sees only those before it, as in a run, and needs only what says its type: its range and
+  cost come from the table of types. The vehicle a tour used is fitted at the number of people who were in it. An extension's kind that
+  runs its model several times for each row says how a survey holds those choices: `Kind.seen` and `Kind.seen_in`.
+  `examples/mtc_estimation` fits 24 models to the
   survey of ActivitySim's estimation example and compares the answers with ActivitySim's.
 - `--accept` is the same code for `calibrate` and `estimate`: both write to the same files in the same way, say which rows of each
   file changed, and put every file back when the project does not read as it should with them.
