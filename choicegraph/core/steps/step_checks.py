@@ -10,7 +10,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -23,8 +23,8 @@ from ...errors import SpecError
 from ...kernels.plan import NotPlanned
 from ...kernels.utility_plan import GIVEN_NS
 from ...spec import ChoiceModel
-from ...spec_files import load_logsum_spec, load_sample_spec
-from ...spec_tree import SKIM_NS, Ref
+from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
+from ...spec_tree import SKIM_NS, ZONE_NS, Ref
 from ...yaml_lines import shown
 from ..choices.models import constants_of
 from ..packages.contract import LOG, LOG_IS_READ, Contract
@@ -37,7 +37,6 @@ from ..world.links import relations_of
 if TYPE_CHECKING:
     from ..lint.graph import SystemGraph
 
-ZONE_NS = {"orig", "dest"}
 _WRITES = {
     "attach": "attach",
     "update": "update",
@@ -214,6 +213,11 @@ def _leaves(value) -> list:
     if isinstance(value, dict):
         return [x for v in value.values() for x in _leaves(v)]
     return [x for v in value for x in _leaves(v)] if isinstance(value, list) else [value]
+
+
+def _own(spec: ChoiceModel, given: set[str]) -> set[Ref]:
+    """What the spec of a logsum reads, but for the chooser's columns that are given to it for each alternative."""
+    return {ref for ref in spec.requires() if ref.ns != "chooser" or ref.name not in given}
 
 
 @dataclass
@@ -409,15 +413,30 @@ class StepChecks:
             }  # the alternatives' columns it reads
             if inputs:
                 self.check_refs(f"{where} {model.name} logsum_inputs", model, inputs)
-            refs = {
-                r
-                for r in sub.requires()
-                if not (model.alternatives_from and r == dest) and not (r.ns == "chooser" and r.name in given)
-            }
+
+            each = {dest} if model.alternatives_from else set()
+            refs = _own(sub, given) - each
+            if (lots := self._via_spec(where, sub)) is not None:
+                refs.discard(sub.od["via"])  # drawn by the lots' model, for the same choosers and destinations
+                as_lots = replace(lots, choosers=model.choosers)
+                self.check_refs(f"{where} {model.name} logsum of {name}: logsum_via", as_lots, _own(lots, given) - each)
+                detail.append(f"with a {lots.name} for each destination")
             self.check_refs(f"{where} {model.name} logsum", as_chooser, refs)
             if name not in wanted:
                 self.report(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
             self.check_logsums(where, sub, [], (*seen, model.name))
+
+    def _via_spec(self, where: str, model: ChoiceModel) -> ChoiceModel | None:
+        """The model that draws the via zone of a mode choice whose logsum is read, when it names one that loads."""
+        if model.logsum_via is None:
+            return None
+        try:
+            lots = load_via_spec(model)
+        except BAD_SPEC as exc:
+            self.report(f"{where} {model.name}: logsum_via: {exc}")
+            return None
+        self.g.constants_read |= {constant for constant, _ in constants_of(lots)}
+        return lots
 
     def note_unavailable_coefficients(self, model: ChoiceModel) -> None:
         """Warn, from the specs alone, about a coefficient the spec uses whose value is -999 or lower: such a term

@@ -58,7 +58,7 @@ import numpy as np
 
 from ..evaluator import Evaluator, has_zone
 from ..spec import ChoiceModel
-from ..spec_tree import ALT, LEGS, PARAM, VIA_NS, leg_by_alternative
+from ..spec_tree import ALT, LEGS, PARAM, VIA_NS, leg_by_alternative, own_destination
 from .plan import (
     ALT_END,
     GIVEN,
@@ -222,7 +222,7 @@ class _UtilityPlanner(Planner):
         return Leg("", *leg_by_alternative(ns, self.spec.od), partial=ns in VIA_NS) if ns in LEGS else None
 
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
-        if ns in ("dest", ALT):
+        if ns == ALT or (ns == "dest" and not own_destination(self.spec.od)):
             return ALT_KIND
         if ns in GIVEN_NS:
             return GIVEN

@@ -96,7 +96,7 @@ class _Prepare:
     The positions the context finds are shared, so a related table's keys are indexed once per step."""
 
     def __init__(self, project: "Project", model: ChoiceModel, ctx: "StepContext", snap, rows, table):
-        self.project, self.model, self.snap = project, model, snap
+        self.project, self.model, self.ctx, self.snap = project, model, ctx, snap
         # the rows and the tables the chooser reaches through links stay in their stored (narrow) types for the
         # whole step; a chunk is widened when it is cut (chunk()), and a value read through a link is widened
         # when it is gathered (DataContext.related). The zones and the alternatives are read column by column
@@ -154,6 +154,7 @@ class _Prepare:
             positions=self.positions,
             also=self.model.alternatives_entity,
             skims=self.project.world.current_skims(),
+            streams=self.ctx.streams,
         )
 
     def chunk(self, rows: pl.DataFrame) -> pl.DataFrame:

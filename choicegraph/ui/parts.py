@@ -246,7 +246,7 @@ class Names:
             return self._column(token.text, [head, *rest], part)
         if head in SKIM_NS:
             return self._keep(token.text, lambda: self._leg(head, token.text, rest[0]))
-        if head in ("orig", "dest"):
+        if head in ("orig", "dest", "via"):
             return self._keep(token.text, lambda: self._zone(head, token.text, rest))
         if head == "logsum":
             return self._keep(token.text, lambda: self._logsum(rest[0]))

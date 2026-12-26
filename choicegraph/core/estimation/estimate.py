@@ -54,6 +54,7 @@ from ..._yaml import read_spec_yaml, read_yaml
 from ...engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
 from ...errors import SpecError
 from ...spec_tree import is_constant_name
+from ...viazone import VIA_KEY
 from ..choices.entity_choice import EntityChoice
 from ..packages.extensions import package_roots
 from ..project import Project
@@ -300,7 +301,8 @@ def _inside_logsums(compiled: CompiledModel, package: PackageDecl) -> set[tuple[
         if name == SAMPLE_KEY:
             continue
         if sub.spec.coefficients:
-            file = package.relative(compiled.spec.logsums[name]).parent / Path(sub.spec.coefficients).name
+            path = str(compiled.spec.logsum_via) if name == VIA_KEY else compiled.spec.logsums[name]
+            file = package.relative(path).parent / Path(sub.spec.coefficients).name
             out |= {(file, n) for n in sub.spec.parameter_names()}
         out |= _inside_logsums(sub, package)
     return out
@@ -1146,7 +1148,9 @@ def _hashes(compiled: CompiledModel) -> dict[str, str]:
         rows.setdefault(name if is_constant_name(name) else f"its coefficient {name}", []).append(row)
     out = {what: _hash(those) for what, those in rows.items()}
     for name, sub in compiled.submodels.items():
-        if name != SAMPLE_KEY:
+        if name == VIA_KEY:
+            out["the via zone of its logsum"] = _hash([_spec_hash(str(compiled.spec.logsum_via)), _hashes(sub)])
+        elif name != SAMPLE_KEY:
             out[f"the logsum of {name}"] = _hash([_spec_hash(compiled.spec.logsums[name]), _hashes(sub)])
     return out
 

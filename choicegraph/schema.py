@@ -512,6 +512,10 @@ CHOICE_SPEC = obj(
         ),
         "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
         "logsums": {"type": "object", "additionalProperties": STR},
+        "logsum_via": described(
+            STR,
+            "the spec that draws od.via (a park and ride lot) for each destination where another model reads this one's logsum",
+        ),
         "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
         "sample": obj(
             {
@@ -648,6 +652,14 @@ TARGET = obj(
         ),
         "source": described(STR, "where the numbers come from"),
         "value": described(STR, "the summary's column the target is for, when it is not the usual one"),
+        "widen": described(
+            BOOL,
+            "whether a row with n and no tolerance of its own is held no tighter than twice its sampling error (true)",
+        ),
+        "warn": described(
+            {"type": "array", "items": {"anyOf": [NUM, STR]}, "minItems": 2, "maxItems": 2},
+            "the sampling errors a calibration warns of, and warns of strongly, as shares of the target: [25%, 50%]",
+        ),
         "description": STR,
     },
     ("file", "tolerance"),

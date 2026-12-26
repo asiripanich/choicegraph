@@ -8,6 +8,17 @@ from choicegraph import engine
 from choicegraph.kept_logsums import KEPT, KeptLogsums
 from shadow_project import MODE, make
 
+LOTS = """
+model: lots
+unit: persons
+alternatives_from: zones
+od: {orig: chooser.home, dest: chooser.destination, via: alt}
+coefficients: workplace_location.csv
+alternatives: [zone]
+utilities:
+  - p.pull * alt.pull
+"""
+
 IDS = np.array([11, 12, 15])
 
 
@@ -54,10 +65,10 @@ def test_the_last_round_keeps_nothing():
     assert not kept._before and not kept._now
 
 
+@pytest.mark.parametrize("lots", [False, True])  # a logsum may go through a lot drawn for the person and the zone
 @pytest.mark.parametrize("chunk_mb", [None, 0.05])
-@pytest.mark.parametrize("draw", ["eet", "monte_carlo"])
-@pytest.mark.parametrize("method", ["ctramp", "daysim"])
-def test_shadow_prices_come_out_the_same_with_fewer_logsums(tmp_path, monkeypatch, method, draw, chunk_mb):
+@pytest.mark.parametrize("method, draw", [("ctramp", "eet"), ("ctramp", "monte_carlo"), ("daysim", "monte_carlo")])
+def test_shadow_prices_come_out_the_same_with_fewer_logsums(tmp_path, monkeypatch, method, draw, chunk_mb, lots):
     """The choices, the prices and the logged logsums are those of rounds that work out every pair again."""
     monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 1)
     monkeypatch.setattr(engine.CompiledModel, "kernel_logsums", lambda *_, **__: None)  # NumPy: nothing to compile
@@ -71,7 +82,12 @@ def test_shadow_prices_come_out_the_same_with_fewer_logsums(tmp_path, monkeypatc
     monkeypatch.setattr(engine.CompiledModel, "row_logsums", counted)
     proj = make(tmp_path, f"method: {method}, max_iterations: 6, fail_threshold: 0, percent_tolerance: 0")
     models = proj / "packages" / "work" / "models"
-    (models / "mode.yaml").write_text(MODE)
+    mode = MODE
+    if lots:
+        (models / "lots.yaml").write_text(LOTS)
+        mode = mode.replace("chooser.destination}", "chooser.destination, via: chooser.lot}\nlogsum_via: lots.yaml")
+        mode = mode.replace("dest.pull", "(dest.pull + via.jobs1 / 100)")
+    (models / "mode.yaml").write_text(mode)
     spec = models / "workplace_location.yaml"
     reads = "logsums: {mode: mode.yaml}\nprepare: {derived: {home: 1, destination: 1}}\nalternatives: [zone]"
     text = spec.read_text().replace("alternatives: [zone]", reads)

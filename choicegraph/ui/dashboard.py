@@ -81,6 +81,19 @@ class Dashboard:
             others = {table: text for table, text in filters.items() if table not in wrong}
             return {**self._said(self.board.view(base, [], others)), "wrong": wrong}
 
+    def spread(
+        self,
+        base: str,
+        runs: Sequence[str],
+        filters: Mapping[str, str],
+        anyway: Collection[str],
+        panel: str,
+        key: Sequence[object],
+        nest: bool,
+    ) -> dict:
+        """One row of a panel in every run behind it (Board.spread)."""
+        return self.board.spread(base, runs, filters, anyway, panel, key, nest)
+
     def reading(self) -> dict:
         """The run that is being read, as runs/ has it, for a page that waits (None when none is), and the how-manieth it is
         of the runs that are asked for."""
@@ -102,7 +115,7 @@ class Dashboard:
         """What a column holds in the rows of the run that these filters keep, and its unit."""
         out, words = self.board.values(run, table, column, filters), self._words()
         for v in out.get("values", ()):
-            v["said"] = _plain(words, v["value"], v["label"], column)
+            v["said"] = plain_value(words, v["value"], v["label"], column)
         about = (c for c in self.board.columns(run, table) if c["name"] == column)
         return {**out, "unit": next(about, {"unit": ""})["unit"]}
 
@@ -250,7 +263,7 @@ def _named(words: Words, panel: Mapping, key: Sequence[object], parts: Sequence[
         elif k in panel["clock"] and isinstance(hour := key[k], int):
             out.append(_hour(hour))
         else:
-            out.append(_plain(words, key[k], text, under, step))
+            out.append(plain_value(words, key[k], text, under, step))
     return out
 
 
@@ -267,7 +280,7 @@ def _bins(words: Words, of: str, unit: str) -> dict:
     return {"of": of.rpartition(".")[2], "unit": unit or (first if first in UNITS else "")}
 
 
-def _plain(words: Words, value: object, label: str, *under: str) -> str:
+def plain_value(words: Words, value: object, label: str, *under: str) -> str:
     """A value in words: what the project says of its code, else what words.yaml says, under the column or the step it is of,
     else its name tidied."""
     if isinstance(value, bool):
@@ -309,6 +322,16 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             query.get("page", ""),
             _count(query.get("asked") or "0"),
         )
+    if route == "spread":
+        return dashboard.spread(
+            query.get("base", ""),
+            _names(query.get("runs", "")),
+            _filters(query.get("filters", "")),
+            _names(query.get("anyway", "")),
+            query.get("panel", ""),
+            _key(query.get("key", "")),
+            query.get("nest") == "1",
+        )
     run, table = query.get("run", ""), query.get("table", "")
     if route == "runs":
         return {"runs": dashboard.board.runs()}
@@ -348,6 +371,17 @@ def do(dashboard: Dashboard, route: str, body: Mapping[str, object]) -> dict | N
 
 def _names(text: str) -> list[str]:
     return [name for name in text.split(",") if name]
+
+
+def _key(text: str) -> list[object]:
+    """What names a row of a panel, from JSON."""
+    try:
+        read = json.loads(text)
+    except ValueError:
+        read = None
+    if not isinstance(read, list) or any(isinstance(v, list | dict) for v in read):
+        raise SpecError(f"key is a list of what names a row, not {text[:80]!r}")
+    return read
 
 
 def _count(text: str) -> int:

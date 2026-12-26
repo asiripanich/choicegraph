@@ -16,8 +16,9 @@ from ..._yaml import read_spec_yaml
 from ...engine import SAMPLE_KEY, compile_model
 from ...errors import SpecError
 from ...spec import ChoiceModel, model_name
-from ...spec_files import load_logsum_spec, load_sample_spec, load_spec, named_file, reused
+from ...spec_files import load_logsum_spec, load_sample_spec, load_spec, load_via_spec, named_file, reused
 from ...spec_tree import CONSTANT_PREFIX, is_constant_name
+from ...viazone import VIA_KEY
 from ...yaml_lines import at_file
 from ..packages.decl import Declarations, PackageDecl
 from ..packages.extensions import find_spec_type
@@ -206,4 +207,6 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
         add(name, load_logsum_spec(model, name), path)
     if model.sample:
         add(SAMPLE_KEY, load_sample_spec(model), model.sample.spec)
+    if model.logsum_via and seen:  # a model chosen from has its own via zone; one whose logsum is read draws it
+        add(VIA_KEY, load_via_spec(model), model.logsum_via)
     return out

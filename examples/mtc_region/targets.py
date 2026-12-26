@@ -194,7 +194,8 @@ def mode_shares(observed: Table, samples: Table, run: Table) -> list[tuple]:
                     tolerance = 0.05
             # 0 is no target where no car is at hand, nor for the ways that the survey can't see
             if n or (purpose != "joint" and way not in ("drive alone", "drive to transit")):
-                out.append((*key, way, share, round(tolerance, 4), int(samples[key])))
+                counted_riders = way in transit  # by the operators, so the survey's size says nothing of them
+                out.append((*key, way, share, round(tolerance, 4), None if counted_riders else int(samples[key])))
     return out
 
 

@@ -245,10 +245,12 @@ class Tap:
     see(bound) is given the BoundModel of every chooser group a model computes utilities for (a round, a chunk of
     one), before anything is drawn; a kind that binds a model of its own hands over that one. logged, a table of key
     and option, makes micro choices come out as those the log holds in place of a draw (a finished run's choices, so the
-    rounds after them see what the run saw); a chooser it has no row for is drawn as usual."""
+    rounds after them see what the run saw); a chooser it has no row for is drawn as usual. without(ids) is given the
+    choosers that no alternative is open to, where they make no choice (allow_zero_probs) and so are not in `bound`."""
 
     see: Callable[[Any], None] | None = None
     logged: pl.DataFrame | None = None
+    without: Callable[[np.ndarray], None] | None = None
 
 
 TAP: ContextVar[Tap | None] = ContextVar("tap", default=None)
@@ -400,14 +402,17 @@ def _run_chunk(
         keep = keep_mask(compiled.spec.choosers, rows[id_column].to_numpy())
         return compiled.bind(ctx, rows, terms=keep is None or bool(keep.any()), skip_stranded=skips, **bind)
 
+    tap = TAP.get()
     bound = bound_to(choosers)
     while bound.stranded_error is not None:  # their households are skipped: the rest choose as they would have
         if zero and not isinstance(bound.stranded_error, BlankUtilities):
+            if tap is not None and tap.without is not None:
+                tap.without(np.asarray(bound.stranded_error.ids))
             choosers = _without(choosers, id_column, bound.stranded_error.ids)
         else:
             choosers = skip_choosers(choosers, id_column, bound.stranded_error)
         bound = bound_to(choosers)  # again, for the other kind of stop (no alternative, blank utilities)
-    if (tap := TAP.get()) is not None and tap.see is not None:
+    if tap is not None and tap.see is not None:
         tap.see(bound)
     P, LS = bound.probabilities_and_logsums()
     if entity is not None:

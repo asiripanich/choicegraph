@@ -152,6 +152,10 @@ def _spec(od, utility, **extra):
     [
         (_spec({"orig": "chooser.home"}, "p.b * ov.DRIVE_TIME"), "give od.via"),
         (_spec({"via": "alt"}, "p.b * vd.DRIVE_TIME"), "alt needs alternatives_from"),
+        (_spec({"orig": "chooser.home"}, "p.b * via.pnr_spaces"), "via. reads the zone of a chooser's od.via"),
+        (_spec({"via": "alt"}, "p.b * via.pnr_spaces", alternatives_from="zones"), "read the zone's columns as alt."),
+        (_spec({}, "p.b", logsum_via="lots.yaml"), "give od.via"),
+        (_spec({"via": "chooser.lot"}, "p.b", logsum_via="lots"), "name the spec file"),
         (_spec({"via": "lot"}, "p.b * vd.DRIVE_TIME"), "chooser column"),
         (
             _spec(
@@ -159,7 +163,7 @@ def _spec(od, utility, **extra):
                 "p.b * (ov.DRIVE_TIME + od.DRIVE_TIME)",
                 alternatives_from="zones",
             ),
-            "od. has no alternative",
+            "od. has no destination",
         ),
     ],
 )

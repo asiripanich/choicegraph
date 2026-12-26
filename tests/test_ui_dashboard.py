@@ -99,6 +99,18 @@ def test_the_view_has_the_boards_numbers_and_plain_words(app, city):
     assert ask(app, "/reading")[1] == {"reading": None}  # nothing is being read any more
 
 
+def test_a_row_is_asked_for_in_every_run_behind_it(app):
+    view = ask(app, "", base="base", runs="dearer", filters=POOR)[1]
+    row = panel(view, "tour_mode")["alternatives"][0]
+    what = {"base": "base", "runs": "dearer", "filters": POOR, "panel": "tour_mode"}
+    status, got = ask(app, "/spread", **what, key=json.dumps(row["key"]))
+    [point] = got["columns"]["dearer"]["points"]
+    assert status == 200 and point["change"] == row["changes"]["dearer"]["change"]
+    assert (point["run"], point["value"]) == ("dearer", row["values"]["dearer"]) and len(got["base"]) == 1
+    for key in ("", "walk", "{}", '["fly"]'):
+        assert ask(app, "/spread", **what, key=key)[0] == 409
+
+
 def test_a_run_of_other_people_is_refused_until_it_is_asked_for_anyway(app):
     view = ask(app, "", base="base", runs="other,dearer")[1]
     assert "other" in view["refused"] and [c["name"] for c in view["columns"]] == ["dearer"]
