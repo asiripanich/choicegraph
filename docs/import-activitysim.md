@@ -44,6 +44,7 @@ A model written in a region's own Python in `extensions/` is not imported.
 | `settings.yaml`: `input_table_list` | `inputs:` in `project.yaml` |
 | `settings.yaml`: `models:` | the run order: the steps in `packages/activitysim/package.yaml` |
 | a model's YAML, spec CSV and coefficients CSV | `packages/activitysim/models/<model>.yaml` and its CSV ([below](#how-a-spec-is-converted)) |
+| the mode choice that a `LOGSUM_SETTINGS` names, when `models:` does not run it | its spec, which the logsums read, without a step |
 | `annotate_persons.csv` and the other annotate files | derived columns in the package's `entities.yaml` |
 | a model's preprocessor | that spec's `prepare:` block |
 | `school_escorting.yaml` and its specs | a model for each of its three choices, and the MTC starter's steps that give the tours their escorts |

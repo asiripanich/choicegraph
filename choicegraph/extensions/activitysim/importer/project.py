@@ -12,6 +12,7 @@ fails until they are written by hand: the report (import_report.md) lists each r
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from importlib import resources
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
 from . import disaggregate, escorting, lots, scheduling, shadow, unread, vehicles
-from .configs import Configs, Settings, extension_yaml, header, read_table
+from .configs import NOT_FOUND, Configs, Settings, extension_yaml, header, read_table
 from .folder import ModelsFolder
 from .model import Import, Model, Planned
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
@@ -64,6 +65,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
         tables.assigned |= assigns.get(p.asim, set())  # a model's preprocessor runs before its own annotate files
         tables.links = _written([m for m in plan[i + 1 :] if m.shipped is None], links=True)
     steps = [*run.first, *steps]
+    plan += _logsums_alone(run)
     first = cfgs.dirs[0]
     name = name or re.sub(r"\W+", "_", (first.parent if first.name == "configs" else first).name)
     entities = _write_project(out, name, steps, run)
@@ -226,15 +228,7 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
             failed = exc
     for part in (*parts,) or (None,):
         label = f"{model}_{part.name}" if part else model
-        line = ModelLine(asim, label, 0, 0)
-        try:
-            if failed:
-                raise failed
-            Model(run, planned, line, part, parts).convert()
-        except UNREADABLE as exc:
-            run.folder.add(label, {"model": label, "unit": unit, "not_imported": [str(exc)]}, folded=True)
-            line.note = f"not imported: {exc}"
-        report.models.append(line)
+        line = _convert(planned, run, label, failed, part, parts)
         run.tables.done.setdefault(unit, set()).update(planned.writes)
         step = {"use": f"activitysim.{model}", "spec": f"models/{label}.yaml", **(over.get("step") or {})}
         if line.with_:
@@ -242,6 +236,45 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
         steps.append(step)
     then = (more for more in run.then.get(model, []) if planned.yml.get(more.get("setting", ""), True))
     return [*steps, *(dict(step) for more in then for step in more["steps"])]
+
+
+def _convert(
+    planned: Planned,
+    run: Import,
+    label: str,
+    failed: Exception | None = None,
+    part: scheduling.Part | None = None,
+    parts: Sequence[scheduling.Part] = (),
+) -> ModelLine:
+    """Write the files of a model, or of a part of its tours, <label>.yaml first. Returns its line of the report, which
+    says why if it cannot be converted. failed: why, if that is known before."""
+    line = ModelLine(planned.asim, label, 0, 0)
+    try:
+        if failed:
+            raise failed
+        Model(run, planned, line, part, parts).convert()
+    except UNREADABLE as exc:
+        stub = {"model": label, "unit": planned.entry["choosers"], "not_imported": [str(exc)]}
+        run.folder.add(label, stub, folded=True)
+        line.note = f"not imported: {exc}"
+    run.report.models.append(line)
+    return line
+
+
+def _logsums_alone(run: Import) -> list[Planned]:
+    """The mode choices that a LOGSUM_SETTINGS names and settings.yaml does not run, each a spec without a step."""
+    known, alone = extension_yaml("models.yaml")["models"], []
+    for name, unit in run.folder.missing_logsums().items():
+        model = "trip_mode_choice" if unit == "trips" else "tour_mode_choice"
+        over = run.wiring["models"][model]
+        planned = Planned(name, run.cfgs.yaml(name), model=model, entry=known[model], over=over)
+        there = run.cfgs.path(f"{name}.yaml") is not None
+        line = _convert(planned, run, name, None if there else ImportError_(f"{name}.yaml {NOT_FOUND}"))
+        if not line.note:
+            line.step = ""
+            line.note = f"a spec that only logsums read (models/{name}.yaml): settings.yaml does not run it"
+        alone.append(planned)
+    return alone
 
 
 def _wiring_text(cfgs: Configs) -> str:

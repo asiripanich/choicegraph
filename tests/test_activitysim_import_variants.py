@@ -31,6 +31,12 @@ def model(folder: Path, name: str) -> dict:
     return {k: v for part in yaml.safe_load_all(text) for k, v in part.items()}
 
 
+def left(report: Report) -> set[tuple[str, str]]:
+    """The rows that were not converted. Without those of the extended example's mode choice, which read vehicles that these
+    projects have no model for: it is imported for the logsums of school_location."""
+    return {(row.model, row.label) for row in report.rows if row.model != "tour_mode_choice"}
+
+
 def theirs(example: str, name: str) -> str:
     return (asim_configs(example) / name).read_text(encoding="utf-8")
 
@@ -58,10 +64,10 @@ def test_lint_names_the_rows_left_in_every_kind_of_file(tmp_path):
     files["cdap_indiv_and_hhsize1.csv"] += "left_c,persons.age.rank(),coef_full_time_worker_asc_M,,\n"
     models = ["initialize_households", "compute_disaggregate_accessibility", "school_location", "cdap"]
     report = variant(tmp_path, EXTENDED, models, files)
-    assert len(report.rows) == 3
+    assert {label for _, label in left(report)} == {"left_a", "left_b", "left_c"}
     problems = "\n".join(describe(tmp_path / "out").problems)
-    for left in ("persons: the ActivitySim import could not convert left_a of annotate_persons", "left_b of", "left_c"):
-        assert left in problems
+    for row in ("persons: the ActivitySim import could not convert left_a of annotate_persons", "left_b of", "left_c"):
+        assert row in problems
 
 
 def test_a_row_or_a_file_that_cannot_be_read_does_not_end_the_import(tmp_path):
@@ -76,7 +82,7 @@ def test_a_row_or_a_file_that_cannot_be_read_does_not_end_the_import(tmp_path):
     }
     models = ["initialize_landuse", "compute_disaggregate_accessibility", "school_location", "school_escorting"]
     report = variant(tmp_path, EXTENDED, models, files)
-    assert {(row.model, row.label) for row in report.rows} == {
+    assert left(report) == {
         ("annotate_proto_households", "urban"),
         ("annotate_landuse", "all of it"),
         ("annotate_persons_pupils", "all of it"),
@@ -214,6 +220,28 @@ def test_a_destination_without_logsum_settings_reads_its_logsums_as_0(tmp_path):
         "trip_destination: reads dp_logsum",
     ]
     assert not any("logsum" in str(problem) for problem in describe(tmp_path / "out").problems)
+
+
+def test_a_mode_choice_that_only_a_logsum_reads_is_a_spec_without_a_step(tmp_path):
+    """settings.yaml need not run it: ActivitySim reads the yaml that LOGSUM_SETTINGS names, whatever its name."""
+    work, school = (theirs("prototype_mtc", f"{name}_location.yaml") for name in ("workplace", "school"))
+    mode = theirs("prototype_mtc", "tour_mode_choice.yaml")
+    files = {
+        "workplace_location.yaml": work.replace("tour_mode_choice.yaml", "mode_to_work.yaml"),
+        "mode_to_work.yaml": mode.replace("walkThresh: 1.50", "walkThresh: 2.50"),
+        "school_location.yaml": school.replace("tour_mode_choice.yaml", "mode_to_school.yaml"),
+    }
+    report = variant(tmp_path, MTC, ["school_location", "workplace_location", "trip_destination"], files)
+    lines = {line.model: line for line in report.models}
+    for name in ("mode_to_work", "trip_mode_choice"):
+        assert model(tmp_path, name)["model"] == name and lines[name].rows > 100 and lines[name].step == ""
+        assert lines[name].note.startswith("a spec that only logsums read")
+    package = yaml.safe_load((tmp_path / "out/packages/activitysim/package.yaml").read_text(encoding="utf-8"))
+    assert package["steps"]["models"] == ["school_location", "workplace_location", "trip_destination"]
+    constants = yaml.safe_load((tmp_path / "out/constants.yaml").read_text(encoding="utf-8"))
+    assert constants["walkThresh_mode_to_work"] == 2.5
+    assert report.not_imported == ["mode_to_school"] and "mode_to_school.yaml not found" in lines["mode_to_school"].note
+    assert not any("No such file" in str(problem) for problem in describe(tmp_path / "out").problems)
 
 
 def test_a_sample_keeps_its_own_coefficients(tmp_path):
