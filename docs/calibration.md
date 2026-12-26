@@ -360,6 +360,10 @@ So a rare choice needs a far larger survey than a common one:
 
 ## Any number a run gives
 
+```{raw} html
+:file: _generated/showcase/video-calibrate-to-any-number.html
+```
+
 Some numbers follow from no model's probabilities: the share of households where everybody stays at home, a median
 commute, the mode of the tour that a trip belongs to. They can be targets too. Name the shift that moves the number,
 with `link:`, and choicegraph runs the models again in each pass and counts it.
