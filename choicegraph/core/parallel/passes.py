@@ -151,7 +151,7 @@ def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) 
         looped.take(saves)
     state.msa = {**last.state.msa, **state.msa}
     state.kept = {**last.state.kept, **state.kept}
-    done, _ = hub.run(OncePass(start[0], saves), f"{name}, once", len(once), loop=state, kind="loop once-steps")
+    done, _ = hub.run(OncePass(saves), f"{name}, once", len(once), loop=state, kind="loop once-steps")
     assert done.carried.loop is not None
     looped.made = done.made
     looped.steps.append(pl.DataFrame(done.steps, schema=SCHEMA))

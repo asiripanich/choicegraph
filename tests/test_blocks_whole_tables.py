@@ -1,0 +1,318 @@
+"""A run in blocks where a step touches a table that every block holds whole (zones, trucks), or the choice log, of which a
+block holds its own share: the run is the run of one process, or it is refused with the step named."""
+
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from blockdata import ENTITIES, city_project, plan_of, whole_run, workplaces
+from choicegraph.core.launch import RunRequest
+from choicegraph.core.packages.phases import COMBINE, ONCE
+from choicegraph.core.parallel import blocks
+from choicegraph.core.project import load
+from choicegraph.core.world.layout import Layout
+from citydata import copy_city, copy_loop
+from sequence_project import SCHEDULE
+
+
+def edit(path: Path, *pairs: tuple[str, str], more: str = "") -> None:
+    """Put each new text in the place of the old one in the file, and `more` at its end."""
+    text = path.read_text(encoding="utf-8")
+    for old, new in pairs:
+        assert old in text, old
+        text = text.replace(old, new)
+    path.write_text(text.rstrip() + "\n" + more, encoding="utf-8")
+
+
+def in_blocks(project, out, n=3, at_once=2):
+    """The run in n blocks, and what it says it did."""
+    plan = plan_of(project)
+    assert not plan.problems, plan.problems
+    outcome = blocks.run(RunRequest(project, quiet=True), plan, n, at_once, out=out)
+    return load(out), outcome
+
+
+def assert_same_choices(one, many) -> None:
+    key = ["model", "key"]
+    a, b = (run.log.choices().sort(key).drop("run") for run in (one, many))
+    assert a.height and a.equals(b)
+
+
+def no_accessibility(city: Path) -> Path:
+    """The test city's travel package without its last step, which reads the log and publishes a measure of the zones."""
+    package = city / "packages" / "travel" / "package.yaml"
+    text = package.read_text(encoding="utf-8").replace("publishes:\n  logsum: {key: zones, by: [purpose]}\n", "")
+    package.write_text(text[: text.index("  - python: steps.accessibility")], encoding="utf-8")
+    return city
+
+
+# ------------------------------------------------------------------ trip matrices
+TRUCKS = """
+
+_people = build
+
+
+def build(world, **given):
+    _people(world, **given)
+    keys = np.arange(1, 101)
+    world.add("trucks", pl.DataFrame({"truck_id": keys, "period": ["AM"] * 100, "kind": ["truck"] * 100}))
+    world.link("trucks.from_zone", keys, np.array(ZONES)[keys % len(ZONES)])
+    world.link("trucks.to_zone", keys, np.array(ZONES)[keys * 7 % len(ZONES)])
+"""
+
+FREIGHT = """  - od_matrices:
+      name: freight
+      from: trucks
+      mode_column: kind
+      origin: from_zone
+      destination: to_zone
+      period: period
+      classes: supply.yaml#trucks
+"""
+
+ASSIGN_WITH_TRUCKS = '''
+
+def assign(step):
+    """Car time to a zone rises with the cars and the trucks arriving there."""
+    demand, freight = step.matrices("demand"), step.matrices("freight")
+    step.report(trucks=freight.total())
+    trucks = {period: freight.dense((cls, period)) for cls, period in freight.keys()}
+    with step.write_skims() as w:
+        for cls, period in demand.keys():
+            trips = demand.dense((cls, period)) + trucks.get(period, 0)
+            w.add("car_time", period, np.broadcast_to(6 + 0.3 * trips.sum(axis=0), trips.shape))
+'''
+
+
+@pytest.mark.slow
+def test_trips_of_a_whole_table_are_counted_once(tmp_path):
+    project = copy_loop(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    trucks = "  trucks: {key: truck_id, attrs: [period, kind], links: {from_zone: {to: zones}, to_zone: {to: zones}}}\n"
+    edit(travel / "entities.yaml", more=trucks)
+    edit(project / "data.py", more=TRUCKS)
+    edit(travel / "supply.yaml", more="trucks:\n  truck: {modes: [truck]}\n")
+    at = "  - python: steps.assign"
+    edit(
+        travel / "package.yaml",
+        (at, FREIGHT + at),
+        ("reads: [od_matrices.demand]", "reads: [od_matrices.demand, od_matrices.freight]"),
+    )
+    edit(travel / "steps.py", more=ASSIGN_WITH_TRUCKS)
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many")
+    assert one.log.loops["trucks"].unique().to_list() == [100.0]
+    assert many.log.loops["trucks"].to_list() == one.log.loops["trucks"].to_list()
+    assert_same_choices(one, many)
+
+
+@pytest.mark.slow
+def test_a_block_may_have_no_trip_for_a_matrix(tmp_path):
+    """The model whose trips are summed chooses for one tour, which only one of the blocks holds."""
+    project = city_project(tmp_path)
+    travel = project / "packages" / "travel"
+    tour = whole_run(project, tmp_path / "all").log.choices("tour_mode")["key"].min()
+    edit(travel / "models" / "tour_mode.yaml", ("unit: tours\n", f"unit: tours\nfilter: chooser.tour_id == {tour}\n"))
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many")
+    assert many.log.choices("tour_mode")["key"].to_list() == [tour]
+    assert_same_choices(one, many)
+    notes = [(tmp_path / run / "note.txt").read_text() for run in ("one", "many")]
+    assert notes[0] == notes[1]
+
+
+# ------------------------------------------------------------------ what a pass writes to the zones
+FEES = '''
+
+def fees(step):
+    """Parking costs 20 everywhere, from the first pass on."""
+    step.world.update("zones", step.table("zones").select("zone_id", parking_cost=pl.lit(20.0)))
+
+
+def assign(step):
+    """Car time to a zone rises with the cars arriving there and with the zone's fee."""
+    demand = step.matrices("demand")
+    fee = step.table("zones").sort("zone_id")["parking_cost"].to_numpy()
+    step.report(fee=fee.mean())
+    with step.write_skims() as w:
+        for cls, period in demand.keys():
+            trips = demand.dense((cls, period))
+            w.add("car_time", period, np.broadcast_to(6 + 0.3 * trips.sum(axis=0) + fee, trips.shape))
+'''
+
+FEES_STEP = """  - stage: demand_supply
+    python: steps.fees
+    description: a parking fee for every zone
+    reads: [zones]
+    writes: [zones.parking_cost]
+  - model:"""
+
+
+@pytest.mark.slow
+def test_the_step_that_runs_once_a_pass_reads_the_zones_as_the_pass_left_them(tmp_path):
+    project = copy_loop(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    edit(
+        travel / "package.yaml",
+        ("  - stage: demand_supply\n    model:", FEES_STEP),
+        ("reads: [od_matrices.demand]", "reads: [od_matrices.demand, zones]"),
+    )
+    edit(travel / "steps.py", more=FEES)
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many")
+    assert one.log.loops["fee"].unique().to_list() == [20.0]
+    assert many.log.loops["fee"].to_list() == one.log.loops["fee"].to_list()
+    assert_same_choices(one, many)
+
+
+# ------------------------------------------------------------------ a sequence that goes on in the blocks
+TOURS = "\n  tours: {key: tour_id, attrs: [kind, tour_num], links: {person: {to: persons}}}\n"
+
+THREE_TOURS = """    persons = persons.join(pl.DataFrame({"tour_num": [1, 2, 3], "kind": ["work", "work", "other"]}), how="cross")
+    tours = persons.with_columns(tour_id=pl.col("person_id") * 10 + pl.col("tour_num"))
+    world.add("tours", tours.select("tour_id", "kind", "tour_num"))
+    world.link("tours.person", tours["tour_id"], tours["person_id"])
+"""
+
+
+@pytest.mark.slow
+def test_tours_scheduled_in_the_blocks_go_on_from_those_scheduled_together(tmp_path):
+    """The work tours are scheduled before the shadow prices, so together, and the others after them, in the blocks. An
+    other tour that starts before the person's last work tour ended is unlikely (b_late)."""
+    project = workplaces(tmp_path / "project", "ctramp")
+    work = project / "packages" / "work"
+    (work / "entities.yaml").write_text(ENTITIES.rstrip() + TOURS, encoding="utf-8")
+    edit(project / "data.py", more=THREE_TOURS)
+    for kind in ("work", "other"):
+        spec = SCHEDULE.format(name=f"{kind}_schedule", kind=kind)
+        (work / "models" / f"{kind}_schedule.yaml").write_text(spec, encoding="utf-8")
+    coefficients = "name,index,value,note\nb_dur,*,0.4,\nb_late,*,-3.0,\nb_free,*,0.1,\n"
+    (work / "models" / "coef.csv").write_text(coefficients, encoding="utf-8")
+    edit(
+        work / "package.yaml",
+        ("steps:\n", "steps:\n  - model: models/work_schedule.yaml\n"),
+        more="  - model: models/other_schedule.yaml\n",
+    )
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many")
+    assert one.log.choices("other_schedule")["option"].n_unique() > 5
+    assert_same_choices(one, many)
+    assert many._held.chains == one._held.chains
+
+
+# ------------------------------------------------------------------ the choices of a whole table
+@pytest.mark.slow
+def test_the_choices_of_a_whole_table_are_logged_once(tmp_path):
+    project = no_accessibility(copy_city(tmp_path / "city"))
+    travel = project / "packages" / "travel"
+    # before tour_mode but after make_tours: every block runs it
+    edit(
+        travel / "package.yaml",
+        ("  - model: models/tour_mode.yaml\n", "  - model: models/zone_kind.yaml\n  - model: models/tour_mode.yaml\n"),
+    )
+    spec = "model: zone_kind\nunit: zones\nalternatives: [quiet, busy]\ncoefficients: zone_kind.csv\n"
+    (travel / "models" / "zone_kind.yaml").write_text(spec + "utilities:\n  - p.asc[alt]\n", encoding="utf-8")
+    (travel / "models" / "zone_kind.csv").write_text("name,index,value,quiet,busy\nasc,,,0.2,\n", encoding="utf-8")
+    one = whole_run(project, tmp_path / "one")
+    many, outcome = in_blocks(project, tmp_path / "many")
+    assert many.log.choices("zone_kind").height == many.view("zones").height
+    assert_same_choices(one, many)
+    assert many.log.reasons.height == one.log.reasons.height
+    assert outcome.rows == one.log.count() == many.log.count()
+    steps = pl.read_csv(Layout(tmp_path / "many").steps)
+    assert dict(steps.select("name", "rows").iter_rows())["zone_kind"] == many.view("zones").height
+
+
+# ------------------------------------------------------------------ the choice log, and what a hook is handed
+CAR_TOURS = '''
+
+def car_tours(step):
+    """How many tours drive alone."""
+    n = step.log.choices("tour_mode").filter(pl.col("option") == 0).height
+    step.attach("zones", step.table("zones").select("zone_id", car_tours=pl.lit(n)))
+'''
+
+
+def with_step(tmp_path, step: str, code: str = CAR_TOURS) -> Path:
+    """The test city with one more step after its mode choice."""
+    project = no_accessibility(copy_city(tmp_path / "city"))
+    edit(project / "packages" / "travel" / "package.yaml", more=step)
+    edit(project / "packages" / "travel" / "steps.py", more=code)
+    return project
+
+
+def test_a_step_that_counts_the_log_into_the_zones_is_refused(tmp_path):
+    step = "  - python: steps.car_tours\n    reads: [log, zones]\n    writes: [zones.car_tours]\n"
+    [problem] = plan_of(with_step(tmp_path, step)).problems
+    assert "travel.car_tours reads log" in problem and "writes zones" in problem and "summary" in problem
+
+
+def test_a_step_that_publishes_a_measure_from_the_log_is_refused(tmp_path):
+    problems = plan_of(copy_city(tmp_path / "city")).problems  # its accessibility step
+    assert any("travel.accessibility reads log, tours" in p and "travel.logsum" in p for p in problems), problems
+
+
+def test_a_step_that_reads_the_log_alone_and_changes_nothing_waits_for_every_block(tmp_path):
+    step = "  - python: steps.car_tours\n    reads: [log]\n    writes: []\n"
+    plan = plan_of(with_step(tmp_path, step, "\n\ndef car_tours(step):\n    step.log.choices('tour_mode')\n"))
+    assert not plan.problems and [s.label for s in plan.in_phase(COMBINE)] == ["car_tours"]
+
+
+COUNTS = """
+
+def car_tours(step):
+    counted = step.log.choices("tour_mode").height, step.table("zones").height
+    with open(step.options["file"], "w", encoding="utf-8") as f:
+        f.write(repr(counted))
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("saved", [True, False])
+def test_the_step_that_waits_reads_every_choice_also_of_a_run_that_is_not_saved(tmp_path, saved):
+    file = tmp_path / "counted.txt"
+    step = f"  - python: steps.car_tours\n    reads: [log, zones]\n    writes: []\n    with: {{file: '{file.as_posix()}'}}\n"
+    project = with_step(tmp_path, step, COUNTS)
+    out = tmp_path / "many" if saved else None
+    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), 3, 2, out=out)
+    assert file.read_text(encoding="utf-8") == repr((outcome.rows, 25))
+
+
+@pytest.mark.parametrize("writes", ["[]", "[skims.car_time]"])
+def test_a_step_of_a_loop_that_runs_once_a_pass_cannot_read_the_log(tmp_path, writes):
+    """The process that runs it holds the matrices the blocks added up, and none of their choices."""
+    project = copy_loop(tmp_path / "city")
+    package = project / "packages" / "travel" / "package.yaml"
+    assert any(s.phase == ONCE for s in plan_of(project).steps)
+    edit(
+        package,
+        ("reads: [od_matrices.demand]", "reads: [od_matrices.demand, log]"),
+        ("writes: [skims.car_time]", f"writes: {writes}"),
+    )
+    problems = plan_of(project).problems
+    assert any("travel.assign" in p and "reads log, which blocks divide between them" in p for p in problems), problems
+
+
+def test_a_hook_that_writes_the_zones_from_the_choices_is_refused(tmp_path):
+    project = no_accessibility(copy_city(tmp_path / "city"))
+    travel = project / "packages" / "travel"
+    step = "  - model: models/tour_mode.yaml\n"
+    hook = "    then: steps.count_cars\n    reads: [zones]\n    writes: [zones.car_tours]\n"
+    edit(travel / "package.yaml", (step, step + hook))
+    edit(travel / "steps.py", more="\n\ndef count_cars(step, result):\n    pass\n")
+    [problem] = plan_of(project).problems
+    assert "travel.tour_mode has a then: hook that reads tours" in problem and "writes zones" in problem
+    edit(travel / "package.yaml", ("[zones.car_tours]", "[tours.by_car]"))  # its own households' rows
+    assert not plan_of(project).problems
+
+
+def test_a_choice_among_the_rows_that_blocks_divide_is_refused(tmp_path):
+    project = no_accessibility(copy_city(tmp_path / "city"))
+    travel = project / "packages" / "travel"
+    edit(travel / "package.yaml", more="  - model: models/guest.yaml\n")
+    spec = "model: guest\nunit: zones\nalternatives: [host]\nalternatives_from: households\ncoefficients: guest.csv\n"
+    (travel / "models" / "guest.yaml").write_text(spec + "utilities:\n  - p.b * dest.cars\n", encoding="utf-8")
+    (travel / "models" / "guest.csv").write_text("name,index,value\nb,,0.1\n", encoding="utf-8")
+    [problem] = plan_of(project).problems
+    assert "travel.guest has zones choose among households, which blocks divide between them" in problem
