@@ -390,8 +390,8 @@ the same result.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>logsum kernel</p></td>
-<td><p>sub-model logsums over sampled pairs</p></td>
-<td><p>destination and location models, trip destination's return legs</p></td>
+<td><p>sub-model logsums over sampled pairs, or pairs of periods</p></td>
+<td><p>destination and location models, trip destination's return legs, scheduling</p></td>
 </tr>
 <tr class="row-odd"><td><p>utility kernel</p></td>
 <td><p>utilities over an alternatives table</p></td>
@@ -407,6 +407,15 @@ it (<code class="docutils literal notranslate"><span class="pre">KERNEL_MIN_PAIR
 <code class="docutils literal notranslate"><span class="pre">engine</span></code> column says <code class="docutils literal notranslate"><span class="pre">kernel</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy</span></code> or <code class="docutils literal notranslate"><span class="pre">mixed</span></code>, and <code class="docutils literal notranslate"><span class="pre">kernel_note</span></code> says why.
 <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">kernels=require</span></code> makes a refusal an error, which is how tests prove a model
 runs compiled.</p>
+</details>
+<details>
+<summary>When a chooser has many logsums</summary>
+<p>A scheduling model asks for a tour's mode choice logsum at every pair of periods (<code class="docutils literal notranslate"><span class="pre">logsum_inputs:</span></code>).
+<code class="docutils literal notranslate"><span class="pre">CompiledModel.repeated_logsums</span></code> works out what reads none of those columns once for each
+tour, and <code class="docutils literal notranslate"><span class="pre">logsum_plan.repeated_inputs</span></code> copies it into the pairs' rows. What does read them, such as
+a cost that grows with the hours, is worked out for each pair. The logsums are the same to the last digit as
+from a row made for each pair, which is still what happens when the columns move an end of the trip, one has a
+missing value, or a tour has no logsum, so that the error is the same too.</p>
 </details>
 <details>
 <summary>What makes a kernel compile again</summary>
