@@ -310,7 +310,8 @@ class ExtensionStep:
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
     `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a
     run in blocks runs any other step once in each block, on that block's households alone. `summed` is a Kind's too.
-    `runs_models`: it runs the models of other steps in a sandbox, which read columns that `reads` does not name.
+    `runs_models`: it runs the models of other steps in a sandbox, those its with: names or any of them, which read
+    columns that `reads` does not name.
     `micro` says why the step needs one choice for each chooser, so that a fractional run is refused before it starts.
     `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables).
     `libraries` are the Python packages it needs beside those of its extension (`Library`)."""

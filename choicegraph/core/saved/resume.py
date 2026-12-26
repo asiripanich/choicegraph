@@ -14,6 +14,7 @@ Recorded for every step that package.yaml lists by name: models/<step>.yaml. For
 one names (its logsums, its sample, the models of its members) and the files they name (coefficients, a table of
 probabilities or of alternatives), and the Python modules it names (prepare: python, then:). For a python step: its
 module. For every step: the files its settings name, and a hash of the settings, which project.yaml's steps: may change.
+For a step whose code runs the models of other steps: what is recorded for those steps too.
 Recorded apart: in state.project the settings of the whole run (seed, method, options, inputs:, skims:). Not recorded:
 what is in the input data. A skim store that is not the one the run read is warned about, and so are the skim versions
 a run wrote that are gone or differ (core.saved.state).
@@ -57,6 +58,7 @@ from ..packages import runplan
 from ..packages.decl import StepDecl
 from ..packages.depends import ALL, Touched, node_id, stored
 from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
+from ..steps.steps import models_run
 from ..tables import expr as cexpr
 from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
 
@@ -196,9 +198,13 @@ class Made(NamedTuple):
 
 
 def made_of(models: Models, step: StepDecl) -> Made:
-    """What the step is made of as its files are now."""
-    reads = {shown_as(models, p): sha256_of(p) for p in step.files(models) if p.exists()}
-    return Made(reads, step.settings(), step.constants(models))
+    """What the step is made of as its files are now, with the models of other steps that its code runs."""
+    others = models_run(models, step)
+    files = dict.fromkeys(p for s in (step, *others) for p in s.files(models))
+    constants = {name: digest for s in (step, *others) for name, digest in s.constants(models).items()}
+    # who chooses in those models, which project.yaml's steps: may change too
+    settings = "\n".join([step.settings(), *(str(s.options["filter"]) for s in others if "filter" in s.options)])
+    return Made({shown_as(models, p): sha256_of(p) for p in files if p.exists()}, settings, constants)
 
 
 def note(project: Project, step: StepDecl) -> None:

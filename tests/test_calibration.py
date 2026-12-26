@@ -822,6 +822,30 @@ def test_a_target_whose_column_a_later_step_changes_is_fitted_as_the_run_ends_wi
     assert "would stop before lifts, which the target mode_shares is changed by" in capsys.readouterr().out
 
 
+# a step before the mode choice that runs its model, as activitysim.disaggregate_accessibility runs a destination model
+WORTH = """import polars as pl
+
+
+def worth(step):
+    sub, model, compiled = step.other_step("tour_mode")
+    mean = float(sub.run(model, compiled, sub.table("tours")).logsum.mean())
+    step.project.attach("zones", step.table("zones").select("zone_id", worth=pl.lit(mean)))
+"""
+
+
+def test_a_pass_starts_at_a_step_that_runs_a_model_the_shifts_change(city, capsys):
+    package = city / "packages" / "travel" / "package.yaml"
+    step = "  - python: worth.worth\n    reads: [zones, tours]\n    writes: [zones.worth]\n"
+    package.write_text(package.read_text().replace("  - model:", step + "  - model:", 1))
+    (city / "packages" / "travel" / "worth.py").write_text(WORTH)
+    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert "a pass reruns from worth and stops after tour_mode" in capsys.readouterr().out
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    assert main(["run", str(city), "--scenario", "modes", "--name", "again", *OPT, "-q", "--no-compile"]) == 0
+    saved, again = (choicegraph.load(city / "runs" / name).view("zones")["worth"][0] for name in ("modes", "again"))
+    assert saved == again
+
+
 @pytest.mark.parametrize("writes", ["tours.tour_mode", "tours"])
 def test_a_fitted_summary_reads_the_projects_constants(city, writes):
     _with_lifts(city, writes)

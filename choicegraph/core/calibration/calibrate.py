@@ -74,7 +74,7 @@ from ..settings.parameters import Cell, Group
 from ..settings.project_decl import ProjectDecl
 from ..steps.call import ModelCall
 from ..steps.step_context import StepContext
-from ..steps.steps import ModelStep
+from ..steps.steps import ModelStep, models_run
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
 from ..tables.targets import COUNT, Target, against, few, lacking, one_target, scaled, used
@@ -1252,11 +1252,12 @@ def plan(project: Any, cal: Calibration) -> Plan:
     changed = set(files.values())
     readers = []
     first_read: dict[Path, int] = {}  # each changed file -> the place in the run of the first step that reads it
-    for position, pkg, step in _model_steps(project):
-        compiled = project._compiled(step)[1]
-        read = changed & set(project._coefficient_files(compiled))
+    for position, (name, i) in enumerate(project.plan.steps):
+        step = project.declarations.packages[name].steps[i]
+        models = [*([step] if isinstance(step, ModelStep) else []), *models_run(project._models, step)]
+        read = changed & {f for m in models for f in project._coefficient_files(project._compiled(m)[1])}
         if read:
-            readers.append((position, f"{pkg.name}.{step.label}"))
+            readers.append((position, f"{name}.{step.label}"))
         for path in read:
             first_read.setdefault(path, position)
     if not readers:

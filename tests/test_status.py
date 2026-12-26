@@ -163,10 +163,18 @@ def test_a_run_carried_on_after_an_edit_keeps_what_its_first_steps_ran_with(tmp_
     assert stale(proj, tmp_path / "run") == got
 
 
+CARS = """model: car_ownership
+unit: households
+alternatives: [0, 1]
+utilities:
+  - p.asc[alt]
+coefficients: cars.csv
+"""
+
+
 def test_a_step_that_read_a_column_no_longer_written_is_stale(tmp_path):
     """tour_mode reads the cars that a new model chooses, until the choice gets another name."""
-    model = "model: car_ownership\nunit: households\nalternatives: [0, 1]\nutilities:\n  - p.asc[alt]\n"
-    files = {"cars.yaml": model + "coefficients: cars.csv\n", "cars.csv": "name,index,value,0,1\nasc,,,0,1\n"}
+    files = {"cars.yaml": CARS, "cars.csv": "name,index,value,0,1\nasc,,,0,1\n"}
     proj = add_step(copy_city(tmp_path / "city"), "  - model: models/cars.yaml\n    as: cars\n", models=files)
     cg = choicegraph.open(proj, options={"households": 30})
     cg.simulate()
@@ -252,6 +260,33 @@ def test_a_step_that_calls_models_in_a_sandbox_counts_as_reading_every_table(tmp
     ent = proj / "packages" / "travel" / "entities.yaml"
     ent.write_text(ent.read_text().replace("income_k < 60", "income_k < 100"))
     assert stale(proj, tmp_path / "run")["what_if"] == "declarations changed: households"
+
+
+@pytest.mark.parametrize(
+    "code, edited, read",
+    [
+        ("step.other_step('tour_mode')", "tour_mode.csv", True),
+        ("step.sandbox().model(MODEL)", "tour_mode.csv", True),
+        ("step.sandbox().model(MODEL)", "cars.csv", False),
+        ("step.sandbox().model(max(step.options))", "cars.csv", True),  # it does not say which: every model
+        ("step.log.view(MODEL)", "tour_mode.csv", False),  # what the model chose, and not the model
+    ],
+)
+def test_a_step_that_runs_a_model_of_another_step_reads_its_files(tmp_path, code, edited, read):
+    files = {"cars.yaml": CARS, "cars.csv": "name,index,value,0,1\nasc,,,0,-1.5\n"}
+    proj = add_step(copy_city(tmp_path / "city"), "  - model: models/cars.yaml\n", models=files)
+    package = proj / "packages" / "travel" / "package.yaml"
+    step = (
+        "steps:\n  - python: steps.what_if\n    reads: [zones, log]\n    writes: [zones.x]\n    with: {tour_mod: 1}\n"
+    )
+    package.write_text(package.read_text().replace("steps:\n", step, 1))
+    with (proj / "packages" / "travel" / "steps.py").open("a") as f:
+        f.write(f"\n\nMODEL = 'tour_mode'\n\n\ndef what_if(step):\n    if step is None:\n        {code}\n")
+    choicegraph.open(proj, options={"households": 30}).run_until("cars", save=tmp_path / "ck")
+    csv = proj / "packages" / "travel" / "models" / edited
+    csv.write_text(csv.read_text().replace("-1.5", "-1.6", 1))
+    got = stale(proj, tmp_path / "ck")
+    assert got.get("what_if") == (f"coefficients changed: {edited}" if read else None), got
 
 
 def test_a_run_that_kept_no_record_of_the_declarations_is_not_called_up_to_date(tmp_path, capsys):

@@ -282,8 +282,8 @@ $ choicegraph run --from runs/ck --out runs/rest
   gives can be looked at and called, not run.
 - **What the saved steps read must be as it was.** A checkpoint records a hash of each
   file a step it holds the result of read: the spec, the coefficient CSV of the model and
-  of every model it reads (`logsums:`, `sample:`), and the Python modules it names
-  (`prepare: python`, `then:`, a python step). It records the step's settings and the constants it
+  of every model it reads (`logsums:`, `sample:`) or runs (`step.sandbox()`, `step.other_step()`), and the Python modules
+  it names (`prepare: python`, `then:`, a python step). It records the step's settings and the constants it
   reads as well, in its models and in the formulas of the derived columns they read (for a step with a `prepare: python`
   function, which may read any column, those in the formulas of every table). A resume refuses when one changed or is
   gone, and names the file and the step. Files only steps still to run read may change:
