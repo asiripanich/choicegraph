@@ -3,6 +3,16 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## 0.3.0 (unreleased)
+
+### Runs
+
+- **A smaller choice log**, 58% less on the disk for 50,000 Bay Area households (60 MB, now 25 MB), with the same choices. It keeps seven digits of
+  `prob`, `logsum` and `margin`, and a run in blocks leaves one file for each model, not one for each block.
+- **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
+  the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
+  make fewer choices again than with it.
+
 ## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
