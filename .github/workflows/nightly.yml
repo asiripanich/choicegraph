@@ -1,0 +1,54 @@
+name: nightly
+
+# Fits the 12 models of examples/mtc_estimation to ActivitySim's example survey and compares the estimates with the ones
+# ActivitySim publishes and with those in the example's README. It downloads 97 MB, so it is not part of tests.yml.
+# GitHub emails the last person who changed the schedule when a night fails.
+on:
+  schedule:
+    - cron: "23 18 * * *"  # 18:23 UTC; GitHub is busiest on the hour
+  pull_request:
+    paths:
+      - ".github/workflows/nightly.yml"
+      - "examples/mtc_estimation/**"
+      - "tests/test_example_mtc_estimation.py"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  estimation:
+    if: github.event_name != 'schedule' || github.repository == 'asiripanich/choicegraph'  # not in forks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            work/cache/7a1b2a4751cf527971922d8ca315c9eb89c667d5
+            work/cache/skims.omx
+          key: mtc-estimation-${{ hashFiles('examples/mtc_estimation/build.py') }}
+
+      - name: Build the example
+        run: uv run python examples/mtc_estimation/build.py work
+
+      - name: Fit its 12 models and compare
+        run: uv run pytest -q -n 0 --runbenchmark -m benchmark tests/test_example_mtc_estimation.py
+        env:
+          CHOICEGRAPH_ESTIMATION_WORK: work

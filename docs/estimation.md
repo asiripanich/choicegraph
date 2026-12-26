@@ -41,7 +41,7 @@ a minute.
 - **Cars and free parking**: 49 of 55 coefficients are within a tenth of a standard error. The other six are not shown, as
   only sums of them count: everyone in the survey lives in San Francisco, so a constant and its San Francisco one move together. The
   sums agree. We [hold one of the two](#what-is-held); ActivitySim moves both, and some run off (one is 568, ours is 10).
-  CI fits these two models again on every change and compares them with the published values.
+  CI fits these two models again on every change and compares them with the published values, and all 12 every night.
 - **Where people go**: all 39 are within 1.1 standard errors. They need not be equal, as ActivitySim fits to a sample of zones.
   The survey's destinations look almost random: even fitted, these models are less likely than an equal chance for every zone.
   So they check the tool, and say nothing about how far people travel.
