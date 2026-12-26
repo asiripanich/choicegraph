@@ -236,6 +236,19 @@ def test_a_step_with_a_prepare_function_counts_as_reading_every_table(tmp_path, 
     assert "make_tours" not in got  # a python step is given only what it names
 
 
+@pytest.mark.parametrize("keeps", ["    as: rooms\n", ""])  # a column that no spec names, or the choices alone
+def test_a_step_with_a_prepare_function_is_stale_after_any_step_before_it(tmp_path, dear, keeps):
+    proj, _ = dear
+    files = {"cars.yaml": CARS, "cars.csv": "name,index,value,0,1\nasc,,,0,-1.5\n"}
+    add_step(proj, "  - model: models/cars.yaml\n" + keeps, models=files)
+    choicegraph.open(proj, options={"households": 30}).run_until("accessibility", save=tmp_path / "with_cars")
+    csv = proj / "packages" / "travel" / "models" / "cars.csv"
+    csv.write_text(csv.read_text().replace("-1.5", "-1.6"))
+    got = stale(proj, tmp_path / "with_cars")
+    assert got["cars"] == "coefficients changed: cars.csv" and got.get("tour_mode") == "after cars", got
+    assert "make_tours" not in got
+
+
 def test_a_resume_refuses_a_constant_that_a_prepare_function_may_have_read(dear):
     proj, ck = dear
     (proj / "constants.yaml").write_text("dear: 9\n")

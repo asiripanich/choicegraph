@@ -13,7 +13,8 @@ state.reads). Status hashes those files again, without loading any data, and mar
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value), by itself or in
       the formula of a derived column,
     - it is new, or
-    - a step it depends on is stale (the columns that pass between steps, core.packages.depends, now or in the run).
+    - a step it depends on is stale (the columns that pass between steps, core.packages.depends, now or in the run; every
+      step before it that writes something, for a step whose code may read every table).
 
 A step in a loop that is stale makes the whole loop stale, since the iterations feed each other.
 Not hashed: the input data and the skims, so a change to them is not seen. A run that another version of choicegraph
@@ -34,7 +35,7 @@ from ..errors import SpecError
 from ..machine.memory import no_garbage_collection
 from .choices.models import Models
 from .packages.decl import StepDecl
-from .packages.depends import Dependency, Touched, dependencies, node_id
+from .packages.depends import ALL, Dependency, Touched, dependencies, node_id
 from .packages.runplan import RunPlan, first_change, make_run_plan, saved as saved_plan, step_id
 from .reporting.colour import mark
 from .saved import resume, runs
@@ -128,6 +129,9 @@ def status(
     # what a step wrote in the run too: a step that read it reads something else once an edit takes the write away
     wrote = {sid: _pairs((saved.get("writes") or {}).get(step_id(step), ())) for sid, step in steps.items()}
     touched = [replace(t, writes=t.writes | wrote[t.step]) for t in graph.touched]
+    # code that nobody can say what it reads of may read whatever the steps before it write
+    everything = {(where, ALL) for t in touched for where, _ in t.writes}
+    touched = [replace(t, reads=t.reads | everything) if t.any_table else t for t in touched]
     stale = _spread(own, steps, plan, parts_at, dependencies(models.declarations, touched))
 
     now = {step_id(step) for step in steps.values()}

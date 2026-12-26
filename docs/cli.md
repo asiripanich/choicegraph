@@ -348,8 +348,9 @@ lists a step when they changed or a step it depends on is stale (the arrows of [
 | choicegraph itself | nothing: status names the version that made the run when it is another |
 
 Nothing says which columns a [`prepare: python:`](models/prepare.md#the-prepare-block) function reads, so an edit to
-what any table declares, or to a constant in a formula there, makes its step stale. The same goes for a step whose code
-runs [the models of other steps](models/steps.md#steps-that-use-other-models) (`step.sandbox()`, `step.other_step()`,
+what any table declares, or to a constant in a formula there, makes its step stale, and so does a stale step before it that
+writes anything (a column, a model's choices, a published measure). The same goes for a step whose code runs
+[the models of other steps](models/steps.md#steps-that-use-other-models) (`step.sandbox()`, `step.other_step()`,
 `activitysim.disaggregate_accessibility`). An edit to the files of those models makes that step stale too: of the models
 that its code or its `with:` names, or of every model when it names none.
 
