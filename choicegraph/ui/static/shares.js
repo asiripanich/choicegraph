@@ -69,7 +69,7 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
     </div></div>`;
 }
 
-// As a setting (SetCell in flow.js): what is typed stays in the box when an answer or another's edit of the file comes in.
+// As a setting (Box in common.js): what is typed stays in the box when an answer or another's edit of the file comes in.
 function MatchPanel({ item, file, change, edit, undo, open }) {
   const [draft, setDraft] = useState(null);  // what is typed and not confirmed yet; null when nothing is
   const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet, which gets it on one line

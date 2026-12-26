@@ -281,22 +281,27 @@ def settles(page, written, values: list[str]) -> None:
     assert written.values == values
 
 
+def type_over(page, written, box, typed: list[str], first_saved: str) -> None:
+    """Type each of these into the box and press Enter. The answer to the first comes while the last is typed."""
+    for k, text in enumerate(typed, 1):
+        box.click()
+        page.keyboard.press("ControlOrMeta+A")
+        page.keyboard.type(text[:1])
+        if k == len(typed):
+            written.go_on.set()
+            sees(page, first_saved, ".savebar")
+        page.keyboard.type(text[1:])
+        page.keyboard.press("Enter")
+    settles(page, written, typed)
+    assert box.input_value() == typed[-1]
+
+
 @pytest.mark.parametrize("typed", [["7", "20"], ["7", "5"], ["7", "6", "7"]])
 def test_a_setting_typed_while_the_one_before_is_saved_is_the_one_kept(app, page, city, written, typed):
     file = with_settings(city, "{rounds: 5}")
     go(page, app, "travel.accessibility")
-    rounds = page.get_by_label("rounds, Value")
-    for k, text in enumerate(typed, 1):
-        rounds.click()
-        page.keyboard.press("ControlOrMeta+A")
-        page.keyboard.type(text[:1])
-        if k == len(typed):  # the answer to the first comes while the last is typed
-            written.go_on.set()
-            sees(page, "1 thing changed", ".savebar")
-        page.keyboard.type(text[1:])
-        page.keyboard.press("Enter")
-    settles(page, written, typed)
-    assert rounds.input_value() == typed[-1] and f"with: {{rounds: {typed[-1]}}}" in file.read_text(encoding="utf-8")
+    type_over(page, written, page.get_by_label("rounds, Value"), typed, "1 thing changed")
+    assert f"with: {{rounds: {typed[-1]}}}" in file.read_text(encoding="utf-8")
 
 
 def test_the_two_cells_of_a_setting_may_be_typed_one_after_the_other(app, page, city, written):
@@ -830,3 +835,30 @@ def test_the_limits_of_a_loop_are_typed_on_its_page(looped, page):
     sees(page, "Everything is back as it was.", ".savebar")
     page.wait_for_function("() => document.querySelector('.looppage input').value === '12'")
     assert under.input_value() == "5" and project.read_bytes() == before
+
+
+@pytest.mark.parametrize("typed", [["7", "20"], ["7", "6"], ["7", "12"], ["7", "8", "15"]])
+def test_a_limit_of_a_loop_typed_while_the_one_before_is_saved_is_the_one_kept(looped, page, monkeypatch, typed):
+    written = edits_of(looped, monkeypatch)
+    go(page, looped, "loop:demand_supply")
+    type_over(page, written, page.get_by_label("Most passes of loop demand_supply"), typed, "1 number changed")
+    project = looped.workspace.root / "project.yaml"
+    assert f"max_iterations: {typed[-1]}\n" in project.read_text(encoding="utf-8")
+
+
+def test_a_limit_being_typed_stays_when_another_program_changes_it(looped, page, monkeypatch):
+    """The page says what the number was when the typing began, by which the app refuses the edit (test_ui_loops.py)."""
+    ws, asked = looped.workspace, []
+    monkeypatch.setattr(ws, "edit", lambda step, file, op, args: asked.append(args) or {"changes": ws.changes()})
+    go(page, looped, "loop:demand_supply")
+    box = page.get_by_label("Most passes of loop demand_supply")
+    box.click()
+    page.keyboard.press("ControlOrMeta+A")
+    page.keyboard.type("3")
+    project = ws.root / "project.yaml"
+    project.write_text(project.read_text(encoding="utf-8").replace("max_iterations: 12", "max_iterations: 10"), "utf-8")
+    sees(page, "at most 10 passes", ".loop-head")
+    page.keyboard.type("0")
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => document.querySelector('.looppage input').value === '10'")  # what the file still has
+    assert [(a["value"], a["was"]) for a in asked] == [("30", "12")]

@@ -261,7 +261,7 @@ move past the starter's place, where it needs no line, has them again on its nex
 ![The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits](ui-loop.png)
 
 A [demand and supply loop](models/loops.md) has its own page. Click the loop in the run order to open it. The loop ends at the first of
-its two limits, and each has a box on that page. Type a number and press Enter.
+its two limits, and each has a box on that page. Type a number and press Enter. You can type over one that is still being saved.
 
 | box | in project.yaml | what it does |
 |---|---|---|

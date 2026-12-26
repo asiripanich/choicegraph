@@ -1,6 +1,6 @@
 // The page of a step that is not a choice model: what it reads, what it writes, and its settings.
-import { html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { first, plural, Stopped, useDraft } from "./common.js";
+import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { Box, first, plural, useDraft } from "./common.js";
 import { Steps } from "./shares.js";
 
 export function Flow({ step, edit, open }) {
@@ -71,28 +71,11 @@ export function Settings({ step, edit }) {
     ${goes ? html`<div class="sett">${adding ? html`<${NewSetting} edit=${edit} close=${() => setAdding(false)} file=${goes} />` : html`<button class="link sm" onClick=${() => setAdding(true)}>Add a setting</button>`}</div>` : null}`;
 }
 
-// As a number of the sheet (Num): what is typed stays there when an answer or another's edit of the file comes in.
 function SetCell({ cell, label, fixed, save }) {
-  const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
-  const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
-  const own = useRef(null);
-  const saves = useRef(0);
-  const locked = useContext(Stopped);
   if (fixed) return html`<span class="mono sm fixed" title="Set by the extension">${cell.value}</span>`;
   const changed = cell.value !== cell.was;
-  const now = sent === null ? cell.value : sent;
-  const put = async () => {
-    setText(null);
-    if (text === null || text.trim() === now) return;
-    const mine = ++saves.current;
-    setSent(text.trim());
-    await save(text.trim());
-    if (saves.current === mine) setSent(null);
-  };
   const title = `${label}${changed ? `, was ${cell.was === "" ? "not set" : cell.was}` : ""}`;
-  return html`<span><input ref=${own} class=${`txt${changed ? " edited" : ""}`} aria-label=${title} title=${title} spellcheck="false" readonly=${locked} placeholder=${cell.hint || ""} value=${text === null ? now : text}
-    onInput=${(e) => setText(e.target.value)} onBlur=${put}
-    onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(null); requestAnimationFrame(() => own.current && own.current.blur()); } }} /></span>`;
+  return html`<span><${Box} class=${`txt${changed ? " edited" : ""}`} aria-label=${title} title=${title} placeholder=${cell.hint || ""} value=${cell.value} save=${save} /></span>`;
 }
 
 function NewSetting({ edit, close, file }) {

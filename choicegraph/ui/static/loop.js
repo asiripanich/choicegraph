@@ -1,24 +1,19 @@
 // The page of a loop of the run order: the two limits that end it, whichever comes first.
-import { html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { labelOf, plural, Stopped } from "./common.js";
+import { html, useRef } from "./vendor/preact-htm.js";
+import { Box, labelOf, plural } from "./common.js";
 
 // the loop whose page an address names (loop:<name>), and whether it names one at all
 export const isLoop = (id) => !!id && id.startsWith("loop:");
 
-// one of the limits: saved when the box is left, or with Enter; Escape puts back what the file says
+// one of the limits. The next number waits until the one before is saved
 function Limit({ loop, field, label, save }) {
-  const value = loop[field];
-  const [text, setText] = useState(value);
-  const own = useRef(null);
-  const locked = useContext(Stopped);
-  useEffect(() => { setText(value); }, [value]);
-  const put = async (e) => {
-    const now = e.target.value;
-    if (now.trim() !== value && !await save({ loop: loop.name, key: field, value: now, was: value })) setText(value);
-  };
-  return html`<input ref=${own} class="txt lim" aria-label=${label} spellcheck="false" inputmode="decimal" readonly=${locked}
-    placeholder=${field === "demand_change" ? "off" : ""} value=${text} onInput=${(e) => setText(e.target.value)} onBlur=${put}
-    onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(value); requestAnimationFrame(() => own.current && own.current.blur()); } }} />`;
+  const last = useRef(null);  // the save before
+  const had = useRef(null);  // what the next save replaces: the server refuses it when the file has something else by then
+  const put = (text) => last.current = Promise.resolve(last.current).then(async () => {
+    if (await save({ loop: loop.name, key: field, value: text, was: had.current })) had.current = text;
+  });
+  return html`<${Box} class="txt lim" aria-label=${label} inputmode="decimal" placeholder=${field === "demand_change" ? "off" : ""}
+    value=${loop[field]} begins=${() => { had.current = loop[field]; }} save=${put} />`;
 }
 
 export function LoopPage({ loop, steps, open, save }) {

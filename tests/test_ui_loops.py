@@ -129,6 +129,20 @@ def test_a_wrong_number_and_one_that_changed_meanwhile_are_refused(city):
     assert (city / "project.yaml").read_bytes() == before
 
 
+def test_a_number_typed_over_one_that_was_just_saved_is_no_change_of_the_file_meanwhile(city):
+    """The page says what the box held, which is what was typed there: the file has 0.005 for 0.5 %."""
+    ws = Workspace(city)
+    put(ws, "demand_change", "0.5 %", was="5")
+    put(ws, "demand_change", "0.60", was="0.5 %")
+    put(ws, "demand_change", "", was="0.60")
+    put(ws, "demand_change", "1", was="")
+    put(ws, "max_iterations", "07", was="12")
+    put(ws, "max_iterations", "8", was="07")
+    assert boxes(ws) == ("8", "1", None)
+    with pytest.raises(EditError, match="changed in the file while you typed: it is 1 now"):
+        put(ws, "demand_change", "2", was="")
+
+
 def test_a_hand_edit_beside_stays_when_the_apps_is_taken_back(city):
     ws = Workspace(city)
     project = city / "project.yaml"
