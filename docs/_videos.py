@@ -205,6 +205,17 @@ VIDEOS = (
         section="#compare",
         group="videos-app",
     ),
+    Video(
+        "graph-tab",
+        "Your whole model on one page",
+        "1:02",
+        "ui",
+        "Every step by name: see what feeds it, what it feeds, and all that a change to it can reach.",
+        "Made with the development version, December 2026",
+        commit="a64a7f1884952fccba69c9d347997540befca77a",
+        section="#the-graph",
+        group="videos-app",
+    ),
 )
 
 

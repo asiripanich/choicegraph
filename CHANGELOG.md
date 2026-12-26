@@ -29,6 +29,11 @@ they refuse, as a setting of its school escorting changed. Import ActivitySim co
   **Match by** strip says where the keys of a table of shares come from. Undo one change, revert a model or all of them. It
   also changes settings and the run order, starts and follows runs, and compares them. An extension's `words.yaml`
   gives its names in plain words.
+- **The Graph tab** of `choicegraph ui`: the whole model on one page, a card for each stage and every step by name. Click a step to see what
+  feeds it and what it feeds, **All the way** for all that a change to it can reach, or a table to see which steps write and read it. A step opens
+  from there to edit it, and **Show in the graph** in its menu leads back.
+- The page of `choicegraph graph -o page.html`, also the `graph.html` of a run, has the same drawing. It opens on a phone too, and is a third of the
+  size (240 KB, was 700 KB), as it no longer carries vis-network.
 - A saved run's folder has `progress.jsonl`: a line as each step starts and ends, also in each pass of a calibration, for a
   program that follows the run.
 - `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It

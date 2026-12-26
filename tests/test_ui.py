@@ -13,7 +13,7 @@ import pytest
 
 from choicegraph.errors import SpecError
 from choicegraph.ui import model as ui_model
-from choicegraph.ui.server import STATIC, App, serve
+from choicegraph.ui.server import SHARED, STATIC, App, serve
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -135,6 +135,25 @@ def test_a_problem_of_a_spec_that_several_steps_read_is_listed_once_at_the_steps
     assert reader["problems"] == [] and reader["reads_unfit"] == modes
 
 
+def test_the_graph_screen_gets_what_the_exported_page_draws_and_which_step_has_a_problem(tmp_path):
+    from choicegraph.core.lint.graph import describe
+    from choicegraph.core.lint.render import as_dict
+
+    root = copy_city(tmp_path / "city")
+    ws = Workspace(root)
+    got = ws.graph()
+    assert got["error"] is None and got["marks"] == {} and got["graph"] == as_dict(describe(root))
+    called = {n["id"]: n["label"] for n in got["graph"]["nodes"] if n["order"]}
+    assert {node: sid.split(".")[1] for node, sid in got["ids"].items()} == called
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    was = spec.read_text()
+    spec.write_text(was.replace("p.asc[income_group, alt]", "p.asc[income_group, alt] + make_tours"))
+    marks = ws.graph()["marks"]
+    assert [called[node] for node in marks] == ["tour_mode"] and "make_tours" in "".join(marks.values())
+    (root / "project.yaml").write_text("name: [")
+    assert ws.graph()["error"]
+
+
 def test_an_edit_to_a_file_is_read_on_the_next_request(tmp_path):
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)
@@ -181,6 +200,12 @@ def test_another_host_name_and_paths_outside_static_are_refused(app):
     assert get(app, "/api/steps", host="evil.example:80")[0] == 403  # a name that points here
     assert get(app, "/static/../server.py")[0] == 404
     assert get(app, "/static/app.js")[0] == 200
+    assert get(app, "/static/graph/page.html")[0] == 404  # of the shared folder only what the app uses
+
+
+def test_the_app_and_the_exported_page_draw_the_graph_with_the_same_files(app):
+    for name, path in SHARED.items():
+        assert get(app, f"/static/{name}") == (200, path.read_bytes())
 
 
 def test_the_vendored_library_is_the_one_its_readme_names():
@@ -192,7 +217,8 @@ def test_the_vendored_library_is_the_one_its_readme_names():
 def test_the_page_imports_only_files_that_ship():
     for js in Path(STATIC).glob("*.js"):
         for ref in re.findall(r'from "(\./[^"]+)"', js.read_text(encoding="utf-8")):
-            assert (STATIC / ref).exists(), f"{js.name} imports {ref}"
+            path = ref.removeprefix("./")
+            assert SHARED.get(path, STATIC / path).is_file(), f"{js.name} imports {ref}"
 
 
 def test_a_port_that_is_taken_is_a_plain_message(ws, app):

@@ -84,6 +84,10 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .stopped { flex: 1; padding: 20px; overflow: auto; }
 .stopped h1 { font-size: 19px; margin-bottom: 6px; }
 
+/* the Graph screen: its drawing has a style sheet of its own (core/lint/graph_page/graph.css) */
+.graphpage { min-height: 0; }
+.graphbox { flex: 1; }
+
 /* the run order */
 .rail { width: 236px; flex: none; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--soft); }
 .rail h2 { font-size: 14px; font-weight: 600; padding: 14px 16px 2px; }

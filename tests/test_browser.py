@@ -7,17 +7,19 @@ import re
 import shutil
 import threading
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import polars as pl
 import pytest
 
 import dashboard_city
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.lint.render import to_html
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
 pytestmark = pytest.mark.browser
 
+OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
 SECONDS = 1000  # Playwright counts in milliseconds
 CSV = "packages/travel/models/tour_mode.csv"
 
@@ -49,7 +51,7 @@ def page(browser):
     cut_off = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
     page.on("pageerror", lambda e: None if cut_off.search(str(e)) else wrong.append(f"error: {e}"))
     page.on("console", lambda m: wrong.append(f"console: {m.text} {m.location}") if m.type == "error" else None)
-    page.on("request", lambda r: wrong.append(f"asked {r.url}") if urlsplit(r.url).hostname != "127.0.0.1" else None)
+    page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
     window.close()
@@ -114,6 +116,64 @@ def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     page.get_by_role("heading", name="Who and what to count").wait_for()
     page.go_back()
     page.get_by_role("heading", name="Time per step").wait_for()
+
+
+def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="More about this step").click()
+    page.get_by_role("button", name="Show in the graph").click()
+    panel = page.get_by_role("region", name="What is picked")
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    assert "accessibility" in panel.inner_text().split("It feeds")[1]
+    panel.get_by_role("button", name="make tours").click()  # from one step to the next
+    panel.get_by_role("heading", name="make_tours", exact=True).wait_for()
+    page.go_back()
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    page.reload()
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    find = page.get_by_label("Find a step or table")
+    find.fill("tours")
+    find.press("Enter")
+    panel.get_by_role("heading", name="tours", exact=True).wait_for()
+    assert "make tours" in panel.inner_text().split("Written by")[1].split("Only read by")[0]
+    # a file changes: the drawing follows, and says which step does not fit
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    spec.write_text(spec.read_text(encoding="utf-8").replace("transit_pass", "transit_past"), encoding="utf-8")
+    page.get_by_role("button", name=re.compile("^tour mode,")).get_by_text("!").wait_for()
+    page.get_by_role("button", name=re.compile("^tour mode,")).click()
+    panel.get_by_role("button", name="Open the step").click()
+    assert words(page, "main h1") == "tour_mode"
+
+
+def test_the_exported_graph_page_opens_on_the_table_of_its_address(page, city, tmp_path):
+    file = tmp_path / "graph.html"
+    file.write_text(to_html(describe(city)), encoding="utf-8")
+    page.goto(f"{file.as_uri()}#trace=tours.tour_mode")
+    panel = page.get_by_role("region", name="What is picked")
+    panel.get_by_role("heading", name="tours", exact=True).wait_for()
+    assert page.get_by_role("button", name="Open the step").count() == 0  # there is no app to open it in
+    page.get_by_role("button", name=re.compile("^tour mode,")).focus()
+    page.keyboard.press("Enter")
+    panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
+    page.keyboard.press("Escape")
+    panel.get_by_role("heading", name="The model").wait_for()
+
+
+def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
+    go(page, starter, "graph")
+
+    def lit(step: str) -> str:
+        return page.locator(".g-cards").get_by_role("button", name=re.compile(f"^{step}(,|$)")).get_attribute("class")
+
+    page.get_by_role("button", name=re.compile("^tour mode choice,")).click()
+    assert ("g-in" in lit("auto ownership"), "g-out" in lit("trip mode choice"), "g-off" in lit("school location")) == (
+        True,
+    ) * 3
+    page.get_by_role("button", name="All the way").click()
+    assert "g-far-in" in lit("school location")  # through the steps between them
+    page.get_by_role("group", name="Tables").get_by_role("button", name="households").click()
+    page.get_by_role("region", name="What is picked").get_by_role("heading", name="households", exact=True).wait_for()
+    assert ("g-in" in lit("auto ownership"), "g-off" in lit("tour mode choice")) == (True, True)
 
 
 def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, city):
