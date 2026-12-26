@@ -272,7 +272,7 @@ VIDEOS = (
         "How long a loop runs",
         "0:43",
         "ui",
-        "Set the most passes of a demand and supply loop, and when it stops early, in the run order.",
+        "Set the most passes of a demand and supply loop, and when it stops early, on the loop's page.",
         commit="a0a578677c65ccd158fcee62922c6609bed663d0",
         section="#the-limits-of-a-loop",
         group="videos-app",

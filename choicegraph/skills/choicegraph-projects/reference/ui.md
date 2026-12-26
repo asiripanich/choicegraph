@@ -238,15 +238,15 @@ move past the starter's place, where it needs no line, has them again on its nex
 ## The limits of a loop
 
 
-![The head of the loop demand_supply in the run order, with a box for its most passes and one for the share of demand it stops under; a badge counts one change](https://cg.amarin.dev/stable/_images/ui-loop.png)
+![The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits](https://cg.amarin.dev/stable/_images/ui-loop.png)
 
-A [demand and supply loop](loops.md) ends at the first of its two limits, and both are boxes at its head in the run order.
-Type a number and press Enter.
+A [demand and supply loop](loops.md) has its own page. Click the loop in the run order to open it. The loop ends at the first of
+its two limits, and each has a box on that page. Type a number and press Enter.
 
 | box | in project.yaml | what it does |
 |---|---|---|
-| **at most … passes** | `max_iterations: 10` | the loop never runs more passes than this |
-| **stop once demand moves under … %** | `until: {demand_change: 0.01}` | it ends sooner, when a pass moves less demand than this; `1` is `0.01` |
+| **At most … passes** | `max_iterations: 10` | the loop never runs more passes than this |
+| **Once demand moves under … %** | `until: {demand_change: 0.01}` | it ends sooner, when a pass moves less demand than this; `1` is `0.01` |
 
 Leave the second box empty to run every pass: the file then says `until: {}`, and a comment on that line stays. A change is listed
 with the others, under **Loop** and its name, with **Undo** and **Revert this loop**.

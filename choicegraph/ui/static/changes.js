@@ -69,6 +69,6 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${models ? `in ${plural(models, "model")}` : "in the run order"}${saving ? ", saving…" : ""}</span>
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>
     ${changes.can_bring_back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Undo the last revert</button>` : null}
-    <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>Revert this model</button>` : null}
+    <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>${step.startsWith("loop:") ? "Revert this loop" : "Revert this model"}</button>` : null}
       <button class="btn" onClick=${() => revert({ all: true }, all)}>Revert all</button></span></div>`}`;
 }

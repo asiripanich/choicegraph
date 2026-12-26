@@ -558,10 +558,13 @@ def looped(tmp_path):
     yield from served(copy_loop(tmp_path / "city"))
 
 
-def test_the_limits_of_a_loop_are_typed_into_its_head(looped, page):
+def test_the_limits_of_a_loop_are_typed_on_its_page(looped, page):
     project = looped.workspace.root / "project.yaml"
     before = project.read_bytes()
     go(page, looped)
+    head = page.locator(".loop-head")
+    head.click()
+    page.get_by_role("heading", name="demand_supply", exact=True).wait_for()
     passes = page.get_by_label("Most passes of loop demand_supply")
     under = page.get_by_label("Stop loop demand_supply once demand moves under, in percent")
     passes.wait_for()
@@ -573,10 +576,14 @@ def test_the_limits_of_a_loop_are_typed_into_its_head(looped, page):
     under.fill("")
     under.press("Enter")
     sees(page, "2 numbers changed", ".savebar")
+    sees(page, "at most 7 passes", ".loop-head")
     text = project.read_text(encoding="utf-8")
     assert "max_iterations: 7" in text and "until: {}" in text
 
-    page.get_by_role("button", name="Revert all").click()
+    page.reload()  # the address keeps the loop's page
+    passes.wait_for()
+    assert passes.input_value() == "7"
+    page.get_by_role("button", name="Revert this loop").click()
     sees(page, "Everything is back as it was.", ".savebar")
-    page.wait_for_function("() => document.querySelector('.loop-head input').value === '12'")
+    page.wait_for_function("() => document.querySelector('.looppage input').value === '12'")
     assert under.input_value() == "5" and project.read_bytes() == before
