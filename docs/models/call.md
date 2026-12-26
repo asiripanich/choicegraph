@@ -197,6 +197,11 @@ m = choicegraph.load("runs/base").model("tour_mode")
 m.check(by="period")  # period, alternative, analytic, simulated, z
 ```
 
+`by` takes any column of the chooser table, also one that the model does not read, such as the income that a mode
+choice leaves out. The choosers with an empty cell are a group of their own. Only a column with the name of one of the
+result's own is refused: `alternative`, `analytic`, `simulated` or `z` here, `alternative`, `weight` or `share` in
+`shares()`. Group by a [derived column](../concepts/entities.md) with the same values instead.
+
 A micro run draws one alternative per chooser, so the count an alternative gets in a
 group is a sum of independent draws, with variance the sum of weight² × p × (1 − p). `z`
 is the simulated share minus the analytic one, over that spread: about 1 in size for a

@@ -1662,12 +1662,6 @@ class BoundModel(Evaluator):
         return pl.DataFrame({self.id_col: self.ids, self.spec.name: self.choose(streams, method)})
 
     # ---- fractional (sample enumeration) operations ----------------------
-    def _weights(self, weight: str) -> np.ndarray:
-        w = self.choosers[weight].to_numpy().astype(float)
-        if (w < 0).any() or not np.isfinite(w).all():
-            raise DataError(f"{self.spec.name}: weight column {weight!r} must be finite and >= 0")
-        return w
-
     def explain(self, chooser_id, errors: StepStream | None = None) -> pl.DataFrame:
         """Term-by-term utility breakdown for one chooser.
 

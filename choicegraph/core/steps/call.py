@@ -509,32 +509,51 @@ class ModelCall:
         model's logsum runs through its choosers in chunks."""
         return self._frames(lambda b: pl.DataFrame({"key": b.ids.astype(np.int64), "logsum": b.logsums(shadow)}), keys)
 
-    def _tally(self, by, weight, variance: bool = False) -> tuple[list[str], pl.DataFrame]:
-        """(the group columns, one row per group and alternative with the sum of weight x
-        probability, and with variance=True the variance of that sum when each chooser
-        picks one alternative: the sum of weight squared x p x (1 - p))."""
-        have = self.choosers.columns
-        groups = [by] if isinstance(by, str) else list(by or [])
-        missing = [c for c in groups if c not in have]
+    def _columns(self, names: list[str]) -> pl.DataFrame:
+        """The key of the choosers and these of their columns: those the call has, and any other of their table."""
+        rows = self.choosers
+        if others := [c for c in names if c not in rows.columns]:
+            table = self.project.view(self.spec.choosers, columns=frozenset(others))
+            table = table.select(self._key, *(c for c in others if c in table.columns))
+            rows = rows.join(table, on=self._key, how="left", maintain_order="left")
+        return rows.select([c for c in dict.fromkeys([self._key, *names]) if c in rows.columns])
+
+    def _tally(self, by, weight, result: set[str], variance: bool = False) -> tuple[list[str], pl.DataFrame]:
+        """(the group columns, one row per group and alternative with `_sum`, the sum of weight x
+        probability, and with variance=True `_var`, the variance of that sum when each chooser
+        picks one alternative: the sum of weight squared x p x (1 - p)). result: the columns that the
+        caller's result has beside the groups, whose names a group cannot have."""
+        groups = [by] if isinstance(by, str) else list(dict.fromkeys(by or []))
+        if weight == "weight" and weight not in self.choosers.columns:
+            weight = None
+        rows = self._columns([*groups, *([weight] if weight else [])])
+        missing = [c for c in groups if c not in rows.columns]
         if missing:
             raise DataError(f"{self.spec.name}: by {missing} are not columns of {self.spec.choosers}")
-        if weight is not None and weight not in have and weight != "weight":
+        if taken := [c for c in groups if c in result]:
+            raise DataError(
+                f"{self.spec.name}: by {taken} are names of the result's own columns; "
+                f"group by a derived column with the same values"
+            )
+        if weight and weight not in rows.columns:
             raise DataError(f"{self.spec.name}: weight {weight!r} is not a column of {self.spec.choosers}")
-        column = weight if weight is not None and weight in have else None
-        sums = [pl.col("weight").sum()] + ([pl.col("var").sum()] if variance else [])
+        rows = rows.with_columns(_w=pl.col(weight).cast(pl.Float64, strict=False) if weight else pl.lit(1.0))
+        if not (rows["_w"].is_finite() & (rows["_w"] >= 0)).fill_null(False).all():
+            raise DataError(f"{self.spec.name}: weight column {weight!r} must be finite and >= 0")
+        sums = [pl.col("_sum").sum()] + ([pl.col("_var").sum()] if variance else [])
 
         def make(b: BoundModel) -> pl.DataFrame:
-            w = b._weights(column) if column else np.ones(b.n)
-            cells, rows, _ = self._long(b)
-            P = b.probabilities().ravel()
+            mine = pl.DataFrame({self._key: b.ids}).join(rows, on=self._key, how="left", maintain_order="left")
+            cells, at, _ = self._long(b)
+            w, P = mine["_w"].to_numpy()[at], b.probabilities().ravel()
             cols = {
-                **{c: b.choosers[c].to_numpy()[rows] for c in groups},
+                **{c: mine[c][at] for c in groups},
                 "alternative": cells["alternative"],
-                "weight": w[rows] * P,
+                "_sum": w * P,
             }
             if variance:
-                cols["var"] = w[rows] ** 2 * P * (1 - P)
-            return pl.DataFrame(cols).filter(pl.col("weight") > 0).group_by([*groups, "alternative"]).agg(sums)
+                cols["_var"] = w**2 * P * (1 - P)
+            return pl.DataFrame(cols).filter(pl.col("_sum") > 0).group_by([*groups, "alternative"]).agg(sums)
 
         parts = self._each(make)
         out = parts[0] if len(parts) == 1 else pl.concat(parts).group_by([*groups, "alternative"]).agg(sums)
@@ -548,7 +567,8 @@ class ModelCall:
         group of all choosers. weight is a chooser column; a table without a `weight`
         column counts every chooser once, as a run does. A destination model adds up chunk
         by chunk, so it holds one chunk's cells at a time."""
-        groups, out = self._tally(by, weight)
+        groups, out = self._tally(by, weight, {"alternative", "weight", "share"})
+        out = out.rename({"_sum": "weight"})
         total = pl.col("weight").sum().over(groups) if groups else pl.col("weight").sum()
         return out.with_columns(share=pl.col("weight") / total).sort([*groups, "alternative"])
 
@@ -575,28 +595,27 @@ class ModelCall:
                 f"this project has none; run it past the step, or open a finished run with choicegraph.load(folder)"
             )
         p = self.project
-        groups, tally = self._tally(by, weight, variance=True)
+        groups, tally = self._tally(by, weight, {"alternative", "analytic", "simulated", "z"}, variance=True)
         logged = p.log.choices(self.spec.name, run=p.run_id, columns=["model", "key", "option", "weight"])
         picked = p.log.labelled(logged).select(
             pl.col("key").alias(self._key), pl.col("label").alias("_alt"), pl.col("weight").alias("_w")
         )
-        rows = self.choosers.select(self._key, *groups)
-        picked = picked.join(rows, on=self._key, how="inner")
+        picked = picked.join(self._columns(groups), on=self._key, how="inner")
         picked = picked.group_by([*groups, "_alt"]).agg(pl.col("_w").sum().alias("_n"))
         tally = tally.with_columns(_alt=pl.col("alternative").cast(pl.String))
-        both = tally.join(picked, on=[*groups, "_alt"], how="full", coalesce=True)
+        both = tally.join(picked, on=[*groups, "_alt"], how="full", coalesce=True, nulls_equal=True)
         kind = tally["alternative"].dtype
         both = both.with_columns(
             pl.col("alternative").fill_null(pl.col("_alt").cast(kind)),  # chosen, but with no chance of it
-            pl.col("weight").fill_null(0.0),
-            pl.col("var").fill_null(0.0),
+            pl.col("_sum").fill_null(0.0),
+            pl.col("_var").fill_null(0.0),
             pl.col("_n").fill_null(0.0),
         )
         total = lambda c: pl.col(c).sum().over(groups) if groups else pl.col(c).sum()
         both = both.with_columns(
-            analytic=pl.col("weight") / total("weight"),
+            analytic=pl.col("_sum") / total("_sum"),
             simulated=pl.col("_n") / total("_n"),
-            _sd=pl.col("var").sqrt() / total("weight"),
+            _sd=pl.col("_var").sqrt() / total("_sum"),
         )
         z = (
             pl.when(pl.col("_sd") > 1e-12)

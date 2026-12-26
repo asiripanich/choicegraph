@@ -708,7 +708,7 @@ Says why choosers chose what they chose. [Explain a choice](explain.md) shows ea
 | `--what-if part=times` | the choices when a part counts so many times as much, e.g. `parking=2`, or `fare=0` for nothing; repeat it to change several at once |
 | `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
 | `--analytic` | with `--shares`: the shares the model's probabilities give, next to the shares the run drew, and their `z` (see below) |
-| `--by column` | with `--analytic`: group by a chooser column, repeatable |
+| `--by column` | with `--analytic`: group by a column of the chooser table, also one that the model does not read, repeatable |
 
 Whether the draws agree with the probabilities is `--shares --analytic`, which computes utilities for the
 model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
