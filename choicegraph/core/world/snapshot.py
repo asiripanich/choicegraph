@@ -145,7 +145,7 @@ class Snapshot:
         while todo := [d for d in todo if d not in self._partial[name].columns]:
             have = set(self._partial[name].columns)
             ready = [d for d in todo if not (cexpr.reads(derived[d], name).names & set(derived)) - have]
-            df = self._with_reads(name, [derived[d] for d in ready])
+            df = self._with_reads(name, [derived[d] for d in ready], [derived[d] for d in todo])
             ready = [d for d in ready if d not in self._partial[name].columns]  # not one that another table asked for
             skims = self._skims.current()
             values = df.with_columns(  # not select: a column that is a constant has the table's height
@@ -157,10 +157,10 @@ class Snapshot:
             for v in made:
                 world._keep(name, v, by=self)
 
-    def _with_reads(self, name: str, formulas: list[str]) -> pl.DataFrame:
+    def _with_reads(self, name: str, formulas: list[str], coming: Collection[str] = ()) -> pl.DataFrame:
         """The entity's rows with its columns so far and what else these formulas read: the aggregates over related
         rows and the values at the end of link paths, each a column named by its text. A table that several formulas
-        read is worked out and joined once for all of them."""
+        read is worked out and joined once for all of them, and for the formulas `coming` after them."""
         reads = [cexpr.reads(source, name) for source in formulas]
         aggregates = {ast.unparse(agg): agg for r in reads for agg in r.aggregates}
         by_rows: dict[str, list[ast.Call]] = {}
@@ -168,7 +168,7 @@ class Snapshot:
             if (name, text) not in self._counted:
                 by_rows.setdefault(agg.args[0].id, []).append(agg)  # type: ignore[attr-defined]
         for aggs in by_rows.values():
-            self._aggregate_with_others(name, aggs)
+            self._aggregate_with_others(name, aggs, coming)
         paths = self.path_values(name, self._partial[name], sorted({p for r in reads for p in r.paths}))
         # read again: the tables the formulas read may have asked for columns of this one
         df = self._partial[name].with_columns(
@@ -209,19 +209,19 @@ class Snapshot:
         value = cexpr.to_polars(tree, self._skims.current(), df.schema, constants)
         return df.with_columns(value.alias("_value"))["_value"]
 
-    def _aggregate_with_others(self, name: str, aggs: list[ast.Call]) -> None:
+    def _aggregate_with_others(self, name: str, aggs: list[ast.Call], coming: Collection[str]) -> None:
         """Work out aggregates of derived columns of `name` over the same related rows, and with them every other
-        aggregate over those rows that the entity's derived columns hold and that reads only columns those rows
-        already have. A household with forty counts of its members (count(members, age < 18)) then joins and
-        groups its persons once, not forty times. An aggregate that reads a link path, or a derived column not
-        worked out yet, waits for its own turn, so no column is worked out early."""
-        e, decl = self.world._entity(name), self.world.decl
+        aggregate over those rows that the formulas `coming` hold and that reads only columns those rows
+        already have. A household asked for forty counts of its members (count(members, age < 18)) then joins and
+        groups its persons once, not once for each round of columns that read each other. An aggregate that reads a
+        link path, or a derived column not worked out yet, waits for its own turn, so no column is worked out early."""
+        decl = self.world.decl
         over = aggs[0].args[0].id  # type: ignore[attr-defined]
         related = decl.rows_of(name, over)[1]
         need = {n for agg in aggs for inner in agg.args[1:] for n in cexpr.names(inner)}
         have = set(self.columns(related, need).columns)
         found = {ast.unparse(agg): agg for agg in aggs}
-        for source in e.derived.values():
+        for source in coming:
             for other in cexpr.reads(source, name).aggregates:
                 text = ast.unparse(other)
                 if text in found or (name, text) in self._counted or not other.args:
