@@ -17,7 +17,7 @@ zone adds up to its census counts.
 **Real and not real.** The counts are real. Nobody in the list is a real person at a real address, which is why the tables of a run are named
 `synthetic_households`, `synthetic_persons`, `synthetic_tours` and `synthetic_trips`.
 
-### What the census showed
+## What the census showed
 
 - **The survey hears from too few homes with one parent.** They are 7% of the survey's homes with children under 15, and 17% of the census's. The zones now
   have the census's number.
