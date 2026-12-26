@@ -14,6 +14,7 @@ is a face on it, and nothing can be done only in the app.
     words.py      plain words for names: words.yaml of an extension, else made from the name
     edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, what the app wrote
     step_edits.py a step's settings and place: a line of steps: in project.yaml, or its own package.yaml in place
+    loops.py      a loop's most passes and the share of demand it stops under, in run: of project.yaml
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back

@@ -4,6 +4,16 @@ import { soft, stageName } from "./common.js";
 
 const DOTS = { model: "model", "own code": "own", code: "code" };
 
+// The head of a loop: its name and its limits in a line. It opens the loop's page (loop.js).
+function LoopHead({ loop, current, changed, open }) {
+  const id = `loop:${loop.name}`;
+  const limits = `at most ${loop.max_iterations} passes${loop.demand_change ? `, or under ${loop.demand_change}%` : ""}`;
+  return html`<button class="loop-head" aria-current=${current === id ? "true" : "false"} title="Open the loop" onClick=${() => open(id)}>
+    <span class="sl">Loop <b>${soft(loop.name)}</b><span class="limits">${limits}</span></span>
+    ${changed ? html`<span class="nc" title=${`${changed} changed here`}>${changed}</span>` : null}
+  </button>`;
+}
+
 export function RunOrder({ order, current, open, stepEdit, counts }) {
   const [drag, setDrag] = useState(null);  // the step being dragged
   const [over, setOver] = useState(null);
@@ -21,7 +31,7 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
   let loop = null;
   let inLoop = [];
   const flush = () => {
-    if (loop) items.push(html`<div class="loop"><div class="loop-head">Loop <b>${loop.name}</b>, at most ${loop.max_iterations} passes</div>${inLoop}</div>`);
+    if (loop) items.push(html`<div class="loop" key=${`loop ${loop.name}`}><${LoopHead} loop=${loop} current=${current} changed=${counts[`loop:${loop.name}`]} open=${open} />${inLoop}</div>`);
     loop = null;
     inLoop = [];
   };

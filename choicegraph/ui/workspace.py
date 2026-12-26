@@ -219,7 +219,7 @@ class Workspace:
             declarations = decl.declarations()
         except (yaml.YAMLError, SpecError, OSError, KeyError, ValueError, TypeError):
             return
-        if _run_of(old.declarations) != _run_of(declarations):
+        if _run_of(old.declarations) != _run_of(declarations) or old.decl.flows != decl.flows:
             return
         loaded = _Loaded(decl, declarations, old.graph, old.ids, old.words, _listed=old._listed)
         self._state = _State(self._files_signature(), loaded=loaded, checked=False, lacks=self._lacks(loaded))
@@ -359,6 +359,7 @@ class Workspace:
 
     def steps(self) -> dict:
         """The run order: every step in the order it runs, with its stage and loop."""
+        from . import loops
         from .left_out import left_out
 
         loaded = self.state().loaded
@@ -396,11 +397,18 @@ class Workspace:
             {"id": sid, "package": sid.partition(".")[0], "label": sid.partition(".")[2]}
             for sid in left_out(self, loaded)
         ]
-        loops = [
-            {"name": lp.name, "first": lp.first, "last": lp.last, "max_iterations": lp.max_iterations}
+        copied = loops.inherited(self, loaded) if plan.loops else None
+        over = [
+            {
+                "name": lp.name,
+                "first": lp.first,
+                "last": lp.last,
+                **{key: loops.shown(getattr(lp.settings, key), key) for key in loops.NAMES},
+                "from": copied,
+            }
             for lp in plan.loops
         ]
-        return {"error": None, "steps": steps, "loops": loops, "taken_out": taken_out}
+        return {"error": None, "steps": steps, "loops": over, "taken_out": taken_out}
 
     def graph(self) -> dict:
         """The model system as the Graph screen draws it, the id each of its steps has in the app, and what is wrong with
@@ -627,6 +635,8 @@ class Workspace:
             return self.step_edit(step_id, op, args)
         if op == "set_value":
             return self._set_value(step_id, file, args)
+        if op == "set_loop":
+            return self._set_loop(args)
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             pkg, spec, csv_path = self._spec_of(step_id, file)
             if (
@@ -689,6 +699,26 @@ class Workspace:
                 raise EditError(f"{step_id} has no file of its own to change")
             self._write([own_change(target, lambda text: set_value(text, path, value), pkg, self.root)])
             return {"step": self.step(step_id, file), "changes": self.changes()}
+
+    def _set_loop(self, args: dict) -> dict:
+        """A loop's most passes or the share of demand it stops under, written in project.yaml (loops.py)."""
+        from . import loops
+
+        was = args.get("was")
+        with self._at_once():
+            loaded = self.state().loaded
+            if loaded is None:
+                raise EditError(self.state().error or "the project could not be read")
+            made = loops.edited(
+                self,
+                loaded,
+                str(args.get("loop")),
+                str(args.get("key")),
+                str(args.get("value", "")),
+                None if was is None else str(was),
+            )
+            self._write_if_it_loads([made], self.session.write)
+            return {"changes": self.changes()}
 
     # ------------------------------------------------------------------ step settings and the step list
     def _find(self, step_id: str) -> tuple:
