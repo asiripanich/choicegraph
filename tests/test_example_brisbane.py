@@ -18,10 +18,14 @@ ESTIMATIONS = sorted(p.name for p in (CITY / "project/estimations").iterdir())
 
 @pytest.fixture
 def scripts(monkeypatch):
+    """The example's scripts can be imported. Another example has a network.py too, so each name is set aside and put back."""
+    names = [p.stem for p in CITY.glob("*.py")]
+    others = {name: sys.modules.pop(name) for name in names if name in sys.modules}
     monkeypatch.syspath_prepend(str(CITY))
     yield
-    for name in ("survey", "sources", "population", "jobs", "targets", "network"):
+    for name in names:
         sys.modules.pop(name, None)
+    sys.modules.update(others)
 
 
 def _copy(folder: Path, *leave: str) -> Path:
