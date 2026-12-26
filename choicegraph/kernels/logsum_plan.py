@@ -35,7 +35,7 @@ and the like), alt. columns, and text that a pair-level expression would have to
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -44,7 +44,7 @@ import polars as pl
 from ..data import DataContext
 from ..evaluator import Evaluator
 from ..spec import ChoiceModel
-from ..spec_tree import ALT, ALT_LEGS, LEGS, Ref
+from ..spec_tree import ALT, ALT_LEGS, LEGS, Ref, _refs
 from .plan import (
     ALT_END,
     PAIR,
@@ -220,9 +220,42 @@ def own_inputs(plan: LogsumPlan, bound: Evaluator) -> list[tuple[np.ndarray, Log
     return _parts(plan, bound, np.arange(bound.n), zone_ids, zone.ravel())
 
 
+def repeated_inputs(plan: LogsumPlan, bound: Evaluator, given: pl.DataFrame) -> list[tuple[np.ndarray, LogsumInputs]]:
+    """The arrays for each chooser of `bound` once for each row of `given`, whose values stand in the columns it names
+    (not the od: ends), as `inputs` makes them: pair q is chooser q // len(given) with row q % len(given). What reads
+    none of those columns is worked out once for each chooser."""
+    times, names = given.height, set(given.columns)
+    zone_ids, zone = np.unique(bound.od("dest"), return_inverse=True)
+    arrays = _arrays(plan, bound, np.repeat(np.arange(bound.n), times), zone_ids, np.repeat(zone.ravel(), times))
+    changes = lambda refs: any(bound.columns_read(ref) & names for ref in refs)
+    trees = {k: tree for k, tree in enumerate(plan.rows) if changes(_refs(tree))}
+    by_given = changes(plan.index_refs)
+    periods = [ref for key in ("period", "back_period") if isinstance(ref := bound.spec.od.get(key), Ref)]
+    every = bound.repeated(
+        given, {*periods, *(ref for t in trees.values() for ref in _refs(t)), *(plan.index_refs if by_given else ())}
+    )
+    if trees or by_given:  # then each pair has values of its own
+        values = np.repeat(arrays.row_values, times, axis=0)
+        values[:, list(trees)] = as_columns(list(trees.values()), lambda tree: every.eval(tree, False), every.n)
+        group, coefs = np.repeat(arrays.group, times), arrays.coefs
+        if by_given:
+            found = coefficient_rows(plan, bound.compiled, every)
+            group, coefs = np.ascontiguousarray(found[0], dtype=np.int64), found[1]
+        orig = np.repeat(arrays.orig, times)
+        arrays = replace(arrays, row=np.arange(every.n), orig=orig, group=group, coefs=coefs, row_values=values)
+    return _by_call(arrays, by_periods(plan, every))
+
+
 def _parts(
     plan: LogsumPlan, bound: Evaluator, row: np.ndarray, zone_ids: np.ndarray, zone: np.ndarray
 ) -> list[tuple[np.ndarray, LogsumInputs]]:
+    return _by_call(_arrays(plan, bound, row, zone_ids, zone), by_periods(plan, bound, row))
+
+
+def _arrays(
+    plan: LogsumPlan, bound: Evaluator, row: np.ndarray, zone_ids: np.ndarray, zone: np.ndarray
+) -> LogsumInputs:
+    """The arrays of all the pairs, but for the skims, which differ by period."""
     from ..twozone import TwoZoneSkims
 
     n, skims, varying = bound.n, bound.ctx.skims, bound.spec.od.get(plan.varies)
@@ -248,19 +281,16 @@ def _parts(
         orig, dest_pos = np.zeros(n, dtype=np.int64), np.zeros(len(zone_ids), dtype=np.int64)
 
     ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)
+    return LogsumInputs(
+        ints(row), ints(zone), ints(orig), ints(dest_pos), ints(group), row_values, zone_values, coefs, ()
+    )
+
+
+def _by_call(arrays: LogsumInputs, calls: list[tuple[np.ndarray, tuple]]) -> list[tuple[np.ndarray, LogsumInputs]]:
+    """The arrays of each call of `by_periods`: its pairs and their skims."""
     parts = []
-    for pairs, matrices in by_periods(plan, bound, row):
-        rows, zones = (row, zone) if len(pairs) == len(row) else (row[pairs], zone[pairs])
-        arrays = LogsumInputs(
-            ints(rows),
-            ints(zones),
-            ints(orig),
-            ints(dest_pos),
-            ints(group),
-            row_values,
-            zone_values,
-            coefs,
-            matrices,
-        )
-        parts.append((pairs, arrays))
+    for pairs, skims in calls:
+        whole = len(pairs) == len(arrays.row)
+        row, zone = (arrays.row, arrays.zone) if whole else (arrays.row[pairs], arrays.zone[pairs])
+        parts.append((pairs, replace(arrays, row=row, zone=zone, skims=skims)))
     return parts

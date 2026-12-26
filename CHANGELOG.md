@@ -30,6 +30,11 @@ can change between releases, and no compatibility shims are kept.
 - `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
   a trip with no parking zone in reach.
 
+### Speed
+
+- Work and school tour scheduling take about a sixth less time: a tour's own values are looked up once for its mode choice logsums, not again
+  for every pair of periods. Models choose as before.
+
 ## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
