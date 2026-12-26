@@ -139,5 +139,5 @@ def too_long(error: Exception) -> str:
         return ""
     return (
         f". Its path has {len(path)} characters, and Windows takes about {_LONGEST}: move the project to a shorter path, "
-        "or turn on long paths in Windows (the docs' page Install says how)"
+        "or turn on long paths in Windows (https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation)"
     )

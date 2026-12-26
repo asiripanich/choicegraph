@@ -31,8 +31,8 @@ slice. choicegraph's peak with files is the higher of the two there. ActivitySim
 choicegraph did.
 
 choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same
-choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 7 to 55 choices: three because of
-ActivitySim, one not explained yet.
+choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 7 to 55 choices, all because of
+ActivitySim.
 On the whole region, 10 choicegraph runs against one ActivitySim run, about 3,780 figures agree to within chance once four
 known causes are removed (three are ActivitySim's, one is a school pick-up bug in both, since fixed in choicegraph).
 At 100,000 households the counts agree within 0.5%
@@ -109,9 +109,9 @@ frequency fell from 2.66 s to 2.13 s (20% less) and trip mode choice from 3.65 s
 
 **choicegraph.** Every choice and its probability go into one log. The *reasons* (what each
 term of the utility added to the option that won) come to about five rows per choice, so
-20 million trips would keep about 600 million of them. A run keeps none unless
-`save: reasons:` names whose to keep (everyone, a sample, or certain households), and
-`choicegraph explain` reads them back.
+20 million trips would keep about 600 million of them. A run keeps none, and `choicegraph explain` works them out
+again from the saved tables when you ask. [A few models](explain.md#what-explain-cannot-say) need them kept, for the
+people that `save: reasons:` names.
 
 **What it was worth.** On 50,000 households, making "keep none" the default took a run from
 86.4 s to 75.2 s and its held memory from 2.23 GB to 1.10 GB, with no
@@ -284,6 +284,6 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
   skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
   designed its specs and kernels together, which is why it can compile faster, and it pays for
   that by being a new format. `choicegraph import activitysim` converts a spec folder.
-- **Not measured yet:** a run with the road assignment loop on the whole region, ActivitySim on the whole region with
-  shadow pricing on, and how much of each gain belongs to which choice (the rows above measure one change against the
+- **Not measured yet:** ActivitySim on the whole region with
+  shadow pricing on, or with a road assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
   version before it, and the totals come from all of them together).
