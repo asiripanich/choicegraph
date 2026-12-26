@@ -13,7 +13,7 @@ from ...labels import labelled
 from ...rng import StepStream, alt_keys, error_terms
 
 PARTS = {"key": pl.Int64, "place": pl.Int64, "label": pl.String, "value": pl.Float64}
-SAME = 1e-6  # draws made again are the run's when the choice wins by the logged margin, of which the log keeps seven digits
+SAME = 1e-6  # how near a number of the choice log, which keeps seven digits, the same one worked out again is
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,8 @@ def draw_again(
     b: BoundModel, logged: pl.DataFrame, took: np.ndarray, stream: StepStream
 ) -> tuple[np.ndarray, np.ndarray]:
     """The random draws of a run with explicit error terms, one for each chooser and alternative, and whether they are the
-    run's: whether the logged choice wins by the logged margin. logged: a row for each chooser of `b`; took: its choice."""
+    run's: whether the logged choice wins again, by the margin that the run logged or, as a run keeps none unless it is
+    asked to, with the probability that it logged. logged: a row for each chooser of `b`; took: its choice."""
     keys = alt_keys(b.alt_ids if b.spec.alternatives_from else b.alt_names)
     draws = error_terms(b.ids.astype(np.int64), keys, stream, b._nest_keys())
     U = b.utilities()
@@ -52,8 +53,11 @@ def draw_again(
     rows, best = np.arange(b.n), total.argmax(axis=1)
     won_by = total[rows, best] - np.where(np.arange(b.J) == best[:, None], -np.inf, total).max(axis=1, initial=-np.inf)
     margin = logged["margin"].fill_null(np.nan).to_numpy()
-    # inf where it had one option only
-    return draws, took[rows, best] & np.isclose(won_by, margin, rtol=SAME, atol=SAME)
+    same = np.isclose(won_by, margin, rtol=SAME, atol=SAME)  # inf where it had one option only
+    if (none := np.isnan(margin)).any():
+        prob = logged["prob"].fill_null(np.nan).to_numpy()
+        same = np.where(none, np.abs(b.probabilities()[rows, best] - prob) < SAME, same)
+    return draws, took[rows, best] & same
 
 
 def weigh(
@@ -63,7 +67,7 @@ def weigh(
     rivals: int = 1,
     stream: StepStream | None = None,
 ) -> Weighed:
-    """The logged choices in asked (key, option, margin, weight) that `b` holds, each with as many `rivals`.
+    """The logged choices in asked (key, option, prob, margin, weight) that `b` holds, each with as many `rivals`.
 
     inside: the options asked about, when they are not each chooser's own choice: a chooser that took none of them gets
     its likeliest one as place 0. stream: the draws of a run with explicit error terms, to make again."""

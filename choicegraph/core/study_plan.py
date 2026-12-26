@@ -42,7 +42,13 @@ from .tables import constants
 from .world.catalog import SKIMS_OPTION, SkimCatalog, build_catalog, held_skims, store_folders
 
 # options that the results do not depend on (the skims have a digest of their own)
-_NO_MATTER = (options.KERNELS_OPTION, options.REASONS_OPTION, options.STATE_OPTION, SKIMS_OPTION)
+_NO_MATTER = (
+    options.KERNELS_OPTION,
+    options.REASONS_OPTION,
+    options.STATE_OPTION,
+    options.MARGIN_OPTION,
+    SKIMS_OPTION,
+)
 
 
 @dataclass(frozen=True)

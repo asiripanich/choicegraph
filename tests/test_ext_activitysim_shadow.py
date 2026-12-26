@@ -282,7 +282,7 @@ def test_a_sample_of_the_workers_fits_the_scaled_targets(tmp_path, method):
 
 # ---------------------------------------------------------------- method: eet
 def _with_eet(proj):
-    (proj / "project.yaml").write_text((proj / "project.yaml").read_text() + "method: eet\n")
+    (proj / "project.yaml").write_text((proj / "project.yaml").read_text() + "method: eet\nsave: {margin: true}\n")
     return proj
 
 

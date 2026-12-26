@@ -221,7 +221,7 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     cg.run_package("travel")
     assert not used
     (tmp_path / "project.yaml").write_text((tmp_path / "project.yaml").read_text().replace("monte_carlo", "eet"))
-    eet = choicegraph.open(tmp_path)
+    eet = choicegraph.open(tmp_path, options={"save.margin": True})
     eet.run_package("travel")
     log = eet.log.frame.filter(pl.col("model") == "place")
     assert used and log["margin"].null_count() == 0

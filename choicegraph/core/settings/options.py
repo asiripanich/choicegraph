@@ -31,10 +31,11 @@ if TYPE_CHECKING:
 KERNELS_OPTION = "kernels"  # kernels=require: a model with no kernel is an error, not NumPy
 REASONS_OPTION = "save.reasons"  # save: reasons: for one run
 STATE_OPTION = "save.state"  # save: state: for one run
+MARGIN_OPTION = "save.margin"  # save: margin: for one run
 SHADOW_PRICES_OPTION = "shadow_prices"  # the run whose shadow prices this one starts from
 # settings of project.yaml and local.yaml that a run takes as options, each with a flag of its own (--sample 1000)
 FLAGS = (SAMPLE_OPTION, INPUTS_OPTION, SKIMS_OPTION)
-RUN_OPTIONS = (*FLAGS, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
+RUN_OPTIONS = (*FLAGS, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION, MARGIN_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
 
 # what is set another way: name -> how
 ELSEWHERE = {

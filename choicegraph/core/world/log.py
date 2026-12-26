@@ -58,7 +58,8 @@ SCHEMA = {
     "prob": pl.Float64,
     "logsum": pl.Float64,
     "weight": pl.Float64,
-    "margin": pl.Float64,  # method: eet: the choice's utility plus error, less the runner-up's (null otherwise)
+    # method: eet, and save: margin: the choice's utility plus error, less the runner-up's (null otherwise)
+    "margin": pl.Float64,
 }
 # A row is held, in memory and on disk, with seven digits of these, not sixteen: random digits do not compress, and these
 # columns are most of the log. They are read as SCHEMA has them, so that sums over them lose nothing more.

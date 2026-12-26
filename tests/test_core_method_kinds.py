@@ -29,7 +29,10 @@ def method(proj: Path, name: str) -> Path:
 
 
 def eet(proj: Path) -> Path:
-    return method(proj, "eet")
+    y = method(proj, "eet") / "project.yaml"
+    if "save:" not in y.read_text():  # the city keeps its reasons: `run` asks for the margins there
+        y.write_text(y.read_text() + "save: {margin: true}\n")
+    return proj
 
 
 def mc(proj: Path) -> Path:
@@ -48,7 +51,8 @@ def margins(cg, model: str) -> pl.Series:
 
 def test_a_choice_among_entities_draws_an_error_per_chooser_and_entity(tmp_path):
     proj = copy_city(tmp_path / "city", "travel", "landuse", "housing")
-    mc_run, e = run(mc(proj), households=300), run(eet(proj), households=300)
+    options = {"households": 300, "save.margin": True}
+    mc_run, e = run(mc(proj), **options), run(eet(proj), **options)
     for model in ("residential_location", "firm_location"):
         got = e.log.frame.filter(pl.col("model") == model)
         assert got.height and got["margin"].null_count() == 0 and (got["margin"] > 0).all(), model
