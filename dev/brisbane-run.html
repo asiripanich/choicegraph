@@ -1,0 +1,805 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Calibrate, and test on what it has not seen" href="brisbane-calibration.html"><link rel="prev" title="The estimates" href="brisbane-estimates.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/brisbane-run.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>The first run, on synthetic people - choicegraph 0.2.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a0c3d766" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.2.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="demo.html">Try the app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build a model from open data</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="brisbane.html">Brisbane, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="brisbane-survey.html">From survey to tables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="brisbane-network.html">Network and travel times</a></li>
+<li class="toctree-l1"><a class="reference internal" href="brisbane-estimates.html">The estimates</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">The first run, on synthetic people</a></li>
+<li class="toctree-l1"><a class="reference internal" href="brisbane-calibration.html">Calibrate, and test on what it has not seen</a></li>
+<li class="toctree-l1"><a class="reference internal" href="brisbane-reproduce.html">Make the model again</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/brisbane-run.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/brisbane-run.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="the-first-run-on-synthetic-people">
+<h1>The first run, on synthetic people<a class="headerlink" href="#the-first-run-on-synthetic-people" title="Link to this heading">¶</a></h1>
+<p><strong>The people in this run are made up.</strong> The census tables that say who lives where are not open until January 2027. Until they are, we
+give the models a synthetic population: households from the travel survey, repeated where people like them live. Its totals are real, and
+nobody in it is.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="The people in each zone, the ages in each suburb and the sizes of households are known. The survey&#x27;s households are repeated until they add up to them, which makes 3.88 million synthetic people" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 228" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="population-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="228" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text x="12" y="24" font-weight="600" fill="var(--cg-ink, #17141f)">What is known</text>
+  <rect x="12" y="36" width="196" height="52" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="110.0" y="58" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">People in each zone</text>
+  <text x="110.0" y="76" text-anchor="middle">June 2025</text>
+  <rect x="12" y="98" width="196" height="52" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="110.0" y="120" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Ages in each suburb</text>
+  <text x="110.0" y="138" text-anchor="middle">June 2025</text>
+  <rect x="12" y="160" width="196" height="52" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="110.0" y="182" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Sizes of households</text>
+  <text x="110.0" y="200" text-anchor="middle">by council, from the survey</text>
+  <rect x="262" y="36" width="190" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="357.0" y="63" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The survey</text>
+  <text x="357.0" y="81" text-anchor="middle">households that answered</text>
+  <rect x="262" y="130" width="190" height="82" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="357.0" y="158" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Repeat them</text>
+  <text x="357.0" y="176" text-anchor="middle">like the ones nearby, until</text>
+  <text x="357.0" y="194" text-anchor="middle">they add up to what is known</text>
+  <rect x="512" y="130" width="196" height="82" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="610.0" y="158" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Synthetic people</text>
+  <text x="610.0" y="176" text-anchor="middle">3.88 million</text>
+  <text x="610.0" y="194" text-anchor="middle">in 1.51 million households</text>
+  <path d="M208 62H234V171" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M208 124H234V171" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M208 186H234V171" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M234 171H260" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#population-b)"/>
+  <path d="M357 98V128" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#population-b)"/>
+  <path d="M452 171H510" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#population-b)"/>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Real</p></th>
+<th class="head"><p>Made up</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>how many people live in each zone, June 2025</p></td>
+<td><p>which household lives in which zone</p></td>
+</tr>
+<tr class="row-odd"><td><p>how many of each suburb are under 15, 15 to 64, and older</p></td>
+<td><p>who of them works or studies, and in what industry</p></td>
+</tr>
+<tr class="row-even"><td><p>how many households of each size a council has, as the survey estimates it</p></td>
+<td><p>how the zones of one suburb differ, beside their number of people</p></td>
+</tr>
+<tr class="row-odd"><td><p>how many of the region's workers work in each of its eleven areas, 2021</p></td>
+<td><p>how many work in each zone of an area</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p><strong>Do not use this run for a decision, or to say anything about one suburb or one group of people.</strong> It has no incomes, it places
+everybody in a household, also those in a nursing home or a college. It is good for trying the whole chain, for finding faults, and for learning how such a model is made.</p>
+</div>
+<p>Every table of a run says so in its name: <code class="docutils literal notranslate"><span class="pre">synthetic_households</span></code>, <code class="docutils literal notranslate"><span class="pre">synthetic_persons</span></code>, <code class="docutils literal notranslate"><span class="pre">synthetic_tours</span></code> and <code class="docutils literal notranslate"><span class="pre">synthetic_trips</span></code>.</p>
+<section id="run-it">
+<h2>Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h2>
+<p>After the <a class="reference internal" href="brisbane-reproduce.html"><span class="std std-doc">build</span></a>, from the repository's folder:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/project <span class="na">--name</span> try <span class="na">--sample</span> <span class="m">100000</span>   <span class="c"># 35 seconds</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/brisbane/project <span class="na">--name</span> base                    <span class="c"># everyone</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> python examples/brisbane/check.py examples/brisbane/project/runs/base
+</pre></div>
+</div>
+<p><strong>Everyone took 7 minutes and 4.3 GB of memory</strong> on a machine with 4 cores: 3,884,487 people, 3.94 million tours and 9.17 million
+trips. The last command compares the run with what no model was fitted on, and writes every number to <code class="docutils literal notranslate"><span class="pre">check.csv</span></code> in the run's folder.</p>
+<p><strong>In blocks it is faster and smaller, and the same.</strong> With <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">4</span> <span class="pre">--workers</span> <span class="pre">2</span></code>, everyone took 5.4 minutes and 2.8 GB on that machine (the
+calibrated models, against 8 minutes and 4.2 GB in one piece). We compared all of them: every person, tour and trip came out the
+same. On a machine with less memory a run <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">splits itself</span></a>.</p>
+</section>
+<section id="is-it-any-good">
+<h2>Is it any good?<a class="headerlink" href="#is-it-any-good" title="Link to this heading">¶</a></h2>
+<p>This is the run of the models as they were estimated, before <a class="reference internal" href="brisbane-calibration.html"><span class="std std-doc">the calibration</span></a>.</p>
+<p><strong>The survey of 2025 and 2026</strong> was kept aside. No model was fitted on it, and the charts show a third of its households, which are not
+calibrated to either. (Some of the synthetic
+households do come from it, so it is a test of what people do, and not of who they are.)</p>
+<div class="cg-figure">
+<svg role="img" aria-label="Share of tours by mode, and tours for each 100 people by what they are for, in the survey of 2025 and 2026 and in the run" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 426" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="426" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">The first run beside a survey that it has not seen</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">Survey, 2025 and 2026</text>
+<rect x="191" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="207.6" y="48.0" text-anchor="start">Model, synthetic people</text>
+<text x="16.0" y="80.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Share of tours by mode</text>
+<path d="M16,210h688" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M34.1,210.0V111.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="49.1" y="104.5" text-anchor="middle" font-size="10.5">34%</text>
+<path d="M66.1,210.0V109.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="81.1" y="102.0" text-anchor="middle" font-size="10.5">34%</text>
+<text x="65.1" y="226.0" text-anchor="middle" font-size="11">Drive alone</text>
+<path d="M132.4,210.0V132.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="147.4" y="125.8" text-anchor="middle" font-size="10.5">27%</text>
+<path d="M164.4,210.0V140.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="179.4" y="133.2" text-anchor="middle" font-size="10.5">24%</text>
+<text x="163.4" y="226.0" text-anchor="middle" font-size="11">Car, two people</text>
+<path d="M230.7,210.0V141.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="245.7" y="134.9" text-anchor="middle" font-size="10.5">24%</text>
+<path d="M262.7,210.0V140.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="277.7" y="133.4" text-anchor="middle" font-size="10.5">24%</text>
+<text x="261.7" y="226.0" text-anchor="middle" font-size="11">Car, three or more</text>
+<path d="M329.0,210.0V191.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="344.0" y="184.5" text-anchor="middle" font-size="10.5">7.1%</text>
+<path d="M361.0,210.0V190.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="376.0" y="183.7" text-anchor="middle" font-size="10.5">7.4%</text>
+<text x="360.0" y="226.0" text-anchor="middle" font-size="11">Walk</text>
+<path d="M427.3,210.0V208.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="442.3" y="201.6" text-anchor="middle" font-size="10.5">1.5%</text>
+<path d="M459.3,210.0V207.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="474.3" y="200.1" text-anchor="middle" font-size="10.5">1.9%</text>
+<text x="458.3" y="226.0" text-anchor="middle" font-size="11">Bike</text>
+<path d="M525.6,210.0V197.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="540.6" y="190.0" text-anchor="middle" font-size="10.5">5.3%</text>
+<path d="M557.6,210.0V193.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="572.6" y="186.6" text-anchor="middle" font-size="10.5">6.4%</text>
+<text x="556.6" y="226.0" text-anchor="middle" font-size="11">Transit</text>
+<path d="M623.9,210.0V205.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="638.9" y="198.5" text-anchor="middle" font-size="10.5">2.5%</text>
+<path d="M655.9,210.0V207.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V210.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="670.9" y="200.6" text-anchor="middle" font-size="10.5">1.8%</text>
+<text x="654.9" y="226.0" text-anchor="middle" font-size="11">Other</text>
+<text x="16.0" y="262.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Tours for each 100 people a day</text>
+<path d="M16,392h688" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M19.4,392.0V291.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="34.4" y="284.0" text-anchor="middle" font-size="10.5">34</text>
+<path d="M51.4,392.0V293.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="66.4" y="286.3" text-anchor="middle" font-size="10.5">34</text>
+<text x="50.4" y="408.0" text-anchor="middle" font-size="11">Work</text>
+<path d="M88.2,392.0V338.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="103.2" y="331.9" text-anchor="middle" font-size="10.5">19</text>
+<path d="M120.2,392.0V333.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="135.2" y="326.1" text-anchor="middle" font-size="10.5">20</text>
+<text x="119.2" y="408.0" text-anchor="middle" font-size="11">School</text>
+<path d="M157.0,392.0V336.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="172.0" y="329.5" text-anchor="middle" font-size="10.5">19</text>
+<path d="M189.0,392.0V339.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="204.0" y="332.7" text-anchor="middle" font-size="10.5">18</text>
+<text x="188.0" y="408.0" text-anchor="middle" font-size="11">Together</text>
+<path d="M225.8,392.0V359.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="240.8" y="352.4" text-anchor="middle" font-size="10.5">12</text>
+<path d="M257.8,392.0V356.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="272.8" y="349.2" text-anchor="middle" font-size="10.5">13</text>
+<text x="256.8" y="408.0" text-anchor="middle" font-size="11">Bring someone</text>
+<path d="M294.6,392.0V370.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="309.6" y="363.5" text-anchor="middle" font-size="10.5">8.1</text>
+<path d="M326.6,392.0V370.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="341.6" y="363.4" text-anchor="middle" font-size="10.5">8.1</text>
+<text x="325.6" y="408.0" text-anchor="middle" font-size="11">Leisure</text>
+<path d="M363.4,392.0V375.5q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="378.4" y="368.5" text-anchor="middle" font-size="10.5">6.4</text>
+<path d="M395.4,392.0V372.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="410.4" y="365.9" text-anchor="middle" font-size="10.5">7.3</text>
+<text x="394.4" y="408.0" text-anchor="middle" font-size="11">Shopping</text>
+<path d="M432.2,392.0V380.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="447.2" y="373.0" text-anchor="middle" font-size="10.5">5.0</text>
+<path d="M464.2,392.0V376.6q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="479.2" y="369.6" text-anchor="middle" font-size="10.5">6.1</text>
+<text x="463.2" y="408.0" text-anchor="middle" font-size="11">Errands</text>
+<path d="M501.0,392.0V389.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="516.0" y="382.7" text-anchor="middle" font-size="10.5">1.8</text>
+<path d="M533.0,392.0V388.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="548.0" y="381.7" text-anchor="middle" font-size="10.5">2.1</text>
+<text x="532.0" y="408.0" text-anchor="middle" font-size="11">Visits</text>
+<path d="M569.8,392.0V391.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="584.8" y="384.4" text-anchor="middle" font-size="10.5">1.2</text>
+<path d="M601.8,392.0V390.2q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="616.8" y="383.2" text-anchor="middle" font-size="10.5">1.6</text>
+<text x="600.8" y="408.0" text-anchor="middle" font-size="11">Eat out</text>
+<path d="M638.6,392.0V392.0q0,-2.0,2.0,-2.0h26.0q2.0,0,2.0,2.0V392.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="653.6" y="386.0" text-anchor="middle" font-size="10.5">0.7</text>
+<path d="M670.6,392.0V391.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V392.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="685.6" y="384.8" text-anchor="middle" font-size="10.5">1.1</text>
+<text x="669.6" y="408.0" text-anchor="middle" font-size="11">From work</text>
+</svg>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Share of trips that leave in each hour, in the survey and in the run" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 254" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="254" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">When trips leave, by the hour</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">Survey, 2025 and 2026</text>
+<rect x="191" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="207.6" y="48.0" text-anchor="start">Model, synthetic people</text>
+<path d="M40,170.7h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="34.0" y="174.7" text-anchor="end" font-size="11">5%</text>
+<path d="M40,121.4h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="34.0" y="125.4" text-anchor="end" font-size="11">10%</text>
+<path d="M40,220h664" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M40.0,188.8L76.9,173.8L113.8,112.0L150.7,70.0L187.6,167.3L224.4,179.5L261.3,185.7L298.2,184.5L335.1,191.6L372.0,129.3L408.9,87.1L445.8,122.9L482.7,152.0L519.6,188.3L556.4,205.2L593.3,207.2L630.2,213.5L667.1,217.1L704.0,217.8" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M40.0,186.3L76.9,172.6L113.8,123.2L150.7,92.9L187.6,170.8L224.4,177.8L261.3,178.5L298.2,182.4L335.1,180.3L372.0,145.7L408.9,99.6L445.8,132.9L482.7,138.5L519.6,176.5L556.4,198.7L593.3,200.4L630.2,212.2L667.1,212.2L704.0,212.3" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="76.9" y="237.0" text-anchor="middle" font-size="11">6:00</text>
+<text x="187.6" y="237.0" text-anchor="middle" font-size="11">9:00</text>
+<text x="298.2" y="237.0" text-anchor="middle" font-size="11">12:00</text>
+<text x="408.9" y="237.0" text-anchor="middle" font-size="11">15:00</text>
+<text x="519.6" y="237.0" text-anchor="middle" font-size="11">18:00</text>
+<text x="630.2" y="237.0" text-anchor="middle" font-size="11">21:00</text>
+</svg>
+</div>
+<p>The model has the number of tours right to about 4%, and most modes to within a point. It is not right yet in these, which is what a calibration
+is for:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head text-right"><p>Survey</p></th>
+<th class="head text-right"><p>Model</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>tours by car with two people</p></td>
+<td class="text-right"><p>27%</p></td>
+<td class="text-right"><p>24%</p></td>
+</tr>
+<tr class="row-odd"><td><p>workers who are at home all week</p></td>
+<td class="text-right"><p>7.6%</p></td>
+<td class="text-right"><p>9.9%</p></td>
+</tr>
+<tr class="row-even"><td><p>trips that leave between 8:00 and 9:00</p></td>
+<td class="text-right"><p>15.2%</p></td>
+<td class="text-right"><p>12.9%</p></td>
+</tr>
+<tr class="row-odd"><td><p>trips that leave between 14:00 and 15:00, when schools end</p></td>
+<td class="text-right"><p>9.2%</p></td>
+<td class="text-right"><p>7.5%</p></td>
+</tr>
+<tr class="row-even"><td><p>half of the tours to work go further than</p></td>
+<td class="text-right"><p>12.4 km</p></td>
+<td class="text-right"><p>15.5 km</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>The census</strong> counted where people live and work in 2021.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="For ten areas, the share of workers who work in their own area and in the inner city, in the census and in the run" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 364" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="364" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Where the people of each area work</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">Census, 2021</text>
+<rect x="131" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="148.2" y="48.0" text-anchor="start">Model, synthetic people</text>
+<text x="180.0" y="76.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">work in the area they live in</text>
+<path d="M180,86V332" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="180.0" y="348.0" text-anchor="middle" font-size="11">0%</text>
+<path d="M292,86V332" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="292.5" y="348.0" text-anchor="middle" font-size="11">50%</text>
+<path d="M405,86V332" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="405.0" y="348.0" text-anchor="middle" font-size="11">100%</text>
+<path d="M293.4,104.0L264.7,104.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="293.4" cy="104.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="264.7" cy="104.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="108.0" text-anchor="start">Brisbane - East</text>
+<path d="M272.0,128.0L242.0,128.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="272.0" cy="128.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="242.0" cy="128.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="132.0" text-anchor="start">Brisbane - North</text>
+<path d="M271.0,152.0L246.6,152.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="271.0" cy="152.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="246.6" cy="152.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="156.0" text-anchor="start">Brisbane - South</text>
+<path d="M250.8,176.0L214.4,176.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="250.8" cy="176.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="214.4" cy="176.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="180.0" text-anchor="start">Brisbane - West</text>
+<path d="M376.9,200.0L370.4,200.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="376.9" cy="200.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="370.4" cy="200.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="204.0" text-anchor="start">Gold Coast</text>
+<path d="M311.5,224.0L288.9,224.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="311.5" cy="224.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="288.9" cy="224.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="228.0" text-anchor="start">Ipswich</text>
+<path d="M282.1,248.0L256.0,248.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="282.1" cy="248.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="256.0" cy="248.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="252.0" text-anchor="start">Logan - Beaudesert</text>
+<path d="M302.8,272.0L271.5,272.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="302.8" cy="272.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="271.5" cy="272.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="276.0" text-anchor="start">Moreton Bay - North</text>
+<path d="M254.9,296.0L234.2,296.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="254.9" cy="296.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="234.2" cy="296.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="300.0" text-anchor="start">Moreton Bay - South</text>
+<path d="M385.4,320.0L377.1,320.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="385.4" cy="320.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="377.1" cy="320.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<text x="16.0" y="324.0" text-anchor="start">Sunshine Coast</text>
+<text x="465.0" y="76.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">work in the inner city</text>
+<path d="M465,86V332" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="465.0" y="348.0" text-anchor="middle" font-size="11">0%</text>
+<path d="M578,86V332" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="577.5" y="348.0" text-anchor="middle" font-size="11">50%</text>
+<path d="M690,86V332" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="690.0" y="348.0" text-anchor="middle" font-size="11">100%</text>
+<path d="M509.5,104.0L508.7,104.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="509.5" cy="104.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="508.7" cy="104.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M545.6,128.0L546.8,128.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="545.6" cy="128.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="546.8" cy="128.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M537.4,152.0L539.5,152.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="537.4" cy="152.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="539.5" cy="152.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M555.8,176.0L562.9,176.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="555.8" cy="176.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="562.9" cy="176.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M473.6,200.0L473.5,200.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="473.6" cy="200.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="473.5" cy="200.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M496.4,224.0L501.1,224.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="496.4" cy="224.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="501.1" cy="224.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M490.0,248.0L500.1,248.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="490.0" cy="248.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="500.1" cy="248.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M489.0,272.0L498.9,272.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="489.0" cy="272.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="498.9" cy="272.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M518.3,296.0L519.3,296.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="518.3" cy="296.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="519.3" cy="296.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M471.4,320.0L471.4,320.0" stroke="var(--cg-focus-soft, #bda6f6)" stroke-width="3"/>
+<circle cx="471.4" cy="320.0" r="5" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="471.4" cy="320.0" r="5" fill="var(--cg-focus, #6d28e8)"/>
+</svg>
+</div>
+<p>How many work in each area is given to the run. Who goes there is not, and <strong>91% of the workers go between the same two areas</strong> as on census
+day. The rest go too far: in every area more people work close to home than the model says, which agrees with the distances in the survey.</p>
+</section>
+<section id="what-only-a-run-could-show">
+<h2>What only a run could show<a class="headerlink" href="#what-only-a-run-could-show" title="Link to this heading">¶</a></h2>
+<p>A fit looks at one model at a time, with the survey's answers in front of it. A run gives each model what the one before it made. So run
+early, even on people who are not real.</p>
+<ul class="simple">
+<li><p><strong>Those who work at home went out to work.</strong> One model wrote yes or no, and the next looked for a word. Every fit was right, and the run
+had nobody at home all week. Comparing the day's tours with the survey showed it.</p></li>
+<li><p><strong>Two steps had no table.</strong> What a stop is for and when its trips leave are in the survey, so no fit missed them. A run draws them from
+the survey's shares.</p></li>
+<li><p><strong>Too few people worked in Ipswich and too many in the inner city.</strong> The map knows places and not jobs. Now each area gets its share of
+workers from the census, by <a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">shadow prices</span></a>.</p></li>
+<li><p><strong>Trips home came an hour late.</strong> The survey says when somebody got home. In a run the hour that ends a tour is the one in which the last
+trip <em>leaves</em>. So the trips of children leaving school at 14:45 came after 15:00. No fit can see this, because the survey agrees with itself.
+The trips by the hour, beside the survey's, showed it.</p></li>
+</ul>
+</section>
+<section id="when-the-census-is-in">
+<h2>When the census is in<a class="headerlink" href="#when-the-census-is-in" title="Link to this heading">¶</a></h2>
+<p>Two tables change and no model does. <code class="docutils literal notranslate"><span class="pre">population.py</span></code> makes <code class="docutils literal notranslate"><span class="pre">households</span></code> and <code class="docutils literal notranslate"><span class="pre">persons</span></code>, and <code class="docutils literal notranslate"><span class="pre">jobs.py</span></code> the column <code class="docutils literal notranslate"><span class="pre">jobs</span></code> of the zones. With
+the census, each gets its totals from better tables, and the columns stay as they are.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="brisbane-calibration.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Calibrate, and test on what it has not seen</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="brisbane-estimates.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">The estimates</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">The first run, on synthetic people</a><ul>
+<li><a class="reference internal" href="#run-it">Run it</a></li>
+<li><a class="reference internal" href="#is-it-any-good">Is it any good?</a></li>
+<li><a class="reference internal" href="#what-only-a-run-could-show">What only a run could show</a></li>
+<li><a class="reference internal" href="#when-the-census-is-in">When the census is in</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

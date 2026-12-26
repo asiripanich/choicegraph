@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 262" width="720" height="262" role="img" aria-label="The survey of 2025 and 2026 is split. Two thirds of its households give the targets of five calibrations, which move the constants of the estimated models. A run of the calibrated models is tested on the other third, on tickets and on the census." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="262" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <rect x="14" y="20" width="156" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="92" y="46" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Estimated models</text>
+  <text x="92" y="67" text-anchor="middle">fitted on 2017 to 2024</text>
+  <rect x="14" y="106" width="156" height="142" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="92" y="130" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Survey 2025–26</text>
+  <rect x="26" y="142" width="132" height="54" rx="4" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="92" y="164" text-anchor="middle" fill="var(--cg-ink, #17141f)">two of three</text><text x="92" y="182" text-anchor="middle" fill="var(--cg-ink, #17141f)">households</text>
+  <rect x="26" y="202" width="132" height="34" rx="4" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="92" y="224" text-anchor="middle">one of three</text>
+  <rect x="222" y="20" width="272" height="176" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="358" y="46" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">choicegraph calibrate</text>
+  <g fill="var(--cg-ink, #17141f)"><text x="240" y="74" font-weight="600">1  homes</text><text x="240" y="99" font-weight="600">2  day</text><text x="240" y="124" font-weight="600">3  hours</text><text x="240" y="149" font-weight="600">4  tours</text><text x="240" y="174" font-weight="600">5  trips</text></g>
+  <text x="306" y="74">cars, days at home, where to</text><text x="306" y="99">who goes out, how many tours</text><text x="306" y="124">when tours leave and return</text><text x="306" y="149">how far, and by what</text><text x="306" y="174">stops, and the mode of a trip</text>
+  <g fill="none" stroke="var(--cg-mid, #5e596b)"><path d="M170 51h50" marker-end="url(#c)"/><path d="M170 169h50" marker-end="url(#c)"/><path d="M494 108h50" marker-end="url(#c)"/><path d="M170 219H620V198" marker-end="url(#c)"/></g>
+  <rect x="546" y="20" width="160" height="176" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="626" y="46" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Run and test</text>
+  <text x="626" y="74" text-anchor="middle">all 3.88 million people,</text><text x="626" y="92" text-anchor="middle">beside what no</text><text x="626" y="110" text-anchor="middle">calibration has seen:</text>
+  <text x="626" y="138" text-anchor="middle" fill="var(--cg-ink, #17141f)">the other households</text><text x="626" y="158" text-anchor="middle" fill="var(--cg-ink, #17141f)">Translink’s tickets</text><text x="626" y="178" text-anchor="middle" fill="var(--cg-ink, #17141f)">the census of 2021</text>
+</svg>
