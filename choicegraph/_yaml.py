@@ -1,4 +1,4 @@
-"""YAML reading for the whole package: libyaml's C parser where PyYAML has it.
+"""YAML reading for the whole package, and the YAML that an import writes: libyaml's C code where PyYAML has it.
 
 The C parser builds the same Python objects as ``yaml.safe_load`` about ten times
 faster, which matters because a project's lint reads every spec and package file.
@@ -95,6 +95,15 @@ def load_foreign_yaml(text: str) -> Any:
     """yaml.safe_load, by the C parser where PyYAML has it, for another tool's file: a key written twice keeps its last
     value, which that tool reads."""
     return yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # a safe loader
+
+
+class Dumper(getattr(yaml, "CDumper", yaml.Dumper)):  # type: ignore[misc]
+    """PyYAML's dumper, with libyaml's emitter where PyYAML has it. A representer added here is of these files alone."""
+
+
+def to_yaml(body: Any, **style: Any) -> str:
+    """The body as YAML text, its keys in their order. style: what else yaml.dump takes."""
+    return yaml.dump(body, Dumper=Dumper, sort_keys=False, **{"width": 110, **style})
 
 
 def compose(text: str) -> yaml.Node | None:

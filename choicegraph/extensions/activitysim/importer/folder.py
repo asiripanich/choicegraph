@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
-import yaml
+
+from choicegraph._yaml import to_yaml
 
 from .annotate import LINKS
 from .configs import extension_yaml
@@ -46,7 +47,7 @@ class _Yaml:
 
 
 def _folded(body: dict) -> str:
-    return yaml.dump(body, sort_keys=False, width=110)
+    return to_yaml(body)
 
 
 class ModelsFolder:

@@ -6,6 +6,7 @@ import ast
 import numpy as np
 import polars as pl
 import pytest
+import yaml
 
 from choicegraph.core.tables.expr import to_polars
 from choicegraph.data import DataContext
@@ -299,6 +300,16 @@ def test_any_number_can_be_the_coefficient_of_a_segments_term(term, name, merged
 @pytest.mark.parametrize("asim", ["@df.mode ==  'Walk  Local'", "mode == 'Walk  Local'", "mode ==\n 'Walk  Local'"])
 def test_a_text_keeps_its_spaces(asim):
     assert _t(asim) == "chooser.mode == 'Walk  Local'"
+
+
+def test_a_spec_is_written_as_pyyaml_writes_it_and_reads_back():
+    """By libyaml's emitter, where PyYAML has it, which is several times as fast."""
+    long = " + ".join(f"p.coef_{i} * chooser.time_{i}" for i in range(9))
+    body = {"model": "m", "keys": {"a": [1, "2", None, True]}, "utilities": ["p.asc[alt]", "a: b # c", 2e-05, 0]}
+    assert imp.dump_yaml(body) == yaml.dump(body, sort_keys=False, width=110)
+    text = imp.dump_yaml({**body, "utilities": [long, "chooser.mode == 'Zürich  😀'"]})
+    assert f"utilities:\n- |-\n  {long}\n- " in text  # a long formula is a block of its own
+    assert yaml.safe_load(text)["utilities"] == [long, "chooser.mode == 'Zürich  😀'"]
 
 
 def test_isna_and_notna_are_isnull():

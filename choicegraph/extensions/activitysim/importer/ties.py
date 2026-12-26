@@ -19,7 +19,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 import polars as pl
-import yaml
+
+from choicegraph._yaml import to_yaml
 
 from ....core.settings.parameters import groups as pick_groups, parse as parse_parameters
 from ....engine import _normalise_coefs
@@ -199,7 +200,7 @@ def text(model: str, source: str, found: Block) -> str:
     body: dict = {"parameters": found.entries}
     if found.fixed:
         body["fixed"] = {model: found.fixed}
-    return "\n".join(lines) + "\n" + yaml.dump(body, sort_keys=False, width=110, default_flow_style=None)
+    return "\n".join(lines) + "\n" + to_yaml(body, default_flow_style=None)
 
 
 def file(model: str, source: str, frame: pl.DataFrame, sources: pl.DataFrame) -> tuple[Block, str] | str | None:

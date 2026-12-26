@@ -19,7 +19,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import polars as pl
-import yaml
+
+from choicegraph._yaml import Dumper, to_yaml
 
 from . import ties
 from .coefficients import Coefficients
@@ -89,12 +90,14 @@ class _Block(str):
     """A long string, which its YAML file has as a | block."""
 
 
-yaml.add_representer(_Block, lambda dumper, text: dumper.represent_scalar("tag:yaml.org,2002:str", text, style="|"))
+Dumper.add_representer(
+    _Block, lambda dumper, text: dumper.represent_scalar("tag:yaml.org,2002:str", str(text), style="|")
+)
 
 
 def dump_yaml(d: dict) -> str:
     blocks = change_strings(d, lambda text: _Block(text) if len(text) > 100 else text)
-    return yaml.dump(blocks, sort_keys=False, width=110, allow_unicode=True)
+    return to_yaml(blocks, allow_unicode=True)
 
 
 @dataclass

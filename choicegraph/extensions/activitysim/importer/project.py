@@ -16,9 +16,7 @@ from collections.abc import Sequence
 from importlib import resources
 from pathlib import Path
 
-import yaml
-
-from choicegraph._yaml import load_yaml
+from choicegraph._yaml import load_yaml, to_yaml
 from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
@@ -343,7 +341,7 @@ def _name_time_terms(package: Path) -> None:
 
 
 def _write(path: Path, comment: str, body: dict) -> None:
-    path.write_text(f"# {comment}\n" + yaml.dump(body, sort_keys=False, width=110), encoding="utf-8")
+    path.write_text(f"# {comment}\n" + to_yaml(body), encoding="utf-8")
 
 
 def _skims(out: Path, run: Import) -> str | dict | None:

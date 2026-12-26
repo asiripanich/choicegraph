@@ -24,6 +24,8 @@ from pathlib import Path
 
 import yaml
 
+from choicegraph._yaml import Dumper
+
 NUMBER = (int, float)
 
 
@@ -96,7 +98,7 @@ def _represent(dumper, data):
 
 
 for _cls in (NamedInt, NamedFloat, NamedTable):  # a named value that reaches a yaml dump is written as itself
-    for _dumper in (yaml.Dumper, yaml.SafeDumper):
+    for _dumper in (Dumper, yaml.SafeDumper):
         _dumper.add_representer(_cls, _represent)
 
 
