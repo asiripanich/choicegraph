@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph import spec_tree
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankAvailability, BlankUtilities
@@ -85,6 +86,21 @@ def test_an_empty_link_means_there_is_none():
     assert bind("not (chooser.work_zone > 0)", links).avail[:, 1].tolist() == [False, True]
     with pytest.raises(BlankAvailability):  # on its own it would count as true
         bind("chooser.work_zone", links)
+
+
+def test_a_rule_is_looked_through_once_and_what_is_a_link_at_each_bind(monkeypatch):
+    """A run binds a mode choice of hundreds of rules for every chunk: the walk through them was 3% of it."""
+    walked, look = [], spec_tree.values_read_in
+    monkeypatch.setattr(spec_tree, "values_read_in", lambda tree: walked.append(tree) or look(tree))
+    tours = pl.DataFrame({"tour_id": [1], "zone": pl.Series([None], dtype=pl.Int64)})
+    raw = {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["p.k * 1"]}
+    m = compile_model(parse_spec({**raw, "availability": {"b": "chooser.zone > 0"}}), {"k": 1.0})
+    links = DataContext({"tours": tours}, {"tours": "tour_id"}, {}, links=frozenset({"zone"}))
+    assert not m.bind(links).avail[0, 1]
+    with pytest.raises(BlankAvailability):
+        m.bind(DataContext({"tours": tours}, {"tours": "tour_id"}, {}))
+    assert not m.bind(links).avail[0, 1]
+    assert walked == [m.spec.alternatives[1].available.tree]
 
 
 def test_a_bind_that_goes_on_past_it_keeps_the_stop():

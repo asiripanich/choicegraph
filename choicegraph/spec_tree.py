@@ -146,6 +146,10 @@ class Expr:
         return frozenset(_refs(self.tree))
 
     @functools.cached_property
+    def values_read(self) -> frozenset[tuple[Ref, bool]]:
+        return frozenset(values_read_in(self.tree))
+
+    @functools.cached_property
     def params(self) -> frozenset[str]:
         return frozenset(_param_names(self.tree))
 
@@ -790,7 +794,25 @@ def _param_names(node) -> set[str]:
 
 
 def _refs(node: ast.AST):
-    return iter(_walk_cached(node, "_ref_cache", _ref_leaf))
+    return iter(_walk_cached(node, "_ref_cache", ref_of))
+
+
+def values_read_in(tree: ast.AST) -> set[tuple[Ref, bool]]:
+    """What an expression needs the value of, not only whether there is one, as isnull(x) does; and for each, whether
+    a comparison reads it as it stands (x > 0, not x + 1 > 0)."""
+    out: set[tuple[Ref, bool]] = set()
+    seen: set[tuple[int, bool]] = set()  # an attribute read twice is one tree
+    todo = [(tree, False)]
+    while todo:
+        n, compared = todo.pop()
+        if (id(n), compared) in seen:
+            continue
+        seen.add((id(n), compared))
+        if (ref := ref_of(n)) is not None:
+            out.add((ref, compared))
+        elif not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "isnull"):
+            todo += [(c, isinstance(n, ast.Compare)) for c in child_nodes(n)]
+    return out
 
 
 def names_read(tree: ast.AST) -> set[str]:
@@ -831,7 +853,8 @@ def _param_leaf_name(n):
     return None
 
 
-def _ref_leaf(n):
+def ref_of(n: ast.AST) -> Ref | None:
+    """The data a node reads itself (chooser.age); None: it is another kind of node, or a coefficient."""
     if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id != PARAM:
         return Ref(n.value.id, n.attr)
     return None

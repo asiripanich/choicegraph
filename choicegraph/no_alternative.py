@@ -12,19 +12,19 @@ out as a clause does, and is counted as one.
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
 from .errors import DataError
-from .spec_tree import unparse
+from .spec_tree import Ref, ref_of, unparse, values_read_in
 
 if TYPE_CHECKING:
     from .engine import BoundModel
     from .evaluator import Evaluator
-    from .spec_tree import Ref, Term
+    from .spec_tree import Term
 
 SHOWN = 5  # clauses in an error message, ids in an error message
 CLAUSE_CHARS = 110
@@ -398,34 +398,25 @@ def has_blank(column: pl.Series) -> bool:
     return column.null_count() > 0 or (column.dtype.is_float() and bool(column.is_nan().any()))
 
 
-def _is_link(view: "Evaluator", node: ast.AST) -> bool:
-    """Whether a node is a link's column (persons.workplace_zone_id, or a zone the spec's od: names)."""
-    if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)):
-        return False
-    ends = {(r.ns, r.name) for r in view.spec.od.values() if not isinstance(r, str)}
-    return node.attr in view.ctx.links or (node.value.id, node.attr) in ends
+def _is_link(view: "Evaluator", ref: Ref | None) -> bool:
+    """Whether a column is a link (persons.workplace_zone_id, or a zone the spec's od: names)."""
+    return ref is not None and (ref.name in view.ctx.links or ref in view.spec.od.values())
 
 
-def _values_read(view: "Evaluator", node: ast.AST) -> set[tuple[str, str]]:
-    """The (namespace, column) of each value the expression needs: not those isnull() asks about, nor a link it
-    compares, whose empty value is known to mean none (`chooser.workplace_zone_id > 0` is false without one)."""
-    if isinstance(node, ast.Attribute):
-        return {(node.value.id, node.attr)} if isinstance(node.value, ast.Name) else set()
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "isnull":
-        return set()
-    parts = [n for n in ast.iter_child_nodes(node) if not (isinstance(node, ast.Compare) and _is_link(view, n))]
-    return {found for n in parts for found in _values_read(view, n)}
+def _needed(view: "Evaluator", read: Iterable[tuple[Ref, bool]]) -> set[Ref]:
+    """The columns of `values_read` whose value has to be there: not a link that is compared, whose empty value is
+    known to mean none (`chooser.workplace_zone_id > 0` is false without one)."""
+    return {ref for ref, compared in read if not (compared and _is_link(view, ref))}
 
 
-def blank_refs(view: "Evaluator") -> set["Ref"]:
+def blank_refs(view: "Evaluator") -> set[Ref]:
     """The columns the spec's availability: needs that have a missing value, for these choosers or in the table of
     zones or alternatives. (Not skims, whose matrices are not searched, nor logsums, which stop a run themselves.)"""
     if not BLANK_STOPS:
         return set()
     spec, ctx, out = view.spec, view.ctx, set()
     rules = [a.available for a in spec.alternatives if a.available is not None]
-    read = {found for rule in rules for found in _values_read(view, rule.tree)}
-    for ref in {ref for rule in rules for ref in rule.refs if (ref.ns, ref.name) in read}:
+    for ref in _needed(view, {read for rule in rules for read in rule.values_read}):
         if ref.ns == "chooser":
             blank = has_blank(view.choosers[ref.name])
         elif ref.ns in ("alt", "dest", "orig"):  # the whole table, not a value per chooser
@@ -440,7 +431,7 @@ def blank_refs(view: "Evaluator") -> set["Ref"]:
     return out
 
 
-def _undecided(view: "Evaluator", node: ast.AST, template: bool, refs: set["Ref"]) -> np.ndarray:
+def _undecided(view: "Evaluator", node: ast.AST, template: bool, refs: set[Ref]) -> np.ndarray:
     """Where a missing value of one of `refs` decides an expression, by three-valued logic: `x and y` is decided when
     either is known to be false, `x or y` when either is known to be true, and where() by the branch it takes;
     isnull(x) and a comparison with an empty link are always known, and anything else that reads a missing value is
@@ -475,14 +466,14 @@ def _undecided(view: "Evaluator", node: ast.AST, template: bool, refs: set["Ref"
     else:
         parts = [n for n in ast.iter_child_nodes(node) if isinstance(n, ast.expr)]
         if isinstance(node, ast.Compare):
-            parts = [n for n in parts if not _is_link(view, n)]
+            parts = [n for n in parts if not _is_link(view, ref_of(n))]
     out = np.zeros((), dtype=bool)
     for n in parts:
         out = out | go(n)
     return out
 
 
-def blank_availability(bound: "Evaluator", refs: set["Ref"] | None = None) -> BlankAvailability | None:
+def blank_availability(bound: "Evaluator", refs: set[Ref] | None = None) -> BlankAvailability | None:
     """The error for the choosers of bound with an alternative whose availability: a missing value decides, or None.
     `refs`: the columns with missing values, when the caller knows them (blank_refs)."""
     refs = blank_refs(bound) if refs is None else refs
@@ -513,7 +504,7 @@ def blank_availability(bound: "Evaluator", refs: set["Ref"] | None = None) -> Bl
                     )
                     & hit
                     for ref in sorted(refs, key=str)
-                    if (ref.ns, ref.name) in _values_read(view, node)
+                    if ref in _needed(view, values_read_in(node))
                 }
                 for i in rows.tolist():
                     reads = ", ".join(name for name, at in gone.items() if at[i].any())
