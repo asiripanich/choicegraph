@@ -384,22 +384,25 @@ been reviewed by a person. Check results against a model you trust before relyin
 <tr class="row-even"><td><p>calibrate coefficients to observed targets</p></td>
 <td><p><a class="reference internal" href="calibration.html"><span class="std std-doc">Calibration</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>run a big region, or many scenarios</p></td>
+<tr class="row-odd"><td><p>fit coefficients to a survey (experimental)</p></td>
+<td><p><a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>run a big region, or many scenarios</p></td>
 <td><p><a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a>, <a class="reference internal" href="scenarios.html"><span class="std std-doc">Scenarios</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>know why someone chose what they chose</p></td>
+<tr class="row-odd"><td><p>know why someone chose what they chose</p></td>
 <td><p><a class="reference internal" href="explain.html"><span class="std std-doc">Explain a choice</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>know how sure a forecast is</p></td>
+<tr class="row-even"><td><p>know how sure a forecast is</p></td>
 <td><p><a class="reference internal" href="studies.html"><span class="std std-doc">Studies</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>know what works today</p></td>
+<tr class="row-odd"><td><p>know what works today</p></td>
 <td><p><a class="reference internal" href="status.html"><span class="std std-doc">Status</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>see why it is faster</p></td>
+<tr class="row-even"><td><p>see why it is faster</p></td>
 <td><p><a class="reference internal" href="why-faster.html"><span class="std std-doc">Why choicegraph is faster</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>change choicegraph's own code</p></td>
+<tr class="row-odd"><td><p>change choicegraph's own code</p></td>
 <td><p><a class="reference internal" href="develop/index.html"><span class="std std-doc">Developer guide</span></a></p></td>
 </tr>
 </tbody>
@@ -554,7 +557,8 @@ weighted population segments that receive choice shares. The ActivitySim starter
 individuals only.</p></li>
 <li><p><strong>A fast skim store:</strong> float32 matrices, memory-mapped and shared by every process
 on a machine, with only the matrices a model uses read from disk.</p></li>
-<li><p><strong>A command line:</strong> <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">graph</span></code>, <code class="docutils literal notranslate"><span class="pre">compile</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code> and <code class="docutils literal notranslate"><span class="pre">explain</span></code>.</p></li>
+<li><p><strong>A command line</strong> for all of it: <a class="reference internal" href="cli.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">explain</span></code>, <code class="docutils literal notranslate"><span class="pre">compare</span></code>, <code class="docutils literal notranslate"><span class="pre">study</span></code>, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> and more</span></a>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>
+opens a project in the browser.</p></li>
 <li><p><strong>A run in a fixed amount of memory:</strong> <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> runs the households in blocks,
 and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at once, with the same choices as one piece.</p></li>
 <li><p><strong>Choices among any entities:</strong> a model can choose among the rows of any table, with

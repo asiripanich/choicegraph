@@ -1148,7 +1148,7 @@ match.</p>
 <li><p>Speed: about 0.7 microseconds a pair on one core on the full MTC region, where NumPy took about 6.</p></li>
 <li><p>Compiled once on a machine (about 10 s for a 21-mode nested logit) and kept in
 <code class="docutils literal notranslate"><span class="pre">~/.cache/choicegraph</span></code>, or the folder <code class="docutils literal notranslate"><span class="pre">CHOICEGRAPH_CACHE</span></code> names, for the user alone
-(see <a class="reference internal" href="../install.html"><span class="std std-doc">install</span></a>).</p></li>
+(see <a class="reference internal" href="../performance.html#compiled-kernels"><span class="std std-ref">compiled kernels</span></a>).</p></li>
 <li><p>Computed with NumPy instead: a logsum model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code>, a <code class="docutils literal notranslate"><span class="pre">sample:</span></code> or
 <code class="docutils literal notranslate"><span class="pre">logsums:</span></code> of its own, legs through a third zone (<code class="docutils literal notranslate"><span class="pre">dp.</span></code>, <code class="docutils literal notranslate"><span class="pre">ov.</span></code> and the like),
 <a class="reference internal" href="../two-zone.html"><span class="std std-doc">two zone levels</span></a>, or fewer than 4,096 pairs.</p></li>

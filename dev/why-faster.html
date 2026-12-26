@@ -398,8 +398,8 @@ fifth of the households), so ActivitySim ran ten slices one after another on 8 t
 slice. choicegraph's peak with files is the higher of the two there. ActivitySim did not write trip matrices;
 choicegraph did.</p>
 <p>choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same
-choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 7 to 55 choices: three because of
-ActivitySim, one not explained yet.
+choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 7 to 55 choices, all because of
+ActivitySim.
 On the whole region, 10 choicegraph runs against one ActivitySim run, about 3,780 figures agree to within chance once four
 known causes are removed (three are ActivitySim's, one is a school pick-up bug in both, since fixed in choicegraph).
 At 100,000 households the counts agree within 0.5%
@@ -503,9 +503,9 @@ frequency fell from 2.66 s to 2.13 s (20% less) and trip mode choice from 3.65 s
 <summary>3. The reasons behind a choice are kept only when you ask</summary>
 <p><strong>choicegraph.</strong> Every choice and its probability go into one log. The <em>reasons</em> (what each
 term of the utility added to the option that won) come to about five rows per choice, so
-20 million trips would keep about 600 million of them. A run keeps none unless
-<code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> names whose to keep (everyone, a sample, or certain households), and
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> reads them back.</p>
+20 million trips would keep about 600 million of them. A run keeps none, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> works them out
+again from the saved tables when you ask. <a class="reference internal" href="explain.html#what-explain-cannot-say"><span class="std std-ref">A few models</span></a> need them kept, for the
+people that <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> names.</p>
 <p><strong>What it was worth.</strong> On 50,000 households, making &quot;keep none&quot; the default took a run from
 86.4 s to 75.2 s and its held memory from 2.23 GB to 1.10 GB, with no
 choice changed.</p>
@@ -660,8 +660,8 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
 skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
 designed its specs and kernels together, which is why it can compile faster, and it pays for
 that by being a new format. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> converts a spec folder.</p></li>
-<li><p><strong>Not measured yet:</strong> a run with the road assignment loop on the whole region, ActivitySim on the whole region with
-shadow pricing on, and how much of each gain belongs to which choice (the rows above measure one change against the
+<li><p><strong>Not measured yet:</strong> ActivitySim on the whole region with
+shadow pricing on, or with a road assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
 version before it, and the totals come from all of them together).</p></li>
 </ul>
 </section>

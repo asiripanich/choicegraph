@@ -523,29 +523,29 @@ takes names only.</p></li>
 <span class="go">dearer_driving beside base</span>
 
 <span class="go">                               base  dearer_driving            change</span>
-<span class="go">seconds                       305.5           220.7    -84.8 (-27.8%)</span>
-<span class="go">peak memory (GB)               1.53            1.17   -0.368 (-24.0%)</span>
+<span class="go">seconds                        74.2            96.1    +21.9 (+29.5%)</span>
+<span class="go">peak memory (GB)              0.942           0.971    +0.029 (+3.1%)</span>
 <span class="go">loop passes: demand_supply        3               4       +1 (+33.3%)</span>
-<span class="go">vehicle distance            497,762         471,050   -26,712 (-5.4%)</span>
-<span class="go">vehicle hours                26,445          24,872    -1,573 (-5.9%)</span>
-<span class="go">transit boardings            72,743          72,685     -58.3 (-0.1%)</span>
-<span class="go">trips in the matrices        23,929          23,927     -1.9 (-0.01%)</span>
-<span class="go">person_trips                 24,516          24,511       -5 (-0.02%)</span>
-<span class="go">total_vmt                     962.6           936.0     -26.6 (-2.8%)</span>
+<span class="go">vehicle distance            497,041         472,057   -24,984 (-5.0%)</span>
+<span class="go">vehicle hours                26,416          24,934    -1,483 (-5.6%)</span>
+<span class="go">transit boardings            72,719          72,715    -3.97 (-0.01%)</span>
+<span class="go">trips in the matrices        23,926          23,928     +2.5 (+0.01%)</span>
+<span class="go">person_trips                 24,514          24,511       -3 (-0.01%)</span>
+<span class="go">total_vmt                     963.9           935.0     -28.9 (-3.0%)</span>
 <span class="go">...</span>
 
 <span class="go">trips_by_mode_count (sum)</span>
-<span class="go">  DRIVEALONEFREE                243             231       -12 (-4.9%)</span>
+<span class="go">  DRIVEALONEFREE                242             231       -11 (-4.5%)</span>
 <span class="go">  SHARED2FREE                   152             150        -2 (-1.3%)</span>
-<span class="go">  SHARED3FREE                   107             104        -3 (-2.8%)</span>
-<span class="go">  TNC_SHARED                     74              78        +4 (+5.4%)</span>
+<span class="go">  SHARED3FREE                   109             104        -5 (-4.6%)</span>
 <span class="go">  WALK                       16,273          16,281       +8 (+0.05%)</span>
+<span class="go">  WALK_HVY                       90              94        +4 (+4.4%)</span>
 <span class="go">  ...</span>
 <span class="go">  and 4 rows that changed less</span>
 
 <span class="go">non_motorized_trip_distance_bins (share)</span>
 <span class="go">  0 to 0.25                   14.8%           14.8%         +0.01 pts</span>
-<span class="go">  1 to 1.25                   14.9%           14.9%         -0.03 pts</span>
+<span class="go">  1 to 1.25                   14.9%           14.9%         -0.02 pts</span>
 <span class="go">  ...</span>
 
 <span class="go">changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts</span>
@@ -754,7 +754,7 @@ each draw their <a class="reference internal" href="cli.html#run"><span class="s
 and the others still run. A misspelt scenario stops them all before any runs.</p>
 <p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> between demand and supply costs the most. A scenario's loop starts from the base run's final
 road times, which fit its demand better than the project's own skims do. Passes on <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> (5,000
-households), measured on 2026-12-21:</p>
+households), measured on 2026-12-26:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -778,14 +778,14 @@ households), measured on 2026-12-21:</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span> <span class="pre">--cold</span></code></p></td>
 <td><p>the project's skims</p></td>
-<td><p>3</p></td>
+<td><p>4</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>So a warm start helps when the scenario leaves the roads much as they were. This example has only about 350 car
 trips and the loop stops when under 1% of them move, so a handful of trips can add a pass. The two
-<code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> runs ended 0.2% apart in vehicle hours.</p>
+<code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> runs ended 1.3% apart in vehicle hours.</p>
 <p>When <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> finished with the same seed, flow, packages, mode and options, the scenario's loop starts from its
 newest skim version, and the run says so on its first lines:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>loop: starts from the final road times of runs/base (its skim version 4); --cold starts from the project's skims

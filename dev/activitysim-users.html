@@ -516,8 +516,8 @@ same trip matrices.</p></li>
 <li><p><strong>A model is YAML, and it is checked before it runs.</strong> A spec's terms are formulas, not Python. So
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks every model, link and column without loading data, at once, and a typo stops
 the run before the first model instead of an hour in.</p></li>
-<li><p><strong>It is faster and uses less memory.</strong> 2.5 to 6 times faster than ActivitySim 1.6 with sharrow, with a
-half to a sixth of its peak memory (<a class="reference internal" href="why-faster.html"><span class="std std-doc">why</span></a>). The whole MTC region runs in one go on a laptop.</p></li>
+<li><p><strong>It is faster and uses less memory.</strong> 3 to 7 times faster than ActivitySim 1.6 with sharrow, with a
+half to a fifth of its peak memory (<a class="reference internal" href="why-faster.html"><span class="std std-doc">why</span></a>). The whole MTC region runs in one go on a laptop.</p></li>
 <li><p><strong>Memory is one setting.</strong> <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> and choicegraph works out how to split the households. There is no
 chunk training, and the choices are the same however the run is split.</p></li>
 <li><p><strong>A choice does not move unless its options changed.</strong> By default each chooser keeps its own random error

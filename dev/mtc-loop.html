@@ -660,7 +660,8 @@ writes one skim for each name a class gives. Between the two, in the <code class
 </pre></div>
 </div>
 </div>
-<p>The region differs from this in one number, the assignment's <code class="docutils literal notranslate"><span class="pre">scale:</span></code>, which its project.yaml sets under <code class="docutils literal notranslate"><span class="pre">steps:</span></code>.</p>
+<p>The region differs from this in two settings, which its project.yaml sets under <code class="docutils literal notranslate"><span class="pre">steps:</span></code>: the assignment's <code class="docutils literal notranslate"><span class="pre">scale:</span></code>, and no
+<code class="docutils literal notranslate"><span class="pre">transit:</span></code>, as <code class="docutils literal notranslate"><span class="pre">build.py</span></code> puts the transit lines in only with <code class="docutils literal notranslate"><span class="pre">--transit</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">classes.yaml</span></code> is the one file of classes. Each class names the modes it sums (the six that
 drive, so that the loop stops when the <em>car</em> trips settle; walking and transit trips are left out) and what the
 assignment does with it: its cost, the links closed to it and the skims it writes.</p>

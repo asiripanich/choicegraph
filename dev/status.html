@@ -337,17 +337,44 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="status">
 <h1>Status<a class="headerlink" href="#status" title="Link to this heading">¶</a></h1>
-<p>In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
-statistically, and runs about 7 times faster than ActivitySim with sharrow (6.7 times on 1 core and 6.9 on 4 cores, on 100,000 households). The models alone have run on the whole MTC
-region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
-run side by side on one machine when they fit in memory. The whole region with the road assignment loop takes 76 minutes and 6.5 GB on
-4 cores, and <a class="reference internal" href="bay-area-counts.html"><span class="std std-doc">a page</span></a> sets its roads beside the traffic counts of 2015.</p>
+<p><strong>Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does</strong>, but for faults of ActivitySim's own that we
+know of. This page lists what works in version 0.2, what is experimental and what is missing.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>How fast</p></th>
+<th class="head"><p>Households</p></th>
+<th class="head"><p>Machine</p></th>
+<th class="head"><p>Time</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the models alone</p></td>
+<td><p>100,000</p></td>
+<td><p>1 core</p></td>
+<td><p>65 s, against 437 s for ActivitySim with sharrow</p></td>
+</tr>
+<tr class="row-odd"><td><p>the models alone</p></td>
+<td><p>the whole Bay Area, 2.9 million</p></td>
+<td><p>8 cores</p></td>
+<td><p>6.3 minutes</p></td>
+</tr>
+<tr class="row-even"><td><p>with the road assignment loop, until the car trips settle</p></td>
+<td><p>the whole Bay Area</p></td>
+<td><p>4 cores, 16 GB</p></td>
+<td><p>76 minutes</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The first two rows are the <a class="reference internal" href="performance.html#v0-1-0-benchmark"><span class="std std-ref">v0.1.0 benchmark</span></a>, the last measured version of the models alone.</p>
 <section id="works">
 <h2>Works<a class="headerlink" href="#works" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>Specs and checks.</strong> YAML specs and CSV coefficients. <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">graph</span></code> and <code class="docutils literal notranslate"><span class="pre">schema</span></code> read them without data.</p></li>
 <li><p><strong>ActivitySim models.</strong> Every ActivitySim 1.6 step of prototype_mtc. On its 5,000 households, 336 of 377
-summaries are within two standard errors of ActivitySim's over 40 seeds
+summaries are within two standard errors of ActivitySim's over 40 seeds, and with ActivitySim's own random numbers
+every choice that differs is due to a fault of ActivitySim's
 (<a class="reference internal" href="performance.html#parity-with-activitysim"><span class="std std-ref">parity</span></a>).</p></li>
 <li><p><strong>A check against your own ActivitySim run.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code> lists every choice and column of a
 project that differs from a finished ActivitySim run's, model by model
@@ -411,17 +438,17 @@ until the targets are met, and keeps the result as a scenario. No calibration to
 yet.</p></li>
 <li><p><strong>Unavailable alternatives.</strong> <code class="docutils literal notranslate"><span class="pre">availability:</span></code> skips an alternative (no utilities, no skim reads). The shipped
 specs use it in place of -999 terms, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> notes coefficients at or below -999.</p></li>
-<li><p><strong>Linux, macOS and Windows.</strong> Every change is tested on all three, with every model of the MTC starter, runs in blocks
-and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux.
-<a class="reference internal" href="install.html#on-windows"><span class="std std-ref">What differs on Windows</span></a>.</p></li>
+<li><p><strong>Linux, macOS and Windows.</strong> Every change is tested on Linux and Windows before it is merged and on macOS right after, with every
+model of the MTC starter, runs in blocks and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux.
+It holds more memory there: 0.78 GB at its peak, against 0.37 GB on Linux.</p></li>
 </ul>
 </section>
 <section id="experimental">
 <h2>Experimental<a class="headerlink" href="#experimental" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>Browser app.</strong> <a class="reference internal" href="ui.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code></span></a> reads and edits models, settings and the run order, starts and follows
-runs, and puts runs and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> side by side, for everyone or for one <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a>. Tried in
-Chromium only.</p></li>
+runs, and puts runs and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> side by side, for everyone or for one <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a>. Tests
+click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.</p></li>
 <li><p><strong>Estimation (experimental).</strong> <a class="reference internal" href="estimation.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span></code></span></a> fits plain and nested logit models
 to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
 day patterns, joint tour participation and trip destination. Vehicle type choice and vehicle allocation are not
