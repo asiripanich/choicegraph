@@ -204,7 +204,7 @@ def read_sample(options: dict, root: Path, key: str) -> Any:
     ids = read_input(path)
     if key not in ids.columns:
         raise DataError(f"sample: {path} has no column {key!r}; it has {', '.join(ids.columns)}")
-    return ids[key].to_list()
+    return _ids(ids[key], f"sample: {path}").drop_nulls().to_list()
 
 
 def adapter(folders: Sequence[Path], ref: str, key: str = "python"):

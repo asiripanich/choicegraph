@@ -261,6 +261,30 @@ def test_a_sample_is_a_key_of_project_yaml_and_may_be_a_file_of_ids(tmp_path):
         choicegraph.open(tmp_path)
 
 
+def with_data(root, takes, sample):
+    """The project with its households and persons from a data: function."""
+    project(root, INPUTS.split("  households:")[0], "data: data.py:build\nsample: mine.csv\n")
+    (root / "data.py").write_text(
+        f"import polars as pl\n\n\ndef build(world, {takes}**_):\n"
+        '    table = pl.DataFrame({"household_id": range(1, 11), "income": 1.0})\n'
+        f'    world.add_rows("households", world.sample("households", table, {sample}))\n'
+    )
+
+
+@pytest.mark.parametrize("data", [False, True])
+def test_a_file_of_ids_may_hold_them_as_floats_with_a_gap(tmp_path, data):
+    """As pandas writes a list with a blank in it."""
+    if data:
+        with_data(tmp_path, "", "None")
+    else:
+        project(tmp_path, more="sample: mine.csv\n")
+    pl.DataFrame({"household_id": [9.0, None, 4.0]}).write_csv(tmp_path / "inputs" / "mine.csv")
+    assert rows(choicegraph.open(tmp_path), "households")["household_id"].to_list() == [4, 9]
+    pl.DataFrame({"household_id": [9.0, 4.5]}).write_csv(tmp_path / "inputs" / "mine.csv")
+    with pytest.raises(DataError, match=r"sample: .*mine.csv: household_id has 4.5 .*; an id is a whole number"):
+        choicegraph.open(tmp_path)
+
+
 def test_the_files_may_be_in_another_folder(tmp_path):
     project(tmp_path)
     (tmp_path / "inputs").rename(tmp_path / "elsewhere")

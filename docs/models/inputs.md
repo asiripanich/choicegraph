@@ -143,7 +143,7 @@ draw.
 | `5000` | 5,000 at random |
 | `10%` | a random tenth |
 | `"[12, 15]"` | these two |
-| `mine.csv` | those whose ids the file lists, in a column named like the households' key |
+| `mine.csv` | those whose ids the file lists, in a column named like the households' key (a blank row is left out) |
 
 The draw depends on the project's `seed` and each household's id, so runs with the same
 seed use the same households, whatever the file's order, and a bigger sample holds every
