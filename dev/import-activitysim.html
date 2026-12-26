@@ -487,19 +487,22 @@ folder next to the configs. If yours are elsewhere, name them under <code class=
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p>a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block in the spec of each location model (<a class="reference internal" href="#shadow-prices">below</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parking_location_choice.yaml</span></code> and its spec</p></td>
+<td><p>a choice among the parking zones, with the coefficients of each segment (<a class="reference internal" href="#where-a-trip-parks">below</a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, read as <code class="docutils literal notranslate"><span class="pre">c.name</span></code> (<a class="reference internal" href="#constants">below</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>: the <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc">final tables</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/trip_matrices.yaml</span></code>: the same OMX files with the same matrix names</p></td>
 </tr>
-<tr class="row-odd"><td><p>(none)</p></td>
+<tr class="row-even"><td><p>(none)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>: the MTC starter's summaries whose columns the project has, for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
 <td><p>not converted: write the summaries you need in <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code></p></td>
 </tr>
 </tbody>
@@ -612,6 +615,70 @@ differ, so the people do too.</p>
 chooses with explicit error terms). Here every round has the same draws, so only the prices move the choices.</p>
 </details>
 <p><a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">Shadow pricing</span></a> says how each method works and how to change it in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
+</section>
+<section id="where-a-trip-parks">
+<h2>Where a trip parks<a class="headerlink" href="#where-a-trip-parks" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">parking_location</span></code> sends a drive trip to a parking zone near its destination. ARC's example ships with it switched off.
+Switch it on (<code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">parking_location</span></code> in <code class="docutils literal notranslate"><span class="pre">models:</span></code>) and it is imported as a choice among zones:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="How a drive trip chooses the zone it parks in. The trip goes from its origin to its destination. Four zones lie between them. Two are marked as parking zones and lie within half a mile of the destination, so the trip chooses between them: the skims from the origin to the parking zone are ov. (op_skims in ActivitySim), those from the parking zone on to the destination are vd. (pd_skims). The other two are not available: one is no parking zone, and one is more than half a mile from the destination.">
+  <defs><marker id="cg-apark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-name" x="205" y="22" text-anchor="middle">ov.</text>
+  <text class="cg-sub" x="205" y="40" text-anchor="middle">op_skims: by car</text>
+  <text class="cg-name" x="440" y="22" text-anchor="middle">alt.</text>
+  <text class="cg-sub" x="440" y="40" text-anchor="middle">the zones, one alternative each</text>
+  <text class="cg-name" x="675" y="22" text-anchor="middle">vd.</text>
+  <text class="cg-sub" x="675" y="40" text-anchor="middle">pd_skims: the rest of the way</text>
+  <rect class="cg-box" x="10" y="140" width="130" height="50" rx="10"/>
+  <text class="cg-name" x="75" y="170" text-anchor="middle">origin</text>
+  <rect class="cg-box" x="740" y="140" width="130" height="50" rx="10"/>
+  <text class="cg-name" x="805" y="170" text-anchor="middle">destination</text>
+  <rect class="cg-cmd" x="310" y="58" width="260" height="50" rx="10"/>
+  <text class="cg-name" x="440" y="79" text-anchor="middle">parking zone</text>
+  <text class="cg-sub" x="440" y="97" text-anchor="middle">price, free and long-term spaces</text>
+  <rect class="cg-cmd" x="310" y="118" width="260" height="50" rx="10"/>
+  <text class="cg-name" x="440" y="139" text-anchor="middle">parking zone</text>
+  <text class="cg-sub" x="440" y="157" text-anchor="middle">price, free and long-term spaces</text>
+  <rect class="cg-box" x="310" y="178" width="260" height="50" rx="10" stroke-dasharray="5 4"/>
+  <text class="cg-sub" x="440" y="199" text-anchor="middle">over half a mile from the destination:</text>
+  <text class="cg-sub" x="440" y="216" text-anchor="middle">not available</text>
+  <rect class="cg-box" x="310" y="238" width="260" height="50" rx="10" stroke-dasharray="5 4"/>
+  <text class="cg-sub" x="440" y="259" text-anchor="middle">is_parking_zone is false:</text>
+  <text class="cg-sub" x="440" y="276" text-anchor="middle">not available</text>
+  <path class="cg-arrow" d="M144,158 C220,150 230,83 304,83" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M144,166 C220,162 230,143 304,143" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M574,83 C650,83 660,150 734,158" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M574,143 C650,143 660,162 734,166" marker-end="url(#cg-apark)"/>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>In ActivitySim</p></th>
+<th class="head"><p>In the project</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a column of the spec for each segment (<code class="docutils literal notranslate"><span class="pre">mandatory_free</span></code>, <code class="docutils literal notranslate"><span class="pre">mandatory_pay</span></code>, <code class="docutils literal notranslate"><span class="pre">nonmandatory</span></code>)</p></td>
+<td><p>one term, whose coefficient has a row for each segment: <code class="docutils literal notranslate"><span class="pre">p.Parking_Cost[parking_segment]</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CHOOSER_FILTER_COLUMN_NAME:</span> <span class="pre">is_park_eligible</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">filter:</span> <span class="pre">chooser.is_park_eligible</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ALTERNATIVE_FILTER_COLUMN_NAME:</span> <span class="pre">is_parking_zone</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">availability:</span> <span class="pre">{zone:</span> <span class="pre">alt.is_parking_zone}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PROPFREE</span></code>, a column of both the trip and the zones</p></td>
+<td><p>the parking zone's, <code class="docutils literal notranslate"><span class="pre">alt.PROPFREE</span></code>, as ActivitySim reads it</p></td>
+</tr>
+<tr class="row-even"><td><p>-1 for a trip with no parking zone in reach</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">allow_zero_probs:</span> <span class="pre">true</span></code>: the trip's <code class="docutils literal notranslate"><span class="pre">parking_zone</span></code> is empty</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ActivitySim 1.6 does not start with ARC's own file: add <code class="docutils literal notranslate"><span class="pre">AUTO_MODES:</span></code> to it, the list of its drive modes. ActivitySim's trip matrices
+then send a drive trip to its parking zone. The project's send it to its destination, and the report says so.</p>
 </section>
 <section id="import">
 <span id="1-import"></span><h2>1. Import<a class="headerlink" href="#import" title="Link to this heading">¶</a></h2>
@@ -1274,6 +1341,8 @@ message says which setting to change. ActivitySim's log says the first and the l
 </tbody>
 </table>
 </div>
+<p>prototype_arc was compared once more with <code class="docutils literal notranslate"><span class="pre">parking_location</span></code> switched on, for 1,000 households and with made-up parking zones, as the
+example has none: all 4,207 trips that park do so in the same zone, and the 172 that ActivitySim gives no zone get none here.</p>
 <p>The six destination models of placeholder_psrc and production_semcog are sampled among two-zone small zones and not
 compared. ActivitySim ran production_semcog without its four university models. <code class="docutils literal notranslate"><span class="pre">trip_purpose_and_destination</span></code> was compared
 in none, as nobody had this choice, and neither were the disaggregate accessibilities of prototype_mtc_extended. The
@@ -1446,6 +1515,7 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
 <li><a class="reference internal" href="#which-activitysim-examples-import">Which ActivitySim examples import</a></li>
 <li><a class="reference internal" href="#what-becomes-what">What becomes what</a></li>
 <li><a class="reference internal" href="#shadow-prices">Shadow prices</a></li>
+<li><a class="reference internal" href="#where-a-trip-parks">Where a trip parks</a></li>
 <li><a class="reference internal" href="#import">1. Import</a></li>
 <li><a class="reference internal" href="#read-the-report">2. Read the report</a></li>
 <li><a class="reference internal" href="#finish-what-is-left">3. Finish what is left</a></li>

@@ -460,7 +460,7 @@ one logsum was 0.007 off.</p>
 </tr>
 <tr class="row-odd"><td><p>parking_location</p></td>
 <td><p>plain model through the parking zone</p></td>
-<td><p>choice by choice on prototype_arc with parking switched on: all 1,703 the same</p></td>
+<td><p>choice by choice on prototype_arc, imported with parking switched on: all 4,207 the same</p></td>
 </tr>
 <tr class="row-even"><td><p>tour_od_choice, tour_scheduling_probabilistic, initialize_tours</p></td>
 <td><p>od and start_end kinds; the project makes the tours</p></td>
@@ -490,8 +490,7 @@ give od_matrices its own origin and destination columns).</p></li>
 <li><p>The cross-border models have not run against ActivitySim's cross-border example,
 which needs SANDAG's own extension code, and no cross-border project ships here.</p></li>
 <li><p>Park and ride is checked only on ActivitySim's unit test data; no example uses it.</p></li>
-<li><p>Parking location: no example ships parking data. A trip with no parking zone
-available stops the run, where ActivitySim gives it -1.</p></li>
+<li><p>Parking location: no example ships parking data, so it is checked on made-up parking zones only.</p></li>
 <li><p>Shadow pricing: the simulation method can't start from saved prices. The ctramp method
 assumes the size term is log(1 + target) with a
 coefficient of 1.</p></li>
