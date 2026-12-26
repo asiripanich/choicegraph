@@ -239,7 +239,9 @@ def test_rounds_without_a_timetable_lint_clean(tmp_path):
 
 def test_rounds_keep_the_margin_of_error_term_choices(tmp_path):
     root = make(tmp_path)
-    (root / "project.yaml").write_text((root / "project.yaml").read_text().rstrip("\n") + "\nmethod: eet\n")
+    (root / "project.yaml").write_text(
+        (root / "project.yaml").read_text().rstrip("\n") + "\nmethod: eet\nsave: {margin: true}\n"
+    )
     cg = choicegraph.open(root)
     cg.simulate()
     log = cg.log.frame

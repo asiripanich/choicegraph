@@ -36,7 +36,7 @@ WIDE = 100  # characters of a line that lists labels
 def what_if(asked: Asked, change: dict[str, float] | None, option: str) -> Explanation:
     """change: label -> how many times as much it counts, all at once; None: each label by itself. option: what the
     options asked about are called."""
-    if asked.choices["margin"].is_null().all():
+    if asked.project.decl.method != "eet":
         raise SpecError(f"{asked.model}: --what-if makes the draws of a run again, which needs one with method: eet")
     for label, times in (change or {}).items():
         if isinstance(times, bool) or not isinstance(times, int | float) or not 0 <= times < float("inf"):

@@ -72,6 +72,7 @@ from .settings import coefficient_rows
 from .settings.options import (
     FLAGS,
     KERNELS_OPTION,
+    MARGIN_OPTION,
     REASONS_OPTION,
     STATE_OPTION,
     check as check_options,
@@ -214,7 +215,7 @@ class Project:
         # what the command sets for this run of what project.yaml and the models say; no option of the project's own
         self._given = {
             k: data_options.pop(k)
-            for k in (REASONS_OPTION, KERNELS_OPTION, SKIP_OPTION, STATE_OPTION)
+            for k in (REASONS_OPTION, KERNELS_OPTION, SKIP_OPTION, STATE_OPTION, MARGIN_OPTION)
             if k in data_options
         }
         override = self._given.get(REASONS_OPTION)  # --option save.reasons=all: whose reasons are kept
@@ -225,6 +226,7 @@ class Project:
             self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
         )
         self._save_state = decl.save.keeps_state(self._given.get(STATE_OPTION))  # --option save.state=false
+        self._keep_margin = decl.save.keeps_margin(self._given.get(MARGIN_OPTION))  # --option save.margin=true
         # the segments whose tables the run works out as it ends, as segments.yaml has them now; None: none are needed
         self._segments = panels_kept.to_keep(decl, self.declarations, self._given) if build and team.alone else None
         self.options = {**decl.options, **data_options}

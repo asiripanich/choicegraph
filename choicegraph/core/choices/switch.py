@@ -50,7 +50,7 @@ def switches(
     change: dict[str, float] | None = None,
     turns: bool = False,
 ) -> Switches:
-    """The logged choices in asked (key, option, margin) that `b` holds, made again. change: label -> how many times as
+    """The logged choices in asked (key, option, prob, margin) that `b` holds, made again. change: label -> how many times as
     much it counts, all at once (None: each label by itself, at each of TIMES); turns: also where each choice changes."""
     ids = b.ids.astype(np.int64)
     logged = pl.DataFrame({"key": ids}).join(asked, on="key", how="left", maintain_order="left")

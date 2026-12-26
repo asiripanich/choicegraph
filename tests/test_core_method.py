@@ -19,8 +19,8 @@ def project(tmp_path, method: str | None, name: str = "proj"):
     return proj
 
 
-def modes(proj, households=300, kind=None):
-    cg = choicegraph.open(proj, options={"households": households})
+def modes(proj, households=300, kind=None, margin=True):
+    cg = choicegraph.open(proj, options={"households": households, "save.margin": margin})
     cg.run_package("travel", **({"mode": kind} if kind else {}))
     return cg.log.frame.filter(pl.col("model") == "tour_mode").sort("key")
 
@@ -29,6 +29,8 @@ def test_eet_draws_model_steps_with_error_terms_and_logs_the_margin(tmp_path):
     eet = modes(project(tmp_path, "eet"))
     assert eet.height and eet["margin"].null_count() == 0 and (eet["margin"] > 0).all()
     assert eet.equals(modes(project(tmp_path, "eet", "again")))  # the same run, the same choices
+    without = modes(project(tmp_path, "eet", "without"), margin=False)  # as a run is unless it asks for them
+    assert without["margin"].null_count() == eet.height and without.drop("margin").equals(eet.drop("margin"))
     mc = modes(project(tmp_path, "monte_carlo", "mc"))
     assert mc["margin"].null_count() == mc.height  # Monte Carlo has no margin
     assert mc["key"].equals(eet["key"]) and not mc["option"].equals(eet["option"])
