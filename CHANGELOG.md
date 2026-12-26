@@ -10,6 +10,9 @@ ActivitySim choice by choice, Windows, a faster demand and supply loop, and a re
 start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The
 first run after the update compiles the kernels once more.
 
+**Run your base again after the update.** `explain` and `compare` may not read a run that 0.1.0 saved: a run of the MTC starter
+they refuse, as a setting of its school escorting changed. Import ActivitySim configs again too, to get the import's fixes.
+
 ### Studies and scenarios
 
 - **The Compare screen** of `choicegraph ui`: any number of saved runs beside a base, a chart for every model and every summary, with
