@@ -341,7 +341,7 @@ def lay_out(
     out["labels"] = [label_of(t, some, words, model) for t, some in zip(view.terms, refs)]
     if hours is None:
         out["blocks"] = _blocks(view, words)
-        out["rows"] = _rows(refs, out["blocks"]["of"] if out["blocks"] else None)
+        out["rows"] = _rows(refs, out["labels"], out["blocks"]["of"] if out["blocks"] else None)
     unused = [i for i, r in enumerate(view.rows) if not r.used_by and not _nest_scale(view, r.name)]
     out["unused"] = unused
     return out
@@ -429,12 +429,12 @@ def _effect_json(term: Term, ref: Ref, view: ModelView, alternatives: list[str],
     return {**asdict(effect), "off": untouched(tree, is_ref, alternatives, define)}
 
 
-def _rows(refs: list[list[Ref]], blocks: list | None = None) -> list[list[int]]:
-    """The terms of each row: those that read the same coefficients the same way share one. blocks: the block each
-    term stands in; a row is in one block."""
+def _rows(refs: list[list[Ref]], labels: list[str], blocks: list | None = None) -> list[list[int]]:
+    """The terms of each row: those that read the same coefficients the same way share one, unless a comment gives one
+    a name of its own. blocks: the block each term stands in; a row is in one block."""
     out: dict[object, list[int]] = {}
     for i, some in enumerate(refs):
-        out.setdefault((blocks[i] if blocks else None, tuple(some)) if some else i, []).append(i)
+        out.setdefault((blocks[i] if blocks else None, labels[i], tuple(some)) if some else i, []).append(i)
     return list(out.values())
 
 

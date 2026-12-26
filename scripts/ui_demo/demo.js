@@ -296,7 +296,7 @@ async function progress(looked) {
   compared ||= !!looked;
   const step = it.step.split(".")[1];
   const changed = sameEdits(state.edits, records.find((r) => r.edits.length).edits);
-  const [title, text, button, act] = compared ? ["That was a model changed, run and compared.", "Now look around: every step under Models, another scenario under Run, and three segments on the Compare screen.", "", null]
+  const [title, text, button, act] = compared ? ["That was a model changed, run and compared.", "Now look around: the whole model under Graph, another scenario under Run, and three segments on the Compare screen.", "", null]
     : changedRun() ? ["3 of 3. See what it did.", "Put the new run beside the project as it was.", "Compare the two", () => { location.hash = `compare?base=base&runs=${encodeURIComponent(changedRun().name)}&open=${step}`; }]
     : changed ? ["2 of 3. Run it.", "Press Start the run. You see a recorded run of this change, at the speed it had.", "Go to Run", () => { location.hash = "run"; }]
     : ["1 of 3. Change a number.", `In ${step}, row "${it.row}", type ${it.value} under ${it.option} and press Enter.`, "Show me the number", () => showNumber(it)];

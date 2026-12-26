@@ -11,6 +11,7 @@ import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core.estimation import bundle, estimation
 from choicegraph.core.estimation.bundle import Bundle, positions
+from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
@@ -221,7 +222,7 @@ def test_choosers_without_a_link_or_a_period_are_left_out(ran, tours, tmp_path, 
     out = capsys.readouterr().out
     assert "tours.person is empty for 1\n" in out and "tours.period is empty for 1\n" in out
     b = bundle.Written("m", 9, 9, 4, {bundle.BLANK: 2, bundle.NOT_AVAILABLE: 3}, blank=["tours.x is empty for 2"])
-    assert [line.split(":")[0].strip() for line in b.lines()[1:]] == [
+    assert [bare(line).split(":")[0].strip() for line in b.lines()[1:]] == [
         "left out 2", "tours.x is empty for 2", "left out 3"
     ]  # fmt: skip
 

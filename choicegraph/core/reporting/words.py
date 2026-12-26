@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import re
+
 from .colour import bare, mark
+
+_TICKED = re.compile(r"`[^`\n]+`|(?<=did you mean )(?!for )[^?\n]+(?=\?)")
+_PLACE = re.compile(r"\S+\.(?:ya?ml|csv|py)(?::\d+)?(?=: )")
 
 
 def count(n: float) -> str:
@@ -30,15 +35,41 @@ def percent(p: float) -> str:
 def rows_of(pairs: list[tuple[str, str]]) -> str:
     """Lines under each other: a heading, then what it says."""
     wide = max((len(bare(head)) for head, _ in pairs), default=0)
-    return "\n".join(f"  {_left(head, wide)}   {said}" for head, said in pairs)
+    return "\n".join(f"  {left(head, wide)}   {said}" for head, said in pairs)
 
 
-def _left(cell: str, wide: int) -> str:
+def left(cell: str, wide: int) -> str:
     return cell + " " * (wide - len(bare(cell)))
 
 
-def _right(cell: str, wide: int) -> str:
+def right(cell: str, wide: int) -> str:
     return " " * (wide - len(bare(cell))) + cell
+
+
+def ticked(text: str) -> str:
+    """A sentence whose `commands`, and the name after `did you mean`, stand out."""
+    return _TICKED.sub(lambda found: mark("next", found[0]), text)
+
+
+def note(text: str, head: str = "note") -> str:
+    return f"{mark('care', f'{head}:')} {ticked(text)}"
+
+
+def said(line: str) -> str:
+    """A line of what a command says before and while it works: a `note:` or `warning:` at its front stands out."""
+    head, colon, rest = line.partition(": ")
+    if colon and head.strip() in ("note", "warning"):
+        return f"{head[: len(head) - len(head.lstrip())]}{note(rest, head.strip())}"
+    return ticked(line)
+
+
+def problem(text: str) -> str:
+    """What is wrong in a project's files: the first file and line it names stand out, where editors find them, and the
+    `commands` in it."""
+    found = _PLACE.search(text)
+    if found is None:
+        return ticked(text)
+    return ticked(text[: found.start()]) + mark("strong", found[0]) + ticked(text[found.end() :])
 
 
 def signed(shown: str, by: float) -> str:
@@ -52,7 +83,7 @@ def table(heads: list[list[str]], rows: list[list[str]], rules: tuple[int, ...] 
     wide = [max(len(bare(row[i])) for row in [*heads, *rows]) for i in range(len(rows[0]))]
 
     def line(row: list[str]) -> str:
-        return "  ".join([_left(row[0], wide[0]), *(_right(c, w + 1) for c, w in zip(row[1:], wide[1:]))]).rstrip()
+        return "  ".join([left(row[0], wide[0]), *(right(c, w + 1) for c, w in zip(row[1:], wide[1:]))]).rstrip()
 
     lines = [*map(line, heads), ""]
     for i, row in enumerate(rows):

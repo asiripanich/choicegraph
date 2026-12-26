@@ -1,12 +1,12 @@
-study fares_and_fuel: how far could transit demand be from our forecast?
-  varies       in the project                  drawn
-  costPerMile  18.29                           from -20% to +50%
-  fares        15 skims                        from -20% to +20%
-  coef_ivt     10 numbers of tour_mode_choice  sd 10%
+[1mstudy fares_and_fuel[0m: how far could transit demand be from our forecast?
+[2m  varies       in the project                  drawn[0m
+  [1mcostPerMile[0m  18.29                           from -20% to +50%
+  [1mfares      [0m  15 skims                        from -20% to +20%
+  [1mcoef_ivt   [0m  10 numbers of tour_mode_choice  sd 10%
 100 draws, for the project and for free_transit: 203 runs, saved to runs/fares_and_fuel
-base_000, the project as it is; how far it is: runs/fares_and_fuel/runs/base_000/run.log
-base_000: finished in 19 s, 0.5 GB
-4 runs at once (0.5 GB each estimated, in 14.0 GB), 1 of 4 cores each; 202 to go
-1 of 202 runs done, about 21 min left
+[1mbase_000[0m, the project as it is; how far it is: [36mruns/fares_and_fuel/runs/base_000/run.log[0m
+base_000: [1;32mfinished[0m in 22 s, 0.5 GB
+4 runs at once (0.5 GB each estimated, in 10.8 GB), 1 of 4 cores each; 202 to go
+1 of 202 runs done, [36mabout 34 min left[0m
 ...
-197 of 202 runs done, about 29 s left
+198 of 202 runs done, [36mabout 21 s left[0m

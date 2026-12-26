@@ -20,8 +20,8 @@ The strip at the top of the demo leads you through these three steps, in about a
 2. **Run it.** The steps go by at the speed they had on the machine that ran them.
 3. **Compare.** The new run stands beside the project as it was: how many more tours go by bike, and which modes lose them.
 
-Then look around: every step under **Models**, dearer driving and free transit as scenarios under **Run**, and people on a low
-income, without a car or going to work as segments under **Compare**.
+Then look around: every step under **Models**, the whole model on one page under **Graph**, dearer driving and free transit as
+scenarios under **Run**, and people on a low income, without a car or going to work as segments under **Compare**.
 
 ## What your changes do
 

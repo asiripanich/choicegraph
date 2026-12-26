@@ -327,11 +327,7 @@ def record(out: Path, project: Path, runs: Sequence[Run] = RUNS, suggested: dict
         done(f"{len(runs)} runs filmed")
         this.index["try"] = next(edit for run in this.index["runs"] for edit in run["edits"])
         for question in PLAIN:
-            try:
-                this.keep(question)
-            except RuntimeError:  # a screen that this version of the app does not have
-                if question != "graph":
-                    raise
+            this.keep(question)
         this.keep("runs", {**app.get("runs"), "runs": [], "active": {"started": False}})
         steps = this.record_steps()
         this.record_edits(steps)

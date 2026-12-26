@@ -84,6 +84,7 @@ COMMANDS = ("choicegraph-specs", "choicegraph-import-activitysim", "choicegraph-
 HELP_PYTHON = (3, 11)
 LANGUAGES = {".py": "python", ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".csv": "csv", ".txt": "text"}
 
+ESCAPES = re.compile(r"\x1b\[[0-9;]*m")  # the colours of a captured output
 FENCE = re.compile(r"^(\s*)(```+|~~~+)(.*)$")
 LINK = re.compile(r"\]\(([^)\s#]+)(#[^)\s]*)?\)")
 ROLE = re.compile(r"(?<!`)\{[a-z:]+\}`")  # a Sphinx role such as {doc}`page`
@@ -141,7 +142,7 @@ def _literal_include(options: list[str], source: str) -> list[str]:
     path = (DOCS / posixpath.dirname(source) / target).resolve()
     if not path.is_relative_to(ROOT) or not path.is_file():
         raise SystemExit(f"{source}: literalinclude {target} is not a file of the repository")
-    text = path.read_text(encoding="utf-8")
+    text = ESCAPES.sub("", path.read_text(encoding="utf-8"))
     lines = text.splitlines()
     if "pyobject" in settings:
         name = settings["pyobject"]

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import polars as pl
 
+from ....core.reporting.colour import bare, mark
+from ....core.reporting.words import left, right
 from .found import CHOICE_SCHEMA, ColumnFound, Comparison, ModelFound
 
 FOLDER = "compare-activitysim"
@@ -24,7 +26,7 @@ TERM = 60  # characters of a term that the utilities of --model show
 
 
 def lines(found: Comparison, folder: Path) -> list[str]:
-    """The report, the answer first. folder: where `write` puts the files."""
+    """The report, the answer first, with marks (core.reporting.colour). folder: where `write` puts the files."""
     out = _answer(found)
     if found.other_numbers:
         out += [
@@ -37,26 +39,37 @@ def lines(found: Comparison, folder: Path) -> list[str]:
     if few := [f"{m.step} ({m.choices})" for m in found.models if 0 < m.choices < FEW and not m.differs]:
         out += ["", f"Few choices to go by, compare more households to be sure of: {', '.join(few)}"]
     if found.lost:
-        out += ["", "To look into, as the project keeps them from being compared:", *_reasons(found.lost)]
+        out += [
+            "",
+            mark("strong", "To look into, as the project keeps them from being compared:"),
+            *_reasons(found.lost),
+        ]
     if found.order:
-        out += ["", "Run in another order than ActivitySim's:", *(f"  {line}" for line in found.order[:COLUMNS])]
+        out += [
+            "",
+            mark("strong", "Run in another order than ActivitySim's:"),
+            *(f"  {line}" for line in found.order[:COLUMNS]),
+        ]
         out += [f"  and {len(found.order) - COLUMNS} more"] if len(found.order) > COLUMNS else []
     if differ := _differ([m for m in found.models if m.differs]):
         out += ["", *differ]
     for name, why in found.failed.items():
-        out += ["", f"{name} could not run from ActivitySim's tables: {why}"]
+        out += ["", f"{mark('bad', name)} could not run from ActivitySim's tables: {why}"]
     if found.columns:
-        out += ["", "Columns that differ:", *_columns(found.columns)]
+        out += ["", mark("strong", "Columns that differ:"), *_columns(found.columns)]
     for step, who, terms in found.explained:
         out += ["", *_utilities(next(m for m in found.models if m.step == step), who, terms)]
     if found.left_out:
-        out += ["", "Not compared:", *_reasons(found.left_out)]
+        out += ["", mark("strong", "Not compared:"), *_reasons(found.left_out)]
     files = {
         "differences.csv": any(m.differ.height or m.rows_alone for m in found.models),
         "columns.csv": found.columns,
     }
     if any(files.values()):
-        out += ["", "All differences: " + ", ".join(str(folder / name) for name, has in files.items() if has)]
+        out += [
+            "",
+            "All differences: " + ", ".join(mark("next", str(folder / name)) for name, has in files.items() if has),
+        ]
     return out
 
 
@@ -89,7 +102,8 @@ def _answer(found: Comparison) -> list[str]:
         who = f"All {len(names)} models choose" if same == len(names) else f"{same} of {len(names)} models choose"
         if len(names) == 1:
             who = f"{names[0]} {'chooses' if same else 'does not choose'}"
-        out.append(f"{who} what ActivitySim chose, for {found.households:,} households.")
+        how = "good" if same == len(names) else "strong"
+        out.append(f"{mark(how, f'{who} what ActivitySim chose')}, for {found.households:,} households.")
     if left := found.not_compared:
         were = "was" if len(left) == 1 else "were"
         out.append(
@@ -99,7 +113,7 @@ def _answer(found: Comparison) -> list[str]:
     which = f"{every - wrong} of the {every}" if wrong else f"All {every}"
     out.append(f"{which} columns that both sides have hold the same values.")
     if found.unexplained:
-        out.append("There is something to look into, named below.")
+        out.append(mark("care", "There is something to look into, named below."))
     elif found.differs:
         out.append(
             "What differs comes from faults of ActivitySim's own, named below: nothing to correct in what was compared."
@@ -117,12 +131,14 @@ def _table(models: list[ModelFound]) -> list[str]:
         notes = _notes(m) or [""]
         chose = m.choices or m.rows_alone or m.uneven or not m.compared
         made = f"{m.choices:,}" if m.compared and chose else ""
-        rows.append((m.step, made, f"{m.faults:,}" if chose else "", off, notes[0]))
+        differ = mark("bad" if m.faults else "quiet", f"{m.faults:,}") if chose else ""
+        rows.append((m.step, made, differ, off, notes[0]))
         rows += [("", "", "", "", note) for note in notes[1:]]
-    wide = [max(len(r[c]) for r in rows) for c in range(4)]
-    return [
-        f"{r[0]:<{wide[0]}}  {r[1]:>{wide[1]}}  {r[2]:>{wide[2]}}  {r[3]:>{wide[3]}}  {r[4]}".rstrip() for r in rows
+    wide = [max(len(bare(r[c])) for r in rows) for c in range(4)]
+    head, *shown = [
+        "  ".join([left(r[0], wide[0]), *(right(r[c], wide[c]) for c in (1, 2, 3)), r[4]]).rstrip() for r in rows
     ]
+    return [mark("quiet", head), *shown]
 
 
 def _notes(m: ModelFound) -> list[str]:
@@ -180,7 +196,8 @@ def _differ(models: list[ModelFound]) -> list[str]:
         source = next((o.step for o in models if o is not m and m.reads & set(o.models)), "")
         logsums_of.setdefault(source, []).append(m)
     return [
-        f"Differ{f' and read the logsums of {source}' if source else ''}: "
+        mark("strong", f"Differ{f' and read the logsums of {source}' if source else ''}:")
+        + " "
         + ", ".join(f"{m.step} ({_how_many(m)})" for m in those)
         for source, those in logsums_of.items()
         if those
@@ -224,7 +241,7 @@ def _utilities(m: ModelFound, who: int, why: pl.DataFrame) -> list[str]:
     r = m.differ.filter(pl.col("id") == who).row(0, named=True)
     home = "" if r["table"] == "households" else f" of household {r['household']}"
     out = [
-        f"{m.step}, {_who(r)}{home}: {r['activitysim']} in ActivitySim, {r['choicegraph']} here. The project gives them "
+        f"{mark('strong', f'{m.step}, {_who(r)}{home}:')} {r['activitysim']} in ActivitySim, {r['choicegraph']} here. The project gives them "
         f"the probabilities {r['p_activitysim']:.4g} and {r['p_choicegraph']:.4g}; the draw, {r['draw']:.6f}, is "
         f"{r['distance']:.2g} from the edge of ActivitySim's choice."
     ]
