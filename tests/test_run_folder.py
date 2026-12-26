@@ -598,7 +598,7 @@ class SmallDisk(io.BytesIO):
 
 def test_a_log_on_a_full_disk_does_not_stop_the_run():
     disk = SmallDisk()
-    log = Log(disk, encoding="utf-8", line_buffering=True)
+    log = Log(disk, encoding="utf-8", newline="\n", line_buffering=True)
     for line in ("first\n", "the second\n", "3\n"):  # it takes no more after the second, so that the log has no hole
         assert log.write(line) == len(line)
     assert disk.getvalue() == b"first\n" and log.lost is not None and log.lost.errno == errno.ENOSPC

@@ -428,7 +428,7 @@ class StepChecks:
                 self.report(f"{where} {model.name}: logsums: {name}: {exc}")
                 continue
             detail.append(f"logsum of {name}")
-            self._check_compiles(sub, f"{where} {model.name}: logsums: {name}")
+            self._check_compiles(sub, model.logsums[name], f"{where} {model.name}: logsums: {name}")
             self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
             self.g.make_details.append(partial(self._logsum_without_kernel, where, model, name, sub))
             as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
@@ -461,12 +461,13 @@ class StepChecks:
         except BAD_SPEC as exc:
             self.report(f"{where} {model.name}: logsum_via: {exc}")
             return None
-        self._check_compiles(lots, f"{where} {model.name}: logsum_via")
+        self._check_compiles(lots, model.logsum_via, f"{where} {model.name}: logsum_via")
         self.g.constants_read |= {constant for constant, _ in constants_of(lots)}
         return lots
 
-    def _check_compiles(self, sub: ChoiceModel, where: str) -> None:
-        """What a spec that another reads (its logsum, its sample) says and its coefficients lack, once for all readers."""
+    def _check_compiles(self, sub: ChoiceModel, path: str | Path, where: str) -> None:
+        """What a spec that another reads (its logsum, its sample) says and its coefficients lack, once for all readers.
+        A spec that a step has as its own is left to that step."""
         if id(sub) in self.g.compiled:
             return
         self.g.compiled[id(sub)] = sub
@@ -474,7 +475,9 @@ class StepChecks:
         try:
             compile_model(sub)
         except BAD_SPEC as exc:
-            self.report(f"{where}: {exc}")
+            steps = [step for pkg in self.decl.packages.values() for step in pkg.steps]
+            if Path(path).resolve() not in {Path(step.target).resolve() for step in steps}:
+                self.report(f"{where}: {exc}")
 
     def note_unavailable_coefficients(self, model: ChoiceModel) -> None:
         """Warn, from the specs alone, about a coefficient the spec uses whose value is -999 or lower: such a term
@@ -529,7 +532,7 @@ class StepChecks:
         except BAD_SPEC as exc:
             self.report(f"{self.where} {model.name}: sample: {exc}")
             return
-        self._check_compiles(sub, f"{self.where} {model.name}: sample")
+        self._check_compiles(sub, model.sample.spec, f"{self.where} {model.name}: sample")
         detail.append(f"draws {model.sample.size} {model.alternatives_from} from {sub.name}")
         self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
         self.check_refs(f"{self.where} {model.name} sample", sub, set(sub.requires()))
