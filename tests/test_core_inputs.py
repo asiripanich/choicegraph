@@ -8,7 +8,9 @@ import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.steps.team import Team
 from choicegraph.core.world.checks import check_needed
 from choicegraph.core.world.inputs import load_inputs
 from choicegraph.core.world.store import World
@@ -184,6 +186,56 @@ def test_a_row_of_two_households_that_two_processes_hold_is_an_error(tmp_path, t
     assert rows(choicegraph.open(tmp_path), table).height == 5
     with pytest.raises(DataError, match=f"inputs.{table}: {link} leads to a household that another .* --workers 1"):
         list(shares(tmp_path))
+
+
+class OneOf(Team):
+    """One of the processes that share the households, which hears nothing of the others."""
+
+    def __init__(self, rank, size):
+        self.rank, self.size = rank, size
+
+
+def each_process(root, **options):
+    """The project as each of three processes that share the households opens it."""
+    return [Project(ProjectDecl.load(root), None, options, team=OneOf(rank, 3)) for rank in range(3)]
+
+
+BIKES = """import polars as pl
+
+
+def build(world, last={last}, **_):
+    ids = pl.Series(range(1, {n} + 1))
+    if "persons" not in world._rows:
+        world.add_rows("persons", pl.DataFrame({{"person_id": ids, "age": 30}}), {{"household": (ids - 1) % {N} + 1}})
+    world.add_rows("bikes", pl.DataFrame({{"bike_id": ids}}), {{"person": ids.replace({n}, last)}})
+"""
+
+
+@pytest.mark.parametrize("sample", [None, 20, "[4, 9]"])
+@pytest.mark.parametrize("persons", ["file", "data"])
+def test_what_a_data_function_adds_to_the_households_of_a_file_is_of_those_the_run_holds(tmp_path, persons, sample):
+    """It makes a bike for everyone, and in one of the two the persons too, and knows of no sample and no process."""
+    entries = (
+        INPUTS
+        if persons == "file"
+        else INPUTS.replace("  persons:\n    file: persons\n    rename: {PERID: person_id}\n", "")
+    )
+    project(tmp_path, entries, "data: data.py:build\n")
+    more = "  bikes: {key: bike_id, attrs: [], links: {person: {to: persons}}}\n"
+    (tmp_path / "packages" / "base" / "entities.yaml").write_text(ENTITIES + more)
+    (tmp_path / "data.py").write_text(BIKES.format(N=N, n=2 * N, last=2 * N))
+    one = choicegraph.open(tmp_path, sample=sample)
+    held = rows(one, "households")["household_id"].to_list()
+    assert sorted(rows(one, "persons")["household"].to_list()) == sorted(2 * held)
+    assert set(rows(one, "bikes")["person"]) == set(rows(one, "persons")["person_id"])
+    parts = each_process(tmp_path, sample=sample)
+    for table in ("households", "persons", "bikes"):
+        found = [row for part in parts for row in rows(part, table).rows()]
+        assert found and sorted(found, key=str) == sorted(rows(one, table).rows(), key=str), table
+    (tmp_path / "data.py").write_text(BIKES.format(N=N, n=2 * N, last=7777))  # a person that was never there
+    for opened in (choicegraph.open, each_process):
+        with pytest.raises(DataError, match=r"bikes.person: 1 row points to persons that don't exist \(7777\)"):
+            opened(tmp_path, sample=sample)
 
 
 @pytest.mark.parametrize("sample", [None, 20])

@@ -48,7 +48,7 @@ from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
-from .links import end_households, household_links, of_households
+from .links import end_households, end_rows_of_none, household_links, of_households
 
 if TYPE_CHECKING:
     from .store import World
@@ -220,6 +220,14 @@ def adapter(folders: Sequence[Path], ref: str, key: str = "python"):
     return getattr(module, fn)
 
 
+@dataclass(frozen=True)
+class LeftOut:
+    """The rows that the files have and the world was not given, by table: their keys."""
+
+    dropped: dict[str, pl.Series] = field(default_factory=dict)  # not in the run: out of the sample, or by an adapter
+    elsewhere: dict[str, pl.Series] = field(default_factory=dict)  # of the households that another process holds
+
+
 def load_inputs(
     world,
     entries: dict[str, InputDecl],
@@ -227,8 +235,8 @@ def load_inputs(
     options: dict,
     whole: bool = True,
     folders: Sequence[Path] | None = None,
-) -> None:
-    """Read every table inputs: names into the world, with its links. A run of some of the
+) -> LeftOut:
+    """Read every table inputs: names into the world, with its links, and say what it left out. A run of some of the
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
     the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
     project's config, a saved run's config/, and the projects it extends."""
@@ -238,7 +246,7 @@ def load_inputs(
     # never had stays, for the input checks to report.
     listed: dict[str, pl.Series] = {}
     kept: dict[str, pl.Series] = {}
-    elsewhere: dict[str, pl.Series] = {}  # where this process holds a share of the households: the rows of the others
+    left = LeftOut()
     for table, d in entries.items():
         at = f"inputs.{table}"
         entity = world.decl.entities.get(table)
@@ -272,6 +280,7 @@ def load_inputs(
         if entity.key not in df.columns:
             raise DataError(f"{at}: key column {entity.key!r} missing")
         df = df.with_columns(_ids(df[entity.key], at))
+        had = df[entity.key]
         if table == HOUSEHOLDS:
             df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
         links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}
@@ -286,10 +295,44 @@ def load_inputs(
                 df, links = df.filter(stays), {name: ids.filter(stays) for name, ids in links.items()}
         if table == HOUSEHOLDS or d.python is not None or df.height < before:
             kept[table] = df[entity.key]
+            had = pl.concat([had, listed.get(table, had.clear())])
+            left.dropped[table] = had.filter(~had.is_in(kept[table].implode()))
         if world._slice is not None:
-            mine = _mine(world, table, df[entity.key], links, elsewhere, at)
+            mine = _mine(world, table, df[entity.key], links, left.elsewhere, at)
             df, links = df.filter(mine), {name: ids.filter(mine) for name, ids in links.items()}
         world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
+    return left
+
+
+def keep_share(world: World, left: LeftOut) -> None:
+    """Once every table is filled: end the rows that a data: function, which may know nothing of the sample and of the
+    share of the households that this process holds, made for the others. They go as the rows of a file do
+    (`load_inputs`). The rows of no household are left to the first process."""
+    if HOUSEHOLDS not in world._rows or (world._slice is None and not any(k.len() for k in left.dropped.values())):
+        return
+    decl, elsewhere, dropped = world.decl, dict(left.elsewhere), {}
+    for table, keys in left.dropped.items():  # less those that the function made again
+        dropped[table] = keys.filter(~keys.is_in(world._rows[table][keys.name].implode()))
+    ends = {}  # found first: ending a row ends the links to it
+    for table, whose in {HOUSEHOLDS: [], **household_links(decl)}.items():
+        if table not in world._rows:
+            continue
+        key, links = decl.entities[table].key, [link.name for link in decl.one_links(table)]
+        rows, gone = world._rows[table].select(key, *links), []
+        for link in whose:
+            if link.target in dropped:
+                out = rows[link.name].is_in(dropped[link.target].implode()).fill_null(False)
+                gone.append(rows.filter(out)[key])
+                rows = rows.filter(~out)
+        dropped[table] = pl.concat([dropped.get(table, rows[key].clear()), *gone])
+        if world._slice is not None:
+            mine = _mine(world, table, rows[key], {link: rows[link] for link in links}, elsewhere, table)
+            gone.append(rows.filter(~mine)[key])
+        ends[table] = pl.concat([rows[key].clear(), *gone])
+    for table, keys in ends.items():
+        world.remove(table, keys)
+    if world._slice is not None and world._slice[0]:
+        end_rows_of_none(world)
 
 
 def _mine(
@@ -303,7 +346,7 @@ def _mine(
     """Which rows go with this process's share of the households, by the links through which a block takes its rows from
     a save (`share.share_keys`). The keys of the others are kept in `elsewhere`, and a row that another of its links
     leads to one of them is an error: it belongs in two processes. (A row of no household is in every process here:
-    `Project._keep_share` leaves it to the first.)"""
+    `keep_share` leaves it to the first.)"""
     whose = [link for link in household_links(world.decl).get(table, ()) if link.name in links]
     if table == HOUSEHOLDS:
         mine = pl.Series(world._in_slice(keys))
@@ -311,7 +354,7 @@ def _mine(
         mine = ~pl.DataFrame(links).select(of_households(whose, elsewhere)).to_series()
     else:
         mine = pl.repeat(True, keys.len(), eager=True)
-    elsewhere[table] = keys.filter(~mine)
+    elsewhere[table] = pl.concat([elsewhere.get(table, keys.clear()), keys.filter(~mine)])
     for link, ids in links.items():
         others = elsewhere.get(world.decl.links[f"{table}.{link}"].target, keys.clear())
         lost = keys.filter(mine & ids.is_in(others.implode()).fill_null(False))

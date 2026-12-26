@@ -115,7 +115,8 @@ The function gets the table as read and renamed, and returns the table to
 use, which is checked like any other. A function that reads files of its own takes an argument named `inputs_dir`, `skims_dir`
 or `project`, and gets that folder. With no `file:`, `table` is `None` and the function
 makes the table. The project's [`data:`](../concepts/packages.md#projects) function, if it
-has one, runs after `inputs:`.
+has one, runs after `inputs:`. It may add rows for every household of a file: those of a household that
+the run's `sample:`, or a process of `--workers`, does not hold are left out, as the rows of a file are.
 
 (random-inputs)=
 Some inputs are random draws, such as ActivitySim's value of time, drawn per

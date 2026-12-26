@@ -91,9 +91,9 @@ from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed
-from .world.inputs import SAMPLE_OPTION, adapter, load_inputs, read_sample, sample_after
+from .world.inputs import SAMPLE_OPTION, LeftOut, adapter, keep_share, load_inputs, read_sample, sample_after
 from .world.layout import Layout
-from .world.links import end_households, end_rows_of_none, households_of, link_path, partitioned_entities
+from .world.links import households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
 from .world.model_files import model_files, read_model_files
 from .world.store import World
@@ -241,15 +241,17 @@ class Project:
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
                 self.world.skim_catalog.refresh()
             whole = set(self.packages) == set(decl.packages)
+            left = LeftOut()
             if decl.inputs:
-                load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole, folders=decl.folders)
+                left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders)
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
             self._fill(self.world)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
-            if not team.alone:
-                self._keep_share()
+            keep_share(self.world, left)
+            if not team.alone:  # the limit is one for the whole run: a share of every process's households
+                self._skip.share_total(team)
             if decl.inputs or decl.data:
                 check_inputs(self.world)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
@@ -271,21 +273,6 @@ class Project:
             sample_after(world, fill, self.options, self.decl.root)
         else:
             fill()
-
-    def _keep_share(self) -> None:
-        """In the shared phase on several processes: keep this process's households and what belongs to them, for an input
-        adapter that did not take its share through world.sample, and leave the rows of no household to the first
-        process. Make the skipped-households limit one for the whole run: its total is the households' weight over every
-        process."""
-        world = self.world
-        if HOUSEHOLDS in world._rows:
-            table = world._rows[HOUSEHOLDS]
-            mine = world._in_slice(table[self.declarations.entities[HOUSEHOLDS].key])
-            if not mine.all():
-                end_households(world, table.filter(pl.Series(~mine))[self.declarations.entities[HOUSEHOLDS].key])
-            if self._team.rank:
-                end_rows_of_none(world)
-        self._skip.share_total(self._team)
 
     # ---------------------------------------------------------------- the described system
     @property
