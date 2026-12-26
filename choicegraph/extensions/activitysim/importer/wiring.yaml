@@ -260,7 +260,7 @@ models:
   tour_mode_choice: &tour_mode
     segment: chooser.tour_purpose
     names: {age: chooser.age, value_of_time: chooser.value_of_time}   # a location choice's logsum reads this spec too
-    mode:
+    mode: &mode
       # the columns below are the chooser's own, which each caller gives (a tour from its tour and person,
       # a location choice's logsum from its own prepare:), so the preprocessor's rows that say the same are skipped.
       # A row that says something else is converted
@@ -306,6 +306,13 @@ models:
         is_escort: tour_type == 'escort'
         free_parking_available: tour_type == 'work' and person.free_parking_at_work
   atwork_subtour_mode_choice: {same_as: tour_mode_choice}
+  park_and_ride_lot_choice:   # importer/lots.py: the alternatives are the zones, each the one that the tour goes through
+    lots: true
+    names: {age: chooser.age, value_of_time: chooser.value_of_time}   # and a mode choice's logsum reads this one
+    mode:
+      <<: *mode
+      od: {orig: chooser.origin, dest: chooser.destination, via: alt, period: chooser.out_period, back_period: chooser.in_period}
+    alternatives_rename: {alt: lot}
   trip_mode_choice:
     segment: chooser.primary_purpose
     mode:
@@ -369,6 +376,10 @@ models:
       auto_ownership: person.household.auto_ownership
       is_atwork_subtour: tour.tour_category == 'atwork'
       parent_tour_mode: "where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')"
+  parking_location_choice:
+    filter_column: is_park_eligible
+    parking: true   # importer/location.py: a column of the spec for each segment, and the alternatives are the zones
+    spec: {allow_zero_probs: true}   # a trip with no parking zone open to it parks nowhere: ActivitySim's -1
   trip_scheduling:
     probabilities:
       file: PROBS_SPEC

@@ -47,8 +47,10 @@ A model written in a region's own Python in `extensions/` is not imported.
 | `annotate_persons.csv` and the other annotate files | derived columns in the package's `entities.yaml` |
 | a model's preprocessor | that spec's `prepare:` block |
 | `school_escorting.yaml` and its specs | a model for each of its three choices, and the MTC starter's steps that give the tours their escorts |
+| `park_and_ride_lot_choice.yaml`, and what `tour_mode_choice.yaml` says of lots | the lot choice, its step for tours from work, the rounds at full lots, and the lots in the logsums ([park and ride](extensions/activitysim/park-and-ride.md#from-activitysims-configs)) |
 | `disaggregate_accessibility.yaml` and the made-up households | the step `activitysim.disaggregate_accessibility` and its template files |
 | `shadow_pricing.yaml`, with `use_shadow_pricing: True` in `settings.yaml` | a `shadow_pricing:` block in the spec of each location model ([below](#shadow-prices)) |
+| `parking_location_choice.yaml` and its spec | a choice among the parking zones, with the coefficients of each segment ([below](#where-a-trip-parks)) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |
 | `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](extensions/activitysim/final-tables.md) |
 | `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml`: the same OMX files with the same matrix names |
@@ -103,6 +105,26 @@ chooses with explicit error terms). Here every round has the same draws, so only
 </details>
 
 [Shadow pricing](models/shadow-pricing.md) says how each method works and how to change it in `project.yaml`.
+
+## Where a trip parks
+
+`parking_location` sends a drive trip to a parking zone near its destination. ARC's example ships with it switched off.
+Switch it on (`- parking_location` in `models:`) and it is imported as a choice among zones:
+
+```{raw} html
+:file: _generated/showcase/asim-parking.html
+```
+
+| In ActivitySim | In the project |
+| --- | --- |
+| a column of the spec for each segment (`mandatory_free`, `mandatory_pay`, `nonmandatory`) | one term, whose coefficient has a row for each segment: `p.Parking_Cost[parking_segment]` |
+| `CHOOSER_FILTER_COLUMN_NAME: is_park_eligible` | `filter: chooser.is_park_eligible` |
+| `ALTERNATIVE_FILTER_COLUMN_NAME: is_parking_zone` | `availability: {zone: alt.is_parking_zone}` |
+| `PROPFREE`, a column of both the trip and the zones | the parking zone's, `alt.PROPFREE`, as ActivitySim reads it |
+| -1 for a trip with no parking zone in reach | `allow_zero_probs: true`: the trip's `parking_zone` is empty |
+
+ActivitySim 1.6 does not start with ARC's own file: add `AUTO_MODES:` to it, the list of its drive modes. ActivitySim's trip matrices
+then send a drive trip to its parking zone. The project's send it to its destination, and the report says so.
 
 ## 1. Import
 
@@ -392,6 +414,9 @@ The examples were imported and compared with ActivitySim 1.6.0 on 2,000 househol
 | placeholder_psrc | 18 of 19 | `stop_frequency`, 75 of 5,890 |
 | production_semcog | 22 of 23 | `stop_frequency`, 124 of 7,025 |
 | the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`; the same 5 of 192 columns; and no fault of ActivitySim's, one logsum of 15,174 in `non_mandatory_tour_destination` that is 0.007 off, as a random number of its sample lies on the edge between two zones |
+
+prototype_arc was compared once more with `parking_location` switched on, for 1,000 households and with made-up parking zones, as the
+example has none: all 4,207 trips that park do so in the same zone, and the 172 that ActivitySim gives no zone get none here.
 
 The six destination models of placeholder_psrc and production_semcog are sampled among two-zone small zones and not
 compared. ActivitySim ran production_semcog without its four university models. `trip_purpose_and_destination` was compared

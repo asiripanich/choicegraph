@@ -17,12 +17,15 @@ from __future__ import annotations
 
 import copy
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import numpy as np
+import polars as pl
 
 from choicegraph.data import RowIndex
 from choicegraph.rng import RandomStreams, StepStream
+
+from .lots import CHANNEL, LotDraws
 
 AHEAD = 24  # how far a check looks ahead: no ActivitySim example draws more numbers before a choice
 _BLOCK = 64  # numbers made for a row at a time
@@ -92,6 +95,7 @@ class Draws(RandomStreams):
         self.base, self.step_name, self._table_of, self._id_of = base, step, table_of, id_of
         self._rows: dict[str, _Rows] = {}
         self._first: dict[str, dict[int, int]] = {}  # stream -> row id -> the place of its first number
+        self.lots: LotDraws | None = None  # of a step whose logsums draw a park and ride lot
 
     def _of(self, stream: str) -> _Rows:
         table = self._table_of(stream)
@@ -101,6 +105,10 @@ class Draws(RandomStreams):
 
     def step(self, name: str) -> StepStream:
         return _Stream(self, name + self.suffix)
+
+    def for_trips(self, name: str, ids: np.ndarray, trips: np.ndarray, rows: pl.DataFrame) -> np.ndarray:
+        assert self.lots is not None
+        return self.lots.draw(name, ids, trips, rows)
 
     def take(self, stream: str, ids: np.ndarray, n: int) -> np.ndarray:
         """The stream's first n numbers for these rows, (rows, n)."""
@@ -123,7 +131,8 @@ class Draws(RandomStreams):
     def taken(self, stream: str, ids: np.ndarray) -> np.ndarray:
         """How many numbers each row has given."""
         rows = self._of(stream)
-        return rows.taken[rows.at(ids)]
+        at = rows.at(ids)  # which adds those that are new to it
+        return rows.taken[at]
 
     def first(self, stream: str, ids: np.ndarray) -> np.ndarray:
         """The place of the first number each row gave this stream."""
@@ -140,6 +149,11 @@ class Draws(RandomStreams):
         other = copy.copy(self)
         other.suffix = suffix
         return other
+
+
+def lot_draws(base: int, step: str, periods: Sequence[str]) -> LotDraws:
+    """The numbers of the lots that ActivitySim draws for the logsums of a step."""
+    return LotDraws(lambda ids: uniforms(base, CHANNEL, step, ids, 1)[:, 0], periods)
 
 
 class _Stream(StepStream):

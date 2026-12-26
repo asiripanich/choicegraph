@@ -65,6 +65,7 @@ def add_outputs(
     tables of the project's entities.yaml."""
     package = out / "packages" / "activitysim"
     asked = {m for m in settings.get("models") or [] if m in STEPS}
+    parked = "parking_location" in (settings.get("models") or [])
     try:
         decl = ProjectDecl.load(out).declarations()
     except SpecError as exc:
@@ -74,7 +75,7 @@ def add_outputs(
         return
     made: list[str] = []  # the names of the steps, in the order they run
     makers: list[tuple[str, bool, Callable[[], tuple[str, list[str]]]]] = [
-        ("write_trip_matrices", "write_trip_matrices" in asked, lambda: _matrices(package, cfgs, report)),
+        ("write_trip_matrices", "write_trip_matrices" in asked, lambda: _matrices(package, cfgs, parked, report)),
         (
             "write_tables",
             bool(settings.get("output_tables")) or "write_tables" in asked,
@@ -150,7 +151,7 @@ def _period_of(periods: dict[str, tuple[int, int]]) -> str:
 
 
 # ===================================================================== the trip matrices
-def _matrices(package: Path, cfgs: Configs, report: Report) -> tuple[str, list[str]]:
+def _matrices(package: Path, cfgs: Configs, parked: bool, report: Report) -> tuple[str, list[str]]:
     config = cfgs.merged("write_trip_matrices")
     periods = _periods(cfgs)
     if not config.get("MATRICES") or not periods:
@@ -159,6 +160,10 @@ def _matrices(package: Path, cfgs: Configs, report: Report) -> tuple[str, list[s
     if (weight := config.get("HH_EXPANSION_WEIGHT_COL", "sample_rate")) != "sample_rate":
         report.outputs.append(
             f"write_trip_matrices: `HH_EXPANSION_WEIGHT_COL: {weight}` is not read: a trip counts for one household"
+        )
+    if parked:
+        report.outputs.append(
+            "write_trip_matrices: a drive trip goes to its destination, not to the zone it parks in as in ActivitySim"
         )
     classes: dict[str, dict] = {}
     files: dict[str, dict[str, dict[str, str]]] = {}  # the file's name with {period} -> period -> {table: class}

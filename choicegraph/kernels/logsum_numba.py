@@ -40,7 +40,7 @@ from numba import njit
 _LOOP = """
 
 @njit(cache=True, nogil=True, error_model="numpy", _nrt=False)
-def compute(first, last, row, zone, orig, dest, group, R, Z, B, S, out, linear, fixed, avail):
+def compute(first, last, row, zone, orig, dest, group, R, Z, B, via, lots, V, S, out, linear, fixed, avail):
     stranded = 0
     rows = avail.shape[0] > 0  # utilities of each chooser into linear, fixed and avail; else a logsum of each pair into out
     for q in range(first, last):
@@ -50,12 +50,24 @@ def compute(first, last, row, zone, orig, dest, group, R, Z, B, S, out, linear, 
         d = dest[z]
         g = group[i]
 """
+_THROUGH = """        k = via[q]
+        w = lots[k]
+"""
+# a skim between two zones of a pair that may go through no zone: nan then
+_LEG = """
+
+@njit(cache=True, nogil=True, _nrt=False)
+def leg(P, x, y):
+    if x < 0 or y < 0:
+        return np.nan
+    return cell(P, x, y)
+"""
 
 
 class _Writer(ValueWriter):
     """The body of the loop over pairs, from a plan."""
 
-    atoms = {"row": "R[i, {}]", "zone": "Z[z, {}]", "coef": "B[g, {}]"}
+    atoms = {"row": "R[i, {}]", "zone": "Z[z, {}]", "coef": "B[g, {}]", "via": "V[k, {}]"}
 
     def __init__(self, plan: LogsumPlan):
         self.plan = plan
@@ -73,8 +85,8 @@ class _Writer(ValueWriter):
 
     def skim(self, leg: int) -> str:
         legs = self.plan.legs[leg]
-        at = ", ".join("o" if end == "orig" else "d" for end in (legs.frm, legs.to))
-        return f"cell(S[{leg}], {at})"
+        at = ", ".join({"orig": "o", "via": "w"}.get(end, "d") for end in (legs.frm, legs.to))
+        return f"{'leg' if legs.partial else 'cell'}(S[{leg}], {at})"
 
     # ---- the loop body ---------------------------------------------------
     def body(self) -> tuple[list[str], list[str]]:
@@ -84,6 +96,7 @@ class _Writer(ValueWriter):
         A function gives (available, linear part, fixed part); an unavailable alternative's
         linear part is -inf, so that the sum of the two is its utility."""
         plan, funcs, alts = self.plan, [], []
+        own = ["i", "z", "o", "d", "g", "R", "Z", "B", *(["k", "w", "V"] if plan.goes_through else [])]
         written = []
         for j, alt in enumerate(plan.alternatives):  # first, so that every shared value has its line
             ok = None if alt.available is None else self.code(alt.available)[0]
@@ -109,13 +122,13 @@ class _Writer(ValueWriter):
             skims = sorted({int(n) for n in re.findall(r"\bS\[(\d+)\]", text)})
             tops = sorted(set(re.findall(r"\bv\d+\b", text)) & shared, key=lambda n: int(n[1:]))
             text = re.sub(r"\bS\[(\d+)\]", r"S\1", text)
-            params = ", ".join(["i", "z", "o", "d", "g", "R", "Z", "B", *(f"S{n}" for n in skims), *tops])
+            params = ", ".join([*own, *(f"S{n}" for n in skims), *tops])
             funcs.append(
                 f'@njit(cache=True, nogil=True, error_model="numpy", _nrt=False)\ndef alt{j}({params}):\n'
                 + "\n".join("    " + line for line in text.splitlines())
                 + "\n"
             )
-            args = ", ".join(["i", "z", "o", "d", "g", "R", "Z", "B", *(f"S[{n}]" for n in skims), *tops])
+            args = ", ".join([*own, *(f"S[{n}]" for n in skims), *tops])
             alts += [f"# alternative {j}", f"ok{j}, ln{j}, fx{j} = alt{j}({args})"]
         lines = self.top + alts
         # utilities wanted: what `_accumulate` returns for chooser i, written for the alternatives that are
@@ -196,7 +209,9 @@ def source(plan: LogsumPlan) -> str:
         indent + "    stranded += 1",
         "    return stranded",
     ]
-    return _HEADER + (CELL if plan.legs else "") + "\n\n" + "\n\n".join(funcs) + _LOOP + "\n".join(lines + tail) + "\n"
+    cells = (CELL if plan.legs else "") + (_LEG if any(leg.partial for leg in plan.legs) else "")
+    loop = _LOOP + (_THROUGH if plan.goes_through else "")
+    return _HEADER + cells + "\n\n" + "\n\n".join(funcs) + loop + "\n".join(lines + tail) + "\n"
 
 
 # ---------------------------------------------------------------- compiling
@@ -205,7 +220,7 @@ def _example_arrays(plan: LogsumPlan, coding: Mapping[str, str] | None = None) -
     skims as a store holds them, read-only (`coding` says which are coded, as `example_legs`)."""
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     return (
-        ints, ints, ints, ints, ints, floats, floats, floats, example_legs(plan, coding),
+        ints, ints, ints, ints, ints, floats, floats, floats, ints, ints, floats, example_legs(plan, coding),
         np.zeros(1), floats, floats, np.zeros((1, 1), dtype=bool),
     )  # fmt: skip
 
@@ -248,9 +263,9 @@ def _over_pairs(kernel: CompiledKernel, a: LogsumInputs, *filled: np.ndarray) ->
     # pairs from one origin read the same row of each skim: taken one origin after another,
     # the rows stay in the processor's cache, where pairs in any order miss at every read
     order = _by_origin(a) if a.skims and len(a.row) >= _SORT_MIN else None
-    row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
-    pairs = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims)
-    return order, kernel.run(len(row), (*pairs, *filled))
+    row, zone, via = (x if order is None else x[order] for x in (a.row, a.zone, a.via))
+    pairs = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, via, a.via_pos, a.via_values)
+    return order, kernel.run(len(row), (*pairs, a.skims, *filled))
 
 
 def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]:

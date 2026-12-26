@@ -6,6 +6,8 @@ from projects import write_project
 
 ENTITIES = """
 entities:
+  households: {key: household_id}
+  persons: {key: person_id, links: {household: {to: households}}}
   zones: {key: zone_id, attrs: [pnr_spaces, pnr_lot_full]}
   tours:
     key: tour_id
@@ -31,6 +33,9 @@ def build(world, **_):
     world.use_skims(Skims(zones, {{("DRIVE_TIME", "AM"): drive, ("TRANSIT_TIME", "AM"): transit}}), "zones")
     n = 300
     tours = list(range(1, n + 1))
+    world.add("households", pl.DataFrame({{"household_id": tours}}))
+    world.add("persons", pl.DataFrame({{"person_id": tours}}))
+    world.link("persons.household", tours, tours)
     world.add("tours", pl.DataFrame({{"tour_id": tours, "period": ["AM"] * n,
         "start": [5 + t % 17 for t in tours], "tour_category": ["mandatory"] * n, "tour_mode": [None] * n}}))
     world.link("tours.origin", tours, [3] * n)

@@ -35,9 +35,10 @@ import ast
 import difflib
 import functools
 import gc
+import json
 import shutil
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -68,14 +69,16 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
-from ..tables.targets import Target, against, one_target, scaled
+from ..tables.targets import Target, against, few, one_target, scaled, used
 from ..world.log import choice_column
 from .report import page
 from .solve import SMALL, Solved, SpsaState, log_ratio, loss, reason_text, solve, spsa
 
 FOLDER = runs.CALIBRATION  # runs/<name>/calibration/: what the calibration did
+ABOUT = "about.json"  # in it: how it ended and what its targets count, for a program that shows it
 GAIN = 0.01  # a rerun is worth it when the solve expects this share less of the squared gaps
 CHANCE = 4  # standard errors a drawn value may be off its expected one by before something else must have changed it
+HELD = 0.75  # a shift rests on few observations when rows with a large error are this share of what holds it
 KEPT = 6  # sets of probabilities a call keeps for the shift values tried last
 
 
@@ -977,7 +980,7 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
                 f"{goal.where}: no file {goal.file} beside {calibration.FILE} "
                 f"({calibration.FOLDER}/{cal.name}/): file: is the target's CSV"
             )
-        body = {"tolerance": goal.tolerance, "value": goal.value, "source": goal.source}
+        body = {k: getattr(goal, k) for k in calibration.OF_FILE}
         target = one_target(goal.name, body, file, goal.where)
         if goal.summary is None:  # a summary of summaries.yaml, with its target here
             if goal.name not in found:
@@ -1080,6 +1083,7 @@ class Plan:
     start: int  # the place in the run of the first step that reads a file the shifts change
     readers: list[str]  # the steps that read one, as package.label
     notes: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)  # of targets with few observations
     reported: list[Reported] = field(default_factory=list)  # the targets with objective: false
     homes: dict[str, str] = field(default_factory=dict)  # target -> the package its summary is in
     stop: int = 0  # the place in the run a pass stops before (the run's length: a pass runs to the end)
@@ -1187,6 +1191,8 @@ def plan(project: Any, cal: Calibration) -> Plan:
     if loop is not None:  # a checkpoint cannot be taken inside a loop: the passes start before it
         start = loop.first
     wanted, reported, homes = matched(project, cal)
+    if not any(used(m.rows).any() for m in wanted):
+        raise SpecError(f"{cal.label}: every row of its targets says use: no, so there is nothing to calibrate to")
     found_drivers, more = drivers(project, {m.name: m.summary for m in wanted})
     notes += more
     for m in wanted:
@@ -1269,6 +1275,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         start,
         [r for _, r in readers],
         notes,
+        _few(wanted),
         reported,
         homes,
         stop,
@@ -1306,6 +1313,52 @@ def plan(project: Any, cal: Calibration) -> Plan:
                 f"count as the run drew them"
             )
     return at
+
+
+def _few(wanted: list[Matched]) -> list[str]:
+    """A line for each target with rows whose sampling error is large, the ones to warn of strongly apart. The rows
+    are still calibrated to: which to leave out is the modeler's choice."""
+    out = []
+    for m in wanted:
+        warned, strong = few(m.target, m.rows)
+        low, high = (f"{100 * w:g}%" for w in m.target.warn)
+        for rows, why in (
+            (strong, f"far too few observations: an error over {high} of the target"),
+            (warned & ~strong, f"few observations: an error of {low} to {high} of the target"),
+        ):
+            at = np.flatnonzero(rows)
+            if at.size:
+                n, error = m.rows["n"].to_list(), m.rows["error"].to_list()
+                shown = "; ".join(f"{m.labels[i]} (n {n[i]:,.0f}, error {100 * error[i]:.0f}%)" for i in at[:5])
+                out.append(
+                    f"{m.name}: {at.size} of {m.rows.height} rows have {why}: {shown}"
+                    + (f"; and {at.size - 5} more" if at.size > 5 else "")
+                    + f". Still used: to leave a row out, write no under a use column of {m.target.file.name}"
+                )
+    return out
+
+
+def _held_by_few(at: Plan, table: np.ndarray | None, left_out: np.ndarray) -> list[str]:
+    """The shifts held by little but target rows with a large sampling error, so that they follow what few people
+    happened to do: those rows are HELD of the sum of (effect of the shift / tolerance) squared, over the rows used.
+    table: the solve's sensitivity table; with none, the rows each shift is linked to stand for it."""
+    if table is None and at.links is None:
+        return []
+    effect = np.asarray(table) if table is not None else np.asarray(at.links, float).T
+    tolerance = np.concatenate([m.rows["tolerance"].to_numpy() for m in at.matched])
+    weight = np.concatenate([np.full(m.rows.height, m.weight) for m in at.matched])
+    pull = np.where(left_out, 0.0, weight / tolerance**2)[:, None] * effect**2
+    warned = np.concatenate([few(m.target, m.rows)[0] for m in at.matched])
+    labels = [f"{m.name} {label}" for m in at.matched for label in m.labels]
+    out = []
+    for shift, by in zip(at.shifts, pull.T):
+        if by.sum() > 0 and by[warned].sum() >= HELD * by.sum():
+            most = [labels[i] for i in np.argsort(-by) if warned[i] and by[i] > 0.1 * by.sum()]
+            out.append(
+                f"the shift {shift.name} rests on few observations: {'; '.join(most[:3])}. It may follow what "
+                f"few people happened to do: give its cells one shift with others, or leave them out of the calibration"
+            )
+    return out
 
 
 def _check_rows(
@@ -1536,12 +1589,33 @@ def describe(project: Any, at: Plan) -> list[str]:
     for m in at.matched:
         models = ", ".join(d.name for d in at.drivers[m.name])
         loss = "" if m.loss == "squared" else f", {m.loss} loss"
-        lines.append(f"target {m.name}: {m.rows.height} rows{loss}, worked out from the probabilities of {models}")
+        lines.append(
+            f"target {m.name}: {m.rows.height} rows{_sampled(m.rows)}{loss}, worked out from the probabilities of {models}"
+        )
     for r in at.reported:
         lines.append(f"target {r.name}: {r.rows.height} rows, reported and not calibrated (objective: false)")
     if at.cal.method.use != "newton":
         lines.append(f"method: {at.cal.method.shown}")
-    return lines + [f"note: {n}" for n in at.notes]
+    return lines + [f"warning: {w}" for w in at.warnings] + [f"note: {n}" for n in at.notes]
+
+
+def _sampled(rows: pl.DataFrame) -> str:
+    """What the console says of a target's observations: how many are behind its rows, the rows held to
+    twice their error in place of a tighter tolerance, and the rows not used."""
+    out = []
+    n = _sample(rows).drop_nulls()
+    if n.len():
+        low, high = float(n.min()), float(n.max())  # type: ignore[arg-type]  # numbers, by the cast
+        out.append(f"n {low:,.0f}" + (f" to {high:,.0f}" if high > low else ""))
+        wide = int((rows["tolerance"] > rows["asked"]).sum())
+        if wide:
+            out.append(
+                f"{wide} held to twice {'its' if wide == 1 else 'their'} sampling error, wider than the tolerance"
+            )
+    unused = int((~used(rows)).sum())
+    if unused:
+        out.append(f"{unused} not used")
+    return f" ({'; '.join(out)})" if out else ""
 
 
 def problems(project: Any, cal: Calibration) -> tuple[Plan | None, list[str]]:
@@ -1786,7 +1860,8 @@ class Result:
     kept: int = 1  # the pass whose shifts are kept
     saved: np.ndarray | None = None  # the calibrated values as the run saved drew them
     apart: list[str] = field(default_factory=list)  # the target rows where that is further from `after` than chance
-    left_out: np.ndarray | None = None  # the calibrated targets' rows no choice could give, left out
+    left_out: np.ndarray | None = None  # the calibrated targets' rows left out: not used, or no choice could give them
+    few: list[str] = field(default_factory=list)  # the shifts that rest on few observations
 
     @property
     def target(self) -> np.ndarray:
@@ -1880,6 +1955,9 @@ def run(
             f"{cal.label}: no target row can be given by a choice of the models the targets follow; check the names in "
             f"the target CSVs"
         )
+    left_out |= ~np.concatenate([used(m.rows) for m in at.matched])
+    if left_out.all():
+        raise DataError(f"{cal.label}: the target rows that are used are ones no choice can give")
     weight = np.where(left_out, 0.0, weight)
     fitted = ~left_out
     far_all = far
@@ -2031,6 +2109,9 @@ def run(
                 "warning",
             )
         )
+    thin = _held_by_few(at, table, left_out)
+    for line in thin:
+        say(said(f"warning: {line}"))
     return Result(
         at,
         best_x,
@@ -2047,6 +2128,7 @@ def run(
         saved,
         apart,
         left_out,
+        thin,
     )
 
 
@@ -2081,8 +2163,8 @@ def _said(row: Row) -> str:
 
 # ---------------------------------------------------------------------------- what is written
 def write(result: Result, folder: Path) -> Path:
-    """runs/<name>/calibration/: shifts.csv, cells.csv, targets.csv, passes.csv, sensitivity.csv, watch/ and
-    report.html."""
+    """runs/<name>/calibration/: shifts.csv, cells.csv, targets.csv, passes.csv, sensitivity.csv, watch/, about.json
+    and report.html."""
     at = result.plan
     shown = file_of(result.project, at)
     out = Path(folder) / FOLDER
@@ -2138,6 +2220,7 @@ def write(result: Result, folder: Path) -> Path:
             "loss": [m.loss if isinstance(m, Matched) else "" for m in every for _ in m.labels],
             "target": target,
             "tolerance": tolerance,
+            "n": pl.concat([_sample(m.rows) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "before": before,
             "after": after,
             "gap_before": before - target,
@@ -2148,7 +2231,10 @@ def write(result: Result, folder: Path) -> Path:
             ),
         }
     )
+    extra = [_row_extra(m.rows) for m in every]
+    targets = targets.with_columns(pl.concat(extra)) if extra else targets
     targets.write_csv(out / "targets.csv")
+    (out / ABOUT).write_text(json.dumps(_about(result, every), indent=1), encoding="utf-8")
     passes = pl.DataFrame(
         {
             "pass": [r.number for r in result.passes],
@@ -2198,6 +2284,58 @@ def write(result: Result, folder: Path) -> Path:
         watched[name] = both
     (out / "report.html").write_text(page(result, shifts, cells, targets, passes, watched), encoding="utf-8")
     return out
+
+
+def _sample(rows: pl.DataFrame) -> pl.Series:
+    """The observations behind each target row, from its CSV's `n` column; none where it gives no number."""
+    if "n" not in rows.columns:
+        return pl.Series([None] * rows.height, dtype=pl.Float64)
+    return rows["n"].cast(pl.Float64, strict=False)
+
+
+def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
+    """What no CSV of the folder says, for a program that shows the calibration (`choicegraph ui`): how it ended, and
+    what each target counts. The keys of a target are those of its rows, in the order of targets.csv."""
+    cal = result.plan.cal
+    return {
+        "name": cal.name,
+        "description": cal.description,
+        "method": cal.method.shown,
+        "reason": reason_text(result.reason),
+        "kept": result.kept,
+        "scenario": result.scenario is not None,
+        "notes": result.plan.notes,
+        "apart": result.apart,
+        "few": result.few,
+        "targets": [
+            {
+                "name": m.name,
+                "package": m.package,
+                "from": m.summary.table,
+                "by": (by := m.target.groups(m.summary, m.rows.columns)),
+                "bins": m.summary.value if m.summary.kind == "bins" else None,
+                "value": m.target.column(m.summary),
+                "source": m.target.source,
+                "warn": m.target.warn,
+                "keys": [[_key(v) for v in r] for r in m.rows.select(by).iter_rows()] if by else [[]],
+            }
+            for m in targets
+        ],
+    }
+
+
+def _key(value: Any) -> str:
+    return f"{value:g}" if isinstance(value, float) and not value.is_integer() else str(value).removesuffix(".0")
+
+
+def _row_extra(rows: pl.DataFrame) -> pl.DataFrame:
+    """Of each target row: the tolerance as asked, its sampling error, and whether it is used."""
+    none = pl.lit(None, dtype=pl.Float64)
+    return rows.select(
+        asked=pl.col("asked" if "asked" in rows.columns else "tolerance"),
+        error=pl.col("error") if "error" in rows.columns else none,
+        use=pl.Series(["yes" if u else "no" for u in used(rows)], dtype=pl.String),
+    )
 
 
 def file_of(project: "Project", at: Plan) -> Callable[[Cell], str]:
@@ -2250,6 +2388,12 @@ def killed_trial(root: Path, name: str, run_folder: Path) -> str:
     )
 
 
+def _read_cells(path: Path) -> pl.DataFrame:
+    """cells.csv of a calibration, with "" for no index and no alternative."""
+    text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
+    return pl.read_csv(path, schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
+
+
 def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     """Make the cells a calibration moved the project's own, and take its scenario away. A cell of a CSV in the
     project's folder is written there. A cell of an installed extension's CSV, or of a project this one extends, goes
@@ -2280,9 +2424,7 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
             f"{said}: scenarios/{cal.name}.yaml holds the shifts of the run {made_by}, not of "
             f"{run_name}; accept that one (`choicegraph calibrate {cal.name} --accept{again}`), or calibrate again"
         )
-    cells = pl.read_csv(
-        cells_file, schema_overrides={"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
-    ).with_columns(pl.col("index").fill_null(""), pl.col("alt").fill_null(""))
+    cells = _read_cells(cells_file)
     cells, lines = _as_in_scenario(cells, held, said)
     light = Project(decl, None, build=False)
     steps = {step.label: (pkg, step) for _, pkg, step in _model_steps(light)}
@@ -2320,6 +2462,27 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     edits.write(right)
     held.clear()
     return [*lines, f"scenarios/{cal.name}.yaml taken away: the project itself is calibrated now"]
+
+
+def standing(decl, name: str, run_folder: Path) -> tuple[str, str]:
+    """Where the shifts of calibration `name`, saved in run_folder, stand now, and the run that says so. "kept": they are
+    the project's scenario, which --accept takes. "replaced": the scenario holds those of another run. "accepted": the
+    project's coefficients have the calibrated values. "dropped": neither the scenario nor the project has them."""
+    held = calibration.scenario(decl.root, name)
+    run = Path(run_folder).name
+    if held.there:
+        made_by = calibration.run_of(held.path) or ""
+        return ("kept" if made_by == run else "replaced"), made_by
+    cells = _read_cells(Path(run_folder) / FOLDER / "cells.csv")
+    light = Project(decl, None, build=False)
+    packages = {step.label: pkg.name for _, pkg, step in _model_steps(light)}
+    if not set(cells["model"]) <= set(packages):
+        return "dropped", run
+    try:
+        fitted.check(light, packages, cells, "after", "{cell} is {now}, not {value}")
+    except SpecError:
+        return "dropped", run
+    return "accepted", run
 
 
 class Previous:

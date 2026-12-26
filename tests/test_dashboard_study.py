@@ -263,6 +263,9 @@ def test_a_studys_side_has_the_range_of_its_draws_and_a_scenarios_that_of_its_ch
     base, changed = ([of_run(whole, f"{s}_{k:03d}") for k in range(5)] for s in ("base", "short"))
     modes = {m for of in base for m in of["tour_mode"]}
     assert "walk" in modes and set(own.ranges["tour_mode"]["tour_mode"]) == modes
+    for mode, low, high in short.of_value["tour_mode"].iter_rows():  # and a scenario's value has one too
+        draws = [share(r, mode) for r in changed[1:]]
+        assert (low, high) == pytest.approx((min(draws), max(draws)), abs=1e-12)
     for side, runs in ((own, base), (short, changed)):
         table = side.tables["tour_mode"]
         for mode, value in table.frame.select("tour_mode", "share").iter_rows():
@@ -426,14 +429,14 @@ def test_a_table_a_run_could_not_work_out_leaves_the_draw_out_of_its_range_only(
         for n, last in zip(names, (4, 3))
     }
     first = {"base": {n: Table(frame(5), 10) for n in names}}
-    found = studies._ranges(first, pieces, [("base", k) for k in range(4)], panels, None)["base"]
+    found = studies._ranges(first, pieces, [("base", k) for k in range(4)], panels, None)[0]["base"]
     assert found["always"].filter(mode="a").select("low", "high").row(0) == (0.1, 0.9)
     assert found["often"].filter(mode="a").select("low", "high").row(0) == (0.1, 0.2)
     assert found["often"]["moved_by"].to_list() == [None, None]
     # nor does a draw in which the filters keep nobody pull a share down to 0
     pieces["always"][1:3] = [studies._Piece([k], frame(0).clear().with_columns(__run=pl.lit(k))) for k in (1, 2)]
     pieces["always"].append(studies._Piece([4], frame(8).with_columns(__run=pl.lit(4))))
-    found = studies._ranges(first, pieces, [("base", k) for k in range(5)], panels, None)["base"]
+    found = studies._ranges(first, pieces, [("base", k) for k in range(5)], panels, None)[0]["base"]
     assert found["always"].filter(mode="a").select("low", "high").row(0) == (0.8, 0.9)
 
 

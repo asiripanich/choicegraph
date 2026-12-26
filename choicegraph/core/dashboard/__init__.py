@@ -3,6 +3,7 @@
     opened.py    a saved run, open to be counted under any filter (core.panels.index)
     board.py     the runs that can stand beside a base, and what each says under some filters
     rows.py      a panel's rows with every run beside the base: the changes, the ranges, and which are clear
+    spread.py    one row in every run behind it, each seed and each draw, and what moves it; what a study takes as uncertain
     about.py     what a panel's rows are, for whoever puts them in words: zones, hours, or bins and their unit
     studies.py   a study as one entry: the project as it is and each scenario, with the ranges over its draws
 

@@ -50,7 +50,7 @@ def read_csv(path: Path, limit: int = ROWS) -> dict:
     return {"columns": head, "rows": [[_number(c) for c in r] for r in body[:limit]], "height": len(body)}
 
 
-def _folder(root: Path, name: str) -> Path:
+def saved_folder(root: Path, name: str) -> Path:
     """A saved run's folder, by its name: base, or base/seed_0 for one run of several seeds."""
     from ..core.saved import runs, seeds
 
@@ -89,7 +89,7 @@ def run_view(root: Path, name: str) -> dict:
     from ..core.saved import runs
     from ..core.world.layout import Layout
 
-    folder = _folder(root, name)
+    folder = saved_folder(root, name)
     meta = runs.read(folder)
     meta["status"] = runs.status(meta)  # stopped, when its process is gone and wrote no end
     summaries = []

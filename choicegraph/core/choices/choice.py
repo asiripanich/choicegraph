@@ -18,6 +18,7 @@ import polars as pl
 
 from ...data import RowIndex
 from ...engine import BoundModel, CompiledModel
+from ...kept_logsums import KeptLogsums
 from ...no_alternative import BlankUtilities
 from ...rng import RandomStreams, pick
 from ...zonesample import keeping_sample_rows
@@ -244,10 +245,12 @@ class Tap:
     see(bound) is given the BoundModel of every chooser group a model computes utilities for (a round, a chunk of
     one), before anything is drawn; a kind that binds a model of its own hands over that one. logged, a table of key
     and option, makes micro choices come out as those the log holds in place of a draw (a finished run's choices, so the
-    rounds after them see what the run saw); a chooser it has no row for is drawn as usual."""
+    rounds after them see what the run saw); a chooser it has no row for is drawn as usual. without(ids) is given the
+    choosers that no alternative is open to, where they make no choice (allow_zero_probs) and so are not in `bound`."""
 
     see: Callable[[Any], None] | None = None
     logged: pl.DataFrame | None = None
+    without: Callable[[np.ndarray], None] | None = None
 
 
 TAP: ContextVar[Tap | None] = ContextVar("tap", default=None)
@@ -399,14 +402,17 @@ def _run_chunk(
         keep = keep_mask(compiled.spec.choosers, rows[id_column].to_numpy())
         return compiled.bind(ctx, rows, terms=keep is None or bool(keep.any()), skip_stranded=skips, **bind)
 
+    tap = TAP.get()
     bound = bound_to(choosers)
     while bound.stranded_error is not None:  # their households are skipped: the rest choose as they would have
         if zero and not isinstance(bound.stranded_error, BlankUtilities):
+            if tap is not None and tap.without is not None:
+                tap.without(np.asarray(bound.stranded_error.ids))
             choosers = _without(choosers, id_column, bound.stranded_error.ids)
         else:
             choosers = skip_choosers(choosers, id_column, bound.stranded_error)
         bound = bound_to(choosers)  # again, for the other kind of stop (no alternative, blank utilities)
-    if (tap := TAP.get()) is not None and tap.see is not None:
+    if tap is not None and tap.see is not None:
         tap.see(bound)
     P, LS = bound.probabilities_and_logsums()
     if entity is not None:
@@ -448,6 +454,7 @@ def run_prepared(
     together: str | None = None,
     shadow=None,
     stream: str | None = None,
+    kept: KeptLogsums | None = None,
 ) -> ChoiceResult:
     """The choices of a model with named alternatives (any spec the engine reads), over chooser rows that
     are prepared one chunk at a time: each chunk (one that fits the step's chunk_mb) is sliced,
@@ -470,12 +477,18 @@ def run_prepared(
     shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
     shadow_pricing block, added to the utilities of the model and its sample model
     and explained as the term shadow_price. stream: the name the draws come from,
-    when a kind runs the model more than once (each shadow price iteration)."""
+    when a kind runs the model more than once (each shadow price iteration). kept: the logsums that such a
+    kind's rounds hand on, when every round runs the same rows (kept_logsums)."""
     eet, stream, draws = _stream(compiled, streams, kind, stream)
-    slices = chunk_slices(compiled, prepare, rows, together=together, draws=draws, shadow=shadow)
+    slices = kept.slices if kept is not None else None
+    if slices is None:
+        slices = chunk_slices(compiled, prepare, rows, together=together, draws=draws, shadow=shadow)
+    if kept is not None:
+        kept.slices = slices
     parts: list[ChoiceResult] = []
     # with more than one chunk, the sample rows of a group of like choosers serve the chunks after the first
-    with chunked(None), keeping_sample_rows() if len(slices) > 1 else nullcontext():  # the sizes are decided
+    sample_rows = keeping_sample_rows() if len(slices) > 1 else nullcontext()
+    with chunked(None), sample_rows, kept.round() if kept is not None else nullcontext():  # the sizes are decided
         for part in counted(slices):
             choosers, ctx = prepare(part)
             res = _run_chunk(

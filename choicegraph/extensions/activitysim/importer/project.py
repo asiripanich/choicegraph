@@ -21,7 +21,7 @@ from choicegraph._yaml import load_yaml
 from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
-from . import disaggregate, escorting, scheduling, shadow, unread, vehicles
+from . import disaggregate, escorting, lots, scheduling, shadow, unread, vehicles
 from .configs import Configs, Settings, extension_yaml, header, read_table
 from .folder import ModelsFolder
 from .model import Import, Model, Planned
@@ -49,6 +49,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     run = Import(cfgs, tables, report, load_yaml(_wiring_text(cfgs)), ModelsFolder())
     plan = _plan(settings, run)
     models = [p for p in plan if p.shipped is None]
+    run.lots = lots.chosen(models)
 
     tables.models_write(_written(models))
     tables.links = _written(models, links=True)
@@ -62,6 +63,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
         steps += _steps_of(p, {m.model for m in models}, run)
         tables.assigned |= assigns.get(p.asim, set())  # a model's preprocessor runs before its own annotate files
         tables.links = _written([m for m in plan[i + 1 :] if m.shipped is None], links=True)
+    steps = [*run.first, *steps]
     first = cfgs.dirs[0]
     name = name or re.sub(r"\W+", "_", (first.parent if first.name == "configs" else first).name)
     entities = _write_project(out, name, steps, run)
@@ -206,7 +208,12 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
     same = over.get("same_as")
     if same in models:  # one spec for both, as ActivitySim runs one yaml twice
         report.models.append(ModelLine(asim, model, 0, 0, f"uses the spec of {same}"))
-        return [{"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"}]
+        # ActivitySim's at-work subtours choose a lot inside the choice of their mode, if the yaml says so
+        at_work = run.lots is not None and run.cfgs.yaml(same).get("run_atwork_pnr_lot_choice")
+        return [
+            *([dict(lots.AT_WORK)] if at_work else []),
+            {"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"},
+        ]
     steps = [dict(step) for step in over.get("before", [])]
     unit = planned.entry["choosers"]
     parts: list[scheduling.Part] = []  # a model ActivitySim segments into specs: one step each

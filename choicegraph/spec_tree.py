@@ -42,10 +42,12 @@ NAMESPACES = {
     "hh",
     "orig",  # zone attributes at the origin
     "dest",  # zone attributes at the destination / candidate zone
+    "via",  # zone attributes at the chooser's od.via, a park and ride lot; blank without one
     "logsum",  # logsum of another compiled model
     "alt",  # columns of the alternatives table (alternatives_from)
     *LEGS,
 }
+ZONE_NS = ("orig", "dest", "via")  # columns of a zone the spec's od: names
 SKIM_NS = tuple(LEGS)
 ALT_LEGS = ("od", "do", "od_back", "do_out")  # legs a spec may read by alternative: od[alt].X
 VIA_NS = tuple(ns for ns, leg in LEGS.items() if "via" in leg)
@@ -63,12 +65,17 @@ FUNCTIONS = function_names()  # one table for every evaluator: expressions.py
 def leg_by_alternative(ns: str, od: dict) -> tuple[str, str, str]:
     """The leg `ns` in a model whose alternatives are the rows of a table: ALT stands for the end that is each
     alternative. It is the destination, except that a leg through od.via keeps the chooser's own od.dest where the spec
-    gives one; with `via: alt` it is the via zone."""
+    gives one; with `via: alt` it is the via zone, and every leg keeps that od.dest."""
     each = {"via"} if od.get("via") == ALT else set()
-    if ns not in VIA_NS or od.get("dest") is None:
+    if not own_destination(od) and (ns not in VIA_NS or od.get("dest") is None):
         each.add("dest")
     frm, to, period = LEGS[ns]
     return ALT if frm in each else frm, ALT if to in each else to, period
+
+
+def own_destination(od: dict) -> bool:
+    """Whether a model over a table reads each chooser's own od.dest: its alternatives are the via zone (`via: alt`)."""
+    return od.get("via") == ALT and od.get("dest") is not None
 
 
 def is_constant_name(parameter_name: str) -> bool:

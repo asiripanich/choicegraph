@@ -23,6 +23,7 @@ import hashlib
 from collections.abc import Iterable, Sequence
 
 import numpy as np
+import polars as pl
 
 _GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1 = np.uint64(0xBF58476D1CE4E5B9)
@@ -51,6 +52,11 @@ class RandomStreams:
 
     def step(self, name: str) -> "StepStream":
         return StepStream(_key(self.seed, name + self.suffix))
+
+    def for_trips(self, name: str, ids: np.ndarray, trips: np.ndarray, rows: pl.DataFrame) -> np.ndarray:
+        """A draw for each trip of the choosers `ids`, (rows, 1): it depends on the chooser and on `trips`, a number for
+        the trip's two ends. rows: what else is known of the choosers, which the draw does not depend on."""
+        return self.step(name).uniform(ids, trips[:, None])
 
     def apart(self, suffix: str) -> "RandomStreams":
         """The same streams with other draws: `suffix` ends their names."""

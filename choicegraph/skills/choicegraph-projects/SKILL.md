@@ -176,12 +176,19 @@ vary:
 
 Ask the user for the ranges, or say that they are your own guess: they decide the answer.
 
+To see it instead of reading it, the Compare tab of `choicegraph ui` puts several studies side by side: what each one varies,
+the ranges, and each run behind a number.
+
 ## A calibration
 
 A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs.
 `targets:` holds each target: a `summary:` written there with `file:` (a CSV beside it with the
 summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
 `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
+When the targets come from a survey, give the CSV an `n` column: all the observations of the row's group (every work
+tour of the car group, not the ones by bike). The row is then held no tighter than twice its sampling error, and lint
+warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them,
+leave a row out with `no` in a `use` column, or take small groups together.
 `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with
 `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target
 rows a parameter follows, for `method: log_ratio`; `newton` is the default and needs none). `run: {through: MODEL}`
