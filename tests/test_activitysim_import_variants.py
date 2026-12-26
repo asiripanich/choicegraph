@@ -332,6 +332,23 @@ def test_a_term_of_cdap_reads_a_yes_or_no_as_a_no_for_those_a_model_did_not_choo
     assert got[:, 0].tolist() == [0, len(asks), len(asks)]
 
 
+@pytest.mark.parametrize("listed", [True, False], ids=["with keep_columns", "without"])
+def test_a_code_in_the_data_that_has_the_name_of_a_models_yes_or_no_stays_a_code(tmp_path, listed):
+    """No model of these configs writes transit_pass_ownership, so it is what persons.csv has. One writes free_parking_at_work."""
+    spec, settings = "cdap_indiv_and_hhsize1.csv", yaml.safe_load(theirs("prototype_mtc", "settings.yaml"))
+    persons = next(table for table in settings["input_table_list"] if table["tablename"] == "persons")
+    persons["keep_columns"].append("transit_pass_ownership")
+    if not listed:
+        del persons["keep_columns"]
+    files = {
+        "settings.yaml": yaml.dump({**settings, "models": ["free_parking", "cdap"]}),
+        spec: theirs("prototype_mtc", spec) + "\nA,transit_pass_ownership == 2,,7,\nB,free_parking_at_work == 0,,8,\n",
+    }
+    variant(tmp_path, MTC, [], files)
+    terms = [u.partition(" * ")[2] for u in model(tmp_path, "cdap_indiv")["utilities"][-2:]]
+    assert terms == ["(chooser.transit_pass_ownership == 2)", "((chooser.free_parking_at_work == True) == 0)"]
+
+
 def test_a_999_row_of_cdap_reads_a_blank_as_pandas_does(tmp_path):
     spec, persons = "cdap_indiv_and_hhsize1.csv", "annotate_persons.csv"
     files = {

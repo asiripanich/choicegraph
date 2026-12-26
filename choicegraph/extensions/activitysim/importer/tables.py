@@ -369,7 +369,10 @@ class Tables:
             if isinstance(entry.get("as"), dict) and entry["choosers"] == "persons"
             for column in entry["as"]
         }
-        return given - (set(self.columns.get("persons", ())) - self.done.get("persons", set()))
+        done = self.done.get("persons", set())
+        if "persons" in self.open:  # what the file has is not known, so any other may be the file's
+            return given & done
+        return given - (set(self.columns.get("persons", ())) - done)
 
     def discover(self, table: str, column: str) -> None:
         """A spec reads this column. One that a table with no list of columns in the settings is not known to have is
