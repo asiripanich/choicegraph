@@ -116,6 +116,9 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 /* Wide console output: smaller letters, so that a table of 105 columns fits the page. */
 .cg-wide pre { font-size: 0.68rem; }
 
+/* Output of long lines: broken at the edge, as a terminal breaks them. */
+.cg-wrap pre { white-space: pre-wrap; }
+
 .cg-version { margin: -0.4rem 0 0.6rem; text-align: center; font-size: 0.85rem; color: var(--color-foreground-secondary); }
 
 .cg-versions select { width: 100%; margin: 0 0 0.5rem; padding: 0.2rem; }

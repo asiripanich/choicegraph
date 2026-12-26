@@ -281,7 +281,7 @@ means over 4 seeds; ? marks a change that may be chance: the range that holds it
 ```
 
 200 households are enough to say that dearer driving cuts driving: the range of `total_vmt` stays below zero. They are too
-few to say what becomes of ride hailing or of long walks, whose lines have a `?`. More households, or more seeds, narrow the range.
+few to say what becomes of shared ride hailing or of walking, whose lines have a `?`. More households, or more seeds, narrow the range.
 
 Seed 3 of the scenario is paired with seed 3 of the base, so each pair differs only by what the scenario changes.
 The change is the mean over the pairs, and the range is that mean plus or minus Student's t times the standard error

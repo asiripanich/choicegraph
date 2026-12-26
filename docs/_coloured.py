@@ -5,6 +5,7 @@ docs/_static/showcase.css sets, so they follow the light and the dark theme: `co
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from functools import cache
 from html import escape
@@ -13,6 +14,13 @@ from pygments.lexer import Lexer
 from pygments.token import Token
 
 from choicegraph.core.reporting.colour import STYLES
+
+# In an example written by hand, without the colours of a terminal, the words that choicegraph itself colours.
+WRITTEN = re.compile(
+    r"""^(?P<care>note:) | ^(?P<bad>FAILED[^:]*) | (?P<good>\bno\ problems | ^done\ in\ [\d.]+\ s)
+      | (?P<problems>\b[1-9]\d*\ problems?) | (?<=did\ you\ mean\ ')(?P<next>[^']+)""",
+    re.X,
+)
 
 
 @cache
@@ -36,6 +44,9 @@ def _pieces(line: str) -> Iterator[tuple[str | None, str]]:
     if line.startswith("$ "):
         yield "command", line
         return
+    if "\x1b" not in line:
+        yield from written(line)
+        return
     text, at = Text.from_ansi(line), 0
     for span in text.spans:
         yield None, text.plain[at : span.start]
@@ -44,8 +55,18 @@ def _pieces(line: str) -> Iterator[tuple[str | None, str]]:
     yield None, text.plain[at:]
 
 
+def written(line: str) -> Iterator[tuple[str | None, str]]:
+    """The pieces of a line of an example that was written by hand."""
+    at = 0
+    for m in WRITTEN.finditer(line):
+        yield None, line[at : m.start()]
+        yield "bad" if m.lastgroup == "problems" else str(m.lastgroup), m[0]
+        at = m.end()
+    yield None, line[at:]
+
+
 class Printed(Lexer):
-    """What a command printed with FORCE_COLOR set; without colours it is plain text."""
+    """What a command printed with FORCE_COLOR set, or an example of it written by hand."""
 
     name, aliases = "choicegraph", ["choicegraph"]
 

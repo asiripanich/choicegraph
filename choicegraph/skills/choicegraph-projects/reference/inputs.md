@@ -138,7 +138,7 @@ A run checks its tables once they are loaded, before any model runs, against
 [what `entities.yaml` says each column holds](https://cg.amarin.dev/stable/concepts/entities.html#what-a-column-holds).
 One report lists every problem:
 
-```text
+```console
 input checks found 3 problems:
   persons.age: 2 rows above 120, e.g. person_id 4, 88
   persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17

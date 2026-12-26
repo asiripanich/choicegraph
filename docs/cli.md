@@ -71,6 +71,7 @@ Green is good or more, red is bad or less, yellow asks you to look, light blue i
 
 ```{literalinclude} _generated/showcase/lint-problems.txt
 :language: choicegraph
+:class: cg-wrap
 ```
 
 | Where the output goes | What it gets |
@@ -518,7 +519,7 @@ relative to the run's folder, so a run folder can be moved and opened from anywh
 A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python
 when there is one. `run.json` has the same message, and the whole traceback is at the end of `run.log` (printed instead with `--no-save`):
 
-```text
+```console
 FAILED in block 1, step 28 of 46: activitysim.cost_per_mile
   packages/activitysim/mine.py, line 2, in cost_per_mile
     return households.select("household_id", cost_per_mile=households["no_such_column"])
