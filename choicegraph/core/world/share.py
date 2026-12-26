@@ -15,7 +15,9 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from ...narrow import stacked, weighted, widen
 from ..packages.decl import HOUSEHOLDS, Declarations
+from ..tables.stack import is_empty, mixes
 from .links import household_links, of_households
 
 
@@ -88,6 +90,20 @@ def _twins(
                 pl.scan_parquet(s / file).filter(pl.col(key).is_in(both.implode())).sort(key).collect()
                 for s in (saves[at], save)
             ]
-            same = [a == b for a, b in zip(*(r.select(sorted(r.columns)).rows() for r in rows), strict=True)]
-            out = out.append(both.sort().filter(pl.Series(same)))
+            out = out.append(both.sort().filter(_alike(*rows)))
     return out.unique()
+
+
+def _alike(one: pl.DataFrame, other: pl.DataFrame) -> pl.Series:
+    """Which rows of two saves hold the same in every column, given in one order. A save stores a column in the type that
+    all its rows need, and the weights only when one of them is not 1. A null is the same as a null, and NaN as NaN."""
+    one, other = widen(weighted(one)), widen(weighted(other))
+    same = pl.repeat(True, one.height, eager=True)
+    for c in dict.fromkeys([*one.columns, *other.columns]):
+        a, b = (t[c] if c in t.columns else pl.Series(c, [None] * t.height) for t in (one, other))
+        if is_empty(a) or is_empty(b) or mixes(a, b):  # of two sorts: no value of the one is one of the other
+            same &= a.is_null() & b.is_null()
+        else:
+            both = stacked([a.to_frame(c), b.to_frame(c)])[c]
+            same &= both.head(len(a)).eq_missing(both.tail(len(b)))
+    return same

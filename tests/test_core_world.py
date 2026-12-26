@@ -331,6 +331,25 @@ def test_two_rows_that_processes_gave_one_key_are_both_kept(tmp_path):
     assert [3001 in s._rows["tours"]["tour_id"] for s in shares] == [True, True]
 
 
+def test_a_copy_is_a_copy_whatever_each_save_stores_its_columns_as(tmp_path):
+    """The other rows of a process give a column its type, and the table its weights; NumPy's blank is NaN."""
+    decl = Declarations()
+    trucks = PEOPLE.replace("tours: {key: tour_id,", "tours: {key: tour_id, attrs: [tonnes, stops, kind],")
+    decl.add(load_package(_pkg(tmp_path, trucks)))
+    folders = [tmp_path / "0", tmp_path / "1"]
+    alike = {"tour_id": [3000, 3001, 3002], "tonnes": [3.5, np.nan, None], "stops": [1, 2, None], "kind": None}
+    for r, folder in enumerate(folders):
+        w = World(decl)
+        w.add("households", pl.DataFrame({"household_id": range(1, 21)}))
+        if r == 0:  # a tour of its own
+            own = {"tour_id": [1], "tonnes": [1.0], "stops": [2.5], "kind": ["van"], "weight": [2.0]}
+            w.add("tours", pl.DataFrame(own))
+        w.add("tours", pl.DataFrame(alike))
+        w.save(folder)
+    shares = [World.load(folders[r], decl, slice=(r, 2), saves=folders) for r in range(2)]
+    assert [sorted(s._rows["tours"]["tour_id"]) for s in shares] == [[1, 3000, 3001, 3002], []]
+
+
 def test_the_rows_of_a_table_whose_owners_have_no_table_yet_are_in_the_first_share(tmp_path):
     w = _people(tmp_path)
     del w._rows["persons"]
