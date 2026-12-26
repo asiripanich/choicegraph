@@ -591,8 +591,9 @@ names the step under <code class="docutils literal notranslate"><span class="pre
 <p>When two packages have a step of the same name, write the package too: <code class="docutils literal notranslate"><span class="pre">activitysim.school_location</span></code>. The long name is
 always right, and it is the one <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> and error messages give.</p>
 <p>The change is merged into the step's settings, which its <a class="reference internal" href="#packages">file</a> holds: a mapping merges key by
-key, a list or a value replaces, and <code class="docutils literal notranslate"><span class="pre">null</span></code> deletes the key (JSON merge patch). The step is then checked
-as if its file had said so. <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> changes how the spec's prices are found (<code class="docutils literal notranslate"><span class="pre">method:</span></code>,
+key, a list or a value replaces, and <code class="docutils literal notranslate"><span class="pre">null</span></code> deletes the key (JSON merge patch). A <code class="docutils literal notranslate"><span class="pre">null</span></code> for a setting the step does
+not have is refused, since it is misspelt or does nothing; <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span> <span class="pre">null</span></code> is a value, and the step then takes all its
+rows at once. The step is then checked as if its file had said so. <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> changes how the spec's prices are found (<code class="docutils literal notranslate"><span class="pre">method:</span></code>,
 <code class="docutils literal notranslate"><span class="pre">max_iterations:</span></code> and the <a class="reference internal" href="../models/shadow-pricing.html"><span class="std std-doc">other settings</span></a>); what they fit, and the rest of
 the spec, a project changes in its own copy of the file, which <a class="reference internal" href="../cli.html#copy"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">STEP</span></code></span></a> makes. <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> takes shadow pricing out of the starter's two location
 models this way.</p>
@@ -633,7 +634,8 @@ also when they name different models that read the same CSV. <code class="docuti
 name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
 are an error; drop them with <code class="docutils literal notranslate"><span class="pre">null</span></code>.</p></li>
 <li><p><strong>A row for several keys</strong> (<code class="docutils literal notranslate"><span class="pre">work|school</span></code>) is one row, and takes those keys out of the rows that had them.</p></li>
-<li><p>A name the CSV does not have is an error, at the line of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, with the nearest name.</p></li>
+<li><p>A name the CSV does not have is an error, at the line of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, with the nearest name. A key that no row of
+the coefficient has (<code class="docutils literal notranslate"><span class="pre">lwo</span></code> for <code class="docutils literal notranslate"><span class="pre">low</span></code>) is added as a new row, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the run's first lines note it with the nearest key.</p></li>
 <li><p>A saved run's <code class="docutils literal notranslate"><span class="pre">config/</span></code> holds the whole CSV with the changes in.</p></li>
 </ul>
 <p>A calibrated project is such a project. For a policy to compare with a base run, use a
