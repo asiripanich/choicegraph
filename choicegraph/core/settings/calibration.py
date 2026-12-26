@@ -49,11 +49,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import polars as pl
-import yaml
 
 from ..._yaml import load_yaml
 from ...errors import SpecError
 from . import extends, parameters, scenarios
+from .fitted import Held
 from .parameters import Cell, Group, Parameter
 
 if TYPE_CHECKING:
@@ -451,37 +451,13 @@ def table_lines(
 
 
 # ---------------------------------------------------------------------------- the scenario that keeps the result
-def scenario_file(root: Path, name: str) -> Path:
-    return Path(root) / scenarios.FOLDER / f"{name}.yaml"
-
-
-def ours(path: Path) -> bool:
-    """Whether a scenario file is one a calibration wrote."""
-    return path.is_file() and path.read_text(encoding="utf-8").startswith(MARK)
-
-
-def free_scenario(root: Path, name: str) -> None:
-    """Raises when the project has a scenario of a calibration's name that no calibration wrote: the calibration's
-    result would replace it."""
-    path = scenario_file(root, name)
-    if path.exists() and not ours(path):
-        raise SpecError(
-            f"{scenarios.FOLDER}/{name}.yaml is a scenario of the project; a calibration keeps its result as the "
-            f"scenario of its own name, so give the calibration another name"
-        )
-
-
-def clear_scenario(root: Path, name: str) -> None:
-    """Take away the scenario a calibration of this name wrote before, with its row files."""
-    free_scenario(root, name)
-    path = scenario_file(root, name)
-    if not path.exists():
-        return
-    # the row files this scenario names, and no other file that starts like them (calibration modes_by_income's)
-    for file in ((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("coefficients") or {}).values():
-        if Path(file).name == file and file.startswith(f"{name}_"):
-            (path.parent / file).unlink(missing_ok=True)
-    path.unlink()
+def scenario(root: Path, name: str) -> Held:
+    """The scenario of a calibration's name, which keeps what it found."""
+    taken = (
+        f"{scenarios.FOLDER}/{name}.yaml is a scenario of the project; a calibration keeps its result as the "
+        f"scenario of its own name, so give the calibration another name"
+    )
+    return Held(Path(root) / scenarios.FOLDER / f"{name}.yaml", MARK, taken)
 
 
 def run_of(path: Path) -> str | None:
@@ -491,25 +467,13 @@ def run_of(path: Path) -> str | None:
 
 
 def write_scenario(root: Path, cal: Calibration, changed: dict[str, pl.DataFrame], note: str, run: str) -> Path | None:
-    """The rows as the project's scenario of the calibration's name (scenarios/<name>.yaml and one CSV for each
-    model), replacing the one it wrote before. None, and no file, when no row changes. run: the run they are from."""
-    clear_scenario(root, cal.name)
-    if not changed:
-        return None
-    path = scenario_file(root, cal.name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    files = {}
-    for model, table in changed.items():
-        files[model] = f"{cal.name}_{model}.csv"
-        table.with_columns(pl.col("index").replace("", None)).write_csv(path.parent / files[model])
-    body = {
-        "description": f"calibration {cal.name}" + (f": {cal.description}" if cal.description else ""),
-        "coefficients": files,
-    }
-    text = yaml.safe_dump(body, sort_keys=False, width=120, allow_unicode=True)
-    lines = [f"{MARK} {cal.name}{': ' + note if note else ''}"]
-    lines.append(f"{RUN} {run}")
-    lines.append(f"# the rows {cal.label} moved; `choicegraph calibrate {cal.name} --accept` writes them")
-    lines.append("# into the project's coefficients and takes this scenario away")
-    path.write_text("\n".join(lines) + "\n" + text, encoding="utf-8")
-    return path
+    """The rows as the project's scenario of the calibration's name, replacing the one it wrote before. None, and no file,
+    when no row changes. run: the run they are from."""
+    head = [
+        f"{MARK} {cal.name}{': ' + note if note else ''}",
+        f"{RUN} {run}",
+        f"# the rows {cal.label} moved; `choicegraph calibrate {cal.name} --accept` writes them",
+        "# into the project's coefficients and takes this scenario away",
+    ]
+    description = f"calibration {cal.name}" + (f": {cal.description}" if cal.description else "")
+    return scenario(root, cal.name).write(head, description, changed)

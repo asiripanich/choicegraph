@@ -253,6 +253,8 @@ Import a folder again to get the changes below: a project that an earlier versio
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
   corrected for the draws, for regions with tens of thousands of zones. `examples/mtc_estimation` fits 12 models to the
   survey of ActivitySim's estimation example and compares the answers with ActivitySim's.
+- `--accept` is the same code for `calibrate` and `estimate`: both write to the same files in the same way, say which rows of each
+  file changed, and put every file back when the project does not read as it should with them.
 - `choicegraph schema` writes schemas for `estimation.yaml` and `<spec>.parameters.yaml` too.
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.

@@ -44,23 +44,21 @@ import re
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import polars as pl
-import yaml
 
 from ..._yaml import read_spec_yaml, read_yaml
 from ...engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
 from ...errors import SpecError
-from ...machine.files import insist
 from ...spec_tree import is_constant_name
 from ..choices.entity_choice import EntityChoice
 from ..packages.extensions import package_roots
 from ..project import Project
-from ..settings import coefficient_rows, parameters, scenarios
+from ..settings import parameters, scenarios
+from ..settings.fitted import NOT_THERE, Edits, Held, check
 from ..settings.project_decl import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
@@ -832,15 +830,19 @@ def finish(
     did not settle or nothing was fitted. began: `fingerprints` of when the estimation started."""
     at, est = found.plan, found.estimation
     assert at is not None
-    clear_scenario(root, est.name)
-    scenario = None
-    if all(lot.converged for lot in lots):
-        scenario = _write_scenario(root, est.name, est.description, [r for lot in lots for r in lot.told])
-    _write_tables(folder, est.name, lots, scenario, began, {m.model: m.package for m in found.models})
-    first = _report(found, lots, at, scenario, folder)
+    told = [r for lot in lots for r in lot.told] if all(lot.converged for lot in lots) else []
+    head = (
+        f"{MARK} {est.name}; it is replaced by the next fit, and `choicegraph estimate {est.name} --accept` moves its rows "
+        "into the project"
+    )
+    description = f"coefficients estimated by {est.name}" + (f": {est.description}" if est.description else "")
+    rows = parameters.rows([r.group for r in told], [r.estimate for r in told], add=False) if told else {}
+    made = scenario(root, est.name).write([head], description, rows)
+    _write_tables(folder, est.name, lots, made, began, {m.model: m.package for m in found.models})
+    first = _report(found, lots, at, made, folder)
     report = folder / "report.md"
     report.write_text(first + "\n" + report.read_text(encoding="utf-8"), encoding="utf-8")
-    return scenario
+    return made
 
 
 def new_rows(lot: Lot, folder: Path) -> dict[str, Path]:
@@ -1062,49 +1064,10 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
 
 
 # ---------------------------------------------------------------- the scenario, and accepting it
-def scenario_file(root: str | Path, name: str) -> Path:
+def scenario(root: str | Path, name: str) -> Held:
     """Its own name and not the estimation's: a run of it is saved in runs/ beside the estimation's folder."""
-    return Path(root) / scenarios.FOLDER / f"{name}_estimated.yaml"
-
-
-def check_scenario(root: str | Path, name: str) -> None:
-    """Raises when the scenario an estimation would write is one it did not write."""
-    path = scenario_file(root, name)
-    if path.exists() and not path.read_text(encoding="utf-8").startswith(MARK):
-        raise SpecError(f"{path} was not written by an estimation, which would replace it: rename one of them")
-
-
-def clear_scenario(root: str | Path, name: str) -> None:
-    """Take away the scenario an estimation of this name wrote before, with its files of rows."""
-    check_scenario(root, name)
-    path = scenario_file(root, name)
-    if path.exists():
-        for file in ((read_yaml(path) or {}).get("coefficients") or {}).values():
-            if Path(file).name == file and file.startswith(f"{path.stem}_"):
-                insist(partial((path.parent / file).unlink, missing_ok=True), path.parent)
-        insist(path.unlink, path.parent)
-
-
-def _write_scenario(root: str | Path, name: str, description: str | None, told: list[Row]) -> Path | None:
-    if not told:
-        return None
-    changed = parameters.rows([r.group for r in told], [r.estimate for r in told], add=False)
-    path = scenario_file(root, name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    files = {}
-    for model, table in changed.items():
-        files[model] = f"{path.stem}_{model}.csv"
-        table.with_columns(pl.col("index").replace("", None)).write_csv(path.parent / files[model])
-    body = {
-        "description": f"coefficients estimated by {name}" + (f": {description}" if description else ""),
-        "coefficients": files,
-    }
-    path.write_text(
-        f"{MARK} {name}; it is replaced by the next fit, and `choicegraph estimate {name} --accept` moves its rows into "
-        f"the project\n" + yaml.safe_dump(body, sort_keys=False, width=120, allow_unicode=True),
-        encoding="utf-8",
-    )
-    return path
+    path = Path(root) / scenarios.FOLDER / f"{name}_estimated.yaml"
+    return Held(path, MARK, f"{path} was not written by an estimation, which would replace it: rename one of them")
 
 
 def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
@@ -1117,102 +1080,35 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
     about = json.loads((folder / FIT).read_text(encoding="utf-8"))
     if not about["settled"]:
         raise SpecError(f"{said}: the last fit did not settle, so there are no values to accept")
-    path = scenario_file(decl.root, name)
-    check_scenario(decl.root, name)
-    if not path.exists():
-        raise SpecError(f"{said}: there is no {path}: the values were accepted already, or nothing was fitted")
+    held = scenario(decl.root, name)
+    held.free()
+    if not held.there:
+        raise SpecError(f"{said}: there is no {held.path}: the values were accepted already, or nothing was fitted")
     text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
     cells = pl.read_csv(folder / "cells.csv", schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
     project = Project(decl, build=False)
-    _check_unmoved(project, about["packages"], cells, said)
+    packages = about["packages"]
+    check(
+        project,
+        packages,
+        cells,
+        "before",
+        f"{said}: {{cell}} is {{now}} now, not the {{value}} the fit started from; fit again",
+    )
     _check_the_rest(project, about, said)
-
-    top = decl.config.resolve() / "project.yaml"
-    own = [n for n in decl.changed_rows if Path(n.by).resolve() == top]
-    texts: dict[Path, str] = {}  # every file's new text, made before any is written
-    lines = []
-    for model, file in (read_yaml(path)["coefficients"]).items():
-        package, step = project._step(f"{about['packages'][model]}.{model}")
+    edits = Edits(decl)
+    for model, file in held.files().items():
+        package, step = project._step(f"{packages[model]}.{model}")
         at = _file_of(package, step)  # type: ignore[arg-type]  # _step finds model steps only
         assert at is not None  # it was fitted
-        places = coefficient_rows.places(own, package, at)
-        values: dict[Path, dict[coefficient_rows.Row, float]] = {}  # of the rows the project has, by their file
-        more = []
-        for coefficient, index, value in scenarios.read_coefficients(path.parent / file, path.name).iter_rows():
-            row = coefficient_rows.row(coefficient, index)
-            if row in places:
-                csv, there = places[row]
-                values.setdefault(csv, {})[there, row[1]] = value
-            else:
-                more.append((coefficient, index, value))
-        if more:
-            readers = [s.label for s in package.models if _file_of(package, s) == at]
-            target = next((n.file for n in reversed(own) if n.model in readers), None)
-            if target is None:
-                target = _unused(top.parent / coefficient_rows.KEY, model)
-                texts[target] = "name,index,value\n"
-                csv_name = target.relative_to(top.parent).as_posix()
-                texts[top] = coefficient_rows.named(texts.get(top) or top.read_text(encoding="utf-8"), model, csv_name)
-                lines.append(f"project.yaml: {coefficient_rows.KEY}: names {csv_name} for {model}")
-            values.setdefault(target, {})
-        for csv, new in values.items():
-            added = more if more and csv == target else []
-            have = texts.get(csv) or csv.read_bytes().decode("utf-8-sig")
-            texts[csv] = coefficient_rows.edited(have, new, added)
-            too = [n.model for n in own if n.file == csv and (package.name, at) not in _files(project, n.model)]
-            shared = f"; they are rows of {', '.join(too)} too, which gets these values" if too else ""
-            lines.append(f"{csv}: {len(new)} rows changed, {len(added)} added{shared}")
-    was = {p: p.read_bytes() if p.exists() else None for p in texts}
-    folders = [f for f in {p.parent for p in texts} if not f.exists()]
-    try:
-        for p, body in texts.items():
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(body.encode("utf-8"))
-        _check_there(Project(ProjectDecl.load(decl.root), build=False), about["packages"], cells, said)
-    except BaseException:
-        for p, data in was.items():
-            p.unlink(missing_ok=True) if data is None else p.write_bytes(data)
-        for f in folders:
-            if f.exists() and not any(f.iterdir()):
-                f.rmdir()
-        raise
-    clear_scenario(decl.root, name)
-    return [*lines, f"{path} taken away: the project itself has the values now"]
-
-
-def _files(project: Project, model: str) -> list[tuple[str, Path | None]]:
-    """The coefficients files of the models that a name under `coefficients:` stands for."""
-    packages = project.declarations.packages.values()
-    return [(p.name, _file_of(p, step)) for p in packages for step in p.models if step.label == model]
-
-
-def _values(project: Project, packages: dict[str, str], cells: pl.DataFrame) -> list[tuple[dict, float | None]]:
-    """The cells, each with its value in the project."""
-    tables: dict[str, dict] = {}
-    out = []
-    for r in cells.iter_rows(named=True):
-        if r["model"] not in tables:
-            step = project._step(f"{packages[r['model']]}.{r['model']}")[1]
-            compiled = project._compiled(step)[1]  # type: ignore[arg-type]  # _step finds model steps only
-            tables[r["model"]] = {
-                (n, i or "", a or ""): v
-                for n, i, a, v in compiled.coefficients.select("name", "index", ALT_COLUMN, "value").iter_rows()
-            }
-        out.append((r, tables[r["model"]].get((r["name"], r["index"], r["alt"]))))
-    return out
-
-
-def _shown(r: dict) -> str:
-    return parameters.Cell(r["model"], r["name"], r["index"], r["alt"], 0.0).shown
-
-
-def _check_unmoved(project: Project, packages: dict[str, str], cells: pl.DataFrame, said: str) -> None:
-    for r, value in _values(project, packages, cells):
-        if value is None or not math.isclose(value, r["before"], rel_tol=1e-9):
-            raise SpecError(
-                f"{said}: {_shown(r)} is {'gone' if value is None else format(value, 'g')} now, not the "
-                f"{r['before']:g} the fit started from; fit again"
-            )
+        edits.rows(package, at, model, scenarios.read_coefficients(held.path.parent / file, held.path.name).iter_rows())
+    edits.write(
+        lambda: check(
+            Project(ProjectDecl.load(decl.root), build=False), packages, cells, "after", f"{said}: {NOT_THERE}"
+        )
+    )
+    held.clear()
+    return [*edits.lines, f"{held.path} taken away: the project itself has the values now"]
 
 
 def fingerprints(project: Project, models: dict[str, str]) -> dict[str, dict[str, str]]:
@@ -1252,18 +1148,3 @@ def _check_the_rest(project: Project, about: dict, said: str) -> None:
                 f"{said}: {model} has changed since the fit: {', '.join(moved[:4])}"
                 f"{f' and {len(moved) - 4} more' if len(moved) > 4 else ''}; fit again"
             )
-
-
-def _check_there(project: Project, packages: dict[str, str], cells: pl.DataFrame, said: str) -> None:
-    """The project gives each cell the value it was fitted to."""
-    for r, value in _values(project, packages, cells):
-        if value is None or not math.isclose(value, r["after"], rel_tol=1e-8):
-            raise SpecError(f"{said}: {_shown(r)} did not take its new value; nothing was changed")
-
-
-def _unused(folder: Path, model: str) -> Path:
-    """A CSV for the changed rows of a model, that is not there yet."""
-    out, k = folder / f"{model}.csv", 2
-    while out.exists():
-        out, k = folder / f"{model}_{k}.csv", k + 1
-    return out

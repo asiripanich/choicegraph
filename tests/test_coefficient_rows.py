@@ -161,7 +161,7 @@ def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
 def test_a_csv_is_edited_line_by_line():
     row = coefficient_rows.row
     text = "value,name\r\n# kept\r\n1.50,a\r\n2.50,logsum.m.a\r\n"
-    new = coefficient_rows.edited(text, {row("logsum.m.a", ""): 1e-12}, [])
+    new = coefficient_rows.edited(text, {(row("logsum.m.a", ""), "value"): 1e-12}, [])
     assert new == "value,name\r\n# kept\r\n1.50,a\r\n1e-12,logsum.m.a\r\n"
     new = coefficient_rows.edited("name,value\n\n# kept\na,1.50", {}, [("b", "x|y/bus", 0.5)])
     assert new == "name,value,index\n\n# kept\na,1.50,\nb,0.5,x|y/bus\n"  # an index: column where a row needs one
