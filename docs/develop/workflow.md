@@ -108,7 +108,8 @@ things of equal weight, and orange to violet for less and more than a middle](..
 Write an SVG in `docs/_static/` with the names of the colours, each with its light value for when the picture stands alone:
 `fill="var(--cg-focus, #6d28e8)"`. A title takes `class="cg-title"` and the name of a box `class="cg-name"`. Name it in the page as any
 image, `![what it shows](../_static/NAME.svg)`: the build puts it into the page, where the colours reach it. A Python script gets
-them from `docs/_look.py`: `token("focus")`.
+them from `docs/_look.py`: `token("focus")`. For a picture in the README, which has no style sheet, `alone(svg, dark=True)` writes the
+colours out.
 
 Look at it in both themes before you open the pull request, and check that no text runs out of its box.
 
