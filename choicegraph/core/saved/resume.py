@@ -24,7 +24,8 @@ them, from what `describe` notes of the step (core.packages.depends): any packag
 another reads. The same goes for constants (constants.yaml, c.name), those that the step's models read and those in the
 formulas of the derived columns it reads: by value, so an edit to one marks only the steps that read it. A step whose
 code may read any table (a prepare: python: function, the models of other steps) is recorded with all of them. Of a run
-that carries on from a checkpoint, the steps before it keep what they were recorded with.
+that carries on from a checkpoint, the steps before it keep what they were recorded with. A run that choicegraph 0.2.0
+saved has no state.tables, and in state.declared the hash of each entities.yaml (`ByFile`).
 
     run.json state.reads    {"<package>.<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
     run.json state.settings {"<package>.<step label>": "<sha256>"}
@@ -167,6 +168,37 @@ def tables_changed(saved: dict[str, str] | None, now: dict[str, str]) -> list[st
     """The tables of which something else is declared than what a step ran with (`declared`), or that it did not read.
     saved: None for a run from before this was kept."""
     return [] if saved is None else [t for t in sorted({*saved, *now}) if saved.get(t) != now.get(t)]
+
+
+class ByFile(NamedTuple):
+    """What a run of choicegraph 0.2.0 kept of the declarations, where one of today keeps what each step read of them."""
+
+    files: dict[str, str]  # each entities.yaml: its hash
+    constants: dict[str, str]  # those that the formulas of any table read: a hash of the value
+
+    def edited(self, models: Models) -> set[str]:
+        """The packages of which an entities.yaml is not one that the run read, or is gone. By content: a project that
+        this one extends may lie in another folder now."""
+        packages = models.declarations.packages
+        now = {(name, f): sha256_of(f) for name, pkg in packages.items() for f in pkg.entity_files()}
+        read, left = set(self.files.values()), set(now.values())
+        shown = {shown_as(models, f.resolve()) for _, f in now}
+        gone = {Path(f).parent.name for f, digest in self.files.items() if digest not in left and f not in shown}
+        return {name for (name, _), digest in now.items() if digest not in read} | (gone & packages.keys())
+
+    def changed(self, edited: set[str], models: Models, step: StepDecl, touched: Touched) -> str:
+        """The first of the `edited` entities.yaml that the step may read something of: its package's own, or one that
+        declares a table it reads."""
+        tables, packages = declared(models, touched)[0].keys(), models.declarations.packages
+        may = [name for name in sorted(edited) if step.package == name or packages[name].entities.keys() & tables]
+        return f"{may[0]}/entities.yaml" if may else ""
+
+
+def by_file(saved: dict) -> ByFile | None:
+    """None for a run that keeps what each step read (state.tables), and for one from before either was kept."""
+    if "tables" in saved or "declared" not in saved:
+        return None
+    return ByFile(saved["declared"], (saved.get("constants") or {}).get("declared", {}))
 
 
 def files_changed(saved: dict[str, str], now: dict[str, str]) -> tuple[str, str]:

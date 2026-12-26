@@ -12,6 +12,7 @@ from choicegraph.core.choices.models import Models
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.trace import trace
 from choicegraph.core.packages.depends import ALL
+from choicegraph.core.saved import resume
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
@@ -310,18 +311,66 @@ def test_a_step_that_runs_a_model_of_another_step_reads_its_files(tmp_path, code
     assert got.get("what_if") == (f"coefficients changed: {edited}" if read else None), got
 
 
-def test_a_run_that_kept_no_record_of_the_declarations_is_not_called_up_to_date(tmp_path, capsys):
-    """One saved before runs kept it (choicegraph 0.2.0): the hash of each entities.yaml in its place."""
+def as_0_2_0_saved(folder):
+    """The run.json of a run and of its checkpoints as choicegraph 0.2.0 kept them: of the declarations a hash of each
+    entities.yaml and the constants in their formulas, and of a step its own files and the constants of its specs."""
+    for file in (folder / "run.json", *folder.glob("state/checkpoints/*/run.json")):
+        meta = json.loads(file.read_text())
+        state = meta["state"]
+        for later in ("tables", "writes", "packages"):
+            del state[later]
+        proj = folder.parent.parent
+        entities = sorted(proj.glob("packages/*/entities.yaml"))
+        state["declared"] = {f.relative_to(proj).as_posix(): resume.sha256_of(f) for f in entities}
+        state["constants"]["steps"] = dict.fromkeys(state["reads"], {})
+        file.write_text(json.dumps(meta))
+
+
+@pytest.fixture()
+def by_0_2_0(tmp_path):
+    """The city with a constant in a formula, and its packages travel and landuse, and a run of it by choicegraph 0.2.0."""
     proj = copy_city(tmp_path / "city")
-    opt = ["--option", "households=30", "-q", "--no-compile"]
-    assert cli.main(["run", str(proj), "--checkpoint", "all", *opt]) == 0
-    folder = proj / "runs" / "base"
-    meta = json.loads((folder / "run.json").read_text())
-    del meta["state"]["tables"]
-    meta["state"]["declared"] = {"packages/travel/entities.yaml": "0" * 64}
-    (folder / "run.json").write_text(json.dumps(meta))
+    _add_packages(proj, "landuse")
+    (proj / "constants.yaml").write_text("low_below: 60\n")
+    ent = proj / "packages" / "travel" / "entities.yaml"
+    ent.write_text(ent.read_text().replace("income_k < 60", "income_k < c.low_below"))
+    assert cli.main(["run", str(proj), "--option", "firms=50", *QUICK]) == 0
+    as_0_2_0_saved(proj / "runs" / "base")
+    return proj, proj / "runs" / "base"
+
+
+@pytest.mark.parametrize(
+    "file, old, new, first, why",
+    [
+        ("constants.yaml", "60", "90", "tour_mode", "constant changed: c.low_below"),
+        ("packages/travel/entities.yaml", "< c.low", "<= c.low", "make_tours", "declarations changed: travel/entities.yaml"),
+        # another package, which declares the zones that travel's steps read too
+        ("packages/landuse/entities.yaml", "zone: ", "area: ", "tour_mode", "declarations changed: landuse/entities.yaml"),
+    ],
+)  # fmt: skip
+def test_an_edit_to_the_declarations_is_seen_in_a_run_that_0_2_0_saved(by_0_2_0, capsys, file, old, new, first, why):
+    proj, folder = by_0_2_0
     capsys.readouterr()
-    unseen = "not checked: what the tables declare (entities.yaml, and the constants in its formulas)"
+    assert cli.main(["status", str(folder)]) == 0
+    assert "up to date" in capsys.readouterr().out
+    (proj / file).write_text((proj / file).read_text().replace(old, new, 1))
+    got = stale(proj, folder)
+    assert next(iter(got.items())) == (first, why)
+    assert cli.main(["status", str(folder)]) == 1
+    if first != "make_tours":  # there is no checkpoint before it
+        assert cli.main(["run", "--from", str(folder), "--name", "again", "-q"]) == 0
+        assert f"before {first}" in capsys.readouterr().out
+
+
+def test_what_a_run_kept_no_record_of_is_said(by_0_2_0, capsys):
+    proj, folder = by_0_2_0
+    code, spec = proj / "packages" / "travel" / "steps.py", proj / "packages" / "travel" / "models" / "tour_mode.yaml"
+    (proj / "constants.yaml").write_text("low_below: 60\ndear: 5\n")
+    code.write_text(code.read_text() + "\n\ndef cost(step):\n    return step.declarations.constants['dear']\n")
+    assert cli.main(["run", str(proj), "--option", "firms=50", *QUICK]) == 0
+    as_0_2_0_saved(folder)  # which kept no constant that a step's Python reads
+    capsys.readouterr()
+    unseen = "not checked: the constants that the Python of steps make_tours and accessibility reads"
     assert cli.main(["status", str(folder)]) == 0
     out = capsys.readouterr().out
     assert "no edit found" in out and unseen in out and "up to date" not in out
@@ -329,11 +378,14 @@ def test_a_run_that_kept_no_record_of_the_declarations_is_not_called_up_to_date(
     out = capsys.readouterr().out
     assert unseen in out and "nothing found to rerun" in out
     assert unseen in run_view(proj, "base")["error"]  # of the app
-    spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(spec.read_text() + "\n# edited\n")
     assert cli.main(["status", str(folder)]) == 1
-    out = capsys.readouterr().out
-    assert "2 of 3 steps stale" in out and unseen in out
+    assert "spec changed: tour_mode.yaml" in (out := capsys.readouterr().out) and unseen in out
+    _add_packages(proj, "busy")
+    (proj / "project.yaml").write_text((proj / "project.yaml").read_text().replace("landuse]", "landuse, busy]"))
+    assert status(folder, proj).unseen.startswith(
+        "whether the project got package busy since or the command left it out"
+    )
 
 
 def test_a_run_of_another_version_says_so_and_is_not_stale_for_it(run, capsys):

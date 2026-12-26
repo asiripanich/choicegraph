@@ -16,7 +16,9 @@ state.reads). Status hashes those files again, without loading any data, and mar
     - a step it depends on is stale (the columns that pass between steps, core.packages.depends, now or in the run; every
       step before it that writes something, for a step whose code may read every table).
 
-A step in a loop that is stale makes the whole loop stale, since the iterations feed each other.
+A step in a loop that is stale makes the whole loop stale, since the iterations feed each other. A run that choicegraph
+0.2.0 saved has a hash of each entities.yaml in place of what each step read of it: an edit to one marks every step that
+may have read it (resume.ByFile), and what such a run kept no record of at all is said (Status.unseen).
 Not hashed: the input data and the skims, so a change to them is not seen. A run that another version of choicegraph
 made is not stale for that, and the text says so.
 
@@ -31,6 +33,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .._yaml import read_yaml
 from ..errors import SpecError
 from ..machine.memory import no_garbage_collection
 from .choices.models import Models
@@ -38,16 +41,13 @@ from .packages.decl import StepDecl
 from .packages.depends import ALL, Dependency, Touched, dependencies, node_id
 from .packages.runplan import RunPlan, first_change, make_run_plan, saved as saved_plan, step_id
 from .reporting.colour import mark
+from .reporting.words import and_
 from .saved import resume, runs
 from .saved.checkpoints import checkpoints_of
+from .steps.step_checks import these
 
 if TYPE_CHECKING:
     from .lint.graph import SystemGraph
-
-NOT_KEPT = (  # Status.unseen of a run without state.tables
-    "what the tables declare (entities.yaml, and the constants in its formulas), as the run was saved before runs kept a "
-    "record of it"
-)
 
 
 @dataclass
@@ -149,8 +149,29 @@ def status(
         [(steps[sid].package, steps[sid].label) for sid in order],
         str(meta.get("choicegraph") or ""),
         from_checkpoint,
-        "" if "tables" in saved else NOT_KEPT,
+        _unseen(saved, models, {sid: step for sid, step in steps.items() if sid not in own}),
     )
+
+
+def _unseen(saved: dict, models: Models, steps: dict[str, StepDecl]) -> str:
+    """What a run of an earlier choicegraph kept no record of, for the steps in which no edit was found."""
+    if "tables" in saved:
+        return ""
+    by_file, constants = resume.by_file(saved), (saved.get("constants") or {}).get("steps", {})
+    if by_file is None:
+        out = ["what the tables declare (entities.yaml, and the constants in its formulas)"]
+    else:
+        files = {name: pkg.find("package.yaml") for name, pkg in models.declarations.packages.items()}
+        there = [f"{name}/package.yaml" for name, f in files.items() if f and "entities" in (read_yaml(f) or {})]
+        out = [f"what {and_(there)} declare{'s' * (len(there) == 1)} of the tables"] if there else []
+    if more := [name for name in models.decl.packages if name not in models.declarations.packages]:
+        out.append(f"whether the project got {these('package', more)} since or the command left it out (--packages)")
+    formulas = by_file.constants if by_file is not None else {}
+    ran = [s for s in steps.values() if step_id(s) in saved["reads"]]
+    python = [s.label for s in ran if s.constants(models).keys() - {*constants.get(step_id(s), {}), *formulas}]
+    if python:
+        out.append(f"the constants that the Python of {these('step', python)} reads")
+    return f"{and_(out)}, of which a run of an earlier choicegraph kept no record" if out else ""
 
 
 def _pairs(names: Iterable[str]) -> set[tuple[str, str]]:
@@ -168,6 +189,8 @@ def _own_changes(
     # what each step read, by hash (a run from before these were kept has none)
     constants, tables = (saved.get("constants") or {}).get("steps", {}), saved.get("tables") or {}
     now = resume.constants_now(models)
+    by_file = resume.by_file(saved)
+    edited = set() if by_file is None else by_file.edited(models)
 
     def why(sid: str, step: StepDecl) -> str:
         key = step_id(step)
@@ -178,12 +201,19 @@ def _own_changes(
         made = resume.made_of(models, step)
         if diff := _diff(saved["reads"][key], made.reads):
             return diff
-        if changed := resume.constants_changed(constants.get(key, {}), now):
+        declared, formulas = resume.declared(models, touched[sid])
+        ran_with = dict(constants.get(key, {}))
+        if by_file is not None:
+            ran_with |= {n: by_file.constants[n] for n in {**formulas, **made.constants} if n in by_file.constants}
+        if changed := resume.constants_changed(ran_with, now):
             return f"constant changed: {changed}"
         if (saved.get("settings") or {}).get(key, made.settings) != made.settings:
             return "settings changed"
-        other = resume.tables_changed(tables.get(key), resume.declared(models, touched[sid])[0])
-        return f"declarations changed: {', '.join(other)}" if other else ""
+        if by_file is None:
+            other = ", ".join(resume.tables_changed(tables.get(key), declared))
+        else:
+            other = by_file.changed(edited, models, step, touched[sid])
+        return f"declarations changed: {other}" if other else ""
 
     return {sid: reason for sid, step in steps.items() if (reason := why(sid, step))}
 

@@ -358,8 +358,10 @@ of every model when it does not say which, as with `f"{purpose}_location"`.
 
 A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
 from the first difference stale. Of a run that failed or was stopped, its latest checkpoint is compared, and the steps that it did not get to are
-stale (`did not run`); without a checkpoint there is nothing to compare. A run that an earlier version saved may have no record of
-what the tables declare: then status says `not checked`, never `up to date`, and lists the other edits.
+stale (`did not run`); without a checkpoint there is nothing to compare. A run that choicegraph 0.2.0 saved has a
+hash of each `entities.yaml`, and not what each step read of it. After any edit to one, status lists every step of that
+package and every step that reads a table the file declares. What a run has no record of, such as the constants that
+the Python of a step reads in a run of 0.2.0, status names as `not checked`, and it says `no edit found` in place of `up to date`.
 It exits with 1 when anything is stale, and `--json` prints the list (a step is `activitysim.tour_mode_choice`). The project defaults to the
 one the run was made from; pass another folder after the run to compare against it. The flow and the scenario are the run's own too;
 `--flow NAME` and `--scenario NAME` compare it with another.
