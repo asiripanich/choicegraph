@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 import numba
@@ -16,7 +17,7 @@ from choicegraph import SkimStore
 from choicegraph.cli import main as cli
 from choicegraph.core.compile_kernels import find
 from choicegraph.engine import compile_model
-from choicegraph.kernels import cache, logsum_numba, logsum_plan
+from choicegraph.kernels import cache, logsum_numba, logsum_plan, runtime
 from choicegraph.kernels.logsum_plan import inputs, plan_logsums
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.spec import parse_spec
@@ -74,6 +75,21 @@ def test_a_stale_kernel_takes_its_lock_file_with_it(folder):
     os.utime(folder / "kernels" / f"{old}.py", (10, 10))
     assert cache.prune_kernels(10**9) == [old]
     assert list((folder / "kernels").iterdir()) == []
+
+
+def test_a_kernel_is_not_written_over_the_one_another_process_wrote(folder, monkeypatch):
+    """Windows opens no file while it is being replaced, so a process that waited to write must not."""
+    path = folder / "kernels" / f"{cache.PREFIX}abc.py"
+
+    @contextmanager
+    def after_the_other(name, waiting=None):  # the other process writes while this one waits for the lock
+        path.write_text("source", encoding="utf-8")
+        yield
+
+    monkeypatch.setattr(cache, "lock", after_the_other)
+    monkeypatch.setattr(os, "replace", lambda *a: pytest.fail("replaced a source that was there"))
+    runtime._write(path, "source")
+    assert path.read_text(encoding="utf-8") == "source"
 
 
 def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(tmp_path):
