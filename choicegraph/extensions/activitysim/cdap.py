@@ -37,6 +37,10 @@ OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pi
 
 def options(model, given, decl) -> dict:
     settings.takes(given, _KEYS, "the person types, {workers: [1, 2], children: [6, 7, 8]}", needs=_KEYS)
+    for key in _KEYS:
+        types = given[key]
+        if not isinstance(types, list) or not all(isinstance(t, int) and not isinstance(t, bool) for t in types):
+            raise SpecError(f"with: {key}: lists person types by their numbers, such as [1, 2], not {types!r}")
     return given
 
 

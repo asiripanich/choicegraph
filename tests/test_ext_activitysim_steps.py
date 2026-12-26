@@ -47,6 +47,12 @@ def test_a_step_says_what_it_reads_writes_and_the_skims_it_needs_from_its_settin
     assert tours.reads({"drop_off_order": "am", "pick_up_order": "pm"})[:2] == ["persons.am", "persons.pm"]
 
 
+def accessible(**changes) -> dict:
+    """Settings of disaggregate_accessibility that are right, but for the changes."""
+    right = {"templates": {}, "origins": {"link": "hh.home"}, "columns": {"a": {"step": "s"}}, "nearest": {"skim": "D"}}
+    return {**right, **changes}
+
+
 @pytest.mark.parametrize(
     ("name", "given", "match"),
     [
@@ -68,6 +74,14 @@ def test_a_step_says_what_it_reads_writes_and_the_skims_it_needs_from_its_settin
             {"templates": {}, "origins": {"link": "hh.home"}, "columns": {"a": {}}, "nearest": {"skim": "D"}},
             r"columns: maps each households column to \{step: ...\}",
         ),
+        ("disaggregate_accessibility", accessible(origins={"link": "hh.home", "sise": 5}), "origins: 'sise' .*'size'"),
+        ("disaggregate_accessibility", accessible(nearest={"skim": "D", "perod": "MD"}), "nearest: 'perod' .*'period'"),
+        (
+            "disaggregate_accessibility",
+            accessible(columns={"a": {"step": "s", "wher": {"tour_type": "shopping"}}}),
+            "columns: a: 'wher' .*'where'",
+        ),
+        ("disaggregate_accessibility", accessible(columns={"a": {"step": "s", "where": "shopping"}}), "maps a column"),
     ],
 )
 def test_settings_are_checked_when_the_package_is_read(name, given, match):
@@ -84,12 +98,16 @@ def test_lint_names_the_step_a_retry_or_a_matrix_file_points_at(tmp_path):
     changes = {
         "activitysim.trip_purpose_and_destination": {"with": {"purpose": "trip_purpos"}},
         "activitysim.write_trip_matrices": {"with": {"matrices": "trip_matrix"}},
+        "activitysim.trip_distances": {"with": {"columns": {"d": {"DRIVEALONFREE": "SOV_DIST"}}}},
     }
     (project / "project.yaml").write_text("extends: activitysim/mtc\n" + yaml.safe_dump({"steps": changes}))
-    problems = [p for p in describe(project).problems if "trip_purpos" in p or "trip_matrix" in p]
+    every = describe(project).problems
+    problems = [p for p in every if "trip_purpos" in p or "trip_matrix" in p]
     at = {(p.file, p.line) for p in problems if "with:" in p}
-    assert at == {(str(project / "project.yaml"), line) for line in (3, 6)}
+    assert at == {(str(project / "project.yaml"), line) for line in (8, 11)}
     assert any("with: purpose: 'trip_purpos' is not a model step of the project" in p for p in problems), problems
+    wrong = "columns: d: 'DRIVEALONFREE' is not a mode of the trips; did you mean 'DRIVEALONEFREE'?"
+    assert any(wrong in p for p in every), every
     assert any("with: matrices: no od_matrices step sums 'trip_matrix'" in p for p in problems), problems
 
 

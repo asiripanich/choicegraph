@@ -675,7 +675,10 @@ class ModelCall:
         step's chunk_mb, or the model computes utilities for every zone in chunks, or reads other models,
         nothing is kept and the new call binds afresh."""
         new, table = coef_edit.edit(self.compiled, changes)
-        return self._again(new, coef_edit.changed_names(self.compiled.coefficients, table))
+        out = self._again(new, coef_edit.changed_names(self.compiled.coefficients, table))
+        for text in coef_edit.new_keys(self.compiled.coefficients, table):
+            out.note(f"{self.spec.name}: {text}")
+        return out
 
     def with_constants(self, changes: dict) -> ModelCall:
         """The same call with other values for some of the project's constants, `m.with_constants({"costPerMile":

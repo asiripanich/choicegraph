@@ -3,10 +3,10 @@ shipped steps'. Each raises SpecError in words that start at the setting; who ca
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from typing import Any
 
-from choicegraph.extend import Declarations, SpecError
+from choicegraph.extend import Declarations, SpecError, near
 
 
 def takes(given: dict[str, Any], allowed: Collection[str], says: str, needs: Collection[str] = ()) -> None:
@@ -26,6 +26,11 @@ def whole(given: dict[str, Any], key: str, least: int = 0) -> None:
     value = given.get(key, least)
     if isinstance(value, bool) or not isinstance(value, int) or value < least:
         raise SpecError(f"with: {key}: is a whole number, {least} or more, not {value!r}")
+
+
+def not_among(at: str, names: Iterable[object], have: Collection[str], what: str) -> list[str]:
+    """What is wrong with the names of a setting that are not among those there are. what: one of those there are."""
+    return [f"{at} {n!r} is not {what}{near(str(n), have, f': {list(have)}')}" for n in names if n not in have]
 
 
 def not_model_steps(decl: Declarations, named: dict[str, str]) -> list[str]:

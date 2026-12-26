@@ -64,6 +64,11 @@ def options(model, given, decl) -> dict:
             "pnr: needs modes, spaces and full, and takes max_iterations, tolerance, "
             "resample and sample_rate" + (f"; unknown: {unknown}" if unknown else "")
         )
+    modes, have = pnr["modes"], list(model.alternative_names)
+    if not isinstance(modes, list):
+        raise SpecError(f"pnr: modes: lists the park and ride modes, such as [{modes}], not {modes!r}")
+    for wrong in settings.not_among("pnr: modes:", modes, have, "one of the model's alternatives"):
+        raise SpecError(wrong)  # its tours would fill no lot
     if pnr["resample"] not in ("latest", "random"):
         raise SpecError(f"pnr.resample is latest or random, not {pnr['resample']!r}")
     for name in ("max_iterations", "tolerance", *(["sample_rate"] if pnr["sample_rate"] is not None else [])):

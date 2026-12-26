@@ -121,16 +121,26 @@ def _accessibility_options(given: dict, find: Find, where: str) -> dict[str, Any
         raise SpecError(
             f"{where}: activitysim.disaggregate_accessibility: origins: link: names a link such as households.home_zone_id"
         )
+    where = f"{where}: activitysim.disaggregate_accessibility"
+    for key, takes in {"origins": ("link", "size", "weight"), "nearest": ("skim", "period")}.items():
+        _inner_keys(f"{where}: {key}:", opts[key], takes)
     columns = opts["columns"]
     if (
         not isinstance(columns, dict)
         or not columns
         or not all(isinstance(how, dict) and "step" in how for how in columns.values())
     ):
-        raise SpecError(
-            f"{where}: activitysim.disaggregate_accessibility: columns: maps each households column to {{step: ...}}"
-        )
+        raise SpecError(f"{where}: columns: maps each households column to {{step: ...}}")
+    for column, how in columns.items():
+        _inner_keys(f"{where}: columns: {column}:", how, ("step", "where"))
+        if not isinstance(how.get("where") or {}, dict):
+            raise SpecError(f"{where}: columns: {column}: where: maps a column to its value, {{tour_type: shopping}}")
     return opts
+
+
+def _inner_keys(at: str, given: dict, takes: tuple[str, ...]) -> None:
+    for wrong in settings.not_among(at, given, takes, "a setting of it"):
+        raise SpecError(wrong)
 
 
 def _accessibility_writes(options: dict) -> list[str]:
@@ -231,6 +241,7 @@ STEPS = {
         lambda options: ["trips.trip_mode", "trips.depart_period"],
         lambda options: [f"trips.{c}" for c in options["columns"]],
         "each trip's distance by its mode, from the skims",
+        check=summaries.check,
         skims=summaries.skims_of,
     ),
     "disaggregate_accessibility": ExtensionStep(

@@ -21,7 +21,7 @@ from typing import Any, Protocol
 
 from ._near import near
 from .errors import SpecError
-from .expressions import function_names
+from .expressions import FUNCTIONS as OPS, function_names
 
 # the namespaces read from the skims, the legs of a trip or tour: the ends and the period of the matrix, each a key
 # of the spec's od: block
@@ -395,6 +395,9 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
                 raise SpecError(f"{where}: unknown function {name} in {text!r}{hint}")
             if node.keywords:
                 raise SpecError(f"{where}: keyword arguments are not allowed: {text!r}")
+            called = OPS[node.func.id]
+            if not called.takes(len(node.args)):
+                raise SpecError(f"{where}: {called.mistake(len(node.args))}: {text!r}")
             allowed_names.add(id(node.func))
         elif isinstance(node, ast.Attribute):
             if not isinstance(node.value, ast.Name):

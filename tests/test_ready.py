@@ -23,7 +23,7 @@ entities:
   households: {key: household_id, attrs: [income]}
 """
 CODE = "def nothing(step):\n    pass\n"
-PLAIN = "  - {python: steps.py:nothing, stage: %s, reads: [zones.area], writes: [log]}\n"
+PLAIN = "  - {python: steps.nothing, stage: %s, reads: [zones.area], writes: [log]}\n"
 FETCH = """
 fetch:
   the survey:
@@ -104,7 +104,7 @@ def test_skims_are_asked_for_only_when_a_step_reads_them(tmp_path):
     project(tmp_path, "skims: skims.omx\n")
     bring(tmp_path)
     assert lacks(tmp_path) == []
-    steps = "  - {python: steps.py:nothing, stage: first, reads: [zones.area], writes: [log], skims: [od.DIST]}\n"
+    steps = "  - {python: steps.nothing, stage: first, reads: [zones.area], writes: [log], skims: [od.DIST]}\n"
     project(tmp_path, "skims: skims.omx\n", steps)
     (one,) = lacks(tmp_path)
     assert one.text == "missing: inputs/skims.omx"
@@ -124,10 +124,10 @@ def test_lint_passes_and_a_run_stops_before_it_makes_a_folder(tmp_path, capsys):
 
 
 def test_a_package_that_is_not_installed_is_named_with_the_steps_that_need_it(tmp_path, needy, monkeypatch):
-    project(tmp_path, steps=PLAIN % "first" + "  - {use: activitysim.needy, stage: second}\n")
+    project(tmp_path, steps=PLAIN % "first" + "  - {use: activitysim.needy}\n")
     bring(tmp_path)
     (one,) = lacks(tmp_path)
-    assert one.text == "NoSuch is not installed, and travel.second needs it"
+    assert one.text == "NoSuch is not installed, and travel.needy needs it"
     assert one.command.endswith('"nosuch>=1"') and ("pip install" in one.command)
     monkeypatch.setattr(sys, "platform", "darwin")
     assert lacks(tmp_path)[0].command.startswith("brew install such && ")

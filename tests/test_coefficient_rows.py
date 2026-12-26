@@ -158,6 +158,17 @@ def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
     assert problem.startswith(f"{child / 'project.yaml'}:{line}: ")
 
 
+def test_a_row_with_a_key_of_no_row_is_noted_by_lint_and_by_the_run(tmp_path, parent, capsys):
+    rows = "name,index,value\nasc,lwo/bus,0.4\nasc,low|high/walk,0.3\nb_cost,,-0.7\n"  # high/walk is new, and read
+    child = child_of(parent, tmp_path / "child", {"tour_mode": rows})
+    g = describe(child)
+    (note,) = [n for n in g.notes if "new row" in n]
+    assert g.problems == [] and note.startswith(f"{child / 'project.yaml'}:3: coefficients.tour_mode: tour_mode.csv: ")
+    assert "asc[lwo] is added as a new row: no row of asc has the key 'lwo'; did you mean 'low'?" in note
+    assert main(["run", str(child), *RUN]) in (0, None)
+    assert "no row of asc has the key 'lwo'" in " ".join(capsys.readouterr().out.split())
+
+
 def test_a_csv_is_edited_line_by_line():
     row = coefficient_rows.row
     text = "value,name\r\n# kept\r\n1.50,a\r\n2.50,logsum.m.a\r\n"

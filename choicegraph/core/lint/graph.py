@@ -51,6 +51,7 @@ from ..packages.depends import (
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from ..settings import segments
+from ..settings.coefficient_rows import new_keys
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
 from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
@@ -107,6 +108,8 @@ class SystemGraph:
     lacking: list[tuple[Need, str]] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)  # each is its text, and says its step, file and line
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
+    # those of them that a run says too: a changed coefficient row that may be misspelt (coefficient_rows.new_keys)
+    said_by_run: list[str] = field(default_factory=list)
     to_get: list[ToGet] = field(default_factory=list)  # what a run needs and does not find on this machine
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
     made: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns its steps make ("*": any table's)
@@ -297,6 +300,9 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         g.constants_read |= segments.constants_read(pdecl.chain)
         g.report(*packages_never_run(pdecl.config, names))
         g.notes += missing_skims(pdecl, all_options)[1]
+        if rows := pdecl.coefficient_rows:
+            g.said_by_run += [n for p in decl.packages.values() for n in new_keys(rows, pdecl.with_named(p))]
+            g.notes += g.said_by_run
         g.notes += unread_rows((model for _, model in _models(decl)), pdecl.root)
         g.notes += [
             f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"

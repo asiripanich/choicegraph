@@ -338,7 +338,12 @@ class Workspace:
     # ------------------------------------------------------------------ answers
     def project(self) -> dict:
         s = self.state()
-        out: dict = {"root": str(self.root), "name": self.root.name, "error": s.error, "signature": _stamp(s.signature, s.lacks)}
+        out: dict = {
+            "root": str(self.root),
+            "name": self.root.name,
+            "error": s.error,
+            "signature": _stamp(s.signature, s.lacks),
+        }
         if s.loaded is not None:
             decl, graph = s.loaded.decl, s.loaded.graph
             out.update(
@@ -1205,7 +1210,13 @@ class Workspace:
         """The run order, lint's problems and what a run lacks, of a flow of run:."""
         ws = self._on_flow(flow)
         project = ws.project()
-        return {"flow": flow, "error": project["error"], "problems": project.get("problems", []), "to_get": project.get("to_get", []), "order": ws.steps()}
+        return {
+            "flow": flow,
+            "error": project["error"],
+            "problems": project.get("problems", []),
+            "to_get": project.get("to_get", []),
+            "order": ws.steps(),
+        }
 
     def calibrations(self) -> dict:
         """The calibrations the project can run, for the Run screen."""

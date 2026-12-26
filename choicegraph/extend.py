@@ -24,8 +24,10 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 - Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`; `KeptLogsums` hands the
   logsums of one round of choices on to the next.
 - Write files: the module `outputs`, and `write_omx`.
+- Say what a misspelt name was probably meant to be: `near`.
 """
 
+from ._near import near
 from ._yaml import read_spec_yaml, read_yaml
 from .blank_keys import blank_keys
 from .core.choices import expected
@@ -116,6 +118,7 @@ __all__ = [
     "read_yaml",
     "logsumexp",
     "named_file",
+    "near",
     "never",
     "obj",
     "outputs",

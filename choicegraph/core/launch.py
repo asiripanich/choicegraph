@@ -239,6 +239,8 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     refuse_unready(graph, _last_step(request, graph))
     for problem in aside:
         runlog.say(note(f"{problem}; the run goes on, as it does not read that file"))
+    for line in graph.said_by_run:
+        runlog.say(note(line))
     decl = request.decl() if request.scenario and not request.resume_from else None
     if decl is not None and decl.scenario is not None and fitted.written_by(decl.scenario.file, calibration.MARK):
         # a calibration's scenario that a killed pass left as its trial
