@@ -299,7 +299,9 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     if (s) { rows.get(s.id).focus({ preventScroll: true }); rows.get(s.id).scrollIntoView({ block: "nearest" }); }
   });
   root.addEventListener("keydown", (e) => { if (e.key === "Escape" && picked && e.target !== find) pick(null); });
+  let sought = false;  // whether the text in the box was looked for
   function search() {
+    sought = true;
     const asked = find.value.trim().toLowerCase().replace(/ /g, "_");
     none.textContent = "";
     if (!asked) return;
@@ -308,7 +310,11 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     if (found) pick(found.id, true);
     else none.textContent = "No step or table has that name";
   }
-  find.addEventListener("change", search);
+  // Enter searches, also for the same name again, and so does a suggestion that is picked. In Safari the list of suggestions
+  // takes Enter, and the change comes only as the box is left: searching then would redraw the panel under the click that left it.
+  find.addEventListener("input", () => { sought = false; });
+  find.addEventListener("change", () => { if (!sought) search(); });
+  find.addEventListener("keydown", (e) => { if (e.key === "Enter") setTimeout(search); });  // after the key, which may pick a suggestion
 
   function fill() {
     names.replaceChildren(...[...new Set(m.data.nodes.map((n) => n.label))].map((label) => el("option", { value: label })));

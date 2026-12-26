@@ -95,5 +95,6 @@ runs four blocks at once. See [Workers, memory and chunks](workers-memory-chunks
 
 ## Next
 
+- [Agent skills](agent-skills.md): ask an AI agent for the change you want, and it knows how choicegraph works.
 - [Run the MTC loop example](mtc-loop.md): demand and a road assignment repeating until trips settle.
 - [Writing a model](models/index.md) and the [concepts](concepts/index.md) behind them.

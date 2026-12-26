@@ -142,7 +142,13 @@ def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
     find.fill("tours")
     find.press("Enter")
     panel.get_by_role("heading", name="tours", exact=True).wait_for()
+    # as Safari does: the change comes when the box is left, and must not take the click that leaves it
+    find.evaluate("box => box.addEventListener('blur', () => box.dispatchEvent(new Event('change')))")
     assert "make tours" in panel.inner_text().split("Written by")[1].split("Only read by")[0]
+    panel.get_by_role("button", name="make tours").click()
+    panel.get_by_role("heading", name="make_tours", exact=True).wait_for()
+    find.press("Enter")  # the same name once more
+    panel.get_by_role("heading", name="tours", exact=True).wait_for()
     # a file changes: the drawing follows, and says which step does not fit
     spec = city / "packages/travel/models/tour_mode.yaml"
     spec.write_text(spec.read_text(encoding="utf-8").replace("transit_pass", "transit_past"), encoding="utf-8")
