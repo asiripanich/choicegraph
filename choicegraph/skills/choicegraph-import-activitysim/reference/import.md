@@ -43,6 +43,7 @@ A model written in a region's own Python in `extensions/` is not imported.
 | `annotate_persons.csv` and the other annotate files | derived columns in the package's `entities.yaml` |
 | a model's preprocessor | that spec's `prepare:` block |
 | `school_escorting.yaml` and its specs | a model for each of its three choices, and the MTC starter's steps that give the tours their escorts |
+| `park_and_ride_lot_choice.yaml`, and what `tour_mode_choice.yaml` says of lots | the lot choice, its step for tours from work, the rounds at full lots, and the lots in the logsums ([park and ride](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html#from-activitysims-configs)) |
 | `disaggregate_accessibility.yaml` and the made-up households | the step `activitysim.disaggregate_accessibility` and its template files |
 | `shadow_pricing.yaml`, with `use_shadow_pricing: True` in `settings.yaml` | a `shadow_pricing:` block in the spec of each location model ([below](#shadow-prices)) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |

@@ -153,6 +153,14 @@ VIDEOS = (
         "Made with the development version, December 2026",
     ),
     Video(
+        "park-and-ride",
+        "Park and ride",
+        "1:26",
+        "extensions/activitysim/park-and-ride",
+        "Three choices that know the lots: where to go, which lot and which mode, and what happens at a full lot.",
+        commit="6ef9ace79234972fed42b4c8808ab40113480f6f",
+    ),
+    Video(
         "estimate-day",
         "Fit a whole day to your survey",
         "1:48",

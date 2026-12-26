@@ -3,6 +3,16 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+- **Park and ride.** The import of ActivitySim configs now takes `park_and_ride_lot_choice.yaml` and all of its settings: who can use a lot, full
+  lots, lots for tours from work, and lots in the logsums. On ActivitySim's example with made-up lots all 5,000 households choose
+  what they choose in ActivitySim, and `choicegraph compare activitysim` compares these models too
+  ([Park and ride](docs/extensions/activitysim/park-and-ride.md)).
+- `logsum_via: lots.yaml` in a mode choice spec: where another model reads its logsum, a lot is drawn for each destination with that spec, and
+  the logsum goes through it. So destination choice sees how near a lot makes a place. `via.X` reads a column of the lot.
+- In a spec with `od: {via: alt}`, `od.`, `do.` and `dest.` now read the chooser's own trip. Before, lint refused them.
+
 ## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
