@@ -200,6 +200,18 @@ def test_the_projects_skill_settings_lint_on_the_starter(tmp_path):
     assert describe(tmp_path, scenario="dearer").problems == []
 
 
+def test_every_command_is_in_a_skill():
+    """A new command gets its line in the skill that fits, so an agent knows when to use it."""
+    named = {
+        words.split()[0]
+        for folder in FOLDERS
+        for _, words in _commands((folder / "SKILL.md").read_text(encoding="utf-8"))
+    }
+    # schema serves editors, and skills installs these pages: no task of an agent calls for either
+    missing = {command.split()[0] for command in _subparsers(build_parser())} - named - {"schema", "skills"}
+    assert not missing, f"no SKILL.md names: {sorted(missing)}"
+
+
 @pytest.mark.parametrize("skill", FOLDERS, ids=lambda p: p.name)
 def test_spec_examples_lint_clean(skill, tmp_path):
     """Each ```yaml spec block, with the ```csv coefficients block after it, replaces the test city's tour mode."""
@@ -239,7 +251,7 @@ def _commands(text: str):
     spans += [line for _, body in BLOCK.findall(text) for line in body.splitlines()]
     for span in spans:
         m = re.match(r"\s*(?:uv run |\$ )?choicegraph( .*)?$", span)
-        if m and m.group(1):
+        if m and m.group(1) and not re.match(r" [a-z]+:", m.group(1)):  # `choicegraph ui: FOLDER` is what it prints
             yield span.strip(), m.group(1)
 
 

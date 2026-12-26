@@ -35,7 +35,7 @@ That is a whole project. The other keys are there when you need them:
 | to change one step | [`steps:`](#changing-one-step) |
 | to change a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
 | to start from another project | [`extends:`](#extending-another-project) |
-| to keep the reasons as the run goes ([`explain`](https://cg.amarin.dev/stable/explain.html) needs them only for a few models) | [`save: {reasons: 1%}`](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
+| to keep the reasons as the run goes ([`explain`](explain.md) needs them only for a few models) | [`save: {reasons: 1%}`](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
 | to carry a long run on from a step | [`save: {checkpoints: all}`](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) |
 | this machine's folders, memory and cores | [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not project.yaml |
 
@@ -267,7 +267,7 @@ its `outputs` stage. It reads the package's `models/write_tables.yaml`, in Activ
 (see [Final tables](https://cg.amarin.dev/stable/extensions/activitysim/final-tables.html)); a project that drops the step
 writes none, and one that replaces the file writes its own.
 
-A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints, and `state/dashboard/`, made when the [Compare screen](https://cg.amarin.dev/stable/ui.html#compare) or `compare --segment` first reads the run and made again when it is gone. Delete `state/` and every output stays.
+A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints, and `state/dashboard/`, made when the [Compare screen](ui.md#compare) or `compare --segment` first reads the run and made again when it is gone. Delete `state/` and every output stays.
 
 `state/` takes most of the disk: with a road assignment loop, each skim version a run keeps can be hundreds of MB. With
 `state: false`, or `--option save.state=false` for one run, a run keeps its results only: once it has finished, everything

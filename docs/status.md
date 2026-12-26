@@ -84,8 +84,9 @@ run side by side on one machine when they fit in memory. The whole region with t
   runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). Tried in
   Chromium only.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
-  to a survey, with their nest scales and size terms, and destinations over every zone or a sample. Models in
-  rounds are not fitted yet. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model
+  to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
+  day patterns, joint tour participation and trip destination. Vehicle type choice and vehicle allocation are not
+  fitted yet. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model
   run made; no real survey has been fitted.
 
 ## Not yet

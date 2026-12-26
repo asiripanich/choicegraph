@@ -4,7 +4,7 @@
 
 Whom does a scenario help, and whom does it hurt? A segment is a part of the population with a name: poorer households, two
 counties, work trips by transit. `choicegraph compare` puts runs beside each other for a segment, and so does the
-[Compare screen](https://cg.amarin.dev/stable/ui.html#compare). It counts the rows that the saved runs have, so no run is made again.
+[Compare screen](ui.md#compare). It counts the rows that the saved runs have, so no run is made again.
 
 
 Free transit brings everyone's transit share up by 4.1 points, and that of poorer households in two counties by 7.2: the

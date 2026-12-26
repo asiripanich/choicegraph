@@ -1,6 +1,6 @@
 ---
 name: choicegraph-projects
-description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read the results, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, or finding why a run failed.
+description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read and explain the results, compare scenarios, study uncertainty, calibrate or estimate coefficients, open it in the browser app, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, asking why a result came out as it did, matching targets or a survey, or finding why a run failed.
 ---
 
 # Set up and run a choicegraph project
@@ -20,6 +20,9 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/calibration.md`: targets, `calibrations/NAME/calibration.yaml`, `choicegraph calibrate`, examples and limits.
+- `reference/estimation.md`: fit coefficients to what a survey's people chose with `choicegraph estimate` (experimental).
+- `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
+- `reference/ui.md`: the browser app, `choicegraph ui`: what it shows, what it writes and how to reach it (experimental).
 - `reference/commands.md`: every `choicegraph` command with its options.
 
 ## Steps
@@ -49,9 +52,11 @@ Read a reference page when you need its rules, not all of them first:
    name replaces it). `choicegraph list PROJECT` shows the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
    --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
-   key=ID`, it says why, from the saved run (no rerun needed); `--detail` adds a table of every term, and `--what-if` says
-   what would have changed the choices. Two models need a rerun with
-   `--option save.reasons=all` first, joint tour participation and trip destination; `cdap`, trip scheduling and vehicle allocation record none.
+   key=ID`, it says why, from the saved run (no rerun needed); `--detail` adds a table of every term. `--what-if` says
+   what would have changed the choices, but only for a run made with `method: eet` (the default): the ActivitySim starters
+   set `monte_carlo`, so set `method: eet` in `project.yaml` and run again first, and say that you did. The reasons of joint
+   tour participation, trip destination and choices among entities need a run with `--option save.reasons=all`; `cdap`,
+   trip scheduling, vehicle allocation and origin-destination choices keep none (`reference/explain.md`).
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
    (`--checkpoint all`, or `save: {checkpoints: all}` in `project.yaml`; the default is none). Then
@@ -114,8 +119,7 @@ says to delete it.
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
   project that extends another overrides one value by listing it alone. A
-  coefficient is an estimated value; a constant is not. `choicegraph estimate NAME` fits coefficients to a survey
-  (experimental): `estimations/NAME/estimation.yaml` names the survey project and the models.
+  coefficient is an estimated value (see "An estimation" below); a constant is not.
 - **Options** of the project's own are `options:` of `project.yaml`, each changed for one run with `--option name=value`
   (repeat the flag). They fill `{name}` in `inputs:` and reach a `data:` function.
 
@@ -191,6 +195,40 @@ are held to its share. Lint names a target value no model can choose; fix it, as
 Day pattern (`cdap`) is calibrated from each member's own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models' choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour cannot be calibrated yet. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table,
 and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
 (`reference/calibration.md`).
+
+In a project with a demand and supply loop, a pass holds the road and transit times fixed. Run the loop first and
+lay its newest skims over the project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of
+the skims), then calibrate with `run: {flow: NAME}`, a flow without the loop, and run the loop with the scenario.
+
+## An estimation
+
+`choicegraph estimate NAME` (experimental) finds the coefficients that make what a survey's people chose most likely:
+plain and nested logit, with nest scales, size weights and destinations, and also tour scheduling, `cdap`, joint tour
+participation and trip destination. Vehicle type choice and vehicle allocation cannot be estimated yet
+(`reference/estimation.md`; for tours, read "Tours in rounds" and "What it cannot do yet" first).
+
+1. The survey is a small project of its own that `extends:` yours. Its `inputs:` name the survey's tables, with the
+   observed choices as columns, and the columns that an earlier model would have chosen (a work zone, a tour's start).
+2. `estimations/NAME/estimation.yaml` names `survey:` and `models:`, fitted in that order (modes before the destinations
+   that read their logsum), and `parameters:` for the coefficients to fit unless a model has a `<spec>.parameters.yaml`
+   beside it, as an imported one does.
+3. `choicegraph lint . --estimation NAME` loads no data and says what the survey lacks. Do what it says.
+4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the
+   choosers left out. Tell the user all three.
+5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`).
+   `choicegraph estimate NAME --accept` makes them the project's own: only when the user asks.
+
+## The browser app
+
+`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the
+user wants to see or change things themselves: a model as a table of terms and alternatives, coefficients, settings and
+the run order, starting and watching a run, and saved runs side by side. It works on the project's own files, so their
+edits and yours show up for each other. You don't need it for your own work, as `lint`, `spec show` and `compare` say
+the same in text. A calibration or an estimation is started from the command line.
+
+The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
+this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from
+another machine, pick a port with `--port N` and forward that port over SSH.
 
 ## A big run
 

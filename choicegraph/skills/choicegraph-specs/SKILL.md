@@ -57,7 +57,8 @@ Read a reference page when you need its rules, not all of them first:
    `choicegraph explain RUN MODEL --shares`: check that the shares moved the way the change should move them.
    `choicegraph explain RUN MODEL --where option=WALK` says why choosers chose it, and `--where key=ID --detail` prints
    one choice's utility term by term. `labels:` in the spec gives the terms plain names there.
-   `--what-if parking=2` says who would switch if that part of the utility counted double, without another run.
+   `--what-if parking=2` says who would switch if that part of the utility counted double, without another run; it needs
+   a run made with `method: eet`, the default (the ActivitySim starters set `monte_carlo`).
 8. **A new model** also needs its step. In a package of the project's own, add its name under a stage of `steps:` in
    `package.yaml`, and make sure the package is in `run:` of `project.yaml`. In a package that comes from a parent, leave
    `package.yaml` alone: put the spec in the project's `packages/NAME/models/` and write
