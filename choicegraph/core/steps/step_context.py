@@ -113,6 +113,10 @@ class _Prepare:
         self._table = table or (lambda name: ctx.table(name, small=name in kept_narrow))
         self.key = project.declarations.entities[model.choosers].key
         self.positions: dict = {}  # the data contexts' row positions, shared by every chunk
+        others = {snap.world.zones, model.alternatives_from, *(t for t, _ in snap.relations(model.choosers).values())}
+        # the other tables as they stand now: one that the step changes from here on would be read beside rows from before
+        read = (others & project.declarations.entities.keys()) - {model.choosers}
+        self._then = {str(t): self._stands(str(t)) for t in read}
         self.adds: pl.DataFrame | None = None
         self._compiled: CompiledModel | None = None
         p = model.prepare
@@ -137,7 +141,29 @@ class _Prepare:
             )
         return narrow_frame(out, skip={self.key})
 
+    def _stands(self, name: str) -> tuple[pl.DataFrame | None, pl.DataFrame | None]:
+        """A table's stored rows and the columns made for the run; the same objects until one is written."""
+        return self.project.world._rows.get(name), self.project._held.stamp(name)[0]
+
+    def _unchanged(self, name: str) -> None:
+        """Refuse to read a table that has changed since the rows were made ready: they hold its old values. A column
+        that is new since then does not matter."""
+        was, now = self._then.get(name), self._stands(name)
+        if was is None or all(a is b for a, b in zip(was, now, strict=True)):
+            return
+        for old, new in zip(was, now, strict=True):
+            if old is None or old is new:
+                continue
+            for c in old.columns:
+                if new is None or c not in new.columns or not old[c].equals(new[c]):
+                    raise SpecError(
+                        f"{self.model.name}: {name}.{c} has changed since the step called prepare(), so the model would "
+                        f"read old and new values together; prepare the model again after the change"
+                    )
+        self._then[name] = now
+
     def table(self, name: str) -> pl.DataFrame:
+        self._unchanged(name)
         found = self._tables.get(name)
         if found is None:
             found = self._tables[name] = self._table(name)
@@ -669,19 +695,31 @@ class StepContext:
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         if self.contract is not None:
             self.contract.columns_of(entity, df, self.project.declarations.entities[entity].key, "attaches")
-        self.project.attach(entity, df)
+        self._write(entity, df)
 
     def keep_columns(self, model: ChoiceModel, keys, values: dict) -> None:
         """Keep columns of the choosers of `model` that a kind computed with its choice (a logsum), for the rows
         `keys`: a column the table declares is stored in it, any other is kept for the run."""
-        e = self.project.declarations.entities[model.choosers]
-        new = pl.DataFrame({e.key: keys, **values})
-        stored = [c for c in values if c in e.attrs]
+        self._write(model.choosers, pl.DataFrame({self.key(model.choosers): keys, **values}))
+
+    def _write(self, entity: str, df: pl.DataFrame) -> None:
+        """Set columns of an entity: those it declares, and the weight, in the world, so that the derived columns and
+        the counts over them see them; any other for the rest of the run."""
+        decl = self.project.declarations
+        e = decl.entities[entity]
+        for c in df.columns:
+            if c in e.derived:
+                raise SpecError(
+                    f"{entity}.{c} is a derived column, which entities.yaml works out; give it another name"
+                )
+            if (link := decl.link(entity, c)) is not None:
+                raise SpecError(f"{entity}.{c} is a link; set it with step.world.link({link.id!r}, sources, targets)")
+        stored = [c for c in df.columns if c in e.attrs or c == WEIGHT]
         if stored:
-            self.project.world.update(model.choosers, new.select(e.key, *stored))
-        rest = [c for c in values if c not in e.attrs]
+            self.project.world.update(entity, df.select(e.key, *stored))
+        rest = [c for c in df.columns if c not in stored and c != e.key]
         if rest:
-            self.project.attach(model.choosers, new.select(e.key, *rest))
+            self.project.attach(entity, df.select(e.key, *rest))
 
     def timetable(self, owner: str, alternatives: str) -> Timetable:
         """The time windows of `owner` (e.g. persons) over the start-end table

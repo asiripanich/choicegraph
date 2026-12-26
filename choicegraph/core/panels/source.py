@@ -198,8 +198,8 @@ class SkimsOfRun(Skims):
             )
         if was not in (None, now):  # None: skims held in memory, which the project makes again as it is loaded
             return "the skims changed after this run, so what reads them can't be worked out: run it again"
-        wrote = [v["digest"] for v in self._state.get("skim_versions") or ()]
-        if wrote[-1:] != [v.digest for v in self._catalog.versions()][-1:]:
+        wrote = [v["iteration"] for v in self._state.get("skim_versions") or ()]
+        if wrote and self._catalog.gone(wrote[-1]):
             return (
                 "the skims that this run wrote are not all there, so what reads them can't be worked out: run it again"
             )

@@ -162,6 +162,25 @@ def test_more_than_the_count_stops_with_the_diagnosis(tmp_path):
     assert "over skip_failed_households: 1 (1)" in text and str(Path("no_alternative/choose.parquet")) in text
 
 
+@pytest.mark.parametrize(
+    "skip, zero, said", [(5, "", "skip_failed_households does"), (0, "true", "allow_zero_probs does")]
+)
+def test_a_model_behind_a_logsum_stops_a_run_that_skips_households_and_the_error_says_so(tmp_path, skip, zero, said):
+    import choicegraph
+    from no_alt_project import make
+
+    root = make(tmp_path, f"skip_failed_households: {skip or 'none'}\n")
+    package = root / "packages" / "t"
+    (package / "package.yaml").write_text("package: t\nsteps:\n  - model: models/after.yaml\n")
+    (package / "models" / "after.yaml").write_text(
+        "model: after\nunit: tours\nalternatives: [a, b]\nlogsums: {first: choose.yaml}\n"
+        f"utilities: [logsum.first]\nallow_zero_probs: {zero or 'false'}\n"
+    )
+    with pytest.raises(NoAlternative, match="first: 2 choosers have no available alternative") as e:
+        choicegraph.open(root).simulate()
+    assert f"{said} not reach into the model behind logsum.first, which after reads, so the run stops" in str(e.value)
+
+
 def test_the_default_is_to_stop(tmp_path):
     import choicegraph
     from no_alt_project import make

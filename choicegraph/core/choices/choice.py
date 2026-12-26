@@ -66,6 +66,9 @@ class ChoiceResult:
     shadow: pl.DataFrame | None = None  # shadow pricing: segment, zone, target, modelled, value, iterations, converged
     margin: np.ndarray | None = None  # method: eet: how far ahead of the runner-up each choice came
     kept: pl.DataFrame | None = None  # run_prepared(keep=...): the key and the named chooser columns, one row per key
+    rounds: int | None = (
+        None  # a model that chooses in rounds: which round each chooser was in (core.world.log.round_mark)
+    )
 
     @classmethod
     def empty(cls, model: str, chooser: str, kind: str = "micro", **fields: Any) -> ChoiceResult:

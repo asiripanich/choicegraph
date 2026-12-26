@@ -417,3 +417,13 @@ def test_two_comparisons_multiply_and_where_takes_a_number_as_its_condition():
     df = pl.DataFrame({"a": [1.0, -1.0, 2.0], "b": [1.0, 1.0, 5.0], "c": [2.0, 2.0, 3.0]})
     flag = ev(ast.parse("where((a > 0) * (b < c), 10, 20)", mode="eval").body)
     assert df.select(flag.alias("v"))["v"].to_list() == [10, 20, 20]
+
+
+# ---------------------------------------------------------------- columns that are not float64
+@pytest.mark.parametrize("name", [n for n in CASES if set(CASES[n][1]) == {"n"}])
+def test_whole_numbers_and_flags_count_as_numbers(name):
+    """A column of whole numbers or flags gives what its values give as float64, which is what a kernel reads."""
+    whole = rows(CASES[name][1], [0, 1, 2, -3, 4_000_000_000_000_000_000])
+    small = rows(CASES[name][1], [False, True])
+    for df in (whole, small):
+        same(reference(OPERATIONS[name], df), reference(OPERATIONS[name], df.cast(pl.Float64)), name)

@@ -35,6 +35,7 @@ import polars as pl
 from ...errors import SpecError
 from ...spec import ChoiceModel, Sequence as SequenceSpec
 from ...timetable import Timetable
+from ..world.log import add_marks, round_mark
 from .choice import ChoiceResult, combine, run_prepared
 
 if TYPE_CHECKING:
@@ -356,6 +357,7 @@ def _on_windows(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFra
         return choosers, data
 
     parts: list[ChoiceResult] = []
+    marks = []
     for r in sorted(rows[seq.rounds].drop_nulls().unique().to_list()):
         df = rows.filter(pl.col(seq.rounds) == r)
         res = run_prepared(compiled, round_chunk, df, streams=ctx.streams, kind="micro", keep=w.read)
@@ -365,7 +367,9 @@ def _on_windows(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFra
         w.fill(res.kept, res.options)
         res.kept = None
         parts.append(res)
+        marks.append(round_mark(res.keys, r))
     result = combine(parts, model, labels=[str(a) for a in w.tt.alt_ids])
+    result.rounds = add_marks(marks)
     if seq.keep and len(result.keys):  # the chosen times, on the chooser rows
         ctx.keep_columns(model, result.keys, {c: w.alts[c].to_numpy()[result.options] for c in seq.keep})
     return result
@@ -386,7 +390,7 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
         raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
     values = sorted(first[seq.rounds].drop_nulls().unique().to_list())
     del first
-    parts = []
+    parts, marks = [], []
     for r in values:  # a round's rows are cut out of the table, and only they are prepared
         res = ctx.run(model, compiled, now().filter(pl.col(seq.rounds) == r))
         if len(res.keys) == 0:
@@ -400,7 +404,10 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
             )
             ctx.keep_columns(model, res.keys, {c: got[c] for c in seq.keep})
         parts.append(res)
-    return combine(parts, model)
+        marks.append(round_mark(res.keys, r))
+    result = combine(parts, model)
+    result.rounds = add_marks(marks)
+    return result
 
 
 def _empty(ctx: StepContext, model: ChoiceModel, keys: pl.Series) -> None:

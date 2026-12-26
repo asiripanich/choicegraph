@@ -40,6 +40,7 @@ from ...narrow import WEIGHT, label_type, narrow, narrowable
 from ...rng import RandomStreams
 from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
 from ..packages.depends import ALL, Names, stored
+from ..tables.stack import is_empty, mixes, sort_of
 from .catalog import SkimCatalog, SkimSource
 from .snapshot import Snapshot
 
@@ -146,6 +147,28 @@ def _same_weight(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.Da
     if unit and not have:
         return current, new.drop(WEIGHT)
     return current, new
+
+
+def _same_sort(name: str, current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.DataFrame | None, pl.DataFrame]:
+    """The stored rows and the new rows, each column with one sort of values. One that holds no value takes the type of
+    the other; text beside numbers would turn the numbers into text, and is refused."""
+    if current is None:
+        return current, new
+    for c in new.columns:
+        if c not in current.columns or sort_of(current.schema[c]) == sort_of(new.schema[c]):
+            continue
+        if is_empty(current[c]):
+            current = current.with_columns(pl.lit(None, new.schema[c]).alias(c))
+        elif is_empty(new[c]):
+            new = new.with_columns(pl.lit(None, current.schema[c]).alias(c))
+        elif said := mixes(current[c], new[c]):
+            raise DataError(f"{name}.{c} {said}; give every row the same sort of values")
+    return current, new
+
+
+def _nulls(name: str, like: pl.Series) -> pl.Series:
+    """A column with no value, of the type and length of another."""
+    return pl.Series(name, [None], like.dtype).new_from_index(0, like.len())
 
 
 def _same_labels(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.DataFrame | None, pl.DataFrame]:
@@ -406,13 +429,14 @@ class World:
         df = self._conform(name, self._drawn(e, df), partial=False)
         df = df.with_columns([pl.lit(None, pl.Int64).alias(c) for c in self._link_columns(name)])
         current = self._rows.get(name)
-        current, df = _same_weight(current, df)
-        current, df = _same_labels(current, df)
         if current is not None and current.height and df.height:
             again = current.filter(pl.col(e.key).is_in(df[e.key].implode()))
             if again.height:
                 self.remove(name, again[e.key].to_numpy())
                 current = self._rows[name]
+        current, df = _same_sort(name, current, df)
+        current, df = _same_weight(current, df)
+        current, df = _same_labels(current, df)
         self._rows[name] = _stack([df] if current is None else [current, df])
         if df.height:
             self._max_key[name] = max(self._max_key.get(name, 0), int(df[e.key].max()))
@@ -477,7 +501,15 @@ class World:
         for c in columns:
             old, fresh = rows[c], (df[c] if aligned else keyed[c])
             wider: pl.DataType | type[pl.DataType]
-            if old.null_count() == old.len() and c not in links and narrowable(fresh.dtype):
+            if sort_of(old.dtype) != sort_of(fresh.dtype):  # text where numbers were, in every row or not at all
+                left = old.head(0) if aligned else old.filter(~hit)
+                if said := mixes(left, fresh):
+                    raise DataError(f"{name}.{c} {said}; give every row the same sort of values")
+                if is_empty(fresh):
+                    fresh = _nulls(c, old)
+                elif is_empty(left):
+                    old = _nulls(c, fresh)
+            if is_empty(old) and c not in links and narrowable(fresh.dtype):
                 wider = narrow(fresh).dtype  # its first values: the column takes its type now, and only widens after
             else:
                 wider = label_type(old.dtype, fresh) or _wider(old, fresh)

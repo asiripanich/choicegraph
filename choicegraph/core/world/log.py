@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -104,6 +104,20 @@ REASON_SCHEMA = {
 }
 
 
+def round_mark(keys, numbers) -> int:
+    """One number that says which choosers chose in which round, to find later that a step has numbered them again. It is
+    a sum over the choosers, so their order does not matter and the marks of a run's blocks add up."""
+    mixed = np.asarray(keys, np.int64).astype(np.uint64) * np.uint64(0x9E3779B97F4A7C15)
+    mixed ^= np.atleast_1d(np.asarray(numbers, np.float64)).view(np.uint64) * np.uint64(0xC2B2AE3D27D4EB4F)
+    mixed = (mixed ^ (mixed >> np.uint64(31))) * np.uint64(0x94D049BB133111EB)
+    return int((mixed ^ (mixed >> np.uint64(29))).sum(dtype=np.uint64))
+
+
+def add_marks(marks: Iterable[int]) -> int:
+    """The mark of the choosers of several marks."""
+    return sum(marks) % 2**64
+
+
 @dataclass
 class ModelInfo:
     chooser: str
@@ -111,6 +125,7 @@ class ModelInfo:
     alternatives: str | None = None  # entity whose keys the options are
     kind: str = "micro"  # micro | fractional
     reasons: bool = True  # whether this model records reasons (some kinds, such as joint choices, do not)
+    rounds: int | None = None  # which round each chooser was in, of a model that chooses in rounds (round_mark)
 
 
 @dataclass
@@ -177,7 +192,12 @@ class ChoiceLog:
         # a step with no choosers gives None
         explains = result.reasons is not None or (have is not None and have.reasons)
         info = ModelInfo(
-            result.chooser, None if labels is None else list(labels), result.alternatives, result.kind, explains
+            result.chooser,
+            None if labels is None else list(labels),
+            result.alternatives,
+            result.kind,
+            explains,
+            result.rounds,
         )
         if have is not None and (have.labels, have.alternatives, have.chooser) != (
             info.labels,
@@ -549,7 +569,12 @@ class ChoiceLog:
         parts: dict[Path, list[Path]] = {}  # a file of the whole log -> the parts' files of it
         for save in dict.fromkeys(saves):  # listed twice when no step of a loop is left to its blocks
             for model, info in json.loads((save / "models.json").read_bytes()).items():
-                info["reasons"] |= models.get(model, info)["reasons"]  # a part with none of its choosers says False
+                have = models.get(model)
+                if have is not None:
+                    info["reasons"] |= have["reasons"]  # a part with none of its choosers says False
+                    if have["rounds"] is not None:
+                        shared = info["chooser"] in partitioned
+                        info["rounds"] = add_marks((have["rounds"], info["rounds"])) if shared else have["rounds"]
                 models[model] = info
                 for path in (p for kind in TABLES for p in _files(save, kind, model)):
                     held = parts.setdefault(path.relative_to(save), [])

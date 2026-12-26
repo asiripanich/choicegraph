@@ -42,7 +42,7 @@ import warnings
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
@@ -50,6 +50,9 @@ from ..._near import closest
 from ...data import Skims
 from ...errors import DataError, SpecError
 from ...machine.files import delete
+
+if TYPE_CHECKING:
+    from ...skimstore import SkimStore
 
 # settings of local.yaml that a run takes as options, each with a flag of its own (--skims-dir)
 INPUTS_OPTION = "inputs_dir"  # the folder of the input files
@@ -194,8 +197,9 @@ class SkimVersion:
     iteration: int
     folder: Path
     digest: str
-    store: Skims  # the opened SkimStore
+    store: SkimStore
     borrowed: bool = False  # reopened from a saved run's folder: this catalog never deletes it
+    over: tuple[int, ...] = ()  # the versions before it, by iteration, that still answer for a skim: it lies over them
 
 
 class SkimCatalog:
@@ -264,17 +268,22 @@ class SkimCatalog:
         return self._versions[-1].iteration + 1 if self._versions else 1
 
     def add_version(self, folder: Path, keep: int | None = 2) -> SkimVersion:
-        """Lay the store just written in `folder` over the skims. Keep the newest
-        `keep` versions on disk and delete older ones (None keeps every version)."""
+        """Lay the store just written in `folder` over the skims, and over the versions before it: a skim that it does
+        not hold is the newest one written. Keep the newest `keep` versions on disk, and those they lie over, and delete
+        the others (None keeps every version)."""
         from ...skimstore import SkimStore, store_digest
 
-        version = SkimVersion(self.next_iteration(), Path(folder), store_digest(folder), SkimStore(folder))
+        store = SkimStore(folder)
+        version = SkimVersion(self.next_iteration(), Path(folder), store_digest(folder), store, over=self._under(store))
         base = self.base()
         if base is not None and not np.array_equal(np.asarray(base.whole.zone_ids), version.store.zone_ids):
             raise DataError(f"skim version {folder} has other zone ids than the skims")
         self._versions.append(version)
         if keep is not None:
-            old, self._versions = self._versions[:-keep], self._versions[-keep:]
+            newest = self._versions[-keep:]
+            needed = {v.iteration for v in newest}.union(*(v.over for v in newest))
+            old = [v for v in self._versions if v.iteration not in needed]
+            self._versions = [v for v in self._versions if v.iteration in needed]
             self._stack = None  # it may lie over an old version
             for v in old:
                 if not v.borrowed:
@@ -284,9 +293,28 @@ class SkimCatalog:
                     delete(v.folder)  # a version this catalog wrote, under the run folder; a save may have dropped it
         return version
 
+    def _under(self, store: SkimStore) -> tuple[int, ...]:
+        """The versions there are that hold a matrix which neither `store` nor a newer one of them does."""
+        above, out = [store], []
+        for v in reversed(self._versions):
+            if any(not any(s.has(*key) for s in above) for key in v.store.keys_for()):
+                out.append(v.iteration)
+            above.append(v.store)
+        return tuple(sorted(out))
+
+    def gone(self, iteration: int) -> list[int]:
+        """The versions that a step which read version `iteration` read, that and those it lies over, and that are no
+        longer here."""
+        have = {v.iteration: v for v in self._versions}
+        return [i for i in (*(have[iteration].over if iteration in have else ()), iteration) if i not in have]
+
     def version_records(self) -> list[dict]:
-        """The versions written so far, as a saved run keeps them: iteration, folder, digest."""
-        return [{"iteration": v.iteration, "folder": str(v.folder), "digest": v.digest} for v in self._versions]
+        """The versions written so far, as a saved run keeps them: iteration, folder, digest, and the iterations of
+        those it lies over."""
+        return [
+            {"iteration": v.iteration, "folder": str(v.folder), "digest": v.digest, "over": list(v.over)}
+            for v in self._versions
+        ]
 
     def reopen(self, records: list[dict]) -> list[str]:
         """Lay the versions of version_records over this catalog again, from the folders where
@@ -302,8 +330,9 @@ class SkimCatalog:
             elif store_digest(folder) != v["digest"]:
                 problems.append(f"skim version {v['iteration']} in {folder} has changed since the run")
             else:
+                over = tuple(v.get("over", ()))
                 self._versions.append(
-                    SkimVersion(int(v["iteration"]), folder, v["digest"], SkimStore(folder), borrowed=True)
+                    SkimVersion(int(v["iteration"]), folder, v["digest"], SkimStore(folder), borrowed=True, over=over)
                 )
         return problems
 
@@ -335,13 +364,23 @@ class SkimCatalog:
         return self._base
 
     def current(self) -> Skims | None:
-        """The skims a model reads: the newest version laid over the stores, or the stores."""
+        """The skims a model reads: the newest version, over the earlier ones that hold a skim it does not, over the
+        stores; or the stores."""
         if not self._versions:
             return self.base()
         newest = self._versions[-1]
         if self._stack is None or self._stack[0] != newest.iteration:
-            self._stack = (newest.iteration, _over(self.base(), newest.store))
+            stack = self.base()
+            for v in self._layers():
+                stack = _over(stack, v.store)
+            assert stack is not None
+            self._stack = (newest.iteration, stack)
         return self._stack[1]
+
+    def _layers(self) -> list[SkimVersion]:
+        """The versions that a model reads, the oldest first."""
+        newest = self._versions[-1:]
+        return [v for v in self._versions if any(v.iteration in n.over for n in newest)] + newest
 
     def record(self) -> dict | None:
         """What the choice log keeps about the skims a model reads."""
@@ -352,7 +391,7 @@ class SkimCatalog:
             out["store"], out["digest"] = self._describe()
         newest = self._versions[-1] if self._versions else None
         out["version"] = None if newest is None else str(newest.folder)
-        out["version_digest"] = None if newest is None else newest.digest
+        out["version_digest"] = "+".join(v.digest for v in self._layers()) or None
         out["iteration"] = None if newest is None else newest.iteration
         return out
 

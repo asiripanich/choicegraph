@@ -158,6 +158,24 @@ def test_a_written_null_lands_and_a_column_takes_the_type_that_holds_old_and_new
     assert firms["employees"].to_list() == [5.0, 9.0, 4.0] and firms["employees"].dtype == pl.Float64
 
 
+def test_a_column_holds_one_sort_of_values(world):
+    """Text for some rows of a column of numbers would turn the numbers into text."""
+    one = pl.DataFrame({"zone_id": [1], "rent": ["low"]})
+    with pytest.raises(DataError, match="zones.rent holds numbers and these rows are text; give every row the same"):
+        world.update("zones", one)
+    with pytest.raises(DataError, match="zones.rent holds numbers and these rows are text"):
+        world.add("zones", one.with_columns(zone_id=3))
+    assert world.snapshot().raw("zones")["rent"].to_list() == [10.0, 20.0]
+    world.update(
+        "zones", pl.DataFrame({"zone_id": [2, 1], "rent": ["high", "low"]})
+    )  # every row: the column is text now
+    assert world.snapshot().raw("zones")["rent"].to_list() == ["low", "high"]
+    world.update("zones", pl.DataFrame({"zone_id": [1, 2], "rent": pl.Series([None, None], dtype=pl.String)}))
+    world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [4]}))  # no value is left that would be mixed
+    world.add("zones", pl.DataFrame({"zone_id": [2, 3], "rent": [5, 6]}))  # zone 2 again, and a new one
+    assert world.snapshot().raw("zones").sort("zone_id")["rent"].to_list() == [4, 5, 6]
+
+
 def test_removing_a_target_nulls_the_links_to_it_and_drops_the_pairs(world):
     world.link("firms.sites", [1, 1, 2], [1, 2, 3])
     world.remove("buildings", [3])

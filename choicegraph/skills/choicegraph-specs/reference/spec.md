@@ -198,7 +198,7 @@ kernel or by large zones, those of the first 1,000 that fail).
 
 A model that reads a logsum also stops when the logsum's own model has no available
 alternative or a blank utility: `allow_zero_probs` and `skip_failed_households` do not
-reach into it.
+reach into it, and the error says so.
 
 **Minus infinity.** `log(dest.size)` of a size of 0 is minus infinity, which closes that
 zone to the chooser and leaves the others: it works like an availability clause. When it

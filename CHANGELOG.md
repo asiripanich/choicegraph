@@ -31,6 +31,18 @@ can change between releases, and no compatibility shims are kept.
   The MTC starter, `examples/mtc_small` and `examples/brisbane` have theirs ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). A step of an extension
   names the packages it needs with [`libraries`](docs/develop/extensions.md).
 
+- **When two steps write skims, a model reads the newest of each.** With road times from one step and transit times from another, models went back to
+  the first step's skims of the store once the second had run. This holds for a scenario that starts from its base run's times too.
+- **`--sample` works in every project**, also where a `data:` function that has no `sample` argument makes the households. It was ignored there.
+
+### Python steps
+
+- **What a step writes to a declared column with `step.attach` is stored**, so derived columns and counts over it follow. They kept the old values.
+- **A table step sets a link** that it names under `writes:` and returns as a column. A changed link that it does not name is an error, as are a table that
+  a step or a `then:` hook returns where nothing reads it, and text for some rows of a column of numbers.
+- **A model that a step made ready with `step.prepare` stops** when the step has changed a table that it reads, in place of mixing old and new values.
+- **A call on a scheduling model of a finished run stops** when a later step has numbered the tours again, and names that step. It gave wrong probabilities.
+
 ### Calibration
 
 - **How sure a target is.** With an `n` column in a target's CSV, the observations behind each row, choicegraph works out the row's sampling
@@ -78,6 +90,10 @@ can change between releases, and no compatibility shims are kept.
 
 ### Model specs
 
+- **Numbers in formulas are float64 everywhere.** `//` and `%` by zero, products past 9e18, and `exp`, `log`, `sqrt`, `sin`, `cos` and `log1p` of a true/false
+  value could differ between a small run and a large one, or were right to a few digits only.
+- A `grid:` of alternatives keeps decimals (1.5) that come after 100 rows of whole numbers. They were cut to whole numbers.
+- The error of a model behind a logsum says that `skip_failed_households` and `allow_zero_probs` do not reach into it.
 - `logsum_via: lots.yaml` in a mode choice spec: where another model reads its logsum, a lot is drawn for each destination with that spec, and
   the logsum goes through it. So destination choice sees how near a lot makes a place. `via.X` reads a column of the lot.
 - In a spec with `od: {via: alt}`, `od.`, `do.` and `dest.` now read the chooser's own trip. Before, lint refused them.

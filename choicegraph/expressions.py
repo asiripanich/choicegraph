@@ -34,14 +34,17 @@ import polars as pl
 
 
 def _num(v: Any) -> Any:
-    """True/False count as 1/0 in arithmetic. numpy would add booleans as "or"
-    (True + True is True), so a sum of conditions would count only once."""
+    """Every number is a float64 in arithmetic, as in the compiled kernels. numpy would add booleans as "or"
+    (True + True is True), so a sum of conditions would count only once; it takes a whole number // 0 to be 0, and
+    a product past about 9e18 wraps around; and the exp of a boolean is a float16, right to 3 or 4 digits."""
+    if isinstance(v, (bool, int)):
+        return float(v)
     a = np.asarray(v)
-    return a.astype(float) if a.dtype == bool else v
+    return a.astype(float) if a.dtype.kind in "biu" else v
 
 
 def _arith(op: Callable[..., Any]) -> Callable[[Any, Any], Any]:
-    """Arithmetic on numbers (True and False as 1 and 0). A zero divisor is not an error: x / 0 is
+    """Arithmetic on numbers (`_num`). A zero divisor is not an error: x / 0 is
     inf, -inf or NaN as it is in pandas, so in ActivitySim's specs, and in the compiled kernels
     (Numba's numpy error model), so numpy's warning about it is silenced."""
 
@@ -55,7 +58,11 @@ def _arith(op: Callable[..., Any]) -> Callable[[Any, Any], Any]:
 def _log(x: Any) -> Any:
     """The natural logarithm; of 0 it is -inf, with no warning, as in the compiled kernels."""
     with np.errstate(divide="ignore"):
-        return np.log(x)
+        return np.log(_num(x))
+
+
+def _of_number(op: np.ufunc) -> Callable[[Any], Any]:
+    return lambda x: op(_num(x))
 
 
 def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
@@ -200,12 +207,12 @@ FUNCTIONS: dict[str, Op] = {
     op.name: op
     for op in (
         Op("log", (1, 1), _log, _pl_or_null(lambda x: x.log()), _t("np.log({0})")),
-        Op("exp", (1, 1), np.exp, lambda x: x.exp(), _t("np.exp({0})")),
+        Op("exp", (1, 1), _of_number(np.exp), lambda x: x.exp(), _t("np.exp({0})")),
         Op("abs", (1, 1), np.abs, lambda x: x.abs(), _t("abs({0})")),
-        Op("sqrt", (1, 1), np.sqrt, _pl_or_null(lambda x: x.sqrt()), _t("np.sqrt({0})")),
-        Op("sin", (1, 1), np.sin, lambda x: x.sin(), _t("np.sin({0})")),
-        Op("cos", (1, 1), np.cos, lambda x: x.cos(), _t("np.cos({0})")),
-        Op("log1p", (1, 1), np.log1p, _pl_or_null(lambda x: x.log1p()), _t("np.log1p({0})")),
+        Op("sqrt", (1, 1), _of_number(np.sqrt), _pl_or_null(lambda x: x.sqrt()), _t("np.sqrt({0})")),
+        Op("sin", (1, 1), _of_number(np.sin), lambda x: x.sin(), _t("np.sin({0})")),
+        Op("cos", (1, 1), _of_number(np.cos), lambda x: x.cos(), _t("np.cos({0})")),
+        Op("log1p", (1, 1), _of_number(np.log1p), _pl_or_null(lambda x: x.log1p()), _t("np.log1p({0})")),
         # a missing number: a NaN in an array, a null in a column
         Op(
             "isnull",

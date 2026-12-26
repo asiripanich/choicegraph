@@ -117,6 +117,9 @@ not touched, and calling twice gives the same answer.
   is what calibrating one model needs: a second tour has no chance on hours its logged first
   tour fills. A project stopped before the step (`run_until`) is refused with a message that says so; drawing
   the earlier rounds on scratch state is not built.
+- **The choosers must still be in the rounds they chose in.** When a later step has numbered the tours again, the call
+  stops and names that step. Give the new numbers a column of their own, or stop the project before that step
+  (`run_until`) and call the model there.
 - **A `sequence:` without a timetable** (vehicle type: each vehicle's `prepare:` counts the household's
   vehicles chosen so far) keeps each round's choice on the chooser rows. The call empties the `keep:`
   columns of the logged choosers on scratch tables, runs the step's rounds, each taking its logged choice and
