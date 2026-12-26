@@ -21,17 +21,21 @@ from ..reporting.progress import counted
 # A model step's memory budget in MB (project.yaml chunk_mb:, or the step's own),
 # set by the project around the whole step, so the models of every kind run in chunks.
 CHUNK_MB: ContextVar[float | None] = ContextVar("chunk_mb", default=None)
+# What `chunk_slices` measured in this step: (the model, how many choosers fit). The rounds and segments of a step run one
+# model, and measuring takes longer than a small round. The model is kept so that no other takes its id.
+_FITS: ContextVar[dict[tuple, tuple[CompiledModel, int]]] = ContextVar("fits")
 WORKING_COPIES = 12  # choosers x alternatives arrays: utilities, probabilities, sample, products
 
 
 @contextmanager
 def chunked(mb: float | None) -> Iterator[None]:
     """Run what is inside with model steps chunked to `mb` megabytes (None: one chunk)."""
-    token = CHUNK_MB.set(mb)
+    token, fits = CHUNK_MB.set(mb), _FITS.set({})
     try:
         yield
     finally:
         CHUNK_MB.reset(token)
+        _FITS.reset(fits)
 
 
 @contextmanager
@@ -61,6 +65,12 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
     for their pairs in blocks of their own (engine.LOGSUM_ROWS). The choosers are the prepared
     ones, and a prepared row's own columns are counted too. copies: the numbers per alternative that the
     caller makes of the bound model, over the few a choice makes."""
+    return _measured(compiled, ctx, choosers, mb, copies, **bind)[0]
+
+
+def _measured(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, copies=0, **bind) -> tuple[int, bool]:
+    """What `chunk_rows` says, and whether it was measured on two choosers: the spec's filter: may leave out one or both,
+    and the terms are then not counted."""
     k = min(2, choosers.height)
     head = choosers.head(k)
     probe = compiled.bind(
@@ -71,7 +81,7 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
         / k
     )
     per = 8 * (held + probe.J * (WORKING_COPIES + copies)) + head.estimated_size() / k
-    return max(int(mb * 2**20 // per), 1)
+    return max(int(mb * 2**20 // per), 1), probe.n == 2
 
 
 def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator[pl.DataFrame]:
@@ -159,15 +169,24 @@ def chunk_slices(
 ) -> list[pl.DataFrame]:
     """The rows cut into chunks that fit the step's chunk_mb (one chunk when it is None). The size of
     a chunk is probed on two prepared rows, so the rows' own columns and what the model works out for
-    them are both counted. The cuts are views of the rows, so they cost nothing to hold.
+    them are both counted; a step probes a model once for rows with the same columns, or again at each call until
+    the spec's filter: keeps both rows. The cuts are views of the rows, so they cost nothing to hold.
     `together` names a column of the rows (not a prepare: column) whose runs stay in one chunk."""
     mb = CHUNK_MB.get()
     n = rows.height
     per = n
     if mb and n > 1:
-        probe, pctx = prepare(rows.head(2))
-        per = chunk_rows(compiled, pctx, probe, mb, **bind)
-        del probe, pctx
+        fits = _FITS.get()
+        how = ((k, v if isinstance(v, bool) else v is None) for k, v in sorted(bind.items()))
+        about = (id(compiled), tuple(rows.columns), *how)
+        if about in fits:
+            per = fits[about][1]
+        else:
+            probe, pctx = prepare(rows.head(2))
+            per, right = _measured(compiled, pctx, probe, mb, **bind)
+            if right:
+                fits[about] = compiled, per
+            del probe, pctx
     return cut(rows, max(per, 1), together) or [rows]  # no rows: one empty chunk, so the model still runs
 
 
