@@ -47,7 +47,7 @@ from ...timetable import Timetable
 from ..choices.rounds import Chain
 from ..packages.decl import Declarations
 from ..tables.matrices import OdMatrices
-from ..tables.stack import link_file, stack_files
+from ..tables.stack import link_file, sort_of, stack_files
 from ..world.layout import Layout
 from . import resume, runs
 
@@ -58,6 +58,10 @@ Keys = Callable[[str], pl.Series | None]  # a table -> the keys of some of its r
 
 # what run.json's state says of the files beside it when a run keeps its results only
 NOTHING: dict[str, list] = {"extra": [], "timetables": [], "chains": [], "matrices": [], "skim_versions": []}
+
+# in the run.json of a run in blocks that stopped as it was put together: the steps that wait for every
+# block and have not run, and those whose files were still to be joined
+NOT_RUN = "not_run"
 
 _TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows")
 
@@ -103,12 +107,10 @@ class Held:
             again = [c for c in have.columns if c in df.columns and c != key]
             if again:
                 if labels:
-                    text = [
-                        c for c in again if {_sort_of(part.schema[c]) for part in (have, df)} == {"numbers", "text"}
-                    ]
+                    text = [c for c in again if {sort_of(part.schema[c]) for part in (have, df)} == {"numbers", "text"}]
                     have, df = (part.with_columns(pl.col(text).cast(pl.String)) for part in (have, df))
                 others = have.select(key, *again).join(df, on=key, how="anti")
-                if any(_sort_of(df.schema[c]) != _sort_of(others.schema[c]) for c in again):
+                if any(sort_of(df.schema[c]) != sort_of(others.schema[c]) for c in again):
                     others = self._rows(entity, others, keys(entity))  # not those that have left the table since
                 if clash := _clash(df, others):
                     raise DataError(f"{entity}.{clash}; give one of them another name")
@@ -147,7 +149,7 @@ class Held:
             if label is None or column not in df.columns:
                 continue
             # a later step may have put text in its place, which no False belongs in
-            if _sort_of(df.schema[column]) in ("true/false", "numbers", "nulls"):
+            if sort_of(df.schema[column]) in ("true/false", "numbers", "nulls"):
                 df = df.with_columns(pl.col(column).fill_null(False))
         return df
 
@@ -242,7 +244,7 @@ def _clash(df: pl.DataFrame, others: pl.DataFrame) -> str:
     """Which column of the new rows df and of the rows `others`, which hold it already, would mix two sorts of values,
     or ''. Numbers and true/false make numbers."""
     for c in others.columns[1:]:
-        held, new = _sort_of(others.schema[c]), _sort_of(df.schema[c])
+        held, new = sort_of(others.schema[c]), sort_of(df.schema[c])
         if held != new and {held, new} != {"numbers", "true/false"} and not _empty(df[c]) and not _empty(others[c]):
             return f"{c} holds {held} and these rows are {new}"
     return ""
@@ -263,15 +265,6 @@ def _stacked(df: pl.DataFrame, others: pl.DataFrame) -> pl.DataFrame:
             df = df.with_columns(pl.lit(None, others.schema[c]).alias(c))
     parts = (part.with_columns(pl.selectors.enum().cast(pl.String)) for part in (df, others))
     return pl.concat(parts, how="diagonal_relaxed")
-
-
-def _sort_of(dtype: pl.DataType) -> str:
-    """The sort of values that a column of this type holds, in a message's words."""
-    if dtype.is_numeric():
-        return "numbers"
-    base = dtype.base_type()
-    names = {pl.String: "text", pl.Enum: "text", pl.Categorical: "text", pl.Boolean: "true/false"}
-    return names.get(base) or f"{base.__name__.lower()}s"  # lists, dates
 
 
 def write(project: Project, folder: Path, part: bool, kept: bool = True) -> dict:
@@ -354,7 +347,10 @@ def merge(saves: list[Path], states: list[dict], out: Path, partitioned: frozens
             windows=np.concatenate([tt.windows for tt in windows]),
         )
     for chained, lasts in chains.items():
-        lasts = rows(chained[0], lasts)
+        lasts = [c for c in rows(chained[0], lasts) if len(c)]  # an empty one says nothing of the type of the keys
+        if not lasts:
+            whole.chains[chained] = Chain()
+            continue
         whole.chains[chained] = Chain()
         whole.chains[chained].update(
             *(np.concatenate([getattr(c, part) for c in lasts]) for part in ("keys", "positions", "choosers"))

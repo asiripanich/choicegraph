@@ -4,11 +4,11 @@ block of a run in blocks (core.parallel.blocks, `--workers N` or `--blocks B`).
 A block never waits for another block; the project it holds calls its `Team`:
 
     team.sum("od_matrices NAME", m)   # a block saves its share of the trip matrices and the combine phase adds them up
-    team.once("step ...", fn)         # a step that runs once for the whole region is put off to the combine phase
     team.add_skipped(n)               # households skipped so far, over every block (one counter)
 
 `ALONE`, the team of a run in one piece, returns what its calls are given, so the code that calls a team needs no
-second path. A step where households meet (shadow prices) runs in the shared phase.
+second path. A step where households meet (shadow prices) runs in the shared phase, and one that runs once for the whole
+region waits for the combine phase (`StepDecl.waits`).
 
 The shared phase runs on one process, or on `--workers` processes (`processes.run_team`): each holds a keyed share of the
 households (the split the blocks make, so a block reads one process's save), and the processes meet where households do:
@@ -105,10 +105,9 @@ OD_SUM = "od_matrices "  # what a block calls a sum of trip matrices: this, then
 
 class BlockTeam(_Counting):
     """One block of a run in blocks (core.parallel.blocks): it never waits for another block. What the blocks add up
-    it leaves for the combine phase, and a step that runs once is put off to the combine phase too.
+    it leaves for the combine phase.
 
         team.sum("od_matrices NAME", m)   # this block's share goes to <save>/sums/NAME.npz; its own is returned
-        team.once("step ...", fn)         # not run here: the run puts it off until every block has finished
         team.add_skipped(n)               # households skipped so far, over every block (one counter)
 
     Any other call is a step whose households meet; the plan puts such a step in the shared phase, so this is a TeamError."""
@@ -134,7 +133,10 @@ class BlockTeam(_Counting):
         raise TeamError(f"{what!r}: households meet in this step, which a block cannot do; run it in the shared phase")
 
     def once(self, what: str, fn: Callable[[], Any]) -> Any:
-        return None  # put off to the combine phase
+        raise TeamError(
+            f"{what!r}: a block cannot run what runs once for every household: the other blocks run beside it. Do that in "
+            "a python step of its own with writes: [], which runs once after the blocks"
+        )
 
 
 def add(values: list) -> Any:

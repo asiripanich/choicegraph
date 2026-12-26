@@ -149,7 +149,7 @@ def called(folder: Path) -> str:
     return f"{folder.parent.name}/{folder.name}" if whole else folder.name
 
 
-def _disk(folder: Path) -> int:
+def disk(folder: Path) -> int:
     """The bytes of a run's files. A run that is going may take a file or a folder away while they are counted."""
     size = 0
     for top, _, names in os.walk(folder):  # passes over a folder that is gone
@@ -179,7 +179,7 @@ def list_runs(root: str | Path) -> list[dict]:
         except (OSError, ValueError, KeyError):
             meta = {"status": "unreadable"}
         meta["status"] = status(meta)
-        out.append({"name": folder.name, "meta": meta, "bytes": _disk(folder)})
+        out.append({"name": folder.name, "meta": meta, "bytes": disk(folder)})
     return out
 
 

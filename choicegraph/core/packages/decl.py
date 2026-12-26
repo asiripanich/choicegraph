@@ -164,6 +164,10 @@ class StepDecl:
         "" when it can."""
         return ""
 
+    def waits(self, project: Project) -> bool:
+        """Whether a block passes the step by: it runs once for the whole region, after the blocks (its `in_blocks`)."""
+        return False
+
     def joins(self) -> bool:
         """Whether each block writes a part of the step's files, which the combine phase joins (join_blocks)."""
         return False

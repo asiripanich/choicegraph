@@ -27,12 +27,12 @@ from ..packages.phases import BLOCKS, COMBINE
 from ..panels import kept
 from ..project import Project
 from ..reporting import runlog
-from ..reporting.progress import Tell
+from ..reporting.progress import SCHEMA, Tell
 from ..saved import resume, runs, state
 from ..settings.options import STATE_OPTION
 from ..tables import expr as cexpr
 from ..tables.summaries import Summary, merged, partial, whole_region
-from ..world.layout import Layout
+from ..world.layout import WORKING, Layout
 from ..world.links import partitioned_entities
 from .merge import merge, read_skipped, read_steps, write_skipped
 from .processes import Job
@@ -137,56 +137,61 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
     plan, folder, saving, carried = job.plan, job.folder, job.out is not None, job.carried
     assert carried is not None  # the phases before this one ran
     later = plan.in_phase(COMBINE)
-    merging = saving or bool(later)  # the steps put off read every block's choices and tables, also with --no-save
+    if not saving and not later:
+        return  # nobody reads what the blocks left
     decl = job.request.decl()
     declarations = decl.declarations(job.request.packages)
     save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
-    if merging:
-        meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
-        if looped is None:
-            skipped, steps = read_skipped([*before, *saves]), [read_steps(before), read_steps(saves)]
-        else:  # the passes before the last are gone, and no block saw the last skim version
-            skipped, steps = looped.skipped, looped.steps
-            meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
-            meta["state"]["skim_versions"] = state.rebase(carried.versions, folder, folder)
-        write_skipped(skipped, folder)
-        if (rows := pl.concat(steps)).height:
-            rows.write_csv(Layout(folder).steps)
-        meta["skipped"] = skipped_share(len(carried.skipped), carried.skip_total)
-        meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
-        if not (folder / runs.CONFIG).exists():
-            runs.write_config(decl, folder)
-        meta["name"] = job.name
-        meta.update(job.warm.record())
-        if runs.is_run(folder):  # merge reads a block's times: the run began before its blocks, and has no end yet
-            meta.update(started=runs.read(folder).get("started"), ended=None, seconds=None)
-        # read by the project loaded below, which works out the summaries: the run has no end yet
-        runs.write(folder, {**meta, "status": "running", "saved_run": True})
-        base = folder
-        packages = job.request.packages or decl.packages
-        sums = read_sums(declarations, packages, saves)
-        put_off = [declarations.packages[p.package].steps[p.index] for p in later]
-        parts = {} if job.segments is None else kept.read_parts(saves)
-        more = [] if job.segments is None else kept.reads(declarations, list(packages), job.segments, parts)
-        only = needed(declarations, packages, sums, put_off, more)
-    else:
-        base, only, sums, parts = before[0], {}, {}, {}
-    project = Project._load(base, only=only, run_dir=folder if merging else None)
+    meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
+    if looped is None:
+        skipped, steps = read_skipped([*before, *saves]), [read_steps(before), read_steps(saves)]
+    else:  # the passes before the last are gone, and no block saw the last skim version
+        skipped, steps = looped.skipped, looped.steps
+        meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
+        meta["state"]["skim_versions"] = state.rebase(carried.versions, folder, folder)
+    write_skipped(skipped, folder)
+    meta["skipped"] = skipped_share(len(carried.skipped), carried.skip_total)
+    meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
+    if not (folder / runs.CONFIG).exists():
+        runs.write_config(decl, folder)
+    meta["name"] = job.name
+    meta.update(job.warm.record())
+    # merge reads a block's times: the run began before its blocks, and has no end yet
+    began = runs.read(folder) if runs.is_run(folder) else {}
+    meta["git"] = began["git"] if "git" in began else runs.git_state(decl.root)
+    if began:
+        meta.update(started=began.get("started"), ended=None, seconds=None)
+    # read by the project loaded below, which works out the summaries
+    joins = [p for p in plan.in_phase(BLOCKS) if declarations.packages[p.package].steps[p.index].joins()]
+    left = {state.NOT_RUN: [str(planned) for planned in [*later, *joins]]} if later or joins else {}
+    runs.write(folder, {**meta, **left, "status": "running", "saved_run": True})
+    packages = job.request.packages or decl.packages
+    sums = read_sums(declarations, packages, saves)
+    put_off = [declarations.packages[p.package].steps[p.index] for p in later]
+    parts = {} if job.segments is None else kept.read_parts(saves)
+    more = [] if job.segments is None else kept.reads(declarations, list(packages), job.segments, parts)
+    only = needed(declarations, packages, sums, put_off, more)
+    project = Project._load(folder, only=only, run_dir=folder)
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
     if looped is not None:
         assert plan.loop is not None  # `looped` is what a loop in passes leaves
-        project._take_loop(plan.loop.name, looped.rows, looped.averages, looped.made)
+        project._take_loop(plan.loop.name, looped.rows, looped.averages, looped.made, looped.shadow_rounds)
     for planned in plan.in_phase(BLOCKS):
         if plan.loop is not None and plan.loop.holds(planned.position):
             continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
         loaded.packages[planned.package].steps[planned.index].sum_blocks(project, saves)
-    for planned in later:
-        project._run_once(planned.package, planned.index)
+    try:
+        for planned in later:
+            project._run_once(planned.package, planned.index)
+    finally:  # of a run that stops here too
+        rows = pl.concat([*steps, pl.DataFrame(project.progress.rows, schema=SCHEMA)])
+        if rows.height:
+            rows.write_csv(Layout(folder).steps)
     if saving:
         for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]
             step.join_blocks(saves, folder, partitioned_entities(declarations))
-        if looped is not None:
+        if looped is not None or later:  # what no block ran
             told = resume.record(project)
             meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
         # everything but the summaries is there: when one of them stops the run, it can be read back
@@ -196,7 +201,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             kept.write(project, job.segments, folder, parts, summaries)
     del project
     if saving:
-        for name in ("blocks", "shared", "passes", "tail"):
+        for name in WORKING:
             shutil.rmtree(folder / name, ignore_errors=True)
         if not save_state:  # as a run on one process leaves it
             state.drop(folder)

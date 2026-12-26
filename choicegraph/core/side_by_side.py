@@ -27,7 +27,7 @@ from ..errors import SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
-from .launch import NotRun, base_folder, has_loop, option_pairs, package_list
+from .launch import NotRun, base_folder, has_loop, option_pairs, package_list, parse_workers
 from .lint.graph import describe
 from .parallel import budget
 from .reporting.colour import mark, show
@@ -265,6 +265,12 @@ def _refuse(args, names: list[str | None]) -> None:
             f"{', '.join(given)} cannot go with {several}: each is saved to {where}, "
             f"so run them one by one to {'name them' if '--name' in given else 'do that'}"
         )
+    try:
+        parse_workers(args.workers)
+    except SpecError as exc:
+        raise NotRun(str(exc)) from None
+    if args.blocks is not None and args.blocks < 1:
+        raise NotRun("--blocks is at least 1")
     if args.at_once is not None and args.at_once < 1:
         raise NotRun("--at-once is at least 1")
     if args.seeds is not None and (args.seeds < 1 or args.no_save):
