@@ -265,6 +265,7 @@ A [study](studies.md) made by `choicegraph study` is listed too; it opens on the
 
 ### A calibration
 
+
 **Calibrate it**, beside **Run the model**, starts a [calibration](calibration.md). You write its file and its targets first
 ([how to](calibration.md#1-write-the-calibration)); the app lists what it finds in `calibrations/`. The targets in these pictures are made up.
 
