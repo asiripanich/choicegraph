@@ -275,6 +275,10 @@ Use `weight:` only when two targets cannot both be met. How precise a target can
 
 ## How sure is a target?
 
+```{raw} html
+:file: _generated/showcase/video-how-sure-is-a-target.html
+```
+
 A share that a survey worked out from 19 tours is not known to a percentage point. Say how many **observations** are
 behind each row, in an `n` column, and choicegraph does three things with it:
 
