@@ -309,6 +309,7 @@ def load_inputs(
             had = pl.concat([had, listed.get(table, had.clear())])
             left.dropped[table] = had.filter(~had.is_in(kept[table].implode()))
         if world._slice is not None:
+            world._check_keys(table, df[entity.key])  # its rows of one key may be in two processes
             if df.height:  # new_keys counts on from the last key of the table, whoever holds it
                 world._max_key[table] = max(world._max_key.get(table, 0), int(df[entity.key].max()))
             mine = _mine(world, table, df[entity.key], links, left.elsewhere)

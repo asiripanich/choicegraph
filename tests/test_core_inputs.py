@@ -215,6 +215,16 @@ def each_process(root, **options):
     return [Project(ProjectDecl.load(root), None, options, team=OneOf(rank, 3)) for rank in range(3)]
 
 
+def test_a_key_that_a_file_has_twice_stops_every_process_as_the_tables_load(tmp_path):
+    """Also one that holds the household of neither row."""
+    root = project(tmp_path)
+    file = root / "inputs" / "persons.csv"
+    pl.read_csv(file).with_columns(pl.col("PERID").replace(400, 2)).write_csv(file)  # of households 200 and 2
+    for team in (Team(), *(OneOf(rank, 3) for rank in range(3))):
+        with pytest.raises(DataError, match="^persons: key 'person_id' has duplicates"):
+            Project(ProjectDecl.load(root), team=team)
+
+
 @pytest.mark.parametrize("table, link", [("lifts", "rider"), ("visits", "guest")])
 def test_a_row_of_two_households_that_two_processes_hold_keeps_its_link(tmp_path, table, link):
     """It is in the process of the first, which knows that what the other link leads to is missing there."""

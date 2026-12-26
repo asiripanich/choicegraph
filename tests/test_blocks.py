@@ -577,15 +577,20 @@ def test_a_key_that_two_blocks_gave_stops_the_run(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "table, says", [("tours", "that add rows of tours: work.make_tours. "), ("persons", "data: function")]
+    "table, data, says",
+    [
+        ("tours", "data.py:build", "that add rows of tours: work.make_tours. "),
+        ("persons", "data.py:build", "so data: data.py:build gave them"),
+        ("persons", None, "so its input is not the same each time it is read"),
+    ],
 )
-def test_the_run_that_stops_at_a_key_of_two_blocks_says_who_gave_it(tmp_path, table, says):
+def test_the_run_that_stops_at_a_key_of_two_blocks_says_who_gave_it(tmp_path, table, data, says):
     decl = ProjectDecl.load(shadow_with_tours(tmp_path / "project", "ctramp")).declarations()
     files = [tmp_path / "0.parquet", tmp_path / "1.parquet"]
     for file in files:
         pl.DataFrame({decl.entities[table].key: [7]}).write_parquet(file)
     with pytest.raises(DataError, match=says):
-        _each_key_once(table, files, decl)
+        _each_key_once(table, files, decl, data)
 
 
 KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id", "tours": "tour_id"}

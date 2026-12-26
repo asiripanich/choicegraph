@@ -148,7 +148,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
     decl = job.request.decl()
     declarations = decl.declarations(job.request.packages)
     save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
-    meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
+    meta = merge(saves, folder, declarations, partitioned_entities(declarations), before, decl.data)
     if looped is None:
         skipped, steps = read_skipped([*before, *saves]), [read_steps(before), read_steps(saves)]
     else:  # the passes before the last are gone, and no block saw the last skim version

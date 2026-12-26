@@ -411,10 +411,14 @@ class World:
             df = df.select(e.columns).with_columns(pl.col(WEIGHT).cast(pl.Float64))
             if (df[WEIGHT] < 0).any():
                 raise DataError(f"{name}: negative weights")
-        if not _all_different(df[e.key]):
-            raise DataError(f"{name}: key {e.key!r} has duplicates")
+        self._check_keys(name, df[e.key])
         df = df.with_columns(pl.col(e.key).cast(pl.Int64))
         return df.with_columns(narrow(df[c]) for c in df.columns if c != e.key and narrowable(df[c].dtype))
+
+    def _check_keys(self, name: str, keys: pl.Series) -> None:
+        """Raise DataError when a key is there twice."""
+        if not _all_different(keys):
+            raise DataError(f"{name}: key {keys.name!r} has duplicates")
 
     def _link_columns(self, name: str) -> list[str]:
         return [link.name for link in self.decl.one_links(name)]
