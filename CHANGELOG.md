@@ -27,6 +27,9 @@ can change between releases, and no compatibility shims are kept.
 - **Any number a run gives can be a target**: a Python summary, a `min` or a `max`, or a choice whose probabilities a calibration cannot
   work with. Name the shift that moves it, with `link:`, and each pass runs the models again, counts the number and learns how strongly the shift
   pulls. These were refused before.
+- **Carry on a calibration that stopped**: `choicegraph calibrate NAME --resume` goes on from the last pass, after Ctrl-C, a failure or a killed
+  process, and ends in the same coefficients as one that never stopped. With `--passes` it gives more passes to one that used them up. When a target
+  has changed since, it starts from the best shifts so far.
 
 ### The browser app
 

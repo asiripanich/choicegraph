@@ -173,6 +173,15 @@ VIDEOS = (
         section="#any-number-a-run-gives",
     ),
     Video(
+        "carry-on-a-calibration",
+        "Carry on a calibration that stopped",
+        "1:05",
+        "calibration",
+        "A calibration stopped by Ctrl-C, a full disk or a shutdown goes on from its last pass, and ends in the same constants.",
+        commit="03a666e9108db8ef00ce0385acf2a55f48ea1934",
+        section="#carry-on-a-calibration-that-stopped",
+    ),
+    Video(
         "shadow-prices",
         "Shadow prices come over too",
         "1:09",

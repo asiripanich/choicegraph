@@ -71,3 +71,37 @@ def reported(dest: Path) -> Path:
     for name in ("modes", "tight"):
         assert main(["calibrate", name, str(city), "--option", "households=600"]) == 0
     return city
+
+
+def counted(city: Path, target: float, link: str = "low_train") -> Path:
+    """The city with a Python summary (the share of low-income tours by train) as a target, moved by a constant of its
+    own, beside the high incomes' shares, which two other constants move."""
+    cg = choicegraph.open(city, options={"households": 600})
+    cg.run_until("tour_mode")
+    call = cg.model("tour_mode").with_coefficients({"asc[*/bike]": -3.3, "asc[*/walk]": 1.3})
+    income = cg.view("tours").select(pl.col(call._key).alias("key"), "income_group")
+    high = call.probabilities().join(income, on="key").filter(pl.col("income_group") == "high")
+    tours = high["key"].n_unique()
+    high = high.group_by("income_group", tour_mode="alternative").agg(target=pl.col("prob").sum() / tours)
+    travel = city / "packages" / "travel"
+    (travel / "counts.py").write_text(
+        "import polars as pl\n\n\n"
+        "def low_train(tours):\n"
+        "    low = tours.filter(pl.col('income_group') == 'low')\n"
+        "    return low.select(share=(pl.col('tour_mode') == 'train').mean())\n"
+    )
+    file = travel / "models" / "summaries.yaml"
+    line = "  low_train: {python: counts.low_train, reads: [tours.tour_mode, tours.income_group]}\n"
+    file.write_text(file.read_text().replace("targets:\n", line + "targets:\n"))
+    (city / "calibrations" / "modes" / "low.csv").write_text(f"target\n{target}\n")
+    (city / "calibrations" / "modes" / "calibration.yaml").write_text(
+        "targets:\n"
+        "  low_train: {file: low.csv, value: share, tolerance: 0.02}\n"
+        "  modes_by_income: {tolerance: 0.005, file: high.csv}\n"
+        "parameters:\n"
+        f"  - {{rows: {{tour_mode: 'asc[low/train]'}}, name: low train, move: [-3, 3]{link and f', link: {link}'}}}\n"
+        "  - {rows: {tour_mode: 'asc[*/bike|walk]'}, group: alt, name: asc, move: [-2, 2]}\n"
+        "passes: 8\n"
+    )
+    high.filter(pl.col("tour_mode").is_in(["bike", "walk"])).write_csv(city / "calibrations" / "modes" / "high.csv")
+    return city

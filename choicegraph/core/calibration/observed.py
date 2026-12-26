@@ -90,6 +90,13 @@ def worked_out(project: ProjectDecl, cal: Calibration, say: Callable[[str], None
     return replace(cal, targets=tuple(made.get(g.name, g) for g in cal.targets))
 
 
+def as_last(project: ProjectDecl, cal: Calibration) -> Calibration:
+    """The calibration with the targets its survey gave the last time, whose CSVs are there: nothing is read again."""
+    folder = project.root / calibration.FOLDER / cal.name / SURVEY
+    given = (replace(g, file=str(folder / f"{g.name}.csv")) if g.surveyed else g for g in cal.targets)
+    return replace(cal, targets=tuple(given))
+
+
 def _read(project: ProjectDecl, survey: calibration.Survey, where: str) -> ProjectDecl:
     """The survey project, without what only our runs need."""
     if not (survey.project / "project.yaml").is_file():
