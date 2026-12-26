@@ -424,6 +424,74 @@ tr.run-stopped td, tr.run-failed td { color: var(--bad); }
 details.summary { border-top: 1px solid var(--line); padding: 8px 0; }
 details.summary summary { cursor: pointer; }
 
+/* the report of a calibration, on the Results screen */
+.vtabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin: 0 0 14px; max-width: 980px; }
+.calib .card h2 { font-size: 16px; }
+.verdict > p { max-width: 720px; }
+.vbig { font-size: 16px; margin: 4px 0 10px; }
+.vbig strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+.vbig .mut { font-size: 13px; margin-left: 8px; }
+.vmet { color: var(--good); }
+.voff { color: var(--bad); }
+.vbar { position: relative; height: 8px; border-radius: 4px; background: #e6d3c4; max-width: 460px; }
+.vbar i { display: block; height: 8px; border-radius: 4px; background: var(--good); }
+.vbar b { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: var(--ink); }
+.vleft { list-style: none; margin: 0 0 6px; padding: 0; }
+.vleft li { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; }
+.vnext { margin: 14px 0 0; padding: 10px 14px; }
+.vnext:not(.good) { background: var(--soft); }
+.vnext p + p { margin-top: 4px; }
+.vnext code { user-select: all; }
+.vband { width: 18px; height: 12px; background: #dcefe3; border-radius: 2px; }
+.vtarget { margin-top: 20px; }
+.vhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.calib .vhead h3 { margin: 0; }
+.vhead .chip { margin: 0; }
+.vchart { grid-template-columns: minmax(130px, max-content) minmax(140px, 1fr) repeat(3, max-content) minmax(76px, max-content); column-gap: 18px; }
+.vchart.sampled { grid-template-columns: minmax(130px, max-content) minmax(140px, 1fr) repeat(4, max-content) minmax(76px, max-content); }
+.vfew { color: #6f5500; background: #fbf1cc; border-radius: 3px; padding: 0 4px; font-weight: inherit; }
+.vfew.far { font-weight: 600; box-shadow: inset 0 0 0 1.5px currentColor; }
+.vthin { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #fbf1cc; color: #5c4700; font-size: 13px; max-width: 838px; }
+.vchart .vfew { margin-right: -4px; }
+.vchart .crow { column-gap: 18px; }
+.vscale { display: flex; justify-content: space-between; color: var(--mut); }
+.vscale span { flex: 1; text-align: center; }
+.vscale span:first-child { text-align: left; }
+.vscale span:last-child { text-align: right; }
+.vgroup > span { grid-column: 1 / -1; font-weight: 600; padding: 12px 0 4px; }
+.vname { border: 0; background: transparent; padding: 5px 0; text-align: left; line-height: 1.25; }
+.vname::before { content: "\25b8"; content: "\25b8" / ""; display: inline-block; width: 14px; color: var(--mut); font-size: 11px; }
+.vname[aria-expanded="true"]::before { content: "\25be"; content: "\25be" / ""; }
+.vname:hover { color: var(--acc); }
+.vplot { height: 27px; margin: 0 8px; }
+.vplot > em { position: absolute; top: 0; bottom: 0; background: #dcefe3; }
+.vplot > .zero { background: var(--good); opacity: .55; }
+.vplot > b { position: absolute; top: 13px; height: 2px; background: #9a9dab; }
+.vplot > span { position: absolute; top: 8px; margin-left: -6px; line-height: 0; }
+.vplot u { position: absolute; left: -9px; top: 5px; color: var(--mut); text-decoration: none; }
+.crow.data.on, .vshifts tr.on > td { background: var(--acc-bg); }
+.vwhy { grid-column: 1 / -1; background: var(--acc-bg); }
+.vdetail { padding: 8px 14px 14px; }
+.vdetail .cwarn { max-width: 720px; margin-top: 8px; }
+.vmoves { border-collapse: collapse; margin-top: 8px; }
+.vmoves th, .vshifts th, .vcells th { font-weight: 500; font-size: 12px; color: var(--mut); text-align: left; }
+.vmoves th, .vmoves td { padding: 3px 18px 3px 0; }
+.calib .r { text-align: right; }
+.vshift { position: relative; display: block; width: 180px; height: 12px; background: linear-gradient(var(--edge-strong), var(--edge-strong)) 50% 0 / 1px 100% no-repeat; }
+.vshift i { position: absolute; top: 1px; height: 10px; min-width: 1px; background: #8f7bd0; }
+.vshifts { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.vshifts th, .vshifts > tbody > tr > td { padding: 3px 34px 3px 0; border-bottom: 1px solid var(--thin); }
+.vshifts > tbody > tr.on > td { border-bottom-color: transparent; }
+.vcells { max-height: 320px; overflow: auto; padding-left: 14px; }
+.vcells table { border-collapse: collapse; }
+.vcells td, .vcells th { padding: 3px 24px 3px 0; }
+.vshifts tr.on p { padding: 4px 0 8px 14px; }
+.vpasses summary { cursor: pointer; }
+.vpasses summary h2 { display: inline; margin-right: 8px; }
+.vpasses > p { margin-top: 10px; }
+.vnotes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--mut); max-width: 760px; }
+.vnotes li + li { margin-top: 4px; }
+
 /* the Compare screen: its colours for runs are in compare-numbers.js */
 .compare .main { background: var(--soft); display: flex; flex-direction: column; gap: 14px; padding: 18px 22px 60px; }
 .compare .main > *, .cresult > * { flex: none; }
@@ -625,6 +693,8 @@ details.summary summary { cursor: pointer; }
 .cbarset { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 0; }
 .few .cbarset { opacity: .5; }
 .cbar { display: flex; align-items: center; gap: 6px; height: 13px; }
+.cbar { position: relative; }
+.cwhisker { position: absolute; top: 5px; height: 3px; min-width: 2px; background: var(--ink); box-shadow: 0 0 0 1px #fff; }
 .cbar i { height: 10px; min-width: 1px; border-radius: 0 3px 3px 0; }
 .cbar .cnum { font-size: 11.5px; line-height: 1; color: var(--mut); }
 .ctable { overflow-x: auto; }
@@ -637,6 +707,51 @@ details.summary summary { cursor: pointer; }
 .ctable tbody th.cunder { padding-left: 14px; }
 .ctable .cchange { padding: 0; }
 .cpanel.open .cchart, .cpanel.open .cvalues { overflow-x: auto; }
+
+/* what the studies take as uncertain, and a row in every run behind it */
+.cuncertain summary { cursor: pointer; }
+.cuncertain summary h2 { display: inline; margin-right: 10px; }
+.cuncertain .cchart { margin-top: 10px; column-gap: 18px; }
+.cuncertain .cchart { grid-template-columns: minmax(90px, max-content) minmax(140px, 1fr) repeat(var(--studies), minmax(0, max-content)); }
+.cuncertain .crow { column-gap: 18px; }
+@media (max-width: 1000px) {
+  .cuncertain .cchart { grid-template-columns: minmax(90px, max-content) repeat(var(--studies), minmax(0, 1fr)); }
+  .cuncertain .cplot, .cuncertain .cdrawn, .cuncertain .crow.last { display: none; }
+}
+.cuncertain .cplot > b { position: absolute; height: 5px; border-radius: 3px; min-width: 2px; }
+.cstudy { font-size: 12.5px; line-height: 1.35; max-width: 270px; padding: 4px 0; overflow-wrap: anywhere; }
+.crow.copens { cursor: pointer; }
+.cruns-of { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; }
+.cruns-of::before { content: "\25B8"; color: var(--mut); display: inline-block; width: 13px; font-size: 11px; }
+.cruns-of[aria-expanded="true"]::before { content: "\25BE"; }
+.cruns-under { background: var(--soft); border-top: 0; }
+.cruns-under > div { grid-column: 1 / -1; min-width: 0; }
+.cevery-run { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px 34px; padding: 12px 16px 14px; }
+.cevery-run.only, p.cevery-run { grid-template-columns: minmax(0, 1fr); }
+.cevery-run h3 { font-size: 13px; }
+.cevery-run h3 .mut { font-weight: 400; font-size: 12px; margin-left: 5px; }
+.clane-of { font-size: 12px; line-height: 1.4; }
+.clane .cplot, .clane-axis .caxis { margin: 0 8px; }
+.clane-axis .caxis { display: block; }
+.clane-axis { grid-column: 1; font-size: 11.5px; margin-top: -6px; }
+.clane .cplot { border-bottom: 1px solid var(--edge); }
+.clane .cplot > b { position: absolute; top: 0; bottom: 0; }
+.cshade { opacity: .13; }
+.cnow { width: 2px; margin-left: -1px; }
+.clane s { position: absolute; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; border: 1px solid #fff; }
+.cmoves { align-self: center; min-width: 0; }
+.cmoves ul { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.cmoves li { display: grid; grid-template-columns: minmax(60px, 120px) minmax(50px, 1fr) 62px 36px; gap: 8px; align-items: center; padding: 1.5px 0; }
+.cmoves li .mono { overflow-wrap: anywhere; line-height: 1.2; }
+.cmoves li .cnum { text-align: right; }
+.cmove { position: relative; height: 11px; }
+.cmove i { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--edge-strong); }
+.cmove b { position: absolute; top: 1px; bottom: 1px; min-width: 1px; border-radius: 2px; }
+.cpale { color: var(--mut); }
+.cpale .cmove b { opacity: .3; }
+.cevery-note { grid-column: 1 / -1; }
+@media (max-width: 1150px) { .cevery-run { grid-template-columns: minmax(0, 1fr); } }
+
 .ctip { position: fixed; z-index: 20; pointer-events: none; background: #fff; border: 1px solid var(--ink); border-radius: 9px; padding: 9px 12px; font-size: 12.5px; box-shadow: 0 10px 26px rgba(20, 20, 40, .14); }
 .ctip > p { margin-bottom: 4px; }
 .ctiprow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 0 7px; align-items: baseline; padding: 3px 0; line-height: 1.35; font-variant-numeric: tabular-nums; }

@@ -1,7 +1,7 @@
 // What the Compare screen shows, as it stands in the address: a link or a reload shows the same, and the back button undoes a
 // click.
 //
-// #compare?base=base&runs=a,,b&f.households=income < 50000&anyway=b&view=values&order=moved&open=tour_mode_choice
+// #compare?base=base&runs=a,,b&f.households=income < 50000&anyway=b&view=values&order=moved&open=tour_mode_choice&row=nest:["TRANSIT"]
 // A run's place in runs is its colour, so one that is taken out leaves its place empty.
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
@@ -12,11 +12,11 @@ export function readHash(hash) {
   const names = (k) => (p.get(k) || "").split(",");
   return {
     base: p.get("base") || "", places: names("runs"), anyway: names("anyway").filter(Boolean), filters,
-    view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "",
+    view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "", row: p.get("open") && p.get("row") || "",
   };
 }
 
-export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "" }) {
+export function writeHash({ base = "", places = [], anyway = [], filters = {}, view = "change", order = "run", open = "", row = "" }) {
   const p = new URLSearchParams();
   if (base) p.set("base", base);
   const last = places.reduce((n, r, i) => r ? i + 1 : n, 0);
@@ -27,9 +27,13 @@ export function writeHash({ base = "", places = [], anyway = [], filters = {}, v
   if (view !== "change") p.set("view", view);
   if (order !== "run") p.set("order", order);
   if (open) p.set("open", open);
+  if (open && row) p.set("row", row);
   const said = p.toString().replace(/%2C/g, ",").replace(/%27/g, "'");
   return `#compare${said ? `?${said}` : ""}`;
 }
+
+// the row of the open panel that shows every run behind it, as the address has it
+export const rowId = (row, nest) => `${nest ? "nest:" : ""}${JSON.stringify(row.key)}`;
 
 // a run put in the first free place, or taken out of its own
 const free = (places, taken) => { let i = 0; while (places[i] || taken.has(i)) i++; return i; };

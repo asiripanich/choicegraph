@@ -1,0 +1,26 @@
+calibrating survey_1_true
+  6 shifts on 50 cells of tour_mode_choice.csv
+  a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more
+  target work_modes: 19 rows (n 19 to 286; 17 held to twice their sampling error, wider than the tolerance), worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice
+  warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (n 286, error 70%); fewer cars than workers, drive to transit (n 95, error 57%); fewer cars than workers, walk (n 95, error 100%); no car, bike (n 19, error 97%); no car, ride hail (n 19, error 53%); and 1 more. Still used: to leave a row out, write no under a use column of survey.csv
+  warning: work_modes: 4 of 19 rows have few observations: an error of 25% to 50% of the target: a car each, bike (n 286, error 37%); a car each, drive to transit (n 286, error 33%); fewer cars than workers, bike (n 95, error 40%); no car, shared ride (n 19, error 44%). Still used: to leave a row out, write no under a use column of survey.csv
+  note: work_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
+  note: work_modes: atwork_subtour_frequency makes more tours rows after tour_mode_choice; a pass runs past it, and those rows count as the run drew them
+pass 1: 12 of 19 target rows inside, the furthest gap at 1.72 tolerances (8.5 s)
+  solved in 1.0 s (14 model calls): expects the furthest gap at 0.90 tolerances
+pass 2: 19 of 19 target rows inside, the furthest gap at 0.64 tolerances (6.9 s)
+pass 2 is kept and run to the end, the run that is saved (5.7 s)
+warning: the shift walk rests on few observations: work_modes fewer cars than workers, walk; work_modes a car each, walk; work_modes no car, walk. It may follow what few people happened to do: give its cells one shift with others, or leave them out of parameters:
+warning: the shift bike rests on few observations: work_modes a car each, bike; work_modes fewer cars than workers, bike; work_modes no car, bike. It may follow what few people happened to do: give its cells one shift with others, or leave them out of parameters:
+warning: the shift drive to transit rests on few observations: work_modes a car each, drive to transit; work_modes fewer cars than workers, drive to transit. It may follow what few people happened to do: give its cells one shift with others, or leave them out of parameters:
+done in 25.3 s after 2 passes: 19 of 19 target rows inside (every calibrated target row is inside its tolerance)
+  shared ride: +0.3983
+  walk: -0.7094
+  bike: +0.8048
+  walk to transit: +0.3108
+  drive to transit: -0.6141
+  ride hail: -0.7713
+saved the calibrated run to small_surveys/runs/survey_1_true; what the calibration did is in small_surveys/runs/survey_1_true/calibration/report.html
+as the saved run drew them (a drawn value differs from its expected one by drawing noise):
+  targets: work_modes: 19 of 19 target rows inside
+the shifts are the scenario survey_1_true (scenarios/survey_1_true.yaml): `choicegraph run --scenario survey_1_true` runs them, `choicegraph calibrate survey_1_true --accept` makes them the project's own

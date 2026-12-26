@@ -45,6 +45,7 @@ from .no_alternative import (
     closed_by_prices,
     diagnose,
     diagnose_blank,
+    has_blank,
 )
 from .rng import (
     NestKeys,
@@ -707,8 +708,10 @@ class CompiledModel:
         chooser's od.dest (with varies="orig": od.orig, for a logsum from the zone). A compiled kernel works them out,
         or NumPy a block at a time when there are few of them or the model or its data has no kernel. stop: called with
         the error of choosers who have no logsum, in place of raising it."""
-        if len(row) >= KERNEL_MIN_PAIRS and self._logsum_kernel(varies) is not None:
-            via = self._pairs_via(ctx, choosers, row, zone_ids, zone, unit, varies, stop) if self.draws_via else None
+        if len(row) >= KERNEL_MIN_PAIRS:
+            via = None
+            if self.draws_via and not isinstance(self._logsum_kernel(varies), str):
+                via = self._pairs_via(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
             logsums = self.kernel_logsums(ctx, choosers, row, zone_ids, zone, unit, varies, stop, via)
             if logsums is not None:
                 return logsums
@@ -777,6 +780,69 @@ class CompiledModel:
                 )
         return out
 
+    def repeated_logsums(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        given: pl.DataFrame,
+        unit: str | None = None,
+        stop: Callable[[DataError], None] | None = None,
+    ) -> np.ndarray:
+        """This model's logsum for each chooser with each row of `given`, whose values stand in the columns it names
+        (the periods and duration of a tour): (choosers, rows of given). stop: see pair_logsums."""
+        n, times = choosers.height, given.height
+        logsums = self._kernel_repeated(ctx, choosers, given, unit)
+        if logsums is not None:
+            return logsums
+
+        def each(s: slice) -> pl.DataFrame:
+            pair = np.arange(s.start, s.stop)
+            return choosers[pair // times].with_columns(
+                [pl.Series(c, given[c].to_numpy()[pair % times]) for c in given.columns]
+            )
+
+        return self.row_logsums(ctx, n * times, each, unit, stop).reshape(n, times)
+
+    def _kernel_repeated(
+        self, ctx: DataContext, choosers: pl.DataFrame, given: pl.DataFrame, unit: str | None
+    ) -> np.ndarray | None:
+        """`repeated_logsums` from the compiled kernel, with what does not read the columns of `given` worked out once
+        for each chooser. None when `row_logsums` has to make every row: there are few, no kernel takes them, `given`
+        moves an end of the trip, each row draws the zone it goes through, or a chooser may have no logsum, which it
+        knows how to tell."""
+        from .kernels.logsum_plan import repeated_inputs
+
+        n, times = choosers.height, given.height
+        ends = [self.spec.od.get("orig"), self.spec.od.get("dest"), *filter(None, [self.spec.od.get("via")])]
+        if n * times < KERNEL_MIN_PAIRS or self.draws_via or any(has_blank(given[c]) for c in given.columns):
+            return None
+        if not all(isinstance(end, Ref) and end.ns == "chooser" and end.name in choosers.columns for end in ends):
+            return None
+        found = self._logsum_kernel("dest")
+        if isinstance(found, str):
+            return None
+        plan, run = found
+        out, stranded, step = np.empty((n, times)), 0, max(KERNEL_ROWS // times, 1)
+        for i in range(0, n, step):
+            some = choosers.slice(i, step)
+            first = some.with_columns(given[c].new_from_index(0, some.height) for c in given.columns)
+            self.check_data(ctx, first)
+            bound = Evaluator(self, ctx, first, unit)
+            if blank_refs(bound):
+                return None
+            try:
+                parts = repeated_inputs(plan, bound, given)
+            except NotPlanned:
+                return None
+            block = out[i : i + step].reshape(-1)  # a view: the rows are whole
+            for pairs, arrays in parts:
+                block[pairs], bad = run(arrays)
+                stranded += bad
+        if (no_alternative.BLANK_STOPS and not (out < np.inf).all()) or (stranded and not self.allow_stranded):
+            return None
+        computed(self.spec.name, out.size, kernel=True)
+        return out
+
     def numpy_logsums(
         self,
         ctx: DataContext,
@@ -821,7 +887,8 @@ class CompiledModel:
         from .kernels.logsum_plan import inputs
 
         found = self._logsum_kernel(varies)
-        if found is None:
+        if isinstance(found, str):
+            refused(self.spec.name, found)
             return None
         plan, run = found
         stop = stop or _raise
@@ -846,9 +913,8 @@ class CompiledModel:
         computed(self.spec.name, len(row), kernel=True)
         return out
 
-    def _logsum_kernel(self, varies: str) -> tuple | None:
-        """(plan, kernel) of this model's logsum for a zone that takes the od: end `varies`; None when it has none, and
-        the run is told why. Asked once."""
+    def _logsum_kernel(self, varies: str) -> tuple | str:
+        """(plan, kernel) of this model's logsum for a zone that takes the od: end `varies`, or why it has none."""
         kernels = self.__dict__.setdefault("_logsum_kernels", {})
         if varies not in kernels:
             try:
@@ -856,12 +922,9 @@ class CompiledModel:
                 from .kernels.logsum_plan import plan_logsums
 
                 plan = plan_logsums(self.spec, varies)
-                kernels[varies] = (plan, kernel(plan))  # or why there is none
+                kernels[varies] = (plan, kernel(plan))
             except NotPlanned as exc:
                 kernels[varies] = str(exc)
-        if isinstance(kernels[varies], str):
-            refused(self.spec.name, kernels[varies])
-            return None
         return kernels[varies]
 
     def _check_pairs(self, ctx: DataContext, pairs: _Pairs, unit: str | None, stop) -> np.ndarray:

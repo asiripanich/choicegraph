@@ -2,6 +2,7 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, labelOf, plural, soft, stageName } from "./common.js";
 import { beside, start, writeHash } from "./compare-state.js";
+import { Calibration } from "./calibration.js";
 import { Problems } from "./problems.js";
 
 // ---------------------------------------------------------------------- the Run screen
@@ -110,6 +111,7 @@ function SavedRuns({ runs, show, picked }) {
   const row = (r) => html`<span class="mono">${r.name}</span> <span class=${chipOf(r.outcome)}>${r.status}</span>
     <span class="mut sm">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && fmtSeconds(r.seconds),
       r.peak_gb != null && `${r.peak_gb} GB peak`, r.mb != null && `${r.mb} MB`].filter(Boolean).join(" · ")}</span>
+    ${r.calibration ? html`<span class="mut sm">${r.calibration.met} of ${r.calibration.rows} target rows met</span>` : null}
     ${r.message ? html`<span class="mut sm">${r.message}</span>` : null}`;
   return html`<ul class="saved">${runs.map((r) => html`<li class=${r.name === picked ? "picked" : ""}>
     ${r.opens ? html`<button title=${`Open runs/${r.name}`} onClick=${() => show(r.name)}>${row(r)}</button>` : html`<div>${row(r)}</div>`}</li>`)}</ul>`;
@@ -216,8 +218,8 @@ export function Table({ t, changes }) {
     ${t.height > t.rows.length ? html`<p class="mut sm">the first ${t.rows.length} of ${t.height.toLocaleString()} rows</p>` : null}</div>`;
 }
 
-// picked: the name of the open run (empty: none), which the app keeps; compare(address): opens the Compare screen
-export function ResultsScreen({ open, picked, setPicked, compare }) {
+// picked: the name of the open run (empty: none), which the app keeps; part: "steps" for a calibration's run itself; compare(address): opens the Compare screen
+export function ResultsScreen({ open, picked, part, setPicked, compare }) {
   const [list, setList] = useState(null);
   const [whole, setWhole] = useState([]);  // the finished runs as the Compare screen has them
   const [view, setView] = useState(null);
@@ -255,7 +257,7 @@ export function ResultsScreen({ open, picked, setPicked, compare }) {
     <aside class="rail" aria-label="Saved runs">
       <h2>Saved runs</h2>
       <p class="hint">Click a run to open it.</p>
-      ${!list ? html`<p class="mut">Reading…</p>` : html`<${SavedRuns} runs=${list} picked=${run} show=${setPicked} />`}
+      ${!list ? html`<p class="mut">Reading…</p>` : html`<${SavedRuns} runs=${list} picked=${run} show=${(name) => setPicked(name)} />`}
     </aside>
     <main class="main">
       ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="btn" onClick=${() => setError(null)}>Close</button></div>` : null}
@@ -263,16 +265,18 @@ export function ResultsScreen({ open, picked, setPicked, compare }) {
         <p class="mut">Once a run has finished, its summaries and its time per step are here.${list.some((r) => r.opens) ? " Click a run on the left to see how far it got." : ""}</p>
         <div class="run-tools"><button class="btn strong" onClick=${() => { location.hash = "run"; }}>Go to Run</button>
           ${study.places.length ? html`<button class="btn" onClick=${() => compare(writeHash(study))}>Compare ${study.places.join(", ")} with the project as it is</button>` : null}</div></section>` : null}
-      ${busy && !(view && view.name === run) ? html`<p class="mut">Reading the run…</p>` : !view ? null : html`<${OneRun} v=${view} open=${open} pair=${beside(whole, run)} compare=${compare} />`}
+      ${busy && !(view && view.name === run) ? html`<p class="mut">Reading the run…</p>` : !view ? null : html`<${OneRun} v=${view} open=${open} pair=${beside(whole, run)} compare=${compare} part=${part} show=${(p) => setPicked(run, p)} />`}
     </main>
   </div>`;
 }
 
 // pair: what the Compare screen opens with for this run, or null where nothing can stand beside it
-function OneRun({ v, open, pair, compare }) {
+function OneRun({ v, open, pair, compare, part, show }) {
   const m = v.meta;
   const finished = m.status === "finished";
   const going = m.status === "running";
+  const report = v.calibration && part !== "steps";
+  const tab = (to, name) => html`<button class="sht" aria-current=${(part === "steps") === (to === "steps") ? "true" : "false"} onClick=${() => show(to)}>${name}</button>`;
   return html`<div>
     <h1 class="step-name">runs/${v.name}</h1>
     <div class="facts">
@@ -285,6 +289,8 @@ function OneRun({ v, open, pair, compare }) {
       ${pair ? html`<button class="btn" onClick=${() => compare(writeHash(pair))}>Compare with ${pair.with}</button>` : null}
     </div>
     ${m.message ? html`<div class="fit bad why">${m.message}</div>` : null}
+    ${v.calibration ? html`<nav class="vtabs" aria-label="Parts of this run">${tab("", "Calibration")}${tab("steps", "Summaries and steps")}</nav>` : null}
+    ${report ? html`<${Calibration} key=${v.name} c=${v.calibration} open=${open} compare=${pair ? () => compare(writeHash(pair)) : null} />` : html`
     ${finished ? html`<section class="card">
       <h2>Since this run</h2>
       ${v.error ? html`<p class="error">${v.error}</p>` : v.stale.length || v.gone.length ? html`
@@ -309,6 +315,6 @@ function OneRun({ v, open, pair, compare }) {
         <tbody>${v.steps.map((s) => html`<tr><td class="mono">${s.name}${passOf(s) ? html` <span class="mut">${passOf(s)}</span>` : null}${s.parts > 1 ? html` <span class="mut">(${s.parts} parts)</span>` : null}${s.status !== "stopped" ? null : going ? html` <span class="mut">running now</span>` : html` <span class="error">${m.status} here</span>`}</td>
           <td class="r mono">${s.seconds.toFixed(1)}</td><td class="r mono">${s.rows ? s.rows.toLocaleString() : ""}</td><td class="r mono">${s.peak_gb != null ? `${s.peak_gb} GB` : ""}</td></tr>`)}</tbody></table>` :
         html`<p class="mut">${going ? "No step has begun yet." : "No step ran."}</p>`}
-    </section>
+    </section>`}
   </div>`;
 }

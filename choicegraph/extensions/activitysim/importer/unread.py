@@ -24,6 +24,8 @@ HARMLESS = {
     *("zarr-digital-encoding", "zarr_digital_encoding", "TRACE_PNR_CAPACITIES_PER_ITERATION"),
     # what ActivitySim does not read either
     *("trip_scheduling.COEFFICIENTS", "initialize_landuse.rename_columns", "initialize_households.rename_columns"),
+    "parking_location.SEGMENTS",  # its segments are those that the trips have
+    "parking_location.AUTO_MODES",  # for write_trip_matrices alone: outputs.py says what the matrices leave out
     "trip_destination.DEST_CHOICE_LOGSUM_COLUMN_NAME",  # a column of the trips, which no model reads
 }
 _WORK = {"work": "workplace_zone_id", "school": "school_zone_id"}

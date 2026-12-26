@@ -151,6 +151,10 @@ class Model:
             self._destination(got)
         if self.over.get("logsum") is not None and self.part:
             self._tdd_logsum(got)
+        if self.over.get("parking"):
+            location.parking(got, self.yml)
+            if "period" in got.yaml["od"]:
+                self.prepare["trip_period"] = Periods.read(self.cfgs).expression("depart")
         for file, one in (got.files or {self.csv.name: got}).items():
             self._count(file, one.rows, one.skipped, one.unavailable, one.remarks)
         self._share_columns()
@@ -323,6 +327,8 @@ class Model:
         """What the spec's plain column names read, where that is not the chooser's own column."""
         cfgs, yml, over = self.cfgs, self.yml, self.over
         names = {**self.tables.names_for(self.unit, over.get("merged")), **(over.get("names") or {})}
+        if over.get("parking"):  # of two columns with one name ActivitySim reads the parking zone's, not the trip's
+            names |= {column: f"alt.{column}" for column in self._zone_columns()}
         if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
             names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
         if over.get("mode"):
@@ -350,6 +356,16 @@ class Model:
         if alt_file is not None:  # an alternatives table: its columns are the alternative's
             names |= {c: f"alt.{c}" for c in header(alt_file)}
         self.names = names
+
+    def _zone_columns(self) -> set[str]:
+        """The columns of the zones, with those that alts_preprocessor makes of them for this model."""
+        pre, files = self.cfgs.preprocessor(self.yml.get("alts_preprocessor"))
+        if pre:
+            made = self.tables.preprocess(files, "zones", self.yml.get("CONSTANTS"))
+            self.tables.need("zones", made.columns)
+            self._count(pre, made.rows, made.skipped, remarks=made.remarks)
+            self.skipped += made.skipped
+        return self.tables.all_columns("zones")
 
     def _read_preprocessor(self) -> None:
         """The preprocessor's rows as columns of the chooser."""

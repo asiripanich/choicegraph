@@ -177,3 +177,23 @@ def test_a_lot_model_reads_the_choosers_own_destination(ctx):
 
 def _raw_drive():
     return {"model": "m", "unit": "tours", "alternatives": ["a"], "od": OD, "utilities": ["od.DRIVE"]}
+
+
+@pytest.mark.parametrize("drawn", [False, True], ids=["own lot", "drawn lot"])
+def test_the_logsums_of_every_pair_of_periods_go_through_the_lot(ctx, plain_logsums, drawn):
+    """What tour scheduling reads: a lot of the tour's own stays through all its periods, a drawn one is drawn again for
+    each pair of them, as the skims differ."""
+    given = pl.DataFrame({"out": ["AM", "AM", "MD"], "back": ["MD", "PM", "PM"]})
+    tours = _pairs(ctx, 30)[0].drop("out", "back")
+    row, at = np.divmod(np.arange(tours.height * 3), 3)
+    if drawn:
+        mode = _mode(_lots())
+    else:
+        mode = compile_model(replace(_mode(_lots()).spec, logsum_via=None), COEFS)
+        tours = tours.with_columns(lot=pl.Series([3, 5, None, 8] * (tours.height // 4), dtype=pl.Int64))
+    got = mode.repeated_logsums(ctx, tours, given)
+    assert np.allclose(got.ravel(), mode.numpy_logsums(ctx, tours[row].with_columns(given[at])), rtol=1e-12)
+    assert (mode._kernel_repeated(ctx, tours, given, None) is None) == drawn
+    lots = pl.DataFrame({"lot": [3, 5, 8]})  # a lot that changes with the row takes a row for each
+    if not drawn:
+        assert mode._kernel_repeated(ctx, tours.drop("lot"), given.with_columns(lots), None) is None

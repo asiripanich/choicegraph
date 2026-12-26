@@ -37,7 +37,7 @@ columns, and text that a pair-level expression would have to read.
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -46,7 +46,7 @@ import polars as pl
 from ..data import DataContext
 from ..evaluator import Evaluator, has_zone
 from ..spec import ChoiceModel
-from ..spec_tree import ALT, ALT_LEGS, LEGS, VIA_NS, Ref
+from ..spec_tree import ALT, ALT_LEGS, LEGS, VIA_NS, Ref, _refs
 from .plan import (
     ALT_END,
     PAIR,
@@ -272,6 +272,32 @@ def _through(plan: LogsumPlan, bound: Evaluator, row: np.ndarray, via: pl.Series
     return place[row] if via is None else place, positions, values
 
 
+def repeated_inputs(plan: LogsumPlan, bound: Evaluator, given: pl.DataFrame) -> list[tuple[np.ndarray, LogsumInputs]]:
+    """The arrays for each chooser of `bound` once for each row of `given`, whose values stand in the columns it names
+    (not the od: ends), as `inputs` makes them: pair q is chooser q // len(given) with row q % len(given). What reads
+    none of those columns is worked out once for each chooser."""
+    times, names = given.height, set(given.columns)
+    zone_ids, zone = np.unique(bound.od("dest"), return_inverse=True)
+    arrays = _arrays(plan, bound, np.repeat(np.arange(bound.n), times), zone_ids, np.repeat(zone.ravel(), times))
+    changes = lambda refs: any(bound.columns_read(ref) & names for ref in refs)
+    trees = {k: tree for k, tree in enumerate(plan.rows) if changes(_refs(tree))}
+    by_given = changes(plan.index_refs)
+    periods = [ref for key in ("period", "back_period") if isinstance(ref := bound.spec.od.get(key), Ref)]
+    every = bound.repeated(
+        given, {*periods, *(ref for t in trees.values() for ref in _refs(t)), *(plan.index_refs if by_given else ())}
+    )
+    if trees or by_given:  # then each pair has values of its own
+        values = np.repeat(arrays.row_values, times, axis=0)
+        values[:, list(trees)] = as_columns(list(trees.values()), lambda tree: every.eval(tree, False), every.n)
+        group, coefs = np.repeat(arrays.group, times), arrays.coefs
+        if by_given:
+            found = coefficient_rows(plan, bound.compiled, every)
+            group, coefs = np.ascontiguousarray(found[0], dtype=np.int64), found[1]
+        orig = np.repeat(arrays.orig, times)
+        arrays = replace(arrays, row=np.arange(every.n), orig=orig, group=group, coefs=coefs, row_values=values)
+    return _by_call(arrays, by_periods(plan, every))
+
+
 def _parts(
     plan: LogsumPlan,
     bound: Evaluator,
@@ -280,6 +306,18 @@ def _parts(
     zone: np.ndarray,
     via: pl.Series | None = None,
 ) -> list[tuple[np.ndarray, LogsumInputs]]:
+    return _by_call(_arrays(plan, bound, row, zone_ids, zone, via), by_periods(plan, bound, row))
+
+
+def _arrays(
+    plan: LogsumPlan,
+    bound: Evaluator,
+    row: np.ndarray,
+    zone_ids: np.ndarray,
+    zone: np.ndarray,
+    via: pl.Series | None = None,
+) -> LogsumInputs:
+    """The arrays of all the pairs, but for the skims, which differ by period."""
     from ..twozone import TwoZoneSkims
 
     n, skims, varying = bound.n, bound.ctx.skims, bound.spec.od.get(plan.varies)
@@ -306,22 +344,27 @@ def _parts(
 
     through, via_pos, via_values = _through(plan, bound, row, via)
     ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)
+    return LogsumInputs(
+        ints(row),
+        ints(zone),
+        ints(orig),
+        ints(dest_pos),
+        ints(group),
+        row_values,
+        zone_values,
+        coefs,
+        ints(through),
+        ints(via_pos),
+        via_values,
+        (),
+    )
+
+
+def _by_call(arrays: LogsumInputs, calls: list[tuple[np.ndarray, tuple]]) -> list[tuple[np.ndarray, LogsumInputs]]:
+    """The arrays of each call of `by_periods`: its pairs and their skims."""
     parts = []
-    for pairs, matrices in by_periods(plan, bound, row):
-        rows, zones, vias = (a if len(pairs) == len(row) else a[pairs] for a in (row, zone, through))
-        arrays = LogsumInputs(
-            ints(rows),
-            ints(zones),
-            ints(orig),
-            ints(dest_pos),
-            ints(group),
-            row_values,
-            zone_values,
-            coefs,
-            ints(vias),
-            ints(via_pos),
-            via_values,
-            matrices,
-        )
-        parts.append((pairs, arrays))
+    for pairs, skims in calls:
+        whole = len(pairs) == len(arrays.row)
+        row, zone, via = (a if whole else a[pairs] for a in (arrays.row, arrays.zone, arrays.via))
+        parts.append((pairs, replace(arrays, row=row, zone=zone, via=via, skims=skims)))
     return parts

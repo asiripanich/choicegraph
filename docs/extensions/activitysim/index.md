@@ -122,8 +122,9 @@ checked against ActivitySim.
   from work, and a lot drawn for each destination in the logsums. ActivitySim's settings for it all
   [import](../../import-activitysim.md).
 - Parking location: done, as a plain location model through the parking zone (`od: via: alt`). prototype_arc's
-  spec, which its example leaves switched off, is in tests/data/parking_location. On that example with
-  parking switched on and made-up parking zones, 2,000 households, all 1,703 trips park where ActivitySim's do
+  spec, which its example leaves switched off, is in tests/data/parking_location, and the import
+  [converts it](../../import-activitysim.md#where-a-trip-parks). On that example with parking switched on and
+  made-up parking zones, 1,000 households, all 4,207 trips park where ActivitySim's do
   ([`choicegraph compare activitysim`](../../import-activitysim.md#6-check-that-it-chooses-the-same)).
 
 </details>

@@ -38,7 +38,7 @@ one logsum was 0.007 off.
 | trip_scheduling | departures kind | 40 seeds |
 | trip_scheduling_choice, trip_departure_choice | plain, leg_departures kind | same utilities to 3e-14 on MTC with ARC's specs |
 | trip_mode_choice | plain model | 40 seeds |
-| parking_location | plain model through the parking zone | choice by choice on prototype_arc with parking switched on: all 1,703 the same |
+| parking_location | plain model through the parking zone | choice by choice on prototype_arc, imported with parking switched on: all 4,207 the same |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
 | summarize | the core's `models/summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
 | write_trip_matrices | the core's `od_matrices` step and step `activitysim.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips |
@@ -55,8 +55,7 @@ one logsum was 0.007 off.
 - The cross-border models have not run against ActivitySim's cross-border example,
   which needs SANDAG's own extension code, and no cross-border project ships here.
 - Park and ride is checked with made-up lots, as no example of ActivitySim's has any.
-- Parking location: no example ships parking data. A trip with no parking zone
-  available stops the run, where ActivitySim gives it -1.
+- Parking location: no example ships parking data, so it is checked on made-up parking zones only.
 - Shadow pricing: the simulation method can't start from saved prices. The ctramp method
   assumes the size term is log(1 + target) with a
   coefficient of 1.
