@@ -27,10 +27,24 @@ and tours.participants links each tour to its participants' persons.
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import Kind, SpecError, never, positions
+from choicegraph.extend import (
+    MOST,
+    NOT_OBSERVED,
+    TOO_LARGE,
+    WORKING_COPIES,
+    Kind,
+    LeftOut,
+    Party,
+    SpecError,
+    blank_keys,
+    never,
+    positions,
+)
 
 from . import settings
 
@@ -74,6 +88,83 @@ def participation(step, model, compiled):
     return result
 
 
+def group(model, decl) -> str:
+    """The table whose rows choose: a tour, its party."""
+    return "tours"
+
+
+def together(step, model, compiled, observed):
+    """The joint tours of a survey with the parties their households can make and the one that went, for `choicegraph
+    estimate` (Party in choicegraph.extend). A run draws the candidates apart and again until the party fits the
+    composition, which is a choice among the parties that fit, each with the sum of its candidates' utilities."""
+    names = [str(a) for a in model.alternative_names]
+    if len(names) != 2 or model.filter is not None:
+        raise SpecError(f"{model.name}: a fit needs a spec with two alternatives and no filter:")
+    yes = names.index(step.options["participate"])
+    seen = step.table(TABLE)
+    went = seen.select(pl.col("tour").alias("tour_id"), pl.col("person").alias("person_id")).drop_nulls().unique()
+    if seen.height:
+        step.world.remove(TABLE, seen[step.key(TABLE)].to_numpy())
+    cand = candidates(step)
+    sizes = cand.group_by("tour_id").len()
+    strange = went.join(cand, on=["tour_id", "person_id"], how="anti")["tour_id"].unique()
+    for why, lost in (
+        (NOT_OBSERVED, sizes.join(went, on="tour_id", how="anti")["tour_id"]),
+        ("someone went whom the composition or the household of the tour rules out", strange),
+        (TOO_LARGE, sizes.filter(pl.col("len") > int(np.log2(MOST)))["tour_id"]),
+    ):
+        gone = cand.filter(pl.col("tour_id").is_in(lost.implode()))["tour_id"].unique().sort()
+        if len(gone):
+            yield LeftOut(gone.to_numpy(), why)
+            cand = cand.filter(~pl.col("tour_id").is_in(gone.implode()))
+    if not cand.height:
+        return
+    step.world.add_rows(TABLE, cand.select("participant_id"), {"tour": cand["tour_id"], "person": cand["person_id"]})
+    cand = cand.join(went.with_columns(went=True), on=["tour_id", "person_id"], how="left")
+    cand = cand.select(
+        pl.col("participant_id").alias(step.key(TABLE)),
+        "tour_id",
+        pl.col("went").fill_null(False),
+        pl.col("adult").cast(pl.Boolean).alias("adult_"),
+        (pl.col("composition") == "mixed").alias("mixed"),
+    )
+    most = max(cand["tour_id"].value_counts()["count"].to_list())
+    per = 8 * (WORKING_COPIES * 2**most // most + 64)
+    key = step.key(TABLE)
+    prepared = step.prepare(model, step.table(TABLE).sort(key))
+    for rows, data in prepared.row_chunks(per, together="tour"):
+        rows = rows.join(cand, on=key, how="left", maintain_order="left")
+        blank = np.zeros(rows.height, bool)
+        tour = rows["tour"].to_numpy()
+        for column, of in blank_keys(compiled, data, rows, TABLE).items():
+            lost = np.setdiff1d(tour[of], tour[blank])
+            if len(lost):
+                yield LeftOut(lost, f"of a candidate, {column} is empty")
+            blank |= np.isin(tour, lost)
+        rows = rows.filter(~pl.Series(blank))
+        if rows.height:
+            yield from _parties(compiled.bind(data, rows, skip_stranded=True, past_blanks=True), rows, yes)
+
+
+def _parties(bound, rows: pl.DataFrame, yes: int):
+    """The parties of these tours, whose candidates are next to each other in `rows`."""
+    tour, adult, went = (rows[c].to_numpy() for c in ("tour", "adult_", "went"))
+    starts = np.flatnonzero(np.r_[True, tour[1:] != tour[:-1]])
+    sizes, U = np.diff(np.r_[starts, len(tour)]), bound.utilities()
+    for s in np.unique(sizes).tolist():
+        first = starts[sizes == s]
+        at = first[:, None] + np.arange(s)
+        takes = np.array(list(itertools.product(range(2), repeat=s)), dtype=np.int8)
+        goes = takes == yes
+        fit = _allows(
+            rows["mixed"].to_numpy()[first][:, None], goes.sum(axis=1)[None, :], adult[at] @ goes.T.astype(int)
+        )
+        total = sum(U[at[:, i]][:, takes[:, i]] for i in range(s))
+        chosen = (went[at] == (yes == 1)) @ (1 << np.arange(s - 1, -1, -1))  # as itertools.product counts them
+        labels = [" ".join(str(i + 1) for i in np.flatnonzero(g)) or "nobody" for g in goes]
+        yield Party(tour[first], at, bound, takes, labels, np.where(fit, total, -np.inf), chosen)
+
+
 def writes(model, options) -> list[str]:
     """The participants and what it sets on their tours, for lint and the graph."""
     return [TABLE, "tours.number_of_participants", "tours.person", "tours.participants"]
@@ -84,7 +175,7 @@ def reads(model, options) -> list[str]:
     return [*(f"tours.{c}" for c in tours), *(f"persons.{c}" for c in persons)]
 
 
-KIND = Kind(run=participation, options=options, writes=writes, reads=reads, meets=never)
+KIND = Kind(run=participation, options=options, writes=writes, reads=reads, meets=never, together=together, group=group)
 
 
 def candidates(step) -> pl.DataFrame:
@@ -134,8 +225,12 @@ def fits(tour: np.ndarray, adult: np.ndarray, composition: np.ndarray, going: np
     mixed = np.zeros(len(wanted), dtype=bool)
     has = first >= 0
     mixed[has] = composition[first[has]] == "mixed"
-    ok = (~mixed & (n > 1)) | (mixed & (adults > 0) & (n > adults))
-    return ok[at]
+    return _allows(mixed, n, adults)[at]
+
+
+def _allows(mixed, n, adults):
+    """Whether a party of n people, so many of them adults, fits its composition."""
+    return (~mixed & (n > 1)) | (mixed & (adults > 0) & (n > adults))
 
 
 def _until_parties_fit(cand, yes: int, max_iterations: int, name: str, where: str, force: bool = False):

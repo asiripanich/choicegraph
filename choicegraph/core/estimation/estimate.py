@@ -58,7 +58,7 @@ from ..choices.entity_choice import EntityChoice
 from ..packages.extensions import package_roots
 from ..project import Project
 from ..settings import parameters, scenarios
-from ..settings.fitted import NOT_THERE, Edits, Held, check
+from ..settings.fitted import NOT_THERE, Edits, Held, check, table_of
 from ..settings.project_decl import ProjectDecl
 from ..steps.package_files import step_names
 from ..steps.steps import ModelStep, StepDecl
@@ -173,10 +173,10 @@ def plan(found: Survey, project: Project) -> Plan:
         if file is None:
             continue  # the model has no coefficients file
         home[one.model] = homes.setdefault((one.package, file), one.model)
-        compiled = project._compiled(one.step)[1]
-        assert isinstance(compiled, CompiledModel)  # Project.model called it
         if home[one.model] == one.model:
-            tables[one.model] = compiled.coefficients
+            table = table_of(project, project._compiled(one.step)[1])
+            assert table is not None  # it has a file
+            tables[one.model] = table[0]
     logsums = {}
     for one in found.models:
         package = project.declarations.packages[one.package]
@@ -292,6 +292,8 @@ def _file_of(package: PackageDecl, step: ModelStep) -> Path | None:
 def _inside_logsums(compiled: CompiledModel, package: PackageDecl) -> set[tuple[Path, str]]:
     """(coefficients file, name) of every value in the logsums a model reads, and in the logsums those read."""
     out: set[tuple[Path, str]] = set()
+    if not isinstance(compiled, CompiledModel):  # a joint model, of several
+        return out.union(*(_inside_logsums(part, package) for part in compiled.models()))
     for name, sub in compiled.submodels.items():
         if name == SAMPLE_KEY:
             continue
@@ -542,7 +544,8 @@ def fit_lot(
     sizes = np.array([k == SIZE for k in kinds], bool)
     lo = np.where(sizes, np.maximum(lo, LEAST_WEIGHT * x), lo)
     hi = np.where(sizes, np.minimum(hi, x / LEAST_WEIGHT), hi)
-    data = [open_data(b, np.full(b.coefficients.height, -1), N, budget_gb) for b in bundles.values()]
+    each = [(m, one) for m, b in bundles.items() for one in b.split()]  # a joint model has one for each size of group
+    data = [open_data(b, np.full(b.coefficients.height, -1), N, budget_gb) for _, b in each]
     equal = sum(d.equal_shares() for d in data)
     start = evaluate(data, x)
     now = start.value
@@ -550,7 +553,8 @@ def fit_lot(
     def free() -> np.ndarray:
         """Which are fitted; the others are taken out of the data, so that their cells keep their own values."""
         held = np.array([w is not None for w in why], bool)
-        for d, t in zip(data, takes.values()):
+        for (m, _), d in zip(each, data):
+            t = takes[m]
             d.take(np.where((t >= 0) & ~held[t], t, -1))
         return ~held
 
@@ -643,7 +647,7 @@ def fit_lot(
                 row.t = row.estimate / row.se
         _against_parents(data, done, rows)
         lot.warnings = _worse(rows, done, now) + _warnings(rows, done)
-    lot.shares = _shares(bundles, data, start.shares, start.shares if lot.fitted is None else lot.fitted.shares)
+    lot.shares = _shares(each, data, start.shares, start.shares if lot.fitted is None else lot.fitted.shares)
     lot.seconds = time.perf_counter() - t0
     return lot
 
@@ -732,22 +736,32 @@ def _units(data: list[Choosers], part: np.ndarray, why: list[str | None]) -> Non
 
 
 def _shares(
-    bundles: dict[str, Bundle], data: list[Choosers], now: list[np.ndarray], fitted: list[np.ndarray]
+    bundles: list[tuple[str, Bundle]], data: list[Choosers], now: list[np.ndarray], fitted: list[np.ndarray]
 ) -> dict[str, pl.DataFrame]:
     """Of each model whose alternatives are listed, not zones: how many chose each, and its share of the weight as
-    observed, with the project's values and with the fitted ones."""
-    return {
-        model: pl.DataFrame(
-            {
-                "alternative": [str(a) for a in d.alternatives],
-                "chosen": np.bincount(d.chosen, minlength=d.J),
-                "observed": d.observed / d.weight.sum(),
-                "now": a / d.weight.sum(),
-                "fitted": b / d.weight.sum(),
-            }
+    observed, with the project's values and with the fitted ones. Of a joint model the alternatives are its members'."""
+    found: dict[str, list[pl.DataFrame]] = {}
+    for (model, bundle), d, a, b in zip(bundles, data, now, fitted):
+        if not isinstance(d, Data) or not isinstance(bundle.about["alternatives"], list):
+            continue
+        chosen = np.bincount(d.chosen, minlength=d.J)
+        names = [str(alternative) for alternative in d.alternatives]
+        if bundle.patterns is not None:
+            names = bundle.patterns.columns[2:]
+            take = bundle.patterns.select(names).to_numpy()  # (combinations, alternatives of a member)
+            chosen, seen, a, b = (x @ take for x in (chosen, d.observed, a, b))
+        else:
+            seen = d.observed
+        found.setdefault(model, []).append(
+            pl.DataFrame({"alternative": names, "chosen": chosen, "observed": seen, "now": a, "fitted": b})
         )
-        for (model, bundle), d, a, b in zip(bundles.items(), data, now, fitted)
-        if isinstance(d, Data) and isinstance(bundle.about["alternatives"], list)
+    shares = ("observed", "now", "fitted")
+    return {
+        model: pl.concat(parts)
+        .group_by("alternative", maintain_order=True)
+        .sum()
+        .with_columns(pl.col(shares) / pl.col("observed").sum())
+        for model, parts in found.items()
     }
 
 
@@ -1118,6 +1132,12 @@ def fingerprints(project: Project, models: dict[str, str]) -> dict[str, dict[str
 
 
 def _hashes(compiled: CompiledModel) -> dict[str, str]:
+    if not isinstance(compiled, CompiledModel):  # a joint model, of several
+        parts = {part.spec.name: _hashes(part) for part in compiled.models()}
+        rest = sorted(compiled.coefficients.items())
+        return {f"{what} of {m}": h for m, found in parts.items() for what, h in found.items()} | {
+            "a coefficient of its combinations": _hash(rest)
+        }
     rows: dict[str, list] = {}
     for name, *row in compiled.values.select("name", "index", ALT_COLUMN, "value").sort(pl.all()).iter_rows():
         rows.setdefault(name if is_constant_name(name) else f"its coefficient {name}", []).append(row)

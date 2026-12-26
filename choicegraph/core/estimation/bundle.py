@@ -40,6 +40,7 @@ that is how a term of -999 switches an alternative off, and its probability is 0
 from __future__ import annotations
 
 import ast
+import copy
 import json
 import shutil
 from collections.abc import Iterator
@@ -50,7 +51,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from ...engine import BoundModel
+from ...engine import BoundModel, CompiledModel
 from ...evaluator import Evaluator
 from ...expressions import apply_numpy
 from ...spec import ChoiceModel
@@ -64,6 +65,7 @@ from ...spec_tree import (
     param_read,
     param_reads_in,
 )
+from ..choices.party import NOT_OBSERVED
 from ..world.links import households_of
 
 if TYPE_CHECKING:
@@ -72,7 +74,6 @@ if TYPE_CHECKING:
 FILE = "bundle.json"
 OFF = 900.0  # an alternative this far below the chooser's best is switched off (a -999 term)
 # why a chooser is left out, in the order they are looked for
-NOT_OBSERVED = "no observed choice"
 NO_WEIGHT = "no weight, or one that is not above 0"
 NOT_AN_ALTERNATIVE = "the observed choice is not an alternative of the model"
 BLANK = "a utility is blank: a value the model reads is missing"
@@ -279,10 +280,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
             **{t: np.concatenate([v[t] for v in values]).astype(np.int32) for t in texts},
         }
     ).write_parquet(folder / "parameters.parquet")
-    table = compiled.values
-    table.with_columns(
-        constant=pl.Series([i >= compiled.coefficients.height for i in range(table.height)], dtype=pl.Boolean)
-    ).with_row_index("row").write_csv(folder / "coefficients.csv")
+    write_values(folder, compiled)
     if zones:
         pl.DataFrame(
             {"alternative": pl.Series(names, dtype=_dtype(names))}
@@ -313,9 +311,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         blank,
         None if draws is None or not len(kept) else (draws, held_rows / len(kept)),
     )
-    held = {read.text for a in spec.alternatives for t in a.terms for read in t.expr.param_reads}
-    held |= {read.text for a in spec.alternatives if a.available for read in a.available.param_reads}
-    held -= {read.text for read in weights.values()}
+    held = held_in(spec) - {read.text for read in weights.values()}
     drawn = None if spec.sample is None else {"draws": draws, "model": Path(spec.sample.spec).name}
     says = {
         **about,
@@ -346,6 +342,20 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     }
     (folder / FILE).write_text(json.dumps(says, indent=2) + "\n", encoding="utf-8")
     return result
+
+
+def write_values(folder: Path, compiled: CompiledModel) -> None:
+    """coefficients.csv: every value a model has."""
+    table = compiled.values
+    table.with_columns(
+        constant=pl.Series([i >= compiled.coefficients.height for i in range(table.height)], dtype=pl.Boolean)
+    ).with_row_index("row").write_csv(folder / "coefficients.csv")
+
+
+def held_in(spec: ChoiceModel) -> set[str]:
+    """The parameters inside a model's terms and availability, which stay as they are."""
+    held = {read.text for a in spec.alternatives for t in a.terms for read in t.expr.param_reads}
+    return held | {read.text for a in spec.alternatives if a.available for read in a.available.param_reads}
 
 
 def _alternatives(bound: BoundModel, at: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict[str, np.ndarray]]:
@@ -417,10 +427,28 @@ class Bundle:
         self.parameters = pl.read_parquet(self.folder / "parameters.parquet")
         self.sizes: list[dict[str, Any]] = self.about.get("sizes", [])
         self.alternatives = pl.read_parquet(self.folder / "alternatives.parquet") if self.sizes else None
+        combined = self.folder / "patterns.parquet"  # members, alternative, and how many of them take each of theirs
+        self.patterns = pl.read_parquet(combined) if combined.is_file() else None
+        self.members: int | None = None  # the size of its groups, of one that `split` gives
 
     def files(self) -> list[Path]:
         """The files of utilities/, each a chunk of choosers, in the order of `choosers`."""
-        return sorted((self.folder / "utilities").glob("*.parquet"))
+        size = "" if self.members is None else f"{self.members}_"
+        return sorted((self.folder / "utilities").glob(f"{size}*.parquet"))
+
+    def split(self) -> list[Bundle]:
+        """This bundle, or, of a model whose members choose as one, one for the groups of each size, whose alternatives
+        are the combinations of that many (core.estimation.together)."""
+        if self.patterns is None:
+            return [self]
+        out = []
+        for size in self.choosers["members"].unique().sort().to_list():
+            one, here = copy.copy(self), self.choosers["members"] == size
+            one.members, one.patterns = size, self.patterns.filter(pl.col("members") == size)
+            one.choosers, one.parameters = self.choosers.filter(here), self.parameters.filter(here)
+            one.about = {**self.about, "alternatives": one.patterns["alternative"].to_list()}
+            out.append(one)
+        return out
 
     def parts(self) -> Iterator[pl.DataFrame]:
         """The rows of utilities/, a file at a time."""
