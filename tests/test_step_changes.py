@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages import step_changes
 from choicegraph.core.settings import extends
@@ -46,6 +47,42 @@ def test_a_changed_step_is_checked_as_package_yaml_would_be(tmp_path, parent):
     child = child_of(parent, tmp_path / "c", steps={"travel.make_tours": {"writes": None}})
     with pytest.raises(SpecError, match=r"writes: is missing"):
         ProjectDecl.load(child).declarations()
+
+
+@pytest.mark.parametrize(
+    "change, says",
+    [
+        (
+            {"descripton": None},
+            "descripton: null takes a setting out, and the step has no descripton:; did you mean 'desc",
+        ),
+        ({"with": {"share": None}}, "with: share: null takes a setting out, and the step has no share:"),
+        ({"shadow_pricing": {"dampng": None}}, "no shadow_pricing: block"),
+    ],
+)
+def test_a_null_for_a_setting_the_step_does_not_have_is_refused(tmp_path, parent, change, says):
+    child = child_of(parent, tmp_path / "c", steps={"travel.tour_mode": {"description": "modes"}})
+    low = child_of(child, tmp_path / "low", name="low", steps={"travel.tour_mode": {**change, "chunk_mb": 5}})
+    (problem,) = describe(low).problems
+    if "descripton" in change:  # the parent's change gives it one: near only looks at the step's own file
+        says = says.partition(";")[0]
+    assert says in problem and problem.startswith(f"{low / 'project.yaml'}:")
+
+
+def test_a_null_takes_out_what_a_parents_change_gave(tmp_path, parent):
+    mid = child_of(parent, tmp_path / "mid", steps={"tour_mode": {"description": "modes", "chunk_mb": 5}})
+    low = child_of(mid, tmp_path / "low", name="low", steps={"tour_mode": {"description": None}})
+    assert "description" not in steps_of(low)["tour_mode"].options and steps_of(low)["tour_mode"].options["chunk_mb"]
+
+
+def test_a_null_budget_is_a_value_and_not_a_setting_taken_out(tmp_path, parent):
+    child = child_of(parent, tmp_path / "c", steps={"tour_mode": {"chunk_mb": None}})
+    (child / "local.yaml").write_text("chunk_mb: 64\n")
+    assert describe(child).problems == []
+    cg = choicegraph.open(child)
+    steps = cg.declarations.packages["travel"].steps
+    budgets = {s.label: cg._step_chunk_mb(s) for s in steps}
+    assert budgets["tour_mode"] is None and budgets["make_tours"] == 64
 
 
 def test_a_mistake_in_a_change_is_placed_at_its_line_of_project_yaml(tmp_path, parent):

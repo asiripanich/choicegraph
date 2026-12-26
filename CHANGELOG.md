@@ -68,6 +68,19 @@ can change between releases, and no compatibility shims are kept.
   the logsum goes through it. So destination choice sees how near a lot makes a place. `via.X` reads a column of the lot.
 - In a spec with `od: {via: alt}`, `od.`, `do.` and `dest.` now read the chooser's own trip. Before, lint refused them.
 
+### What `lint` finds
+
+`choicegraph lint`, and the check before a run, now find these mistakes. Each of them ran without a word and gave other results than were meant:
+
+- In a spec: a function given too many or too few values (`exp(a, b)`), nests that hold each other, and a nest with the name of an alternative.
+- In `project.yaml`: a changed coefficient row with a key that no row of the CSV has (`lwo` for `low`) is noted, and so it is by
+  `with_coefficients`. Under `steps:`, a `null` for a setting the step does not have is refused, and `chunk_mb: null` now gives the step all its rows at once.
+- `as:` with the name of a derived column, a link, the weight or the key of the table.
+- A mode that no trip can have, in `od_matrices`, in `trip_distances` and in the `pnr:` settings of tour mode choice.
+- In other settings of the extensions: a vehicle allocation `column:` that the spec's `prepare:` does not make, unknown settings inside
+  `disaggregate_accessibility` (and a run warns when its `where:` matches nothing), person types of the daily pattern that are not lists of
+  whole numbers, and a road assignment's `scale:`, `gap:`, `algorithm:`, `periods:`, `max_iterations:`, `cores:` and `pce:`.
+
 ### Speed
 
 - Work and school tour scheduling take about a sixth less time: a tour's own values are looked up once for its mode choice logsums, not again

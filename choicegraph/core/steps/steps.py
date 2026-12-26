@@ -32,6 +32,8 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 import polars as pl
 
+from ..._near import near
+from ...data import key_text
 from ...errors import DataError, SpecError
 from ...narrow import WEIGHT
 from ...no_alternative import NoAlternative
@@ -292,6 +294,8 @@ class ModelStep(StepDecl):
                     f"but the spec has {chooser} choosing"
                 )
         if column is not None:
+            if taken := _not_for_as(decl, chooser, column[0]):
+                checks.report(f"{where} {spec.name}: as: {column[0]} is {taken}; give the choice a name of its own")
             t.write(chooser, [column[0]])
             detail.append("as: " + " = ".join(filter(None, column)))
         if "link" in opts:
@@ -848,6 +852,24 @@ class MatricesStep(StepDecl):
         checks.check_columns(where, table, cols)
         if o.get("mode") and o["mode"] not in checks.made.get(MODELS, set()):
             checks.report(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
+        have = self._modes(decl)
+        for name, c in o["classes"].items():
+            for mode in [m for m in c["modes"] if have and m not in have]:  # its matrix would stay empty
+                checks.report(f"{where}: class {name}: modes: {mode!r} is not a mode of {table}{near(mode, have)}")
+
+    def _modes(self, decl: Declarations) -> list[str]:
+        """The modes its rows can have; empty when they are not known."""
+        o = self.options
+        if o.get("mode_column"):
+            return [key_text(m) for m in decl.labels_of(o["from"], o["mode_column"]) or ()]
+        for step in (s for p in decl.packages.values() for s in p.models if o.get("mode")):
+            try:
+                model = step.load()
+            except BAD_SPEC:
+                continue
+            if isinstance(model, ChoiceModel) and model.name == o["mode"] and not model.alternatives_from:
+                return [key_text(m) for m in model.alternative_names]
+        return []
 
     def run(self, ctx: StepContext) -> None:
         project, o = ctx.project, self.options
@@ -884,6 +906,20 @@ class MatricesStep(StepDecl):
         )
         raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
         self._keep(project, raw)
+
+
+def _not_for_as(decl: Declarations, table: str, column: str) -> str:
+    """What a column of the choosers is that as: cannot write, else ''."""
+    entity = decl.entities.get(table)
+    if entity is None:
+        return ""
+    if column == entity.key:
+        return f"the key of {table}"
+    if column == WEIGHT:
+        return f"the weight of a row of {table}"
+    if column in entity.derived:
+        return f"a derived column of {table}, which entities.yaml works out"
+    return f"a link of {table}, which link: sets" if decl.link(table, column) is not None else ""
 
 
 def _submodels(compiled: Any) -> Iterator[ChoiceModel]:

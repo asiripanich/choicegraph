@@ -184,8 +184,9 @@ When two packages have a step of the same name, write the package too: `activity
 always right, and it is the one `choicegraph config` and error messages give.
 
 The change is merged into the step's settings, which its [file](#packages) holds: a mapping merges key by
-key, a list or a value replaces, and `null` deletes the key (JSON merge patch). The step is then checked
-as if its file had said so. `shadow_pricing:` changes how the spec's prices are found (`method:`,
+key, a list or a value replaces, and `null` deletes the key (JSON merge patch). A `null` for a setting the step does
+not have is refused, since it is misspelt or does nothing; `chunk_mb: null` is a value, and the step then takes all its
+rows at once. The step is then checked as if its file had said so. `shadow_pricing:` changes how the spec's prices are found (`method:`,
 `max_iterations:` and the [other settings](https://cg.amarin.dev/stable/models/shadow-pricing.html)); what they fit, and the rest of
 the spec, a project changes in its own copy of the file, which [`choicegraph copy STEP`](https://cg.amarin.dev/stable/cli.html#copy) makes. `examples/mtc_small` takes shadow pricing out of the starter's two location
 models this way.
@@ -227,7 +228,8 @@ coef_age010_trn_multiplier,eatout,0.1
   name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
   are an error; drop them with `null`.
 - **A row for several keys** (`work|school`) is one row, and takes those keys out of the rows that had them.
-- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name.
+- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name. A key that no row of
+  the coefficient has (`lwo` for `low`) is added as a new row, and `lint` and the run's first lines note it with the nearest key.
 - A saved run's `config/` holds the whole CSV with the changes in.
 
 A calibrated project is such a project. For a policy to compare with a base run, use a

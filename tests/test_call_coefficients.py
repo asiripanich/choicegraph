@@ -47,6 +47,13 @@ def test_new_coefficients_give_what_a_fresh_project_on_the_edited_csv_gives(tmp_
     assert not sort(stopped(project(tmp_path / "again")).probabilities()).equals(sort(fresh.probabilities()))
 
 
+def test_a_change_with_a_key_of_no_row_is_noted(tmp_path):
+    m = stopped(project(tmp_path))
+    with pytest.warns(UserWarning, match=r"asc\[lwo\] is added as a new row: .* 'lwo'; did you mean 'low'\?"):
+        changed = m.with_coefficients({"asc[lwo/bus]": 0.5})
+    assert len(changed.warnings) == 1 and m.with_coefficients({"asc[low/bus]": 0.5}).warnings == []
+
+
 def test_a_change_works_the_data_again_only_for_terms_that_read_the_changed_value(tmp_path, monkeypatch):
     m = stopped(project(tmp_path))
     m.probabilities()

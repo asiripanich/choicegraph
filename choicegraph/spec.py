@@ -1390,3 +1390,15 @@ def _check_structure(model: ChoiceModel) -> None:
             if m in seen:
                 raise SpecError(f"{model.name}: {m!r} appears in more than one nest")
             seen.add(m)
+    if both := sorted(names & nest_names):
+        raise SpecError(f"{model.name}: nest {both[0]!r} has the name of an alternative; give it one of its own")
+    above = {m: nest.name for nest in model.nests for m in nest.members if m in nest_names}
+    for name in above:
+        path = [name]  # up through the nests that hold it: each is in one at most, so it ends or comes round
+        while path[-1] in above:
+            path.append(above[path[-1]])
+            if path[-1] == name:
+                held = " holds ".join(repr(n) for n in reversed(path))
+                raise SpecError(f"{model.name}: nests go round in a circle: {held}")
+            if path[-1] in path[:-1]:
+                break  # reported for a nest of that circle
