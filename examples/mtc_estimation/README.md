@@ -91,7 +91,7 @@ ones.
 105 tours and 158 trips are left out by both: they are on light or heavy rail where the example's travel times
 have none at that time of day.
 
-A nightly job (`.github/workflows/nightly.yml`) fits the 12 models again. It fails when a log-likelihood moves by more than 0.02,
+A nightly job (`.github/workflows/nightly.yml`) fits the 12 models again when code changed. It fails when a log-likelihood moves by more than 0.02,
 or when one of the 39 destination coefficients is no longer within 1.1 standard errors of ActivitySim's.
 
 `docs/capture_estimation_example.py` draws the chart in [docs/estimation.md](../../docs/estimation.md).

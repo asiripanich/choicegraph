@@ -2,7 +2,8 @@ name: nightly
 
 # Fits the 12 models of examples/mtc_estimation to ActivitySim's example survey and compares the estimates with the ones
 # ActivitySim publishes and with those in the example's README. It downloads 97 MB, so it is not part of tests.yml.
-# GitHub emails the last person who changed the schedule when a night fails.
+# A night is skipped when nothing but documentation changed on main since the last run that passed, so a failed night is
+# run again until it passes. GitHub emails the last person who changed the schedule when a night fails.
 on:
   schedule:
     - cron: "23 18 * * *"  # 18:23 UTC; GitHub is busiest on the hour
@@ -10,6 +11,7 @@ on:
     paths:
       - ".github/workflows/nightly.yml"
       - "examples/mtc_estimation/**"
+      - "docs/capture_estimation_example.py"
       - "tests/test_example_mtc_estimation.py"
   workflow_dispatch:
 
@@ -21,8 +23,34 @@ permissions:
   contents: read
 
 jobs:
-  estimation:
+  changed:
     if: github.event_name != 'schedule' || github.repository == 'asiripanich/choicegraph'  # not in forks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      since: ${{ steps.last.outputs.since }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Compare with the last run that passed
+        id: last
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          if [ -n "$last" ] && git fetch -q --depth=1 origin "$last" && git diff --quiet "$last" HEAD -- . ':!docs' ':!*.md'
+          then echo "Nothing but documentation changed since $last, which passed." | tee -a "$GITHUB_STEP_SUMMARY"; echo "since=no" >> "$GITHUB_OUTPUT"
+          else echo "since=yes" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  estimation:
+    needs: changed
+    if: github.event_name != 'schedule' || needs.changed.outputs.since == 'yes'  # by hand and on a pull request: always
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

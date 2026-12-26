@@ -39,7 +39,7 @@ looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari i
 command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
 in `tests/data/asim_estimation/`.
 
-The nightly job fits the 12 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
+The nightly job fits, when code changed, the 12 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
 compare with for cars, parking and four of the destination models. The log-likelihoods of all 12 must stay as recorded in
 `tests/test_example_mtc_estimation.py`: when a change moves them on purpose, change them there and in the example's README.
 
@@ -50,8 +50,9 @@ compare with for cars, parking and four of the destination models. The log-likel
 
 GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
 The tests run on Linux, Windows and macOS each time (`ubuntu-latest`, `windows-latest` and `macos-latest`), side by side.
-The browser app has jobs of its own (`browser.yml`), and `nightly.yml` fits the estimation example every night, or when you start it by hand
-(Actions > nightly > Run workflow).
+The browser app has jobs of its own (`browser.yml`), and `nightly.yml` fits the estimation example at night. It skips a night when
+nothing but documentation changed on `main` since the last run that passed, so a failed night is run again until it passes. You can also
+start it by hand (Actions > nightly > Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
