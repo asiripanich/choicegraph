@@ -44,8 +44,8 @@ def _sure(rows: list[dict[str, str]]) -> str:
             body.append(text(12, y + 12, f"{r['way']}, {100 * float(r['target']):.0f}%"))
             if r["error"]:
                 error = float(r["error"])
-                kind = 1 if error < LEVELS[0] else 4 if error <= LEVELS[1] else 2
-                body.append(bar(left, x(error), y + 2, f"cg-e{kind}", 13))
+                kind = "f-rest" if error < LEVELS[0] else "f-soft" if error <= LEVELS[1] else "f1"
+                body.append(bar(left, x(error), y + 2, f"cg-{kind}", 13))
                 body.append(text(x(error) + 7, y + 13, f"{100 * error:.0f}%", "cg-value cg-halo"))
             else:
                 body.append(text(left, y + 13, "nobody seen: not known", "cg-value cg-halo"))
@@ -74,7 +74,7 @@ def _surveys(rows: list[dict[str, str]]) -> str:
         text(0, 16, "How far the shifts end from the right ones, in eight small surveys", "cg-title"),
         f'<circle class="cg-s1" cx="{left + 6}" cy="38" r="5.5"/>',
         text(left + 17, 42, "held no tighter than the survey can say"),
-        f'<circle class="cg-s2" cx="{left + 296}" cy="38" r="5.5"/>',
+        f'<circle class="cg-f-rest" cx="{left + 296}" cy="38" r="5.5"/>',
         text(left + 307, 42, "every row held to 1 percentage point (widen: false)"),
         rule(x(0), top - 8, x(0), bottom, "cg-axis"),
         text(x(0), top - 14, "0: exactly right", "cg-tick"),
@@ -85,7 +85,7 @@ def _surveys(rows: list[dict[str, str]]) -> str:
             text(0, y + 4, f"survey {survey}"),
             rule(x(min(yes, no)), y, x(max(yes, no)), y, "cg-leader"),
             f'<circle class="cg-s1" cx="{x(yes):.1f}" cy="{y}" r="5.5"/>',
-            f'<circle class="cg-s2" cx="{x(no):.1f}" cy="{y}" r="5.5"/>',
+            f'<circle class="cg-f-rest" cx="{x(no):.1f}" cy="{y}" r="5.5"/>',
         ]
         for v, other in ((yes, no), (no, yes)):
             before = v < other

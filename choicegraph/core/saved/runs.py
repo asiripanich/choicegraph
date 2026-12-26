@@ -50,6 +50,7 @@ from ...machine.files import insist
 from ...machine.spawn import alive, began_at
 from ..packages import entity_files
 from ..packages.runplan import DEFAULT_FLOW
+from ..reporting.colour import mark
 from ..settings import extends, scenarios
 from ..tables import constants as constants_file, summaries
 from ..world.inputs import SAMPLE_OPTION
@@ -183,7 +184,7 @@ def list_runs(root: str | Path) -> list[dict]:
 
 
 def format_runs(rows: list[dict]) -> str:
-    """The table `choicegraph list` prints."""
+    """The table `choicegraph list` prints, with marks (core.reporting.colour)."""
 
     def size(n: int) -> str:
         x = float(n)
@@ -212,7 +213,15 @@ def format_runs(rows: list[dict]) -> str:
             ]
         )
     widths = [max(len(row[i]) for row in table) for i in range(len(table[0]))]
-    return "\n".join("  ".join(c.ljust(w) for c, w in zip(row, widths)).rstrip() for row in table)
+    heads, *lines = ["  ".join(c.ljust(w) for c, w in zip(row, widths)).rstrip() for row in table]
+    out = [mark("quiet", heads)]
+    name, status = widths[0], widths[1]
+    for (_, how, *_), line in zip(table[1:], lines):
+        ended = how.removeprefix("study, ")
+        style = {"finished": "good", "failed": "bad", "running": "next"}.get(ended, "care")
+        at = name + 2
+        out.append(f"{mark('strong', line[:name])}  {mark(style, line[at : at + status])}{line[at + status :]}")
+    return "\n".join(out)
 
 
 # --------------------------------------------------------------------------- project and paths

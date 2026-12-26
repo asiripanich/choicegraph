@@ -8,7 +8,7 @@ counties, work trips by transit. `choicegraph compare` puts runs beside each oth
 :file: _generated/showcase/compare-segment.html
 ```
 
-Free transit brings everyone's transit share up by 4.1 points, and that of poorer households in two counties by 7.2: the
+Free transit brings everyone's transit share up by 4.4 points, and that of poorer households in two counties by 7.3: the
 average hides who gains.
 
 ## Write one
@@ -66,7 +66,7 @@ Three scenarios beside their base, on 5,000 households of the Bay Area:
 :end-before: tour_mode_choice (share)
 ```
 
-Free transit brings these households' transit share from 9.3% to 16.4%. Of these 7.2 points 5.4 come from cars, and 1.8 from
+Free transit brings these households' transit share from 9.1% to 16.4%. Of these 7.3 points 5.5 come from cars, and 1.6 from
 walking and cycling.
 
 More tables follow. After the totals come the models and [summaries](models/summaries.md) of which most rows changed. Of a model with nests,
@@ -78,10 +78,10 @@ it has the range of each change, and a `?` marks a change that may be chance. Of
 `choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay` prints:
 
 ```{literalinclude} compare_output/seeds.txt
-:language: text
+:language: console
 :class: cg-wide
 :start-at: tour_mode_choice (share)
-:end-before: trip_destination (share)
+:end-before: trip_by_income_category_major_mode
 ```
 
 ```{raw} html

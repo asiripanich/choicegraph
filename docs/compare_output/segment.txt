@@ -1,88 +1,87 @@
 $ choicegraph compare dearer_driving,fast_transit,free_transit --segment low_income_east_bay
-dearer_driving, fast_transit and free_transit beside base, for low_income_east_bay
+[1mdearer_driving, fast_transit and free_transit beside base, for low_income_east_bay[0m
   households: income < 50000 and home_zone_id.county_id in [4, 5]
-  keeps 832 of 5,000 households, 1,725 of 13,074 persons, 1,081 of 8,677 vehicles, 288 of 2,179
-    escort_bundles, 2,320 of 18,847 tours, 5,902 of 47,328 trips, 84 of 734 joint_tour_participants
+  keeps 832 of 5,000 households, 1,725 of 13,074 persons, 1,090 of 8,661 vehicles, 259 of 2,048
+    escort_bundles, 2,321 of 18,868 tours, 5,860 of 47,279 trips, 100 of 806 joint_tour_participants
 
-                                              base  dearer_driving  fast_transit  free_transit
-vehicles                                     1,081           -0.1%         -0.8%         +0.1%
-escort_bundles                                 288           +0.3%         -1.0%         -0.7%
-tours                                        2,320          -0.04%         -0.2%         -0.4%
-trips                                        5,902           -0.5%         -0.5%         -1.2%
-person_tours                                 2,371          -0.04%         -0.2%         -0.4%
-person_trips                                 6,041           -0.4%         -0.4%         -1.1%
-total_vmt                                   22,153          -10.5%         -0.9%         -6.8%
-vmt_per_capita                                12.8          -10.5%         -0.9%         -6.8%
-tours_per_household_count                     2.85          -0.04%         -0.2%         -0.4%
-trips_per_household_count                     7.26           -0.4%         -0.4%         -1.1%
+[2m                                              base  dearer_driving  fast_transit  free_transit[0m
+escort_bundles                                 259           [32m+0.8%[0m             [2m0[0m         [32m+2.3%[0m
+tours                                        2,321           [32m+0.1%[0m        [32m+0.04%[0m         [31m-0.6%[0m
+trips                                        5,860           [32m+0.1%[0m         [31m-0.2%[0m         [31m-1.1%[0m
+person_tours                                 2,378           [32m+0.1%[0m        [32m+0.04%[0m         [31m-0.6%[0m
+person_trips                                 6,011           [32m+0.2%[0m         [31m-0.2%[0m         [31m-1.0%[0m
+total_vmt                                   24,120          [31m-11.0%[0m         [32m+0.6%[0m         [31m-8.6%[0m
+vmt_per_capita                                  14          [31m-11.0%[0m         [32m+0.6%[0m         [31m-8.6%[0m
+tours_per_household_count                     2.86           [32m+0.1%[0m        [32m+0.04%[0m         [31m-0.6%[0m
+trips_per_household_count                     7.22           [32m+0.2%[0m         [31m-0.2%[0m         [31m-1.0%[0m
 
-trip_mode_choice (share): 5,902 trips by trip_mode
-  AUTO                                       71.1%        -2.8 pts      -0.4 pts      -5.4 pts
-    DRIVEALONEFREE                           38.8%        -1.6 pts      -0.2 pts      -4.0 pts
-  NONMOTORIZED                               13.9%        +1.5 pts     +0.01 pts      -1.8 pts
-  TRANSIT                                     9.3%        +0.9 pts      +0.5 pts      +7.2 pts
-    DRIVE_HVY                                 1.3%        +0.1 pts     +0.04 pts      +1.5 pts
-    WALK_HVY                                  1.8%        +0.1 pts      +0.1 pts      +1.6 pts
-    WALK_LOC                                  4.7%        +0.4 pts      +0.3 pts      +2.2 pts
-  RIDEHAIL                                    5.8%        +0.4 pts      -0.2 pts      0.00 pts
-  and 13 alternatives that changed less
+[1mtrip_mode_choice (share): 5,860 trips by trip_mode[0m
+  AUTO                                       71.4%        [31m-2.2 pts[0m      [31m-0.1 pts[0m      [31m-5.5 pts[0m
+    DRIVEALONEFREE                           38.8%        [31m-0.8 pts[0m      [31m-0.2 pts[0m      [31m-3.6 pts[0m
+  NONMOTORIZED                               14.6%        [32m+1.1 pts[0m      [31m-0.2 pts[0m      [31m-1.6 pts[0m
+  TRANSIT                                     9.1%        [32m+0.9 pts[0m      [32m+0.3 pts[0m      [32m+7.3 pts[0m
+    WALK_EXP                                  1.4%        [32m+0.1 pts[0m     [31m-0.03 pts[0m      [32m+1.3 pts[0m
+    WALK_HVY                                  1.8%        [32m+0.1 pts[0m      [31m-0.1 pts[0m      [32m+2.1 pts[0m
+    WALK_LOC                                  4.0%        [32m+0.5 pts[0m      [32m+0.2 pts[0m      [32m+2.5 pts[0m
+  RIDEHAIL                                    4.9%        [32m+0.3 pts[0m     [32m+0.03 pts[0m      [31m-0.2 pts[0m
+[2m  and 15 alternatives that changed less[0m
 
-tour_mode_choice (share): 2,240 tours by tour_mode
-  AUTO                                       75.1%        -2.6 pts      -0.5 pts      -5.7 pts
-    DRIVEALONEFREE                           30.8%        -1.0 pts      -0.2 pts      -3.1 pts
-    SHARED2FREE                              22.5%        -0.5 pts      -0.1 pts      -1.4 pts
-  NONMOTORIZED                               10.4%        +1.6 pts      +0.1 pts      -1.7 pts
-  TRANSIT                                    11.1%        +1.0 pts      +0.5 pts      +7.6 pts
-    DRIVE_HVY                                 2.0%        +0.2 pts     -0.04 pts      +2.1 pts
-    WALK_HVY                                  3.1%       +0.04 pts      +0.1 pts      +2.8 pts
-  RIDEHAIL                                    3.3%       +0.04 pts      -0.1 pts      -0.1 pts
-  and 14 alternatives that changed less
+[1mtour_mode_choice (share): 2,215 tours by tour_mode[0m
+  AUTO                                       75.6%        [31m-1.7 pts[0m     [31m-0.03 pts[0m      [31m-6.3 pts[0m
+    DRIVEALONEFREE                           31.1%        [31m-0.1 pts[0m     [31m-0.05 pts[0m      [31m-2.4 pts[0m
+    SHARED2FREE                              22.2%        [31m-1.5 pts[0m      [31m-0.4 pts[0m      [31m-2.3 pts[0m
+  NONMOTORIZED                               10.4%        [32m+0.6 pts[0m      [31m-0.3 pts[0m      [31m-1.8 pts[0m
+  TRANSIT                                    10.0%        [32m+1.2 pts[0m      [32m+0.4 pts[0m      [32m+8.3 pts[0m
+    WALK_HVY                                  2.3%        [32m+0.3 pts[0m     [31m-0.04 pts[0m      [32m+3.7 pts[0m
+    WALK_LOC                                  4.0%        [32m+0.4 pts[0m      [32m+0.4 pts[0m      [32m+1.8 pts[0m
+  RIDEHAIL                                    4.0%        [31m-0.1 pts[0m     [31m-0.04 pts[0m      [31m-0.3 pts[0m
+[2m  and 15 alternatives that changed less[0m
 
-trip_destination (share): 1,091 trips by distance
-  0 to 1                                     20.0%        +2.0 pts      -0.1 pts      +0.1 pts
-  1 to 2                                     21.8%        +1.5 pts     +0.02 pts      -0.7 pts
-  2 to 5                                     35.3%        +0.4 pts      -0.1 pts      -0.9 pts
-  5 to 10                                    14.0%        -1.6 pts      +0.1 pts      +0.4 pts
-  10 to 20                                    7.2%        -2.1 pts      +0.1 pts      +0.7 pts
-  20 to 50                                    1.6%        -0.2 pts     +0.02 pts      +0.4 pts
-  50 and more                                 0.0%               0             0             0
+[1mtrip_destination (share): 1,074 trips by distance[0m
+  0 to 1                                     19.6%        [32m+0.9 pts[0m      [32m+0.2 pts[0m      [32m+0.1 pts[0m
+  1 to 2                                     18.0%        [32m+2.7 pts[0m      [32m+0.2 pts[0m      [32m+0.3 pts[0m
+  2 to 5                                     37.5%        [31m-1.7 pts[0m      [32m+0.1 pts[0m      [31m-0.5 pts[0m
+  5 to 10                                    14.9%        [31m-1.0 pts[0m      [32m+0.2 pts[0m      [31m-0.5 pts[0m
+  10 to 20                                    8.2%        [31m-0.7 pts[0m      [31m-0.3 pts[0m      [32m+0.9 pts[0m
+  20 to 50                                    1.9%        [31m-0.1 pts[0m      [31m-0.4 pts[0m      [31m-0.2 pts[0m
+  50 and more                                 0.0%               [2m0[0m             [2m0[0m             [2m0[0m
 
-trip_by_income_category_major_mode (count): 5,902 trips by income_category, major_trip_mode
-  Low Income ($25k-$50k), HOV                  952           -2.5%         -0.5%         -6.0%
-  Low Income ($25k-$50k), Non-Motorized        342          +10.2%             0        -10.5%
-  Low Income ($25k-$50k), SOV                1,227           -5.2%         -0.9%        -13.2%
-  Low Income ($25k-$50k), Transit              239           +9.6%         +6.3%        +91.6%
-  Very Low Income ($0-$25k), HOV               951           -5.8%         -1.4%         -4.6%
-  Very Low Income ($0-$25k), Non-Motorized     477          +10.7%         -0.6%        -16.1%
-  Very Low Income ($0-$25k), SOV             1,066           -4.0%         -1.0%         -9.4%
-  Very Low Income ($0-$25k), Transit           307           +9.4%         +3.9%        +62.9%
-  and 2 rows that changed less
+[1mtrip_by_income_category_major_mode (count): 5,860 trips by income_category, major_trip_mode[0m
+  Low Income ($25k-$50k), HOV                  950           [31m-4.2%[0m         [31m-0.6%[0m         [31m-7.4%[0m
+  Low Income ($25k-$50k), Non-Motorized        377           [32m+9.0%[0m         [31m-1.1%[0m         [31m-9.5%[0m
+  Low Income ($25k-$50k), SOV                1,250           [31m-1.0%[0m         [32m+0.2%[0m         [31m-9.6%[0m
+  Low Income ($25k-$50k), Transit              245          [32m+10.2%[0m         [32m+0.8%[0m        [32m+80.8%[0m
+  Very Low Income ($0-$25k), HOV               952           [31m-4.0%[0m         [32m+0.8%[0m         [31m-6.5%[0m
+  Very Low Income ($0-$25k), Non-Motorized     479           [32m+6.1%[0m         [31m-1.5%[0m        [31m-13.6%[0m
+  Very Low Income ($0-$25k), SOV             1,030           [31m-3.4%[0m         [31m-1.9%[0m        [31m-11.2%[0m
+  Very Low Income ($0-$25k), Transit           290          [32m+10.0%[0m         [32m+4.1%[0m        [32m+76.2%[0m
+[2m  and 2 rows that changed less[0m
 
-non_motorized_trip_distance_bins (share): 819 trips
-  0.25 to 0.5                                14.7%        -0.3 pts      +0.5 pts      +1.6 pts
-  0.5 to 0.75                                24.5%        -0.2 pts      -0.2 pts      +2.9 pts
-  0.75 to 1                                  15.1%        +0.9 pts      -0.2 pts      -1.0 pts
-  1 to 1.25                                  12.1%        -0.2 pts      +0.3 pts      -1.6 pts
-  1.25 to 1.5                                10.9%        +0.8 pts     +0.04 pts      -1.0 pts
-  1.5 to 1.75                                 6.3%        -0.5 pts     +0.02 pts      +0.7 pts
-  1.75 to 2                                   3.7%        -0.5 pts     +0.01 pts      -0.4 pts
-  2.75 to 3                                   1.0%        -0.1 pts      -0.2 pts      -0.4 pts
-  and 13 rows that changed less
+[1mnon_motorized_trip_distance_bins (share): 856 trips[0m
+  0 to 0.25                                   2.3%        [31m-0.5 pts[0m      [32m+0.1 pts[0m      [32m+1.9 pts[0m
+  0.25 to 0.5                                17.4%        [31m-0.5 pts[0m      [32m+0.3 pts[0m      [31m-1.0 pts[0m
+  0.5 to 0.75                                22.9%        [32m+1.8 pts[0m      [32m+0.4 pts[0m      [32m+2.4 pts[0m
+  0.75 to 1                                  17.6%        [31m-0.8 pts[0m     [31m-0.01 pts[0m      [31m-0.8 pts[0m
+  1.25 to 1.5                                 8.8%        [32m+0.4 pts[0m      [32m+0.1 pts[0m      [32m+0.8 pts[0m
+  1.5 to 1.75                                 5.7%        [32m+0.8 pts[0m      [32m+0.2 pts[0m      [32m+1.0 pts[0m
+  2.75 to 3                                   1.9%        [31m-0.6 pts[0m     [32m+0.02 pts[0m      [31m-0.9 pts[0m
+  3.25 to 3.5                                 0.8%        [31m-0.7 pts[0m      [31m-0.8 pts[0m      [31m-0.6 pts[0m
+[2m  and 14 rows that changed less[0m
 
-trips_by_purpose_count (sum): 5,902 trips by primary_purpose
-  atwork                                       171           -3.5%             0         -8.8%
-  escort                                     1,030           -0.1%         -0.4%         +0.2%
-  othdiscr                                     690           -0.6%             0         -0.6%
-  othmaint                                     534           -1.3%         -1.3%         -0.9%
-  school                                       682           -0.4%         -0.9%         +0.7%
-  shopping                                     873               0         +0.2%         -0.5%
-  univ                                         201               0         -1.0%         +1.5%
-  work                                       1,415           -0.4%         -0.8%         -3.6%
-  and 2 rows that changed less
+[1mtrips_by_purpose_count (sum): 5,860 trips by primary_purpose[0m
+  atwork                                       241           [32m+0.8%[0m         [32m+3.3%[0m         [31m-0.8%[0m
+  escort                                       925           [32m+0.2%[0m         [31m-0.5%[0m         [31m-0.9%[0m
+  othdiscr                                     650           [32m+0.9%[0m         [31m-0.3%[0m         [31m-3.8%[0m
+  othmaint                                     492           [32m+1.8%[0m         [32m+1.2%[0m         [32m+1.4%[0m
+  shopping                                     847           [32m+0.1%[0m         [31m-0.6%[0m         [31m-1.1%[0m
+  social                                       252           [31m-3.2%[0m         [31m-0.8%[0m         [32m+0.8%[0m
+  univ                                         169           [31m-0.6%[0m             [2m0[0m         [32m+3.0%[0m
+  work                                       1,484           [31m-0.4%[0m         [31m-0.8%[0m         [31m-2.4%[0m
+[2m  and 2 rows that changed less[0m
 
-changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
-one seed each, so a small change may be chance: run them with --seeds 4 to see which are
-38 more tables changed, and 5 did not
-a segment does not reach these, so they are not here: trips in the matrices, roads, transit, time
-  and memory, taz_population_density_quintiles
-every table is in runs/RUN/compare/low_income_east_bay, for each RUN of these
+[2mchanges are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts[0m
+[2mone seed each, so a small change may be chance: run them with --seeds 4 to see which are[0m
+[2m35 more tables changed, and 8 did not[0m
+[2ma segment does not reach these, so they are not here: trips in the matrices, roads, transit, time[0m
+[2m  and memory, taz_population_density_quintiles[0m
+[2mevery table is in runs/RUN/compare/low_income_east_bay, for each RUN of these[0m

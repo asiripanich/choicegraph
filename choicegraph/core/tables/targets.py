@@ -41,6 +41,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
+from ..reporting.colour import mark
 from .summaries import Summary
 
 FOLDER = "targets"  # outputs/<package>/targets/<name>.csv
@@ -372,11 +373,13 @@ def against(
 
 
 def line(name: str, table: pl.DataFrame, groups: list[str]) -> str:
-    """One line on a summary against its target: how many of the used rows are inside, and the worst of them."""
+    """One line on a summary against its target, with marks: how many of the used rows are inside, and the worst of
+    them."""
     every = table.height
     table = table.filter(used(table)) if "use" not in groups else table
     inside = int(table["inside"].sum())
-    text = f"{name}: {inside} of {table.height} target rows inside"
+    met = mark("good" if inside == table.height else "care", f"{inside} of {table.height}")
+    text = f"{name}: {met} target rows inside"
     if table.height < every:
         text += f" ({every - table.height} more not used)"
     off = table.filter(~pl.col("inside") & pl.col("gap").is_not_null())

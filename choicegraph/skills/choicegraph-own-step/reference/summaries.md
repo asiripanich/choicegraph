@@ -114,7 +114,7 @@ targets:
   work_distance:   {file: targets/work_distance.csv, tolerance: 5%}
 ```
 
-```text
+```csv
 # models/targets/work_tour_modes.csv
 tour_mode,target,tolerance,n,use,note
 DRIVEALONEFREE,0.378,,5610,,

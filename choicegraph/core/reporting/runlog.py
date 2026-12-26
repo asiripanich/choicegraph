@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
 from ...machine.shared_log import open_shared
+from . import colour
 from .progress import FILE as EVENTS, Tell, rows_to, working
 
 if TYPE_CHECKING:
@@ -30,13 +31,13 @@ FILE = "run.log"
 
 
 class Tee:
-    """A stream (sys.stdout or sys.stderr) whose text also goes to the run's log."""
+    """A stream (sys.stdout or sys.stderr) whose text also goes to the run's log, there without colours."""
 
     def __init__(self, stream: TextIO, log: TextIO):
         self.stream, self.log = stream, log
 
     def write(self, text: str) -> int:
-        self.log.write(text)
+        self.log.write(colour.plain(text))
         return self.stream.write(text)
 
     def flush(self) -> None:
@@ -96,14 +97,15 @@ _early: list[str] = []  # what `say` was given before the log was open
 
 
 def say(line: str, show: bool = True) -> None:
-    """Print the line and add it to the log, or only add it: a user who looks for it finds it there."""
+    """Print the line, which may have marks (core.reporting.colour), and add it to the log, or only add it: a user who
+    looks for it finds it there."""
     out = sys.stdout
     if show:
-        print(line, flush=True)
+        colour.show(line)
     elif isinstance(out, Tee):
-        out.log.write(f"{line}\n")
+        out.log.write(f"{colour.bare(line)}\n")
     if not isinstance(out, Tee):
-        _early.append(line)
+        _early.append(colour.bare(line))
 
 
 def forget() -> None:

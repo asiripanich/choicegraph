@@ -15,6 +15,7 @@ from choicegraph.cli import main
 from choicegraph.core.parallel.processes import run_alone
 from choicegraph.core.project import Project
 from choicegraph.core.reporting import failure
+from choicegraph.core.reporting.colour import bare
 from choicegraph.errors import TeamError
 from choicegraph.machine import interrupt
 from citydata import copy_loop
@@ -149,7 +150,7 @@ def _dies(rank, size, job, team):
 def test_a_process_that_dies_names_the_step_it_was_in(tmp_path):
     with pytest.raises(TeamError, match="died") as caught:
         run_alone(empty_job(tmp_path, place="shared phase"), _dies)
-    assert failure.report(caught.value).splitlines() == [
+    assert bare(failure.report(caught.value)).splitlines() == [
         "FAILED in shared phase, step 2 of 9: travel.accessibility",
         "  the process died (exit code 3); it may have run out of memory",
     ]
@@ -167,7 +168,7 @@ def test_an_error_that_cannot_cross_the_pipe_keeps_its_text_and_line():
         failure.mark(exc, place="block 2")
         found, sent = failure.packed(exc)
     assert isinstance(sent, TeamError)
-    said = failure.report(failure.unpacked(found, sent))
+    said = bare(failure.report(failure.unpacked(found, sent)))
     assert said.startswith("FAILED in block 2\n") and "test_failure.py, line " in said
     assert said.endswith("Unpicklable: this and that") and "Traceback" in failure.trace(sent)
 

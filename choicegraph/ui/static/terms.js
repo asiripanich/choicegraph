@@ -34,6 +34,11 @@ export function newRows(model, name, text) {
   return all.map((index) => ({ name, index, ...cells }));
 }
 
+// the term in what is typed, without the comment that names it: a # at the start of a line or after a space, outside quotes
+export function expression(text) {
+  return text.replace(/'[^']*'|"[^"]*"|(^|\s)#.*/gm, (all, before) => before === undefined ? all : before);
+}
+
 function brackets(text) {
   let depth = 0;
   for (const ch of text.replace(/'[^']*'|"[^"]*"/g, "")) {  // a bracket inside quoted text is text
@@ -57,7 +62,9 @@ export function TermEditor({ model, held, title, label, save, close }) {
   const add = (name, on) => { held.adding = on ? [...adding, name] : adding.filter((n) => n !== name); setAdding(held.adding); };
   useLayoutEffect(() => { if (box.current) { box.current.focus(); box.current.setSelectionRange(text.length, text.length); } }, []);
   useDraft(text.trim() && text !== held.text ? text : null);
-  const word = (text.slice(0, caret).match(/[\w.]+$/) || [""])[0];
+  const term = expression(text);
+  const naming = expression(text.slice(0, caret)) !== text.slice(0, caret);  // the caret is in the comment
+  const word = naming ? "" : (text.slice(0, caret).match(/[\w.]+$/) || [""])[0];
   const fits = word.length >= 2 ? vocabulary(model).filter((w) => w !== word && w.toLowerCase().includes(word.toLowerCase())) : [];
   const starts = (w) => w.toLowerCase().split(".").some((p, i, parts) => parts.slice(i).join(".").startsWith(word.toLowerCase()));
   const hints = [...fits.filter(starts), ...fits.filter((w) => !starts(w))].slice(0, 8);
@@ -68,13 +75,13 @@ export function TermEditor({ model, held, title, label, save, close }) {
     requestAnimationFrame(() => { if (box.current) { box.current.focus(); box.current.setSelectionRange(at, at); } });
   };
   // the name at the caret is not asked about while others still fit what is typed of it
-  const missing = [...new Set([...text.matchAll(/\bp\.(\w+)/g)].map((m) => m[1]))].filter((n) => !model.rows.some((r) => r.name === n) && (adding.includes(n) || word !== `p.${n}` || !hints.length));
-  const problem = brackets(text);
+  const missing = [...new Set([...term.matchAll(/\bp\.(\w+)/g)].map((m) => m[1]))].filter((n) => !model.rows.some((r) => r.name === n) && (adding.includes(n) || word !== `p.${n}` || !hints.length));
+  const problem = brackets(term);
   useEffect(() => { if (all.current) all.current.scrollIntoView({ block: "nearest" }); }, [hints.length > 0, problem, missing.length]);
   const submit = async () => {
-    if (problem || !text.trim() || saving) return;
+    if (problem || !term.trim() || saving) return;
     setSaving(true);
-    const done = await save(text, missing.filter((n) => adding.includes(n)).flatMap((n) => newRows(model, n, text)));
+    const done = await save(text, missing.filter((n) => adding.includes(n)).flatMap((n) => newRows(model, n, term)));
     setSaving(false);
     if (done) close();
   };
@@ -91,7 +98,7 @@ export function TermEditor({ model, held, title, label, save, close }) {
     ${problem ? html`<p class="warn">${problem}</p>` : null}
     ${missing.map((n) => adding.includes(n) ? html`<p class="sm">Save adds <span class="mono">p.${n}</span> with the term, at 0. <button class="link sm" onClick=${() => add(n, false)}>Leave it out</button></p>` :
       html`<p class="sm"><span class="warn">p.${n} has no number yet.</span> <button class="link sm" onClick=${() => add(n, true)}>Add it</button></p>`)}
-    <div class="row-gap"><button class="btn strong" disabled=${!!problem || !text.trim() || saving} onClick=${submit}>${saving ? "Saving…" : label || "Save"}</button>
+    <div class="row-gap"><button class="btn strong" disabled=${!!problem || !term.trim() || saving} onClick=${submit}>${saving ? "Saving…" : label || "Save"}</button>
       <button class="btn" disabled=${saving} onClick=${close}>Cancel</button><span class="mut sm">Ctrl+Enter saves, Esc cancels</span></div>
   </div>`;
 }
