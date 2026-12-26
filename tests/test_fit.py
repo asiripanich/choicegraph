@@ -202,6 +202,23 @@ def test_known_coefficients_are_found(nests):
     assert found.value > found.start
 
 
+@pytest.mark.parametrize("nests, free", [([], range(5)), (NESTS, [0, 1, 2, 3, 4, 5, 7, 8])], ids=["plain", "scales"])
+def test_the_likelihood_is_not_worked_out_twice_at_the_same_values(monkeypatch, nests, free):
+    """The errors come from the last step's own look. A nested logit takes one more, for the second derivatives where it
+    first needs them."""
+    b, looks = bundle(1500, nests, household=1), []
+    at = fit.Data.evaluate
+    monkeypatch.setattr(fit.Data, "evaluate", lambda self, x, *how: looks.append(x.tobytes()) or at(self, x, *how))
+    x, those = np.array(list(VALUES.values())) / 2, np.isin(np.arange(ALL), free)
+    data = [fit.Data(b, np.where(those, np.arange(ALL), -1), ALL)]
+    found = fit.fit(data, x, np.full(ALL, -np.inf), WIDE, those, at=fit.evaluate(data, x))
+    assert found.converged and found.steps > 1 and len(looks) == len(set(looks)) + (1 if nests else 0)
+    monkeypatch.undo()
+    one = fit.evaluate(data, found.x, second=True)
+    assert found.value == one.value and (found.shares[0] == one.shares[0]).all()
+    assert nests or (one.curvature == one.information).all()
+
+
 def test_a_weight_counts_a_chooser_that_often_and_its_scale_changes_nothing():
     n = 900
     b = bundle(n)
