@@ -1175,11 +1175,18 @@ def may_be_blank(node: ast.AST, blanks: Collection[str]) -> bool:
             return False
         case ast.BinOp(_, ast.Div() | ast.FloorDiv() | ast.Mod(), by) if not getattr(by, "value", None):
             return True  # 0 / 0
-        case ast.Call(ast.Name("where"), [test, value, _]) if "isnull(" in ast.unparse(test):
+        case ast.Call(ast.Name("where"), [test, value, x]) if _holds_for_a_blank(test, x):
             return may_be_blank(value, blanks)  # x.fillna(value)
         case ast.Call(ast.Name("where"), [_, *values]):
             return any(may_be_blank(value, blanks) for value in values)
     return any(may_be_blank(part, blanks) for part in ast.iter_child_nodes(node))
+
+
+def _holds_for_a_blank(test: ast.expr, x: ast.expr) -> bool:
+    """Is a test, or one part of its `or`, isnull(x)."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        return any(_holds_for_a_blank(part, x) for part in test.values)
+    return ast.unparse(test) == f"isnull({ast.unparse(x)})"
 
 
 def inlined(tree: ast.expr, name: str, old: ast.expr) -> ast.expr:

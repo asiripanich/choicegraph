@@ -534,3 +534,19 @@ def test_a_test_of_many_conditions_is_false_where_the_first_is_of_a_blank(tmp_pa
     flags = "((persons.workplace_zone_id > 0) * (persons.age > 5)) | (persons.ptype > 9)"  # numpy's other `and`
     got = run(tmp_path, "persons", [f",either,{flags}"], columns={"persons": set(ADULTS)})
     assert got.derived["either"] == "where((workplace_zone_id > 0) * (age > 5) or ptype > 9, True, False)"
+
+
+def test_a_blank_filled_with_another_column_may_still_be_one(tmp_path):
+    """np.where(a.isna(), 0, b) is a blank where b is, and np.where(a.isna(), 0, a) never."""
+    rows = [
+        'zone,"np.where(persons.school_zone_id.isna(), 0, persons.workplace_zone_id)"',
+        'elsewhere,"np.where(zone != 2, 1, 0)"',
+        "not_far,~(zone > 1)",
+    ]
+    assert values(tmp_path, rows) == {
+        "zone": [0, None, 0, 0],
+        "elsewhere": [1, 1, 1, 1],
+        "not_far": [True, True, True, True],
+    }
+    filled = [',zone,"np.where(persons.workplace_zone_id.isna(), 0, persons.workplace_zone_id)"', ",near,~(zone > 1)"]
+    assert run(tmp_path, "persons", filled).derived["near"] == "not zone > 1"
