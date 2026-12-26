@@ -305,7 +305,7 @@ class World:
         if wanted is None:
             return df
         if isinstance(wanted, tuple):
-            kept = df.filter(pl.col(key).is_in(pl.Series(wanted, dtype=pl.Int64).implode()))
+            kept = df.filter(pl.col(key).cast(pl.Int64).is_in(pl.Series(wanted, dtype=pl.Int64).implode()))
             missing = sorted(set(wanted) - set(kept[key].to_list()))
             if missing:
                 raise DataError(f"sample of {name}: the input has no {key} {missing[:5]}")

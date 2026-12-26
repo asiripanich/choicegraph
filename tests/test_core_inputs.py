@@ -117,6 +117,49 @@ def test_rows_an_adapter_drops_take_the_rows_that_link_to_them(tmp_path):
         choicegraph.open(tmp_path)
 
 
+@pytest.mark.parametrize("sample", [None, 20, [4, 9]])
+def test_ids_held_as_floats_are_the_whole_numbers_they_are(tmp_path, sample):
+    """pandas writes a column of ids with one missing as 1.0, 2.0: in one file, the other or both."""
+    inputs = project(tmp_path) / "inputs"
+    households, persons = inputs / "households.parquet", inputs / "persons.parquet"
+    pl.read_csv(inputs / "persons.csv").with_columns(
+        household_id=pl.col("household_id").replace(7, None)
+    ).write_parquet(persons)
+    (inputs / "persons.csv").unlink()
+    cg = choicegraph.open(tmp_path, sample=sample)
+    was = {name: rows(cg, name) for name in ("households", "persons")}
+    as_floats = {
+        persons: lambda df: df.with_columns(pl.col("PERID", "household_id").cast(pl.Float64).fill_null(float("nan"))),
+        households: lambda df: df.with_columns(pl.col("HHID", "TAZ").cast(pl.Float64)),
+    }
+    for file, change in as_floats.items():
+        rewrite(file, change)
+        now = choicegraph.open(tmp_path, sample=sample)
+        assert all(rows(now, name).equals(table) for name, table in was.items())
+    rewrite(persons, lambda df: df.with_columns(pl.col("household_id").replace(9.0, 9.5)))
+    with pytest.raises(DataError, match=r"inputs.persons: household_id has 9.5 \(2 of its rows\); an id is"):
+        choicegraph.open(tmp_path, sample=sample)
+    frame = pl.DataFrame({"household_id": [4.0, 5.0, 9.0]})  # as an adapter of data: hands them in
+    assert cg.world.sample("households", frame, [4, 9])["household_id"].to_list() == [4.0, 9.0]
+
+
+@pytest.mark.parametrize("sample, households", [(None, 200), (20, 20), ([4, 9], 2)])
+def test_a_sample_of_households_whose_ids_an_adapter_makes_of_texts(tmp_path, sample, households):
+    entries = INPUTS
+    for file in ("    file: households\n", "    file: persons\n"):
+        entries = entries.replace(file, file + '    python: "adapters.py:ids"\n')
+    inputs = project(tmp_path, entries) / "inputs"
+    (tmp_path / "adapters.py").write_text(
+        "import polars as pl\n\n\ndef ids(world, table):\n"
+        '    return table.with_columns(pl.col("household_id").str.strip_prefix("H").cast(pl.Int64))\n'
+    )
+    as_text = lambda column: pl.format("H{}", pl.col(column)).alias(column)
+    rewrite(inputs / "households.parquet", lambda df: df.with_columns(as_text("HHID")))
+    pl.read_csv(inputs / "persons.csv").with_columns(as_text("household_id")).write_csv(inputs / "persons.csv")
+    cg = choicegraph.open(tmp_path, sample=sample)
+    assert (rows(cg, "households").height, rows(cg, "persons").height) == (households, 2 * households)
+
+
 def test_a_sample_is_a_key_of_project_yaml_and_may_be_a_file_of_ids(tmp_path):
     project(tmp_path, more="sample: 10%\n")
     drawn = rows(choicegraph.open(tmp_path), "households")["household_id"].to_list()

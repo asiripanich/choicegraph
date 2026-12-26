@@ -31,6 +31,7 @@ has and the table does not declare is left out.
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import inspect
 import re
@@ -256,7 +257,8 @@ def load_inputs(
         if df is not None and d.number_rows and entity.key not in df.columns:
             df = df.with_row_index(entity.key)
         if df is not None and entity.key in df.columns:
-            listed[table] = df[entity.key]
+            with contextlib.suppress(DataError):  # python: may yet make ids of texts
+                listed[table] = _ids(df[entity.key], at)
         if d.python is not None:
             function = adapter(folders or [root], d.python)
             args = {k: fill(v, options, f"{at}.args") for k, v in d.args.items()}
@@ -266,20 +268,34 @@ def load_inputs(
             if not isinstance(df, pl.DataFrame):
                 raise DataError(f"{at}: {d.python} returned {type(df).__name__}, not a table (a polars DataFrame)")
         assert df is not None
+        if entity.key in df.columns:
+            df = df.with_columns(_ids(df[entity.key], at))
         if table == HOUSEHOLDS:
             df = world.sample(table, df, read_sample(options, root, entity.key))
-        links = _links(world, table, d, df, at)
-        for link, column in links.items():
+        links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}
+        for link in links:
             target = world.decl.links[f"{table}.{link}"].target
             if target in kept:
-                stays = pl.col(column).is_null() | pl.col(column).is_in(kept[target].implode())
+                ids = links[link]
+                stays = ids.is_null() | ids.is_in(kept[target].implode())
                 if target in listed:
-                    stays |= ~pl.col(column).is_in(listed[target].implode())
-                df = df.filter(stays)
-        declared = df.select(c for c in df.columns if c in entity.columns)
-        world.add_rows(table, declared, {link: df[column] for link, column in links.items()})
+                    stays |= ~ids.is_in(listed[target].implode())
+                df, links = df.filter(stays), {name: ids.filter(stays) for name, ids in links.items()}
+        world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
         if table == HOUSEHOLDS or d.python is not None:
             kept[table] = df[entity.key]
+
+
+def _ids(column: pl.Series, at: str) -> pl.Series:
+    """A column of keys as the whole numbers they are. A file may hold them as floats: pandas does when one is missing."""
+    ids = column.cast(pl.Int64, strict=False)
+    wrong = ids.is_null() & column.is_not_null()
+    if column.dtype.is_float():
+        wrong = column.is_not_nan() & (wrong | (column % 1 != 0))
+    if wrong.any():
+        off = column.filter(wrong)
+        raise DataError(f"{at}: {column.name} has {off[0]} ({off.len():,} of its rows); an id is a whole number")
+    return ids
 
 
 def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[str, str]:
