@@ -369,6 +369,10 @@ models:
       auto_ownership: person.household.auto_ownership
       is_atwork_subtour: tour.tour_category == 'atwork'
       parent_tour_mode: "where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')"
+  parking_location_choice:
+    filter_column: is_park_eligible
+    parking: true   # importer/location.py: a column of the spec for each segment, and the alternatives are the zones
+    spec: {allow_zero_probs: true}   # a trip with no parking zone open to it parks nowhere: ActivitySim's -1
   trip_scheduling:
     probabilities:
       file: PROBS_SPEC

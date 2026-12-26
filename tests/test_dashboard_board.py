@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 
-from choicegraph.core.dashboard import board as boards
+from choicegraph.core.dashboard import board as boards, spread
 from choicegraph.core.dashboard.about import About
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
@@ -20,7 +20,7 @@ from choicegraph.core.panels.index import Table
 from choicegraph.core.panels.panels import Panel
 from choicegraph.core.tables.summaries import Summary
 from choicegraph.errors import SpecError
-from dashboard_city import Side, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
+from dashboard_city import LIMITS, Side, drawn, edit_meta, make, seeds_of, set_modes, shares, study_of, tables_of, tours
 
 LOW = {"households": "income < 60000"}
 
@@ -307,6 +307,32 @@ def test_seeds_are_paired_one_with_one(city):
     assert [(c["kind"], c["n"], c["range"]) for c in view["columns"]] == [("seeds", 3, "its 3 seeds"), ("run", 1, None)]
 
 
+def test_a_row_in_every_seed_is_what_the_screens_number_is_the_mean_of(city):
+    walks = city / "runs" / "short_walks"
+    many = seeds_of(city, "many", dict.fromkeys((42, 43, 44, 45), city / "runs" / "base"))
+    less = seeds_of(city, "less", dict.fromkeys((44, 43, 42), walks))
+    by_bike = tours(many / "seed_43").filter(pl.col("mode") == "bike")["tour_id"].to_list()
+    set_modes(many / "seed_43", dict.fromkeys(by_bike, "train"))
+    board = Board(city)
+    row = rows(board.view("many", ["less", "short_walks"]), "tour_mode")["train"]
+    got = board.spread("many", ["less", "short_walks"], {}, (), "tour_mode", row["key"])
+    was, now = (
+        {k: shares(tours(folder / f"seed_{k}"), "mode").get("train", 0) for k in (42, 43, 44)}
+        for folder in (many, less)
+    )
+    points = {p["run"]: p for p in got["columns"]["less"]["points"]}
+    assert set(points) == {f"less/seed_{k}" for k in now}
+    for k, value in now.items():
+        assert points[f"less/seed_{k}"] == pytest.approx(
+            {"run": f"less/seed_{k}", "at": k, "value": value, "change": value - was[k]}
+        )
+    assert sum(p["change"] for p in points.values()) / 3 == pytest.approx(row["changes"]["less"]["change"])
+    assert [p["at"] for p in got["base"]] == [42, 43, 44] and all(p["change"] is None for p in got["base"])
+    assert row["values"][""] == pytest.approx(sum(p["value"] for p in got["base"]) / 3)
+    low, high = row["spans"][""]  # of the mean of the seeds, as that of a change is
+    assert low < row["values"][""] < high and "less" in row["spans"] and "short_walks" not in row["spans"]
+
+
 def test_a_base_of_one_run_beside_several_seeds(city):
     seeds_of(city, "less", dict.fromkeys((42, 43), city / "runs" / "short_walks"))
     seeds_of(city, "far", dict.fromkeys((7, 8), city / "runs" / "short_walks"))
@@ -361,7 +387,7 @@ def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, 
         for low, high in (([0.1, 0.0], [0.5, 1.0]), ([-0.4, -0.1], [-0.01, 0.2]))
     ]
     sides = [
-        Side("how_sure", None, 2, was, ranges[0], "2 draws are few"),
+        Side("how_sure", None, 2, was, ranges[0], note="2 draws are few"),
         Side("how_sure: short", "short", 100, now, ranges[1]),
     ]
     asked = []
@@ -398,6 +424,66 @@ def test_a_study_stands_in_a_column_for_its_project_and_for_each_scenario(city, 
     assert view["warned"]["how_sure"] == "2 draws are few"
     assert board.view("base", ["how_sure"], LOW)["cannot"] == {"how_sure": "how_sure has no tables for these filters"}
     assert asked[0] == (runs / "how_sure", {}) and {r["kind"] for r in board.runs()} == {"run", "study"}
+
+
+@pytest.mark.slow
+def test_a_row_in_every_draw_of_a_study_and_what_moves_it(city):
+    folder, walks = drawn(city), "limits: short_walks"
+    board = Board(city)
+    view = board.view("base", ["limits"], LOW)
+    low = lambda run: tours(folder / "runs" / run).filter(pl.col("income") < 60000)
+    each = {
+        name: [shares(low(f"{name}_{k:03d}"), "mode").get("walk", 0) for k in range(len(LIMITS))]
+        for name in ("base", "short_walks")
+    }
+    row = rows(view, "tour_mode")["walk"]
+    assert view["studies"] == [spread.inputs(folder)]
+    # the values of the project and of the scenario, each with the range of its draws
+    assert row["spans"]["limits"] == pytest.approx([min(each["base"][1:]), max(each["base"][1:])])
+    train = rows(view, "tour_mode")["train"]
+    assert train["spans"][walks] == [train["values"][walks]] * 2  # its own draws are all the same
+    got = board.spread("base", ["limits"], LOW, (), "tour_mode", row["key"])
+    own, short = got["columns"]["limits"], got["columns"][walks]
+    assert [p["run"] for p in own["points"]] == [f"limits/base_{k:03d}" for k in range(1, 9)]
+    assert [p["value"] for p in own["points"]] == pytest.approx(each["base"][1:])
+    assert [p["change"] for p in own["points"]] == pytest.approx([v - each["base"][0] for v in each["base"][1:]])
+    # a scenario's change is from the project's run with the same draw
+    assert [p["change"] for p in short["points"]] == pytest.approx(
+        [now - was for now, was in zip(each["short_walks"][1:], each["base"][1:], strict=True)]
+    )
+    assert [p["change"] for p in short["points"]] != pytest.approx([short["points"][0]["change"]] * 8)
+    first, second = own["moved_by"]
+    assert (first["input"], first["said"], first["among"]) == ("walk_limit", True, False) and first["effect"] > 0
+    assert (second["input"], second["said"]) == ("luck", False) and first["share"] > 0.7
+    # the change of the scenario goes the other way, and its value does not move at all
+    assert short["moved_by"][0]["effect"] == pytest.approx(-first["effect"])
+    assert short["of_value"]["moved_by"] == []
+    # the nests of the model, and a panel of one number
+    nest = rows(view, "tour_mode", "groups")["walk"]
+    lone = board.spread("base", ["limits"], LOW, (), "tour_mode", nest["key"], nest=True)["columns"]["limits"]
+    assert lone["points"] == own["points"]
+    count = board.spread("base", ["limits"], LOW, (), "tour_count", [])["columns"]["limits"]["points"]
+    assert {p["change"] for p in count} == {0}
+    for what, why in ((("tour_modes", ["walk"]), "no panel 'tour_modes'"), (("tour_mode", ["fly"]), 'no row \\["fly"')):
+        with pytest.raises(SpecError, match=why):
+            board.spread("base", ["limits"], LOW, (), *what)
+
+
+def test_what_a_study_takes_as_uncertain(city):
+    folder = drawn(city)
+    study = spread.inputs(folder)
+    assert (study["name"], study["description"], study["scenarios"]) == (
+        "limits",
+        "how far do people walk?",
+        ["short_walks"],
+    )
+    limit, luck = study["inputs"]
+    assert limit == pytest.approx(
+        {"input": "walk_limit", "says": "9, from 4 to 12", "low": 4 / 9 - 1, "high": 12 / 9 - 1}
+    )
+    assert luck == {"input": "luck", "says": "0, from 0 to 1", "low": None, "high": None}  # no percent of 0
+    (folder / "inputs.csv").unlink()  # nothing is drawn yet
+    assert spread.inputs(folder)["inputs"][0]["low"] is None
 
 
 def test_a_study_has_a_base_of_its_own(city, monkeypatch):

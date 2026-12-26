@@ -128,6 +128,31 @@ def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs) -> bool:
     return corrected
 
 
+def parking(got: imp.Imported, yml: dict) -> None:
+    """Rewrite parking_location_choice.csv as a choice among zones: its spec columns are the trip's segments (a
+    coefficient row for each), and the only zones to choose from are those that ALTERNATIVE_FILTER_COLUMN_NAME marks."""
+    segment = str(yml["CHOOSER_SEGMENT_COLUMN_NAME"])
+    columns = [str(a) for a in got.yaml["alternatives"]]
+    got.coefficients = to_long(got.coefficients, {a: a for a in columns}).with_columns(pl.col("index").fill_null(""))
+    got.sources = ties.to_long(got.sources, {a: a for a in columns})
+    got.yaml["utilities"] = [_by_key(u, segment) for u in got.yaml["utilities"]]
+    _rewrite(got, None, segment, {a: a for a in columns}, None)
+    rules = [f"alt.{yml['ALTERNATIVE_FILTER_COLUMN_NAME']}", (got.yaml.get("availability") or {}).get("zone")]
+    got.yaml["availability"] = {"zone": " and ".join(filter(None, rules))}
+    got.yaml["keys"] = {segment: {"from": f"chooser.{segment}", "values": [segment_value(a) for a in columns]}}
+    ends = {"orig": yml.get("TRIP_ORIGIN", "origin"), "dest": yml.get("TRIP_DESTINATION", "destination")}
+    od = {end: f"chooser.{column}" for end, column in ends.items()} | {"via": "alt"}
+    if reads_trip_period(got):
+        od["period"] = "chooser.trip_period"
+    got.insert({"alternatives_from": "zones", "od": od})
+
+
+def reads_trip_period(got: imp.Imported) -> bool:
+    """Does the spec read a skim without a period of its own (ARC's all have one, ov.SOV_FREE_DISTANCE__MD)."""
+    text = str([got.yaml["utilities"], got.yaml.get("availability")])
+    return re.search(r"\b(?:od|do|ov|vd)\.(?!\w+__)\w+", text) is not None
+
+
 def _size(
     got: imp.Imported, sizes: dict[str, dict[str, float]], index_of: dict, key: str | None, which: str
 ) -> tuple[str, str] | None:

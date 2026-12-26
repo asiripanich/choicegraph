@@ -15,6 +15,8 @@ may move, the targets to meet and the method that finds the moves. Its target CS
         summary: {from: tours, where: tour_type == 'work', share_of: tour_mode}
         file: work_tour_modes.csv
         tolerance: 0.01
+        widen: true                          # false: rows with few observations (n) are held as tightly as the others
+        warn: [25%, 50%]                     # the sampling errors to warn of, and to warn of strongly
         loss: squared                        # or absolute
         objective: true                      # false: only reported against its target
       work_distance:                         # or the name of a summary with a target in models/summaries.yaml
@@ -65,7 +67,8 @@ KEYS = ("description", "run", "parameters", "targets", "watch", "passes", "metho
 RUN_KEYS = ("flow", "through")
 LINK_KEYS = ("target", "where", "direction", "damping")
 DIRECTIONS = ("up", "down")  # of a link: up when a higher parameter raises the linked value
-TARGET_KEYS = ("summary", "file", "tolerance", "value", "source", "loss", "objective", "weight")
+TARGET_KEYS = ("summary", "file", "tolerance", "value", "source", "widen", "warn", "loss", "objective", "weight")
+OF_FILE = ("tolerance", "value", "source", "widen", "warn")  # the ones that go with file:
 LOSSES = ("squared", "absolute")
 PASSES = 6
 # each method of method: with its options and what they are unless the file says (None: worked out in the solve)
@@ -108,6 +111,8 @@ class Goal:
     objective: bool = True
     weight: float = 1.0
     where: str = ""
+    widen: object = None  # as written, like tolerance
+    warn: object = None
 
 
 @dataclass(frozen=True)
@@ -280,8 +285,8 @@ def _targets(raw, where: str) -> list[Goal]:
                 f"{at}: needs tolerance:, how far the model may be from the target: a number in the value's unit "
                 f"(0.01 of a share is one percentage point) or a share of the target (5%)"
             )
-        if file is None and any(k in body for k in ("tolerance", "value", "source")):
-            given = next(k for k in ("tolerance", "value", "source") if k in body)
+        if file is None and any(k in body for k in OF_FILE):
+            given = next(k for k in OF_FILE if k in body)
             raise SpecError(
                 f"{at}: {given}: goes with file:. With no file:, the target is the one summaries.yaml gives {name}"
             )
@@ -306,6 +311,8 @@ def _targets(raw, where: str) -> list[Goal]:
                 objective,
                 float(weight),
                 at,
+                body.get("widen"),
+                body.get("warn"),
             )
         )
     return out

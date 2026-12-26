@@ -20,6 +20,7 @@ is a face on it, and nothing can be done only in the app.
     history.py    what the project changes in each step: undo one, revert a model or all, bring it back
     runner.py     starting, watching and stopping `choicegraph run` from the app (progress.jsonl, run.json)
     results.py    one saved run: its steps, its summaries, what is stale
+    calibration.py  the report of a calibration: its target rows, what moved each, and what it changed
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

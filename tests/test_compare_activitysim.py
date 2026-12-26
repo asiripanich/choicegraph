@@ -18,7 +18,7 @@ from choicegraph.extensions.activitysim.compare.comparison import compare
 from choicegraph.extensions.activitysim.compare.draws import Draws, normals, uniforms
 from choicegraph.extensions.activitysim.compare.known import COLUMNS
 from choicegraph.extensions.activitysim.compare.run import AsimRun
-from compared_project import COEFFICIENTS, PARKING, N, drawn, make, save, write_run
+from compared_project import CARS, COEFFICIENTS, PARKING, N, drawn, make, save, write_run
 from mtcdata import ASIM_RUN, asim_configs, copy_slice
 from projects import rewrite, write_project
 
@@ -77,6 +77,27 @@ def test_a_models_own_report_has_the_utilities_of_its_first_differing_choices(tm
     assert main(["compare", "activitysim", str(run), str(project), "--model", "free_parking", "-o", str(out)]) == 0
     assert main(["compare", "activitysim", str(run), str(project), "--model", "free_prking", "-o", str(out)]) == 2
     assert "did you mean 'free_parking'" in capsys.readouterr().err
+
+
+def test_a_chooser_with_nothing_open_to_it_makes_no_choice_on_either_side(tmp_path, capsys):
+    """As a trip with no parking zone in reach: ActivitySim's -1 is no choice too, and any other is a difference."""
+    project = make(tmp_path / "p")
+    rule = "chooser.size < 4"
+    never = f"allow_zero_probs: true\navailability: {{0: {rule}, 1: {rule}, 2: {rule}}}\n"
+    (project / "packages/travel/models/auto_ownership.yaml").write_text(CARS + never)
+    step = "auto_ownership_simulate"
+    write_run(tmp_path / "run")
+    cars = pl.read_parquet(tmp_path / f"run/pipeline.parquetpipeline/households/{step}.parquet")
+    for none, ends in ((-1, 0), (1, 1)):
+        table = cars.with_columns(cars=pl.when(pl.col("size") == 4).then(none).otherwise("cars"))
+        run = write_run(tmp_path / f"run_{ends}", steps={step: {"households": table}})
+        assert (
+            main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out"), "--model", step])
+            == ends
+        )
+        said = capsys.readouterr().out
+        assert ("chooses what ActivitySim chose" in said) == (not ends), said
+        assert ("had this choice" in said) == bool(ends), said
 
 
 def test_a_wrong_column_is_named_and_the_models_after_it_read_activitysims(tmp_path):
