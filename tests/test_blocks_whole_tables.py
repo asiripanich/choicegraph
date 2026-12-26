@@ -335,10 +335,24 @@ READS_THE_LOG = {  # what is at the top of the file, what the step reads of the 
     "name for the log": ("", "[of := step.log, of.reasons.height][1]", "the choice log"),
     "name put together": ("", 'step.log.view(f"{step.run}_location").height', "the choice log"),
     "all but one": ("", 'step.log.frame.filter(pl.col("model") != "commute_mode").height', "the choice log"),
+    "one put together": ("", 'step.log.frame.filter(pl.col("model").eq(f"{step.run}_mode")).height', "the choice log"),
+    "each of all": (
+        "",
+        'len([p.height for p in step.log.frame.partition_by("model", as_dict=True).values()])',
+        "the choice",
+    ),
     "a block's own": ("", 'len(step.log.models["commute_mode"].labels)', None),
     "a block's own, by a name": ('OF = "commute_mode"', "step.log.where(model=OF).frame.height", None),
     "a block's own, of all": ("", 'step.log.frame.filter(pl.col("model") == "commute_mode").height', None),
     "a block's own, of a run": ("", "step.log.where(run=step.run).where(model='commute_mode').count()", None),
+    "eq": ("", 'step.log.frame.filter(pl.col("model").eq("commute_mode")).height', None),
+    "bare col": ("from polars import col", 'step.log.frame.filter(col("model") == "commute_mode").height', None),
+    "attribute": ("", 'step.log.frame.filter(pl.col.model == "commute_mode").height', None),
+    "cast": ("", 'step.log.frame.filter(pl.col("model").cast(pl.String) == "commute_mode").height', None),
+    "name of the column": ('OF = "model"', 'step.log.frame.filter(pl.col(OF) == "commute_mode").height', None),
+    "partition_by": ("", 'step.log.frame.partition_by("model", as_dict=True)[("commute_mode",)].height', None),
+    "unpacked": ('OF = {"model": "commute_mode"}', "step.log.where(**OF).count()", None),
+    "query": ("", """pl.sql("from f where model = 'commute_mode'", f=step.log.frame).collect().height""", None),
 }
 
 
@@ -353,6 +367,7 @@ def test_a_step_that_reads_a_model_of_the_shared_phase_is_refused_however_it_nam
     problems = plan_of(work.parent.parent).problems
     assert len(problems) == (refused is not None), problems
     assert all(f"work.keep reads {refused}" in p and "workplace_location" in p for p in problems), problems
+    assert ('step.log.choices("commute_mode")' in "".join(problems)) == (refused not in (None, WORK))
 
 
 COUNTS = """

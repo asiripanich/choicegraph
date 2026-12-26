@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -100,24 +100,64 @@ def _with_named(tree: ast.Module, func: ast.FunctionDef) -> list[ast.AST]:
     return out
 
 
-def _log_names(code: list[ast.AST]) -> set[str]:
-    """The names that hold the choice log: `log`, chosen = step.log, and the argument by which a function of the file gets
-    it."""
-    given: list[tuple[str | None, ast.AST]] = []  # a name and a value it gets
+Values = dict[str, list[ast.AST]]  # a name in a step's code -> what it may hold
+
+
+def _set(target: ast.AST) -> list[str]:
+    """The names that a value goes to: both of `a, b = ...`, and `d` of `d["x"] = ...`."""
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return [name for each in target.elts for name in _set(each)]
+    if isinstance(target, (ast.Subscript, ast.Starred)):
+        return _set(target.value)
+    return [target.id] if isinstance(target, ast.Name) else []
+
+
+def _values(code: list[ast.AST], tree: ast.Module) -> Values:
+    """What the names in a step's code may hold: what each is set to, there or at the top of the file, and what a function
+    of the file is given by that name."""
+    out: Values = {}
     functions = {n.name: n.args for n in code if isinstance(n, ast.FunctionDef)}
-    for n in code:
+    for n in [*tree.body, *code]:
+        given: list[tuple[str | None, ast.AST]] = []
         if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value is not None:
             for target in n.targets if isinstance(n, ast.Assign) else [n.target]:
                 pairs = [(target, n.value)]
                 if isinstance(target, ast.Tuple) and isinstance(n.value, ast.Tuple):  # a, b = step.log, 2
                     pairs = list(zip(target.elts, n.value.elts))
-                given += [(getattr(name, "id", None), value) for name, value in pairs]
+                given += [(name, value) for to, value in pairs for name in _set(to)]
         elif isinstance(n, ast.Call):
             args = n.func.args if isinstance(n.func, ast.Lambda) else functions.get(getattr(n.func, "id", ""))
             if args is not None:
                 given += [*zip((a.arg for a in args.args), n.args), *((k.arg, k.value) for k in n.keywords)]
+        for name, value in given:
+            if name is not None:
+                out.setdefault(name, []).append(value)
+    return out
+
+
+def _behind(node: ast.AST, values: Values, under: Collection[str] = ()) -> list[ast.AST]:
+    """An expression and, where it is a name, what the name may hold. under: methods and attributes that are looked
+    under, x of x.cast(...)."""
+    out, seen = [node], set[str]()
+    for n in out:  # which grows
+        if isinstance(n, ast.Name) and n.id not in seen:
+            seen.add(n.id)
+            out += values.get(n.id, [])
+        at = n.func if isinstance(n, ast.Call) else n
+        if isinstance(at, ast.Attribute) and at.attr in under:
+            out.append(at.value)
+    return out
+
+
+def _says(node: ast.AST, text: str, values: Values) -> bool:
+    return any(isinstance(n, ast.Constant) and n.value == text for n in _behind(node, values))
+
+
+def _log_names(values: Values) -> set[str]:
+    """The names that hold the choice log: `log`, chosen = step.log, and the argument by which a function of the file gets
+    it."""
     names = {"log"}
-    while new := {name for name, value in given if name and _is_log(value, names)} - names:
+    while new := {name for name, given in values.items() if any(_is_log(v, names) for v in given)} - names:
         names |= new
     return names
 
@@ -126,51 +166,96 @@ def _is_log(node: ast.AST, names: set[str]) -> bool:
     return isinstance(node, ast.Attribute) and node.attr == "log" or isinstance(node, ast.Name) and node.id in names
 
 
-def _names_model(call: ast.Call | None, first: bool = True) -> bool:
-    """Whether a read of the log is given a model's name, as model= or as its first argument. One that is put together,
-    f"{purpose}_location", is not known."""
-    given = [k.value for k in call.keywords if k.arg == "model"] if call else []
-    given += call.args[:1] if call and first else []
-    return bool(given) and not any(
-        isinstance(n, ast.JoinedStr) or n in given and isinstance(n, ast.Constant) and n.value is None
-        for value in given
-        for n in ast.walk(value)
+def _put_together(given: Iterable[ast.AST]) -> bool:
+    """f"{purpose}_location": the code does not say which model that is."""
+    return any(isinstance(n, ast.JoinedStr) for value in given for n in ast.walk(value))
+
+
+def _names_model(call: ast.Call | None, values: Values, first: bool = True) -> bool:
+    """Whether a read of the log is given a model's name, as model= (or in ** of a mapping that has it) or as its first
+    argument."""
+    if call is None:
+        return False
+    given = [k.value for k in call.keywords if k.arg == "model"]
+    for unpacked in (n for k in call.keywords if k.arg is None for n in _behind(k.value, values)):
+        if isinstance(unpacked, ast.Dict):
+            given += [v for k, v in zip(unpacked.keys, unpacked.values) if k is not None and _says(k, "model", values)]
+    given += call.args[:1] if first else []
+    none = any(isinstance(value, ast.Constant) and value.value is None for value in given)
+    return bool(given) and not none and not _put_together(given)
+
+
+# a column under one of these still has the names of the models
+_SAME_TEXT = ("cast", "alias", "astype", "str", "fill_null", "strip_chars", "to_lowercase", "to_uppercase")
+_QUERY = re.compile(r"""\bmodel["`]?\s*(==?|in\s*[(\[])\s*['"]""", re.IGNORECASE)  # where model = 'x', for pl.sql
+_QUOTED = re.compile(r"""['"](\w+)['"]""")
+
+
+def _is_model_column(node: ast.AST, values: Values) -> bool:
+    """pl.col("model"), col(MODEL), pl.col.model or log["model"], also as another type or by a name of its own."""
+    for n in _behind(node, values, _SAME_TEXT):
+        if isinstance(n, ast.Attribute) and n.attr == "model":
+            return True
+        if isinstance(n, ast.Subscript) and _says(n.slice, "model", values):
+            return True
+        if isinstance(n, ast.Call) and "col" in (getattr(n.func, "attr", ""), getattr(n.func, "id", "")):
+            return len(n.args) == 1 and _says(n.args[0], "model", values)
+    return False
+
+
+def _is_by_model(node: ast.AST, values: Values) -> bool:
+    """A mapping from each model to its choices: log.partition_by("model", as_dict=True)."""
+    return any(
+        isinstance(n, ast.Call)
+        and getattr(n.func, "attr", "") == "partition_by"
+        and any(_says(by, "model", values) for by in n.args)
+        and any(k.arg == "as_dict" for k in n.keywords)
+        for n in _behind(node, values)
     )
 
 
-def _is_model_column(node: ast.AST) -> bool:
-    """pl.col("model") or log["model"]."""
-    of = node.args[0] if isinstance(node, ast.Call) and node.args and getattr(node.func, "attr", "") == "col" else None
-    of = node.slice if isinstance(node, ast.Subscript) else of
-    return isinstance(of, ast.Constant) and of.value == "model"
+def _picks(n: ast.AST, call: ast.Call | None, values: Values) -> bool:
+    """Whether a piece of code picks some models out of the choices of all: their column `model` is this one or among
+    these, filter(model=...), a query, or a look-up in what partition_by gives. call: the call of a method."""
+    if isinstance(n, ast.Compare):
+        sides = [n.left, *n.comparators]
+        equal = all(isinstance(op, (ast.Eq, ast.In)) for op in n.ops)
+        return equal and not _put_together(sides) and any(_is_model_column(side, values) for side in sides)
+    if isinstance(n, ast.Constant):
+        return isinstance(n.value, str) and _QUERY.search(n.value) is not None
+    if isinstance(n, ast.Subscript):
+        return _is_by_model(n.value, values) and not all(isinstance(at, ast.Name) for at in _behind(n.slice, values))
+    if not isinstance(n, ast.Attribute) or call is None:
+        return False
+    if n.attr in ("eq", "eq_missing", "is_in"):
+        return _is_model_column(n.value, values) and not _put_together(call.args)
+    if n.attr == "get":
+        return _is_by_model(n.value, values)
+    return n.attr == "filter" and _names_model(call, values, first=False)
 
 
-def _every_model(code: list[ast.AST]) -> bool:
+def _every_model(code: list[ast.AST], values: Values) -> bool:
     """Whether it reads the choices of every model in the log: it counts them all (step.log.count()), goes through
     step.log.models but to look one up (models["mode"], models.get("mode"), "mode" in models), or takes the choices with no
-    model named (step.log.frame, step.log.choices()) and never picks some by their column `model`."""
-    names = _log_names(code)
+    model named (step.log.frame, step.log.choices()) and never picks some (`_picks`)."""
+    names = _log_names(values)
     called = {id(n.func): n for n in code if isinstance(n, ast.Call)}
     one = [n.value for n in code if isinstance(n, ast.Subscript) or (isinstance(n, ast.Attribute) and n.attr == "get")]
     one += [each for n in code if isinstance(n, ast.Compare) for each in n.comparators]
     whole = picked = False
     for n in code:
-        if isinstance(n, ast.Compare):
-            equal = all(isinstance(op, (ast.Eq, ast.In)) for op in n.ops)
-            picked |= equal and any(map(_is_model_column, (n.left, *n.comparators)))
+        call = called.get(id(n))
+        picked |= _picks(n, call, values)
         if not isinstance(n, ast.Attribute):
             continue
-        call = called.get(id(n))
-        picked |= n.attr == "is_in" and _is_model_column(n.value)
-        picked |= n.attr == "filter" and _names_model(call, first=False)
-        if not _is_log(n.value, names):
-            picked |= n.attr == "where" and _names_model(call, first=False)  # step.log.where(run=r).where(model=m)
+        if not _is_log(n.value, names):  # step.log.where(run=r).where(model=m)
+            picked |= n.attr == "where" and _names_model(call, values, first=False)
         elif n.attr == "count" or (n.attr == "models" and n not in one):
             return True
         elif n.attr in ("frame", "reasons"):
             whole = True
         elif n.attr in ("choices", "reasons_for", "view", "where"):
-            whole |= not _names_model(call)
+            whole |= not _names_model(call, values)
     return whole and not picked
 
 
@@ -193,6 +278,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     out.params = [a.arg for a in func.args.args]
     code = _with_named(tree, func)
     out.strings = {n.value for n in code if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    out.strings |= {name for text in out.strings if _QUERY.search(text) for name in _QUOTED.findall(text)}
     out.runs_models = any(isinstance(n, ast.Attribute) and n.attr in ("sandbox", "other_step") for n in code)
     writers = {  # names bound by `with step.write_skims() as w`
         item.optional_vars.id
@@ -225,7 +311,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     # again until no name is new: the walk may meet world = sandbox.world before sandbox = step.sandbox()
     while found := {name for name, value in bound if in_sandbox(value)} - apart:
         apart |= found
-    out.every_model = _every_model([n for n in code if not in_sandbox(n)])
+    out.every_model = _every_model([n for n in code if not in_sandbox(n)], _values(code, tree))
     # np.log and jobs.log() are a logarithm, not step.log
     modules = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     called = {id(n.func) for n in ast.walk(func) if isinstance(n, ast.Call)}
