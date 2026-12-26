@@ -15,6 +15,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
+import calibration_city
 import dashboard_city
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
@@ -88,6 +89,12 @@ def city(ran, tmp_path):
 @pytest.fixture
 def app(city):
     yield from served(city)
+
+
+@pytest.fixture
+def calibrated(tmp_path):
+    """The test city with two calibrations run: modes meets its targets, tight does not."""
+    yield from served(calibration_city.reported(tmp_path / "city"))
 
 
 @pytest.fixture(scope="module")
@@ -308,6 +315,31 @@ def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
     # every kind of page was among them: of utilities, of shares, of a household's day, and of a schedule's hours
     assert tabs >= {"Utility", "Shares", "Each person", "Together", "Nests", "Attributes", "Availability", "Settings"}
     assert hours
+
+
+def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrated, page):
+    city, app = calibrated.workspace.root, calibrated
+    targets = pl.read_csv(city / "runs/tight/calibration/targets.csv").filter(pl.col("objective"))
+    met = targets["inside"].sum()
+    go(page, app, "results")
+    page.get_by_role("button", name=re.compile("^tight")).click()
+    page.get_by_role("heading", name="runs/tight").wait_for()
+    assert words(page, ".vbig").startswith(f"{met} of 7 target rows met")
+    sees(page, "Still off")
+    sees(page, "choicegraph calibrate tight --accept")
+    row = page.get_by_role("row", name=re.compile("^train", re.I)).first
+    assert "300" in row.inner_text()  # the target's sample
+    row.get_by_role("button").click()
+    sees(page, "What moved it")
+    changed = page.get_by_role("region", name="What it changed")
+    changed.get_by_role("button", name=re.compile("train", re.I)).click()
+    changed.get_by_role("button", name="tour_mode").click()
+    page.get_by_role("heading", name="tour_mode").wait_for()
+    assert words(page, "main h1") == "tour_mode"
+    go(page, app, "results/tight/steps")
+    sees(page, "Time per step")
+    page.get_by_role("button", name="Calibration").click()
+    sees(page, "Before and after")
 
 
 # ------------------------------------------------------------------ the demo of the docs site (scripts/ui_demo)

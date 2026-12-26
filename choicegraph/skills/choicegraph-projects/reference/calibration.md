@@ -125,7 +125,11 @@ run it on a sample with `--sample 10%`; run the final one on the households the 
 
 ### 4. Look at what it did
 
-`runs/work_modes/` is a full saved run with the shifts in. `runs/work_modes/calibration/report.html` is the picture
+`choicegraph ui` shows the report on its [Results tab](ui.md#the-report-of-a-calibration): click a target row to see what moved it.
+
+[![The report of a calibration in the browser app: 24 of 27 target rows met, the three still off, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)](ui.md#the-report-of-a-calibration)
+
+There is a file too. `runs/work_modes/` is a full saved run with the shifts in. `runs/work_modes/calibration/report.html` is the picture
 below, then the shifts, the cells and the passes. This one is of the [joint calibration](#several-targets-several-models):
 
 ![The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band](https://cg.amarin.dev/stable/_images/report.png)
@@ -145,6 +149,7 @@ In `runs/work_modes/calibration/`:
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the full runs drew it |
+| `about.json` | how it ended and what each target counts, for `choicegraph ui` |
 
 The folder stays when the scenario is run again, until the next calibration of the same name.
 
