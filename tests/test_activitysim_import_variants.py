@@ -319,7 +319,12 @@ def test_arcs_parking_model_is_a_choice_of_the_zone_to_park_in(tmp_path):
     yml = theirs("prototype_arc", f"{PARKING}.yaml") + AUTO
     report = variant(tmp_path, ("prototype_arc", *MTC), models, {f"{PARKING}.yaml": yml})
     assert not report.rows and not [note for note in report.notes if "parking" in note]
-    assert any("not to the zone it parks in" in line for line in report.outputs)
+    assert model(tmp_path, "parked_trip_ends") == {"with": {"modes": ["DRIVEALONEFREE", "DRIVEALONEPAY"]}}
+    od = model(tmp_path, "trip_matrices")["od_matrices"]
+    assert (od["origin"], od["destination"]) == ("matrix_origin", "matrix_destination")
+    package = yaml.safe_load((tmp_path / "out/packages/activitysim/package.yaml").read_text(encoding="utf-8"))
+    ran = [step for stage in package["steps"].values() for step in stage]
+    assert ran.index("parking_location_choice") < ran.index("parked_trip_ends") < ran.index("trip_matrices")
     got = model(tmp_path, PARKING)
     assert got["alternatives_from"] == "zones" and got["alternatives"] == ["zone"]
     assert got["filter"] == "chooser.is_park_eligible" and got["allow_zero_probs"] is True
@@ -363,3 +368,11 @@ def test_a_parking_model_reads_the_skims_of_the_trips_period_and_columns_made_fo
     said = "\n".join(got["utilities"])
     for part in ("ov.SOV_TIME", "vd.SOV_TIME", "alt.spaces_an_hour"):
         assert part in said
+
+
+def test_without_the_drive_modes_the_matrices_leave_parking_out_and_the_report_says_so(tmp_path):
+    models = ["initialize_landuse", "initialize_households", "free_parking", "parking_location", "write_trip_matrices"]
+    report = variant(tmp_path, ("prototype_arc", *MTC), models, {})
+    assert any("not to the zone it parks in" in line and "AUTO_MODES" in line for line in report.outputs)
+    assert model(tmp_path, "trip_matrices")["od_matrices"]["destination"] == "destination"
+    assert not (tmp_path / "out/packages/activitysim/models/parked_trip_ends.yaml").exists()
