@@ -89,6 +89,7 @@ def walks(
 
     nodes = np.unique(np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy(), zones, stops]))
     at = {int(n): i for i, n in enumerate(nodes)}
+    links = links.group_by("from_node", "to_node").agg(pl.col("distance").min())  # csr_matrix adds up repeated pairs
     a = np.searchsorted(nodes, links["from_node"].to_numpy())
     b = np.searchsorted(nodes, links["to_node"].to_numpy())
     graph = csr_matrix((links["distance"].to_numpy().astype(np.float64) + 1e-9, (a, b)), shape=(len(nodes),) * 2)

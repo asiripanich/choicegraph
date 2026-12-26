@@ -101,6 +101,16 @@ def test_walks_reach_stops_within_the_distance_and_a_stop_reaches_itself():
     ]  # the stops are more than half a mile apart
 
 
+def test_of_two_paths_between_the_same_nodes_riders_walk_the_shorter():
+    longer = WALKS.with_columns(pl.col("distance") + 0.1)  # beside each street, a path
+    alone, both = (
+        walks(paths, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+        for paths in (WALKS, pl.concat([longer, WALKS, longer]))
+    )
+    for one, other in ((alone.access, both.access), (alone.egress, both.egress), (alone.transfer, both.transfer)):
+        assert [x.tolist() for x in one] == [x.tolist() for x in other]
+
+
 def test_a_graphs_edges_are_the_walks_and_then_each_pieces_in_the_lines_order():
     """A runs 10 -> 20 -> 30, misses a piece and runs 10 -> 30, B runs 20 -> 10 and C does not run."""
     seg = pl.DataFrame(
