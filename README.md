@@ -31,8 +31,8 @@ households) in 31 min on one core and 6.3 min on eight. On the whole region with
 ## Try it in five minutes
 
 <p align="center">
-  <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
-  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all fifteen videos</a>
+  <a href="https://cg.amarin.dev/stable/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
+  <a href="https://cg.amarin.dev/stable/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/stable/videos.html">all fifteen videos</a>
 </p>
 
 You need Python 3.11 or newer, on Linux, macOS or Windows. This runs ActivitySim's prototype_mtc example (25 zones of
@@ -71,7 +71,7 @@ choicegraph graph . -o model.html
 | run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
 | change a setting, a coefficient or a model of the starter | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/stable/models/) |
-| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
+| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/stable/ui.html): `choicegraph ui` |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/stable/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package
