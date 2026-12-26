@@ -7,7 +7,8 @@ term `shadow_price`. A negative price makes a full zone less attractive; the met
 finds the prices that bring each zone's choosers in line with its supply.
 
 **Coming from ActivitySim:** ActivitySim's three methods (`ctramp`, `daysim` and `simulation`) are here, set in a
-`shadow_pricing:` block of the location model's own spec in place of `shadow_pricing.yaml`. A fourth,
+`shadow_pricing:` block of the location model's own spec in place of `shadow_pricing.yaml`, which the
+[import](../import-activitysim.md#shadow-prices) writes for you. A fourth,
 `expected`, works for any destination model.
 
 The model's `shadow_pricing:` block sets up the process; the shadow prices are what it

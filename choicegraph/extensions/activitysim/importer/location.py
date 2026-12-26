@@ -152,6 +152,13 @@ def _size(
     return " + ".join(f"p.size_{c}{index} * dest.{c}" for c in columns), _available(sizes, index_of, key)
 
 
+def size_of(got: imp.Imported) -> str | None:
+    """The size term that `destination` wrote in the utilities, p.size_X[key] * dest.X + ..., None without one."""
+    one = r"p\.size_\w+(?:\[\w+\])? \* dest\.\w+"
+    found = (re.search(rf"{one}(?: \+ {one})*", str(term)) for term in got.yaml["utilities"])
+    return next((m.group() for m in found if m), None)
+
+
 def _rewrite(
     got: imp.Imported, size: tuple[str, str] | None, key: str | None, value_of: dict, logsum: str | None
 ) -> bool:
@@ -277,15 +284,20 @@ def _available(sizes: dict, index_of: dict, segment_col: str | None) -> str:
     sets = {n: tuple(sorted(w)) for n, w in sizes.items()}
     if segment_col is None or len(set(sets.values())) == 1:
         return " + ".join(f"dest.{c}" for c in next(iter(sets.values()))) + " > 0"
-    by_set: dict[tuple, list] = {}
+    by_total: dict[str, list] = {}
     for n, cols in sets.items():
-        by_set.setdefault(cols, []).append(index_of[n])
-    items = [(" + ".join(f"dest.{c}" for c in cols), values) for cols, values in by_set.items()]
-    expr = items[-1][0]
-    for total, values in reversed(items[:-1]):
-        cond = " or ".join(f"chooser.{segment_col} == {segment_value(v)!r}" for v in values)
-        expr = f"where({cond}, {total}, {expr})"
-    return expr + " > 0"
+        by_total.setdefault(" + ".join(f"dest.{c}" for c in cols), []).append(segment_value(index_of[n]))
+    return per_segment(by_total, segment_col) + " > 0"
+
+
+def per_segment(values: dict[str, list], segment_col: str | None) -> str:
+    """The expression that holds for a chooser's segment. values: expression -> the segments it is for, as the chooser's
+    column has them. The last one is also for any other segment."""
+    *rest, (out, _) = values.items()
+    for expression, segments in reversed(rest):
+        cond = " or ".join(f"chooser.{segment_col} == {v!r}" for v in segments)
+        out = f"where({cond}, {expression}, {out})"
+    return out
 
 
 def top_keys(yml: dict, cfgs: Configs, *, unit: str, model: str) -> dict:

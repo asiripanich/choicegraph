@@ -15,7 +15,7 @@ from pathlib import Path
 
 import polars as pl
 
-from . import accessibility, cdap, escorting, location, scheduling, segments, spec as imp, ties, vehicles
+from . import accessibility, cdap, escorting, location, scheduling, segments, shadow, spec as imp, ties, vehicles
 from .coefficients import Coefficients
 from .configs import NOT_FOUND, Configs, Settings, as_settings, csv_text, header, read_table
 from .folder import ModelsFolder
@@ -633,6 +633,12 @@ class Model:
                 f"{self.asim}: SEGMENTS leaves out {', '.join(others)}, which the size terms have: ActivitySim would "
                 "give a tour of that type no destination, and here it chooses one"
             )
+        try:
+            if (priced := shadow.block(got, yml, cfgs)) is not None:
+                top["shadow_pricing"] = priced
+                self.folder.priced.add(self.asim)
+        except ImportError_ as exc:  # the model is whole without it
+            self.report.notes.append(f"{self.asim}: {exc}")
         got.insert(top)
         block, inputs = self._logsum_chooser(self.over["destination"])
         self.prepare = {**block, **self.prepare}
