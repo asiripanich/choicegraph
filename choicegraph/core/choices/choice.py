@@ -18,6 +18,7 @@ import polars as pl
 
 from ...data import RowIndex
 from ...engine import BoundModel, CompiledModel
+from ...kept_logsums import KeptLogsums
 from ...no_alternative import BlankUtilities
 from ...rng import RandomStreams, pick
 from ...zonesample import keeping_sample_rows
@@ -448,6 +449,7 @@ def run_prepared(
     together: str | None = None,
     shadow=None,
     stream: str | None = None,
+    kept: KeptLogsums | None = None,
 ) -> ChoiceResult:
     """The choices of a model with named alternatives (any spec the engine reads), over chooser rows that
     are prepared one chunk at a time: each chunk (one that fits the step's chunk_mb) is sliced,
@@ -470,12 +472,18 @@ def run_prepared(
     shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
     shadow_pricing block, added to the utilities of the model and its sample model
     and explained as the term shadow_price. stream: the name the draws come from,
-    when a kind runs the model more than once (each shadow price iteration)."""
+    when a kind runs the model more than once (each shadow price iteration). kept: the logsums that such a
+    kind's rounds hand on, when every round runs the same rows (kept_logsums)."""
     eet, stream, draws = _stream(compiled, streams, kind, stream)
-    slices = chunk_slices(compiled, prepare, rows, together=together, draws=draws, shadow=shadow)
+    slices = kept.slices if kept is not None else None
+    if slices is None:
+        slices = chunk_slices(compiled, prepare, rows, together=together, draws=draws, shadow=shadow)
+    if kept is not None:
+        kept.slices = slices
     parts: list[ChoiceResult] = []
     # with more than one chunk, the sample rows of a group of like choosers serve the chunks after the first
-    with chunked(None), keeping_sample_rows() if len(slices) > 1 else nullcontext():  # the sizes are decided
+    sample_rows = keeping_sample_rows() if len(slices) > 1 else nullcontext()
+    with chunked(None), sample_rows, kept.round() if kept is not None else nullcontext():  # the sizes are decided
         for part in counted(slices):
             choosers, ctx = prepare(part)
             res = _run_chunk(

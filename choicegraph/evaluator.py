@@ -21,6 +21,7 @@ import polars as pl
 from .data import DataContext, PeriodGroups, Skims, factorise
 from .errors import DataError, SpecError
 from .expressions import apply_numpy
+from .kept_logsums import KEPT
 from .kernels.report import computed
 from .no_alternative import BlankUtilities
 from .shadow import ALL, ShadowPrices
@@ -301,16 +302,25 @@ class Evaluator:
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
         # with a sample the drawn pairs only: the rest are unavailable
         pairs = np.divmod(np.arange(self.n * self.J), self.J) if self.picks is None else np.nonzero(self.picks)
-        out = np.zeros((self.n, self.J))
-        out[pairs] = sub.pair_logsums(
-            self.ctx,
-            choosers,
-            pairs[0],
-            self.every_alt_id,
-            self._table_rows(*pairs),
-            self.spec.choosers,
-            stop=self._logsum_stop,
-        )
+        row, zone = pairs[0], self._table_rows(*pairs)
+
+        def logsums(q: np.ndarray | slice) -> np.ndarray:
+            return sub.pair_logsums(
+                self.ctx,
+                choosers,
+                row[q],
+                self.every_alt_id,
+                zone[q],
+                self.spec.choosers,
+                stop=self._logsum_stop,
+                among=len(row),
+            )
+
+        out, kept = np.zeros((self.n, self.J)), KEPT.get()
+        if kept is None or self.picks is None or self.past_blanks or not sub.many_pairs(len(row)):
+            out[pairs] = logsums(slice(None))
+        else:
+            out[pairs] = kept.read(name, self.ids, row, zone, len(self.every_alt_id), logsums)
         return out
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:

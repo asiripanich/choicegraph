@@ -14,7 +14,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.location import merge_results
 from projects import rewrite
-from shadow_project import SPEC, TARGET, TARGETS, counts, make, solved
+from shadow_project import MODE, SPEC, TARGET, TARGETS, counts, make, solved
 
 
 def test_without_shadow_pricing_zone_5_draws_too_many(tmp_path):
@@ -93,19 +93,6 @@ def test_option_errors(tmp_path, solve, with_, msg):
     with pytest.raises(SpecError, match=msg):
         choicegraph.open(project).simulate()
     assert any(re.search(msg, p) for p in describe(project).problems)  # lint says so before the run
-
-
-MODE = """
-model: mode
-unit: persons
-od: {orig: chooser.home, dest: chooser.destination}
-coefficients: workplace_location.csv
-alternatives: [bus, car]
-utilities:
-  - is_car * p.pull * dest.pull * chooser.seg
-attributes:
-  car: {is_car: 1}
-"""
 
 
 def test_keep_stores_a_logsum_at_the_zone_each_chose(tmp_path):
