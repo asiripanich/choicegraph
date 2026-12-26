@@ -8,7 +8,7 @@ part that is small and not tables in run.json under "state":
 
     state/extra/<table>.parquet              columns python steps attached
     state/timetables.npz                     the windows, one set of arrays per timetable
-    state/chains/<n>.parquet                 key, pos: the last choice of each chain
+    state/chains/<n>.parquet                 key, pos, chooser: the last choice of each chain, and who made it
     state/matrices/<name>.npz                what od_matrices steps summed (in a loop: its average), of a run that is not
                                              finished; a finished run's loops keep theirs in the log (demand.parquet)
     run.json state.upto                      the step the run stopped before (run_until), or null
@@ -198,7 +198,8 @@ class Held:
             np.savez(state / "timetables.npz", *arrays)
         for n, last in enumerate(self.chains.values()):
             (state / "chains").mkdir(parents=True, exist_ok=True)
-            pl.DataFrame({"key": last.keys, "pos": last.positions}).write_parquet(state / "chains" / f"{n}.parquet")
+            chain = pl.DataFrame({"key": last.keys, "pos": last.positions, "chooser": last.choosers})
+            chain.write_parquet(state / "chains" / f"{n}.parquet")
         return {
             "extra": list(self._frames),
             "timetables": [list(key) for key in self.timetables],
@@ -232,9 +233,9 @@ class Held:
                     self.timetables[owner, alternatives] = Timetable(**got)
         for n, (choosers, previous_by, alternatives) in enumerate(saved["chains"]):
             df = pl.read_parquet(state / "chains" / f"{n}.parquet")
-            if choosers in keep:
-                df = df.filter(pl.col("key").is_in(pl.Series(keep[choosers]).implode()))
-            self.chains[choosers, previous_by, alternatives] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
+            if choosers in keep:  # those that these rows began: a chain's own key is of whatever previous_by names
+                df = df.filter(pl.col("chooser").is_in(pl.Series(keep[choosers]).implode()))
+            self.chains[choosers, previous_by, alternatives] = Chain(*(df[c].to_numpy() for c in df.columns))
 
 
 def _clash(df: pl.DataFrame, others: pl.DataFrame) -> str:
@@ -356,7 +357,7 @@ def merge(saves: list[Path], states: list[dict], out: Path, partitioned: frozens
         lasts = rows(chained[0], lasts)
         whole.chains[chained] = Chain()
         whole.chains[chained].update(
-            np.concatenate([c.keys for c in lasts]), np.concatenate([c.positions for c in lasts])
+            *(np.concatenate([getattr(c, part) for c in lasts]) for part in ("keys", "positions", "choosers"))
         )
     named = whole.write(out / "state")
     for entity, files in extra.items():

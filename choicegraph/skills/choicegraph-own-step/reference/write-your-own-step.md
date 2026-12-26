@@ -241,8 +241,10 @@ or side by side. A step of your own meets that in three ways:
 | the step | in a run in blocks |
 |---|---|
 | a Python step that reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows. The columns it names under `reads:` and `writes:` are what it touches |
-| a step that reads a table the blocks divide and writes nothing, or writes a whole table | **refused**, with the step named. Write the count as a summary instead: it runs once on every household |
-| a step that reads only `log` and writes nothing | runs once, in the combine phase, on the whole log |
+| a step that reads a table the blocks divide, or `log`, and writes a whole table (`zones`) or a measure | **refused**, with the step named: each block would count its own households only. Write the count as a [summary](summaries.md) instead: it runs once on every household |
+| a `then:` hook that writes a whole table or a measure | **refused** in the same way, as a block hands it only its own households' choices |
+| a step that reads a table the blocks divide and writes nothing | **refused**, for the same reason |
+| a step that reads only `log` and whole tables, and writes nothing | runs once, in the combine phase, on the whole log. In a [loop](https://cg.amarin.dev/stable/models/loops.html) it is refused |
 
 A step that has to hold many rows at once splits its work itself with `step.row_chunks(frame, bytes_per_row)`, and a kind that binds a model
 uses `step.model_chunks(...)`, so it obeys the run's `chunk_mb`. [Extensions](extensions.md)

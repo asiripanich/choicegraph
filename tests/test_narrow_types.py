@@ -123,8 +123,9 @@ def test_save_and_load_round_trip_the_stored_types(world, tmp_path):
 def test_a_chain_keeps_the_last_position_of_each_key():
     c = Chain()
     assert c.get([5, 9]).tolist() == [0, 0]
-    c.update([9, 5, 7], [1, 2, 3])
-    c.update([5, 5], [8, 6])  # a key twice: the last stands
+    c.update([9, 5, 7], [1, 2, 3], [90, 50, 70])
+    c.update([5, 5], [8, 6], [51, 52])  # a key twice: the last stands
+    assert c.choosers.tolist() == [52, 70, 90]  # who made each last choice, by the chain's key
     assert c.get([5, 7, 9, 11]).tolist() == [6, 3, 1, 0]
     assert c.copy() == c and len(c) == 3
     c.clear()
