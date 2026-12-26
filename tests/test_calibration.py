@@ -1879,6 +1879,27 @@ def test_accept_reads_the_calibration_a_stopped_run_of_its_scenario_set_aside(ci
     assert not (city / "scenarios" / "modes.yaml").exists()
 
 
+def test_a_calibration_on_another_disk_is_looked_for_there_when_it_was_set_aside(city, tmp_path, capsys):
+    """runs/modes is a link: what a killed calibration, or a stopped run of its scenario, set aside is beside the folder
+    that the link leads to."""
+    run, disk = city / "runs" / "modes", tmp_path / "disk" / "modes"
+    run.parent.mkdir()
+    run.symlink_to(disk, target_is_directory=True)
+    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 0
+    aside = disk.rename(disk.with_name("modes.before"))
+    disk.mkdir()
+    (disk / "run.json").write_text(json.dumps({"status": "stopped"}))
+    (aside / "calibration" / "scenario_before").mkdir()  # as a calibration that is killed leaves it
+    capsys.readouterr()
+    for command in (["calibrate", "modes", str(city), "--accept"], ["run", str(city), *OPT, "--scenario", "modes"]):
+        assert main(command) == 2
+        said = capsys.readouterr().err
+        assert "calibration modes was stopped before it finished" in said and f"waits in {aside}. Run" in said
+    (aside / "calibration" / "scenario_before").rmdir()  # and as a run of its scenario does
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+    assert not (city / "scenarios" / "modes.yaml").exists()
+
+
 def test_the_same_calibration_started_again_while_it_runs_is_refused_and_changes_nothing(city, capsys):
     """A second terminal: the run being written, and the last result it set aside, are left as they are."""
     import subprocess
