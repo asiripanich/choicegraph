@@ -372,11 +372,8 @@ def against(
             f"{target.where}: {target.file.name}: a group value is not one the summary has: {str(exc).splitlines()[0]}"
         ) from None
     if groups:
-        written = rows.select(groups)
-        if summary.width:
-            rows = rows.with_columns(pl.Series(c, edges_named(summary, rows[c].to_numpy())) for c in ("lo", "hi"))
-        out = rows.join(model, on=groups, how="left", nulls_equal=True, maintain_order="left")
-        out = out.with_columns(written.get_columns())
+        out = _edged(summary, rows).join(model, on=groups, how="left", nulls_equal=True, maintain_order="left")
+        out = out.with_columns(rows.select(groups).get_columns())  # as the file has them
     else:
         out = pl.concat([rows, model.head(1)], how="horizontal")
     if summary.kind in ("share_of", "bins") or summary.stat in ("count", "sum"):
@@ -396,11 +393,18 @@ def against(
     return out.select(*groups, "model", "target", "gap", "tolerance", "inside", "noise", *kept)
 
 
+def _edged(summary: Summary, rows: pl.DataFrame) -> pl.DataFrame:
+    """The target rows with the edges of equal bins as the summary's table has them (edges_named), to join the two by."""
+    if not summary.width:
+        return rows
+    return rows.with_columns(pl.Series(c, edges_named(summary, rows[c].to_numpy())) for c in ("lo", "hi"))
+
+
 def lacking(summary: Summary, target: Target, table: pl.DataFrame, rows: pl.DataFrame) -> np.ndarray:
     """The target rows that the summary's table has no row for: a row without a value is there."""
     out = np.full(rows.height, table.is_empty())
     if groups := target.groups(summary, rows.columns):
-        rows = rows.select(pl.col(c).cast(table[c].dtype) for c in groups).with_row_index("__at")
+        rows = _edged(summary, rows.select(pl.col(c).cast(table[c].dtype) for c in groups)).with_row_index("__at")
         out[rows.join(table, on=groups, how="anti", nulls_equal=True)["__at"].to_numpy()] = True
     return out
 

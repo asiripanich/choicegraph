@@ -23,7 +23,7 @@ from choicegraph.core.settings import calibration, coefficient_rows, fitted, par
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.tables import summaries
 from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
-from choicegraph.core.tables.targets import Target, against, lines_of, parse_targets, sample_scale
+from choicegraph.core.tables.targets import Target, against, lacking, lines_of, parse_targets, sample_scale
 from choicegraph.core.world.catalog import INPUTS_OPTION
 from choicegraph.ui.calibration import view
 
@@ -73,6 +73,7 @@ def test_a_target_finds_the_equal_bins_that_its_edges_name(tmp_path, start):
         out = against(s, target, table)
         assert out["model"].to_list() == [0.125] * 8 + [0.0] * (len(rows) - 8)  # nobody is in the bin after the last
         assert out.select("lo", "hi").equals(rows.select("lo", "hi"))  # as the file has them
+        assert lacking(s, target, table, rows).tolist() == [False] * 8 + [True] * (len(rows) - 8)
 
 
 @pytest.mark.parametrize(
@@ -1970,6 +1971,32 @@ def test_a_counted_row_that_a_later_pass_has_nobody_in_is_zero(city, capsys):
     (folder / "counted.csv").write_text("tour_mode,target\ntrian,0\n")
     assert main(["calibrate", "modes", str(city), *OPT]) == 1
     assert "targets.counted: the run has no rows for the target row trian" in capsys.readouterr().err
+
+
+def test_equal_bins_keep_their_values_after_the_first_pass(city, capsys):
+    """Bins 0.1 wide, whose edge 0.30000000000000004 the target's file has as 0.3: counted from each rerun, and only reported."""
+    travel, folder = city / "packages" / "travel", city / "calibrations" / "modes"
+    (travel / "reach.py").write_text(
+        "import polars as pl\n\n\n"
+        "def reach(tours):\n"
+        "    train = pl.col('tour_mode') == 'train'\n"
+        "    return tours.select('tour_id', reach=pl.when(train).then(0.25).otherwise(0.05))\n"
+    )
+    package, model = travel / "package.yaml", "    as: tour_mode\n"
+    step = "  - python: reach.reach\n    reads: [tours.tour_mode]\n    writes: [tours.reach]\n"
+    package.write_text(package.read_text().replace(model, model + step))
+    (folder / "bins.csv").write_text("lo,hi,target\n0.2,0.3,0.4\n")
+    bins = "summary: {from: tours, value: reach, bins: {start: 0, width: 0.1}}, file: bins.csv, tolerance: 0.03"
+    (folder / "calibration.yaml").write_text(
+        f"targets:\n  counted: {{{bins}}}\n  seen: {{{bins}, objective: false}}\n"
+        "parameters:\n- {rows: {tour_mode: 'asc[*/train]'}, name: train, move: [-3, 3], link: counted}\n"
+    )
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    assert "the other way" not in capsys.readouterr().out
+    run = city / "runs" / "modes"
+    drawn = pl.read_csv(run / "outputs" / "travel" / "targets" / "counted.csv")["model"][0]
+    for row in pl.read_csv(run / "calibration" / "targets.csv").iter_rows(named=True):
+        assert row["before"] < 0.3 and row["inside"] and row["after"] == row["saved_run"] == pytest.approx(drawn)
 
 
 @pytest.mark.parametrize(
