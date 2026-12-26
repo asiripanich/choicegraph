@@ -123,7 +123,11 @@ run it on a sample with `--sample 10%`; run the final one on the households the 
 
 ### 4. Look at what it did
 
-`runs/work_modes/` is a full saved run with the shifts in. `runs/work_modes/calibration/report.html` is the picture
+`choicegraph ui` shows the report on its [Results tab](ui.md#the-report-of-a-calibration): click a target row to see what moved it.
+
+[![The report of a calibration in the browser app: 50 of 51 target rows met, the one still off, and every row before and after beside its target](ui-calibration.png)](ui.md#the-report-of-a-calibration)
+
+There is a file too. `runs/work_modes/` is a full saved run with the shifts in. `runs/work_modes/calibration/report.html` is the picture
 below, then the shifts, the cells and the passes. This one is of the [joint calibration](#several-targets-several-models):
 
 ![The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band](_static/calibration/report.png)
@@ -139,10 +143,11 @@ In `runs/work_modes/calibration/`:
 | `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves |
 | `cells.csv` | each cell: model, the CSV that gives its value, name, index, alternative, value before and after |
 | `parameters.csv` | the parameter table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
-| `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew |
+| `targets.csv` | each target row: target, tolerance, `n` (from its CSV), value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the full runs drew it |
+| `about.json` | how it ended and what each target counts, for `choicegraph ui` |
 
 The folder stays when the scenario is run again, until the next calibration of the same name.
 

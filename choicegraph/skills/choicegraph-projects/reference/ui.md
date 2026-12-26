@@ -245,7 +245,7 @@ A [study](studies.md) made by `choicegraph study` is listed too; it opens on the
 
 Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
 follows any run, with each step's pass beside its name, and **Stop** puts the last result back. A finished calibration
-is a run and a scenario of its name, to open on the Results tab or put beside others on the Compare tab.
+is a run and a scenario of its name: the Results tab opens [its report](#the-report-of-a-calibration), and the Compare tab puts it beside other runs.
 
 After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
@@ -261,6 +261,33 @@ step. A run that failed or was stopped opens too, with the message and the steps
 has the steps so far, and its summaries once it has ended. A run of several seeds (`--seeds`) is listed with a run for each seed.
 **Compare with** on an open run puts it beside others on the next tab: a scenario beside the project as it is, and
 any other run as the base.
+
+### The report of a calibration
+
+![the report of a calibration: 50 of 51 target rows met, 43 before, the one that is still off, the command that keeps the new numbers, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)
+
+A run that [`choicegraph calibrate`](calibration.md) made opens on its report, and the list of runs says how many target rows each
+one met. The targets in these pictures are made up.
+
+- **The answer first**: how many rows are met, the rows still off, by how much, and why the calibration ended.
+- **What to do next**: a calibration does not change your project. The box says where the new numbers are, with a link that
+  compares them with the base, and the command that makes them the project's own.
+- **Before and after**: a line for each target row, from where it was (hollow) to where it is (filled). The green band is the
+  tolerance. In a target of more than 12 rows, those that were met all along are folded. **sample** is the `n` of the
+  [target's CSV](calibration.md#targets), where it has one: how many observations are behind the target. With few, the target itself is unsure.
+
+Click a row to see which changes moved it, and by about how much. When nothing that the calibration may change moves a row that is
+still off, it says so:
+
+![one row opened: from 3.8% to 4.1% against a target of 2.6%, and the five shifts that moved it most, each with a bar](https://cg.amarin.dev/stable/_images/ui-calibration-row.png)
+
+**What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
+with a link to the model:
+
+![the shifts of the calibration as bars, one opened to its two coefficients, before and after](https://cg.amarin.dev/stable/_images/ui-calibration-changed.png)
+
+Below are the targets that were only reported, the watched summaries, and the passes. **Summaries and steps** has the rest of the run,
+as for any other.
 
 ## Compare
 

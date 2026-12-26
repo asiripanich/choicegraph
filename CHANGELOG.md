@@ -3,6 +3,13 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+- **The report of a calibration** in `choicegraph ui`: open its run on the Results tab. It says how many target rows are met and which are still
+  off, draws every row before and after beside its target with the sample behind it, and shows what the calibration changed. Click a
+  row to see which changes moved it, and by how much.
+- `targets.csv` of a calibration has the `n` of the targets' CSVs.
+
 ## 0.2.0 (unreleased)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with

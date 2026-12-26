@@ -96,6 +96,12 @@ def test_the_report_says_where_the_shifts_stand_now(city):
     assert report(city, "later")["standing"]["is"] == "dropped"
 
 
+def test_a_calibration_of_an_earlier_version_opens_as_any_run(city):
+    (city / "runs" / "modes" / "calibration" / "about.json").unlink()
+    v = Workspace(city).run("modes")
+    assert v["calibration"] is None and v["summaries"]
+
+
 def test_a_run_that_is_no_calibration_has_no_report(city):
     assert main(["run", str(city), "--name", "plain", "--option", "households=80", "-q", "--no-compile"]) == 0
     assert report(city, "plain") is None

@@ -39,11 +39,12 @@ def _number(text: str | None) -> float | None:
 
 
 def folder_of(run: Path) -> Path | None:
-    """The folder a calibration wrote in a saved run, or None for a run that is no calibration."""
+    """The folder a calibration wrote in a saved run. None for a run that is no calibration, and for one that an earlier
+    version calibrated, which has no about.json."""
     from ..core.saved import runs
 
     folder = run / runs.CALIBRATION
-    return folder if (folder / "targets.csv").is_file() else None
+    return folder if (folder / "about.json").is_file() else None
 
 
 def met(run: Path) -> dict | None:
