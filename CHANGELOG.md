@@ -5,9 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.2.0 (unreleased)
 
-Calibration, estimation, uncertainty studies, `explain` in plain sentences, a comparison with ActivitySim choice by choice,
-Windows, and a review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they
-did in 0.1.0, except where a fix below says otherwise. The first run after the update compiles the kernels once more.
+Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
+ActivitySim choice by choice, Windows, a faster demand and supply loop, and a review of the whole code: bugs put right, faster
+start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The
+first run after the update compiles the kernels once more.
 
 ### Studies and scenarios
 
@@ -268,6 +269,8 @@ Import a folder again to get the changes below: a project that an earlier versio
 - `--accept` is the same code for `calibrate` and `estimate`: both write to the same files in the same way, say which rows of each
   file changed, and put every file back when the project does not read as it should with them.
 - `choicegraph schema` writes schemas for `estimation.yaml` and `<spec>.parameters.yaml` too.
+- The skills that `choicegraph skills install` gives an AI agent cover calibration, estimation, `explain`, the browser app
+  and telework. Install them again after the update.
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
   `summaries: {}` takes none of the parent's. A parent's summary that the project's run cannot work out (it reads
@@ -279,6 +282,9 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Results that change
 
+- A demand and supply loop ends a little apart from where 0.1.0's did, within what the loop leaves open: each road assignment
+  starts from the last one ([above](#roads-and-transit-in-a-loop)). On the Bay Area with 50,000 households 0.2% of the car
+  trips differ with roads only and 0.3% with transit, where the loop stops while up to 1% still move.
 - Runs in blocks (`--workers`, `--blocks`, `--memory`) with loops: a loop before the one that runs in passes is iterated (it ran
   once); skims and trip matrices made in the shared phase count in the same pass; a scenario's loop starts from the base run's
   road times. The choices are now those of the run in one piece.
