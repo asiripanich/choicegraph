@@ -262,7 +262,7 @@ def test_a_flag_counts_as_1_or_0_in_every_evaluator(ctx, plain_logsums, name):
     got = df.select(expr.to_polars(tree, None, df.schema).alias("v"))["v"]
     same(got.cast(pl.Float64).to_numpy(), want, name)
     text = template.format(*[f"chooser.{c}" for c in df.columns])
-    same(bind(text, df).utilities()[:, 0], want, name, rtol=1e-3)  # numpy's log of a flag has 16 bits
+    same(bind(text, df).utilities()[:, 0], want, name)
 
     tours = ctx.table("tours")
     zone_ids, row, zone = every_pair(ctx, tours.height)
@@ -271,7 +271,7 @@ def test_a_flag_counts_as_1_or_0_in_every_evaluator(ctx, plain_logsums, name):
         with np.errstate(all="ignore"):
             wanted = numpy_logsums(m, ctx, tours, zone_ids, row, zone)
             kernel = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
-        np.testing.assert_allclose(kernel, wanted, rtol=1e-3, equal_nan=True, err_msg=f"{name} {args}")
+        same(kernel, wanted, f"{name} {args}")
 
 
 @pytest.mark.parametrize("name", OF_NUMBERS)
