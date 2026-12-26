@@ -155,6 +155,15 @@ VIDEOS = (
         section="#how-sure-is-a-target",
     ),
     Video(
+        "calibrate-to-any-number",
+        "Calibrate to any number a run gives",
+        "1:40",
+        "calibration",
+        "Count a number that no model's probabilities give, such as the households where everybody stays at home, and calibrate to it.",
+        commit="126a43bac658f85a60278656f80b76be9decc1f0",
+        section="#any-number-a-run-gives",
+    ),
+    Video(
         "shadow-prices",
         "Shadow prices come over too",
         "1:09",

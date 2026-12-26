@@ -358,6 +358,78 @@ So a rare choice needs a far larger survey than a common one:
 
 </details>
 
+## Any number a run gives
+
+```{raw} html
+:file: _generated/showcase/video-calibrate-to-any-number.html
+```
+
+Some numbers follow from no model's probabilities: the share of households where everybody stays at home, a median
+commute, the mode of the tour that a trip belongs to. They can be targets too. Name the shift that moves the number,
+with `link:`, and choicegraph runs the models again in each pass and counts it.
+
+```python
+# packages/activitysim/counts.py
+def home_all_day(persons):
+    homes = persons.group_by("household").agg(home=(pl.col("cdap_activity") == "H").all())
+    return homes.select(share=pl.col("home").mean())
+```
+
+```yaml
+# packages/activitysim/models/summaries.yaml
+summaries:
+  home_all_day: {python: counts.home_all_day, reads: [persons.cdap_activity, persons.household]}
+
+# calibrations/home/calibration.yaml
+targets:
+  home_all_day: {file: home_all_day.csv, value: share, tolerance: 0.005}
+parameters:
+  - rows: {cdap: "coef_H_*"}
+    name: home together
+    link: home_all_day        # a higher shift gives more of it; else {target: home_all_day, direction: down}
+```
+
+```{raw} html
+:file: _generated/showcase/calibration-counted.html
+```
+
+The first step is a guess, and each pass shows what the shift really did. Once two passes have the target between
+them, the next goes between the two. Here the constants pull harder than the guess says, so the third pass goes past
+6%, and the fourth comes within the half point allowed. A target of 2% is out of reach: the shift ends at its limit, and
+the output says so.
+
+```console
+$ choicegraph calibrate home
+...
+  target home_all_day: 1 row, counted from each rerun
+pass 1: 0 of 1 target rows inside, the furthest gap at 3.80 tolerances (0.1 s)
+  counted: home_all_day is 0.041 against 0.06
+...
+pass 4: 1 of 1 target rows inside, the furthest gap at 0.96 tolerances (0.1 s)
+  counted: home_all_day is 0.0552 against 0.06
+```
+
+Such a target can stand beside ones that are worked out from probabilities, in one calibration. Prefer those where you
+have the choice: they need fewer passes and have no drawing noise.
+
+<details>
+<summary>What to know before you use one</summary>
+
+- **It has drawing noise.** In the example, 12 random seeds gave from 5.5% to 6.7% of the 5,000 households. A tolerance
+  under about half a point there cannot be told from chance: take more households, or a wider tolerance.
+- **A pass stops after the last step that changes what the summary reads.** So name the columns under `reads:`
+  (`persons.cdap_activity`): with the whole table (`persons`), a pass runs until the last step that writes to it.
+- **It needs passes.** Four or five in our trials: one number with one shift (above), and the share of trips by the mode of
+  their tour, walk and bike with a shift each. More where one shift moves several numbers. `passes:` allows 6 unless
+  given.
+- **One shift for one number works best.** With several shifts linked to a number, or several numbers to a shift, the
+  passes have to tell their effects apart.
+- **The link says which way.** If the number goes the other way than the link says, by more than its tolerance, the
+  output names it. Check `direction:`, or whether something else moves the number.
+- **A model inside a loop** still cannot be calibrated: use a flow without the loop, `run: {flow: NAME}`.
+
+</details>
+
 ## More examples
 
 <details>
@@ -591,7 +663,7 @@ first of them meets its limit.
 | `bounds:` | `[lowest, highest]` the value of a cell itself must stay inside. `null` leaves an end open |
 | `keep_sign:` | `true`: no cell crosses 0 |
 | `name:` | what the shift is called in the output |
-| `link:` | the target rows the entry's shifts follow, for `method: log_ratio` (below) |
+| `link:` | the target rows the entry's shifts move: needed for a target that is [counted from each rerun](#any-number-a-run-gives), and for `method: log_ratio` (below) |
 
 A shift moves all its cells by the same number, so its range is the tightest of what `move:`, `bounds:` and
 `keep_sign:` leave for any of its cells. A cell that is outside `bounds:` in its file is an error.
@@ -907,7 +979,7 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 ## Limitations
 
 - **A calibrated summary's table must be the model's chooser table.** Tour mode shares of `tours` can be calibrated. Trips by the
-  mode of their tour cannot. Lint names a target that cannot be calibrated; `objective: false` only reports it.
+  mode of their tour are [counted from each rerun](#any-number-a-run-gives), which needs a `link:`. Lint names such a target; `objective: false` only reports it.
 - **Road times are held.** There is no calibration to counts, vehicle distance or matrices yet.
 - **Not estimation.** The shifts are calibrated to aggregate targets, with no standard errors. Many shifts against few target
   rows follow noise: keep shifts fewer than target rows, and set limits.
@@ -943,10 +1015,11 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 - **Time of day is calibrated round by round.** A summary of what a scheduling model keeps on its tours (`start`,
   `end`) is worked out from each round's probabilities, each round on the hours the run drew for the rounds
   before it, so a later round answers a shift of an earlier one only through the next pass.
-- **Models a call cannot stand in for** count as the run drew them and cannot be calibrated on their own:
+- **Models a call cannot stand in for** count as the run drew them. A target of nothing else is
+  [counted from each rerun](#any-number-a-run-gives):
   destination models over every zone without `sample:`, models run by an extension kind that is not a plain
-  model step, models that choose in rounds but keep none of their alternatives' columns, and models inside a
-  loop (use `run: {flow: NAME}`).
+  model step, and models that choose in rounds but keep none of their alternatives' columns. Models inside a
+  loop cannot be calibrated either way (use `run: {flow: NAME}`).
 - **Shadow pricing by simulation follows the run.** ActivitySim's `simulation` method sends choosers of full
   zones to choose again, so the run's result is not what the model's probabilities give. For a summary of such
   a model the values the run drew are calibrated, and the probabilities say only how they answer a shift. It
@@ -955,11 +1028,9 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
   measured.
 - **A choice that a later step changes** needs more passes, and may have rows no shift can reach: the rows the
   step changed keep the value it gave them. On 5,000 households, school tour modes with escorting took 5 passes.
-- **Python summaries, and `min` and `max`,** cannot be calibrated (they can be watched, or reported with
-  `objective: false`).
-- **Only the methods here.** A target that no model's probabilities give (any formula of the final tables)
-  cannot be calibrated by `newton`, `log_ratio` or this `spsa`, which all work on model calls. A method that
-  reruns the models for such targets is not built.
+- **Python summaries, and `min` and `max`,** have no probabilities to be worked out from, so they are
+  [counted from each rerun](#any-number-a-run-gives). A count that a Python summary gives is not scaled under
+  `--sample`: write its target for the sample.
 - **Coefficients only.** [Constants](models/inputs.md) (`c.name`) are not calibrated; make a number a
   coefficient to calibrate it. Entity choices and rows read by extension kinds from their own files are not
   reached.
