@@ -242,6 +242,10 @@ models:
 
 ### Tours in rounds
 
+```{raw} html
+:file: _generated/showcase/video-estimate-day.html
+```
+
 Tours are scheduled one after the other, and each takes the hours that are still free. A survey has the whole day at once.
 So each model is fitted as its turn in your project's run finds the day:
 

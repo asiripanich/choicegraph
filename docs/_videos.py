@@ -123,6 +123,15 @@ VIDEOS = (
         commit="2fed5e93e7cc3b87091437f7b24f10c6746f064f",
         section="#in-a-loop",
     ),
+    Video(
+        "estimate-day",
+        "Fit a whole day to your survey",
+        "1:40",
+        "estimation",
+        "Day patterns, joint tours, tour times and stops, each fitted to what its turn in a run would see.",
+        commit="49711aa85b725f5dfd39e37161324eb21106607d",
+        section="#tours-in-rounds",
+    ),
 )
 
 
