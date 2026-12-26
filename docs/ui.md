@@ -223,7 +223,7 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](ui-steps.png)
 
 - **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`),
-  empty it to take it out, or **Add a setting**. One the extension fills in says **standard value**. A setting the step does not
+  empty it to take it out, or **Add a setting**. As with a number, you can type over one that is still being saved. One the extension fills in says **standard value**. A setting the step does not
   take, or a misspelt one, shows under **Does not fit**, as in `choicegraph lint`.
 - **Drag a step** to another place in its package, or use **Move up**, **Move down** and **Take out** in its **⋯** menu.
   A line shows where it lands, and the steps it cannot go beside fade.

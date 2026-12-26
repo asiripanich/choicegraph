@@ -25,25 +25,37 @@ function Table({ t, open, how, many }) {
 }
 
 // ---------------------------------------------------------------------- settings
-const written = {  // what a cell's text is in the file
-  list: (text) => /^[[{]/.test(text) ? text : `[${text}]`,
-  each: (text, names) => text === "" || /^[[{]/.test(text) ? text : `{${names.map((n) => `${n}: ${text}`).join(", ")}}`,
-};
+// what the file gets for a cell, when the cells of its row have these texts
+function written(row, cell, texts) {
+  const text = texts[row.cells.indexOf(cell)];
+  if (row.pair) return texts[1] ? `[${texts[0]}, ${texts[1]}]` : texts[0];  // a name, and what it is multiplied by
+  if (text === "" || /^[[{]/.test(text)) return text;
+  if (cell.list) return `[${text}]`;
+  if (!cell.each) return text;
+  const names = texts[row.cells.findIndex((c) => c.list)].replace(/^\[|\]$/g, "").split(",").map((n) => n.trim()).filter(Boolean);
+  return `{${names.map((n) => `${n}: ${text}`).join(", ")}}`;
+}
 
 export function Settings({ step, edit }) {
   const { groups, goes_to: goes } = step.settings;
   const [adding, setAdding] = useState(false);
   const shown = step.kind === "model" ? groups.filter((g) => g.rows.some((r) => !r.fixed)) : groups;
-  const set = (row, cell, text) => {
-    const cells = row.cells;
-    let value = text.trim();
-    if (cell.list) value = value && written.list(value);
-    if (cell.each) value = written.each(value, cell.each);
-    if (row.pair) {  // two cells of one value: a name, and what it is multiplied by
-      const [a, b] = cells.map((c) => c === cell ? value : c.value);
-      value = b ? `[${a}, ${b}]` : a;
-    }
-    return edit(cell.op, { key: cell.key, path: cell.path, value });
+  // the rows on their way to the file. The next edit of one waits, and starts from what the one before left: the last that is
+  // typed is the one kept, and what a cell writes may be made of the others of its row
+  const going = useRef(new Map());
+  const set = async (row, cell, text) => {
+    const at = JSON.stringify([row.cells[0].key, row.cells[0].path]);
+    const save = async (before) => {
+      const had = await before;
+      const texts = had.texts.map((t, i) => row.cells[i] === cell ? text : t);
+      const ok = await edit(cell.op, { key: cell.key, path: cell.path, value: written(row, cell, texts) });
+      return { ok, texts: ok ? texts : had.texts };
+    };
+    const mine = save(going.current.get(at) || { texts: row.cells.map((c) => c.value) });
+    going.current.set(at, mine);
+    const { ok } = await mine;
+    if (going.current.get(at) === mine) going.current.delete(at);
+    return ok;
   };
   return html`${shown.length ? null : html`<div class="sett"><h2>Settings</h2><p class="mut">This step has no settings.</p></div>`}
     ${shown.map((g, i) => { const one = g.heads.length < 2;
@@ -59,18 +71,28 @@ export function Settings({ step, edit }) {
     ${goes ? html`<div class="sett">${adding ? html`<${NewSetting} edit=${edit} close=${() => setAdding(false)} file=${goes} />` : html`<button class="link sm" onClick=${() => setAdding(true)}>Add a setting</button>`}</div>` : null}`;
 }
 
+// As a number of the sheet (Num): what is typed stays there when an answer or another's edit of the file comes in.
 function SetCell({ cell, label, fixed, save }) {
-  const [text, setText] = useState(cell.value);
+  const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
+  const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
   const own = useRef(null);
+  const saves = useRef(0);
   const locked = useContext(Stopped);
-  useEffect(() => { setText(cell.value); }, [cell.value]);
   if (fixed) return html`<span class="mono sm fixed" title="Set by the extension">${cell.value}</span>`;
   const changed = cell.value !== cell.was;
-  const put = async (e) => { const now = e.target.value; if (now.trim() !== cell.value && !await save(now)) setText(cell.value); };
+  const now = sent === null ? cell.value : sent;
+  const put = async () => {
+    setText(null);
+    if (text === null || text.trim() === now) return;
+    const mine = ++saves.current;
+    setSent(text.trim());
+    await save(text.trim());
+    if (saves.current === mine) setSent(null);
+  };
   const title = `${label}${changed ? `, was ${cell.was === "" ? "not set" : cell.was}` : ""}`;
-  return html`<span><input ref=${own} class=${`txt${changed ? " edited" : ""}`} aria-label=${title} title=${title} spellcheck="false" readonly=${locked} placeholder=${cell.hint || ""} value=${text}
+  return html`<span><input ref=${own} class=${`txt${changed ? " edited" : ""}`} aria-label=${title} title=${title} spellcheck="false" readonly=${locked} placeholder=${cell.hint || ""} value=${text === null ? now : text}
     onInput=${(e) => setText(e.target.value)} onBlur=${put}
-    onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(cell.value); requestAnimationFrame(() => own.current && own.current.blur()); } }} /></span>`;
+    onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(null); requestAnimationFrame(() => own.current && own.current.blur()); } }} /></span>`;
 }
 
 function NewSetting({ edit, close, file }) {
