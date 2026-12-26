@@ -1,4 +1,5 @@
-"""Take the pictures of the browser app that docs/ui.md shows (docs/ui*.png but those of the Compare tab and of Results).
+"""Take the pictures of the browser app that docs/ui.md shows (docs/ui*.png but those of the Compare tab, of Results
+and of calibrations).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
@@ -24,25 +25,7 @@ from playwright.sync_api import Page, sync_playwright
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
-CALIBRATION = """\
-targets:
-  work_tour_modes:
-    summary: {from: tours, where: tour_type == 'work', share_of: tour_mode}
-    file: work_tour_modes.csv
-    tolerance: 0.01
-parameters:
-  - rows: {tour_mode_choice: "ASC_*[work/SHARED*]"}
-    name: shared ride
-  - rows: {tour_mode_choice: "ASC_*[work/WALK|BIKE]"}
-    group: alt
-    name: active
-  - rows: {tour_mode_choice: "ASC_*[work/WALK_*]"}
-    name: walk to transit
-"""
 TO_THE_TOP = "e => { e.style.scrollMarginTop = '52px'; e.scrollIntoView({block: 'start'}); }"  # under the table's head
-TARGETS = (
-    "tour_mode,target\nDRIVEALONEFREE,0.38\nSHARED2FREE,0.21\nSHARED3FREE,0.14\nWALK,0.04\nBIKE,0.02\nWALK_LOC,0.07\n"
-)
 
 
 def command(project: Path, *words: str) -> subprocess.Popen:
@@ -146,17 +129,14 @@ def started(project: Path, run: str, step: str, times: int) -> int:
     raise SystemExit(f"runs/{run} did not start {step} {times} times in 2 minutes")
 
 
-def held(camera: Camera, pid: int, name: str, scroll: bool = False) -> None:
+def held(camera: Camera, pid: int, name: str) -> None:
     """The Run screen while a run is at a step: the run stands still while the picture is taken."""
     os.kill(pid, signal.SIGSTOP)
     camera.go("run", height=850)
-    row = camera.page.locator("tr.run-running")
-    row.wait_for()
-    if scroll:
-        row.evaluate("row => row.scrollIntoView({block: 'center'})")
+    camera.page.locator("tr.run-running").wait_for()
     camera.shoot(name)
     os.kill(pid, signal.SIGCONT)
-    camera.page.get_by_text("Start a run").wait_for(timeout=120_000)
+    camera.page.get_by_role("button", name="Start the run").wait_for(timeout=120_000)
 
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
@@ -176,17 +156,6 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         page.get_by_role("button", name="Start the run").click()
         held(camera, started(project, "run-2", "non_mandatory_tour_frequency", 1), "ui-run")
         edits(camera)
-
-        project = new(folder, "cal", data)
-        calibration = project / "calibrations" / "work_modes"
-        calibration.mkdir(parents=True)
-        (calibration / "calibration.yaml").write_text(CALIBRATION, encoding="utf-8")
-        (calibration / "work_tour_modes.csv").write_text(TARGETS, encoding="utf-8")
-        camera.serve(project)
-        command(project, "run", ".").wait()
-        calibrates = command(project, "calibrate", "work_modes")
-        held(camera, started(project, "work_modes", "mandatory_tour_scheduling_work", 2), "ui-calibrate", scroll=True)
-        calibrates.wait()
         browser.close()
 
 

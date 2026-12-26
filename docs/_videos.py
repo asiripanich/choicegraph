@@ -268,6 +268,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-calibrate",
+        "Calibrate in the browser",
+        "1:08",
+        "ui",
+        "See what a calibration will do, start it, stop it, carry it on, and open its report.",
+        "Recorded with the development version, December 2026, with made-up targets",
+        commit="cc1527bb361d230e121e01560784c593e929a47b",
+        section="#a-calibration",
+        group="videos-app",
+    ),
+    Video(
         "app-calibration",
         "Read a calibration in the browser",
         "1:09",

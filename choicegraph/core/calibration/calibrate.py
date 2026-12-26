@@ -1418,7 +1418,7 @@ def _few(wanted: list[Matched], cal: Calibration) -> list[str]:
         ):
             at = np.flatnonzero(rows)
             if at.size:
-                count, error = _counted(m).to_list(), m.rows["error"].to_list()
+                count, error = own_count(m).to_list(), m.rows["error"].to_list()
                 shown = "; ".join(
                     f"{m.labels[i]} ({count[i]:,.0f} observation{'' if round(count[i]) == 1 else 's'}, "
                     f"error {100 * error[i]:.0f}%)"
@@ -2219,6 +2219,8 @@ def run(
             replies.slope, replies.runs = done.slope, list(past)
     else:
         rows = [row_of(1, values, current.seconds)]
+    if into is not None:
+        _write_passes(rows, Path(into) / FOLDER)
     say(_said(rows[-1]))
     counted(values)
     if done is None and not at.whole and (cal.watch or at.reported):
@@ -2345,6 +2347,8 @@ def run(
         x, values = solved.x, measured
         past.append((x, values))
         rows.append(row_of(len(rows) + 1, values, current.seconds))
+        if into is not None:
+            _write_passes(rows, Path(into) / FOLDER)
         say(_said(rows[-1]))
         counted(values)
         told = fitted if replies is None else fitted & ~replies.rows  # by probabilities
@@ -2551,7 +2555,7 @@ def write(result: Result, folder: Path) -> Path:
             "loss": [m.loss if isinstance(m, Matched) else "" for m in every for _ in m.labels],
             "target": target,
             "tolerance": tolerance,
-            "count": pl.concat([_counted(m) for m in every]) if every else pl.Series(dtype=pl.Float64),
+            "count": pl.concat([own_count(m) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "n": pl.concat([_sample(m.rows) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "before": before,
             "after": after,
@@ -2567,19 +2571,7 @@ def write(result: Result, folder: Path) -> Path:
     targets = targets.with_columns(pl.concat(extra)) if extra else targets
     targets.write_csv(out / "targets.csv")
     (out / ABOUT).write_text(json.dumps(_about(result, every), indent=1), encoding="utf-8")
-    passes = pl.DataFrame(
-        {
-            "pass": [r.number for r in result.passes],
-            "rows_inside": [r.inside for r in result.passes],
-            "target_rows": [r.rows for r in result.passes],
-            "furthest_gap_in_tolerances": [r.furthest for r in result.passes],
-            "run_seconds": [round(r.seconds, 1) for r in result.passes],
-            "solve_model_calls": [r.solve_calls for r in result.passes],
-            "solve_seconds": [round(r.solve_seconds, 1) for r in result.passes],
-            "note": [r.note for r in result.passes],
-        }
-    )
-    passes.write_csv(out / "passes.csv")
+    passes = _write_passes(result.passes, out)
     if result.table is not None:
         sensitivity = (
             targets.head(result.target.size)  # every calibrated target's row, a row left out too
@@ -2618,6 +2610,25 @@ def write(result: Result, folder: Path) -> Path:
     return out
 
 
+def _write_passes(rows: Sequence[Row], out: Path) -> pl.DataFrame:
+    """passes.csv in a calibration's folder. It is written again after each pass, for a program that follows the run."""
+    table = pl.DataFrame(
+        {
+            "pass": [r.number for r in rows],
+            "rows_inside": [r.inside for r in rows],
+            "target_rows": [r.rows for r in rows],
+            "furthest_gap_in_tolerances": [r.furthest for r in rows],
+            "run_seconds": [round(r.seconds, 1) for r in rows],
+            "solve_model_calls": [r.solve_calls for r in rows],
+            "solve_seconds": [round(r.solve_seconds, 1) for r in rows],
+            "note": [r.note for r in rows],
+        }
+    )
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "passes.csv").write_bytes(table.write_csv().encode())  # whole, as another program may be reading it
+    return table
+
+
 def _sample(rows: pl.DataFrame) -> pl.Series:
     """The observations behind each target row, from its CSV's `n` column; none where it gives no number."""
     if "n" not in rows.columns:
@@ -2625,7 +2636,7 @@ def _sample(rows: pl.DataFrame) -> pl.Series:
     return rows["n"].cast(pl.Float64, strict=False)
 
 
-def _counted(m: Matched | Reported) -> pl.Series:
+def own_count(m: Matched | Reported) -> pl.Series:
     """The observations of each target row itself: of a share, those of its `n` that are in the row; else all of `n`."""
     if "n" in m.rows.columns and COUNT in m.rows.columns and COUNT not in m.target.groups(m.summary, m.rows.columns):
         return m.rows[COUNT].cast(pl.Float64, strict=False)
@@ -2634,7 +2645,7 @@ def _counted(m: Matched | Reported) -> pl.Series:
 
 def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
     """What no CSV of the folder says, for a program that shows the calibration (`choicegraph ui`): how it ended, and
-    what each target counts. The keys of a target are those of its rows, in the order of targets.csv."""
+    what each target counts (`counts`), its keys in the order of targets.csv."""
     cal = result.plan.cal
     return {
         "name": cal.name,
@@ -2646,20 +2657,22 @@ def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
         "notes": result.plan.notes,
         "apart": result.apart,
         "few": result.few,
-        "targets": [
-            {
-                "name": m.name,
-                "package": m.package,
-                "from": m.summary.table,
-                "by": (by := m.target.groups(m.summary, m.rows.columns)),
-                "bins": m.summary.value if m.summary.kind == "bins" else None,
-                "value": m.target.column(m.summary),
-                "source": m.target.source,
-                "warn": m.target.warn,
-                "keys": [[_key(v) for v in r] for r in m.rows.select(by).iter_rows()] if by else [[]],
-            }
-            for m in targets
-        ],
+        "targets": [counts(m) for m in targets],
+    }
+
+
+def counts(m: "Matched | Reported") -> dict:
+    """What a target counts: its summary's table and groups, and the key of each of its rows."""
+    return {
+        "name": m.name,
+        "package": m.package,
+        "from": m.summary.table,
+        "by": (by := m.target.groups(m.summary, m.rows.columns)),
+        "bins": m.summary.value if m.summary.kind == "bins" else None,
+        "value": m.target.column(m.summary),
+        "source": m.target.source,
+        "warn": m.target.warn,
+        "keys": [[_key(v) for v in r] for r in m.rows.select(by).iter_rows()] if by else [[]],
     }
 
 

@@ -12,6 +12,7 @@ import functools
 import json
 import math
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -113,7 +114,8 @@ def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, l
     """Each target with its rows, those that count before those only reported. A row of a calibrated target that no choice
     could give is in `left_out` by its name, and one that its CSV says not to use in `unused`. `error` is one standard error
     of the target, as a share of it, and `few` how many of the target's two levels of `warn:` that reaches. `asked` is the
-    tolerance before its sample made it wider."""
+    tolerance before its sample made it wider. `sample` is the observations of the row itself, and `whole` all those that its
+    share is of."""
     rows = _rows(folder / "targets.csv")
     moves = _rows(folder / "sensitivity.csv")  # of the calibrated targets' rows, which come first
     out = []
@@ -139,10 +141,11 @@ def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, l
                     "name": r["row"],
                     "target": target,
                     "tolerance": tolerance,
-                    "sample": _number(r["n"]),
+                    "sample": _number(r["count"]),
+                    "whole": _number(r["n"]),
                     "asked": float(r["asked"]),
                     "error": error,
-                    "few": 0 if error is None else (error >= t["warn"][0]) + (error > t["warn"][1]),
+                    "few": _few(error, t["warn"]),
                     "before": before,
                     "after": after,
                     "drawn": _number(r["saved_run"]) if calibrated else None,
@@ -165,6 +168,11 @@ def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, l
             }
         )
     return sorted(out, key=lambda t: not t["calibrated"])
+
+
+def _few(error: float | None, warn: Sequence[float]) -> int:
+    """How many of a target's two levels of `warn:` a row's sampling error reaches."""
+    return 0 if error is None else (error >= warn[0]) + (error > warn[1])
 
 
 def _key_said(key: list[str], target: dict, words: Words, loaded: "_Loaded | None") -> list[str]:

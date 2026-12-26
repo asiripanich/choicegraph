@@ -265,11 +265,32 @@ A [study](studies.md) made by `choicegraph study` is listed too; it opens on the
 
 ### A calibration
 
-![the Run screen while a calibration goes on: the steps of pass 1 done, mandatory_tour_scheduling_work of pass 2 running, and what the calibration prints](https://cg.amarin.dev/stable/_images/ui-calibrate.png)
 
-Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
-follows any run, with each step's pass beside its name, and **Stop** puts the last result back. A finished calibration
-is a run and a scenario of its name: the Results tab opens [its report](#the-report-of-a-calibration), and the Compare tab puts it beside other runs.
+**Calibrate it**, beside **Run the model**, starts a [calibration](calibration.md). You write its file and its targets first
+([how to](calibration.md#1-write-the-calibration)); the app lists what it finds in `calibrations/`. The targets in these pictures are made up.
+
+![the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 27 target rows, again until every row is met](https://cg.amarin.dev/stable/_images/ui-calibrate-plan.png)
+
+**Before it starts**, pick one to see what it will do, in three boxes: the numbers it may **move**, the steps it then **runs** again
+(marked in the run order), and the target rows it **compares** with. Open a line under them for each target with its sample, how far
+each number may move, and the warnings about targets that rest on few observations. When something in the file is wrong, it says what, and the
+button waits. For a quick try, type a number of households.
+Targets [from a survey](calibration.md#targets-from-a-survey) show as they were worked out last, or are worked out as you pick the calibration.
+
+![a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)
+
+**While it runs**, each pass has a bar with how many target rows it met. The pass that it keeps at the end is marked. **See the report**
+opens [its report](#the-report-of-a-calibration) once it is done. Your project does not change until you accept the result, with the command that the report shows.
+
+![a stopped calibration: its two passes, the last result put back, and a button that carries on from pass 2](https://cg.amarin.dev/stable/_images/ui-calibrate-stopped.png)
+
+**When it stopped**, by **Stop** or a failure, the last result is back as it was, and the passes are kept: **Carry on from pass 2** goes on
+from there ([`--resume`](calibration.md#carry-on-a-calibration-that-stopped)). One that used up its passes can have more in the same way.
+If its targets changed since, the box says so, and it starts over from the best numbers so far. The app offers this for a calibration
+saved under its own name; for one with another name, use the command line.
+
+A finished calibration is a run and a scenario of its name, so the Compare tab puts it beside other runs. **Calibrate again**, on its results, comes back here.
+A calibration started from a shell shows here too.
 
 After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
@@ -299,13 +320,14 @@ one met. The targets in these pictures are made up.
   compares them with the base, and the command that makes them the project's own.
 - **Before and after**: a line for each target row, from where it was (hollow) to where it is (filled). The green band is the
   tolerance. In a target of more than 12 rows, those that were met all along are folded.
-- **How sure each target is**: **sample** is how many observations are behind it, the `n` of the target's CSV, where it has one. Yellow marks a
+- **How sure each target is**: **sample** is how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey;
+  hold the mouse over it for the whole. Yellow marks a
   target that [few observations](calibration.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
 
 Click a row to see which changes moved it, by about how much, and what its sample did to its tolerance. When nothing that the calibration may change moves a row that is
 still off, it says so:
 
-![one row opened: from 3.1% to 0.9% against a target of 1.2%, a sample of 190 that makes the tolerance wider, and the shifts that moved it, each with a bar](https://cg.amarin.dev/stable/_images/ui-calibration-row.png)
+![one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar](https://cg.amarin.dev/stable/_images/ui-calibration-row.png)
 
 **What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
 with a link to the model. A shift that rests on few observations is named under the table:

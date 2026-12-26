@@ -11,6 +11,7 @@ from choicegraph.core.calibration import observed
 from choicegraph.core.settings import calibration
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import ChoicegraphError, SpecError
+from choicegraph.ui.workspace import Workspace
 from surveydata import make_city, make_survey
 
 MODES = "  modes: {summary: {from: tours, share_of: tour_mode}, tolerance: 0.01}\n"
@@ -192,3 +193,14 @@ def test_the_project_is_calibrated_to_the_survey(city, capsys):
     ask(city, mine, "")
     assert main(["lint", str(city), "--calibration", "modes"]) == 0
     assert "its target is from" not in capsys.readouterr().out
+
+
+def test_the_browser_app_shows_the_targets_of_a_survey_before_the_first_run(city, tours):
+    ask(city, MODES)
+    said = Workspace(city).calibration("modes")
+    assert said["problems"] == []
+    aim = said["plan"]["targets"][0]
+    own = tours[1].drop_nulls("tour_mode").group_by("tour_mode").len().sort("tour_mode")
+    assert [r["sample"] for r in aim["rows"]] == own["len"].to_list() and {r["whole"] for r in aim["rows"]} == {195}
+    ask(city, MODES, SURVEY.replace("survey\n", "nowhere\n"), name="lost")
+    assert "there is no project.yaml in" in Workspace(city).calibration("lost")["problems"][0]

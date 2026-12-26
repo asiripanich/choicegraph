@@ -7,6 +7,8 @@
     GET /api/graph           the model system as the Graph screen draws it (core.lint.render.as_dict)
     GET /api/flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
+    GET /api/calibrations    the calibrations the project can run, for the Run screen
+    GET /api/calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
     GET /api/changes         what the project changes in its models and steps, one change at a time (history.py)
     GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
@@ -20,7 +22,8 @@
     POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
-                             saved run it may replace); POST /api/stop stops it
+                             saved run it may replace), or `choicegraph calibrate` ({calibration, name, sample, passes}; resume: carry on);
+                             POST /api/stop stops it
 
 Every /api request carries the token the command printed (the X-Token header), and its Host header must be this
 server's own address, so another page in the browser can neither read the project nor reach the server through a
@@ -181,6 +184,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.graph())
             if route == "flow":
                 return self._json(ws.of_flow(query.get("name", "")))
+            if route == "calibrations":
+                return self._json(ws.calibrations())
+            if route == "calibration":
+                return self._json(ws.calibration(query.get("name", "")))
             if route == "step":
                 return self._json(ws.step(query.get("id", ""), query.get("file") or None))
             if route == "signature":
