@@ -6,6 +6,7 @@ import json
 import re
 import socket
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -262,6 +263,19 @@ def test_a_page_keeps_its_connection_and_a_refused_post_ends_it(app):
     assert ask("POST", "/api/edit", body="GET /static/app.js HTTP/1.1\r\n\r\n") == (403, False)
     assert ask("POST", "/api/edit", body="text", headers={**token, "Content-Type": "text/plain"}) == (415, False)
     page.close()
+
+
+def test_a_refused_post_may_still_send_its_body(app):
+    """Else the connection is reset under it, and on Windows the answer can be lost with it."""
+    with socket.create_connection(("127.0.0.1", app.port), timeout=5) as page:
+        page.sendall(f"POST /api/edit HTTP/1.1\r\nHost: 127.0.0.1:{app.port}\r\nContent-Length: 8\r\n\r\n".encode())
+        answer = b""
+        while more := page.recv(4096):  # until the server says that no more is coming
+            answer += more
+        assert answer.startswith(b"HTTP/1.1 403 ") and b"no token" in answer
+        for part in (b"four", b"more"):
+            page.sendall(part)
+            time.sleep(0.05)
 
 
 def test_a_browser_that_hangs_up_is_not_an_error_on_the_console(app, capfd):
