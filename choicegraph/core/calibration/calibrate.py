@@ -13,7 +13,7 @@ How a calibration runs:
              as a correction, and the solve is done again from this pass's calls.
     stop     when a pass finds every matched value inside its tolerance, when the solve can move no further, or
              after `passes:` runs.
-    the end  a pass stops after `run: through:` (left out: after the last model a fitted target is worked out
+    the end  a pass stops after `run: through:` (left out: after the last model a calibrated target is worked out
              from), so the steps after it are not run again and again. The pass that is kept then runs on to the
              end of the run (an earlier pass that is kept: once more from the checkpoint, with its shifts). That
              full run is saved as runs/<name>, and the shifts stay as the project's scenario of the calibration's
@@ -902,7 +902,7 @@ def _put(project: "Project", driver: Driver, values: pl.DataFrame, column: str |
 # ---------------------------------------------------------------------------- what is matched
 @dataclass
 class Matched:
-    """One fitted target: its summary, its target rows, and where they sit in the vector the solve works on."""
+    """One calibrated target: its summary, its target rows, and where they sit in the vector the solve works on."""
 
     name: str
     package: str
@@ -925,7 +925,7 @@ class Matched:
 
 @dataclass
 class Reported:
-    """A target that is reported and never fitted (objective: false): its summary as a full run draws it."""
+    """A target that is only reported (objective: false): its summary as a full run draws it."""
 
     name: str
     package: str
@@ -987,7 +987,7 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
             if pkg.targets.get(goal.name, target) != target:
                 raise SpecError(
                     f"{goal.where}: {goal.name} has a target in {pkg.name}/models/summaries.yaml already; leave "
-                    f"file: out to fit that one"
+                    f"file: out to calibrate to that one"
                 )
         else:
             s = summaries._parse(goal.name, goal.summary, f"{goal.where}.summary")
@@ -1027,7 +1027,7 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
 def matched(
     project: Any, cal: Calibration, homes: dict[str, str] | None = None
 ) -> tuple[list[Matched], list[Reported], dict[str, str]]:
-    """(the calibration's fitted targets in the order written, the ones only reported, {target: its package}),
+    """(the targets it is calibrated to in the order written, the ones only reported, {target: its package}),
     each with its summary and target. The targets the file writes itself are given to the project (declare)."""
     homes = declare(project, cal, homes)
     out: list[Matched] = []
@@ -1052,12 +1052,12 @@ def matched(
         if s.kind == "python" or s.stat in ("min", "max"):
             what = "a Python summary" if s.kind == "python" else f"a summary's {s.stat}"
             raise SpecError(
-                f"{where}: {what} cannot be worked out from probabilities; fit shares, bins, counts, sums or means "
-                f"(objective: false reports it against its target without fitting it)"
+                f"{where}: {what} cannot be worked out from probabilities; use shares, bins, counts, sums or means "
+                f"(objective: false only reports it against its target)"
             )
         if target.column(s) not in ("share", "count", "sum", "mean"):
             raise SpecError(
-                f"{where}: its target is for the column {target.column(s)!r}; fit share, count, sum or mean"
+                f"{where}: its target is for the column {target.column(s)!r}; use share, count, sum or mean"
             )
         out.append(Matched(goal.name, pkg.name, s, target, rows, goal.weight, first, labels, goal.loss))
         first += rows.height
@@ -1082,10 +1082,10 @@ class Plan:
     homes: dict[str, str] = field(default_factory=dict)  # target -> the package its summary is in
     stop: int = 0  # the place in the run a pass stops before (the run's length: a pass runs to the end)
     whole: bool = True  # a pass runs to the run's end, so the best pass is itself the run saved
-    # shift -> the fitted targets that can answer it: those worked out from a model at or after the first step
+    # shift -> the calibrated targets that can answer it: those worked out from a model at or after the first step
     # that reads a file the shift changes (sensitivity.csv of a run says by how much)
     linked: dict[str, list[str]] = field(default_factory=dict)
-    # link: of the parameters: entries, which method: log_ratio moves a shift by: for each shift the fitted target
+    # link: of the parameters: entries, which method: log_ratio moves a shift by: for each shift the calibrated target
     # rows it follows (shifts x rows; None: no entry has a link), the shifts whose link says direction: down, and
     # each shift's rows as text
     links: np.ndarray | None = None
@@ -1193,7 +1193,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
             if why:  # a model writes what the summary reads, but a call cannot stand in for it
                 looped = any("is inside a loop" in n for n in why)
                 raise SpecError(
-                    f"{cal.label}: targets: {'; '.join(why)}. A fitted target needs a model whose probabilities it "
+                    f"{cal.label}: targets: {'; '.join(why)}. A calibrated target needs a model whose probabilities it "
                     f"can be worked out from"
                     + (
                         ": give the calibration run: {flow: NAME}, a flow of project.yaml's run: without the loop"
@@ -1284,7 +1284,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
             why.append(f"{by} finds its shadow prices by simulation, which sends choosers to choose again")
         why += [f"{s.label} changes {s.changes} after {_first(at, name)}" for s in later.get(name, []) if not s.adds]
         notes.append(
-            f"{name} follows the run: {'; '.join(why)}. So the values the run ends with are fitted, drawing noise "
+            f"{name} follows the run: {'; '.join(why)}. So the values the run ends with are calibrated, drawing noise "
             f"included, and the probabilities say only how they answer a shift. Expect more passes"
         )
     for name in sorted(set(later) - at.follows):
@@ -1366,7 +1366,7 @@ def _check_rows(
         if m.name in later:
             notes.append(
                 f"{m.name}: {m.target.file.name} has {column} values that {by} cannot choose: {said}. A later step "
-                f"changes {column}; a row no choice can give is left out of the fit"
+                f"changes {column}; a row no choice can give is left out"
             )
             continue
         raise SpecError(
@@ -1384,7 +1384,7 @@ def _first(at: Plan, name: str) -> str:
 def _links(
     cal: Calibration, found: list[Group], wanted: list[Matched], reported: list[Reported], notes: list[str]
 ) -> tuple[np.ndarray | None, np.ndarray | None, dict[str, str], np.ndarray | None]:
-    """(for each shift the fitted target rows its entry's link: names, the shifts linked with direction: down, each
+    """(for each shift the calibrated target rows its entry's link: names, the shifts linked with direction: down, each
     shift's rows as text, each shift's own damping or nan). A shift is linked to the rows of the link's target that pass its where: and hold, in one
     of their group columns, an alternative of the shift's cells and each index key or name it is grouped by
     (Group.key). method: log_ratio needs a link for every shift."""
@@ -1410,7 +1410,9 @@ def _links(
         where = f"{entry.where}: link"
         if link.target not in by_name:
             if any(r.name == link.target for r in reported):
-                raise SpecError(f"{where}: {link.target} says objective: false; a link is to a target that is fitted")
+                raise SpecError(
+                    f"{where}: {link.target} says objective: false; a link is to a target that is calibrated"
+                )
             near = difflib.get_close_matches(link.target, list(by_name), n=1)
             raise SpecError(
                 f"{where}: the calibration has no target {link.target}"
@@ -1459,7 +1461,7 @@ def _links(
             if free:
                 notes.append(
                     f"{free} of {m.rows.height} rows of {m.name} are linked to no shift: log_ratio reports them and "
-                    f"does not fit them"
+                    f"does not calibrate them"
                 )
     return links, down, shown, damping
 
@@ -1479,7 +1481,7 @@ def _stop(
     start: int,
     notes: list[str],
 ) -> int:
-    """The place in the run a pass stops before: after run: through:, or after the last step a fitted target needs:
+    """The place in the run a pass stops before: after run: through:, or after the last step a calibrated target needs:
     a model it is worked out from, or a later step that changes what it reads. A loop is run whole, so a stop
     inside one is after it."""
     run_plan = project.plan
@@ -1534,7 +1536,7 @@ def describe(project: Any, at: Plan) -> list[str]:
         loss = "" if m.loss == "squared" else f", {m.loss} loss"
         lines.append(f"target {m.name}: {m.rows.height} rows{loss}, worked out from the probabilities of {models}")
     for r in at.reported:
-        lines.append(f"target {r.name}: {r.rows.height} rows, reported and not fitted (objective: false)")
+        lines.append(f"target {r.name}: {r.rows.height} rows, reported and not calibrated (objective: false)")
     if at.cal.method.use != "newton":
         lines.append(f"method: {at.cal.method.shown}")
     return lines + [f"note: {n}" for n in at.notes]
@@ -1620,7 +1622,7 @@ class Pass:
                 self.offset[m.places] += gap[m.places]
 
     def drawn_values(self) -> np.ndarray:
-        """The fitted values as the pass drew them, where it stopped."""
+        """The calibrated values as the pass drew them, where it stopped."""
         if self._drawn is None:
             project = self.project
             skims = project.world.current_skims()
@@ -1770,9 +1772,9 @@ class Row:
 class Result:
     plan: Plan
     x: np.ndarray  # the shift values kept
-    before: np.ndarray  # the fitted values of pass 1, from probabilities
+    before: np.ndarray  # the calibrated values of pass 1, from probabilities
     after: np.ndarray  # and of the pass kept
-    table: np.ndarray | None  # how each fitted value answers each shift (None: nothing was solved)
+    table: np.ndarray | None  # how each calibrated value answers each shift (None: nothing was solved)
     passes: list[Row]
     reason: str
     drawn_before: dict[str, pl.DataFrame]  # every summary as pass 1 drew it (empty: pass 1 stopped early)
@@ -1780,9 +1782,9 @@ class Result:
     project: "Project"  # the run saved: the kept pass's shifts, run to the end
     scenario: Path | None
     kept: int = 1  # the pass whose shifts are kept
-    saved: np.ndarray | None = None  # the fitted values as the run saved drew them
+    saved: np.ndarray | None = None  # the calibrated values as the run saved drew them
     apart: list[str] = field(default_factory=list)  # the target rows where that is further from `after` than chance
-    left_out: np.ndarray | None = None  # the fitted targets' rows no choice could give, left out of the fit
+    left_out: np.ndarray | None = None  # the calibrated targets' rows no choice could give, left out
 
     @property
     def target(self) -> np.ndarray:
@@ -1849,7 +1851,7 @@ def run(
             m.rows = scaled(m.rows, scale)
             say(
                 f"  target {m.name}: the run has {100 * scale:.3g}% of {m.summary.table}, so its {m.target.column(m.summary)}s "
-                f"are fitted to {100 * scale:.3g}% of the targets, and so are their tolerances"
+                f"are calibrated to {100 * scale:.3g}% of the targets, and so are their tolerances"
             )
     target = np.concatenate([m.rows["target"].to_numpy() for m in at.matched])
     tolerance = np.concatenate([m.rows["tolerance"].to_numpy() for m in at.matched])
@@ -1859,7 +1861,7 @@ def run(
     follows = at.follows
     current.follow(follows)
     values = current.values(x)
-    # a target row no choice can give stays where it is: leave it out of the fit, and say so, so that it does not
+    # a target row no choice can give stays where it is: leave it out, and say so, so that it does not
     # hold the other rows back (its gap would swamp theirs)
     left_out = np.concatenate([~reachable(current.views[m.name], m) for m in at.matched])
     for m in at.matched:
@@ -1867,8 +1869,8 @@ def run(
         if out.size:
             shown = "; ".join(m.labels[i] for i in out[:5]) + (f" and {out.size - 5} more" if out.size > 5 else "")
             say(
-                f"  target {m.name}: {out.size} of {m.rows.height} rows {'is' if out.size == 1 else 'are'} left out "
-                f"of the fit, as no chooser of {', '.join(d.name for d in at.drivers[m.name])} could give "
+                f"  target {m.name}: {out.size} of {m.rows.height} rows {'is' if out.size == 1 else 'are'} left out, "
+                f"as no chooser of {', '.join(d.name for d in at.drivers[m.name])} could give "
                 f"{'it' if out.size == 1 else 'them'} (a misspelt name, or a group the data has none of): {shown}"
             )
     if left_out.all():
@@ -2019,7 +2021,7 @@ def run(
     saved, apart = _apart(at, drawn_after, best_values, left_out)
     if apart:
         say(
-            f"warning: {len(apart)} of {target.size} target rows are further from the value fitted in the run saved "
+            f"warning: {len(apart)} of {target.size} target rows are further from the calibrated value in the run saved "
             f"than drawing noise explains, so a step after the models changed what they count: {'; '.join(apart[:3])}"
         )
     return Result(
@@ -2044,9 +2046,9 @@ def run(
 def _apart(
     at: Plan, drawn: dict[str, pl.DataFrame], fitted: np.ndarray, left_out: np.ndarray | None = None
 ) -> tuple[np.ndarray, list[str]]:
-    """(each fitted value as the run saved drew it, the target rows, the furthest first, where it is off the fitted one by
-    more than the row's tolerance and more than CHANCE standard errors of drawing). A sum's or a mean's error is not known, so only
-    shares and counts are judged."""
+    """(each calibrated value as the run saved drew it, the target rows, the furthest first, where that is off the
+    calibrated value by more than the row's tolerance and more than CHANCE standard errors of drawing). A sum's or a
+    mean's error is not known, so only shares and counts are judged."""
     values: list[np.ndarray] = []
     apart: list[tuple[float, str]] = []
     for m in at.matched:
@@ -2108,7 +2110,7 @@ def write(result: Result, folder: Path) -> Path:
     )
     cells.write_csv(out / "cells.csv")
     calibration.table(at.shifts, shown, at.linked, at.link_shown).write_csv(out / "parameters.csv")
-    # the fitted rows from probabilities, then the rows only reported, as the full runs drew them
+    # the calibrated rows from probabilities, then the rows only reported, as the full runs drew them
     reported = [
         (r, r.values(result.drawn_before.get(r.name)), r.values(result.drawn_after.get(r.name))) for r in at.reported
     ]
@@ -2121,7 +2123,7 @@ def write(result: Result, folder: Path) -> Path:
         {
             "summary": [m.name for m in every for _ in m.labels],
             "row": [label for m in every for label in m.labels],
-            "objective": [  # a row left out of the fit is only reported
+            "objective": [  # a row left out is only reported
                 *(~(np.zeros(result.target.size, bool) if result.left_out is None else result.left_out)).tolist(),
                 *(False for r in at.reported for _ in r.labels),
             ],
@@ -2154,7 +2156,7 @@ def write(result: Result, folder: Path) -> Path:
     passes.write_csv(out / "passes.csv")
     if result.table is not None:
         sensitivity = (
-            targets.head(result.target.size)  # every fitted target's row, a row left out of the fit too
+            targets.head(result.target.size)  # every calibrated target's row, a row left out too
             .select("summary", "row")
             .with_columns(pl.Series(s.name, result.table[:, j]) for j, s in enumerate(at.shifts))
         )

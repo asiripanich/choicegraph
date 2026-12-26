@@ -24,7 +24,7 @@ many shifts there are, but many iterations.
 `log_ratio` is a third (method: {use: log_ratio}), the adjustment ActivitySim's and most hand calibrations make:
 each shift follows the target rows it is linked to and moves by `damping * ln(target / model)` of their sums, again
 and again, one call an iteration. It needs no table and solves nothing together: a shift never learns what the
-other shifts do to its rows, and a value no shift is linked to is not fitted.
+other shifts do to its rows, and a value no shift is linked to is not calibrated.
 """
 
 from __future__ import annotations
@@ -365,7 +365,7 @@ def log_ratio(
 def reason_text(reason: str) -> str:
     """A reason the solve stopped (Solved.reason), in words."""
     return {
-        "inside": "every fitted target row is inside its tolerance",
+        "inside": "every calibrated target row is inside its tolerance",
         "passes": "stopped at the passes allowed",
         "limits": "a shift is at its limit and the others can do no more",
         "settled": "no move of the shifts brings the values nearer",
