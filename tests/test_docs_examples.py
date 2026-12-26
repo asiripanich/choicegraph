@@ -71,5 +71,10 @@ def test_the_telework_models_pass_lint_when_copied(tmp_path: Path) -> None:
     assert _on_the_mtc_starter(tmp_path, models, entities, steps) == []
 
 
+def test_the_file_of_final_tables_passes_lint_when_copied(tmp_path: Path) -> None:
+    tables = _blocks("extensions/activitysim/final-tables.md")[1]
+    assert _on_the_mtc_starter(tmp_path, {"write_tables.yaml": tables}) == []
+
+
 def test_docs_have_examples() -> None:
     assert len(list(_examples())) >= 10
