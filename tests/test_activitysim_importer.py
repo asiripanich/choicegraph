@@ -266,6 +266,29 @@ def test_isna_and_notna_are_isnull():
     assert _t("df.parking_hourly.notna()") == "not isnull(chooser.parking_hourly)"
 
 
+@pytest.mark.parametrize(
+    "row, holds",
+    [
+        ("df.hours < 30", [0, 1, 0, 0]),
+        ("df.hours != 40", [0, 1, 1, 1]),
+        ("df.hours.fillna(0) < 30", [0, 1, 1, 1]),
+        ("np.where(df.age > 30, df.hours, 0) < 30", [0, 1, 0, 1]),
+        ("((df.hours > 30) * 1) == 0", [0, 1, 1, 1]),
+        ("(df.hours > 30) == (df.age > 30)", [1, 1, 0, 1]),
+    ],
+)
+def test_a_999_row_that_compares_a_blank_closes_what_it_closes_in_pandas(tmp_path, row, holds):
+    (tmp_path / "s.csv").write_text(f'Label,Description,Expression,car,bus\nutil_off,,"@{row}",,-999\n')
+    got = imp.import_spec(
+        read_table(tmp_path / "s.csv"), _coefficients({}), model="m", unit="persons", blanks={"hours"}
+    )
+    persons = pl.DataFrame({"id": range(4), "age": [50, 20, 50, 20], "hours": [40.0, 20.0, None, None]})
+    bound = compile_model(parse_spec(got.yaml), got.coefficients).bind(
+        DataContext({"persons": persons}, {"persons": "id"}, {})
+    )
+    assert (~bound.avail[:, 1]).tolist() == [h == 1 for h in holds]
+
+
 def test_pandas_eval_precedence_joins_whole_comparisons():
     """Without @ a row is pandas.eval's: `ptype == 1 & x` is `(ptype == 1) & x`, not `ptype == (1 and x)`."""
     assert _t("ptype == 1 & work_from_home") == "chooser.ptype == 1 and chooser.work_from_home"

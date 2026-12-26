@@ -1147,8 +1147,11 @@ def guarded(tree: ast.expr, blanks: Collection[str]) -> ast.expr:
 
     class Guard(ast.NodeTransformer):
         def visit_Compare(self, node: ast.Compare) -> ast.expr:
-            read = {ast.unparse(n): n for n in ast.walk(node) if isinstance(n, ast.Attribute) and n.attr in blanks}
-            tests: list[ast.expr] = [call("isnull", n) for _, n in sorted(read.items())]
+            self.generic_visit(node)  # a comparison inside this one is true or false from here on
+            parts = {
+                k: part for side in (node.left, *node.comparators) for k, part in _blank_parts(side, blanks).items()
+            }
+            tests: list[ast.expr] = [call("isnull", part) for _, part in sorted(parts.items())]
             if not tests:
                 return node
             if isinstance(node.ops[0], ast.NotEq):
@@ -1156,6 +1159,20 @@ def guarded(tree: ast.expr, blanks: Collection[str]) -> ast.expr:
             return ast.BoolOp(ast.And(), [*(ast.UnaryOp(ast.Not(), test) for test in tests), node])
 
     return Guard().visit(copy.deepcopy(tree))
+
+
+def _blank_parts(node: ast.AST, blanks: Collection[str]) -> dict[str, ast.expr]:
+    """The parts of a value, by their text, that make it a blank where they are one: the columns of `blanks` that it
+    reads, and a where() that gives one of them to some."""
+    match node:
+        case ast.Attribute(_, name) if name in blanks:
+            return {ast.unparse(node): node}
+        case ast.Compare() | ast.Call(ast.Name("isnull")):
+            return {}
+        case ast.Call(ast.Name("where"), [test, value, x]):
+            given = [value] if _holds_for_a_blank(test, x) else [value, x]  # x.fillna(value)
+            return {ast.unparse(node): node} if any(_blank_parts(v, blanks) for v in given) else {}
+    return {k: part for child in ast.iter_child_nodes(node) for k, part in _blank_parts(child, blanks).items()}
 
 
 def blank_with(columns: dict[str, str], known: Collection[str]) -> set[str]:
