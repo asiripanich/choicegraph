@@ -91,7 +91,7 @@ from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed
-from .world.inputs import SAMPLE_OPTION, adapter, load_inputs, sample_after
+from .world.inputs import SAMPLE_OPTION, adapter, load_inputs, read_sample, sample_after
 from .world.layout import Layout
 from .world.links import end_households, end_rows_of_none, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
@@ -262,6 +262,9 @@ class Project:
         function = adapter(self.decl.folders, self.decl.data, "data")
         takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
         given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
+        if SAMPLE_OPTION in given and HOUSEHOLDS in self.declarations.entities:  # a file as the ids it lists
+            key = self.declarations.entities[HOUSEHOLDS].key
+            given[SAMPLE_OPTION] = read_sample(self.options, self.decl.root, key)
         fill = partial(function, world, packages=self.packages, **given)
         picks = self.options.get(SAMPLE_OPTION) not in (None, "all")
         if picks and SAMPLE_OPTION not in takes and HOUSEHOLDS not in self.decl.inputs:

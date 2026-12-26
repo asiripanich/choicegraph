@@ -285,6 +285,14 @@ def test_a_file_of_ids_may_hold_them_as_floats_with_a_gap(tmp_path, data):
         choicegraph.open(tmp_path)
 
 
+def test_a_data_function_that_draws_by_itself_gets_the_ids_that_the_file_lists(tmp_path):
+    with_data(tmp_path, "sample=None, ", "sample")
+    pl.DataFrame({"household_id": [9, 4]}).write_csv(tmp_path / "inputs" / "mine.csv")
+    assert rows(choicegraph.open(tmp_path), "households")["household_id"].to_list() == [4, 9]
+    assert rows(choicegraph.open(tmp_path, sample=3), "households").height == 3
+    assert rows(choicegraph.open(tmp_path, sample="all"), "households").height == 10
+
+
 def test_the_files_may_be_in_another_folder(tmp_path):
     project(tmp_path)
     (tmp_path / "inputs").rename(tmp_path / "elsewhere")
