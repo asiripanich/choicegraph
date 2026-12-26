@@ -293,8 +293,12 @@ models:
 
 ActivitySim's tool takes each candidate as a choice of their own between going and not going. But a run never keeps a party that
 does not fit, such as one person alone, so more people go than each alone would, and the fit takes that for a wish to go. We
-made up 30,000 tours whose people had no such wish (a constant of 0) and a taste of 1. Fitted each apart, the constant comes
-out at 1.02 and the taste at 0.81. Fitted together, as here, the choices give back the values they were made with.
+made up 30,000 tours of two to five candidates who had no such wish (a constant of 0) and a taste of 1:
+
+| Fitted | Constant | Taste |
+| --- | --- | --- |
+| Each person apart | 0.89 | 0.85 |
+| The party together, as here | 0.01 | 0.99 |
 
 </details>
 
