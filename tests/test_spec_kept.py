@@ -1,6 +1,7 @@
 """A spec file is parsed and compiled once, until it or its coefficients change."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -161,6 +162,17 @@ def test_what_one_process_parsed_and_compiled_another_takes_over(spec, tmp_path,
         assert model.parameter("b", ()) == 1.0 and [a.name for a in model.spec.alternatives] == ["walk", "car"]
     (spec.parent / "c.csv").write_text("name,value\nb,2.50\n")  # an entry taken over still follows its files
     assert compile_model(load_spec(spec)).parameter("b", ()) == 2.5
+
+
+def test_specs_read_by_a_relative_path_are_those_of_the_absolute_one(spec, monkeypatch):
+    """The command checks the project at the path that was typed, and starts its blocks with the absolute one."""
+    monkeypatch.setattr(spec_files, "_KEPT", {})
+    monkeypatch.chdir(spec.parent)
+    compile_model(load_spec(spec.name, folders=(Path("."),)))
+    monkeypatch.setattr(spec_files, "_load_spec", _fail)
+    monkeypatch.setattr(spec_files, "_BY_CONTENT", {})  # another process, which takes over what is in _KEPT alone
+    monkeypatch.setattr(engine, "_compile_model", _fail)
+    assert compile_model(load_spec(spec, folders=(spec.parent,))).parameter("b", ()) == 1.0
 
 
 def test_a_file_of_specs_that_cannot_be_written_or_read_only_costs_the_parsing(spec, tmp_path, monkeypatch):

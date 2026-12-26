@@ -97,8 +97,8 @@ def hand_over_specs() -> Path | None:
     takes over as it starts (`Job.specs`): a spawned process starts with nothing, and parsing and
     compiling a project's specs again costs each block seconds. The file's path, for the caller to remove when
     the run ends; None when there was nothing to write.
-    The processes of the shared phase do not take it: they read few of the specs, so holding them all would
-    cost them more memory than the parsing costs time."""
+    The processes of the shared phase do not take it: they compile few of the specs, and to take them all over costs
+    about what it saves."""
     handle, name = tempfile.mkstemp(prefix="choicegraph-specs-", suffix=".pkl")
     os.close(handle)
     if not save_kept(name):

@@ -139,6 +139,7 @@ def load_spec(
 def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
     """The spec, parsed once while the file and the probabilities table it reads keep their content. The files it
     names are looked up each time, since a project may have got its own copy of one since."""
+    folders = tuple(f.resolve() for f in folders)  # as the blocks give them, whatever path the project was opened by
 
     def files(model: ChoiceModel) -> list[Path]:
         lookup = model.prepare.lookup if model.prepare is not None else None
