@@ -148,10 +148,10 @@ VIDEOS = (
     Video(
         "how-sure-is-a-target",
         "How sure is a calibration target?",
-        "1:35",
+        "1:41",
         "calibration",
         "Say how many observations are behind each share of a survey: one from a few people then pulls less, and you are warned.",
-        commit="2c62fedee1aeeadb0bddd294a02177e3e9489d44",
+        commit="df886ce2940287f59335cf55f252055f6955b3b5",
         section="#how-sure-is-a-target",
     ),
     Video(
