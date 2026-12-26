@@ -225,7 +225,7 @@ given twice the nearest project wins; of a table, for a key. A project that hold
 its parent.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
-`constants.yaml` in its `config/`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
+`constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
 nearest name, and a constant nothing reads. `choicegraph status` marks stale only the steps that read
 a constant whose value changed; a constant a table's formula reads marks every step. In Python,
 `m.with_constants({"costPerMile": 25})` gives the same call with another value, and works out

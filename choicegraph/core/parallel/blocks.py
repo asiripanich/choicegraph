@@ -66,6 +66,7 @@ def run(
         blocks=blocks,
         at_once=at_once,
         out=out,
+        key=runs.read(out).get("key") if out is not None and runs.is_run(out) else None,
         warm=warm,
         segments=None if out is None else to_keep(decl, decl.declarations(request.packages), request.options),
         specs=hand_over_specs(),  # every block starts with what this process parsed and compiled

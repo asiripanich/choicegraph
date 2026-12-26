@@ -59,6 +59,11 @@ def options(given: dict, find, where: str) -> dict:
     for file, tables in (given.get("tables") or {}).items():
         if "{period}" not in str(file) or not isinstance(tables, dict) or not tables:
             raise SpecError(f"{where}: tables: {file!r} needs {{period}} in the file name and {{table: class}}")
+    for file, periods in _shared(given):
+        raise SpecError(
+            f"{where}: with: the periods {', '.join(periods)} all go to {file}, so it would hold only the last of them: "
+            "give each period a file of its own"
+        )
     named = given.get("named", NAMED)
     if not isinstance(named, str) or "{table}" not in named or set(_FIELD.findall(named)) - {"table", "period"}:
         raise SpecError(f'{where}: named: is a matrix\'s name with {{table}} in it, such as "{NAMED}", not {named!r}')
@@ -68,6 +73,24 @@ def options(given: dict, find, where: str) -> dict:
         "matrices": str(given.get("matrices", "trip_matrices")),
         "mapping": str(given.get("mapping", "zone_number")),
     }
+
+
+def _shared(given: dict) -> list[tuple[str, list[str]]]:
+    """Each file name that several periods have, and which."""
+    if by_period := given.get("files"):
+        names = [(str(file), str(p)) for p, file in by_period.items()]
+    else:
+        periods = _spelt(given["periods"])
+        names = [(str(file).format(period=s), p) for file in given["tables"] for p, s in periods.items()]
+    of: dict[str, list[str]] = {}
+    for file, period in names:
+        of.setdefault(file, []).append(period)
+    return [(file, periods) for file, periods in of.items() if len(periods) > 1]
+
+
+def _spelt(periods: list | dict) -> dict[str, str]:
+    """period -> how the file names spell it."""
+    return {str(p): str(periods[p] if isinstance(periods, dict) else p) for p in periods}
 
 
 def check(opts: dict, decl, known) -> list[str]:
@@ -115,8 +138,7 @@ def write_trip_matrices(step: StepContext) -> None:
         periods = [str(p) for p in opts["files"]]
         jobs = [(str(file), str(p), {c: c for c in classes}) for p, file in opts["files"].items()]
     else:  # a file a period and group of tables
-        given = opts["periods"]
-        spelt = {str(p): str(given[p] if isinstance(given, dict) else p) for p in given}
+        spelt = _spelt(opts["periods"])
         periods = list(spelt)
         jobs = []
         for file, tables in opts["tables"].items():

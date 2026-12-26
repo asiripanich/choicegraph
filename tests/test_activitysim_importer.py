@@ -115,6 +115,9 @@ def test_a_models_coefficient_files(tmp_path):
     assert coefs.unavailable("coef_x") == ("work",) and coefs.unavailable("coef_ivt") == ()
     reads = {name: ast.unparse(tree) for name, tree in coefs.expressions().items()}
     assert reads["coef_ivt"] == "where(chooser.purpose == 'shop', -0.3, -0.1)" and reads["coef_no"] == "-999.0"
+    assert coefs.unavailable("coef_no") is None  # the template has it
+    (tmp_path / "t2.csv").write_text("coefficient_name,work,school\ncoef_ivt,,\n")  # and here not
+    assert Coefficients.read(tmp_path / "c.csv", tmp_path / "t2.csv", "chooser.purpose").unavailable("coef_no") is None
     assert "coef_none" not in coefs and "coef_x" in coefs
     alone = Coefficients.read(tmp_path / "c.csv")
     assert alone.segments == [] and alone.unavailable("coef_no") is None and alone.unavailable(-1000.0) is None

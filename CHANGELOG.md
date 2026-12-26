@@ -21,6 +21,16 @@ can change between releases, and no compatibility shims are kept.
 - **What a block cannot do is refused before the run**, in place of a file or a number that went missing: a step that runs in every block and writes to
   `step.outputs`, or gives a loop's pass a number with `step.report`. A column that is text in some blocks and numbers in others stops the run with its name.
   A run in blocks that fails says what its blocks left on the disk.
+- **Two machines or containers that share a folder never mix two runs of one name.** A run looks before every step whether the folder is still its own, and
+  stops when another run took it. The unfinished run of another machine is no longer replaced: wait for it, or remove its folder. The same holds for a
+  run of `--seeds` that still goes after its command was killed.
+- **`runs/NAME` may be a link to a folder on another disk.** A rerun keeps the link, and sets the old run aside on that disk. Before, it wrote the new run to the
+  project's disk. A folder where a disk is mounted is refused with the way out.
+- **From Python, `save()` of a project opened with a scenario or another flow writes to that name's folder**, as the command does. It replaced `runs/base`.
+- A run carried on from a checkpoint keeps the checkpoint's shadow prices, also when the checkpoint's folder is written again before it ends. A run's name
+  does not end in `.before`, where the run that is being replaced waits.
+- **`status` lists two more kinds of stale steps**: one whose Python reads a constant that changed, and one that reads a table whole whose derived columns follow
+  another table. `lint` no longer says that nothing reads such a constant.
 - **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
   the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
   make fewer choices again than with it.
@@ -30,7 +40,6 @@ can change between releases, and no compatibility shims are kept.
 - **`fetch:` in `project.yaml`** holds the command that brings a project's data files, for these messages. choicegraph shows it and never runs it.
   The MTC starter, `examples/mtc_small` and `examples/brisbane` have theirs ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). A step of an extension
   names the packages it needs with [`libraries`](docs/develop/extensions.md).
-
 - **When two steps write skims, a model reads the newest of each.** With road times from one step and transit times from another, models went back to
   the first step's skims of the store once the second had run. This holds for a scenario that starts from its base run's times too.
 - **`--sample` works in every project**, also where a `data:` function that has no `sample` argument makes the households. It was ignored there.
@@ -300,6 +309,9 @@ they refuse, as a setting of its school escorting changed. Import ActivitySim co
 
 ### Import from ActivitySim
 
+- **Every -999 of a model with a coefficient template is made an `availability:` rule.** A -999 under a name that the template does not have stayed a term, so a
+  trip with no possible mode was given one. Import the project again to get the rules.
+- `write_trip_matrices` refuses two periods with one file name, which kept only the last period.
 - `choicegraph import activitysim` converts every row of ActivitySim 1.6's prototype_mtc_extended and production_semcog, and both
   projects run every step on the data that ActivitySim ships. The import now writes the vehicle type and allocation models, school
   escorting with its steps, and the disaggregate accessibilities with their templates. SEMCOG's four university models are left out on

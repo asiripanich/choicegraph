@@ -74,8 +74,6 @@ class Coefficients:
             cells = self.template[coefficient]
             low = tuple(sorted(seg for seg in cells if self.value(coefficient, seg) <= UNAVAILABLE))
             return None if len(low) == len(cells) else low
-        if isinstance(coefficient, str) and self.template:
-            return ()  # where there is a template, -999 is only what the template has
         return None if self.value(coefficient) <= UNAVAILABLE else ()
 
     def in_segments(self, segments: Iterable[str]) -> ast.expr:

@@ -461,6 +461,23 @@ def test_a_changed_constant_makes_stale_only_the_step_that_reads_it(saved):
     assert all(s.reason == "constant changed: c.driving_age" for s in every if s.own) and any(s.own for s in every)
 
 
+def test_a_constant_that_only_python_reads_counts_as_read_and_makes_its_step_stale(tmp_path):
+    proj = named_city(tmp_path / "city")
+    constants, steps = proj / "constants.yaml", proj / "packages" / "travel" / "steps.py"
+    constants.write_text(constants.read_text() + "toll: 5\nspare: 1\n")
+    text = steps.read_text()
+    reads = "\n    toll = step.declarations.constants.values['toll']\n    zones = step.table"
+    steps.write_text(text.replace("\n    zones = step.table", reads))
+    notes = "\n".join(describe(proj).notes)
+    assert "c.spare is read by nothing" in notes and "c.toll" not in notes
+    cg = choicegraph.open(proj, options={"households": 30})
+    cg.simulate()
+    cg.save(tmp_path / "run")
+    constants.write_text(constants.read_text().replace("toll: 5", "toll: 6").replace("spare: 1", "spare: 2"))
+    stale = status(tmp_path / "run", proj).stale
+    assert stale and {s.reason for s in stale if s.own} == {"constant changed: c.toll"}
+
+
 def test_a_resume_refuses_a_constant_a_step_already_run_read(tmp_path):
     proj = named_city(tmp_path / "city")
     cg = choicegraph.open(proj, options={"households": 40})
