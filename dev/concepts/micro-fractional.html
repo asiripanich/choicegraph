@@ -446,7 +446,13 @@ kind of table as a micro run.</p>
 </table>
 </div>
 <p>Scheduling and group choices such as daily activity patterns change what the next
-choice sees, so they run as micro simulation.</p>
+choice sees, so they run as micro simulation. <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code> is refused before the run starts when it would reach such
+a step, with the step's name and the reason:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> my_project <span class="na">--mode</span> fractional
+<span class="go">choicegraph run: --mode fractional does not fit these steps, so nothing was run:</span>
+<span class="go">  - activitysim.trip_destination runs in micro mode only: each stop starts where the one before ended</span>
+</pre></div>
+</div>
 </section>
 <section id="how-a-micro-choice-is-drawn">
 <h2>How a micro choice is drawn<a class="headerlink" href="#how-a-micro-choice-is-drawn" title="Link to this heading">¶</a></h2>

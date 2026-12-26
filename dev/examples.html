@@ -522,7 +522,7 @@ data (4.7 MB) once, then run:</p>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/own_code <span class="na">--inputs-dir</span> /tmp/asim_data <span class="na">--sample</span> <span class="m">500</span> <span class="na">--out</span> runs/own
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> needs no data: it prints the run order and what each step touches.
+<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> needs no data: it checks the project, prints the run order and says which files a run lacks.
 The first run builds the skim store from <code class="docutils literal notranslate"><span class="pre">skims.omx</span></code> and takes about a minute on 4 cores.
 Add <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">2</span></code> to run the households in two blocks: the choices, summaries and final tables come out the same.</p>
 <p><strong>Expected output.</strong> 10 seconds once the store is built, with <code class="docutils literal notranslate"><span class="pre">done</span> <span class="pre">in</span> <span class="pre">10.2</span> <span class="pre">s:</span> <span class="pre">16,175</span> <span class="pre">choice</span> <span class="pre">rows,</span> <span class="pre">0.28</span> <span class="pre">GB</span> <span class="pre">peak</span></code>.

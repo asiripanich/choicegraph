@@ -167,7 +167,7 @@ $ uv run choicegraph lint examples/own_code
 $ uv run choicegraph run examples/own_code --inputs-dir /tmp/asim_data --sample 500 --out runs/own
 ```
 
-`lint` needs no data: it prints the run order and what each step touches.
+`lint` needs no data: it checks the project, prints the run order and says which files a run lacks.
 The first run builds the skim store from `skims.omx` and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, summaries and final tables come out the same.
 

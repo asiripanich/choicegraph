@@ -1116,7 +1116,8 @@
 <a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.save_coefficients">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">save_coefficients</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Write the coefficients as a CSV in the layout specs read (name, index, value, one</span>
-<span class="sd">        column per alternative), so a calibration result stays a CSV. Notes are not kept."""</span>
+<span class="sd">        column per alternative), so a calibration result stays a CSV, in a new folder if need be. Notes are not kept."""</span>
+        <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">coef_edit</span><span class="o">.</span><span class="n">write_csv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">compiled</span><span class="o">.</span><span class="n">coefficients</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">alternative_names</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span></div>
 
 
