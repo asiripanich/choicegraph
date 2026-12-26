@@ -246,6 +246,27 @@ def test_skims_add_up_the_walks_waits_and_rides_a_rider_expects():
 
 @needs_aequilibrae
 @pytest.mark.slow
+def test_riders_ride_a_line_between_getting_on_and_off():
+    """A runs 10 -> 20 -> 30 and zones 1 and 2 both walk to stop 20, 4 to stop 10 and 3 to stop 30: no line joins 1 and 2."""
+    links = {(1, 20): 0.25, (2, 20): 0.3, (3, 30): 0.2, (4, 10): 0.2}
+    links |= {(b, a): miles for (a, b), miles in links.items()}
+    paths = pl.DataFrame([(*k, v) for k, v in links.items()], ["from_node", "to_node", "distance"], orient="row")
+    line = segments().filter(pl.col("segment_id") < 3)
+    line = line.with_columns(line=pl.lit("A"), seq=pl.Series([0, 1]), from_node=pl.Series([10, 20]))
+    line = line.with_columns(to_node=pl.Series([20, 30]), headway_AM=pl.lit(10.0))
+    near = walks(paths, ZONES, np.array([10, 20, 30]), speed=3, access=0.75, transfer=0.1)
+    g = transit_graph(line, "AM", near, ZONES, wait=0.5)
+    got, _ = transit_skims(g, Riding(), ["total", "in_vehicle", "boardings"])
+    assert got["total"][0, 1] == got["boardings"][0, 1] == got["total"][1, 0] == 0
+    assert got["in_vehicle"][0, 2] == pytest.approx(15) and got["total"][0, 2] == pytest.approx(5 + 5 + 15 + 4)
+    assert got["in_vehicle"][3, 2] == pytest.approx(30) and got["boardings"][3, 2] == pytest.approx(1)  # stays on
+    riders, stranded = assign_class(g, trips(t12=100, t43=10), g.usable(None), {}, cores=1)
+    boarded = dict(g.edges.with_columns(n=pl.Series(riders)).group_by("kind").agg(pl.col("n").sum()).iter_rows())
+    assert stranded == 100 and boarded["board"] == boarded["alight"] == pytest.approx(10)
+
+
+@needs_aequilibrae
+@pytest.mark.slow
 def test_a_search_does_not_wait_for_aequilibraes_progress_thread_and_finds_the_same(monkeypatch):
     from aequilibrae.utils.cython import bridge
 

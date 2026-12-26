@@ -151,7 +151,8 @@ def transit_graph(segments: pl.DataFrame, period: str, walk: Walks, zones: np.nd
     off -> stop where riders get off -> walk -> zone (another number) or the next stop where riders board.
     Stops have three nodes (riders from a zone board at one, riders who changed lines at another, riders
     get off at the third), so that no trip walks from zone to zone without boarding and the first wait
-    is told from the waits to change."""
+    is told from the waits to change. Where riders get both on and off a line, those who arrive on it are
+    at a node before the one where others board, so that no one boards without riding."""
     live = segments.filter(pl.col(f"headway_{period}") > 0).sort("line", "seq")
     starts, ends, m = live["from_node"].to_numpy(), live["to_node"].to_numpy(), live.height
     stops = np.unique(np.concatenate([walk.access[1], walk.egress[0], *walk.transfer[:2], starts, ends]))
@@ -173,9 +174,12 @@ def transit_graph(segments: pl.DataFrame, period: str, walk: Walks, zones: np.nd
         return pl.DataFrame(dict(zip(_EDGE, columns, strict=True)), schema=_EDGE)
 
     here = on_line + np.arange(m)
-    # the line at the piece's last node is the next piece's first, or a node of its own at the line's end
+    # the line at the piece's last node is the next piece's first, or a node of its own at the line's end and where riders
+    # both get off and on (those who stay on go from it to the next piece's first)
     goes_on = (pl.col("line") == pl.col("line").shift(-1)) & (pl.col("seq") + 1 == pl.col("seq").shift(-1))
-    there = np.where(live.select(goes_on.fill_null(False)).to_series().to_numpy(), here + 1, here + m)
+    off_and_on = (pl.col("alight") & pl.col("board").shift(-1)).fill_null(False)
+    stays, joined = live.select(stays=goes_on & off_and_on, joined=goes_on & ~off_and_on).fill_null(False)
+    there = np.where(joined.to_numpy(), here + 1, here + m)
     of = {"segment_id": live["segment_id"], "type": live["type"], "piece": np.arange(1, m + 1)}
     board, alight = live["board"], live["alight"]
     freq = 1.0 / (wait * live[f"headway_{period}"].to_numpy().astype(np.float64))
@@ -188,6 +192,7 @@ def transit_graph(segments: pl.DataFrame, period: str, walk: Walks, zones: np.nd
             edges("board again", waits_again(starts), here, freq=freq, **of).filter(board),
             edges("ride", here, there, live["minutes"], **of),
             edges("alight", there, gets_off(ends), **of).filter(alight),
+            edges("stay", there, here + 1, **of).filter(stays),
         ]
     ).sort("piece", maintain_order=True)  # the walks, then each piece's edges in the order above
     return Graph(every.drop("piece").with_columns(pl.int_range(1, pl.len() + 1).alias("link_id")), dest_node, zones)
