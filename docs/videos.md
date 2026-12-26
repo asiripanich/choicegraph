@@ -1,6 +1,6 @@
 # Videos
 
-Fifteen short videos, one for each of the main things you do with choicegraph. Pick one: it plays on the page that explains
+Sixteen short videos, one for each of the main things you do with choicegraph. Pick one: it plays on the page that explains
 the same thing in writing.
 
 ```{raw} html

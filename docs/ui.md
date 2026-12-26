@@ -124,6 +124,10 @@ Nothing in a run reads these words.
 
 ## The graph
 
+```{raw} html
+:file: _generated/showcase/video-graph-tab.html
+```
+
 ![the Graph tab with tour_mode_choice picked: 16 steps that feed it in blue, 7 that it feeds in orange, and a wire from each](ui-graph.png)
 
 The **Graph** tab shows the whole model on one page: every step by name, a card for each stage, read down the columns in the order
