@@ -149,10 +149,10 @@ def diagnose(bound: "Evaluator", stranded: np.ndarray) -> NoAlternative:
     )
     if sub.picks is not None:
         drawn = sub.picks > 0
-        some = drawn.any(axis=1)
-        held = drawn | ~some[:, None]
+        some = np.any(drawn, axis=1, keepdims=True)
+        held = drawn | ~some
         if not some.all():
-            masks.append(drawn | some[:, None])
+            masks.append(drawn | some)
             labels.append(("the sample drawn", ""))
     for j, alt in enumerate(spec.alternatives):
         for term in alt.terms:
