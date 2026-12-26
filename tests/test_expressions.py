@@ -439,10 +439,11 @@ def test_the_engine_reads_the_list_after_in(name):
     assert got.tolist() == (want if name == "in" else ~want).astype(float).tolist()
 
 
+@pytest.mark.parametrize("step", [1, -1], ids=["", "the first cell is empty"])
 @pytest.mark.parametrize("name", sorted(TEXT_CASES))
-def test_a_function_of_text_gives_the_same_in_polars_and_the_engine(name):
-    template, want = TEXT_CASES[name]
-    df = pl.DataFrame({"a": CODES})
+def test_a_function_of_text_gives_the_same_in_polars_and_the_engine(name, step):
+    template, want = TEXT_CASES[name][0], TEXT_CASES[name][1][::step]
+    df = pl.DataFrame({"a": CODES[::step]})
     assert df.select(expr.to_polars(expr.parse(template.format("a"), name)).alias("v"))["v"].to_list() == want
     got = bind(template.format("chooser.a"), df).utilities()[:, 0]
     same(got, [NAN if v is None else v for v in want], name)
@@ -459,6 +460,22 @@ def test_the_first_letters_of_a_code_compare_with_text():
         False,
     ]
     assert bind(text.format("chooser.a"), df).utilities()[:, 0].tolist() == [1, 1, 0, 0, 0]
+
+
+def test_a_function_of_text_reads_the_choosers_and_the_rows_that_they_choose_among():
+    persons = pl.DataFrame({"id": [1, 2, 3], "job": [None, "56a", "9"]})
+    zones = pl.DataFrame({"id": [7, 8], "x": [1.0, 2.0], "code": ["5", "9z"]})
+    ctx = DataContext({"persons": persons, "zones": zones}, {"persons": "id", "zones": "id"})
+    for text, want in (
+        ("(left(chooser.job, 2) == '56') * dest.x", [[0, 0], [1, 2], [0, 0]]),
+        ("(to_number(left(chooser.job, 2)) > 9) * dest.x", [[0, 0], [1, 2], [0, 0]]),
+        ("(to_number(chooser.job) == 9) * dest.x", [[0, 0], [0, 0], [1, 2]]),
+        ("left(dest.code, 1) == left(chooser.job, 1)", [[0, 0], [1, 0], [0, 1]]),
+        ("isnull(to_number(dest.code))", [[0, 1], [0, 1], [0, 1]]),
+    ):
+        m = {"model": "m", "unit": "persons", "alternatives_from": "zones", "alternatives": ["zone"]}
+        got = compile_model(parse_spec({**m, "utilities": [text]}), {}).bind(ctx).utilities()
+        assert got.tolist() == want, text
 
 
 # ---------------------------------------------------------------- the generated kernels

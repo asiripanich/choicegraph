@@ -126,16 +126,22 @@ def _boxcox(x: Any, lam: Any) -> Any:
         return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
 
 
+def _cells(v: Any) -> pl.Series:
+    """The cells of a value of any shape (a row for each chooser, a column for each alternative), one after another. Objects
+    are given as a list: Polars tells the type of an array of them by its first cell, which may be empty."""
+    a = np.ravel(np.asarray(v))
+    return pl.Series(a.tolist() if a.dtype.kind == "O" else a, nan_to_null=True)
+
+
 def _left(text: Any, n: Any) -> Any:
     """The first n letters of a text, and None of a missing one, as a column of text has it."""
-    letters = pl.Series(np.atleast_1d(np.asarray(text)), nan_to_null=True).cast(pl.String).str.head(int(np.max(n)))
+    letters = _cells(text).cast(pl.String).str.head(int(np.max(n)))
     out = letters.to_numpy()
     return (out if letters.null_count() else out.astype(str)).reshape(np.shape(text))
 
 
 def _to_number(text: Any) -> Any:
-    numbers = pl.Series(np.atleast_1d(np.asarray(text))).cast(pl.Float64, strict=False)
-    return numbers.to_numpy().reshape(np.shape(text))
+    return _cells(text).cast(pl.Float64, strict=False).to_numpy().reshape(np.shape(text))
 
 
 def _of_any(op: np.ufunc) -> Callable[..., Any]:
