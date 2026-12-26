@@ -66,6 +66,20 @@ def test_a_blank_flag_in_arithmetic_is_named_too(term):
     assert e.value.ids.tolist() == [2] and "reads tours.flag, empty for 1" in str(e.value)
 
 
+def test_a_comparison_with_a_blank_is_false_and_goes_on():
+    """docs/models/spec.md, Blank utilities."""
+    data = tours([1.0, None, 2.0])
+    for term, expected in {
+        "chooser.x < 2": [1, 0, 0],
+        "chooser.x >= 2": [0, 0, 1],
+        "chooser.x != 2": [1, 1, 0],
+        "chooser.flag == True": [0, 0, 1],
+        "where(chooser.x < 2, 5, 3)": [5, 3, 3],
+        "isnull(chooser.x)": [0, 1, 0],
+    }.items():
+        assert named([f"p.k * ({term})"]).bind(data).utilities()[:, 0].tolist() == expected, term
+
+
 def test_blank_in_an_unavailable_alternative_is_not_blank():
     data = tours([1.0, None, 2.0])
     # b reads x, which is blank for tour 2, but b is not available there

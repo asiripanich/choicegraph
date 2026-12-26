@@ -220,6 +220,10 @@ A blank term of an unavailable alternative is not an error. The file holds every
 chooser and term. A division by 0 gives a utility of plus infinity, which has no
 probability, and stops the run the same way.
 
+Only a blank that reaches the utility as a number is found this way. A comparison with a blank is
+false, and `!=` is true, so `p.b * (chooser.wage < 12)` is 0 for a person with no wage and the run
+goes on. Where a blank matters, give it a term of its own: `p.b_no_wage * isnull(chooser.wage)`.
+
 **Blank values in `availability:`.** A rule that needs a value the chooser (or the zone)
 doesn't have can't say yes or no, so it stops the run. Say what a blank means and it
 doesn't: `isnull(chooser.x) or chooser.x > 0`, or `chooser.has_x and chooser.x > 0`,
