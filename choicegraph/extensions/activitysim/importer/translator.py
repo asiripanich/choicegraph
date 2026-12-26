@@ -1091,6 +1091,12 @@ class _Settled(ast.NodeTransformer):
     def __init__(self, blank: Callable[[ast.AST], bool]):
         self.blank = blank
 
+    def visit(self, node: ast.AST) -> Any:
+        """A node settled. What was known of its value still is: (a > 1).astype(int) is a flag as a number."""
+        out = super().visit(node)
+        kind = getattr(node, "kind", None)
+        return out if kind is None or hasattr(out, "kind") else with_kind(out, kind)
+
     def test(self, node: ast.expr) -> ast.expr:
         if isinstance(node, ast.BoolOp):
             return ast.BoolOp(node.op, [self.test(value) for value in node.values])

@@ -550,3 +550,16 @@ def test_a_blank_filled_with_another_column_may_still_be_one(tmp_path):
     }
     filled = [',zone,"np.where(persons.workplace_zone_id.isna(), 0, persons.workplace_zone_id)"', ",near,~(zone > 1)"]
     assert run(tmp_path, "persons", filled).derived["near"] == "not zone > 1"
+
+
+def test_flags_made_numbers_add_up_from_columns_of_their_own(tmp_path):
+    """numpy adds flags as `or`, and what .astype(int) makes of them as numbers: a list of values is one flag too."""
+    rows = [
+        'young,"persons.ptype.isin([6, 7]).astype(int)"',
+        "at_school,(persons.school_zone_id > 0).astype(int)",
+        "both,young + at_school",
+        'worker,"persons.ptype.isin([1, 2]).astype(int)"',
+        "left,worker - (young + at_school)",
+    ]
+    got = values(tmp_path, rows)
+    assert got["both"] == [0, 2, 0, 1] and got["left"] == [1, -2, 1, -1]
