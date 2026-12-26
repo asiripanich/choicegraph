@@ -524,10 +524,13 @@ blocks, two at a time. Households go to a block by a keyed draw, so the split is
 counts of every shadow price round (the choices and prices are those of one process) and the costs behind the mean;
 with <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities, or <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, it stays one process and the plan says so. The
 blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.</p></li>
-<li><p><strong>Blocks:</strong> each block loads its households, runs every step left, saves and leaves.</p></li>
+<li><p><strong>Blocks:</strong> each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
+that belongs to no household too: what these choose, and the trips <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> counts of them, count once in the run.</p></li>
 <li><p><strong>Combine:</strong> merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
 file and road assignment.</p></li>
 </ul>
+<p>Some steps can't run in blocks, such as one that counts the choices of every household into the zones. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code>
+names each of them, and why (<a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">what a step of your own may do</span></a>).</p>
 <p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> repeats the shared and blocks phases in every pass. Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>,
 <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
 </section>

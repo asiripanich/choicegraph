@@ -625,11 +625,17 @@ or side by side. A step of your own meets that in three ways:</p>
 <tr class="row-even"><td><p>a Python step that reads or writes columns of households, persons, tours or trips</p></td>
 <td><p>runs in every block, on that block's rows. The columns it names under <code class="docutils literal notranslate"><span class="pre">reads:</span></code> and <code class="docutils literal notranslate"><span class="pre">writes:</span></code> are what it touches</p></td>
 </tr>
-<tr class="row-odd"><td><p>a step that reads a table the blocks divide and writes nothing, or writes a whole table</p></td>
-<td><p><strong>refused</strong>, with the step named. Write the count as a summary instead: it runs once on every household</p></td>
+<tr class="row-odd"><td><p>a step that reads a table the blocks divide, or <code class="docutils literal notranslate"><span class="pre">log</span></code>, and writes a whole table (<code class="docutils literal notranslate"><span class="pre">zones</span></code>) or a measure</p></td>
+<td><p><strong>refused</strong>, with the step named: each block would count its own households only. Write the count as a <a class="reference internal" href="summaries.html"><span class="std std-doc">summary</span></a> instead: it runs once on every household</p></td>
 </tr>
-<tr class="row-even"><td><p>a step that reads only <code class="docutils literal notranslate"><span class="pre">log</span></code> and writes nothing</p></td>
-<td><p>runs once, in the combine phase, on the whole log</p></td>
+<tr class="row-even"><td><p>a <code class="docutils literal notranslate"><span class="pre">then:</span></code> hook that writes a whole table or a measure</p></td>
+<td><p><strong>refused</strong> in the same way, as a block hands it only its own households' choices</p></td>
+</tr>
+<tr class="row-odd"><td><p>a step that reads a table the blocks divide and writes nothing</p></td>
+<td><p><strong>refused</strong>, for the same reason</p></td>
+</tr>
+<tr class="row-even"><td><p>a step that reads only <code class="docutils literal notranslate"><span class="pre">log</span></code> and whole tables, and writes nothing</p></td>
+<td><p>runs once, in the combine phase, on the whole log. In a <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> it is refused</p></td>
 </tr>
 </tbody>
 </table>

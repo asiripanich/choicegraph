@@ -1029,11 +1029,15 @@ partitions. columns: the only ones to read; a log of millions of choices is larg
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.world.log.ChoiceLog.count">
-<span class="sig-name descname"><span class="pre">count</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.count"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.count" title="Link to this definition">¶</a></dt>
-<dd><p>How many choice rows the log holds, without reading them.</p>
+<span class="sig-name descname"><span class="pre">count</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/log.html#ChoiceLog.count"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.log.ChoiceLog.count" title="Link to this definition">¶</a></dt>
+<dd><p>How many choice rows the log holds, without reading them. choosers: the tables whose choices to count
+(None: every one).</p>
 <dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>int</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>choosers</strong> (<em>Collection</em><em>[</em><em>str</em><em>] </em><em>| </em><em>None</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>int</p>
 </dd>
 </dl>
 </dd></dl>
