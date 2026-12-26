@@ -205,7 +205,7 @@ A step can run a model again for the rows it failed on, or work out the logsums 
 | `other.run(model, compiled, rows)` | choose for these rows of the model's choosers; nothing is logged or written |
 | `step.record(result, name)` | log what was chosen under this name (with `log` under `writes:`) |
 | `step.sandbox()` | a project with the same packages, seed and skims and an empty world: add made-up rows to `sandbox.world` and call its models, leaving this run's tables and log alone |
-| `step.team` | the processes that share the households of a [large run](../workers-memory-chunks.md): `step.team.sum("demand", array)` adds an array up over all of them, and gives it back when there is one |
+| `step.team` | the processes that share the households of a [large run](../workers-memory-chunks.md): `step.team.sum("demand", array)` adds an array up over all of them, and gives it back when there is one. `step.team.divide("access", zones.height, fn)` is `fn(rows)`, an array for a slice of the zones, for every zone: each process works out a share |
 | `step.streams` | the run's random numbers by name: `step.streams.step("my_model").uniform(keys)`, for a model kind that draws itself |
 
 A model draws the same number for a chooser each time it runs, so a second try for the same rows needs draws of its
