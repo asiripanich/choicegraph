@@ -213,6 +213,10 @@ written, `--accept` puts every file back and keeps the scenario.
 
 ## Carry on a calibration that stopped
 
+```{raw} html
+:file: _generated/showcase/video-carry-on-a-calibration.html
+```
+
 A calibration keeps what each pass gave, so one that was stopped, that failed, or that used up its `passes:` goes on from its
 last pass:
 
