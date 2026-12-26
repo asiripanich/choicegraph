@@ -48,6 +48,7 @@ from ...spec import ChoiceModel
 from ...spec_tree import CONSTANT_PREFIX
 from ...yaml_lines import key_lines, shown
 from ..choices.rounds import alternatives
+from ..lint import surveys
 from ..lint.graph import SystemGraph, describe
 from ..lint.problems import Problem
 from ..lint.unread import missing_files
@@ -67,7 +68,7 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, StepDecl
 from ..world.inputs import SAMPLE_OPTION, need_problems
 from ..world.model_files import model_files, read_model_files
-from . import bundle, estimate, surveys, together
+from . import bundle, estimate, together
 from .turns import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched, telling
 
 if TYPE_CHECKING:

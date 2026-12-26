@@ -29,7 +29,7 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ...yaml_lines import shown
-from ..estimation import surveys
+from ..lint import surveys
 from ..lint.graph import describe
 from ..lint.unread import missing_files
 from ..packages import depends

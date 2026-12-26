@@ -10,13 +10,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import SpecError
-from ..lint.graph import SystemGraph
-from ..lint.unread import missing_files
 from ..packages.depends import table_id
 from ..packages.runplan import Ref
 from ..settings import local
 from ..settings.project_decl import ProjectDecl
 from ..world.inputs import SAMPLE_OPTION, InputDecl, file_columns, table_file
+from .graph import SystemGraph
+from .unread import missing_files
 
 if TYPE_CHECKING:
     from ..settings.extends import Layer
