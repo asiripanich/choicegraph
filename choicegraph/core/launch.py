@@ -525,7 +525,7 @@ def _before_stale(run: Path) -> Path | None:
     st = status(run)
     show(format_text(st))
     if not st.stale:
-        show(mark("good", "nothing to rerun"))
+        show(mark("care", "nothing found to rerun") if st.unseen else mark("good", "nothing to rerun"))
         return None
     found = checkpoint_before_stale(run, st)
     first = st.stale[0]

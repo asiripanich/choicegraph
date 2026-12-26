@@ -108,6 +108,8 @@ def run_view(root: Path, name: str, graph: "SystemGraph | None" = None) -> dict:
 
             s = status(folder, root, graph=graph)
             stale = {"stale": [x.to_json() for x in s.stale], "gone": list(s.gone), "error": None}
+            if s.unseen and not (s.stale or s.gone):
+                stale["error"] = f"No edit found, but not checked: {s.unseen}."
         except (SpecError, OSError, KeyError, ValueError) as exc:
             stale["error"] = str(exc)
     keep = ("status", "started", "ended", "seconds", "peak_gb", "message", "seed", "flow", "choicegraph")

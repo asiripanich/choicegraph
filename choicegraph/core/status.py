@@ -43,6 +43,11 @@ from .saved.checkpoints import checkpoints_of
 if TYPE_CHECKING:
     from .lint.graph import SystemGraph
 
+NOT_KEPT = (  # Status.unseen of a run without state.tables
+    "what the tables declare (entities.yaml, and the constants in its formulas), as the run was saved before runs kept a "
+    "record of it"
+)
+
 
 @dataclass
 class Stale:
@@ -65,6 +70,7 @@ class Status:
     order: list[tuple[str, str]] = field(default_factory=list)  # (package, label) of every step now, in run order
     made_with: str = ""  # the version of choicegraph that made the run
     checkpoint: str = ""  # of a run that did not finish: the checkpoint of it that is compared, its latest
+    unseen: str = ""  # what the run kept no record of, so that an edit to it is not seen
 
     def to_json(self) -> dict:
         out = {**asdict(self), "stale": [s.to_json() for s in self.stale]}
@@ -136,6 +142,7 @@ def status(
         [(steps[sid].package, steps[sid].label) for sid in order],
         str(meta.get("choicegraph") or ""),
         from_checkpoint,
+        "" if "tables" in saved else NOT_KEPT,
     )
 
 
@@ -214,7 +221,8 @@ def format_text(s: Status) -> str:
     """What `choicegraph status` prints, with marks (core.reporting.colour)."""
     if not s.stale and not s.gone:
         checked = mark("quiet", f"({s.steps} steps; data and skims are not checked)")
-        lines = [f"{s.run}: {mark('good', 'up to date')} with {s.project} {checked}"]
+        found = f"{mark('care', 'no edit found')} in" if s.unseen else f"{mark('good', 'up to date')} with"
+        lines = [f"{s.run}: {found} {s.project} {checked}"]
     else:
         lines = [f"{s.run}: {mark('care', f'{len(s.stale)} of {s.steps} steps stale')} against {s.project}"]
     if s.checkpoint:
@@ -227,6 +235,8 @@ def format_text(s: Status) -> str:
         # a step that was edited itself, then those that only read what it makes
         lines += [f"  {mark('strong' if x.own else 'quiet', f'{x.step:<{width}}  {x.reason}')}" for x in s.stale]
     lines += [f"  {g}  {mark('care', 'no longer in the project')}" for g in s.gone]
+    if s.unseen:
+        lines.append(f"  {mark('care', 'not checked')}: {s.unseen}. Run the project again to have it checked")
     if s.made_with and s.made_with != runs.version():
         lines.append(f"  made with choicegraph {s.made_with}; this is {runs.version()}, whose results may differ")
     return "\n".join(lines)

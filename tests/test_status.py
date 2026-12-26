@@ -14,6 +14,7 @@ from choicegraph.core.packages.depends import ALL
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
+from choicegraph.ui.results import run_view
 from citydata import CITY, add_step, copy_city
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -251,6 +252,32 @@ def test_a_step_that_calls_models_in_a_sandbox_counts_as_reading_every_table(tmp
     ent = proj / "packages" / "travel" / "entities.yaml"
     ent.write_text(ent.read_text().replace("income_k < 60", "income_k < 100"))
     assert stale(proj, tmp_path / "run")["what_if"] == "declarations changed: households"
+
+
+def test_a_run_that_kept_no_record_of_the_declarations_is_not_called_up_to_date(tmp_path, capsys):
+    """One saved before runs kept it (choicegraph 0.2.0): the hash of each entities.yaml in its place."""
+    proj = copy_city(tmp_path / "city")
+    opt = ["--option", "households=30", "-q", "--no-compile"]
+    assert cli.main(["run", str(proj), "--checkpoint", "all", *opt]) == 0
+    folder = proj / "runs" / "base"
+    meta = json.loads((folder / "run.json").read_text())
+    del meta["state"]["tables"]
+    meta["state"]["declared"] = {"packages/travel/entities.yaml": "0" * 64}
+    (folder / "run.json").write_text(json.dumps(meta))
+    capsys.readouterr()
+    unseen = "not checked: what the tables declare (entities.yaml, and the constants in its formulas)"
+    assert cli.main(["status", str(folder)]) == 0
+    out = capsys.readouterr().out
+    assert "no edit found" in out and unseen in out and "up to date" not in out
+    assert cli.main(["run", "--from", str(folder), "--name", "again", "-q"]) == 0
+    out = capsys.readouterr().out
+    assert unseen in out and "nothing found to rerun" in out
+    assert unseen in run_view(proj, "base")["error"]  # of the app
+    spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text() + "\n# edited\n")
+    assert cli.main(["status", str(folder)]) == 1
+    out = capsys.readouterr().out
+    assert "2 of 3 steps stale" in out and unseen in out
 
 
 def test_a_run_of_another_version_says_so_and_is_not_stale_for_it(run, capsys):

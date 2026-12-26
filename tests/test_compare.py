@@ -322,6 +322,17 @@ def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
     assert version.startswith("choicegraph: base ") and version.endswith(", short_walks 0.0.9")
 
 
+def test_compare_says_when_one_run_kept_no_record_of_the_declarations(city):
+    """As one of choicegraph 0.2.0, which has the hash of each entities.yaml in its place."""
+    file = city / "runs" / "base" / "run.json"
+    meta = json.loads(file.read_text())
+    del meta["state"]["tables"]
+    meta["state"]["declared"] = {"packages/travel/entities.yaml": "0" * 64}
+    file.write_text(json.dumps(meta))
+    [told] = compare(city).told
+    assert told.startswith("base was saved before runs kept a record of what the tables declare (entities.yaml)")
+
+
 def test_coefficients_that_the_scenario_changes_are_no_edit_in_any_step_that_reads_them(city):
     """A model that takes a logsum of tour_mode reads the rows that the scenario changes too."""
     run = city / "runs" / "short_walks"

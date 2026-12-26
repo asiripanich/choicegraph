@@ -87,6 +87,13 @@ def told_differently(a: Results, b: Results) -> list[str]:
     if edits:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
         out.append(f"{EDITED}{', '.join(edits[:SHOWN])}{more}")
+    kept = [(s, s.meta.get("state") or {}) for s in (a, b)]
+    without = [s.name for s, state in kept if "project" in state and "tables" not in state]
+    if len(without) == 1:
+        out.append(
+            f"{without[0]} was saved before runs kept a record of what the tables declare (entities.yaml), so an edit to "
+            "that between the two runs is not known"
+        )
     if _other_skims(a, b):
         out.append("the skims changed between the two runs, so part of the change is theirs")
     made = [str(s.meta.get("choicegraph")) for s in (a, b)]

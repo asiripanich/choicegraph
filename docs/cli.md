@@ -353,7 +353,8 @@ runs [the models of other steps](models/steps.md#steps-that-use-other-models) (`
 
 A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
 from the first difference stale. Of a run that failed or was stopped, its latest checkpoint is compared, and the steps that it did not get to are
-stale (`did not run`); without a checkpoint there is nothing to compare.
+stale (`did not run`); without a checkpoint there is nothing to compare. A run that an earlier version saved may have no record of
+what the tables declare: then status says `not checked`, never `up to date`, and lists the other edits.
 It exits with 1 when anything is stale, and `--json` prints the list (a step is `activitysim.tour_mode_choice`). The project defaults to the
 one the run was made from; pass another folder after the run to compare against it. The flow and the scenario are the run's own too;
 `--flow NAME` and `--scenario NAME` compare it with another.
