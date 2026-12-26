@@ -43,11 +43,11 @@ $ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/
 $ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
-On a Mac, run `brew install libomp` first. The `curl` line downloads the example's data (4.7 MB), and the two scripts
+On a Mac, run `brew install libomp` first; on Windows, run these lines in Git Bash. The `curl` line downloads the example's data (4.7 MB), and the two scripts
 make its roads and its transit lines.
 
-**Expected output.** Three passes, a little over a minute on a 4-core cloud machine, `done in 71.4 s: 161,990 choice
-rows, 0.81 GB peak`. `demand_change` (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after
+**Expected output.** Three passes, a little over a minute on a 4-core cloud machine, `done in 74.0 s: 162,000 choice
+rows, 0.94 GB peak`. `demand_change` (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after
 pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output, from a run of the region version.
 
 ## mtc_region
