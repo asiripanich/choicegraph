@@ -1915,6 +1915,73 @@ def test_a_python_summary_is_calibrated_by_counting_it_again_in_each_pass(city, 
     assert "Counted from each rerun instead, as drawn: low_train." in (folder / "report.html").read_text()
 
 
+def _rare(city, body: str, csv: str, target: str) -> None:
+    """Calibrate the train constant of the test city to the Python summary `counted`, which this body makes of the tours."""
+    travel, folder = city / "packages" / "travel", city / "calibrations" / "modes"
+    (travel / "counts.py").write_text(f"import polars as pl\n\n\ndef counted(tours):\n    {body}\n")
+    file = travel / "models" / "summaries.yaml"
+    line = "{python: counts.counted, reads: [tours.tour_mode, tours.income_group]}\n"
+    file.write_text(file.read_text().replace("targets:\n", f"  counted: {line}  seen: {line}targets:\n"))
+    (folder / "counted.csv").write_text(csv)
+    (folder / "calibration.yaml").write_text(
+        f"targets:\n  counted: {{file: counted.csv, {target}}}\n"
+        "parameters:\n- {rows: {tour_mode: 'asc[*/train]'}, name: train, move: [-9, 9], link: counted}\n"
+    )
+
+
+def test_a_counted_row_that_a_later_pass_has_nobody_in_is_zero(city, capsys):
+    """A group-by has no row for a mode that nobody chose. In the first pass that is a misspelt name."""
+    shares = "return tours['tour_mode'].value_counts(name='share', normalize=True)"
+    _rare(city, shares, "tour_mode,target\ntrain,0\n", "value: share, tolerance: 0.002")
+    folder = city / "calibrations" / "modes"
+    (folder / "seen.csv").write_text("tour_mode,target\ntrain,0\nhelicopter,0\n")
+    seen = "  seen: {file: seen.csv, value: share, tolerance: 0.002, objective: false}\n"
+    file = folder / "calibration.yaml"
+    file.write_text(file.read_text().replace("parameters:\n", f"{seen}parameters:\n"))
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "pass 2: 1 of 1 target rows inside, the furthest gap at 0.00 tolerances" in out
+    assert "targets: counted: 0 of 1 target rows inside; no value for train\n" in out
+    run = city / "runs" / "modes"
+    table = pl.read_csv(run / "outputs" / "travel" / "summaries" / "counted.csv")
+    assert "train" not in table["tour_mode"].to_list()
+    rows = {(r["summary"], r["row"]): r for r in pl.read_csv(run / "calibration" / "targets.csv").iter_rows(named=True)}
+    for name in ("counted", "seen"):  # calibrated to, and only reported
+        row = rows[name, "train"]
+        assert row["before"] > 0.1 and row["after"] == row["saved_run"] == 0 and row["inside"]
+    never = rows["seen", "helicopter"]  # not in the first pass either
+    assert np.isnan(never["before"]) and np.isnan(never["after"]) and not never["inside"]
+    (folder / "counted.csv").write_text("tour_mode,target\ntrian,0\n")
+    assert main(["calibrate", "modes", str(city), *OPT]) == 1
+    assert "targets.counted: the run has no rows for the target row trian" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("body", "csv", "target", "said"),
+    [
+        (  # the row is there, and nobody on the train leaves its share without a number
+            "return tours.filter(pl.col('tour_mode') == 'train').select(share=(pl.col('income_group') == 'high').mean())",
+            "target\n0.05\n",
+            "value: share, tolerance: 0.01",
+            "has an empty share for the target row counted, as a share of nobody is",
+        ),
+        (
+            "return tours.group_by('tour_mode').agg(trips=pl.len())",
+            "tour_mode,target\ntrain,0.4\n",
+            "value: trips, tolerance: 0.5",
+            "has no trips for the target row train, which the first pass had. A row that a pass lacks is 0 when value: is "
+            "a column named count, sum or share",
+        ),
+    ],
+    ids=["a share of nobody", "a column of another name"],
+)
+def test_a_counted_row_without_a_value_that_is_no_zero_stops_a_later_pass(city, capsys, body, csv, target, said):
+    _rare(city, body, csv, target)
+    assert main(["calibrate", "modes", str(city), *OPT]) == 1
+    err = capsys.readouterr().err
+    assert said in err and "targets.counted: calibration pass " in err
+
+
 def test_a_target_no_probabilities_give_says_to_link_a_shift_to_it(city):
     decl = ProjectDecl.load(calibration_city.counted(city, 0.3, link=""))
     file = city / "calibrations" / "modes" / "calibration.yaml"

@@ -51,6 +51,7 @@ EXTRA = ("tolerance", "n", "use", "note")  # a target CSV's optional columns
 MADE = ("asked", "error")  # what `rows` adds where the CSV has n: the tolerance before it was widened, and the error
 SURE = 2  # the standard errors a row's tolerance is at least
 COUNT = "count"  # beside n, of a share: the observations of the row itself
+SHOWN = 5  # rows without a value that one line names
 WARN = (0.25, 0.5)  # an error to warn of, and one to warn of strongly, as shares of the target
 _PERCENT = re.compile(r"^\s*([0-9]*\.?[0-9]+)\s*%\s*$")
 
@@ -391,9 +392,18 @@ def against(
     return out.select(*groups, "model", "target", "gap", "tolerance", "inside", "noise", *kept)
 
 
+def lacking(summary: Summary, target: Target, table: pl.DataFrame, rows: pl.DataFrame) -> np.ndarray:
+    """The target rows that the summary's table has no row for: a row without a value is there."""
+    out = np.full(rows.height, table.is_empty())
+    if groups := target.groups(summary, rows.columns):
+        rows = rows.select(pl.col(c).cast(table[c].dtype) for c in groups).with_row_index("__at")
+        out[rows.join(table, on=groups, how="anti", nulls_equal=True)["__at"].to_numpy()] = True
+    return out
+
+
 def line(name: str, table: pl.DataFrame, groups: list[str]) -> str:
-    """One line on a summary against its target, with marks: how many of the used rows are inside, and the worst of
-    them."""
+    """One line on a summary against its target, with marks: how many of the used rows are inside, the worst of them, and
+    those that the run has no value for."""
     every = table.height
     table = table.filter(used(table)) if "use" not in groups else table
     inside = int(table["inside"].sum())
@@ -408,16 +418,24 @@ def line(name: str, table: pl.DataFrame, groups: list[str]) -> str:
             .sort("__by", descending=True)
             .row(0, named=True)
         )
-        named = groups[:-2] if groups[-2:] == ["lo", "hi"] else groups  # a bin reads as "2 to 5"
-        parts = [str(worst[c]) for c in named]
-        if len(named) < len(groups):
-            parts.append(f"{worst['lo']:g} to {worst['hi']:g}")
-        who = ", ".join(parts) or name
         text += (
-            f"; furthest: {who} is {worst['model']:.4g} against {worst['target']:.4g} "
+            f"; furthest: {_called(name, worst, groups)} is {worst['model']:.4g} against {worst['target']:.4g} "
             f"(tolerance {worst['tolerance']:.3g})"
         )
+    without = [_called(name, row, groups) for row in table.filter(pl.col("model").is_null()).iter_rows(named=True)]
+    if without:
+        more = f" and {len(without) - SHOWN} more" if len(without) > SHOWN else ""
+        text += f"; no value for {'; '.join(without[:SHOWN])}{more}"
     return text
+
+
+def _called(name: str, row: dict, groups: list[str]) -> str:
+    """What a message calls a target row: its groups, or the summary's name for its only one."""
+    named = groups[:-2] if groups[-2:] == ["lo", "hi"] else groups  # a bin reads as "2 to 5"
+    parts = [str(row[c]) for c in named]
+    if len(named) < len(groups):
+        parts.append(f"{row['lo']:g} to {row['hi']:g}")
+    return ", ".join(parts) or name
 
 
 def lines_of(folder: str | Path) -> list[str]:

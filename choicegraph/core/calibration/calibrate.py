@@ -66,6 +66,7 @@ from ..reporting.colour import mark, show
 from ..reporting.progress import within
 from ..reporting.words import and_, note as noted, said
 from ..saved import runs
+from ..saved.results import ZERO_WHEN_MISSING
 from ..settings import calibration, coefficient_rows, fitted, parameters, scenarios
 from ..settings.calibration import Calibration, link_of
 from ..settings.options import STATE_OPTION
@@ -76,7 +77,7 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
-from ..tables.targets import COUNT, Target, against, few, one_target, scaled, used
+from ..tables.targets import COUNT, Target, against, few, lacking, one_target, scaled, used
 from ..world.log import choice_column
 from . import progress
 from .observed import as_last
@@ -970,9 +971,9 @@ class Matched:
     def places(self) -> slice:
         return slice(self.first, self.first + self.rows.height)
 
-    def values(self, table: pl.DataFrame) -> np.ndarray:
-        """The summary table's value on each target row."""
-        return against(self.summary, self.target, table, self.rows)["model"].to_numpy().astype(float)
+    def values(self, table: pl.DataFrame, later: bool = False) -> np.ndarray:
+        """The summary table's value on each target row. later: of a run after the first pass, which had every row."""
+        return _values(self, table, np.full(self.rows.height, later))
 
 
 @dataclass
@@ -986,10 +987,21 @@ class Reported:
     rows: pl.DataFrame
     labels: list[str]
 
-    def values(self, table: pl.DataFrame | None) -> np.ndarray:
+    def values(self, table: pl.DataFrame | None, before: np.ndarray | None = None) -> np.ndarray:
+        """The summary table's value on each target row. before: the values of the first pass, for a run after it."""
         if table is None:
             return np.full(self.rows.height, np.nan)
-        return against(self.summary, self.target, table, self.rows)["model"].to_numpy().astype(float)
+        return _values(self, table, np.zeros(self.rows.height, bool) if before is None else ~np.isnan(before))
+
+
+def _values(m: Matched | Reported, table: pl.DataFrame, had: np.ndarray) -> np.ndarray:
+    """The summary table's value on each target row. had: the rows that the first pass had. One of them that a Python
+    summary has no row for now has nobody in it, so its count, sum or share is 0. A row that is there without a value has
+    none, such as a share of nobody."""
+    values = against(m.summary, m.target, table, m.rows)["model"].to_numpy().astype(float)
+    if had.any() and m.target.column(m.summary) in ZERO_WHEN_MISSING:
+        values[had & lacking(m.summary, m.target, table, m.rows)] = 0.0
+    return values
 
 
 def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None) -> dict[str, str]:
@@ -1745,6 +1757,7 @@ class Pass:
     def __init__(self, project: "Project", at: Plan, values: np.ndarray, number: int = 1):
         self.project, self.plan, self.x = project, at, np.asarray(values, float).copy()
         self.place = f"calibration pass {number}"  # what an error and the run's progress.jsonl call it
+        self.later = number > 1  # the first pass had every target row, or the calibration stopped there
         t = time.perf_counter()
         # what a later step did to the choice is told row by row
         apart = {name for name, by in at.later.items() if any(not s.adds for s in by)} - at.follows
@@ -1827,7 +1840,7 @@ class Pass:
                 constants=decl.constants,
                 only=(m.name,),
             )[m.name]
-            self._drawn[m.name] = m.values(table)
+            self._drawn[m.name] = m.values(table, self.later)
         return self._drawn[m.name]
 
     def probabilities(self, x: np.ndarray) -> dict[str, np.ndarray]:
@@ -1869,8 +1882,20 @@ class Pass:
         if np.isnan(out).any():
             m = next(m for m in self.plan.matched if np.isnan(out[m.places]).any())
             row = m.labels[int(np.flatnonzero(np.isnan(out[m.places]))[0])]
-            raise DataError(f"{self.plan.cal.label}: targets.{m.name}: the run has no rows for the target row {row}")
+            raise DataError(f"{self.plan.cal.label}: targets.{m.name}: {self._without(m, row)}")
         return out
+
+    def _without(self, m: Matched, row: str) -> str:
+        """What to say of a target row that has no value."""
+        if not (m.rerun and self.later):
+            return f"the run has no rows for the target row {row}"
+        column = m.target.column(m.summary)
+        if column in ZERO_WHEN_MISSING:
+            return f"{self.place} has an empty {column} for the target row {row}, as a share of nobody is"
+        return (
+            f"{self.place} has no {column} for the target row {row}, which the first pass had. A row that a pass lacks is 0 "
+            f"when value: is a column named count, sum or share"
+        )
 
     def drawn(self) -> dict[str, pl.DataFrame]:
         """Every summary of the run as the run drew it: name -> table. For a pass that ran to the run's end."""
@@ -2484,7 +2509,7 @@ def _apart(
     apart: list[tuple[float, str]] = []
     for m in at.matched:
         table = against(m.summary, m.target, drawn[m.name], m.rows, expected=fitted[m.places])
-        values.append(table["model"].to_numpy().astype(float))
+        values.append(m.values(drawn[m.name], later=True))
         off = np.abs(values[-1] - fitted[m.places])
         noise = table["noise"].cast(pl.Float64).fill_null(np.inf).to_numpy()
         far = off / m.rows["tolerance"].to_numpy()
@@ -2543,9 +2568,10 @@ def write(result: Result, folder: Path) -> Path:
     cells.write_csv(out / "cells.csv")
     calibration.table(at.shifts, shown, at.linked, at.link_shown).write_csv(out / "parameters.csv")
     # the calibrated rows from probabilities, then the rows only reported, as the full runs drew them
-    reported = [
-        (r, r.values(result.drawn_before.get(r.name)), r.values(result.drawn_after.get(r.name))) for r in at.reported
-    ]
+    reported = []
+    for r in at.reported:
+        first = r.values(result.drawn_before.get(r.name))
+        reported.append((r, first, r.values(result.drawn_after.get(r.name), first)))
     target = np.concatenate([result.target, *(r.rows["target"].to_numpy() for r, _, _ in reported)])
     tolerance = np.concatenate([result.tolerance, *(r.rows["tolerance"].to_numpy() for r, _, _ in reported)])
     before = np.concatenate([result.before, *(b for _, b, _ in reported)])
