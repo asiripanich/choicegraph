@@ -50,6 +50,21 @@ def test_columns_are_log_one_plus_the_sum_over_destinations(project):
     assert cg.log.frame.filter(cg.log.frame["model"] == "access").height == 0
 
 
+def test_a_destination_that_is_not_available_adds_nothing(project):
+    spec = project / "packages" / "travel" / "models" / "access.yaml"
+    text = SPEC.replace("(dest.parking_cost * (od.dist <= p.near))", "dest.parking_cost")
+    rule = "availability: {near_parking: (od.dist <= 5) and (dest.parking_cost > 0)}"
+    spec.write_text(text.replace("alternatives:", f"{rule}\nalternatives:"))
+    cg = choicegraph.open(project, options={"households": 50})
+    cg.run_package("travel")
+    zones, skims = cg.view("zones"), cg.world.current_skims()
+    pos = skims.positions(zones["zone_id"].to_numpy())
+    cost = zones["parking_cost"].to_numpy()
+    left = (np.asarray(skims.matrix("dist", "AM"))[np.ix_(pos, pos)] <= 5) & (cost > 0)
+    assert set(left.any(axis=1)) == {True, False} and not left.all(axis=1).any()  # some zones have none left
+    assert np.allclose(zones["near_parking"].to_numpy(), np.log1p(left @ cost))
+
+
 def test_graph_shows_the_columns_it_writes(project):
     g = describe(project)
     assert not g.problems, g.problems

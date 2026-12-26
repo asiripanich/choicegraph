@@ -46,9 +46,16 @@ def accessibility(step, model, compiled):
         one = replace(model, alternatives=(alt,), alternatives_from=zones)
         # in blocks of origin zones that fit the step's chunk_mb: zones x zones at once is the
         # peak of a small run
-        each = CompiledModel(one, compiled.coefficients)
-        out[alt.name] = np.concatenate([np.log1p(b.utilities().sum(axis=1)) for b in step.chunks(each, data, table)])
+        each = CompiledModel(one, compiled.coefficients, allow_stranded=True)
+        sums = [_summed(b.utilities()) for b in step.chunks(each, data, table)]
+        out[alt.name] = np.log1p(np.concatenate(sums))
     step.attach(zones, pl.DataFrame(out))
+
+
+def _summed(utilities: np.ndarray) -> np.ndarray:
+    """Each zone's sum over the destinations. One that `availability:` rules out has utility -inf and adds nothing; a zone
+    with none left has 0."""
+    return utilities.sum(axis=1, where=~np.isneginf(utilities))
 
 
 def writes(model, options) -> list[str]:
