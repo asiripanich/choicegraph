@@ -341,7 +341,7 @@
 their targets, all of them together and across models. Nothing of the project changes until you accept the result.</p>
 <p><img alt="How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing" src="_images/calibration1.svg" /></p>
 <p>You write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it. Then four commands:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--calibration<span class="w"> </span>work_modes<span class="w">    </span><span class="c1"># what will move, and to fit what</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--calibration<span class="w"> </span>work_modes<span class="w">    </span><span class="c1"># what will move, and for which targets</span>
 <span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w">               </span><span class="c1"># find the shifts, run them, report</span>
 <span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>work_modes<span class="w">                 </span><span class="c1"># what else moved, beside the base run</span>
 <span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w"> </span>--accept<span class="w">      </span><span class="c1"># make the result the project's own</span>
@@ -436,7 +436,7 @@ models after it run once, at the end.</p></li>
 <span class="go">  solved in 1.9 s (14 model calls): expects the furthest gap at 0.19 tolerances</span>
 <span class="go">pass 2: 20 of 20 target rows inside, the furthest gap at 0.21 tolerances (8.0 s)</span>
 <span class="go">pass 2 is kept and run to the end, the run that is saved (9.9 s)</span>
-<span class="go">done in 32.9 s after 2 passes: 20 of 20 target rows inside (every fitted target row is inside its tolerance)</span>
+<span class="go">done in 32.9 s after 2 passes: 20 of 20 target rows inside (every calibrated target row is inside its tolerance)</span>
 <span class="go">  shared ride: +0.4011</span>
 <span class="go">  active {WALK}: +0.6785</span>
 <span class="go">  active {BIKE}: -0.2649</span>
@@ -445,7 +445,7 @@ models after it run once, at the end.</p></li>
 </pre></div>
 </div>
 <p>A gap is counted in tolerances: 1.00 is the edge of the tolerance, and under 1 is inside. To try a calibration quickly,
-run it on a sample with <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">10%</span></code>; fit the final one on the households the model is used with.</p>
+run it on a sample with <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">10%</span></code>; run the final one on the households the model is used with.</p>
 </section>
 <section id="look-at-what-it-did">
 <span id="4-look-at-what-it-did"></span><h3>4. Look at what it did<a class="headerlink" href="#look-at-what-it-did" title="Link to this heading">¶</a></h3>
@@ -476,7 +476,7 @@ below, then the shifts, the cells and the passes. This one is of the <a class="r
 <td><p>the parameter table lint writes: each cell with its bounds, group, linked targets and <code class="docutils literal notranslate"><span class="pre">link:</span></code> rows</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">targets.csv</span></code></p></td>
-<td><p>each target row: target, tolerance, value and gap before and after, inside or not, fitted or only reported, and the value the saved run drew</p></td>
+<td><p>each target row: target, tolerance, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">passes.csv</span></code></p></td>
 <td><p>each pass: rows inside, the furthest gap, seconds, and the model calls of its solve</p></td>
@@ -695,27 +695,27 @@ after the workplace in this model, so the shifts move tours between the groups t
 calibration took more passes than the others.</p>
 </details>
 <details>
-<summary>A target that is reported and not fitted</summary>
+<summary>A target that is reported and not calibrated</summary>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">targets</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">work_tour_modes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="nv">tours</span><span class="p p-Indicator">,</span><span class="nt"> where</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_type == 'work'</span><span class="p p-Indicator">,</span><span class="nt"> share_of</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_mode</span><span class="p p-Indicator">},</span><span class="nt"> file</span><span class="p">:</span><span class="w"> </span><span class="nv">work_tour_modes.csv</span><span class="p p-Indicator">,</span><span class="nt"> tolerance</span><span class="p">:</span><span class="w"> </span><span class="nv">0.01</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">trip_modes</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="nv">trips</span><span class="p p-Indicator">,</span><span class="nt"> share_of</span><span class="p">:</span><span class="w"> </span><span class="nv">trip_mode</span><span class="p p-Indicator">}</span>
 <span class="w">    </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trip_modes.csv</span>
 <span class="w">    </span><span class="nt">tolerance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.02</span>
-<span class="w">    </span><span class="nt">objective</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">           </span><span class="c1"># compared with its target before and after, never fitted</span>
+<span class="w">    </span><span class="nt">objective</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">           </span><span class="c1"># only compared with its target, before and after</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code> is for a target you want to see and not chase: one the parameters should not be bent to,
-or one that cannot be fitted (trip modes follow trip mode choice, which runs after the pass stops, and no
+or one that cannot be calibrated (trip modes follow trip mode choice, which runs after the pass stops, and no
 parameter here is one of its own). The report has its rows with their gaps before and after, read from the
 full runs as they drew them. <code class="docutils literal notranslate"><span class="pre">watch:</span></code> is the same without a target.</p>
 </details>
 <details>
 <summary>A project with a demand and supply loop</summary>
-<p>A model inside a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> cannot be fitted, and lint says so:</p>
+<p>A model inside a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> cannot be calibrated, and lint says so:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>calibrations/work_modes/calibration.yaml: targets: work_tour_modes reads tours.tour_mode, which
 tour_mode_choice writes; tour_mode_choice is inside a loop, so its choices count as the run drew them. A
-fitted target needs a model whose probabilities it can be worked out from: give the calibration
+calibrated target needs a model whose probabilities it can be worked out from: give the calibration
 run: {flow: NAME}, a flow of project.yaml's run: without the loop
 </pre></div>
 </div>
@@ -839,7 +839,7 @@ the calibration's own runs; to have every run of the project report it, the loop
 <td><p><code class="docutils literal notranslate"><span class="pre">squared</span></code> unless given, or <code class="docutils literal notranslate"><span class="pre">absolute</span></code> (below)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">objective:</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> unless given. <code class="docutils literal notranslate"><span class="pre">false</span></code>: reported against its target before and after, never fitted</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> unless given. <code class="docutils literal notranslate"><span class="pre">false</span></code>: only reported against its target, before and after</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">weight:</span></code></p></td>
 <td><p>how much its rows count beside the other targets' rows, 1 unless given</p></td>
@@ -850,11 +850,11 @@ the calibration's own runs; to have every run of the project report it, the loop
 </tbody>
 </table>
 </div>
-<p><strong>A row no choice can give is left out of the fit.</strong> Lint names a value of <code class="docutils literal notranslate"><span class="pre">share_of:</span></code> that the models writing the
+<p><strong>A row no choice can give is left out.</strong> Lint names a value of <code class="docutils literal notranslate"><span class="pre">share_of:</span></code> that the models writing the
 column cannot choose, with the nearest names (<code class="docutils literal notranslate"><span class="pre">'DRIVEALONE'</span></code>: did you mean <code class="docutils literal notranslate"><span class="pre">'DRIVEALONEPAY'</span></code> or
 <code class="docutils literal notranslate"><span class="pre">'DRIVEALONEFREE'</span></code>?), and a row of <code class="docutils literal notranslate"><span class="pre">bins:</span></code> that is not one of the summary's bins. A row for a group the data has
 none of (an income group no household is in) is found on the first pass. Either row is printed, kept in
-<code class="docutils literal notranslate"><span class="pre">targets.csv</span></code> with <code class="docutils literal notranslate"><span class="pre">objective</span></code> false, and the other rows are fitted without it, so one bad row cannot hold
+<code class="docutils literal notranslate"><span class="pre">targets.csv</span></code> with <code class="docutils literal notranslate"><span class="pre">objective</span></code> false, and the other rows are calibrated without it, so one bad row cannot hold
 every shift still.</p>
 <p><strong>A count or a sum on a sample is held to the sample's share.</strong> With <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">50%</span></code>, a target of 2,500
 two-car households is met by 1,250 of the sample's, and its tolerance is halved with it; the run says so. Shares
@@ -935,7 +935,7 @@ shift by the target rows the entry links it to, so under it every entry needs <c
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TARGET</span></code></p></td>
-<td><p>a fitted target of this file. The shift follows its rows that hold an alternative of the shift's cells</p></td>
+<td><p>a calibrated target of this file. The shift follows its rows that hold an alternative of the shift's cells</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">target:</span></code></p></td>
 <td><p>the same, in the long form</p></td>
@@ -1005,7 +1005,7 @@ also <code class="docutils literal notranslate"><span class="pre">atwork_subtour
 <section id="where-a-pass-stops">
 <h3>Where a pass stops<a class="headerlink" href="#where-a-pass-stops" title="Link to this heading">¶</a></h3>
 <p>A pass starts at the first step that reads a coefficients file the shifts change, and stops after the last step a
-fitted target needs. The pass that is kept runs on to the end, and that full run is the one saved.</p>
+calibrated target needs. The pass that is kept runs on to the end, and that full run is the one saved.</p>
 <details>
 <summary>Stop it later, and what makes the first pass run to the end</summary>
 <p>The last step a target needs is the last model it is worked out from, or a later step that changes its choice (below).
@@ -1022,12 +1022,12 @@ pass runs on past such a step, and lint says so:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>note: school_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
 </pre></div>
 </div>
-<p>The value fitted is then the expected one of the model's probabilities, plus what the step changed in the pass.</p>
+<p>The calibrated value is then the expected one of the model's probabilities, plus what the step changed in the pass.</p>
 <p>choicegraph finds these steps by the columns each step says it writes. When a step may change more of what the
 summary reads than the choice (it writes the whole table, or a column of the summary's <code class="docutils literal notranslate"><span class="pre">where:</span></code>), the rows it
-changed cannot be told apart. The target then follows the run: the drawn values are fitted, as they are for
+changed cannot be told apart. The target then follows the run: the drawn values are calibrated, as they are for
 <a class="reference internal" href="#limitations">shadow pricing by simulation</a>. A Python step that changes a column it does not list under
-<code class="docutils literal notranslate"><span class="pre">writes:</span></code> is found at the end, when the saved run is further from the fitted values than drawing noise
+<code class="docutils literal notranslate"><span class="pre">writes:</span></code> is found at the end, when the saved run is further from the calibrated values than drawing noise
 explains: the calibration prints a warning that names the rows.</p>
 </details>
 </section>
@@ -1173,7 +1173,7 @@ point with the lowest loss it saw. A shift whose linked target or model sum is 0
 <p>What it does not do is the reason <code class="docutils literal notranslate"><span class="pre">newton</span></code> is the default:</p>
 <ul class="simple">
 <li><p><strong>A shift sees only its own rows.</strong> It never learns what the other shifts do to them, or what it does to
-rows it is not linked to. A row no shift is linked to is reported and not fitted; lint says how many.</p></li>
+rows it is not linked to. A row no shift is linked to is reported and not calibrated; lint says how many.</p></li>
 <li><p><strong>It suits a constant against a share</strong>, where the logarithm of the ratio is about the move the constant
 needs. A coefficient that multiplies a distance or a time moves its rows by far more for the same step:
 give its link a small <code class="docutils literal notranslate"><span class="pre">damping:</span></code>, or use <code class="docutils literal notranslate"><span class="pre">newton</span></code>.</p></li>
@@ -1319,7 +1319,7 @@ because it measures what each shift does before it moves.</p>
 <p><code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code> and <code class="docutils literal notranslate"><span class="pre">--option</span></code> are those of <a class="reference internal" href="cli.html#run"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code></span></a>, for the passes and for the
 run that is saved. The project's own settings, in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, hold for a calibration too, <code class="docutils literal notranslate"><span class="pre">cores:</span></code> and <a class="reference internal" href="concepts/packages.html#what-a-run-keeps"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span></code></span></a>
 among them. <code class="docutils literal notranslate"><span class="pre">memory:</span></code> does not: a calibration runs in one piece.</p>
-<p>A calibration stops when every fitted target row is inside its tolerance. Otherwise it stops when the solve expects no
+<p>A calibration stops when every calibrated target row is inside its tolerance. Otherwise it stops when the solve expects no
 real gain from another pass, when two passes in a row got no nearer, or at <code class="docutils literal notranslate"><span class="pre">passes:</span></code>. The best pass is kept, and the
 output says which reason it was.</p>
 <details>
@@ -1364,8 +1364,8 @@ tours' modes, took 116 s before and 122 s now. A calibration that needs more pas
 </section>
 <section id="is-a-gap-real-or-chance">
 <h2>Is a gap real, or chance?<a class="headerlink" href="#is-a-gap-real-or-chance" title="Link to this heading">¶</a></h2>
-<p>A calibration fits <strong>expected</strong> values, worked out from the models' probabilities. The saved run is one set of random
-draws, so its values differ a little from the fitted ones. In the joint example above all 26 rows are inside, and in the
+<p>A calibration works on <strong>expected</strong> values, worked out from the models' probabilities. The saved run is one set of random
+draws, so its values differ a little from the calibrated ones. In the joint example above all 26 rows are inside, and in the
 saved run 25 are: one drive alone share was drawn 1.1 points under its target. The smaller the
 sample, the larger this noise, and calibrating again does not remove it.</p>
 <p>To see how much a summary moves by chance, run the calibrated model with several seeds and compare. <code class="docutils literal notranslate"><span class="pre">compare</span></code> then gives
@@ -1387,7 +1387,7 @@ there. Every pass starts from it, with the same seed, so the steps before it run
 <li><p><strong>A pass.</strong> The run from the checkpoint to the last model a target needs, with the shifts so far as a
 scenario. As it goes by each model a target follows, the pass keeps that model's <a class="reference internal" href="models/call.html"><span class="std std-doc">call</span></a>:
 its choosers and the values of its terms.</p></li>
-<li><p><strong>Summaries from probabilities.</strong> A fitted target's summary is worked out with every alternative a chooser
+<li><p><strong>Summaries from probabilities.</strong> A calibrated target's summary is worked out with every alternative a chooser
 could have chosen in place of the one drawn, weighed by its probability. This is the expected summary: it
 has no drawing noise, and a new set of coefficients changes it in a fraction of a second, with no rerun.</p></li>
 <li><p><strong>The solve.</strong> All shifts move together to bring all target rows as near as they get, counted in tolerances
@@ -1403,11 +1403,11 @@ saved. When an earlier pass is the one kept, its shifts are run once more from t
 <section id="limitations">
 <h2>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>A fitted summary's table must be the model's chooser table.</strong> Tour mode shares of <code class="docutils literal notranslate"><span class="pre">tours</span></code> can be fitted. Trips by the
-mode of their tour cannot. Lint names a target that cannot be fitted; <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code> reports it without fitting.</p></li>
+<li><p><strong>A calibrated summary's table must be the model's chooser table.</strong> Tour mode shares of <code class="docutils literal notranslate"><span class="pre">tours</span></code> can be calibrated. Trips by the
+mode of their tour cannot. Lint names a target that cannot be calibrated; <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code> only reports it.</p></li>
 <li><p><strong>Road times are held.</strong> There is no calibration to counts, vehicle distance or matrices yet.</p></li>
-<li><p><strong>Not estimation.</strong> The shifts are fitted to aggregate targets, with no standard errors. Many shifts against few target
-rows fit noise: keep shifts fewer than target rows, and set limits.</p></li>
+<li><p><strong>Not estimation.</strong> The shifts are calibrated to aggregate targets, with no standard errors. Many shifts against few target
+rows follow noise: keep shifts fewer than target rows, and set limits.</p></li>
 </ul>
 <details>
 <summary>The other limitations</summary>
@@ -1422,7 +1422,7 @@ the rows the earlier one gives it (mandatory tour frequency for persons with a m
 Tours that two frequencies make are each one's own.</p></li>
 <li><p><strong>A target that reads a choice of other rows too</strong> (persons whose household all stay home, from the members'
 day patterns) is not worked out from that model, whose choices then count as the run drew them; lint says so.</p></li>
-<li><p><strong>Day pattern is fitted from each member's own probabilities.</strong> A household's members choose their patterns
+<li><p><strong>Day pattern is calibrated from each member's own probabilities.</strong> A household's members choose their patterns
 together; a summary of the members' own patterns (<code class="docutils literal notranslate"><span class="pre">share_of:</span> <span class="pre">cdap_activity</span></code>, by person type) is worked out
 from what the household's choice gives each member.</p></li>
 <li><p><strong>Tours made from a frequency choice are made again for each alternative.</strong> Tours per person
@@ -1436,25 +1436,25 @@ trips) and stops by direction are worked out the same way from stop frequency. W
 of the rows away or gives them new keys (school escorting puts its own trips in place of an escorted half
 tour's, and trip destination drops the stops that found no zone), those choosers' rows count as the run left
 them and answer no shift; lint says which steps can do it.</p></li>
-<li><p><strong>Time of day is fitted round by round.</strong> A summary of what a scheduling model keeps on its tours (<code class="docutils literal notranslate"><span class="pre">start</span></code>,
+<li><p><strong>Time of day is calibrated round by round.</strong> A summary of what a scheduling model keeps on its tours (<code class="docutils literal notranslate"><span class="pre">start</span></code>,
 <code class="docutils literal notranslate"><span class="pre">end</span></code>) is worked out from each round's probabilities, each round on the hours the run drew for the rounds
 before it, so a later round answers a shift of an earlier one only through the next pass.</p></li>
-<li><p><strong>Models a call cannot stand in for</strong> count as the run drew them and cannot be fitted on their own:
+<li><p><strong>Models a call cannot stand in for</strong> count as the run drew them and cannot be calibrated on their own:
 destination models over every zone without <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, models run by an extension kind that is not a plain
 model step, models that choose in rounds but keep none of their alternatives' columns, and models inside a
 loop (use <code class="docutils literal notranslate"><span class="pre">run:</span> <span class="pre">{flow:</span> <span class="pre">NAME}</span></code>).</p></li>
 <li><p><strong>Shadow pricing by simulation follows the run.</strong> ActivitySim's <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method sends choosers of full
 zones to choose again, so the run's result is not what the model's probabilities give. For a summary of such
-a model the values the run drew are fitted, and the probabilities say only how they answer a shift. It
+a model the values the run drew are calibrated, and the probabilities say only how they answer a shift. It
 needs more passes and ends less exactly: the joint example with it on took 6 passes and ended with 25 of 26
 rows inside (165 s). The other methods are computed with the prices the run settled on; they have not been
 measured.</p></li>
 <li><p><strong>A choice that a later step changes</strong> needs more passes, and may have rows no shift can reach: the rows the
 step changed keep the value it gave them. On 5,000 households, school tour modes with escorting took 5 passes.</p></li>
-<li><p><strong>Python summaries, and <code class="docutils literal notranslate"><span class="pre">min</span></code> and <code class="docutils literal notranslate"><span class="pre">max</span></code>,</strong> cannot be fitted (they can be watched, or reported with
+<li><p><strong>Python summaries, and <code class="docutils literal notranslate"><span class="pre">min</span></code> and <code class="docutils literal notranslate"><span class="pre">max</span></code>,</strong> cannot be calibrated (they can be watched, or reported with
 <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code>).</p></li>
 <li><p><strong>Only the methods here.</strong> A target that no model's probabilities give (any formula of the final tables)
-cannot be fitted by <code class="docutils literal notranslate"><span class="pre">newton</span></code>, <code class="docutils literal notranslate"><span class="pre">log_ratio</span></code> or this <code class="docutils literal notranslate"><span class="pre">spsa</span></code>, which all work on model calls. A method that
+cannot be calibrated by <code class="docutils literal notranslate"><span class="pre">newton</span></code>, <code class="docutils literal notranslate"><span class="pre">log_ratio</span></code> or this <code class="docutils literal notranslate"><span class="pre">spsa</span></code>, which all work on model calls. A method that
 reruns the models for such targets is not built.</p></li>
 <li><p><strong>Coefficients only.</strong> <a class="reference internal" href="models/inputs.html"><span class="std std-doc">Constants</span></a> (<code class="docutils literal notranslate"><span class="pre">c.name</span></code>) are not calibrated; make a number a
 coefficient to calibrate it. Entity choices and rows read by extension kinds from their own files are not
