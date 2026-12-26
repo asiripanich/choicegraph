@@ -71,8 +71,11 @@ rows, peak, engine and chunks, is in `run.log` in the run's folder: `grep "block
 ## Cores: `--cores`
 
 `--cores N` (or `cores: N` in local.yaml; the command line wins) is the most cores the whole run may use, threads and
-processes together; the default is every core. Every thread pool is sized to N (Numba, BLAS, OpenMP, Polars), and so is
-every count of processes: blocks at once, the shared phase, kernel compiling. It works on macOS, which cannot pin a process to cores.
+processes together; the default is every core, or on Linux those that `taskset`, a batch scheduler or a container's set of
+cores (`docker run --cpuset-cpus`) holds the command to. A container's limit on processor time (`docker run --cpus 2`, a CPU
+limit in Kubernetes) is not seen: the default is still every core there, so give `--cores 2`. Every thread pool is sized to N
+(Numba, BLAS, OpenMP, Polars), and so is every count of processes: blocks at once, the shared phase, kernel compiling. It
+works on macOS, which cannot pin a process to cores.
 The command starts itself again once, with the pools sized, because a library fixes its pool when it loads.
 
 With `--workers W` the W processes share the N cores, N//W threads each, and a W above N is cut to N with a note.
