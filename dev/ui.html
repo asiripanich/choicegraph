@@ -799,20 +799,37 @@ summary of the project. Those with a row for each zone are folded at the end.</p
 <li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. With several
 seeds a line shows the range. A filled dot is a change whose range leaves out zero, and a hollow dot could be chance, as
 every change of a single run could. With a 95% range, about 1 change in 20 looks clear by chance.</p></li>
-<li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
+<li><p><strong>Values</strong> draws the base and each run as bars, with a dark line for the range of the value, and <strong>Table</strong> gives the numbers.</p></li>
 <li><p><strong>Open</strong>, or a click in the list of decisions, shows one decision at full width with all its options and numbers.</p></li>
 <li><p>A model with nests shows the nests first. A long list shows the rows that changed most.</p></li>
 <li><p>Changes of fewer than 500 rows are faded, in the headline figures too, and a panel says so when a filter does not narrow it.</p></li>
 </ul>
-<p>A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> shows how sure the numbers are. Its line is how far the uncertain inputs move a number, and under the
+<section id="how-sure-the-numbers-are">
+<h3>How sure the numbers are<a class="headerlink" href="#how-sure-the-numbers-are" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/compare-studies.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/8da7f47e26dc631c1f09a803b7f7bf6153754966/videos/compare-studies.mp4" aria-label="Video: Compare uncertainty studies in the browser, 1:25"></video>
+<figcaption><strong>Video, 1:25.</strong> Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Tick a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, or several. <strong>What is uncertain</strong> says what each one takes as unsure, and how far its runs went from the
+project's own value. Read it before the ranges: a study that varies less has narrower ranges, and is no surer for it.</p>
+<p><img alt="two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving" src="_images/ui-compare-uncertain.png" /></p>
+<p>In the panels, the line of a study is how far the uncertain inputs move a number, and under the
 range stands the input that moves it most. The line says nothing about chance, as all runs of a study have the same households and
 the same random draws. A filled dot goes the same way in every draw (in nearly every one, where there are 20 or more), and a
 hollow one up in some and down in others.</p>
-<p><img alt="tour_mode_choice of a study, open: the range of the project as it is and of free transit for each mode, with the input that moves it most" src="_images/ui-compare-study.png" /></p>
+<p><img alt="tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most" src="_images/ui-compare-study.png" /></p>
+<p>Click a row of an open decision to see <strong>every run</strong> behind it, a dot for each draw of a study or each seed. The shade is the range,
+and the upright line the number in the table. <strong>What moves it</strong> has a bar for each input of a study: how far the
+result goes when that input goes from low to high, and its share of the ups and downs. In a scenario both are of its change, and under
+<strong>Values</strong> of its value.</p>
+<p><img alt="the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it" src="_images/ui-compare-runs.png" /></p>
 <p>A run of other households or another seed than the base is not shown until you press <strong>Compare anyway</strong>, and then a warning stays.
 What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
 everyone. The page's address holds all you picked, so a reload and the back button show the same, and so does a
 copy of the address while this app runs. Its token is new at each start.</p>
+</section>
 </section>
 <section id="the-files-stay-the-truth">
 <h2>The files stay the truth<a class="headerlink" href="#the-files-stay-the-truth" title="Link to this heading">¶</a></h2>
@@ -932,7 +949,10 @@ there and forward the port over SSH:</p>
 <li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#compare">Compare</a></li>
+<li><a class="reference internal" href="#compare">Compare</a><ul>
+<li><a class="reference internal" href="#how-sure-the-numbers-are">How sure the numbers are</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#the-files-stay-the-truth">The files stay the truth</a></li>
 <li><a class="reference internal" href="#safety">Safety</a></li>
 </ul>
