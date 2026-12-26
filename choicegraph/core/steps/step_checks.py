@@ -50,6 +50,7 @@ _ANY_HAS = ("add", "remove", "update")  # what a list, a set or a mapping has to
 _LINKS = {"link": "link", "unlink": "unlink"}
 BAD_SPEC = (SpecError, OSError, KeyError, TypeError, ValueError)  # what a spec that does not load raises
 MODELS = "@models"  # made[MODELS]: names of the models that run before a step
+SETTINGS = "@with"  # one of Code.model_names: step.options, whatever the step's with: says
 UNAVAILABLE_AT = -999.0  # a coefficient at or below this reads as ActivitySim's way to mark an alternative unavailable
 
 
@@ -76,6 +77,7 @@ class Code:
     reports: bool = False  # step.report
     counts_keys: set[str] = field(default_factory=set)  # tables it asks step.world.new_keys for the next keys of
     runs_models: bool = False  # step.sandbox or step.other_step: the models of other steps
+    model_names: set[str] | None = None  # those it runs, SETTINGS for what its with: names; None: it does not say which
 
 
 def _with_named(tree: ast.Module, func: ast.FunctionDef) -> list[ast.AST]:
@@ -113,13 +115,13 @@ def _set(target: ast.AST) -> list[str]:
 
 
 def _values(code: list[ast.AST], tree: ast.Module) -> Values:
-    """What the names in a step's code may hold: what each is set to, there or at the top of the file, and what a function
-    of the file is given by that name."""
+    """What the names in a step's code may hold: what each is set to, there or at the top of the file, what a loop takes
+    it from, what is put into it, and what a function of the file is given by that name."""
     out: Values = {}
     functions = {n.name: n.args for n in code if isinstance(n, ast.FunctionDef)}
     for n in [*tree.body, *code]:
         given: list[tuple[str | None, ast.AST]] = []
-        if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value is not None:
+        if isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and n.value is not None:
             for target in n.targets if isinstance(n, ast.Assign) else [n.target]:
                 pairs = [(target, n.value)]
                 if isinstance(target, ast.Tuple) and isinstance(n.value, ast.Tuple):  # a, b = step.log, 2
@@ -129,6 +131,13 @@ def _values(code: list[ast.AST], tree: ast.Module) -> Values:
             args = n.func.args if isinstance(n.func, ast.Lambda) else functions.get(getattr(n.func, "id", ""))
             if args is not None:
                 given += [*zip((a.arg for a in args.args), n.args), *((k.arg, k.value) for k in n.keywords)]
+            elif isinstance(n.func, ast.Attribute) and n.func.attr in ("append", "add", "extend", "insert", "update"):
+                given += [(name, value) for name in _set(n.func.value) for value in n.args]
+        elif isinstance(n, (ast.For, ast.comprehension)):
+            given += [(name, n.iter) for name in _set(n.target)]
+        elif isinstance(n, ast.arguments):
+            given += zip((a.arg for a in n.args[::-1]), n.defaults[::-1])
+            given += [(a.arg, value) for a, value in zip(n.kwonlyargs, n.kw_defaults) if value is not None]
         for name, value in given:
             if name is not None:
                 out.setdefault(name, []).append(value)
@@ -146,6 +155,57 @@ def _behind(node: ast.AST, values: Values, under: Collection[str] = ()) -> list[
         at = n.func if isinstance(n, ast.Call) else n
         if isinstance(at, ast.Attribute) and at.attr in under:
             out.append(at.value)
+    return out
+
+
+# the parts of an expression that hold the texts it gives, and the functions and methods that give those they get
+_PARTS: dict[type[ast.AST], tuple[str, ...]] = {
+    **dict.fromkeys((ast.List, ast.Tuple, ast.Set), ("elts",)),
+    **dict.fromkeys((ast.ListComp, ast.SetComp, ast.GeneratorExp), ("elt",)),
+    **dict.fromkeys((ast.Subscript, ast.Starred), ("value",)),
+    ast.Dict: ("keys", "values"),
+    ast.IfExp: ("body", "orelse"),
+    ast.BoolOp: ("values",),
+}
+_HAND_ON, _GIVE = ("list", "tuple", "set", "sorted", "enumerate"), ("items", "keys", "values", "get")
+
+
+def _texts(node: ast.AST, values: Values) -> set[str] | None:
+    """The texts that an expression may give, SETTINGS for step.options; None where the code does not say, as of a name
+    that is put together."""
+    out, seen, todo = set[str](), set[str](), [node]
+    for n in todo:  # which grows
+        if isinstance(n, ast.Constant):
+            out |= {n.value} if isinstance(n.value, str) else set()
+        elif isinstance(n, ast.Name) and n.id in values:
+            todo += [] if n.id in seen else values[n.id]
+            seen.add(n.id)
+        elif isinstance(n, ast.Attribute) and n.attr == "options":
+            out.add(SETTINGS)
+        elif isinstance(n, ast.Call) and getattr(n.func, "id", "") in _HAND_ON:
+            todo += n.args[:1]
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in _GIVE:
+            todo += [n.func.value, *n.args[1:]]  # the first argument of get is a key
+        elif type(n) in _PARTS:
+            for part in (getattr(n, name) for name in _PARTS[type(n)]):
+                todo += [each for each in part if each is not None] if isinstance(part, list) else [part]
+        else:
+            return None
+    return out
+
+
+def _model_names(code: list[ast.AST], values: Values) -> set[str] | None:
+    """The names given to sandbox.model(...) and step.other_step(...); None where the code does not say one."""
+    called = {id(n.func): n for n in code if isinstance(n, ast.Call)}
+    out = set[str]()
+    for n in code:
+        if isinstance(n, ast.Attribute) and n.attr in ("model", "other_step"):
+            call = called.get(id(n))
+            given = [*call.args[:1], *(k.value for k in call.keywords if k.arg == "name")] if call else []
+            names = _texts(given[0], values) if given else None
+            if names is None:
+                return None
+            out |= names
     return out
 
 
@@ -224,7 +284,7 @@ def _picks(n: ast.AST, call: ast.Call | None, values: Values) -> bool:
     if isinstance(n, ast.Constant):
         return isinstance(n.value, str) and _QUERY.search(n.value) is not None
     if isinstance(n, ast.Subscript):
-        return _is_by_model(n.value, values) and not all(isinstance(at, ast.Name) for at in _behind(n.slice, values))
+        return _is_by_model(n.value, values) and _texts(n.slice, values) is not None
     if not isinstance(n, ast.Attribute) or call is None:
         return False
     if n.attr in ("eq", "eq_missing", "is_in"):
@@ -279,7 +339,9 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     code = _with_named(tree, func)
     out.strings = {n.value for n in code if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     out.strings |= {name for text in out.strings if _QUERY.search(text) for name in _QUOTED.findall(text)}
+    values = _values(code, tree)
     out.runs_models = any(isinstance(n, ast.Attribute) and n.attr in ("sandbox", "other_step") for n in code)
+    out.model_names = _model_names(code, values)
     writers = {  # names bound by `with step.write_skims() as w`
         item.optional_vars.id
         for node in ast.walk(func)
@@ -311,7 +373,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     # again until no name is new: the walk may meet world = sandbox.world before sandbox = step.sandbox()
     while found := {name for name, value in bound if in_sandbox(value)} - apart:
         apart |= found
-    out.every_model = _every_model([n for n in code if not in_sandbox(n)], _values(code, tree))
+    out.every_model = _every_model([n for n in code if not in_sandbox(n)], values)
     # np.log and jobs.log() are a logarithm, not step.log
     modules = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     called = {id(n.func) for n in ast.walk(func) if isinstance(n, ast.Call)}

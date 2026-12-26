@@ -59,7 +59,7 @@ from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..world.links import partitioned_entities
 from ..world.log import choice_column
-from .step_checks import BAD_SPEC, MODELS, Code, read_code
+from .step_checks import BAD_SPEC, MODELS, SETTINGS, Code, read_code
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
@@ -897,18 +897,18 @@ class PythonStep(StepDecl):
 
 
 def models_run(models: Models, step: StepDecl) -> list[ModelStep]:
-    """The steps whose models this one's own code runs, in a step.sandbox() or as step.other_step(): those that the code
-    or its with: names, or all of them where it names none."""
+    """The steps whose models this one's own code runs, in a step.sandbox() or as step.other_step(): those that it names
+    there, itself or through its with:, or all of them where it does not say which."""
     packages = models.declarations.packages
     if isinstance(step, ShippedStep):
-        runs, said = step.shipped.runs_models, set[str]()
+        code = Code(runs_models=step.shipped.runs_models, model_names={SETTINGS})
     else:
         function = step.target if isinstance(step, PythonStep) else step.options.get("then")
         code = read_code(packages[step.package], function) if function else Code()
-        runs, said = code.runs_models, code.strings
-    if not runs:
+    if not code.runs_models:
         return []
-    said |= {str(v) for v in leaves(step.options.get("with"))}
+    said = set(code.model_names or ())
+    said |= {str(v) for v in leaves(step.options.get("with"))} if SETTINGS in said else set()
     every = [s for pkg in packages.values() for s in pkg.models]
     # a model may go by another name than its step's, as in Project._step
     named = [s for s in every if said & {s.label, f"{s.package}.{s.label}", models.of(s)[0].name}]

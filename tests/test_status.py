@@ -282,20 +282,27 @@ def test_a_step_that_calls_models_in_a_sandbox_counts_as_reading_every_table(tmp
         ("step.other_step('tour_mode')", "tour_mode.csv", True),
         ("step.sandbox().model(MODEL)", "tour_mode.csv", True),
         ("step.sandbox().model(MODEL)", "cars.csv", False),
+        ("step.sandbox().model(MODEL).logsums().rename({'logsum': 'cars'})", "cars.csv", False),  # a column's name
+        ("[step.other_step(name=of) for of in RUNS]", "tour_mode.csv", True),
+        ("[step.other_step(name=of) for of in RUNS]", "cars.csv", False),
+        ("run(step, step.options['of'])", "tour_mode.csv", True),
+        ("run(step, step.options['of'])", "cars.csv", False),
         ("step.sandbox().model(max(step.options))", "cars.csv", True),  # it does not say which: every model
+        ("[step.sandbox().model(f'{of}_mode') for of in ('tour', 'cars')]", "tour_mode.csv", True),
+        ("(RUNS.append(max(step.options)), [step.other_step(of) for of in RUNS])", "cars.csv", True),
         ("step.log.view(MODEL)", "tour_mode.csv", False),  # what the model chose, and not the model
     ],
 )
 def test_a_step_that_runs_a_model_of_another_step_reads_its_files(tmp_path, code, edited, read):
     files = {"cars.yaml": CARS, "cars.csv": "name,index,value,0,1\nasc,,,0,-1.5\n"}
     proj = add_step(copy_city(tmp_path / "city"), "  - model: models/cars.yaml\n", models=files)
+    with_ = "{of: tour_mode}" if "['of']" in code else "{of: every}"
     package = proj / "packages" / "travel" / "package.yaml"
-    step = (
-        "steps:\n  - python: steps.what_if\n    reads: [zones, log]\n    writes: [zones.x]\n    with: {tour_mod: 1}\n"
-    )
+    step = f"steps:\n  - python: steps.what_if\n    reads: [zones, log]\n    writes: [zones.x]\n    with: {with_}\n"
     package.write_text(package.read_text().replace("steps:\n", step, 1))
     with (proj / "packages" / "travel" / "steps.py").open("a") as f:
-        f.write(f"\n\nMODEL = 'tour_mode'\n\n\ndef what_if(step):\n    if step is None:\n        {code}\n")
+        f.write("\n\nMODEL = 'tour_mode'\nRUNS = [MODEL]\n\n\ndef run(step, name):\n    step.other_step(name)\n")
+        f.write(f"\n\ndef what_if(step):\n    if step is None:\n        {code}\n")
     choicegraph.open(proj, options={"households": 30}).run_until("cars", save=tmp_path / "ck")
     csv = proj / "packages" / "travel" / "models" / edited
     csv.write_text(csv.read_text().replace("-1.5", "-1.6", 1))

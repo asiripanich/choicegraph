@@ -353,7 +353,8 @@ what any table declares, or to a constant in a formula there, makes its step sta
 writes anything (a column, a model's choices, a published measure). The same goes for a step whose code runs
 [the models of other steps](models/steps.md#steps-that-use-other-models) (`step.sandbox()`, `step.other_step()`,
 `activitysim.disaggregate_accessibility`). An edit to the files of those models makes that step stale too: of the models
-that its code or its `with:` names, or of every model when it names none.
+that the code names there (`sandbox.model("workplace_location")`), itself, by a constant or a loop, or from its `with:`, and
+of every model when it does not say which, as with `f"{purpose}_location"`.
 
 A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
 from the first difference stale. Of a run that failed or was stopped, its latest checkpoint is compared, and the steps that it did not get to are
