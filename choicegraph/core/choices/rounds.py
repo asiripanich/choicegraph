@@ -108,12 +108,14 @@ def timetable_for(
 
 
 class Chain:
-    """The last choice of each chain (previous_by key -> chosen position) as two sorted arrays,
-    not a Python dict of boxed numbers: a chain has a key for every household."""
+    """The last choice of each chain (previous_by key -> chosen position, and the key of the chooser that made it) as
+    arrays sorted by the chain's key, not a Python dict of boxed numbers: a chain has a key for every household. The
+    chooser says which block of a run in blocks the chain is in, since previous_by may be any column."""
 
-    def __init__(self, keys=(), positions=()):
+    def __init__(self, keys=(), positions=(), choosers=()):
         self.keys = np.asarray(keys)
         self.positions = np.asarray(positions, dtype=np.int64)
+        self.choosers = np.asarray(choosers, dtype=np.int64)
 
     def get(self, keys, default: int = 0) -> np.ndarray:
         """The last position of each key; default for a key with none."""
@@ -125,23 +127,24 @@ class Chain:
             out[found] = self.positions[at[found]]
         return out
 
-    def update(self, keys, positions) -> None:
-        """Set these keys' positions; a key given twice keeps its last."""
+    def update(self, keys, positions, choosers) -> None:
+        """Set these keys' positions, chosen by `choosers`; a key given twice keeps its last."""
         keys, positions = np.asarray(keys), np.asarray(positions, dtype=np.int64)
         if not len(keys):
             return
         both_keys = np.concatenate([self.keys, keys]) if len(self.keys) else keys
         both_pos = np.concatenate([self.positions, positions])
+        both_by = np.concatenate([self.choosers, np.asarray(choosers, dtype=np.int64)])
         order = np.argsort(both_keys, kind="stable")
         sk, sp = both_keys[order], both_pos[order]
         last = np.r_[sk[1:] != sk[:-1], True]  # stable sort: the later write of a key comes last
-        self.keys, self.positions = sk[last], sp[last]
+        self.keys, self.positions, self.choosers = sk[last], sp[last], both_by[order][last]
 
     def clear(self) -> None:
-        self.keys, self.positions = self.keys[:0], self.positions[:0]
+        self.keys, self.positions, self.choosers = self.keys[:0], self.positions[:0], self.choosers[:0]
 
     def copy(self) -> "Chain":
-        return Chain(self.keys.copy(), self.positions.copy())
+        return Chain(self.keys.copy(), self.positions.copy(), self.choosers.copy())
 
     def __len__(self) -> int:
         return len(self.keys)
@@ -151,6 +154,7 @@ class Chain:
             isinstance(other, Chain)
             and np.array_equal(self.keys, other.keys)
             and np.array_equal(self.positions, other.positions)
+            and np.array_equal(self.choosers, other.choosers)
         )
 
 
@@ -218,7 +222,7 @@ def rewind(
                 )
             # in the order made: the last one stands
             links = made.join(table.select(key, pl.col(by).alias("chain")), on="key", how="left", maintain_order="left")
-            chain.update(links["chain"].to_numpy(), links["option"].to_numpy())
+            chain.update(*(links[c].to_numpy() for c in ("chain", "option", "key")))
 
 
 def _sequence(model: ChoiceModel) -> SequenceSpec:
@@ -323,7 +327,7 @@ class Windowed:
             fill = self.members.join(took, on="key", how="inner")
             owners, at = fill["owner"].to_numpy(), fill["_pos"].to_numpy()
         (_mark if survey else Timetable.assign)(self.tt, owners, at)
-        self.last.update(chosen[self.chain].to_numpy(), positions)
+        self.last.update(chosen[self.chain].to_numpy(), positions, chosen[self.key].to_numpy())
 
 
 def _mark(tt: Timetable, owners: np.ndarray, positions: np.ndarray) -> None:

@@ -89,9 +89,13 @@ What runs where:
   counts of every shadow price round (the choices and prices are those of one process) and the costs behind the mean;
   with `shadow_pricing:` on a choice among entities, or `with: pnr`, it stays one process and the plan says so. The
   blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
-- **Blocks:** each block loads its households, runs every step left, saves and leaves.
+- **Blocks:** each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
+  that belongs to no household too: what these choose, and the trips `od_matrices` counts of them, count once in the run.
 - **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
+
+Some steps can't run in blocks, such as one that counts the choices of every household into the zones. `choicegraph lint --blocks`
+names each of them, and why ([what a step of your own may do](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks)).
 
 A [demand and supply loop](loops.md) repeats the shared and blocks phases in every pass. Blocks do not go with `--from`,
 `--until` or `--checkpoint`.

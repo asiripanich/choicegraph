@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -377,11 +377,13 @@ class ChoiceLog:
         scan = self._scan("reasons", model)
         return pl.DataFrame(schema=REASON_SCHEMA) if scan is None else scan.collect()
 
-    def count(self) -> int:
-        """How many choice rows the log holds, without reading them."""
+    def count(self, choosers: Collection[str] | None = None) -> int:
+        """How many choice rows the log holds, without reading them. choosers: the tables whose choices to count
+        (None: every one)."""
+        counted = {m for m, info in self.models.items() if choosers is None or info.chooser in choosers}
         if self.folder is None:
-            return sum(p.height for p, _ in self._parts.values())
-        files = self._stored("choices", None)
+            return sum(p.height for (_, _, m), (p, _) in self._parts.items() if m in counted)
+        files = [f for m in sorted(counted) for f in self._stored("choices", m)]
         return int(pl.scan_parquet(files).select(pl.len()).collect().item()) if files else 0
 
     def _scan(self, kind: str, model: str | None, run: str | None = None) -> pl.LazyFrame | None:
@@ -530,20 +532,23 @@ class ChoiceLog:
         return cls.load(folder, outputs)
 
     @staticmethod
-    def _merge(saves: list[Path], folder: Path, record: Path) -> None:
+    def _merge(saves: list[Path], folder: Path, record: Path, partitioned: frozenset[str]) -> None:
         """Make the logs that the parts of a run in blocks streamed to `saves` one log in `folder`, with its
         loop.parquet in `record`. A model's choices, and its reasons, are one file after another in one, part.parquet,
-        and the parts' own files are gone. The loops, their matrices and the shadow pricing rounds are the same in
-        every part, and so are the skims that a model read."""
+        and the parts' own files are gone. partitioned: the tables whose rows the parts share out. The choices of any
+        other (zones) are the same in every part, so the first part's are the run's. The loops, their matrices and the
+        shadow pricing rounds are the same in every part, and so are the skims that a model read."""
         drop_choices(folder)
         folder.mkdir(parents=True, exist_ok=True)
         models: dict = {}
         parts: dict[Path, list[Path]] = {}  # a file of the whole log -> the parts' files of it
         for save in dict.fromkeys(saves):  # listed twice when no step of a loop is left to its blocks
-            for path in (p for kind in TABLES for p in _files(save, kind, None)):
-                parts.setdefault(path.relative_to(save), []).append(path)
             for model, info in json.loads((save / "models.json").read_bytes()).items():
                 models.setdefault(model, info)
+                for path in (p for kind in TABLES for p in _files(save, kind, model)):
+                    held = parts.setdefault(path.relative_to(save), [])
+                    if not held or info["chooser"] in partitioned:
+                        held.append(path)
         for file, paths in parts.items():
             if len(paths) == 1:
                 (folder / file).parent.mkdir(parents=True, exist_ok=True)

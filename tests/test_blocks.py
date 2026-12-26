@@ -547,9 +547,9 @@ def test_the_state_that_only_some_blocks_have_is_put_together_from_those(tmp_pat
             saves[1],
             {"tours": pl.DataFrame({"tour_id": [7], "late": [True]}), "zones": ZONES},
             {households: [3], persons: [12]},
-            {chain: ([12], [1])},
+            {chain: ([12], [1], [7])},
         ),
-        a_block_left(saves[2], {"tours": stops}, {households: [4]}, {chain: ([9], [3])}),
+        a_block_left(saves[2], {"tours": stops}, {households: [4]}, {chain: ([9], [3], [8])}),
     ]
     out = tmp_path / "out"
     saved = state.merge(saves, states, out, frozenset({"tours", "persons", "households"}))
@@ -559,7 +559,7 @@ def test_the_state_that_only_some_blocks_have_is_put_together_from_those(tmp_pat
     tours = whole.onto("tours", pl.DataFrame({"tour_id": [7, 8]}))
     assert tours.rows() == [(7, True, None), (8, False, 2)]
     assert whole.part(lambda _: None).onto("zones", ZONES.select("zone_id")).equals(ZONES)
-    assert whole.chains == {chain: Chain([9, 12], [3, 1])}  # by key, as in one process
+    assert whole.chains == {chain: Chain([9, 12], [3, 1], [8, 7])}  # by key, as in one process
     assert {key: tt.owners.tolist() for key, tt in whole.timetables.items()} == {
         persons: [10, 11, 12],
         households: [3, 4],

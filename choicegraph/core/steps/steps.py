@@ -24,7 +24,7 @@ is.
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -48,12 +48,13 @@ from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel, compile_any, constants_of, load_model, overlay_constants, specs_of
 from ..choices.reasons import logging_reasons
 from ..choices.skip import skipping
-from ..packages.contract import Contract, parse
+from ..packages.contract import LOG, Contract, parse
 from ..packages.decl import Declarations, StepDecl
 from ..packages.depends import lacking, measure_id, table_id
 from ..packages.extensions import ExtensionStep, find_kind, find_step
 from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
+from ..world.links import partitioned_entities
 from ..world.log import choice_column
 from .step_checks import BAD_SPEC, MODELS
 from .team import OD_SUM
@@ -69,6 +70,22 @@ if TYPE_CHECKING:
     from ..project import Project
     from .step_checks import StepChecks
     from .step_context import StepContext
+
+
+def _divided(c: Contract, partitioned: frozenset[str], given: Iterable[str] = ()) -> tuple[str, str]:
+    """Of what a step's Python touches, what blocks divide between them of what it reads, and what it writes that every
+    block holds whole. The choice log is divided, as a block logs its own households' choices. given: tables whose rows
+    it is handed besides those under reads:."""
+    whole = [*(t for t in c.written() if t not in partitioned), *sorted(c.measures)]
+    return ", ".join(sorted((c.reads | set(given)) & (partitioned | {LOG}))), ", ".join(whole)
+
+
+def _partial_answer(split: str, whole: str) -> str:
+    """Why a block cannot write to a whole table what it works out from divided ones."""
+    return (
+        f"reads {split} (which blocks divide between them) and writes {whole} (which every block holds whole), so each "
+        "block would write its own households' answer." + SUMMARY_HINT
+    )
 
 
 @dataclass
@@ -157,6 +174,42 @@ class ModelStep(StepDecl):
         elif not name and "shadow_pricing" in self.options:
             return Meets("shadow pricing", summed=True)  # the expected method adds up every chooser's demand
         return Meets()
+
+    def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
+        chooser, alternatives = self._chooses(partitioned)
+        if alternatives:
+            return InBlocks(
+                refused=f"has {chooser} choose among {alternatives}, which blocks divide between them, so each block "
+                "would offer its own households' only; run the project without --blocks"
+            )
+        split, whole = self._hook_divided(project, partitioned)
+        return InBlocks(refused=f"has a then: hook that {_partial_answer(split, whole)}" if split and whole else "")
+
+    def alone(self, project: Project, partitioned: frozenset[str]) -> str:
+        chooser, alternatives = self._chooses(partitioned)
+        if alternatives:
+            return f"has {chooser} choose among {alternatives}, which each process holds a share of"
+        split, whole = self._hook_divided(project, partitioned)
+        if split and whole:
+            return (
+                f"has a then: hook that reads {split} (a share in each process) and writes {whole} (which every process "
+                "holds whole)"
+            )
+        return ""
+
+    def _chooses(self, partitioned: frozenset[str]) -> tuple[str, str]:
+        """Its choosers, and the table of alternatives they choose from when blocks divide it, else ''."""
+        model = self.load()
+        if isinstance(model, EntityChoice):
+            return model.chooser, model.alternatives if model.alternatives in partitioned else ""
+        among = getattr(model, "alternatives_from", None)
+        return model.choosers, among if isinstance(among, str) and among in partitioned else ""
+
+    def _hook_divided(self, project: Project, partitioned: frozenset[str]) -> tuple[str, str]:
+        """_divided of its then: hook, which is also handed what the model's choosers chose; ("", "") without one."""
+        if "then" not in self.options:
+            return "", ""
+        return _divided(project._contract(self), partitioned, [self._chooses(partitioned)[0]])
 
     def before(self, checks: StepChecks) -> None:
         checks.g.spec_files[checks.sid] = [Path(self.target)]  # describe adds the files the spec names
@@ -588,14 +641,9 @@ class PythonStep(StepDecl):
             detail.append("skims " + ", ".join(declared))
             checks.g.draw_skims(checks.sid, ", ".join(declared))
 
-    def _divided(self, c: Contract, partitioned: frozenset[str]) -> tuple[str, str]:
-        """The tables it reads that blocks divide between them, and what it writes that every block holds whole."""
-        whole = [*(t for t in c.written() if t not in partitioned), *sorted(c.measures)]
-        return ", ".join(sorted(t for t in c.reads if t in partitioned)), ", ".join(whole)
-
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
         c = project._contract(self)
-        split, whole = self._divided(c, partitioned)
+        split, whole = _divided(c, partitioned)
         if c.skims:
             if not loop:
                 return InBlocks(refused="writes skims, which a block cannot do; run the project without --blocks")
@@ -611,7 +659,8 @@ class PythonStep(StepDecl):
                 )
             return InBlocks(ONCE, "runs once a pass, after the blocks, on the whole region's matrices")
         if not c.changes:
-            if split:
+            whole_log = split == LOG and not loop  # what the combine phase holds, and a pass's last process does not
+            if split and not whole_log:
                 return InBlocks(
                     refused=f"changes nothing in the world and reads {split}, "
                     "which blocks divide between them, so it would see one block's households only." + SUMMARY_HINT
@@ -620,16 +669,12 @@ class PythonStep(StepDecl):
                 return InBlocks(ONCE, "runs once a pass, after the blocks")
             return InBlocks(COMBINE, "runs once, after every block")
         if whole and split:
-            return InBlocks(
-                refused=f"reads {split} (which blocks divide between them) and "
-                f"writes {whole} (which every block holds whole), so each block would write its own "
-                "households' answer." + SUMMARY_HINT
-            )
+            return InBlocks(refused=_partial_answer(split, whole))
         return InBlocks()
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         c = project._contract(self)
-        split, whole = self._divided(c, partitioned)
+        split, whole = _divided(c, partitioned)
         if c.skims:
             return "writes skims"
         if split and not c.changes:
@@ -820,14 +865,17 @@ class MatricesStep(StepDecl):
             if model not in project.log.models:
                 raise DataError(f"{where}: mode model {model!r} has no choices in the log; run it before this step")
             df = project.log.choices(model, run=project.run_id, columns=["model", "key", "option", "weight"])
-            if not df.height:
+            if not df.height and project._team.alone:  # in a block, the others may have some
                 raise DataError(f"{where}: mode model {model!r} made no choices")
             modes = project.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
         large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
+        rows = ctx.table(table)
+        if project._team.rank and table not in partitioned_entities(project.declarations):
+            rows = rows.clear()  # every process holds the whole table: the first one counts its trips
         raw = sum_trips(
             where,
             self.target,
-            ctx.table(table),
+            rows,
             key,
             o,
             modes,

@@ -10,6 +10,11 @@ can change between releases, and no compatibility shims are kept.
 - **A smaller choice log**, with the same choices: 59% less on the disk for the whole Bay Area under `method: eet` (3.26 GB, now 1.34 GB), and
   39% less under `method: monte_carlo` (50,000 households). It keeps seven digits of `prob`, `logsum` and `margin`, and a run in blocks leaves
   one file for each model, not one for each block.
+- **A run in blocks (`--blocks`, `--workers`, `--memory`) gives what the run in one piece gives** in five more cases. `od_matrices` from a table that
+  belongs to no household, such as trucks, counted its trips once for every block. A road assignment in a loop did not see what the pass had
+  written to the zones. Tours scheduled in the blocks forgot the person's tours scheduled before them. Choices made by zones were logged once
+  for every block. A step or a `then:` hook that wrote a count of the choice log to the zones wrote one block's count: it is now refused, with the way out.
+  A step that waits for every block also reads the whole log in a run with `--no-save`.
 - **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
   the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
   make fewer choices again than with it.

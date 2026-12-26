@@ -92,7 +92,7 @@ from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed
 from .world.inputs import SAMPLE_OPTION, adapter, load_inputs
 from .world.layout import Layout
-from .world.links import end_households, households_of, link_path
+from .world.links import end_households, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
 from .world.model_files import model_files, read_model_files
 from .world.store import World
@@ -717,7 +717,8 @@ class Project:
             finally:
                 self.world._keep_derived(self._step_reads.wanted(step, plan, after=True))
             if result is not None:
-                row["rows"] = len(result.keys)
+                again = self._team.rank and result.chooser not in partitioned_entities(self.declarations)
+                row["rows"] = 0 if again else len(result.keys)  # every block holds a whole table: the first counts it
             row.update(engines.row())
             row["all_at_once"] = "; ".join(reasons) or None
         return result

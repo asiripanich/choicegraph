@@ -28,6 +28,7 @@ from ..project import Project
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
 from ..world.layout import Layout, block_saves, shared_saves
+from ..world.links import partitioned_entities
 from .block_plan import Plan
 from .combine import write_sums
 from .processes import Job
@@ -45,13 +46,18 @@ class PhaseResult:
     made: dict[str, Made]  # what the steps so far were made of (core.saved.resume)
 
 
+def _logged(project: Project) -> int:
+    """The choice rows in its log. Every process holds the choices of a whole table (zones), and the first counts them."""
+    return project.log.count(partitioned_entities(project.declarations) if project._team.rank else None)
+
+
 def _result(project: Project, logged: int = 0) -> PhaseResult:
     """logged: the choice rows its log held before the phase."""
     households = project.world._rows.get(HOUSEHOLDS)
     skip = project._skip
     return PhaseResult(
         Carried(skip.total(), skip.ids, project.world.skim_catalog.version_records(), project._loop),
-        rows=project.log.count() - logged,
+        rows=_logged(project) - logged,
         households=0 if households is None else households.height,
         peak=memory().peak,
         steps=project.progress.rows,
@@ -129,12 +135,11 @@ class OncePass:
     """What a pass does once for the whole region: add up the blocks' shares of the loop's matrices, average them over the
     passes, and run the steps that need them (the road assignment)."""
 
-    start: Path  # the save of the steps before the loop
-    saves: list[Path]  # of the pass's blocks
+    saves: list[Path]  # of the pass's blocks, which hold the pass's own tables: each has every row of those read here
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         plan = job.plan
-        project = Project._load(self.start, only=_tables_read(plan), run_dir=job.folder, carried=job.carried)
+        project = Project._load(self.saves[0], only=_tables_read(plan), run_dir=job.folder, carried=job.carried)
         project.graph = plan.graph
         for s in plan.steps_in(BLOCKS, "in"):
             project.declarations.packages[s.package].steps[s.index].sum_blocks(project, self.saves)
@@ -171,7 +176,7 @@ class Block:
         project = Project._resume(mine(self.saves), where, team=team, keep_log=self.keep_log, carried=job.carried)
         project._earlier_saves = [mine(saves) for saves in self.earlier]
         project.graph = job.plan.graph
-        logged = project.log.count()
+        logged = _logged(project)
         project._run_to(len(project.plan) if self.stop is None else self.stop, loops=False)
         if self.sums:
             write_sums(project, where)

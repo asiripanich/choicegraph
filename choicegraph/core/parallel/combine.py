@@ -136,10 +136,12 @@ def finish(job: Job, before: list[Path], saves: list[Path], tell: Tell, looped: 
 def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | None) -> None:
     plan, folder, saving, carried = job.plan, job.folder, job.out is not None, job.carried
     assert carried is not None  # the phases before this one ran
+    later = plan.in_phase(COMBINE)
+    merging = saving or bool(later)  # the steps put off read every block's choices and tables, also with --no-save
     decl = job.request.decl()
     declarations = decl.declarations(job.request.packages)
     save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
-    if saving:
+    if merging:
         meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
         if looped is None:
             skipped, steps = read_skipped([*before, *saves]), [read_steps(before), read_steps(saves)]
@@ -163,13 +165,13 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         base = folder
         packages = job.request.packages or decl.packages
         sums = read_sums(declarations, packages, saves)
-        later = [declarations.packages[p.package].steps[p.index] for p in plan.in_phase(COMBINE)]
+        put_off = [declarations.packages[p.package].steps[p.index] for p in later]
         parts = {} if job.segments is None else kept.read_parts(saves)
         more = [] if job.segments is None else kept.reads(declarations, list(packages), job.segments, parts)
-        only = needed(declarations, packages, sums, later, more)
+        only = needed(declarations, packages, sums, put_off, more)
     else:
         base, only, sums, parts = before[0], {}, {}, {}
-    project = Project._load(base, only=only, run_dir=folder if saving else None)
+    project = Project._load(base, only=only, run_dir=folder if merging else None)
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
     if looped is not None:
         assert plan.loop is not None  # `looped` is what a loop in passes leaves
@@ -178,7 +180,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         if plan.loop is not None and plan.loop.holds(planned.position):
             continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
         loaded.packages[planned.package].steps[planned.index].sum_blocks(project, saves)
-    for planned in plan.in_phase(COMBINE):
+    for planned in later:
         project._run_once(planned.package, planned.index)
     if saving:
         for planned in plan.in_phase(BLOCKS):

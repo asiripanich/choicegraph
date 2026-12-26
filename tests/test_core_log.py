@@ -226,7 +226,7 @@ def test_the_logs_of_blocks_become_one(world, tmp_path):
         log._stream_to(part)
         if options:
             _modes(log, options=options)
-    ChoiceLog._merge(parts, tmp_path / "whole", tmp_path / "outputs")
+    ChoiceLog._merge(parts, tmp_path / "whole", tmp_path / "outputs", frozenset({"tours"}))
     whole = ChoiceLog.load(tmp_path / "whole", tmp_path / "outputs")
     assert whole.view("tour_mode")["tour_mode"].to_list() == ["car", "walk", "walk", *["bus"] * 5]
     assert whole.reasons.height == 16
