@@ -1,0 +1,9 @@
+# How people travel. Tour mode and the mode of tours from work share their coefficients, so they are fitted together.
+survey: ../../../survey
+models:
+  tour_mode_choice: {observed: tours.mode_seen}
+  atwork_subtour_mode_choice: {observed: tours.mode_seen}
+  trip_mode_choice: {observed: trips.mode_seen}
+parameters:   # each coefficient by itself
+- {rows: {tour_mode_choice: "*"}, group: each}
+- {rows: {trip_mode_choice: "*"}, group: each}

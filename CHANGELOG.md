@@ -41,6 +41,8 @@ can change between releases, and no compatibility shims are kept.
 - **Carry on a calibration that stopped**: `choicegraph calibrate NAME --resume` goes on from the last pass, after Ctrl-C, a failure or a killed
   process, and ends in the same coefficients as one that never stopped. With `--passes` it gives more passes to one that used them up. When a target
   has changed since, it starts from the best shifts so far.
+- A calibration that stopped at one of its `bounds:` can be run again after `--accept`. The rounding of the shift could leave a coefficient less than
+  a millionth over the bound, and the next `lint` or `calibrate` then refused it.
 
 ### The browser app
 

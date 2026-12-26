@@ -1,0 +1,18 @@
+# What a household does in a day: who goes to work or school, who else goes out, and what they do together.
+survey: ../../../survey
+models:
+  cdap:
+  mandatory_tour_frequency:
+  joint_tour_frequency:
+  joint_tour_composition:
+  joint_tour_participation:
+  non_mandatory_tour_frequency:
+parameters:   # each coefficient by itself
+- {rows: {cdap: "*"}, group: each}
+- {rows: {mandatory_tour_frequency: "*"}, group: each}
+- {rows: {joint_tour_frequency: "*"}, group: each}
+- {rows: {joint_tour_composition: "*"}, group: each}
+- {rows: {joint_tour_participation: "*"}, group: each}
+- {rows: {non_mandatory_tour_frequency: "*"}, group: each}
+fixed:
+  cdap: ["share*", "asc[*/H]"]   # shares, not coefficients; and the base

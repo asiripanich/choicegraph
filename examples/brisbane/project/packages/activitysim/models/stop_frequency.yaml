@@ -1,0 +1,64 @@
+# How many stops a tour makes on the way out and on the way back.
+model: stop_frequency
+type: mnl
+unit: tours
+coefficients: stop_frequency.csv
+files: {stop_alts: stop_frequency_alternatives.csv}
+prepare:
+  derived:
+    origin: tour_origin
+    return_purpose: where(tour_category == 'atwork', 'work', 'home')
+    km: min(where(isnull(destination), 0, skim('CAR_DIST', 'MD', tour_origin, destination)), 60)
+    female: person.female
+    adult: person.adult
+    parent: person.adult and person.household.num_children > 0
+    single: person.household.hhsize == 1
+    other_tours: min(person.num_mand + person.num_non_mand + person.num_joint_tours - 1, 3)
+    out_7_to_8: start == 7 or start == 8
+    back_after_18: end >= 19
+alternatives: [0out_0in, 0out_1in, 0out_2in, 0out_3in, 1out_0in, 1out_1in, 1out_2in, 1out_3in,
+               2out_0in, 2out_1in, 2out_2in, 2out_3in, 3out_0in, 3out_1in, 3out_2in, 3out_3in]
+keys:
+  purpose: {from: chooser.primary_purpose, values: [work, school, univ, escort, shopping, eatout, othmaint, social, othdiscr, atwork]}
+attributes:
+  0out_0in: {out: 0, back: 0, stops: 0, both: 0, second_out: 0, third_out: 0, second_back: 0, third_back: 0, first_out: 0, first_back: 0}
+  0out_1in: {out: 0, back: 1, stops: 1, both: 0, second_out: 0, third_out: 0, second_back: 0, third_back: 0, first_out: 0, first_back: 1}
+  0out_2in: {out: 0, back: 2, stops: 2, both: 0, second_out: 0, third_out: 0, second_back: 1, third_back: 0, first_out: 0, first_back: 1}
+  0out_3in: {out: 0, back: 3, stops: 3, both: 0, second_out: 0, third_out: 0, second_back: 1, third_back: 1, first_out: 0, first_back: 1}
+  1out_0in: {out: 1, back: 0, stops: 1, both: 0, second_out: 0, third_out: 0, second_back: 0, third_back: 0, first_out: 1, first_back: 0}
+  1out_1in: {out: 1, back: 1, stops: 2, both: 1, second_out: 0, third_out: 0, second_back: 0, third_back: 0, first_out: 1, first_back: 1}
+  1out_2in: {out: 1, back: 2, stops: 3, both: 1, second_out: 0, third_out: 0, second_back: 1, third_back: 0, first_out: 1, first_back: 1}
+  1out_3in: {out: 1, back: 3, stops: 4, both: 1, second_out: 0, third_out: 0, second_back: 1, third_back: 1, first_out: 1, first_back: 1}
+  2out_0in: {out: 2, back: 0, stops: 2, both: 0, second_out: 1, third_out: 0, second_back: 0, third_back: 0, first_out: 1, first_back: 0}
+  2out_1in: {out: 2, back: 1, stops: 3, both: 1, second_out: 1, third_out: 0, second_back: 0, third_back: 0, first_out: 1, first_back: 1}
+  2out_2in: {out: 2, back: 2, stops: 4, both: 1, second_out: 1, third_out: 0, second_back: 1, third_back: 0, first_out: 1, first_back: 1}
+  2out_3in: {out: 2, back: 3, stops: 5, both: 1, second_out: 1, third_out: 0, second_back: 1, third_back: 1, first_out: 1, first_back: 1}
+  3out_0in: {out: 3, back: 0, stops: 3, both: 0, second_out: 1, third_out: 1, second_back: 0, third_back: 0, first_out: 1, first_back: 0}
+  3out_1in: {out: 3, back: 1, stops: 4, both: 1, second_out: 1, third_out: 1, second_back: 0, third_back: 0, first_out: 1, first_back: 1}
+  3out_2in: {out: 3, back: 2, stops: 5, both: 1, second_out: 1, third_out: 1, second_back: 1, third_back: 0, first_out: 1, first_back: 1}
+  3out_3in: {out: 3, back: 3, stops: 6, both: 1, second_out: 1, third_out: 1, second_back: 1, third_back: 1, first_out: 1, first_back: 1}
+utilities:
+- p.first_out[purpose] * first_out
+- p.second_out * second_out
+- p.third_out * third_out
+- p.first_back[purpose] * first_back
+- p.second_back * second_back
+- p.third_back * third_back
+- p.both * both
+- p.hours_out * (first_out * log(1 + chooser.duration))
+- p.hours_back * (first_back * log(1 + chooser.duration))
+- p.hours_more * ((second_out + second_back) * log(1 + chooser.duration))
+- p.km_out * (out * log(1 + chooser.km))
+- p.km_back * (back * log(1 + chooser.km))
+- p.joint * (stops * chooser.is_joint)
+- p.female * (stops * (chooser.adult and chooser.female))
+- p.parent_out * (out * chooser.parent)
+- p.parent_back * (back * chooser.parent)
+- p.child * (stops * (not chooser.adult))
+- p.single * (stops * chooser.single)
+- p.other_tours * (stops * chooser.other_tours)
+- p.on_foot_or_bike * (stops * chooser.on_foot_or_bike)
+- p.by_transit * (stops * chooser.by_transit)
+- p.shared_car * (stops * (chooser.tour_mode == 'SHARED2' or chooser.tour_mode == 'SHARED3'))
+- p.out_7_to_8 * (out * chooser.out_7_to_8)
+- p.back_after_18 * (back * chooser.back_after_18)

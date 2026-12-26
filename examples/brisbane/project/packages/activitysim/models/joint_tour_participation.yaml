@@ -1,0 +1,46 @@
+# Whether each member of the household goes on the joint tour. The step draws again when the party does not fit the
+# tour's composition. In a household where hardly anyone would go it stops after 5,000 draws, and all who can go do.
+with: {force: true}
+model: joint_tour_participation
+type: mnl
+unit: joint_tour_participants
+coefficients: joint_tour_participation.csv
+prepare:
+  python: windows.participant_overlaps
+  adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
+  derived:
+    adult: person.adult
+    travel_active: person.travel_active
+    ptype: person.ptype
+    mandatory_day: person.cdap_activity == 'M'
+    others: person.household.num_travel_active - 2
+    active_adults: person.household.num_active_adults
+    active_children: person.household.num_active_children
+    mixed: tour.composition == 'mixed'
+    adults_only: tour.composition == 'adults'
+    children_only: tour.composition == 'children'
+    discretionary: tour.tour_type == 'othdiscr' or tour.tour_type == 'social'
+    eatout: tour.tour_type == 'eatout'
+    free: log(1 + max(time_window_overlap_adult, max(time_window_overlap_child, time_window_overlap_adult_child)))
+alternatives: [participate, not_participate]
+utilities:
+- p.adult_with_adults[alt] * (chooser.adult and chooser.adults_only)
+- p.adult_with_children[alt] * (chooser.adult and chooser.mixed)
+- p.child_with_adults[alt] * (not chooser.adult and chooser.mixed)
+- p.young_child_with_adults[alt] * (chooser.ptype == 8 and chooser.mixed)
+- p.mandatory_day[alt] * chooser.mandatory_day
+- p.retired[alt] * (chooser.ptype == 5)
+- p.discretionary[alt] * chooser.discretionary
+- p.eatout[alt] * chooser.eatout
+- p.others[alt] * min(chooser.others, 3)
+- p.free[alt] * chooser.free
+availability:
+  participate: >-
+    chooser.travel_active and not (chooser.adults_only and not chooser.adult)
+    and not (chooser.children_only and chooser.adult)
+  # someone the tour cannot do without: two adults, two children, or one of each
+  not_participate: >-
+    not (chooser.travel_active and chooser.adult and chooser.adults_only and chooser.active_adults < 3)
+    and not (chooser.travel_active and chooser.adult and chooser.mixed and chooser.active_adults < 2)
+    and not (chooser.travel_active and not chooser.adult and chooser.children_only and chooser.active_children < 3)
+    and not (chooser.travel_active and not chooser.adult and chooser.mixed and chooser.active_children < 2)

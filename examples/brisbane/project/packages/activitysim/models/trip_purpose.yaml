@@ -1,0 +1,11 @@
+# What each stop of a tour is for: the survey's shares, by the tour's purpose, the direction, whether the tour starts before nine
+# and whether a child makes it. The last trip of each direction goes to the tour's place or home and has nothing to choose.
+model: trip_purpose
+unit: trips
+prepare:
+  derived:
+    early: tour.start < 9
+    child: person.age < 18
+probabilities:
+  table: ../../../inputs/stop_purposes.csv   # ../../../../build.py makes it from the survey
+  match: [primary_purpose, outbound, early, child]
