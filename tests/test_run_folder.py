@@ -154,8 +154,11 @@ def takes(step):
     \"""Another machine starts a run of the same name in the folder.\"""
     import json
     folder = step.project.run_dir
-    folder.rename(folder.with_name("moved"))
-    folder.mkdir()
+    try:
+        folder.rename(folder.with_name("moved"))
+        folder.mkdir()
+    except PermissionError:  # Windows moves no folder with an open file, here the run's log: the other writes over it
+        pass
     (folder / "run.json").write_text(json.dumps({"status": "running", "key": "another's", "pid": 1, "host": "another"}))
 """
 
@@ -174,7 +177,9 @@ def test_a_run_stops_once_another_took_its_folder(city, capsys, how):
     assert (
         "no longer holds this run" in said.err and f"{base} holds another run now, which is left as it is" in said.out
     )
-    assert {p.name for p in base.iterdir()} <= {"run.json", "progress.jsonl"} and meta(base)["status"] == "running"
+    assert meta(base)["status"] == "running" and meta(base)["key"] == "another's"
+    if (city / "runs" / "moved").exists():
+        assert {p.name for p in base.iterdir()} <= {"run.json", "progress.jsonl"}
     assert main(["run", str(city), *OPT]) == 2  # it may still go, over there
     assert "still going (process 1 on another machine, another)" in capsys.readouterr().err
 
