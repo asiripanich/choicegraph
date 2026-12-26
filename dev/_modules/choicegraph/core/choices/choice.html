@@ -417,6 +417,9 @@
     <span class="n">shadow</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># shadow pricing: segment, zone, target, modelled, value, iterations, converged</span>
     <span class="n">margin</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># method: eet: how far ahead of the runner-up each choice came</span>
     <span class="n">kept</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># run_prepared(keep=...): the key and the named chooser columns, one row per key</span>
+    <span class="n">rounds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="kc">None</span>  <span class="c1"># a model that chooses in rounds: which round each chooser was in (core.world.log.round_mark)</span>
+    <span class="p">)</span>
 
 <div class="viewcode-block" id="ChoiceResult.empty">
 <a class="viewcode-back" href="../../../../api/extend.html#choicegraph.extend.ChoiceResult.empty">[docs]</a>

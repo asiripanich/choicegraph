@@ -576,6 +576,9 @@ choice. <code class="docutils literal notranslate"><span class="pre">with_coeffi
 is what calibrating one model needs: a second tour has no chance on hours its logged first
 tour fills. A project stopped before the step (<code class="docutils literal notranslate"><span class="pre">run_until</span></code>) is refused with a message that says so; drawing
 the earlier rounds on scratch state is not built.</p></li>
+<li><p><strong>The choosers must still be in the rounds they chose in.</strong> When a later step has numbered the tours again, the call
+stops and names that step. Give the new numbers a column of their own, or stop the project before that step
+(<code class="docutils literal notranslate"><span class="pre">run_until</span></code>) and call the model there.</p></li>
 <li><p><strong>A <code class="docutils literal notranslate"><span class="pre">sequence:</span></code> without a timetable</strong> (vehicle type: each vehicle's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> counts the household's
 vehicles chosen so far) keeps each round's choice on the chooser rows. The call empties the <code class="docutils literal notranslate"><span class="pre">keep:</span></code>
 columns of the logged choosers on scratch tables, runs the step's rounds, each taking its logged choice and

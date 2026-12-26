@@ -619,8 +619,8 @@ shares the skims with the base run.</p></li>
 <section id="transit-skims">
 <h2>Transit skims<a class="headerlink" href="#transit-skims" title="Link to this heading">¶</a></h2>
 <p>With <code class="docutils literal notranslate"><span class="pre">transit:</span></code>, <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> (and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code>) also skims the transit lines in each period, on the
-roads as it just assigned them, and writes the transit skims into the same skim version as the road skims (the models
-read one version at a time, so the two always belong together):</p>
+roads as it just assigned them, and writes the transit skims into the same skim version as the road skims, so the
+two always belong together:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/assign.yaml</span>
 <span class="nt">with</span><span class="p">:</span>
 <span class="w">  </span><span class="c1"># ... the road settings</span>

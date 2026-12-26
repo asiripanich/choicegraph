@@ -32,13 +32,13 @@ writes: [tours.tour_num, tours.tour_count]
 |---|---|---|
 | a table, `tours` | its rows and every column | its rows, every column and every link it holds |
 | a column, `tours.tour_num` | that column (the step is then given only the columns it names) | that column |
-| a link, `tours.person` | | that link |
+| a link, `tours.person` | | that link; a table step returns it as a column, with null for no link |
 | a measure, `travel.logsum` | the measure | publishing it (the step's own package only) |
 | `log` | the choice log | recording choices in the log |
 | a skim, `skims.CAR_TIME` | | writing it into a skim version with `step.write_skims()` (see [skim versions](../skims.md#skim-versions)) |
 
 A column needs no declaration: a column the entity declares is stored, any other
-lasts the run, like `step.attach`.
+lasts the run, like `step.attach`. A column holds one sort of values: text for some rows of a column of numbers is an error.
 
 Name the columns a step reads, `reads: [persons.age, persons.sex]`, and `step.table("persons")`
 (or the `persons` argument of a table step) is cut to those columns, the key, the links and the
@@ -133,7 +133,7 @@ def make_tours(step):
 | `step.new_keys(name, parents)` | keys for new rows made from parent rows, one per parent key |
 | `step.world.new_keys(name, n)` | the next unused keys, for new rows with no parent |
 | `step.draw(name, keys)` | keyed random numbers, one per key |
-| `step.attach(name, table)` | add columns to the entity for the rest of the run, matched by its key; the world does not store them. Rows the table does not have keep what the column held, so the values must be of the same sort: text in some rows and numbers in others is an error |
+| `step.attach(name, table)` | add columns to the entity for the rest of the run, matched by its key; the world does not store them. A column that `entities.yaml` declares is stored, so the derived columns over it follow. Rows the table does not have keep what the column held, so the values must be of the same sort: text in some rows and numbers in others is an error |
 | `step.publish(measure, table)` | publish a measure for other packages |
 | `step.timetable(owner, alternatives)` | the time windows that scheduling models fill, such as those of `persons` over `tdd_alts`: a step that adds or moves scheduled tours marks them there |
 | `step.log` | the choice log |

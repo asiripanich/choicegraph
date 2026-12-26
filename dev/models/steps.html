@@ -400,7 +400,7 @@ function, and what it touches.</p>
 </tr>
 <tr class="row-even"><td><p>a link, <code class="docutils literal notranslate"><span class="pre">tours.person</span></code></p></td>
 <td><p></p></td>
-<td><p>that link</p></td>
+<td><p>that link; a table step returns it as a column, with null for no link</p></td>
 </tr>
 <tr class="row-odd"><td><p>a measure, <code class="docutils literal notranslate"><span class="pre">travel.logsum</span></code></p></td>
 <td><p>the measure</p></td>
@@ -418,7 +418,7 @@ function, and what it touches.</p>
 </table>
 </div>
 <p>A column needs no declaration: a column the entity declares is stored, any other
-lasts the run, like <code class="docutils literal notranslate"><span class="pre">step.attach</span></code>.</p>
+lasts the run, like <code class="docutils literal notranslate"><span class="pre">step.attach</span></code>. A column holds one sort of values: text for some rows of a column of numbers is an error.</p>
 <p>Name the columns a step reads, <code class="docutils literal notranslate"><span class="pre">reads:</span> <span class="pre">[persons.age,</span> <span class="pre">persons.sex]</span></code>, and <code class="docutils literal notranslate"><span class="pre">step.table(&quot;persons&quot;)</span></code>
 (or the <code class="docutils literal notranslate"><span class="pre">persons</span></code> argument of a table step) is cut to those columns, the key, the links and the
 weight, and the columns a derived one is worked out from. A step on a large table then neither
@@ -523,7 +523,7 @@ measures, the function takes a <code class="docutils literal notranslate"><span 
 <td><p>keyed random numbers, one per key</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.attach(name,</span> <span class="pre">table)</span></code></p></td>
-<td><p>add columns to the entity for the rest of the run, matched by its key; the world does not store them. Rows the table does not have keep what the column held, so the values must be of the same sort: text in some rows and numbers in others is an error</p></td>
+<td><p>add columns to the entity for the rest of the run, matched by its key; the world does not store them. A column that <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares is stored, so the derived columns over it follow. Rows the table does not have keep what the column held, so the values must be of the same sort: text in some rows and numbers in others is an error</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.publish(measure,</span> <span class="pre">table)</span></code></p></td>
 <td><p>publish a measure for other packages</p></td>

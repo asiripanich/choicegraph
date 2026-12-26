@@ -521,7 +521,9 @@ draw.</p>
 </div>
 <p>The draw depends on the project's <code class="docutils literal notranslate"><span class="pre">seed</span></code> and each household's id, so runs with the same
 seed use the same households, whatever the file's order, and a bigger sample holds every
-household of a smaller one. <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> divides trips by the sampled share, so an
+household of a smaller one. It works the same in a project whose <code class="docutils literal notranslate"><span class="pre">data:</span></code> function makes the households: a function
+with an argument named <code class="docutils literal notranslate"><span class="pre">sample</span></code> gets the setting and draws by itself (<code class="docutils literal notranslate"><span class="pre">world.sample(&quot;households&quot;,</span> <span class="pre">hh,</span> <span class="pre">sample)</span></code>, which
+saves loading the others), and for any other the households are drawn once it has run. <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> divides trips by the sampled share, so an
 assignment gets everyone's demand
 (<a class="reference internal" href="loops.html#od-matrices"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">expand:</span> <span class="pre">false</span></code></span></a> turns that off). Households picked by id are
 not scaled up.</p>
