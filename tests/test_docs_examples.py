@@ -8,6 +8,7 @@ import yaml
 
 from choicegraph.core.choices.entity_choice import parse_entity_choice
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.tables import matrices
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
 from choicegraph.spec import parse_spec
@@ -74,6 +75,16 @@ def test_the_telework_models_pass_lint_when_copied(tmp_path: Path) -> None:
 def test_the_file_of_final_tables_passes_lint_when_copied(tmp_path: Path) -> None:
     tables = _blocks("extensions/activitysim/final-tables.md")[1]
     assert _on_the_mtc_starter(tmp_path, {"write_tables.yaml": tables}) == []
+
+
+def test_the_classes_of_od_matrices_load_from_the_file_they_are_shown_in(tmp_path: Path) -> None:
+    """In a file that the assignment reads too, which takes its keys; the step's own file does not."""
+    classes = next(b for b in _blocks("models/loops.md") if b.startswith("# models/classes.yaml"))
+    (tmp_path / "classes.yaml").write_text(classes, encoding="utf-8")
+    step = {"from": "tours", "mode": "tour_mode", "origin": "home", "destination": "dest"}
+    step["classes"] = "classes.yaml#classes"
+    _, found = matrices.settings({"od_matrices": step}, "demand", lambda name: tmp_path / name)
+    assert list(found["classes"]) == ["car"]  # the others are for another step and for the assignment
 
 
 def test_docs_have_examples() -> None:
