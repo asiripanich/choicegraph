@@ -285,14 +285,18 @@ def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.nd
 
     order = np.argsort(zones)  # AequilibraE takes the zones in the order of their numbers
     zones, dest, trips = zones[order], dest[order], trips[np.ix_(order, order)]
+    # AequilibraE leaves out a zone, as an origin and as a destination, when its node or its end is on no edge: two edges
+    # for each zone that nobody can use, to its end from a node that nothing reaches and from it to a node with no way on
+    n, link_id, head, tail = len(zones), *(mine[c].to_numpy() for c in ("link_id", "head", "tail"))
+    beyond = 1 + max(int(nodes.max(initial=0)) for nodes in (dest, head, tail))
     network = pd.DataFrame(
         {
-            "link_id": mine["link_id"].to_numpy(),
-            "a_node": mine["head"].to_numpy(),  # AequilibraE's transit graph: a_node is the head
-            "b_node": mine["tail"].to_numpy(),
-            "direction": np.ones(mine.height, np.int8),
-            "freq": mine["pfreq"].to_numpy(),
-            **fields,
+            "link_id": np.append(link_id, link_id.max(initial=0) + np.arange(1, 2 * n + 1)),
+            "a_node": np.concatenate([head, dest, np.full(n, beyond)]),  # a_node is the head in a transit graph
+            "b_node": np.concatenate([tail, np.full(n, beyond + 1), zones]),
+            "direction": np.ones(mine.height + 2 * n, np.int8),
+            "freq": np.append(mine["pfreq"].to_numpy(), np.full(2 * n, np.inf)),
+            **{k: np.append(v, np.zeros(2 * n)) for k, v in fields.items()},
         }
     )
     z = zones.astype(np.int64)
@@ -455,7 +459,9 @@ def _best_strategy(graph: Graph, how: Riding, usable: np.ndarray, measures: list
     shape = (len(graph.zones),) * 2
     found = {m: np.zeros(shape) for m in measures}
     out = _Strategy(found, np.zeros(shape, bool), np.full(shape, np.inf), np.zeros(shape))
-    present = np.isin(graph.zones, mine["tail"].to_numpy())  # zones with a stop in reach (others have no skims)
+    # zones with a walk to a stop or from one (others have no skims)
+    present = np.isin(graph.zones, mine["tail"].to_numpy())
+    present |= np.isin(graph.dest_node + np.arange(len(graph.zones)), mine["head"].to_numpy())
     if not present.any():
         return out
     z, ends = graph.zones[present], graph.dest_node + np.flatnonzero(present)
