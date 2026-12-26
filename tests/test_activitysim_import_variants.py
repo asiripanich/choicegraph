@@ -196,6 +196,26 @@ def test_the_segments_of_a_location_model_are_those_with_an_id(tmp_path):
     assert "has nothing for the segment middle" in next(m.note for m in report.models if m.model == "school_location")
 
 
+def test_a_destination_without_logsum_settings_reads_its_logsums_as_0(tmp_path):
+    """LOGSUM_SETTINGS left blank: ActivitySim works out no logsum, and fills its columns with 0."""
+    destinations = ["workplace_location", "non_mandatory_tour_destination", "trip_destination"]
+    files = {f"{name}.yaml": theirs("prototype_mtc", f"{name}.yaml") for name in destinations}
+    files = {name: re.sub("LOGSUM_SETTINGS: .*", "LOGSUM_SETTINGS:", text) for name, text in files.items()}
+    report = variant(tmp_path, MTC, destinations, files)
+    for name in destinations:
+        made = model(tmp_path, name)
+        assert not {"logsums", "logsum_inputs"} & {*made} and "logsum." not in str(made)
+    assert "p.coef_mode_logsum * 0" in model(tmp_path, "workplace_location")["utilities"]
+    zeros = [note for note in report.notes if "without LOGSUM_SETTINGS (ActivitySim gives it 0): read as 0" in note]
+    assert [note.split(" without")[0] for note in zeros] == [
+        "workplace_location: reads mode_choice_logsum",
+        "non_mandatory_tour_destination: reads mode_choice_logsum",
+        "trip_destination: reads od_logsum",
+        "trip_destination: reads dp_logsum",
+    ]
+    assert not any("logsum" in str(problem) for problem in describe(tmp_path / "out").problems)
+
+
 def test_a_sample_keeps_its_own_coefficients(tmp_path):
     """A region may calibrate the sample's distance apart from the model's: the two were in one file, the model's."""
     name = "non_mandatory_tour_destination_sample.csv"

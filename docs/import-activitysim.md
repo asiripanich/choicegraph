@@ -185,6 +185,8 @@ Some of ActivitySim's ways to write a row need care:
 - **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land
   use columns that `destination_choice_size_terms.csv` gives, with the row's own coefficient. A zone with no size
   is not available.
+- **A destination choice with no `LOGSUM_SETTINGS`**, or a blank one, has no `logsums:`, and a row that reads a logsum reads
+  0, as in ActivitySim. The notes name it.
 - **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut`
   outside its bins, a person whose household has no row in a `groupby`. A comparison with a blank is false, as
   in pandas, and `!=` is true. The import does this for the columns that may be blank: those that a row of the configs
