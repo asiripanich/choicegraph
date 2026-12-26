@@ -11,13 +11,13 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --w
 ```
 
 It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (6 minutes more),
-calibrates them in five stages (17 minutes more), and prints the largest difference from the values in the repository, model by model.
+calibrates them in five stages (17 to 30 minutes more), and prints the largest difference from the values in the repository, model by model.
 
 ## Will the numbers be the same?
 
 | Files | Numbers |
 | --- | --- |
-| **The same as ours** | All the same. We did it in a fresh copy of the repository: all 1,304 estimated and all 501 calibrated coefficients came out the same. On another kind of machine the last digits may differ. |
+| **The same as ours** | The 1,304 estimates come out the same. On another kind of machine the last digits may differ. The 501 calibrated coefficients in the repository were found with the solver as it was before [its last change](https://github.com/asiripanich/choicegraph/blob/main/CHANGELOG.md), and half of them now come out within 0.03. The largest difference is 0.9, for cycling on escort tours, which [the targets barely hold](calibration.md#does-anything-hold-this-shift). Nearly as many targets are met: 399 of 424, and 400 before. |
 | **Others** | A little different. We tried it with a timetable of one day later and a map of one month earlier: 95% of the estimates moved by less than half their standard error. In a run, the share of every mode stayed within 0.3 points, and boardings of transit within 2%. |
 
 **Yours will most likely be newer.** Two publishers do not keep their old files, so the build takes what they have today, warns, and goes on.

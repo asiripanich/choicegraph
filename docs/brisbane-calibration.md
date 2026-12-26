@@ -59,7 +59,8 @@ $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane
 
 ## What did not come right
 
-24 of the 424 numbers stayed outside, and nothing that may move brings them in. Most rest on few people or few hours. These say something:
+24 of the 424 numbers stayed outside, and nothing that may move brings them all in. By our estimate about 12 of them could come in, but
+the others would then be further from the survey: the sum of the squared gaps would more than double. Most rest on few people or few hours. These say something:
 
 - **Students who go to work.** Of the university students who went to work or class on a day, one in four went to work, and one in twenty in
   the model. Their constants are shared with school pupils who may work. Only 75 students stand behind that number, so we did not give them
