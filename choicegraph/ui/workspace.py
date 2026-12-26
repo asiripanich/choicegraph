@@ -376,6 +376,24 @@ class Workspace:
         ]
         return {"error": None, "steps": steps, "loops": loops, "taken_out": taken_out}
 
+    def graph(self) -> dict:
+        """The model system as the Graph screen draws it, the id each of its steps has in the app, and what is wrong with
+        a step."""
+        from ..core.lint.render import as_dict
+        from ..core.packages.depends import node_id
+
+        state = self.state()
+        if state.loaded is None:
+            return {"error": state.error}
+        loaded = state.loaded
+        ids = {node_id(package, index): sid for sid, (package, index) in loaded.ids.items()}
+        wrong: dict[str, list[str]] = {}
+        for fault in self._faults(loaded):
+            for sid in fault.steps:
+                wrong.setdefault(sid, []).append(fault.text)
+        marks = {node: "\n".join(wrong[sid]) for node, sid in ids.items() if sid in wrong}
+        return {"error": None, "graph": as_dict(loaded.graph), "ids": ids, "marks": marks}
+
     @staticmethod
     def _kind(step: "StepDecl") -> str:
         """What the page calls the step: a choice model, a step of an extension's code, or the project's own code."""

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs"))
-from _look import FONT, token
+from _look import FONT, alone, token
 
 CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
 TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
@@ -411,6 +411,46 @@ def region_vs(path):
     path.write_text("\n".join(out) + "\n")
 
 
+def readme(folder):
+    """The README's chart: MTC, 100,000 households and the whole region, light and dark (the README has no style sheet)."""
+    ink = token("ink")
+    out = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" '
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="760" height="330" rx="8" fill="{PAPER}"/>',
+        f'<rect x="20" y="16" width="11" height="11" rx="2" fill="{CG}"/><text x="37" y="26">choicegraph 0.1.0</text>',
+        f'<rect x="164" y="16" width="11" height="11" rx="2" fill="{ASIM}"/><text x="181" y="26">ActivitySim 1.6.0 with sharrow</text>',
+    ]
+
+    def panel(x, y, title, rows, plot):
+        """`rows` are (name, ours, theirs, what each bar says), in one unit."""
+        out.append(f'<text x="{x}" y="{y}" font-size="15" font-weight="600" fill="{ink}">{title}</text>')
+        most = max(max(ours, theirs) for _, ours, theirs, _ in rows)
+        for i, (name, ours, theirs, said) in enumerate(rows):
+            top = y + 16 + 62 * i
+            out.append(f'<text x="{x}" y="{top + 26}">{name}</text>')
+            for k, (v, fill, words) in enumerate(((ours, CG, said[0]), (theirs, ASIM, said[1]))):
+                wide, high = max(plot * v / most, 3), top + 22 * k
+                look = f'font-weight="600" fill="{ink}"' if k == 0 else ""
+                out.append(f'<rect x="{x + 56}" y="{high}" width="{wide:.1f}" height="19" rx="3" fill="{fill}"/>')
+                out.append(f'<text x="{x + 62 + wide:.1f}" y="{high + 14}" {look}>{words}</text>')
+
+    (_, one, one_asim), (_, four, four_asim) = TESTS[:2]
+    names = ("1 core", "4 cores")
+    pairs = ((one, one_asim), (four, four_asim))
+    time = [(n, a[0], b[0], (f"{a[0]:g} s", f"{b[0]:g} s")) for n, (a, b) in zip(names, pairs)]
+    memory = [(n, a[1], b[1], (f"{a[1]:.1f} GB", f"{b[1]:.1f} GB")) for n, (a, b) in zip(names, pairs)]
+    panel(20, 62, "Run time, 100,000 households", time, 230)
+    panel(400, 62, "Peak memory, 100,000 households", memory, 210)
+    whole = [("8 cores", 6.3, 119.75, ("6.3 minutes, all households in one run", "2 hours, ten runs of a tenth"))]
+    panel(20, 226, "Run time, the whole region: 2.9 million households", whole, 430)
+    said = "MTC, the San Francisco Bay Area. Shorter is better. Both on the same laptop, each held to 32 GB of memory."
+    out.append(f'<text x="20" y="314" font-size="12">{said}</text>')
+    out.append("</svg>")
+    for name, dark in (("light", False), ("dark", True)):
+        (folder / f"v010-readme-{name}.svg").write_text(alone("\n".join(out) + "\n", dark))
+
+
 GAPS = [  # gap in standard errors, expected by chance, seen as run, seen with the four causes removed
     ("over 3", 56, 99, 57),
     ("over 4", 12, 50, 13),
@@ -551,3 +591,4 @@ if __name__ == "__main__":
     gaps(d / "v010-gaps.svg")
     memory_profile(d / "v010-memory-profile.svg")
     memory_1v8(d / "v010-memory-1v8.svg")
+    readme(d)

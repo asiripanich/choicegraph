@@ -1,7 +1,6 @@
 """The model system as a graph, and the choicegraph command."""
 
 import argparse
-import hashlib
 import html
 import json
 import re
@@ -12,7 +11,6 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import build_parser, main as cli
-from choicegraph.core.lint import graph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import FORMATS, to_dot, to_html, to_json, to_mermaid, to_svg
 from citydata import CITY
@@ -53,19 +51,12 @@ def test_the_html_page_holds_everything_it_needs():
     assert data == json.loads(to_json(g))  # whole: the </script> in it did not end the script
     assert "<li>a &lt;/script&gt;&lt;b&gt;problem&lt;/b&gt; with {{name}} in it</li>" in page
     assert html.escape(to_mermaid(g)) in page
-    assert "vis.Network" in page and "@version 10.1.7" in page
-    # nothing is fetched: no src, no stylesheet, no link out, no source map
-    assert not re.search(
-        r"""(src|href)=["'](?!#)|@import|sourceMappingURL=vis""", page.replace(slot(page, "<script>"), "")
-    )
-    assert "sourceMappingURL=vis" not in page
-    assert page.count("<script") == page.count("</script>") == 3
-
-
-def test_vis_network_is_the_file_its_note_names():
-    folder = Path(graph.__file__).parent / "graph_page"
-    digest = hashlib.sha256((folder / "vis-network.min.js").read_bytes()).hexdigest()
-    assert digest in (folder / "README.md").read_text(encoding="utf-8")
+    assert (
+        "function drawGraph(" in slot(page, '<script type="module">') and ".g-draw" in page
+    )  # the drawing and its styles
+    # nothing is fetched: no src, no stylesheet, no import, no link out
+    assert not re.search(r"""(src|href)=["'](?!#)|@import|^import """, page, re.M)
+    assert page.count("<script") == page.count("</script>") == 2
 
 
 @pytest.mark.slow

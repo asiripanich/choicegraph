@@ -1,6 +1,7 @@
 """`choicegraph ui`: the model reader, the workspace the screens read, and the server's token and host checks."""
 
 import hashlib
+import http.client
 import json
 import re
 import socket
@@ -13,7 +14,7 @@ import pytest
 
 from choicegraph.errors import SpecError
 from choicegraph.ui import model as ui_model
-from choicegraph.ui.server import STATIC, App, serve
+from choicegraph.ui.server import SHARED, STATIC, App, serve
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -135,6 +136,25 @@ def test_a_problem_of_a_spec_that_several_steps_read_is_listed_once_at_the_steps
     assert reader["problems"] == [] and reader["reads_unfit"] == modes
 
 
+def test_the_graph_screen_gets_what_the_exported_page_draws_and_which_step_has_a_problem(tmp_path):
+    from choicegraph.core.lint.graph import describe
+    from choicegraph.core.lint.render import as_dict
+
+    root = copy_city(tmp_path / "city")
+    ws = Workspace(root)
+    got = ws.graph()
+    assert got["error"] is None and got["marks"] == {} and got["graph"] == as_dict(describe(root))
+    called = {n["id"]: n["label"] for n in got["graph"]["nodes"] if n["order"]}
+    assert {node: sid.split(".")[1] for node, sid in got["ids"].items()} == called
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    was = spec.read_text()
+    spec.write_text(was.replace("p.asc[income_group, alt]", "p.asc[income_group, alt] + make_tours"))
+    marks = ws.graph()["marks"]
+    assert [called[node] for node in marks] == ["tour_mode"] and "make_tours" in "".join(marks.values())
+    (root / "project.yaml").write_text("name: [")
+    assert ws.graph()["error"]
+
+
 def test_an_edit_to_a_file_is_read_on_the_next_request(tmp_path):
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)
@@ -181,6 +201,12 @@ def test_another_host_name_and_paths_outside_static_are_refused(app):
     assert get(app, "/api/steps", host="evil.example:80")[0] == 403  # a name that points here
     assert get(app, "/static/../server.py")[0] == 404
     assert get(app, "/static/app.js")[0] == 200
+    assert get(app, "/static/graph/page.html")[0] == 404  # of the shared folder only what the app uses
+
+
+def test_the_app_and_the_exported_page_draw_the_graph_with_the_same_files(app):
+    for name, path in SHARED.items():
+        assert get(app, f"/static/{name}") == (200, path.read_bytes())
 
 
 def test_the_vendored_library_is_the_one_its_readme_names():
@@ -192,7 +218,8 @@ def test_the_vendored_library_is_the_one_its_readme_names():
 def test_the_page_imports_only_files_that_ship():
     for js in Path(STATIC).glob("*.js"):
         for ref in re.findall(r'from "(\./[^"]+)"', js.read_text(encoding="utf-8")):
-            assert (STATIC / ref).exists(), f"{js.name} imports {ref}"
+            path = ref.removeprefix("./")
+            assert SHARED.get(path, STATIC / path).is_file(), f"{js.name} imports {ref}"
 
 
 def test_a_port_that_is_taken_is_a_plain_message(ws, app):
@@ -212,3 +239,35 @@ def test_a_page_may_ask_for_all_its_files_at_once(ws):
         for one in asked:
             one.close()
         server.server_close()
+
+
+def test_a_page_keeps_its_connection_and_a_refused_post_ends_it(app):
+    """A page asks for some thirty files. With a connection for each, Windows now and then has no room for the next."""
+    page = http.client.HTTPConnection("127.0.0.1", app.port, timeout=5)
+
+    def ask(method: str, path: str, **more) -> tuple[int, bool]:
+        page.request(method, path, **more)
+        answer = page.getresponse()
+        answer.read()
+        return answer.status, page.sock is not None  # http.client drops the socket when the answer ends the connection
+
+    token = {"X-Token": app.token}
+    assert ask("GET", "/static/app.js") == (200, True)
+    first = page.sock
+    assert ask("GET", "/static/nothing.js") == (404, True)
+    assert ask("GET", "/api/signature", headers=token) == (200, True)
+    assert ask("POST", "/api/no-route", body="{}", headers={**token, "Content-Type": "application/json"}) == (404, True)
+    assert page.sock is first
+    # a body that is not read must not pass for the next request
+    assert ask("POST", "/api/edit", body="GET /static/app.js HTTP/1.1\r\n\r\n") == (403, False)
+    assert ask("POST", "/api/edit", body="text", headers={**token, "Content-Type": "text/plain"}) == (415, False)
+    page.close()
+
+
+def test_a_browser_that_hangs_up_is_not_an_error_on_the_console(app, capfd):
+    for error, said in ((ConnectionResetError(), False), (KeyError("a fault of ours"), True)):
+        try:
+            raise error
+        except Exception:
+            app.handle_error(None, ("127.0.0.1", 1))
+        assert bool(capfd.readouterr().err) is said

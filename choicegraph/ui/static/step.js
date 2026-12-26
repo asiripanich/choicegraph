@@ -14,7 +14,7 @@ const PARTS = {
   attributes: { title: "Attributes", about: "Values that the utilities and the availability name. One under an option, or a set of them, holds for those only; elsewhere it is 0." },
 };
 
-export function StepPage({ step, open, edit, stepEdit, undo, changes, showing }) {
+export function StepPage({ step, open, edit, stepEdit, undo, changes, showing, seeGraph }) {
   const model = step.model;
   const here = `${step.id}|${((step.files || []).find((f) => f.open) || {}).file || ""}`;
   const [tab, setTab] = useKept(`${here}|tab`, "table");
@@ -88,7 +88,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, changes, showing })
           ${reads.length ? reads.map((d) => html`<p class="sm"><button class="slink" onClick=${() => go(d.step)}>${labelOf(d.step)}</button>${d.next_pass ? " (the pass before)" : ""} <span class="mut">${d.columns.join(", ")}</span></p>`) : html`<p class="mut sm">Only the inputs and skims.</p>`}
           ${inputs.length ? html`<p class="sm">The inputs <span class="mut">${inputs.flatMap((d) => d.columns).join(", ")}</span></p>` : null}
           <h3>Read by</h3>${step.read_by.length ? step.read_by.map((d) => html`<p class="sm"><button class="slink" onClick=${() => go(d.step)}>${labelOf(d.step)}</button>${d.next_pass ? " (the next pass)" : ""} <span class="mut">${d.columns.join(", ")}</span></p>`) : html`<p class="mut sm">No later step.</p>`}</div>` : null}
-        ${pop === "more" ? html`<div class="pop"><h3>Its place in the run</h3>
+        ${pop === "more" ? html`<div class="pop"><h3>Its place in the run</h3><p><button class="link" onClick=${seeGraph}>Show in the graph</button></p>
           ${list ? html`<div class="row-gap"><button class="btn" disabled=${list.index <= list.first} onClick=${() => move(list.index - 1)}>Move up</button>
               <button class="btn" disabled=${list.index >= list.last} onClick=${() => move(list.index + 1)}>Move down</button>
               <button class="btn" disabled=${list.first === list.last} title=${list.first === list.last ? `It is the only step of its ${list.scope}` : ""} onClick=${() => { if (!leave()) return; setPop(null); stepEdit(step.id, "take_out_step", { index: list.index }); }}>Take out</button></div>

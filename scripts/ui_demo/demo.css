@@ -1,0 +1,18 @@
+/* The bars over the app. The app's own colours: static/app.css */
+body { display: flex; flex-direction: column; }
+#app { flex: 1; min-height: 0; }
+.app { height: 100%; }
+.demo { flex: none; font-size: 13px; }
+.demo p { flex: 1; margin: 0; }
+.demo-bar, .demo-try { display: flex; align-items: center; gap: 6px 18px; padding: 6px 16px; }
+.demo-bar { background: var(--ink); color: #fff; }
+.demo-bar b { margin-right: 8px; padding: 1px 8px; border-radius: 9px; background: #fff; color: var(--ink); font-weight: 600; }
+.demo-bar a, .demo-again { border: 0; background: transparent; padding: 0; color: #fff; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.demo-bar :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.demo-try { background: var(--acc-bg); border-bottom: 1px solid var(--line); min-height: 41px; }
+.demo-try[hidden] { display: none; }
+.demo-try b { color: var(--acc); font-weight: 600; }
+.demo-go { border: 1px solid var(--acc); border-radius: 7px; background: var(--acc); color: #fff; padding: 3px 12px; white-space: nowrap; }
+.demo-go[hidden] { display: none; }
+.demo-close { border: 0; background: transparent; padding: 0 4px; font-size: 18px; line-height: 1; color: var(--mut); }
+@media (max-width: 760px) { .demo-bar { flex-wrap: wrap; } .demo-bar p { flex-basis: 100%; } }
