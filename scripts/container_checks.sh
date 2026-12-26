@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run CI's checks (.github/workflows/tests.yml) in Linux Docker containers, or
 # directly on this machine where Docker can't be used (a cloud machine, say).
-# CI lints on Python 3.11 (the floor in pyproject.toml) and tests a PR on 3.11 and main on 3.11 to 3.14; docs build on 3.11.
+# CI lints on Python 3.11 (the floor in pyproject.toml) and tests a PR on 3.11 and main on 3.11 to 3.14 (Windows: 3.11 and 3.14, macOS: 3.14); docs build on 3.11.
 #
 #     scripts/container_checks.sh              # lint and tests on 3.11
 #     scripts/container_checks.sh 3.13 3.14    # tests on other versions

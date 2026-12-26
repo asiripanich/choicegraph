@@ -111,7 +111,7 @@ def test_a_run_of_several_seeds_is_followed_and_stopped(tmp_path):
         "try:\n"
         "    with interrupt.noted():\n"
         "        print('ready', flush=True)\n"
-        "        time.sleep(60)\n"
+        "        while True: time.sleep(0.01)\n"  # one long sleep misses a signal that comes just before it
         "except KeyboardInterrupt: print('stopped')\n"
     )
     whole, one = (subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) for _ in range(2))
