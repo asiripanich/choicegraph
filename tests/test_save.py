@@ -28,8 +28,8 @@ def test_a_run_keeps_its_state_and_nothing_more_unless_asked(tmp_path):
 @pytest.mark.parametrize(
     "raw, says",
     [
-        ("save: all", "save: takes reasons:, state:, checkpoints:"),
-        ("save: {table: x}", "save: takes reasons:, state:, checkpoints:, not table"),
+        ("save: all", "save: takes reasons:, state:, checkpoints:, margin:"),
+        ("save: {table: x}", "save: takes reasons:, state:, checkpoints:, margin:, not table"),
         ("save: {state: no thanks}", "save: state: is true or false, not 'no thanks'"),
         ("save: {reasons: lots}", "save: reasons:"),
         ("save: {checkpoints: 3}", "save: checkpoints: is all, none or a list of step names, got 3"),

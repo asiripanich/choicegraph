@@ -49,7 +49,7 @@ from ...spec_tree import CONSTANT_PREFIX
 from ..choices.skip import OPTION as SKIP_OPTION
 from ..packages import runplan
 from ..packages.decl import StepDecl
-from ..settings.options import KERNELS_OPTION, REASONS_OPTION, STATE_OPTION
+from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
 from ..tables import expr as cexpr
 from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
 
@@ -83,7 +83,7 @@ def settings_of(decl: ProjectDecl, given: Collection[str] = ()) -> dict[str, str
     """The settings that decide a whole run, as the project's files give them (project.yaml, local.yaml, the scenario).
     `given`: those that the command gave instead (--seed, --option), None here: the run keeps them. Left out is where
     this machine has the files and what a run keeps. What is long, and the Python that reads the data in, is a hash."""
-    machine = {INPUTS_OPTION, SKIMS_OPTION, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION}
+    machine = {INPUTS_OPTION, SKIMS_OPTION, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION, MARGIN_OPTION}
     out: dict[str, str | None] = {"method": decl.method, "seed": str(decl.seed), "data": str(decl.data)}
     out[SKIP_OPTION] = str(decl.skip_failed_households)
     out |= {k: str(v) for k, v in decl.options.items() if k not in machine}

@@ -22,6 +22,7 @@ import polars as pl
 from ...data import DataContext, RowIndex, Skims
 from ...errors import DataError
 from ...narrow import WEIGHT, narrow, narrowable, weighted
+from ...rng import RandomStreams
 from ..packages.decl import LinkDecl
 from ..tables import expr as cexpr
 from .links import relations_of
@@ -375,6 +376,7 @@ class Snapshot:
         positions: dict | None = None,
         also: str | None = None,
         skims: Skims | None = None,
+        streams: RandomStreams | None = None,
     ) -> DataContext:
         """A DataContext for the engine, with namespaces from the declared links.
 
@@ -387,7 +389,9 @@ class Snapshot:
 
         `also`: a table that no link reaches, whose rows a model's alternatives are (vehicle_types).
 
-        `skims`: the skims the model reads, instead of the snapshot's own."""
+        `skims`: the skims the model reads, instead of the snapshot's own.
+
+        `streams`: the random numbers of the step, instead of the run's."""
         table = table or self.table
         decl = self.world.decl
         rel = self.relations(chooser)
@@ -407,4 +411,5 @@ class Snapshot:
             zones,
             _pos_cache={} if positions is None else positions,
             links=frozenset(link.name for entity in decl.entities for link in decl.one_links(entity)),
+            streams=streams or self.world.streams,
         )

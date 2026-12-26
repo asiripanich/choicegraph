@@ -123,7 +123,8 @@ class _Capacity:
         lots = [s for s in decl.packages[step.step.package].steps if s.options.get("use") == LOT_MODEL]
         if len(lots) != 1:
             raise SpecError(f"{where}: pnr: reruns the package's {LOT_MODEL} step; the package has {len(lots)}")
-        _, self.lot_model, self.lot_compiled = step.other_step(f"{lots[0].package}.{lots[0].label}")
+        # its tables have the columns that the lots' spec reads, and this step's those of the mode choice
+        self.lots, self.lot_model, self.lot_compiled = step.other_step(f"{lots[0].package}.{lots[0].label}")
         self.zones = self.lot_model.alternatives_from
         self.link = decl.link(model.choosers, lots[0].options["link"])
         self.key = decl.entities[model.choosers].key
@@ -208,16 +209,16 @@ class _Capacity:
         if full[self.capacity > 0].all():
             return pl.DataFrame({self.key: keys, self.link.name: None}, schema=self.first.schema)
         step, flag = self.step, self.pnr["full"]
-        zones = step.table(self.zones).with_columns(
+        zones = self.lots.table(self.zones).with_columns(
             pl.col(self.zkey).is_in(pl.Series(self.zone_ids[full]).implode()).cast(pl.Int64).alias(flag)
         )
         name = f"{self.lot_model.name}_{i}"
-        tours = step.table(self.lot_model.choosers).filter(pl.col(self.key).is_in(keys.implode()))
+        tours = self.lots.table(self.lot_model.choosers).filter(pl.col(self.key).is_in(keys.implode()))
         res = step.run(
             self.lot_model,
             self.lot_compiled,
             tours,
-            table=lambda e: zones if e == self.zones else step.table(e),
+            table=lambda e: zones if e == self.zones else self.lots.table(e),
             stream=name,
         )
         step.record(res, name)

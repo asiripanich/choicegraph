@@ -134,4 +134,4 @@ class Comparison:
     @property
     def other_numbers(self) -> bool:
         """Whether ActivitySim's choices look drawn with random numbers of another base seed: nearly every one differs."""
-        return sum(m.gain for m in self.models) < 0
+        return any(m.differ.height for m in self.models) and sum(m.gain for m in self.models) < 0

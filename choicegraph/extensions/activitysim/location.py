@@ -75,6 +75,7 @@ from choicegraph.extend import (
     WORKING_COPIES,
     ChoiceResult,
     Evaluator,
+    KeptLogsums,
     Kind,
     ShadowPrices,
     ShadowTargets,
@@ -253,14 +254,16 @@ class _ShadowPricing:
     # ---- the loop --------------------------------------------------------
     def run(self) -> ChoiceResult:
         name = self.compiled.spec.name
-        final = self.prepared.run(self.compiled, shadow=self._prices())
+        # where everyone chooses again, many of the zones they draw are those of the round before
+        kept = None if self.method == "simulation" else KeptLogsums(self.iterations)
+        final = self.prepared.run(self.compiled, shadow=self._prices(), kept=kept)
         modelled = self.targets.chosen(final)
         for i in range(2, self.iterations + 1):
             if self._converged(modelled, i - 1):
                 break
             again = self._update(final, modelled, i)
             if again is None:  # everyone chooses again, on the same draws
-                final = self.prepared.run(self.compiled, shadow=self._prices())
+                final = self.prepared.run(self.compiled, shadow=self._prices(), kept=kept)
             elif self.step.team.sum("shadow: choosers to move", len(again)):
                 if again:  # this worker's share of them
                     moving = self.prepared.only(again)

@@ -21,7 +21,7 @@ HARMLESS = {
     # how ActivitySim runs the model, not what it chooses
     *("sharrow_skip", "compute_settings", "explicit_chunk", "source_file_paths", "ESTIMATION_SAMPLE_SIZE"),
     *("read_skim_cache", "write_skim_cache", "network_cache_dir", "skim_dict_factory", "zarr", "h5_tablename"),
-    *("zarr-digital-encoding", "zarr_digital_encoding"),
+    *("zarr-digital-encoding", "zarr_digital_encoding", "TRACE_PNR_CAPACITIES_PER_ITERATION"),
     # what ActivitySim does not read either
     *("trip_scheduling.COEFFICIENTS", "initialize_landuse.rename_columns", "initialize_households.rename_columns"),
     "parking_location.SEGMENTS",  # its segments are those that the trips have

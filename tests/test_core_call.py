@@ -6,6 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.errors import DataError, SpecError
+from choicegraph.testing import LOG_DIGITS
 from citydata import CITY, copy_loop
 
 
@@ -35,9 +36,9 @@ def test_a_call_gives_the_probability_and_logsum_a_run_logged(full_run, stopped)
     m = stopped.model("tour_mode")
     taken = m.probabilities().join(logged, left_on=["key", "alternative"], right_on=["key", "label"])
     assert taken.height == logged.height
-    assert np.allclose(taken["prob"], taken["prob_right"], rtol=0, atol=1e-12)
+    assert np.allclose(taken["prob"], taken["prob_right"], rtol=0, atol=LOG_DIGITS)
     ls = m.logsums().join(logged, on="key")
-    assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=1e-12)
+    assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_nested_probabilities_sum_to_one_and_nests_show_their_inclusive_values(stopped):

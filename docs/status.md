@@ -1,7 +1,8 @@
 # Status
 
 **Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does**, but for faults of ActivitySim's own that we
-know of. This page lists what works in version 0.2, what is experimental and what is missing.
+know of. This page lists what works in version 0.2, what is experimental and what is missing. What is marked
+*since 0.2* is on the main branch and not released yet.
 
 | How fast | Households | Machine | Time |
 | --- | --- | --- | --- |
@@ -73,6 +74,9 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
 - **Telework.** [Two models](extensions/activitysim/telework.md) of who works at home for some hours of the day and for
   how long, as in ActivitySim's main version after 1.6.0, also from an import.
+- **Park and ride** (*since 0.2*). [Lots](extensions/activitysim/park-and-ride.md) that tours choose, that fill up,
+  and that destination choice sees, also from an import. Checked choice by choice with made-up lots, as no example of
+  ActivitySim's has any.
 - **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
   inside their tolerance.
 - **Calibration.** [`choicegraph calibrate NAME`](calibration.md) moves coefficients of several models together
@@ -87,7 +91,8 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 ## Experimental
 
 - **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
-  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). Tests
+  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It also
+  reads the [report of a calibration](ui.md#the-report-of-a-calibration) (*since 0.2*). Tests
   click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
@@ -96,7 +101,8 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 
 ## Not yet
 
-- **A whole region on Windows.** The largest run there had 5,000 households.
+- **A whole region on Windows has not been tried.** The largest run there had 5,000 households, so there is no run
+  time or memory figure for a bigger one. No fault is known that would stop it.
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.

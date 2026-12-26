@@ -22,18 +22,21 @@ from choicegraph.core.packages.depends import ALL, Names, label, stored
 from choicegraph.core.project import Project
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.steps.steps import ModelStep, ShippedStep
+from choicegraph.spec_tree import Ref
 from choicegraph.timetable import I_EMPTY, I_END, I_MIDDLE, I_START, I_START_END, Timetable
 
 from .choices import Theirs, columns_of, empty
 from .columns import Columns, differing
-from .draws import AHEAD, Draws
+from .draws import AHEAD, Draws, lot_draws
 from .found import CHOICE_SCHEMA, ModelFound, Uneven
 from .known import CHOICES, Fault
+from .lots import LotDraws
 from .run import AsimRun
 from .tables import WINDOWS, Tables, column_of
 from .watch import Choices, Watch
 from .written import Chosen, Written
 
+LOTS = "lots"  # in place of a mode choice, for a model that chooses the park and ride lots of one
 ROUNDING = 1e-6  # a draw this near the edge of ActivitySim's choice fell on the other side of it by rounding
 LOGSUM = 1e-4  # logsums are the same to this: ActivitySim keeps skims in single precision
 WIRING = Path(__file__).parent.parent / "importer" / "wiring.yaml"
@@ -86,6 +89,7 @@ SPECIAL = {
             ("school_escorting_outbound", "school_escorting_inbound", "school_escorting_outbound_cond"), 1
         ),
     ),
+    "atwork_subtour_mode_choice": Special(does=("atwork_park_and_ride_lot_choice",)),
     "joint_tour_frequency": Special(fills={"joint_tour_frequency": "0_tours", "number_of_participants": 1}),
     "joint_tour_participation": Special(stay="participate"),
     "non_mandatory_tour_frequency": Special(does=("renumber_tours",), fills={"non_mandatory_tour_frequency": 0}),
@@ -239,7 +243,7 @@ class Checker:
         self.explained = []
         with project._scratch():
             try:
-                chosen = self._run(found, steps)
+                chosen = self._run(found, steps, self._lots(name, steps))
                 self.written.hold(found, steps, chosen)
             finally:
                 project.streams = streams
@@ -250,6 +254,31 @@ class Checker:
             found.differ = self._once_more(fault, found, steps)
         return found
 
+    def _lots(self, name: str, steps: Steps) -> LotDraws | None:
+        """ActivitySim's numbers for the park and ride lots that the logsums of the steps draw, if they do: from a first
+        run of the steps, which nothing is noted of."""
+        project, periods = self.project, set()
+        for _, step in steps:
+            model = project._compiled(step)[1] if isinstance(step, ModelStep) else None
+            for sub in getattr(model, "submodels", {}).values():
+                if getattr(sub, "draws_via", False):
+                    periods |= {sub.spec.od[end].name for end in ("period", "back_period") if end in sub.spec.od}
+        if not periods:
+            return None
+        lots, explain, waits = (
+            lot_draws(self.base_seed, name, sorted(periods, reverse=True)),
+            self.explain,
+            dict(self._waits),
+        )
+        self.explain = 0
+        with project._scratch():
+            try:
+                self._run(ModelFound(name, []), steps, lots)
+            finally:
+                self.explain, self._waits = explain, waits
+        lots.settle()
+        return lots
+
     def _once_more(self, fault: Fault, found: ModelFound, steps: Steps) -> pl.DataFrame:
         """The differences, those marked that go when the steps run again with ActivitySim's fault in them. When they all
         do, what else the steps wrote is compared too, which followed from those choices."""
@@ -259,7 +288,7 @@ class Checker:
         with project._scratch():
             try:
                 with fault.again(self.tables):
-                    chosen = self._run(again, steps)
+                    chosen = self._run(again, steps, self._lots(found.step, steps))
                 if found.apart and not chosen.follows:
                     found.apart, found.rows_alone = False, {}
                     self.written.hold(found, steps, chosen)
@@ -268,7 +297,7 @@ class Checker:
         gone = ~pl.col("rounding") & ~pl.col("id").is_in(again.differ["id"].implode())
         return found.differ.with_columns(pl.when(gone).then(pl.lit(fault.says)).alias("known_fault"))
 
-    def _run(self, found: ModelFound, steps: Steps) -> Chosen:
+    def _run(self, found: ModelFound, steps: Steps, lots: LotDraws | None = None) -> Chosen:
         """Run the steps and note what differs in `found`. Returns what `Written.hold` has to know of their choices."""
         project, after = self.project, self.tables.at + 1
         special, fault = SPECIAL.get(found.step, Special()), CHOICES.get(found.step)
@@ -278,7 +307,7 @@ class Checker:
         else:
             table, id_of = special.rows
             draws = Draws(self.base_seed, found.step, lambda stream: table, id_of)
-        project.streams = draws
+        project.streams, draws.lots = draws, lots
         chosen = Chosen(special.fills)
         asked: dict[tuple, Asked] = {}  # the columns of a choice -> who made it here
         windows = self._set_windows(steps)
@@ -288,11 +317,18 @@ class Checker:
                 continue
             model, _ = project._compiled(step)
             chooser[""] = model.choosers
+            if lots is not None:
+                lots.by, lots.open_to = _segments_of(model), _hours_left(model, windows, project)
             found.reads |= {Path(file).stem for file in getattr(model, "logsums", {}).values()}
+            again = bool((step.options.get("with") or {}).get("pnr"))  # the tours at full lots choose in rounds
             theirs = None if special.stay else self.theirs.of(step, model, after)
             in_windows = getattr(model, "sequence", None) is not None and model.sequence.timetable
             by_key = getattr(model, "alternatives_entity", None) is not None and not in_windows
             waits_of = _mode_choice_of(found.step, model)
+            if again:
+                if waits_of not in self._waits:
+                    self._waits[waits_of] = self._waits_in(found.step, pkg, step, theirs)
+                theirs = None  # it has the last round's choices only
             watch = Watch(
                 draws,
                 model.name,
@@ -300,6 +336,7 @@ class Checker:
                 by_key,
                 counts=AHEAD if waits_of else 1,
                 usual=self._waits.get(waits_of),
+                in_rounds=again,
                 explain=self.explain - len(self.explained),
             )
             if special.order and by_key:
@@ -347,7 +384,7 @@ class Checker:
                 found.untold = f"ActivitySim's tables have no column of the name that its choice has here ({written})"
             else:
                 chosen.unseen |= {w for w in self.written.by(step) if w[1] != ALL}
-            if not watch.limit:
+            if not watch.limit and waits_of != LOTS:
                 self._hold_logsums(found, model, watch, after)
         for who in asked.values():
             alone = self._choosers_alone(found, who, special, after)
@@ -384,6 +421,22 @@ class Checker:
         of = pl.col(column).cast(pl.String)
         now = now.filter(of.ne_missing(pl.col(key).cast(pl.String)))
         return now.select(pl.col(key).cast(pl.Int64).alias("key"), of.cast(pl.Int64, strict=False).alias("of"))
+
+    def _waits_in(self, name: str, pkg: PackageDecl, step: ModelStep, theirs: pl.DataFrame | None) -> int:
+        """The count of waits before each mode choice of a step that chooses in rounds, from the first round: nearly all of
+        its choices are the last ones too."""
+        project, streams = self.project, self.project.streams
+        model, _ = project._compiled(step)
+        draws = Draws(self.base_seed, name, lambda stream: model.choosers)
+        watch = Watch(draws, model.name, theirs, in_rounds=True)
+        with project._scratch():
+            try:
+                project.streams = draws
+                with tapping(Tap(see=watch.see, logged=theirs)):
+                    project._run_step(pkg, step, "micro")
+            finally:
+                project.streams = streams
+        return watch.waits()
 
     def _set_windows(self, steps: Iterable[tuple[PackageDecl, StepDecl]]) -> dict[str, Timetable]:
         """The persons' time windows, as ActivitySim's tables hold them, for the models that schedule in them: by the
@@ -480,7 +533,8 @@ class Checker:
         rows = pl.concat(differ, how="diagonal_relaxed").cast(CHOICE_SCHEMA)  # type: ignore[arg-type]
         # a model that writes in columns of its own (vehicle_allocation) shows its choosers only by them
         columns = columns_of(step, model)
-        there = self.tables.run.choosers(found.step, min(columns)) if columns else None
+        lots = _mode_choice_of(found.step, model) == LOTS  # of which the log does not say how many chose
+        there = self.tables.run.choosers(found.step, min(columns)) if columns and not lots else None
         if there is not None and there != len(ids):
             found.uneven.append(Uneven(model.name, model.choosers, there, len(ids)))
             if there < len(ids) and made is not None:
@@ -536,7 +590,8 @@ class Checker:
         if column is None:
             return
         ids, ours = (np.concatenate(x) for x in zip(*watch.logsums))
-        both = pl.DataFrame({"key": ids, "ours": ours}).join(
+        last = pl.DataFrame({"key": ids, "ours": ours}).unique("key", keep="last")  # of those who chose in rounds
+        both = last.join(
             theirs.select(pl.col(theirs.columns[0]).alias("key"), pl.col(column).cast(pl.Float64).alias("theirs")),
             on="key",
         )
@@ -571,6 +626,8 @@ def _in_words(hours: np.ndarray, first: int) -> str:
 def _mode_choice_of(name: str, model: Any) -> str:
     """The mode choice whose preprocessor, with the waits that it draws, ActivitySim's step works out before the choice:
     its own, or that of each logsum it reads. Nothing for a model that is none and reads none."""
+    if "mode_choice" in name and getattr(model, "alternatives_from", None) is not None:
+        return LOTS  # the lots of the at-work subtours, chosen before their modes
     if "mode_choice" in name:
         return "trips' own" if name.startswith("trip") else "tours' own"
     return " and ".join(sorted(Path(file).stem for file in getattr(model, "logsums", {}).values()))
@@ -582,6 +639,39 @@ def _table_of(stream: str, chooser: str) -> str:
     if chooser == "persons" and stream.startswith("cdap"):
         return "persons" if stream.endswith((".rank", ".apart")) else "households"
     return chooser
+
+
+def _segments_of(model: Any) -> list[str]:
+    """The columns of a model's choosers by which ActivitySim works out its logsums, a group at a time: the segment of a
+    destination choice, and the purpose and the number of a tour that gets its hours."""
+    keys = [key.ref for key in getattr(model, "keys", {}).values()]
+    rounds = getattr(getattr(model, "sequence", None), "rounds", None)
+    return [*(ref.name for ref in keys if ref.ns == "chooser"), "tour_purpose", *([rounds] if rounds else [])]
+
+
+def _hours_left(model: Any, windows: Mapping[str, Timetable], project: Project) -> Callable | None:
+    """For the logsums of a tour at each departure time: a function of their rows that says which of them have hours that
+    the person has free. ActivitySim leaves the others out."""
+    times, sequence = windows.get(getattr(model, "alternatives_from", None) or ""), getattr(model, "sequence", None)
+    given = {
+        to: ref.name
+        for each in getattr(model, "logsum_inputs", {}).values()
+        for to, ref in each.items()
+        if isinstance(ref, Ref)
+    }
+    if times is None or sequence is None or not given:
+        return None
+    alts = project.view(model.alternatives_from)
+
+    def open_to(rows: pl.DataFrame) -> np.ndarray:
+        at = [c for c in given if c in rows.columns]
+        free = times.feature("fits", rows[sequence.timetable].to_numpy()).astype(bool)
+        same = np.ones_like(free)
+        for column in at:
+            same &= rows[column].to_numpy()[:, None] == alts[given[column]].to_numpy()[None, :]
+        return (free & same).any(axis=1)
+
+    return open_to
 
 
 def _is_new(theirs: pl.DataFrame, before: pl.DataFrame | None, column: str) -> bool:

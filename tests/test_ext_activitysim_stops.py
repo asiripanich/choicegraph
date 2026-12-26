@@ -69,7 +69,9 @@ def test_lint_says_which_columns_the_settings_name_are_not_there(tmp_path):
 
 def test_stops_keep_the_margin_of_error_term_choices(tmp_path):
     root = make(tmp_path)
-    (root / "project.yaml").write_text((root / "project.yaml").read_text().rstrip("\n") + "\nmethod: eet\n")
+    (root / "project.yaml").write_text(
+        (root / "project.yaml").read_text().rstrip("\n") + "\nmethod: eet\nsave: {margin: true}\n"
+    )
     cg = choicegraph.open(root)
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "trip_destination")

@@ -69,6 +69,7 @@ from .spec_tree import (
     is_constant_name,
     param_reads_in,
 )
+from .viazone import VIA_KEY, with_via
 from .yaml_lines import at_file
 from .zonesample import MOST_CORRECTION, Drawn, draw, keeping_sample_rows
 
@@ -293,6 +294,27 @@ def check_bind(model: str) -> None:
             f"would not hold. A kind binds through step.chunks(...) or step.row_chunks(...), or inside "
             f'`with step.all_at_once("why"):` when it needs every row at once (docs/develop/index.md, Kinds)'
         )
+
+
+@dataclass(frozen=True)
+class _Pairs:
+    """The pairs a logsum is worked out for (CompiledModel.pair_logsums). via: the od.via of each, where it is not the
+    chooser's own."""
+
+    choosers: pl.DataFrame
+    row: np.ndarray
+    zone_ids: np.ndarray
+    zone: np.ndarray
+    spec: ChoiceModel
+    varies: str
+    via: pl.Series | None
+
+    def frame(self, at: slice | np.ndarray) -> pl.DataFrame:
+        """The choosers of these pairs, each at the pair's zones."""
+        key = self.spec.od[self.varies]
+        assert isinstance(key, Ref)  # the chooser column of the zone: a model without one has no kernel
+        out = self.choosers[self.row[at]].with_columns(pl.Series(key.name, self.zone_ids[self.zone[at]]))
+        return out if self.via is None else out.with_columns(self.via[at].alias(self.spec.od["via"].name))
 
 
 @dataclass
@@ -671,6 +693,10 @@ class CompiledModel:
                 self._row_kernel = str(exc)
         return self._row_kernel
 
+    def many_pairs(self, n: int) -> bool:
+        """Whether so many pairs are worth a logsum kernel."""
+        return n >= KERNEL_MIN_PAIRS
+
     def pair_logsums(
         self,
         ctx: DataContext,
@@ -681,18 +707,48 @@ class CompiledModel:
         unit: str | None = None,
         varies: str = "dest",
         stop: Callable[[DataError], None] | None = None,
+        among: int | None = None,
     ) -> np.ndarray:
         """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]): the zone takes the place of the
         chooser's od.dest (with varies="orig": od.orig, for a logsum from the zone). A compiled kernel works them out,
         or NumPy a block at a time when there are few of them or the model or its data has no kernel. stop: called with
-        the error of choosers who have no logsum, in place of raising it."""
-        if len(row) >= KERNEL_MIN_PAIRS:
-            logsums = self.kernel_logsums(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
+        the error of choosers who have no logsum, in place of raising it. among: how many pairs these are some of, when
+        the others' logsums are known (KeptLogsums): it decides on the kernel, whose rounding is not quite NumPy's."""
+        if len(row) and self.many_pairs(among or len(row)):
+            via = None
+            if self.draws_via and not isinstance(self._logsum_kernel(varies), str):
+                via = self._pairs_via(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
+            logsums = self.kernel_logsums(ctx, choosers, row, zone_ids, zone, unit, varies, stop, via)
             if logsums is not None:
                 return logsums
         column = self.spec.od[varies].name
         pairs = lambda s: choosers[row[s]].with_columns(pl.Series(column, zone_ids[zone[s]]))
         return self.row_logsums(ctx, len(row), pairs, unit, stop)
+
+    @property
+    def draws_via(self) -> bool:
+        """Whether this model's logsum is worked out through a zone drawn for each row (logsum_via:, viazone.py)."""
+        return VIA_KEY in self.submodels
+
+    def _pairs_via(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        row: np.ndarray,
+        zone_ids: np.ndarray,
+        zone: np.ndarray,
+        unit: str | None,
+        varies: str,
+        stop: Callable[[DataError], None] | None,
+    ) -> pl.Series:
+        """The zone each pair (see pair_logsums) goes through, a block of pairs at a time."""
+        varying, via = self.spec.od[varies].name, self.spec.od["via"].name
+        out = [pl.Series(via, [], dtype=pl.Int64)]
+        for lo in range(0, len(row), KERNEL_ROWS):
+            at = slice(lo, lo + KERNEL_ROWS)
+            pairs = choosers[row[at]].with_columns(pl.Series(varying, zone_ids[zone[at]]))
+            out.append(with_via(self, ctx, pairs, unit, stop or _raise)[via].cast(pl.Int64))
+        return pl.concat(out)
 
     def row_logsums(
         self,
@@ -713,6 +769,8 @@ class CompiledModel:
         for i in range(0, n, step):
             part = slice(i, min(i + step, n))
             frame = rows_of(part)
+            if self.draws_via:
+                frame = with_via(self, ctx, frame, unit, stop or _raise)
             if by_kernel and frame.height >= KERNEL_MIN_PAIRS and column in frame.columns:
                 zone_ids, zone = np.unique(frame[column].to_numpy(), return_inverse=True)
                 rows = np.arange(frame.height)
@@ -723,7 +781,7 @@ class CompiledModel:
                 by_kernel = False  # the model or the data has none: NumPy for the rest
             computed(self.spec.name, frame.height, kernel=False)
             for j in range(0, frame.height, LOGSUM_ROWS):
-                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = self.numpy_logsums(
+                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = self._numpy_logsums(
                     ctx, frame.slice(j, LOGSUM_ROWS), unit, stop
                 )
         return out
@@ -756,12 +814,13 @@ class CompiledModel:
     ) -> np.ndarray | None:
         """`repeated_logsums` from the compiled kernel, with what does not read the columns of `given` worked out once
         for each chooser. None when `row_logsums` has to make every row: there are few, no kernel takes them, `given`
-        moves an end of the trip, or a chooser may have no logsum, which it knows how to tell."""
+        moves an end of the trip, each row draws the zone it goes through, or a chooser may have no logsum, which it
+        knows how to tell."""
         from .kernels.logsum_plan import repeated_inputs
 
         n, times = choosers.height, given.height
-        ends = [self.spec.od.get("orig"), self.spec.od.get("dest")]
-        if n * times < KERNEL_MIN_PAIRS or any(has_blank(given[c]) for c in given.columns):
+        ends = [self.spec.od.get("orig"), self.spec.od.get("dest"), *filter(None, [self.spec.od.get("via")])]
+        if n * times < KERNEL_MIN_PAIRS or self.draws_via or any(has_blank(given[c]) for c in given.columns):
             return None
         if not all(isinstance(end, Ref) and end.ns == "chooser" and end.name in choosers.columns for end in ends):
             return None
@@ -798,6 +857,14 @@ class CompiledModel:
         stop: Callable[[DataError], None] | None = None,
     ) -> np.ndarray:
         """This model's logsum for each of these choosers, computed with NumPy in one go. stop: see pair_logsums."""
+        if self.draws_via:
+            choosers = with_via(self, ctx, choosers, unit, stop or _raise)
+        return self._numpy_logsums(ctx, choosers, unit, stop)
+
+    def _numpy_logsums(
+        self, ctx: DataContext, choosers: pl.DataFrame, unit: str | None, stop: Callable[[DataError], None] | None
+    ) -> np.ndarray:
+        """numpy_logsums of choosers who have the zone they go through."""
         past = stop is not None
         bound = self.bind(ctx, choosers, apply_filter=False, unit=unit, skip_stranded=past, past_blanks=past)
         if stop is not None:
@@ -815,12 +882,14 @@ class CompiledModel:
         unit: str | None = None,
         varies: str = "dest",
         stop: Callable[[DataError], None] | None = None,
+        via: pl.Series | None = None,
     ) -> np.ndarray | None:
         """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]) from its
         compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
         to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
         None when the model or the data has no kernel (logsum_plan says which), and the
-        caller computes its utilities with NumPy. stop: see pair_logsums."""
+        caller computes its utilities with NumPy. stop: see pair_logsums. via: the od.via of
+        each pair, in place of the chooser's own."""
         from .kernels.logsum_plan import inputs
 
         found = self._logsum_kernel(varies)
@@ -829,9 +898,12 @@ class CompiledModel:
             return None
         plan, run = found
         stop = stop or _raise
-        told = self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
+        if via is not None:
+            choosers = choosers.with_columns(pl.lit(None, dtype=pl.Int64).alias(self.spec.od["via"].name))
+        pairs_of = _Pairs(choosers, row, zone_ids, zone, self.spec, varies, via)
+        told = self._check_pairs(ctx, pairs_of, unit, stop)
         try:
-            parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
+            parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit, via)
         except NotPlanned as exc:
             refused(self.spec.name, str(exc))
             return None
@@ -841,9 +913,9 @@ class CompiledModel:
             stranded += bad
         blank = ~(out < np.inf)  # NaN or +inf
         if no_alternative.BLANK_STOPS and blank.any():
-            stop(self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank, BlankUtilities))
+            stop(self._stop_pairs(ctx, pairs_of, unit, blank, BlankUtilities))
         if stranded and not self.allow_stranded and (closed := np.isneginf(out) & ~told).any():
-            stop(self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, closed, NoAlternative))
+            stop(self._stop_pairs(ctx, pairs_of, unit, closed, NoAlternative))
         computed(self.spec.name, len(row), kernel=True)
         return out
 
@@ -861,20 +933,19 @@ class CompiledModel:
                 kernels[varies] = str(exc)
         return kernels[varies]
 
-    def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, stop) -> np.ndarray:
+    def _check_pairs(self, ctx: DataContext, pairs: _Pairs, unit: str | None, stop) -> np.ndarray:
         """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
         are looked at only when a column that the availability reads has a missing value. Returns the pairs of the
         choosers it was told of, when `stop` goes on past them."""
-        told = np.zeros(len(row), bool)
-        key = self.spec.od.get(varies)
+        told = np.zeros(len(pairs.row), bool)
+        key = self.spec.od.get(pairs.varies)
         if not (isinstance(key, Ref) and key.ns == "chooser"):
             return told
         # a relation is read through the chooser's own columns, and a zone's columns by the pairs' zones
-        refs = blank_refs(Evaluator(self, ctx, choosers, unit))
-        for lo in range(0, len(row) if refs else 0, KERNEL_ROWS):
+        refs = blank_refs(Evaluator(self, ctx, pairs.choosers, unit))
+        for lo in range(0, len(pairs.row) if refs else 0, KERNEL_ROWS):
             at = slice(lo, lo + KERNEL_ROWS)
-            frame = choosers[row[at]].with_columns(pl.Series(key.name, zone_ids[zone[at]]))
-            values = Evaluator(self, ctx, frame, unit)
+            values = Evaluator(self, ctx, pairs.frame(at), unit)
             error = blank_availability(values, refs)
             if error is not None:
                 stop(error)
@@ -895,23 +966,15 @@ class CompiledModel:
     def _stop_pairs(
         self,
         ctx: DataContext,
-        choosers: pl.DataFrame,
-        row: np.ndarray,
-        zone_ids: np.ndarray,
-        zone: np.ndarray,
+        pairs: _Pairs,
         unit: str | None,
-        varies: str,
         bad: np.ndarray,
         kind: type[NoAlternative],
     ) -> DataError:
         """`stop_for` the choosers of the pairs of a logsum kernel that the mask `bad` marks."""
-        key = self.spec.od[varies]
-        assert isinstance(key, Ref)  # the chooser column of the zone: a model without one has no kernel
         at = np.flatnonzero(bad)
-        ids = np.unique(choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[at]])
-        first = at[: no_alternative.STOP_ROWS]
-        some = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
-        return self.stop_for(ctx, unit, ids, some, kind)
+        ids = np.unique(pairs.choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[pairs.row[at]])
+        return self.stop_for(ctx, unit, ids, pairs.frame(at[: no_alternative.STOP_ROWS]), kind)
 
 
 def _raise(error: DataError) -> None:

@@ -6,6 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.errors import DataError
+from choicegraph.testing import LOG_DIGITS
 from sequence_project import make_vehicles
 
 COEFS = "name,index,value,note\nb_van,*,0.5,\nb_second_van,*,1.0,\n"  # a real chance for both kinds
@@ -36,7 +37,7 @@ def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(done):
     got = logged(done).join(probabilities(done.model("vehicle_kind")), on=["key", "option"], suffix="_call")
     assert got.height == 6
     assert got["prob"].max() < 1 - 1e-6  # no choice was certain, so the check means something
-    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_a_call_leaves_no_trace(done):

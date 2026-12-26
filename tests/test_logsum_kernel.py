@@ -555,7 +555,7 @@ def test_pairs_are_taken_origin_by_origin():
     blank = np.empty(0)
 
     def pairs(row, orig):
-        return LogsumInputs(row, row, orig, row, row, blank, blank, blank, ())
+        return LogsumInputs(row, row, orig, row, row, blank, blank, blank, row, row, blank, ())
 
     want = np.argsort(orig[row], kind="stable")
     assert np.array_equal(logsum_numba._by_origin(pairs(row, orig)), want)

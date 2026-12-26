@@ -52,6 +52,12 @@ def _arith(op: Callable[..., Any]) -> Callable[[Any, Any], Any]:
     return apply
 
 
+def _log(x: Any) -> Any:
+    """The natural logarithm; of 0 it is -inf, with no warning, as in the compiled kernels."""
+    with np.errstate(divide="ignore"):
+        return np.log(x)
+
+
 def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
     """== and != that also take a column with no values yet against text. Such a
     column (of a table no rows were added to, say) is read as NaN floats, which
@@ -187,7 +193,7 @@ class Op:
 FUNCTIONS: dict[str, Op] = {
     op.name: op
     for op in (
-        Op("log", (1, 1), np.log, _pl_or_null(lambda x: x.log()), _t("np.log({0})")),
+        Op("log", (1, 1), _log, _pl_or_null(lambda x: x.log()), _t("np.log({0})")),
         Op("exp", (1, 1), np.exp, lambda x: x.exp(), _t("np.exp({0})")),
         Op("abs", (1, 1), np.abs, lambda x: x.abs(), _t("abs({0})")),
         Op("sqrt", (1, 1), np.sqrt, _pl_or_null(lambda x: x.sqrt()), _t("np.sqrt({0})")),

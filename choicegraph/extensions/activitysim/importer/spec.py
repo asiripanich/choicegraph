@@ -193,6 +193,7 @@ def import_spec(
     members: Callable[[ast.expr], str] | None = None,
     missing: Mapping[str, ast.expr] | None = None,
     blanks: Collection[str] = (),
+    also: str = "",
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
@@ -200,6 +201,7 @@ def import_spec(
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
     kinds, members, missing: what the translator asks of the tables (Translator)
+    also:      more text of the spec that reads the attributes `derived`
     blanks:    chooser columns that are a blank for some: a rule that compares one does not hold for them, as in pandas
 
     Each row is one term of `utilities:`. Its cells are one row of the coefficients CSV:
@@ -286,7 +288,7 @@ def import_spec(
     if coefs.segments and key != coefs.segment:
         out["keys"] = {key: {"from": coefs.segment, "values": coefs.segments}}
     if derived:
-        out["attributes"] = reached(derived, [*utilities, *(u.condition for u in unavailable)])
+        out["attributes"] = reached(derived, [*utilities, *(u.condition for u in unavailable), also])
     out["alternatives"] = alts
     out["utilities"] = utilities or [0]
     if unavailable:

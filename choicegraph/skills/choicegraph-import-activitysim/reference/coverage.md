@@ -33,7 +33,7 @@ one logsum was 0.007 off.
 | joint_tour_destination, joint_tour_scheduling | plain models | 40 seeds |
 | non_mandatory_tour_frequency, non_mandatory_tour_destination, non_mandatory_tour_scheduling | generation kind, plain models | 40 seeds |
 | tour_mode_choice_simulate | `tour_mode_choice` (mode kind) | 40 seeds |
-| park_and_ride_lot_choice | plain model through the lot; lot capacity in the mode kind | ActivitySim's unit test data only |
+| park_and_ride_lot_choice | plain model through the lot ([park and ride](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html)); lot capacity in the mode kind; a lot for each destination in the logsums | choice by choice on MTC with made-up lots, all the same |
 | atwork_subtour_frequency, _destination, _scheduling, _mode_choice | generation kind, plain models | 40 seeds |
 | stop_frequency | generation kind | 40 seeds |
 | trip_purpose, trip_destination, trip_purpose_and_destination | plain, stops kind, step `activitysim.trip_purpose_and_destination` | 40 seeds (no trip fails on MTC, so the retries ran only in tests) |
@@ -56,7 +56,7 @@ one logsum was 0.007 off.
   give od_matrices its own origin and destination columns).
 - The cross-border models have not run against ActivitySim's cross-border example,
   which needs SANDAG's own extension code, and no cross-border project ships here.
-- Park and ride is checked only on ActivitySim's unit test data; no example uses it.
+- Park and ride is checked with made-up lots, as no example of ActivitySim's has any.
 - Parking location: no example ships parking data, so it is checked on made-up parking zones only.
 - Shadow pricing: the simulation method can't start from saved prices. The ctramp method
   assumes the size term is log(1 + target) with a

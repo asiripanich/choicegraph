@@ -5,6 +5,15 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.3.0 (unreleased)
 
+### Runs
+
+- **A smaller choice log**, with the same choices: 59% less on the disk for the whole Bay Area under `method: eet` (3.26 GB, now 1.34 GB), and
+  39% less under `method: monte_carlo` (50,000 households). It keeps seven digits of `prob`, `logsum` and `margin`, and a run in blocks leaves
+  one file for each model, not one for each block.
+- **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
+  the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
+  make fewer choices again than with it.
+
 ### Calibration
 
 - **How sure a target is.** With an `n` column in a target's CSV, the observations behind each row, choicegraph works out the row's sampling
@@ -24,16 +33,29 @@ can change between releases, and no compatibility shims are kept.
 
 ### Coming from ActivitySim
 
+- **Park and ride.** The import of ActivitySim configs now takes `park_and_ride_lot_choice.yaml` and all of its settings: who can use a lot, full
+  lots, lots for tours from work, and lots in the logsums. On ActivitySim's example with made-up lots all 5,000 households choose
+  what they choose in ActivitySim, and `choicegraph compare activitysim` compares these models too
+  ([Park and ride](docs/extensions/activitysim/park-and-ride.md)).
 - **Parking location is imported rightly.** With `parking_location` switched on, as ARC's configs allow, the import took the spec's segments for
   the alternatives, and `lint` refused the model. It is now a [choice among the parking zones](docs/import-activitysim.md#where-a-trip-parks). In
   ActivitySim 1.6.0 and here, all 4,207 trips of an ARC run park in the same zone.
 - `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
   a trip with no parking zone in reach.
 
+### Model specs
+
+- `logsum_via: lots.yaml` in a mode choice spec: where another model reads its logsum, a lot is drawn for each destination with that spec, and
+  the logsum goes through it. So destination choice sees how near a lot makes a place. `via.X` reads a column of the lot.
+- In a spec with `od: {via: alt}`, `od.`, `do.` and `dest.` now read the chooser's own trip. Before, lint refused them.
+
 ### Speed
 
 - Work and school tour scheduling take about a sixth less time: a tour's own values are looked up once for its mode choice logsums, not again
   for every pair of periods. Models choose as before.
+- School and workplace location with `ctramp` or `daysim` shadow prices read the mode choice logsum of a zone that a person draws again from the
+  round before. Over 10 rounds for 500,000 MTC households the two steps took 132 s in place of 190 s, and 141 s in place of 160 s with
+  `method: monte_carlo`. The choices are the same. An extension's kind that runs its model in rounds can do so too, with `KeptLogsums`.
 
 ## 0.2.0 (2026-12-26)
 

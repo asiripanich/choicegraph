@@ -238,6 +238,11 @@ PROJECT = obj(
                 "state": described(
                     BOOL, "false leaves out the tables and the choices, which explain and resume read (default true)"
                 ),
+                "margin": described(
+                    BOOL,
+                    "true keeps how far ahead of the runner-up each choice came, a column of the choice log, with "
+                    "method: eet (default false)",
+                ),
                 "checkpoints": {
                     "anyOf": [
                         {"enum": ["all", "none"]},
@@ -512,6 +517,10 @@ CHOICE_SPEC = obj(
         ),
         "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
         "logsums": {"type": "object", "additionalProperties": STR},
+        "logsum_via": described(
+            STR,
+            "the spec that draws od.via (a park and ride lot) for each destination where another model reads this one's logsum",
+        ),
         "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
         "sample": obj(
             {

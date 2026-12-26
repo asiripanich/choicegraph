@@ -21,6 +21,7 @@ import polars as pl
 from .data import DataContext, PeriodGroups, Skims, factorise
 from .errors import DataError, SpecError
 from .expressions import apply_numpy
+from .kept_logsums import KEPT
 from .kernels.report import computed
 from .no_alternative import BlankUtilities
 from .shadow import ALL, ShadowPrices
@@ -35,6 +36,7 @@ from .spec_tree import (
     attribute_key,
     is_param_leaf,
     leg_by_alternative,
+    own_destination,
     param_read,
 )
 
@@ -265,10 +267,12 @@ class Evaluator:
         elif ref.ns == "orig":
             out = col(ctx.zone_values(ref.name, self.od("orig")))
         elif ref.ns == "dest":
-            if template:
+            if template and not own_destination(self.spec.od):
                 out = self._per_row(ctx.zone_values(ref.name, self.alt_ids))
             else:
-                out = ctx.zone_values(ref.name, self.od("dest"))
+                out = col(ctx.zone_values(ref.name, self.od("dest")))
+        elif ref.ns == "via":
+            out = col(self._via_values(ref.name))
         elif ref.ns in LEGS:
             out = self._leg(ref, template)
         elif ref.ns == "alt":  # a column of the alternatives table
@@ -289,6 +293,17 @@ class Evaluator:
         else:
             raise DataError(f"cannot resolve {ref}")
         self._cache[key] = out
+        return out
+
+    def _via_values(self, column: str) -> np.ndarray:
+        """A column of the zone each chooser goes through, blank for one who has none (a tour without a lot)."""
+        zones = np.asarray(self.od("via"))
+        there = has_zone(zones)
+        if there.all():
+            return self.ctx.zone_values(column, zones)
+        values = self.ctx.zone_values(column, zones[there].astype(np.int64))
+        out = np.full(self.n, np.nan) if values.dtype.kind in "biuf" else np.full(self.n, None, dtype=object)
+        out[there] = values
         return out
 
     def _table_rows(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
@@ -327,16 +342,25 @@ class Evaluator:
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
         # with a sample the drawn pairs only: the rest are unavailable
         pairs = np.divmod(np.arange(self.n * self.J), self.J) if self.picks is None else np.nonzero(self.picks)
-        out = np.zeros((self.n, self.J))
-        out[pairs] = sub.pair_logsums(
-            self.ctx,
-            choosers,
-            pairs[0],
-            self.every_alt_id,
-            self._table_rows(*pairs),
-            self.spec.choosers,
-            stop=self._logsum_stop,
-        )
+        row, zone = pairs[0], self._table_rows(*pairs)
+
+        def logsums(q: np.ndarray | slice) -> np.ndarray:
+            return sub.pair_logsums(
+                self.ctx,
+                choosers,
+                row[q],
+                self.every_alt_id,
+                zone[q],
+                self.spec.choosers,
+                stop=self._logsum_stop,
+                among=len(row),
+            )
+
+        out, kept = np.zeros((self.n, self.J)), KEPT.get()
+        if kept is None or self.picks is None or self.past_blanks or not sub.many_pairs(len(row)):
+            out[pairs] = logsums(slice(None))
+        else:
+            out[pairs] = kept.read(name, self.ids, row, zone, len(self.every_alt_id), logsums)
         return out
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
