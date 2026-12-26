@@ -137,8 +137,28 @@ already there, it also reads their manifests and reports skims a step reads that
 store holds; `--skims-dir FOLDER` says where the stores are, as for `run`. It also reads the
 header of each file that `inputs:` names (never its rows) and reports the columns the steps read
 that a file lacks, and the tables with no entry ([what the models need from inputs](models/inputs.md#what-the-models-need-from-inputs)).
-A note names each input file and skim store that is not there, since lint could not check their columns and names;
-the exit code stays 0, so a project can be checked before its data arrives.
+
+(what-a-run-needs)=
+**What a run needs that is not on this machine yet** has a list of its own: input files, skims, and Python packages that a step needs,
+each with the command that brings it. `examples/mtc_small`, just cloned:
+
+```console
+$ choicegraph lint examples/mtc_small
+...
+mtc_small: not on this machine yet, and a run needs it:
+  - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:
+      curl -fsSL --create-dirs --output-dir .../examples/mtc_small/inputs --remote-name-all "https://raw.githubusercontent.com/..."
+  - missing: inputs/network/links. To bring the roads, run:
+      .../.venv/bin/python .../benchmarks/aequilibrae/network.py .../inputs/network/cache .../inputs/network/links.parquet
+  - missing: inputs/network/transit_segments and inputs/network/walk_links. To bring the transit lines, run:
+      .../.venv/bin/python .../benchmarks/aequilibrae/transit.py .../inputs/network/cache .../inputs/network
+  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign and aequilibrae.transit_assign need it. To install it, run:
+      uv sync --inexact --project ... --extra aequilibrae
+mtc_small: no problems in 2 packages and 33 models (names and links checked; data is not loaded)
+```
+
+(The paths are written whole, so a command works from any folder; `...` shortens them here.) The exit code stays 0, so a project can be checked before its data arrives. A run makes the same check and stops at once, before its first
+step. The commands of the files are the project's own, under [`fetch:`](models/inputs.md#say-where-the-files-come-from).
 
 Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
 that is never used, that only one alternative has, or that an alternative's own entry
