@@ -70,6 +70,9 @@ jobs:
       # the kernels that one machine saved are compiled again on the next. Every x86-64 machine there runs x86-64-v3.
       NUMBA_CPU_NAME: ${{ matrix.os == 'macos-latest' && 'apple-m1' || 'x86-64-v3' }}
       NUMBA_CPU_FEATURES: ""
+      # Python compiles a library's source as it is first imported. uv does it on all cores as it installs, or the first test
+      # that imports AequilibraE (650 modules) pays for it, over the limit of a quick test on macOS.
+      UV_COMPILE_BYTECODE: 1
     strategy:
       fail-fast: false
       matrix:
