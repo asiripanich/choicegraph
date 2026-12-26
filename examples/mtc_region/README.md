@@ -24,6 +24,9 @@ Traffic that the region's households don't make is opt-in as well: add `--other-
 from outside the region, and ride hail and taxis on the roads. A run needs it to be set beside
 [traffic counts](../../docs/bay-area-counts.md) ([what it adds](#with-the-other-traffic)).
 
+The models have ActivitySim's constants. Add `--calibrated` for the ones that were calibrated to MTC's targets of 2015
+([what changes](#calibrated-to-the-regions-surveys)).
+
 `build.py` downloads and checks the data (a download that stops goes on from where it
 stopped), draws the sample, builds the road and transit network tables and writes `WORK/project`: a project
 that `extends:` `examples/mtc_small` and holds only the changes below (a project.yaml, and a local.yaml with the data folders). The first run also turns the 733 MB skims
@@ -112,6 +115,38 @@ and gives the road assignment `all_traffic.yaml`, whose classes name its matrice
 - The roads are much fuller, so the assignment takes several times as many iterations.
 - Left out: air passengers' trips to the airports, and the empty miles of ride hail between two rides.
 
+## Calibrated to the region's surveys
+
+`--calibrated` gives the project the constants of `calibrated/coefficients/`, which `choicegraph calibrate` found. [The docs show what that
+changes](../../docs/bay-area-calibration.md), and how to calibrate them again:
+
+```bash
+uv run python examples/mtc_region/build.py WORK --households 50000 --shadow-pricing --other-traffic --transit --calibrated
+uv run choicegraph run WORK/project --name before
+uv run --with openpyxl python examples/mtc_region/targets.py WORK/project before --cache WORK/cache
+uv run choicegraph calibrate places WORK/project
+uv run choicegraph calibrate places WORK/project --accept
+uv run --with openpyxl python examples/mtc_region/targets.py WORK/project places --cache WORK/cache
+uv run choicegraph calibrate tours WORK/project
+uv run choicegraph calibrate tours WORK/project --accept
+uv run choicegraph calibrate trips WORK/project
+uv run choicegraph calibrate trips WORK/project --accept
+```
+
+| in `calibrated/` | what it gives the project |
+| --- | --- |
+| `coefficients/` | the calibrated rows of four models, over the starter's: the way to school, the commutes, tour modes and trip modes |
+| `entities.yaml` | the groups that MTC's targets are written by, as columns: five parts of the region, purposes, cars owned, ways to travel |
+| `summaries.yaml` | the run counted by those groups |
+| `calibrations/` | `places`, `tours` and `trips`: which constants move, and to which targets |
+
+With `--shadow-pricing` a school of a calibrated project takes up to a fifth more pupils than it has places, and need not be full (`balance:
+ceiling`): filling every school exactly and the survey's short ways to school do not go together.
+
+`build.py` also adds five terms to work place location, one for each part of the region that a job is in, and names a second flow,
+`demand`, of the models without the loop, because [a model in a loop can't be calibrated](../../docs/calibration.md). `targets.py` downloads
+the targets from MTC's repository, which states no licence, so they are not in this one.
+
 ## What differs from mtc_small
 
 `build.py` writes a project that extends `examples/mtc_small` and changes only these (so the models, the loop and
@@ -124,6 +159,7 @@ anything done to them there carry over; `choicegraph lint WORK/project` lists th
 | `project.yaml` | `steps:`: the road and transit assignments' `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic); without `--transit`, the road assignments' `transit:` and the `transit` stage are left out |
 | `project.yaml` and `packages/aequilibrae` | with `--other-traffic` only: `skims:` lists `other_traffic.omx` after the skims, and the road trips and the assignment take their classes from `all_traffic.yaml` |
 | `project.yaml` | with `--shadow-pricing` only: `steps:` gives the two location models the method |
+| `project.yaml`, `packages/activitysim`, `coefficients` and `calibrations` | with `--calibrated` only: [see above](#calibrated-to-the-regions-surveys) |
 | `project.yaml` | `run:` is the loop example's, with the loop's `max_iterations` set to `--passes` (and, without `--transit`, no `aequilibrae.transit`) |
 
 The 25-zone example scales its traffic by 120 to fill its roads. Here the sample stands for

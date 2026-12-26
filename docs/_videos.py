@@ -123,6 +123,15 @@ VIDEOS = (
         commit="2fed5e93e7cc3b87091437f7b24f10c6746f064f",
         section="#in-a-loop",
     ),
+    Video(
+        "bay-area",
+        "Calibrate a region to its surveys",
+        "1:37",
+        "bay-area",
+        "The Bay Area's models meet 182 survey targets, and the traffic counts test the result.",
+        "Made with the development version, December 2026",
+        commit="eff4d1e57cb28c0ba2abbf09c491660845f22439",
+    ),
 )
 
 

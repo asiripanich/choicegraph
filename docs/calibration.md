@@ -399,7 +399,19 @@ $ choicegraph calibrate work_modes              # passes of the flow `demand`
 $ choicegraph run --scenario work_modes         # the loop, with what the calibration found
 ```
 
-The calibration itself holds the road times fixed. A target written in the calibration file is reported by
+The calibration itself holds the road and transit times fixed. Have it hold the ones that the loop settles on, or the loop
+moves the choices away from the targets again: run the loop first, and lay its newest skims over the project's. The loop is not
+changed by this, as it starts from its own free flow times:
+
+```yaml
+# project.yaml
+skims: [skims.omx, ../runs/full/state/skims/iter_05]    # the path from the folder of the skims, inputs/ here
+```
+
+[The Bay Area's models](bay-area-calibration.md) were calibrated this way: with the times of the loop, 1.6 times as many tours walked to
+BART as with the skims that came with the data.
+
+A target written in the calibration file is reported by
 the calibration's own runs; to have every run of the project report it, the loop's too, write it in
 `summaries.yaml` ([targets](#targets)).
 
