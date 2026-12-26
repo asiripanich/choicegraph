@@ -274,7 +274,7 @@ def test_a_flag_counts_as_1_or_0_in_every_evaluator(ctx, plain_logsums, name):
         np.testing.assert_allclose(kernel, wanted, rtol=1e-3, equal_nan=True, err_msg=f"{name} {args}")
 
 
-@pytest.mark.parametrize("name", [name for name in OF_NUMBERS if name not in ("eq", "ne")])
+@pytest.mark.parametrize("name", OF_NUMBERS)
 def test_a_blank_flag_is_a_blank_number_in_the_engine(name):
     template, kinds = CASES[name]
     values = list(itertools.product([True, False, None], repeat=len(kinds)))
@@ -285,6 +285,18 @@ def test_a_blank_flag_is_a_blank_number_in_the_engine(name):
     # flags, blanks and a number in one column
     either = template.format(*[f"where(isnull(chooser.a), chooser.{c}, 0)" for c in df.columns])
     same(bind(either, df).utilities()[:, 0], bind(either, df.cast(pl.Float64)).utilities()[:, 0], either)
+
+
+def test_two_blanks_of_text_are_not_equal_as_two_blank_numbers_are_not():
+    codes = [("x", "x"), ("x", "y"), ("x", None), (None, "x"), (None, None)]
+    df = pl.DataFrame(codes, ["a", "b"], orient="row")
+    for text, want in (
+        ("chooser.a == chooser.b", [1, 0, 0, 0, 0]),
+        ("chooser.a != chooser.b", [0, 1, 1, 1, 1]),
+        ("chooser.a == 'x'", [1, 1, 1, 0, 0]),
+        ("chooser.a == None", [0, 0, 0, 1, 1]),  # written out, it asks for the blanks
+    ):
+        assert bind(text, df).utilities()[:, 0].tolist() == want, text
 
 
 def test_flags_in_a_formula_are_whole_numbers():

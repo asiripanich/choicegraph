@@ -87,13 +87,18 @@ def isnull(x: Any) -> np.ndarray:
 def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
     """== and != that also take a column with no values yet against text. Such a
     column (of a table no rows were added to, say) is read as NaN floats, which
-    numpy cannot compare with text."""
+    numpy cannot compare with text. Two empty cells are not equal, as two NaNs are
+    not, where None == None is true in Python. Only a None that a formula writes out
+    (its array has no dimension) is equal to an empty cell."""
 
     def compare(a: Any, b: Any) -> Any:
         x, y = np.asarray(a), np.asarray(b)
         for text, other in ((x, y), (y, x)):
             if text.dtype.kind == "U" and other.dtype.kind == "f" and np.isnan(other).all():
                 return op(x.astype(object), y.astype(object)).astype(bool)
+        if x.dtype.kind == y.dtype.kind == "O" and x.ndim and y.ndim:
+            empty = np.equal(x, None)
+            return op(x, y) | empty if op is np.not_equal else op(x, y) & ~empty
         return op(a, b)
 
     return compare
