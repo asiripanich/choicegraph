@@ -32,6 +32,9 @@ to, so under it an entry of parameters: says which rows with `link:`:
         link: work_tour_modes                # the rows of that target that hold the shift's alternatives
         # link: {target: work_tour_modes, where: {car_group: none}, direction: down, damping: 0.5}
 
+Under any method, a target that no model's probabilities give (a Python summary) needs a link: to it, from the entry
+whose shift moves it: it is then counted again in each pass (core.calibration.calibrate.Replies).
+
 `choicegraph calibrate work_modes` finds one number for each shift, adds it to every cell the shift holds, and
 keeps the result as a scenario, `scenarios/work_modes.yaml`, so the calibrated project is run, compared and looked
 at as any scenario is. `--accept` then makes the cells the project's own (core.calibration.calibrate
@@ -117,9 +120,10 @@ class Goal:
 
 @dataclass(frozen=True)
 class Link:
-    """link: of a parameters: entry (Parameter.extra): the target rows its shifts follow under method: log_ratio. A shift is linked to
-    the rows of `target` that pass `where` and hold, in one of the target's group columns, the alternative of one of
-    the shift's cells and, for an entry grouped by index or name, that key or name (parameters.Group.key)."""
+    """link: of a parameters: entry (Parameter.extra): the target rows its shifts follow under method: log_ratio, and
+    the ones they move of a target counted from each rerun. A shift is linked to the rows of `target` that pass `where`
+    and hold, in one of the target's group columns, the alternative of one of the shift's cells and, for an entry
+    grouped by index or name, that key or name (parameters.Group.key)."""
 
     target: str
     where: tuple[tuple[str, tuple[str, ...]], ...] = ()  # column -> the values a row may have

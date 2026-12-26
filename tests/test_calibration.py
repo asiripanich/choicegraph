@@ -1879,3 +1879,125 @@ def test_a_summarys_link_path_from_its_own_row_is_not_read_of_other_rows():
     decl = ProjectDecl.load(Path(__file__).parent / "data" / "city").declarations()
     s = summaries.Summary("t", "stat", table="tours", where="person.age > 30", stat="count")
     assert calibrate._through_others(decl, s) == {("persons", "age")}  # not tours.person
+
+
+# ------------------------------------------------------------------ targets counted from each rerun
+def _counted_city(city, target, link="low_train"):
+    """The city with a Python summary (the share of low-income tours by train) as a target, moved by a constant of its
+    own, beside the high incomes' shares, which two other constants move."""
+    cg = choicegraph.open(city, options={"households": 600})
+    cg.run_until("tour_mode")
+    call = cg.model("tour_mode").with_coefficients({"asc[*/bike]": -3.3, "asc[*/walk]": 1.3})
+    income = cg.view("tours").select(pl.col(call._key).alias("key"), "income_group")
+    high = call.probabilities().join(income, on="key").filter(pl.col("income_group") == "high")
+    tours = high["key"].n_unique()
+    high = high.group_by("income_group", tour_mode="alternative").agg(target=pl.col("prob").sum() / tours)
+    travel = city / "packages" / "travel"
+    (travel / "counts.py").write_text(
+        "import polars as pl\n\n\n"
+        "def low_train(tours):\n"
+        "    low = tours.filter(pl.col('income_group') == 'low')\n"
+        "    return low.select(share=(pl.col('tour_mode') == 'train').mean())\n"
+    )
+    file = travel / "models" / "summaries.yaml"
+    line = "  low_train: {python: counts.low_train, reads: [tours.tour_mode, tours.income_group]}\n"
+    file.write_text(file.read_text().replace("targets:\n", line + "targets:\n"))
+    (city / "calibrations" / "modes" / "low.csv").write_text(f"target\n{target}\n")
+    (city / "calibrations" / "modes" / "calibration.yaml").write_text(
+        "targets:\n"
+        "  low_train: {file: low.csv, value: share, tolerance: 0.02}\n"
+        "  modes_by_income: {tolerance: 0.005, file: high.csv}\n"
+        "parameters:\n"
+        f"  - {{rows: {{tour_mode: 'asc[low/train]'}}, name: low train, move: [-3, 3]{link and f', link: {link}'}}}\n"
+        "  - {rows: {tour_mode: 'asc[*/bike|walk]'}, group: alt, name: asc, move: [-2, 2]}\n"
+        "passes: 8\n"
+    )
+    high.filter(pl.col("tour_mode").is_in(["bike", "walk"])).write_csv(city / "calibrations" / "modes" / "high.csv")
+    return city
+
+
+def test_a_python_summary_is_calibrated_by_counting_it_again_in_each_pass(city, capsys):
+    """Beside a target worked out from probabilities, which a rerun's own learning leaves alone."""
+    _counted_city(city, 0.3)
+    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    out = capsys.readouterr().out
+    assert "target low_train: 1 row, counted from each rerun" in out and "stops after tour_mode" in out
+    assert "low_train is counted from each rerun, up to tour_mode, the last step that changes what it reads" in out
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "counted: low_train is " in out and "the other way" not in out
+    folder = city / "runs" / "modes" / "calibration"
+    rows = {r["row"]: r for r in pl.read_csv(folder / "targets.csv").iter_rows(named=True)}
+    assert len(rows) == 3 and all(r["inside"] for r in rows.values())
+    low = rows["low_train"]
+    assert abs(low["gap_before"]) > 0.02 and low["inside"] and low["after"] == low["saved_run"]  # as the run drew it
+    tours = pl.read_csv(city / "runs" / "modes" / "outputs" / "travel" / "summaries" / "low_train.csv")
+    assert tours["share"][0] == pytest.approx(low["after"])
+    assert "Counted from each rerun instead, as drawn: low_train." in (folder / "report.html").read_text()
+
+
+def test_a_target_no_probabilities_give_says_to_link_a_shift_to_it(city):
+    decl = ProjectDecl.load(_counted_city(city, 0.3, link=""))
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+
+    def problem(raw):
+        return calibrate.problems(Project(decl, None, build=False), calibration.parse(raw, "modes", file))[1][0]
+
+    raw = yaml.safe_load(file.read_text())
+    said = problem(raw)
+    assert "a Python summary cannot be worked out from probabilities" in said and "with link: low_train under" in said
+    # one that no step a shift reaches changes
+    (file.parent / "count.csv").write_text("target\n500\n")
+    raw["targets"] = {"tour_count": {"file": "count.csv", "tolerance": "5%"}}
+    raw["parameters"][0]["link"] = "tour_count"
+    assert "changes a column the summary reads, so no shift reaches it" in problem(raw)
+
+
+def _replies(targets, links, down=(False,), column="share"):
+    n = len(targets)
+    target = SimpleNamespace(column=lambda s: column)
+    m = SimpleNamespace(name="t", rerun=True, rows=pl.DataFrame({"x": range(n)}), target=target, summary=None)
+    m.labels = [f"row {i}" for i in range(n)]
+    shifts = [SimpleNamespace(name=f"s{k}") for k in range(len(links))]
+    at = SimpleNamespace(matched=[m], links=np.array(links, bool), down=np.array(down), shifts=shifts)
+    return at, lambda values: calibrate.Replies.first(at, np.array(targets, float), np.array(values, float))
+
+
+def test_a_counted_share_first_answers_as_a_constant_does_then_as_the_reruns_showed():
+    at, first = _replies([0.06], [[True]])
+    r = first([0.041])
+    shift = np.log(0.06 * 0.959 / (0.041 * 0.94))  # the difference of ln(p / (1 - p))
+    assert r.at(np.array([0.041]), np.array([shift]))[0] == pytest.approx(0.06)
+    assert r.table(np.array([0.041]))[0, 0] == pytest.approx(0.041 * 0.959)
+    tolerance, logit = np.array([0.0025]), lambda p: np.log(p / (1 - p))
+    assert r.learn(at, np.array([0.4]), np.array([0.0486]), tolerance) == []
+    assert r.slope[0, 0] == pytest.approx((logit(0.0486) - logit(0.041)) / 0.4)
+    # past the target: the next step goes between the two nearest passes on either side of it
+    r.learn(at, np.array([1.0]), np.array([0.105]), tolerance)
+    assert r.slope[0, 0] == pytest.approx((logit(0.105) - logit(0.0486)) / 0.6)
+    r.learn(at, np.array([0.5]), np.array([0.055]), tolerance)
+    assert r.slope[0, 0] == pytest.approx((logit(0.105) - logit(0.055)) / 0.5)
+
+
+def test_a_counted_value_that_goes_the_other_way_is_named_and_keeps_its_direction():
+    at, first = _replies([7.5], [[True]], column="miles")
+    r = first([8.9])
+    assert r.at(np.array([8.9]), np.array([0.1]))[0] == pytest.approx(8.9 * np.exp(0.1))  # a value above 0: by ratio
+    (said,) = r.learn(at, np.array([-0.1]), np.array([9.9]), np.array([0.1]))
+    assert "t: row 0 went from 8.9 to 9.9, the other way than its link says: check direction: of s0" in said
+    assert r.slope[0, 0] == pytest.approx(calibrate.TRUST)
+    # one that hardly moved is chance: nothing is said, and the next step is at most 1 / TRUST longer
+    r = first([8.9])
+    assert r.learn(at, np.array([-0.1]), np.array([8.95]), np.array([0.1])) == []
+    assert r.slope[0, 0] == pytest.approx(calibrate.TRUST)
+    down = _replies([7.5], [[True]], (True,), "miles")[1]([8.9])
+    assert down.slope[0, 0] == -1
+
+
+def test_two_shifts_linked_to_one_counted_row_share_what_it_did():
+    at, first = _replies([0.5, 0.2], [[True, False], [True, False], [False, True]], (False,) * 3)
+    r = first([0.4, 0.3])
+    r.learn(at, np.array([0.2, 0.2, 0.0]), np.array([0.6, 0.3]), np.full(2, 0.01))
+    did = np.log(0.6 / 0.4) - np.log(0.4 / 0.6)
+    assert r.slope[0].tolist() == pytest.approx([did / 0.4, did / 0.4, 0.0])
+    assert r.slope[1].tolist() == [0.0, 0.0, 1.0]  # its own shift did not move

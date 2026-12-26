@@ -1,12 +1,18 @@
-"""Capture what docs/calibration.md shows of targets from few observations: eight small surveys, each calibrated to twice.
+"""Capture what docs/calibration.md shows of targets from few observations and of targets counted from each rerun.
 
     python docs/capture_calibration.py WORK OUT_DIR INPUTS_DIR SKIMS_DIR
 
 INPUTS_DIR has the tables of 5,000 households of the MTC region (households, persons and land_use), SKIMS_DIR its skims (as skims.omx or a store). The
-project is the MTC starter. One run of it with known shifts (RIGHT) plays the region: each survey is 400 of that run's
+project is the MTC starter.
+
+Few observations: eight small surveys, each calibrated to twice. One run of the starter with known shifts (RIGHT) plays the region: each survey is 400 of that run's
 work tours, drawn at random, so the shifts a calibration should find are known. Each survey is calibrated to with its
-sample size counting (`widen: true`) and not (`widen: false`), four at a time: about ten minutes on four cores. The docs
-build has none of this data, so the results are kept in docs/calibration_output/.
+sample size counting (`widen: true`) and not (`widen: false`), four at a time: about ten minutes on four cores.
+
+Counted from each rerun: the share of households where everybody stays at home, a Python summary, calibrated to three
+invented targets, the last of which no shift reaches: half a minute.
+
+The docs build has none of this data, so the results are kept in docs/calibration_output/.
 """
 
 from __future__ import annotations
@@ -54,19 +60,67 @@ summaries:
 }
 
 
+HOMES = (0.06, 0.08, 0.03)  # the targets of the share of households at home
+HOME_FILES = {
+    "project.yaml": "extends: activitysim/mtc\n",
+    "packages/activitysim/counts.py": '''\
+import polars as pl
+
+
+def home_all_day(persons):
+    """The share of households where everybody stays at home all day."""
+    homes = persons.group_by("household").agg(home=(pl.col("cdap_activity") == "H").all())
+    return homes.select(share=pl.col("home").mean())
+''',
+    "packages/activitysim/models/summaries.yaml": """\
+summaries:
+  home_all_day: {python: counts.home_all_day, reads: [persons.cdap_activity, persons.household]}
+""",
+}
+HOME_CALIBRATION = """\
+description: households where everybody stays at home
+targets:
+  home_all_day: {file: home_all_day.csv, value: share, tolerance: 0.0025}
+parameters:
+  - rows: {cdap: "coef_H_*"}
+    name: home together
+    link: home_all_day
+"""
+
+
 def main(work: Path, out: Path, inputs: str, skims: str) -> None:
-    project, data = work / "small_surveys", ["--option", f"inputs_dir={inputs}", "--option", f"skims_dir={skims}"]
+    data = ["--option", f"inputs_dir={inputs}", "--option", f"skims_dir={skims}"]
+    out.mkdir(parents=True, exist_ok=True)
+    counted(work / "myregion", out, data)
+    small_surveys(work / "small_surveys", out, data)
+
+
+def _command(project: Path, data: list[str], *argv: str) -> str:
+    done = subprocess.run(
+        [sys.executable, "-m", "choicegraph", *argv, str(project), *data], capture_output=True, text=True
+    )
+    if done.returncode:
+        raise SystemExit(f"choicegraph {' '.join(argv)} failed:\n{done.stdout}{done.stderr}")
+    return done.stdout + done.stderr
+
+
+def counted(project: Path, out: Path, data: list[str]) -> None:
+    for name, body in HOME_FILES.items():
+        _write(project / name, body)
+    names = [f"home_{round(100 * target)}" for target in HOMES]
+    for name, target in zip(names, HOMES):
+        _write(project / f"calibrations/{name}/home_all_day.csv", f"target\n{target}\n")
+        _write(project / f"calibrations/{name}/calibration.yaml", HOME_CALIBRATION)
+    with ThreadPoolExecutor(len(names)) as pool:
+        printed = list(pool.map(lambda name: _command(project, data, "calibrate", name), names))
+    _write(out / "counted.txt", "\n".join(printed).replace(str(project), project.name))
+
+
+def small_surveys(project: Path, out: Path, data: list[str]) -> None:
+    command = lambda *argv: _command(project, data, *argv)
     for name, body in FILES.items():
         _write(project / name, body)
     names = {(s, widen): f"survey_{s}_{widen}" for s in range(1, SURVEYS + 1) for widen in ("true", "false")}
-
-    def command(*argv: str) -> str:
-        done = subprocess.run(
-            [sys.executable, "-m", "choicegraph", *argv, str(project), *data], capture_output=True, text=True
-        )
-        if done.returncode:
-            raise SystemExit(f"choicegraph {' '.join(argv)} failed:\n{done.stdout}{done.stderr}")
-        return done.stdout + done.stderr
 
     # the cells and their values now, as lint lists them, then a run of the project with the right shifts
     _write(project / "calibrations/cells/survey.csv", "car_group,way,target\nno car,bike,0.05\n")
@@ -82,7 +136,6 @@ def main(work: Path, out: Path, inputs: str, skims: str) -> None:
     with ThreadPoolExecutor(4) as pool:
         printed = dict(zip(names, pool.map(lambda name: command("calibrate", name), names.values())))
 
-    out.mkdir(parents=True, exist_ok=True)
     found = []
     for (s, widen), name in names.items():
         for shift, value in (
