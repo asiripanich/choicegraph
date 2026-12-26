@@ -146,8 +146,8 @@ def test_a_survey_that_is_no_project_of_ours_or_lacks_a_file_is_refused(city):
     assert other.is_dir()
 
 
-def test_a_step_of_the_survey_makes_what_its_files_lack(city):
-    """Of the survey's own steps those run that make a column a summary reads."""
+def own_steps(city: Path) -> None:
+    """Give the survey a step that makes tours.early, and one that fails, which makes tours.late."""
     travel = city.parent / "survey" / "packages" / "travel"
     (travel / "steps.py").write_text(
         "import polars as pl\n\ndef early(step):\n    t = step.table('tours')\n"
@@ -160,6 +160,11 @@ def test_a_step_of_the_survey_makes_what_its_files_lack(city):
     )
     entities = (travel / "entities.yaml").read_text()
     (travel / "entities.yaml").write_text(entities.replace(", expansion]", ", expansion, early, late]"))
+
+
+def test_a_step_of_the_survey_makes_what_its_files_lack(city):
+    """Of the survey's own steps those run that make a column a summary reads."""
+    own_steps(city)
     got = rows(city, MODES.replace("tour_mode}", "early}"))["modes"]
     assert got["early"].dtype == pl.Boolean and got["n"].to_list() == [200, 200]
 
@@ -204,3 +209,73 @@ def test_the_browser_app_shows_the_targets_of_a_survey_before_the_first_run(city
     assert [r["sample"] for r in aim["rows"]] == own["len"].to_list() and {r["whole"] for r in aim["rows"]} == {195}
     ask(city, MODES, SURVEY.replace("survey\n", "nowhere\n"), name="lost")
     assert "there is no project.yaml in" in Workspace(city).calibration("lost")["problems"][0]
+
+
+def test_the_browser_app_takes_a_survey_target_whose_summary_was_edited_as_the_command_does(city):
+    """The CSV of the last time has the columns of the summary as it was, and the modeller did not write it."""
+    ask(city, MODES.replace("share_of: tour_mode", "share_of: tour_mode, within: [period]"))
+    assert main(["calibrate", "modes", str(city), "--passes", "1"]) == 0
+    [listed] = Workspace(city).calibrations()["calibrations"]
+    assert listed["stopped"]["refused"] is None and listed["stopped"]["changed"] == []
+    ask(city, MODES)
+    app = Workspace(city)
+    [listed] = app.calibrations()["calibrations"]  # no survey is read for the list
+    assert "its survey has still to give the targets" in listed["stopped"]["refused"]
+    assert app.calibration("modes")["problems"] == []
+    [listed] = app.calibrations()["calibrations"]
+    assert listed["stopped"]["refused"] is None and listed["stopped"]["changed"] == ["the targets of modes"]
+    ask(city, MODES.replace("share_of: tour_mode", "share_of: tour_mode, within: [purpose]"))
+    said = app.calibration("modes")
+    assert said["problems"] == []
+    rows = said["plan"]["targets"][0]["rows"]
+    assert rows[0]["said"] == ["Work", "Bike"]
+    made = city / "calibrations" / "modes" / "survey" / "modes.csv"
+    when = made.stat().st_mtime_ns
+    assert app.calibration("modes")["plan"]["targets"][0]["rows"] == rows
+    assert made.stat().st_mtime_ns == when  # the survey is not read again
+
+
+@pytest.mark.parametrize("fails", ["a step", "a file"])
+def test_a_survey_that_fails_is_a_problem_of_its_own_calibration_alone(city, fails):
+    """Whatever its Python or a file of it raises: the list has the others, and the picked one says what failed, where."""
+    own_steps(city)
+    within = "share_of: tour_mode, within: [{}]"
+    ask(city, MODES.replace("share_of: tour_mode", within.format("period")))
+    assert main(["calibrate", "modes", str(city), "--passes", "1"]) == 0
+    ask(city, MODES.replace("share_of: tour_mode", within.format("late" if fails == "a step" else "purpose")))
+    if fails == "a file":
+        (city.parent / "survey" / "inputs" / "tours.parquet").write_bytes(b"cut short")
+    ask(city, MODES, name="other")
+    app = Workspace(city)
+    modes, other = app.calibrations()["calibrations"]
+    assert modes["stopped"]["passes"] == 1 and modes["stopped"]["refused"]
+    assert other["name"] == "other" and other["error"] is None
+    [said] = app.calibration("modes")["problems"]
+    assert said.startswith("calibrations/modes/calibration.yaml: survey: ")
+    what = "travel.never (step 2 of 2): AssertionError: no summary" if fails == "a step" else "parquet"
+    assert what in said
+
+
+def test_asking_for_targets_that_cannot_be_made_changes_no_file(city):
+    """The browser app asks again when a file of the project changes: with the CSV of the first target written each time,
+    it would ask without end why the second cannot be made."""
+    both = (
+        "  modes: {{summary: {{from: tours, share_of: {}}}, tolerance: 0.01}}\n"
+        "  am: {{summary: {{from: tours, where: purpose != '{}', share_of: tour_mode}}, tolerance: 0.01}}\n"
+    )
+    good, bad = both.format("tour_mode", "fishing"), both.format("period", "fishing").replace("!=", "==")
+    app, made = Workspace(city), city / "calibrations" / "modes" / "survey" / "modes.csv"
+
+    def asked() -> str:
+        for _ in range(2):
+            assert "has no rows that this summary counts" in app.calibration("modes")["problems"][0]
+        return app.signature()
+
+    ask(city, bad)
+    assert app.signature() == asked() and not made.exists()
+    rows(city, good)
+    when = made.stat().st_mtime_ns
+    rows(city, good)
+    assert made.stat().st_mtime_ns == when  # nor is one written that would say the same
+    ask(city, bad)  # now with a CSV of the summary as it was
+    assert app.signature() == asked()

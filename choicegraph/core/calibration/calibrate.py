@@ -2964,7 +2964,10 @@ def stopped(decl, name: str, run_folder: Path) -> Stopped | None:
     out = Stopped(done.passes, cal.passes, done.when, done.reason, done.lines(Row)[done.best - 1])
     try:
         options = done.asked["options"]
-        at = plan(Project(decl, None, options, build=False), as_last(decl, cal))
+        last = as_last(decl, cal)
+        if last is None:
+            raise SpecError(f"{cal.label}: its survey has still to give the targets as they are asked for now")
+        at = plan(Project(decl, None, options, build=False), last)
         out.changed = done.check(at, options, max(cal.passes, done.passes + 1)).changed
     except (SpecError, DataError, KeyError, ValueError) as exc:
         out.refused = str(exc.args[0] if exc.args else exc)

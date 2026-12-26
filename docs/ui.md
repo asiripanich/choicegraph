@@ -335,7 +335,7 @@ A [study](studies.md) made by `choicegraph study` is listed too; it opens on the
 (marked in the run order), and the target rows it **compares** with. Open a line under them for each target with its sample, how far
 each number may move, and the warnings about targets that rest on few observations. When something in the file is wrong, it says what, and the
 button waits. For a quick try, type a number of households.
-Targets [from a survey](calibration.md#targets-from-a-survey) show as they were worked out last, or are worked out as you pick the calibration.
+Targets [from a survey](calibration.md#targets-from-a-survey) show as they were worked out last. They are worked out as you pick the calibration when there are none yet, or when their summary has other columns since.
 
 ![a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running](ui-calibrate.png)
 
