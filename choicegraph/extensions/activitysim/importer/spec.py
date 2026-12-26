@@ -275,7 +275,9 @@ def import_spec(
             if where != ():
                 condition = tree if where is None else ast.BoolOp(ast.And(), [tree, coefs.in_segments(where)])
                 name = coef if isinstance(coef, str) else cell
-                unavailable.append(Unavailable(label, a, name, where, ast.unparse(guarded(condition, blanks, links))))
+                unavailable.append(
+                    Unavailable(label, a, name, where, ast.unparse(guarded(condition, {*blanks, *chosen}, links)))
+                )
             if where is not None and coef != 0:  # the row is a term for the other segments
                 row[a] = coef, factor
         if row:

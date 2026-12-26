@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import polars as pl
+import pytest
 import yaml
 
 from choicegraph.core.lint.graph import describe
@@ -342,6 +343,25 @@ def test_a_999_row_of_cdap_reads_a_blank_as_pandas_does(tmp_path):
     rules = model(tmp_path, "cdap_indiv")["availability"]
     assert rules["M"].endswith("not (not isnull(chooser.class_size) and chooser.class_size < 20)")
     assert rules["N"] == "not ((not isnull(chooser.work_from_home) and chooser.work_from_home == True) != 1)"
+
+
+@pytest.mark.parametrize("filled", ["", ",home,persons.work_from_home.fillna(0)\n"], ids=["", "another row fills it"])
+@pytest.mark.parametrize("ask", ["work_from_home == 0", "~work_from_home", "@df.work_from_home < 1"])
+def test_a_999_row_of_cdap_closes_to_those_a_model_did_not_choose_for(tmp_path, ask, filled):
+    """ActivitySim has False for them. The rule left the alternative open, or stopped the run."""
+    spec, share, persons = "cdap_indiv_and_hhsize1.csv", "cdap_fixed_relative_proportions.csv", "annotate_persons.csv"
+    files = {
+        spec: theirs("prototype_mtc", spec) + f"\nOff,{ask},,-999,\n",
+        share: f"Description,Expression,M,N,H\nOut,{ask},1,0,1\nAt home,work_from_home,0,1,1\n",
+        persons: theirs("prototype_mtc", persons).rstrip("\n") + "\n" + filled,
+    }
+    variant(tmp_path, MTC, ["initialize_households", "cdap"], files)
+    people = pl.DataFrame({"id": [1, 2, 3], "ptype": [1, 1, 1], "work_from_home": [True, False, None]})
+    for name in ("cdap_indiv", "cdap_extra"):  # the members after the fifth have shares
+        rule = {"N": model(tmp_path, name)["availability"]["N"]}
+        m = {"model": "m", "unit": "persons", "alternatives": ["M", "N"], "utilities": ["0"], "availability": rule}
+        bound = compile_model(parse_spec(m), {}).bind(DataContext({"persons": people}, {"persons": "id"}, {}))
+        assert bound.avail[:, 1].tolist() == [True, False, False]
 
 
 def test_the_modes_of_a_chauffeur_and_an_escortee_match_unless_the_mode_choice_says_not(tmp_path):

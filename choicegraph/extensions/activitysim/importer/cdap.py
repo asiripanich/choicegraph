@@ -23,7 +23,7 @@ from .coefficients import Coefficients
 from .configs import Configs, read_table
 from .folder import ModelsFolder
 from .tables import reasons
-from .translator import ImportError_, Translator, no_if_blank
+from .translator import ImportError_, Translator, guarded, no_if_blank
 
 
 def interactions(csv: Path) -> list[dict]:
@@ -53,16 +53,17 @@ def fixed_proportions(
     alts = [c for c in df.columns if c not in ("Label", "Description", "Expression")]
     attributes, availability = {}, {}
     for alt in alts:
-        terms = []
+        terms, rules = [], []
         for row in df.iter_rows(named=True):
             value = (row[alt] or "").strip()
             if value in ("", "0", "0.0") or not row["Expression"]:
                 continue
-            cond = ast.unparse(no_if_blank(translator.translate(row["Expression"]), chosen))
-            terms.append(f"{value} * ({cond})")
+            cond = no_if_blank(translator.translate(row["Expression"]), chosen)
+            terms.append(f"{value} * ({ast.unparse(cond)})")
+            rules.append(f"{value} * ({ast.unparse(guarded(cond, chosen))})")
         total = " + ".join(terms) or "0"
         attributes[alt] = {"fixed": f"log(max({total}, 1e-300))"}
-        availability[alt] = total
+        availability[alt] = " + ".join(rules) or "0"
     return {
         "model": "cdap_extra",
         "type": "mnl",
