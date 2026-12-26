@@ -127,7 +127,7 @@ def test_the_lot_of_a_destination_does_not_depend_on_the_other_rows(ctx):
 
 
 @pytest.mark.parametrize("varies", ["dest", "orig"])
-def test_the_kernel_reads_the_drawn_lots_as_numpy_does(ctx, varies):
+def test_the_kernel_reads_the_drawn_lots_as_numpy_does(ctx, plain_logsums, varies):
     mode = _mode(_lots())
     tours, row, zone_ids, zone = _pairs(ctx, 10)
     assert len(row) >= 4096

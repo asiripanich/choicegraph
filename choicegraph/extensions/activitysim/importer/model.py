@@ -130,7 +130,7 @@ class Model:
         if self.over.get("vehicle_types"):
             self._vehicle_types()
         if self.over.get("lots"):
-            self.lots = lots.Lots(self.yml, self.cfgs, self._zone_columns())
+            self.lots = lots.Lots(self.yml, self.cfgs, self._lot_columns())
         if self.over.get("vehicle_levels"):
             if self.tables.fleet is None:
                 raise ImportError_("it chooses among the vehicles that vehicle_type_choice makes")
@@ -478,7 +478,7 @@ class Model:
             if "person.value_of_time" in self.prepare.get("value_of_time", ""):
                 del self.prepare["value_of_time"]
 
-    def _zone_columns(self) -> list[str]:
+    def _lot_columns(self) -> list[str]:
         """The columns of land_use, with those that a lot choice reads of nothing else where the settings do not list
         the file's columns."""
         tables, zones = self.tables, sorted(self.tables.all_columns("zones"))
