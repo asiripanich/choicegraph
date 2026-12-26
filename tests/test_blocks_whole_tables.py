@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 
 from blockdata import ENTITIES, city_project, plan_of, shadow_with_tours, whole_run, workplaces
+from choicegraph.cli import main
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.packages.phases import COMBINE, ONCE, SHARED
 from choicegraph.core.parallel import blocks
@@ -547,6 +548,19 @@ def test_a_hook_that_numbers_new_households_from_the_last_key_is_refused(tmp_pat
     edit(project / "packages/travel/package.yaml", (step, step + "    then: steps.car_tours\n" + MOVES))
     [problem] = plan_of(project).problems
     assert "travel.tour_mode has a then: hook that numbers new rows of households from the last key" in problem
+
+
+def test_one_block_runs_in_one_piece_a_project_that_blocks_cannot_run(tmp_path, capsys):
+    """As every message says that refuses a run in blocks: one process of every household has one last key."""
+    project = with_step(tmp_path, "  - python: steps.car_tours\n" + MOVES, MOVE_OUT)
+    run = ["run", str(project), "--no-compile", "--out"]
+    assert main([*run, str(tmp_path / "two"), "--blocks", "2"]) == 2
+    assert "blocks cannot run this project, so nothing was run" in capsys.readouterr().err
+    for more in ([], ["--workers", "2"]):
+        assert main([*run, str(tmp_path / f"one{len(more)}"), "--blocks", "1", *more]) == 0
+        assert "--blocks 1: blocks cannot run this project, so it runs in one piece" in capsys.readouterr().out
+        households = load(tmp_path / f"one{len(more)}").view("households")
+        assert households["hh_id"].n_unique() == households.height > 0 and households.filter(income=30000).height
 
 
 def test_a_step_that_numbers_new_rows_from_the_last_key_keeps_the_shared_phase_in_one_process(tmp_path):

@@ -640,6 +640,9 @@ def _divide(
         plan = make_plan(project, graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
+    if plan.problems and request.blocks == 1:
+        show(note("--blocks 1: blocks cannot run this project, so it runs in one piece"))
+        return None
     if plan.problems and (request.blocks is not None or workers is not None):
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
     asked = to_keep(decl, project.declarations, request.options) if request.save else None
