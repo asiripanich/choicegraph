@@ -30,6 +30,7 @@ that carries on from a checkpoint, the steps before it keep what they were recor
     run.json state.project  {"<setting>": "<value>", or null when the command gave it (--seed, --option)}
     run.json state.constants {"steps": {"<package>.<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
     run.json state.tables   {"<package>.<step label>": {"<table>": "<hash>"}}  (not checked on resume; read by status)
+    run.json state.writes   {"<package>.<step label>": ["<table>.<column>"]}  (read by status)
     run.json state.plan     the run plan: the step ids (package.label) in order, and each loop's first and last step
 
 More are read by `compare` and `study` alone, which put two runs side by side, with state.constants declared, the
@@ -184,12 +185,14 @@ def files_changed(saved: dict[str, str], now: dict[str, str]) -> tuple[str, str]
 
 
 class Made(NamedTuple):
-    """What a step is made of, by hash."""
+    """What a step is made of, by hash, and what it wrote."""
 
     reads: dict[str, str]  # its files
     settings: str
     constants: dict[str, str]
-    tables: dict[str, str] | None = None  # what is declared of the columns it reads: known when a run is saved
+    # what is declared of the columns it reads, by table, and the columns it writes: known when a run is saved (`_complete`)
+    tables: dict[str, str] | None = None
+    writes: tuple[str, ...] = ()
 
 
 def made_of(models: Models, step: StepDecl) -> Made:
@@ -211,7 +214,7 @@ def note(project: Project, step: StepDecl) -> None:
 
 def _complete(project: Project) -> None:
     """Add to what `note` kept of each step what is declared of the columns it reads, with the constants of their
-    formulas. A step that ran before the checkpoint that this run carries on from has them already."""
+    formulas, and what it writes. A step that ran before the checkpoint that this run carries on from has them already."""
     packages = project.declarations.packages
     keys = {node_id(name, i): runplan.step_id(s) for name, pkg in packages.items() for i, s in enumerate(pkg.steps)}
     graph = project._described()
@@ -220,15 +223,16 @@ def _complete(project: Project) -> None:
         made = project._made.get(key)
         if made is not None and made.tables is None:
             tables, constants = declared(project._models, touched)
-            project._made[key] = made._replace(constants={**made.constants, **constants}, tables=tables)
+            writes = tuple(sorted(f"{where}.{name}" for where, name in touched.writes))
+            project._made[key] = made._replace(constants={**made.constants, **constants}, tables=tables, writes=writes)
 
 
 def noted(saved: dict) -> dict[str, Made]:
     """What `note` and `_complete` kept of the steps of a saved run."""
     settings, constants = saved.get("settings", {}), saved.get("constants", {}).get("steps", {})
-    tables = saved.get("tables", {})
+    tables, writes = saved.get("tables", {}), saved.get("writes", {})
     return {
-        k: Made(files, settings.get(k, ""), constants.get(k, {}), tables.get(k))
+        k: Made(files, settings.get(k, ""), constants.get(k, {}), tables.get(k), tuple(writes.get(k, ())))
         for k, files in saved.get("reads", {}).items()
     }
 
@@ -257,6 +261,7 @@ def record(project: Project) -> dict:
         "project": project.settings,
         "constants": {"steps": {key: m.constants for key, m in made.items()}, "declared": constants},
         "tables": {key: m.tables for key, m in made.items()},
+        "writes": {key: m.writes for key, m in made.items()},
         "plan": runplan.saved(project.declarations, project.plan),
         "declared": tables,
         "changed": _changed_by_scenario(project),

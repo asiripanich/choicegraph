@@ -13,7 +13,7 @@ state.reads). Status hashes those files again, without loading any data, and mar
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value), by itself or in
       the formula of a derived column,
     - it is new, or
-    - a step it depends on is stale (the columns that pass between steps, core.packages.depends).
+    - a step it depends on is stale (the columns that pass between steps, core.packages.depends, now or in the run).
 
 A step in a loop that is stale makes the whole loop stale, since the iterations feed each other.
 Not hashed: the input data and the skims, so a change to them is not seen. A run that another version of choicegraph
@@ -25,14 +25,15 @@ made is not stale for that, and the text says so.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from ..errors import SpecError
 from ..machine.memory import no_garbage_collection
 from .choices.models import Models
 from .packages.decl import StepDecl
-from .packages.depends import Dependency, Touched, node_id
+from .packages.depends import Dependency, Touched, dependencies, node_id
 from .packages.runplan import RunPlan, first_change, make_run_plan, saved as saved_plan, step_id
 from .reporting.colour import mark
 from .saved import resume, runs
@@ -98,7 +99,10 @@ def status(
     plan = make_run_plan(models.declarations, decl.run, packages, packages=decl.packages)
     was = saved.get("plan")
     parts_at = first_change(was, saved_plan(models.declarations, plan)) if was else None
-    stale = _spread(own, steps, plan, parts_at, graph.depends)
+    # what a step wrote in the run too: a step that read it reads something else once an edit takes the write away
+    wrote = {sid: _pairs((saved.get("writes") or {}).get(step_id(step), ())) for sid, step in steps.items()}
+    touched = [replace(t, writes=t.writes | wrote[t.step]) for t in graph.touched]
+    stale = _spread(own, steps, plan, parts_at, dependencies(models.declarations, touched))
 
     now = {step_id(step) for step in steps.values()}
     where = {node_id(*at): k for k, at in enumerate(plan.steps)}
@@ -112,6 +116,11 @@ def status(
         [(steps[sid].package, steps[sid].label) for sid in order],
         str(meta.get("choicegraph") or ""),
     )
+
+
+def _pairs(names: Iterable[str]) -> set[tuple[str, str]]:
+    """What a run says that a step wrote, as `Touched` has it."""
+    return {(where, name) for where, _, name in (text.partition(".") for text in names)}
 
 
 def _own_changes(

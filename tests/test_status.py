@@ -162,6 +162,21 @@ def test_a_run_carried_on_after_an_edit_keeps_what_its_first_steps_ran_with(tmp_
     assert stale(proj, tmp_path / "run") == got
 
 
+def test_a_step_that_read_a_column_no_longer_written_is_stale(tmp_path):
+    """tour_mode reads the cars that a new model chooses, until the choice gets another name."""
+    model = "model: car_ownership\nunit: households\nalternatives: [0, 1]\nutilities:\n  - p.asc[alt]\n"
+    files = {"cars.yaml": model + "coefficients: cars.csv\n", "cars.csv": "name,index,value,0,1\nasc,,,0,1\n"}
+    proj = add_step(copy_city(tmp_path / "city"), "  - model: models/cars.yaml\n    as: cars\n", models=files)
+    cg = choicegraph.open(proj, options={"households": 30})
+    cg.simulate()
+    cg.save(tmp_path / "run")
+    assert stale(proj, tmp_path / "run") == {}
+    package = proj / "packages" / "travel" / "package.yaml"
+    package.write_text(package.read_text().replace("    as: cars\n", "    as: cars_chosen\n"))
+    got = {"cars": "settings changed", "tour_mode": "after cars", "accessibility": "after tour_mode"}
+    assert stale(proj, tmp_path / "run") == got
+
+
 # ------------------------------------------------------------------ code that nobody can say what it reads of
 NEAR_DEAR = '''
 
