@@ -59,6 +59,37 @@ def test_add_and_delete_term():
 
 
 @pytest.mark.parametrize(
+    ("typed", "written"),
+    [
+        ("p.b_y * chooser.y  # Has a y", ["  - p.b_y * chooser.y  # Has a y"]),
+        ("p.b_y *\n  chooser.y\n# Has a (y", ["  - p.b_y * chooser.y  # Has a (y"]),
+        ("p.b_y * where(z == 'a: # b', 1) # It's a y", ["  - >-  # It's a y", "    p.b_y * where(z == 'a: # b', 1)"]),
+        ("p.b_y * chooser.y  #", ["  - p.b_y * chooser.y"]),
+    ],
+)
+def test_a_comment_typed_after_a_term_is_written_as_the_comment_of_its_line(typed, written):
+    unchanged_except(SPEC, edit_terms(SPEC, "add_term", 0, typed, expect=None), {6}, [*written, ""])
+    changed = edit_terms(SPEC, "set_term", 2, typed, expect="p.b_x * chooser.x")
+    kept = [w + "  # per x" if typed.endswith("#") else w for w in written]  # no new comment: the old one stays
+    unchanged_except(SPEC, changed, {10}, kept)
+
+
+def test_a_term_with_a_name_of_its_own_has_its_own_row(child):
+    ws = Workspace(child / "city")
+    term = "p.b_pass * transit_pass * 2"
+    sheet = ws.edit("travel.tour_mode", None, "add_term", {"text": term})["step"]["model"]["sheet"]
+    assert [3, 6] in sheet["rows"]  # with the fourth term, which reads the same coefficient
+    named = {"index": 6, "text": f"{term} # Twice"}
+    sheet = ws.edit("travel.tour_mode", None, "set_term", named)["step"]["model"]["sheet"]
+    assert sheet["labels"][6] == "Twice" and [6] in sheet["rows"]
+
+
+def test_a_comment_alone_is_no_term():
+    with pytest.raises(EditError, match="empty"):
+        edit_terms(SPEC, "add_term", 0, "# Has a y", expect=None)
+
+
+@pytest.mark.parametrize(
     ("text", "match"),
     [
         ("p.a * (x + 1", "bracket"),
