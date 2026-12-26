@@ -1,0 +1,93 @@
+use: mandatory_tour_scheduling
+
+# When a work tour leaves home and gets back, in hours from 5 in the morning.
+model: mandatory_tour_scheduling_work
+type: mnl
+unit: tours
+filter: chooser.tour_type == 'work' and where(chooser.destination >= 0, True, False)   # a few of the survey's went round and back
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sequence: {rounds: tour_num, timetable: person, keep: [start, end, duration]}
+alternatives_from: tdd_alts
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
+coefficients: mandatory_tour_scheduling_work.csv
+prepare:
+  derived:
+    part_time: person.ptype != 1
+    female: person.female
+    under_35: person.age < 35
+    young_child: person.household.num_young_children > 0
+    trade: where(person.industry == 'construction' or person.industry == 'manufacturing' or person.industry == 'transport', 1, 0)
+    services: where(person.industry == 'retail' or person.industry == 'accom' or person.industry == 'health', 1, 0)
+    km_to_work: min(skim('CAR_DIST', 'MD', person.home_zone_id, destination), 60)
+    to_city: where(isnull(destination), 0, destination.in_city)
+    first_of_two: tour_count > 1 and tour_num == 1
+    second: tour_num > 1
+    # what the mode choice logsum reads; the periods come from each alternative (logsum_inputs)
+    purpose: "'work'"
+    origin: person.home_zone_id
+    joint: "False"
+    parent_mode: "''"
+    party: 1
+    age: person.age
+    hhsize: person.household.hhsize
+    no_cars: person.household.no_cars
+    few_cars: person.household.few_cars
+    after_covid: person.household.after_covid
+    cheap_fares: person.household.cheap_fares
+alternatives: [tdd]
+utilities:
+  - p.start_5 * (alt.start == 5)
+  - p.start_6 * (alt.start == 6)
+  - p.start_7 * (alt.start == 7)
+  - p.start_9 * (alt.start == 9)
+  - p.start_10_to_11 * (10 <= alt.start < 12)
+  - p.start_12_to_14 * (12 <= alt.start < 15)
+  - p.start_15_to_16 * (15 <= alt.start < 17)
+  - p.start_17_to_18 * (17 <= alt.start < 19)
+  - p.start_19_up * (alt.start >= 19)
+  - p.end_to_8 * (alt.end <= 8)
+  - p.end_9_to_11 * (9 <= alt.end < 12)
+  - p.end_12_to_13 * (12 <= alt.end < 14)
+  - p.end_14 * (alt.end == 14)
+  - p.end_15 * (alt.end == 15)
+  - p.end_16 * (alt.end == 16)
+  - p.end_18 * (alt.end == 18)
+  - p.end_19_to_20 * (19 <= alt.end < 21)
+  - p.end_21_up * (alt.end >= 21)
+  - p.hours_0_to_2 * (alt.duration <= 2)
+  - p.hours_3_to_4 * (3 <= alt.duration < 5)
+  - p.hours_5_to_6 * (5 <= alt.duration < 7)
+  - p.hours_7 * (alt.duration == 7)
+  - p.hours_8 * (alt.duration == 8)
+  - p.hours_10 * (alt.duration == 10)
+  - p.hours_11 * (alt.duration == 11)
+  - p.hours_12_up * (alt.duration >= 12)
+  - p.part_time_start * (chooser.part_time * alt.start)
+  - p.part_time_duration * (chooser.part_time * alt.duration)
+  - p.female_start * (chooser.female * alt.start)
+  - p.female_duration * (chooser.female * alt.duration)
+  - p.under_35_start * (chooser.under_35 * alt.start)
+  - p.under_35_duration * (chooser.under_35 * alt.duration)
+  - p.young_child_duration * (chooser.young_child * alt.duration)
+  - p.trade_start * (chooser.trade * alt.start)
+  - p.trade_before_7 * (chooser.trade and alt.start < 7)
+  - p.trade_duration * (chooser.trade * alt.duration)
+  - p.services_after_11 * (chooser.services and alt.start >= 12)
+  - p.services_after_18 * (chooser.services and alt.end >= 19)
+  - p.km_start * (chooser.km_to_work * alt.start)
+  - p.km_duration * (chooser.km_to_work * alt.duration)
+  - p.to_city_start * (chooser.to_city * alt.start)
+  - p.to_city_duration * (chooser.to_city * alt.duration)
+  - p.first_of_two_start * (chooser.first_of_two * alt.start)
+  - p.first_of_two_duration * (chooser.first_of_two * alt.duration)
+  - p.second_start * (chooser.second * alt.start)
+  - p.second_duration * (chooser.second * alt.duration)
+  - p.mode_logsum * logsum.tour_mode_choice
+labels:
+  time of day: [start, end]
+  duration: [duration]
+  ease of travel: [mode_logsum]
+availability:
+  tdd: tt.fits
+logsum_inputs:
+  tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period}

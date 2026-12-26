@@ -1,0 +1,10 @@
+# Cars, work from home and telecommuting. The two questions on working at home were asked from mid-2020.
+survey: ../../../survey
+models:
+  auto_ownership: {observed: households.auto_ownership}
+  work_from_home: {observed: persons.work_from_home}
+  telecommute_frequency: {observed: persons.telecommute_frequency}
+parameters:   # each coefficient by itself
+- {rows: {auto_ownership: "*"}, group: each}
+- {rows: {work_from_home: "*"}, group: each}
+- {rows: {telecommute_frequency: "*"}, group: each}

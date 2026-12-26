@@ -1,0 +1,64 @@
+# How many other tours a person makes alone, by type: each alternative is a row of the alternatives file.
+model: non_mandatory_tour_frequency
+type: mnl
+unit: persons
+filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
+alternatives_from: nmtf_alts
+files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}
+coefficients: non_mandatory_tour_frequency.csv
+prepare:
+  python: windows.person_windows
+  adds: [max_window]
+  derived:
+    free: log(1 + max_window)
+    worker_or_student: ptype < 4 or ptype == 6 or ptype == 7
+    parent: adult and household.num_school_children > 0
+    parent_of_young: adult and household.num_young_children > 0
+    child: ptype > 5
+    no_cars: household.no_cars
+    few_cars: household.few_cars
+    friday: household.weekday == 5
+    after_covid: household.after_covid
+    reach_on_foot: household.home_zone_id.reach_on_foot
+alternatives: [alt]
+availability:
+  alt: not (alt.tot_tours == 0 and chooser.num_mand == 0 and chooser.num_joint_tours == 0)
+keys:
+  ptype: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
+utilities:
+  - p.escort[ptype] * alt.escort
+  - p.shopping[ptype] * alt.shopping
+  - p.maint[ptype] * alt.othmaint
+  - p.discr[ptype] * alt.othdiscr
+  - p.eatout[ptype] * alt.eatout
+  - p.social[ptype] * alt.social
+  - p.second_tour[ptype] * (alt.tot_tours >= 2)
+  - p.third_tour[ptype] * (alt.tot_tours >= 3)
+  - p.fourth_tour * (alt.tot_tours >= 4)
+  - p.fifth_tour * (alt.tot_tours >= 5)
+  - p.second_escort * (alt.escort >= 2)
+  - p.after_work_or_school[ptype] * ((chooser.num_mand > 0) * alt.tot_tours)
+  - p.after_work_or_school_escort * ((chooser.num_mand > 0) * alt.escort)
+  - p.joint_tours * (chooser.num_joint_tours * alt.tot_tours)
+  - p.free_time * ((chooser.num_mand > 0 or chooser.num_joint_tours > 0) * chooser.free * alt.tot_tours)
+  - p.parent_escort * (chooser.parent * alt.escort)
+  - p.parent_of_young_escort * (chooser.parent_of_young * alt.escort)
+  - p.parent_other * ((chooser.parent or chooser.parent_of_young) * (alt.tot_tours - alt.escort))
+  - p.female_escort * ((chooser.adult and chooser.female) * alt.escort)
+  - p.female_shopping * ((chooser.adult and chooser.female) * alt.shopping)
+  - p.female_maint * ((chooser.adult and chooser.female) * alt.othmaint)
+  - p.female_discr * ((chooser.adult and chooser.female) * alt.othdiscr)
+  - p.home_worker * (chooser.home_worker * alt.tot_tours)
+  - p.home_days * (where(chooser.home_worker, 0, chooser.home_days) * alt.tot_tours)
+  - p.no_cars_escort * (chooser.no_cars * alt.escort)
+  - p.no_cars_other * (chooser.no_cars * (alt.tot_tours - alt.escort))
+  - p.few_cars * (chooser.few_cars * alt.tot_tours)
+  - p.age_80_up * ((chooser.age >= 80) * alt.tot_tours)
+  - p.friday * (chooser.friday * alt.tot_tours)
+  - p.after_covid * (chooser.after_covid * alt.tot_tours)
+  - p.reach_on_foot_eatout * (chooser.reach_on_foot * (alt.eatout + alt.shopping))
+labels:
+  free time: [free_time]
+  cars owned: [no_cars, few_cars]
+  parents: [parent, parent_of_young]
+  working at home: [home_worker, home_days]

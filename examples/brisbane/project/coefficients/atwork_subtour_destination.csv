@@ -1,0 +1,17 @@
+name,index,value
+km_0_2,eat,-1.296611447
+km_0_2,business,0.1656787258
+km_0_2,maint,-0.3657018376
+km_2_10,eat,-0.5014556726
+km_2_10,business,-0.180539804
+km_2_10,maint,-0.2893127032
+km_10_25,business,-0.03640396493
+km_10_25,maint,-0.09991443707
+km_25_up,business,-0.00554282301
+same_zone,eat,0.05827246998
+same_zone,business,0.6318366026
+same_zone,maint,-0.2590548887
+size_shops,,0.6003657893
+size_offices,,0.0003
+size_errands,,0.2184265822
+size_residents,,0.003821462902

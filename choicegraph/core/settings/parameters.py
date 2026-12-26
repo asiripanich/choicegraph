@@ -271,12 +271,14 @@ def _bounds(low: float | None, high: float | None) -> str:
 
 def _range(entry: Parameter, picked: list[Cell]) -> tuple[float, float]:
     """How far a number of these cells may go: the entry's move:, cut so that every cell stays inside bounds: and,
-    with keep_sign:, on its side of 0. A cell outside bounds: as the file has it is an error."""
+    with keep_sign:, on its side of 0. A cell outside bounds: as the file has it is an error. A calibration that stopped
+    at a bound may have written a cell a little past it, because a shift is written to DECIMALS places: that is at the bound."""
     lo, hi = entry.lo, entry.hi
+    near = 10.0**-DECIMALS
     if entry.bounds is not None:
         low, high = entry.bounds
         for cell in picked:
-            if (low is not None and cell.value < low) or (high is not None and cell.value > high):
+            if (low is not None and cell.value < low - near) or (high is not None and cell.value > high + near):
                 shown = _bounds(low, high)
                 raise SpecError(
                     f"{entry.where}: {cell.shown} is {cell.value:g} in its file, outside bounds: {shown}; "

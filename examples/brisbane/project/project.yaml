@@ -1,0 +1,33 @@
+# South East Queensland, from open data: a model that ActivitySim has no example of (see README.md).
+# build.py makes inputs/. The people are synthetic: households of the survey, repeated to fit the counts of residents
+# (../population.py). The models are estimated on the survey itself, in ../survey.
+run: [activitysim]
+skims: skims.omx
+inputs:
+  zones: {file: zones}
+  households: {file: households}
+  persons: {file: persons, links: {household: household_id}}
+coefficients:
+  trip_destination: coefficients/trip_destination.csv
+  mandatory_tour_scheduling_work: coefficients/mandatory_tour_scheduling_work.csv
+  atwork_subtour_destination: coefficients/atwork_subtour_destination.csv
+  non_mandatory_tour_destination: coefficients/non_mandatory_tour_destination.csv
+  workplace_location: coefficients/workplace_location.csv
+  school_location: coefficients/school_location.csv
+  stop_frequency: coefficients/stop_frequency.csv
+  atwork_subtour_frequency: coefficients/atwork_subtour_frequency.csv
+  atwork_subtour_scheduling: coefficients/atwork_subtour_scheduling.csv
+  non_mandatory_tour_scheduling: coefficients/non_mandatory_tour_scheduling.csv
+  joint_tour_scheduling: coefficients/joint_tour_scheduling.csv
+  mandatory_tour_scheduling_school: coefficients/mandatory_tour_scheduling_school.csv
+  non_mandatory_tour_frequency: coefficients/non_mandatory_tour_frequency.csv
+  joint_tour_participation: coefficients/joint_tour_participation.csv
+  joint_tour_composition: coefficients/joint_tour_composition.csv
+  joint_tour_frequency: coefficients/joint_tour_frequency.csv
+  mandatory_tour_frequency: coefficients/mandatory_tour_frequency.csv
+  cdap: coefficients/cdap.csv
+  trip_mode_choice: coefficients/trip_mode_choice.csv
+  tour_mode_choice: coefficients/tour_mode_choice.csv
+  telecommute_frequency: coefficients/telecommute_frequency.csv
+  work_from_home: coefficients/work_from_home.csv
+  auto_ownership: coefficients/auto_ownership.csv

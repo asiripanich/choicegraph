@@ -1,0 +1,59 @@
+# When any other tour of one person leaves home and gets back, in hours from 5 in the morning.
+model: non_mandatory_tour_scheduling
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'non_mandatory'
+sequence: {rounds: tour_num, timetable: person, keep: [start, end, duration]}
+alternatives_from: tdd_alts
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
+coefficients: non_mandatory_tour_scheduling.csv
+prepare:
+  derived:
+    km: min(skim('CAR_DIST', 'MD', person.home_zone_id, destination), 60)
+    num_mand: person.num_mand
+    child: not person.adult
+    retired: person.ptype == 5
+alternatives: [tdd]
+keys:
+  tour_type: {from: chooser.tour_type, values: [escort, shopping, eatout, othmaint, social, othdiscr]}
+utilities:
+  - p.start_5[tour_type] * (alt.start == 5)
+  - p.start_6[tour_type] * (alt.start == 6)
+  - p.start_7[tour_type] * (alt.start == 7)
+  - p.start_8[tour_type] * (alt.start == 8)
+  - p.start_10_to_11[tour_type] * (10 <= alt.start < 12)
+  - p.start_12_to_14[tour_type] * (12 <= alt.start < 15)
+  - p.start_15_to_16[tour_type] * (15 <= alt.start < 17)
+  - p.start_17_to_18[tour_type] * (17 <= alt.start < 19)
+  - p.start_19_up[tour_type] * (alt.start >= 19)
+  - p.end_to_8[tour_type] * (alt.end <= 8)
+  - p.end_12_to_13[tour_type] * (12 <= alt.end < 14)
+  - p.end_14[tour_type] * (alt.end == 14)
+  - p.end_15[tour_type] * (alt.end == 15)
+  - p.end_16[tour_type] * (alt.end == 16)
+  - p.end_17[tour_type] * (alt.end == 17)
+  - p.end_18[tour_type] * (alt.end == 18)
+  - p.end_19_to_20[tour_type] * (19 <= alt.end < 21)
+  - p.end_21_up[tour_type] * (alt.end >= 21)
+  - p.hours_0[tour_type] * (alt.duration == 0)
+  - p.hours_2[tour_type] * (alt.duration == 2)
+  - p.hours_3[tour_type] * (alt.duration == 3)
+  - p.hours_4_to_5[tour_type] * (4 <= alt.duration < 6)
+  - p.hours_6_to_7[tour_type] * (6 <= alt.duration < 8)
+  - p.hours_8_up[tour_type] * (alt.duration >= 8)
+  - p.km_duration * (chooser.km * alt.duration)
+  - p.km_start * (chooser.km * alt.start)
+  - p.worked_or_studied_start * (chooser.num_mand * alt.start)
+  - p.worked_or_studied_duration * (chooser.num_mand * alt.duration)
+  - p.child_start * (chooser.child * alt.start)
+  - p.child_duration * (chooser.child * alt.duration)
+  - p.retired_after_16 * (chooser.retired and alt.end >= 17)
+  - p.retired_duration * (chooser.retired * alt.duration)
+  - p.tours_left_start * ((chooser.tour_count - chooser.tour_num) * alt.start)
+  - p.tours_left_duration * ((chooser.tour_count - chooser.tour_num) * alt.duration)
+  - p.later_tour_duration * ((chooser.tour_num > 1) * alt.duration)
+labels:
+  time of day: [start, end]
+  duration: [duration]
+availability:
+  tdd: tt.fits

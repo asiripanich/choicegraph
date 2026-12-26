@@ -1,0 +1,32 @@
+model: cdap_indiv
+type: mnl
+unit: persons
+od: {orig: chooser.home_zone_id}
+coefficients: cdap.csv
+alternatives: [M, N, H]
+keys:
+  ptype: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
+utilities:
+- p.asc[ptype, alt]
+- p.home_worker[alt] * chooser.home_worker
+- p.home_days[alt] * where(chooser.home_worker, 0, chooser.home_days)
+- p.work_from_home_not_asked[alt] * chooser.not_asked
+- p.worker_after_covid[alt] * (chooser.is_worker and household.after_covid)
+- p.student_after_covid[alt] * (chooser.is_student and household.after_covid)
+- p.others_after_covid[alt] * ((chooser.ptype == 4 or chooser.ptype == 5) and household.after_covid)
+- p.worker_friday[alt] * (chooser.is_worker and household.weekday == 5)
+- p.student_friday[alt] * (chooser.is_student and household.weekday == 5)
+- p.worker_female[alt] * (chooser.is_worker and chooser.female)
+- p.non_worker_female[alt] * ((chooser.ptype == 4 or chooser.ptype == 5) and chooser.female)
+- p.worker_under_35[alt] * (chooser.is_worker and chooser.age < 35)
+- p.worker_60_up[alt] * (chooser.is_worker and chooser.age >= 60)
+- p.retired_80_up[alt] * (chooser.ptype == 5 and chooser.age >= 80)
+- p.no_cars[alt] * household.no_cars
+- p.few_cars[alt] * household.few_cars
+- p.reach_on_foot[alt] * ((chooser.ptype == 4 or chooser.ptype == 5) * orig.reach_on_foot)
+availability:
+  M: chooser.ptype != 4 and chooser.ptype != 5
+labels:
+  working at home: [home_worker, home_days, not_asked]
+  cars owned: [no_cars, few_cars]
+  person type: [asc]

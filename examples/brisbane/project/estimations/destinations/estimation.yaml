@@ -1,0 +1,15 @@
+# Where people go. Each model reads the logsum of tour mode choice, so accept `modes` first.
+survey: ../../../survey
+models:
+  school_location: {observed: persons.school_seen, sample: 100}
+  workplace_location: {observed: persons.workplace_seen, sample: 100}
+  non_mandatory_tour_destination: {observed: tours.destination_seen, sample: 100}
+  joint_tour_destination: {observed: tours.destination_seen, sample: 100}
+  atwork_subtour_destination: {observed: tours.destination_seen, sample: 100}
+parameters:   # each coefficient by itself
+- {rows: {school_location: "*"}, group: each}
+- {rows: {workplace_location: "*"}, group: each}
+- {rows: {non_mandatory_tour_destination: "*"}, group: each}
+- {rows: {atwork_subtour_destination: "*"}, group: each}
+fixed:
+  atwork_subtour_destination: ["mode_logsum"]   # fitted, it is 1.03 (0.15), and it may not be more than 1
