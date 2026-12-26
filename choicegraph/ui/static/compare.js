@@ -5,6 +5,7 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, first, plural, soft, stageName } from "./common.js";
 import { Who } from "./compare-filters.js";
 import { drawnWords, largest, Mark, rankOf, whole } from "./compare-numbers.js";
+import { Uncertain } from "./compare-spread.js";
 import { byChange, Heads, Legend, Panel, Tip } from "./compare-panels.js";
 import { bases, called, calledShort, put, readHash, start, take, VIEWS, withSlots, writeHash } from "./compare-state.js";
 import { Table } from "./runs.js";
@@ -88,7 +89,7 @@ export function CompareScreen({ hash, visit, signature }) {
     const places = take(state.places, name);
     go({ base: name, places: state.places.includes(name) && known.has(state.base) ? put(places, state.base, taken) : places, open: state.open });
   };
-  const open = (name) => go({ open: name });
+  const open = (name) => go({ open: name, row: "" });
   const some = Object.keys(state.filters).length > 0;
   const wrong = fresh ? Object.entries(view.wrong) : [];
   const clear = () => { focusOn(document.querySelector(".cwho-head select")); go({ filters: {} }); };
@@ -111,7 +112,7 @@ export function CompareScreen({ hash, visit, signature }) {
       ${wait ? html`<${Waiting} first=${!view} />` : null}
       ${wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${(table) => { const next = { ...state.filters }; delete next[table]; go({ filters: next }); }} />` : null}
       ${view && !failed && ready && !wrong.length ? html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
-        <${Results} view=${view} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
+        <${Results} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
         ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}</div>` : null}
     </main>
     <${Tip} />
@@ -218,7 +219,7 @@ function Decisions({ panels, columns, rank, order, current, open, faded }) {
 }
 
 // ---------------------------------------------------------------------- the numbers
-function Results({ view, columns, rank, base, state, go, open, charts, runs, clear }) {
+function Results({ view, ask, columns, rank, base, state, go, open, charts, runs, clear }) {
   const alone = !columns.length;
   const top = view.levels.find((l) => !l.parent);
   const nobody = view.levels.length > 0 && view.levels.every((l) => l.kept === 0) || top && top.kept === 0;
@@ -230,9 +231,10 @@ function Results({ view, columns, rank, base, state, go, open, charts, runs, cle
   const plain = view.panels.filter((p) => !p.by_zone);
   const zones = view.panels.filter((p) => p.by_zone);
   const panels = one ? [one] : state.order === "moved" ? byChange(plain, rank) : plain;
-  const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} />`;
+  const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} ask=${ask} row=${state.row} onRow=${(row) => go({ row })} />`;
   const left = Object.entries(view.left_out);
   return html`${alone ? html`<section class="ccard cstate"><${Alone} base=${base} runs=${runs} refused=${refused} /></section>` : null}
+    <${Uncertain} studies=${view.studies} columns=${columns} />
     <${Heads} heads=${view.heads} columns=${columns} base=${base} levels=${view.levels} />
     <div ref=${charts}></div>
     <div class="cbarrow">

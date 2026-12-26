@@ -3,6 +3,13 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## 0.3.0 (unreleased)
+
+### The browser app
+
+- **Compare uncertainty studies** on the Compare tab: a card says what each study takes as uncertain, side by side, and the Values view shows
+  the range of every value, over the draws of a study or over seeds. Click a row of an open decision to see each run as a dot, and what moves it.
+
 ## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with

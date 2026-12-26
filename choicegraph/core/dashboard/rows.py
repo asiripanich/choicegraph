@@ -2,6 +2,7 @@
 
     {"key": ["WALK"], "parts": ["Walk"], "label": "Walk", "group": "NONMOTORIZED",
      "values": {"": 0.12, "dearer_driving": 0.13},                      # "" is the base, as a run may be called base
+     "spans": {"dearer_driving": [0.128, 0.132]},                       # the range of a value, where it has one
      "changes": {"dearer_driving": {"change": 0.01, "low": 0.008, "high": 0.012, "clear": true, "moved_by": null}}}
 
 A row is an alternative of a model, a bin, or a group of one of the project's summaries; a model with nests has a row for
@@ -9,7 +10,8 @@ each of these too (`groups`). Its parts are what the columns that name it hold, 
 the panel's one value to show (core.saved.results.value_shown: a share where there is one), its change that value less the
 base's. Runs of several seeds are paired seed by seed: the change is the mean of the pairs' changes, and low and high the
 range it lies in 95 times in 100 (core.saved.seeds). Beside a study they are the range of its draws. A change is clear when
-its range leaves out zero and it is not zero itself. The biggest change of a column is its largest clear one, of a nest or of
+its range leaves out zero and it is not zero itself. The range of a value (`spans`) is the same of the value itself: 95 in
+100 for the mean over the seeds, also of a base of several, and the range of a study's draws. The biggest change of a column is its largest clear one, of a nest or of
 an alternative, and where none is clear the largest of any.
 
 As in `choicegraph compare`, a row that a run lacks counts 0 where the value is a count, a sum or a share, and has no value
@@ -18,9 +20,10 @@ where it is a mean or a Python summary's. A share of nobody has no value either:
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import Any
 
@@ -28,6 +31,7 @@ import numpy as np
 import polars as pl
 
 from ...data import key_text
+from ...errors import SpecError
 from ..panels.index import Table
 from ..panels.panels import Panel
 from ..saved import seeds
@@ -51,6 +55,8 @@ class Column:
     ranges: pl.DataFrame | None = None  # of a study: the panel's key columns, low, high and moved_by
     nests: pl.DataFrame | None = None  # those of the nests' shares: group, low, high and moved_by
     of_change: bool = False  # whether the ranges are of the change, or of the value
+    of_value: pl.DataFrame | None = None  # the ranges of the value, where the others are of the change
+    nests_of_value: pl.DataFrame | None = None
 
 
 @dataclass(frozen=True)
@@ -78,6 +84,7 @@ class _Numbers:
     low: np.ndarray | None = None
     high: np.ndarray | None = None
     moved_by: Sequence[str | None] | None = None
+    span: tuple[np.ndarray, np.ndarray] | None = None  # the low and the high end of the value
 
     @cached_property
     def clear(self) -> np.ndarray:
@@ -140,9 +147,9 @@ def made(shown: Shown) -> dict | str:
     def parts(at: tuple) -> list[str]:
         return _parts(named, keys, s.kind == "bins", at)
 
-    own = _mean(grid.lines(base)) if base else np.full(len(rows), np.nan)
+    own = _several(BASE_SIDE, grid.lines(base)) if base else _Numbers(BASE_SIDE, np.full(len(rows), np.nan))
     each = [_numbers(c, grid, keys) for c in columns]
-    first = _first(own, each)
+    first = _first(own.value, each)
     if s.kind == "bins":
         first.sort()  # a gap in them is easier to read than bins out of order
     nests = [panel.groups.get(at[-1], at[-1]) for at in rows] if panel.groups and keys else None
@@ -152,7 +159,7 @@ def made(shown: Shown) -> dict | str:
         "alternatives": [
             {
                 **_row(k, rows[k], parts(rows[k]), own, each),
-                **({"group": _plain(nests[k])} if nests is not None else {}),
+                **({"group": plain(nests[k])} if nests is not None else {}),
             }
             for k in first
         ],
@@ -232,20 +239,44 @@ class _Grid:
 def _numbers(c: Column, grid: _Grid, keys: list[str]) -> _Numbers:
     """A column's numbers from its tables, and from a study's ranges."""
     was, now = grid.lines([a for a, _ in c.pairs]), grid.lines([b for _, b in c.pairs])
+
+    def placed(ranges: pl.DataFrame | None) -> dict[int | None, Range]:
+        return {grid.at(at): r for at, r in _ranges(ranges, keys).items()} if ranges is not None else {}
+
+    of_value = placed(c.of_value if c.of_change else c.ranges)
     if all(a is None for a, _ in c.pairs):
-        return _Numbers(c.name, _mean(now))
+        return _spanned(_several(c.name, now), of_value)
     found = _beside(c.name, was, now)
     if c.ranges is None:
         return found
-    return _within(found, _mean(was), {grid.at(at): r for at, r in _ranges(c.ranges, keys).items()}, c.of_change)
+    return _spanned(_within(found, _mean(was), placed(c.ranges), c.of_change), of_value)
 
 
+def _several(name: str, lines: np.ndarray) -> _Numbers:
+    """The mean of a run's seeds, and its range."""
+    return _Numbers(name, _mean(lines), span=seeds.spread(lines))
+
+
+def _spanned(found: _Numbers, ranges: Mapping[int | None, Range]) -> _Numbers:
+    """The numbers of a study with these ranges of its values: a row -> its range."""
+    if not ranges:
+        return found
+    low, high = (np.full(len(found.value), math.nan) for _ in range(2))
+    for k, (a, b, _) in ranges.items():
+        if k is not None:
+            low[k], high[k] = a, b
+    return replace(found, span=(low, high))
+
+
+Pair = tuple[Number, Number]  # in what a change is from, and in the run itself
 Range = tuple[float, float, str | None]  # low, high, and the input that moves it most
 
 
 def _ranges(frame: pl.DataFrame, keys: list[str]) -> dict[tuple, Range]:
     """row -> the range that a study's draws give it."""
     rows = frame.select(keys).rows() if keys else [(k,) for k in range(frame.height)]
+    if "moved_by" not in frame.columns:
+        frame = frame.with_columns(moved_by=pl.lit(None, pl.String))
     found = zip(*(frame[x].to_list() for x in ("low", "high", "moved_by")), strict=True)
     return {at: r for at, r in zip(rows, found, strict=True) if r[0] is not None and r[1] is not None}
 
@@ -267,10 +298,10 @@ def _beside(name: str, was: np.ndarray, now: np.ndarray) -> _Numbers:
     change = now - was
     change[np.abs(change) <= SAME * np.maximum(np.abs(now), np.abs(was))] = 0.0
     low, high = seeds.spread(change)
-    return _Numbers(name, _mean(now), _mean(change), low, high)
+    return _Numbers(name, _mean(now), _mean(change), low, high, span=seeds.spread(now))
 
 
-def one_row(own: Sequence[Number], each: Mapping[str, Sequence[tuple[Number, Number]]]) -> dict:
+def one_row(own: Sequence[Number], each: Mapping[str, Sequence[Pair]]) -> dict:
     """One number of a run, such as how many rows are kept, as {values, changes} of a panel's row are. own: in each of the
     base's runs; each: column -> in the base's run and its own, pair by pair."""
 
@@ -278,8 +309,36 @@ def one_row(own: Sequence[Number], each: Mapping[str, Sequence[tuple[Number, Num
         return np.array([[math.nan if n is None else n] for n in numbers], dtype=float)
 
     columns = [_beside(name, line([a for a, _ in p]), line([b for _, b in p])) for name, p in each.items()]
-    row = _row(0, (), [], _mean(line(own)), columns)
+    row = _row(0, (), [], _Numbers(BASE_SIDE, _mean(line(own))), columns)
     return {"values": row["values"], "changes": row["changes"]}
+
+
+# --------------------------------------------------------------------------- one row in every run
+def each_table(shown: Shown, key: Sequence[object], nest: bool) -> tuple[list[Number], dict[str, list[Pair]]]:
+    """The value of the row of this key, as JSON has it, in each of the base's tables, and for each column in both of every
+    pair. nest: the row is one of `groups`."""
+    values = [c for c in shown.tables[0].frame.columns if c not in shown.keys]
+    values = [c for c in values if shown.tables[0].frame[c].dtype.is_numeric()]
+    if not values:
+        raise SpecError(f"{shown.panel.name} has no number to show")
+    s = shown.panel.summary
+    grid = _Grid(shown.keys, value_shown(values, s.stat), s.kind)
+    for t in shown.tables:
+        grid.add(t)
+    of = shown.panel.groups if nest else {}
+    at = [k for k, row in enumerate(grid.sorted()) if [*map(plain, row[:-1]), *_last(row, of)] == list(key)]
+    if not at:
+        raise SpecError(f"{shown.panel.name} has no row {json.dumps(list(key))}")
+
+    def of_each(tables: Sequence[Table | None]) -> list[Number]:
+        return [_number(x) for x in grid.lines(tables)[:, at].sum(axis=1)] if tables else []
+
+    pairs = {c.name: list(zip(*(of_each(side) for side in zip(*c.pairs)), strict=True)) for c in shown.columns}
+    return of_each(shown.base), pairs
+
+
+def _last(row: tuple, groups: Mapping[object, str]) -> list[object]:
+    return [plain(groups.get(row[-1], row[-1]) if groups else row[-1])] if row else []
 
 
 def _mean(lines: np.ndarray) -> np.ndarray:
@@ -333,26 +392,32 @@ def _groups(
     def added(tables: Sequence[Table | None]) -> np.ndarray:
         return grid.lines(tables) @ inside
 
-    own = _mean(added(base)) if base else np.full(len(groups), math.nan)
+    own = _several(BASE_SIDE, added(base)) if base else _Numbers(BASE_SIDE, np.full(len(groups), math.nan))
     each = []
     for c in columns:
         was, now = [a for a, _ in c.pairs], [b for _, b in c.pairs]
         found = _beside(c.name, added(was), added(now))
+
+        def placed(ranges: pl.DataFrame | None, nests: pl.DataFrame | None) -> dict[int | None, Range]:
+            """The ranges of the alternatives in no nest and of the nests, by the place of the group."""
+            its = {at: r for at, r in _ranges(ranges, grid.keys).items() if at in alone} if ranges is not None else {}
+            its |= _ranges(nests, ["group"]) if nests is not None else {}
+            return {place.get(g): r for g, r in its.items()}
+
         if all(a is None for a in was):
-            found = _Numbers(c.name, found.value)
+            found = _Numbers(c.name, found.value, span=found.span)
         elif c.ranges is not None:
-            ranges = {at: r for at, r in _ranges(c.ranges, grid.keys).items() if at in alone}
-            nested = _ranges(c.nests, ["group"]) if c.nests is not None else {}
-            found = _within(
-                found, _mean(added(was)), {place.get(g): r for g, r in {**ranges, **nested}.items()}, c.of_change
-            )
-        each.append(found)
+            found = _within(found, _mean(added(was)), placed(c.ranges, c.nests), c.of_change)
+        of_nests = placed(c.of_value if c.of_change else c.ranges, c.nests_of_value if c.of_change else c.nests)
+        each.append(_spanned(found, of_nests))
     return [_row(k, g, alone.get(g) or [_text(x) for x in g], own, each) for k, g in enumerate(groups)]
 
 
 # --------------------------------------------------------------------------- a row as JSON
-def _row(k: int, key: tuple, parts: list[str], own: np.ndarray, each: Sequence[_Numbers]) -> dict:
-    values = {BASE_SIDE: _number(own[k]), **{n.name: _number(n.value[k]) for n in each}}
+def _row(k: int, key: tuple, parts: list[str], own: _Numbers, each: Sequence[_Numbers]) -> dict:
+    values = {n.name: _number(n.value[k]) for n in (own, *each)}
+    ends = {n.name: [_number(end[k]) for end in n.span] for n in (own, *each) if n.span is not None}
+    spans = {name: span for name, span in ends.items() if None not in span}
     changes = {}
     for n in each:
         if n.change is None:
@@ -366,7 +431,7 @@ def _row(k: int, key: tuple, parts: list[str], own: np.ndarray, each: Sequence[_
             "moved_by": None if n.moved_by is None else n.moved_by[k],
         }
     said = {"parts": parts, "label": ", ".join(parts)}
-    return {"key": [_plain(v) for v in key], **said, "values": values, "changes": changes}
+    return {"key": [plain(v) for v in key], **said, "values": values, "spans": spans, "changes": changes}
 
 
 def _names(about: About, panel: Panel, keys: list[str]) -> dict[str, Mapping]:
@@ -416,7 +481,7 @@ def _number(x: float) -> float | None:
     return float(x) if math.isfinite(x) else None
 
 
-def _plain(x: object) -> object:
+def plain(x: object) -> object:
     """A key as a value JSON has: no NaN or infinity."""
     if isinstance(x, float) and not math.isfinite(x):
         return None if math.isnan(x) else "inf" if x > 0 else "-inf"

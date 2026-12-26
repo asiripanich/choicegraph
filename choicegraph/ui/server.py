@@ -12,7 +12,7 @@
     GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
     GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py)
     GET /api/dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Compare screen
-    GET /api/dashboard/...   runs, reading, columns, values, rows, beside: what else that screen asks (dashboard.py)
+    GET /api/dashboard/...   runs, reading, columns, values, rows, spread, beside: what else that screen asks (dashboard.py)
     POST /api/dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST /api/dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
