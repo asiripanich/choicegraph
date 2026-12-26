@@ -38,6 +38,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | see whom it helps and whom it hurts | [Segments](segments.md) |
 | know how sure a forecast is | [Studies](studies.md) |
 | know what works today | [Status](status.md) |
+| know what comes next | [Roadmap](roadmap.md) |
 | see why it is faster | [Why choicegraph is faster](why-faster.md) |
 | change choicegraph's own code | [Developer guide](develop/index.md) |
 
@@ -159,6 +160,7 @@ agent-skills
 videos
 activitysim-users
 status
+roadmap
 ```
 
 ```{toctree}
