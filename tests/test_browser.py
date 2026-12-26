@@ -18,6 +18,7 @@ import pytest
 
 import calibration_city
 import dashboard_city
+from choicegraph.cli import main
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.ui.server import App
@@ -485,6 +486,46 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
     assert walks("income < 60000") in walk.inner_text() and walks("true") != walks("income < 60000")
     assert "f.households=income" in page.url
+
+
+def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
+    """What is shown of it stays while it is made, though it is no finished run then."""
+    answers: list[str] = []
+    page.on("response", lambda r: answers.append(r.url.partition("/api/")[2].partition("?")[0]))
+
+    def answered(what: str) -> None:
+        """Wait until this question has an answer, since they were last cleared."""
+        for _ in range(100):
+            if what in answers:
+                break
+            page.wait_for_timeout(100)
+        assert what in answers
+        page.wait_for_timeout(200)  # it is drawn
+
+    def change() -> str:
+        """By how much more of short_walks walk, counted here from the tables the runs saved."""
+        a, b = (dashboard_city.shares(dashboard_city.tours(city / "runs" / r), "mode") for r in ("base", "short_walks"))
+        return f"{100 * (b.get('walk', 0) - a['walk']):+.1f}".replace("-", "\u2212")
+
+    go(page, app, "compare?base=base&runs=short_walks")
+    walk = page.locator("#panel-tour_mode").get_by_role("row", name=re.compile("^Walk"))
+    was = change()
+    walk.get_by_text(was).first.wait_for()
+    page.get_by_text("Roads, transit, time and memory").click()
+    page.get_by_text("peak memory (GB)").wait_for()
+    (city / "scenarios/short_walks.yaml").write_text("constants: {walk_limit: 4}\n")
+    answers.clear()
+    answered("dashboard")
+    dashboard_city.edit_meta(city / "runs/short_walks", status="running")
+    answers.clear()
+    answered("dashboard/runs")
+    assert "is gone" not in page.inner_text("body") and was in walk.inner_text()
+    answers.clear()
+    assert main(["run", str(city), "--scenario", "short_walks", *dashboard_city.OPT]) == 0
+    assert change() != was
+    walk.get_by_text(change()).first.wait_for()
+    answered("dashboard/beside")  # and so are the tables below, which stay open
+    page.get_by_text("peak memory (GB)").wait_for()
 
 
 def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):

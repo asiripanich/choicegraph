@@ -42,7 +42,7 @@ const UP = 6;  // from a dot to the one on top of it, in pixels
 const HIGH = 42;  // the most that dots on top of each other take
 const INPUTS = 6;  // the inputs drawn
 
-// ask: the question the screen is an answer to, {base, runs, filters, anyway}; view: "change", or "values"
+// ask: the question the screen is an answer to, {base, runs, filters, anyway}, and when its runs were made; view: "change", or "values"
 export function EveryRun({ ask, panel, row, nest, columns, base, view }) {
   const [got, setGot] = useState({});  // {question, answer} or {question, error}
   const question = new URLSearchParams({ base: ask.base, runs: ask.runs.join(","), filters: JSON.stringify(ask.filters), anyway: ask.anyway.join(","), panel: panel.name, key: JSON.stringify(row.key), nest: nest ? "1" : "" }).toString();
@@ -50,7 +50,7 @@ export function EveryRun({ ask, panel, row, nest, columns, base, view }) {
     let gone = false;
     api(`dashboard/spread?${question}`).then((answer) => { if (!gone) setGot({ question, answer }); }, (e) => { if (!gone) setGot({ question, error: String(e.message || e) }); });
     return () => { gone = true; };
-  }, [question]);
+  }, [question, ask.made]);
   if (got.question !== question) return html`<p class="mut cevery-run" role="status">Reading every run…</p>`;
   if (got.error) return html`<p class="error cevery-run" role="alert">${got.error}</p>`;
   const change = view === "change";

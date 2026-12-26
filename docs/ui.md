@@ -465,7 +465,8 @@ result goes when that input goes from low to high, and its share of the ups and 
 
 A run of other households or another seed than the base is not shown until you press **Compare anyway**, and then a warning stays.
 What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
-everyone. The page's address holds all you picked, so a reload and the back button show the same, and so does a
+everyone. A run that is made again under its name shows its new numbers here a few seconds after it has finished.
+The page's address holds all you picked, so a reload and the back button show the same, and so does a
 copy of the address while this app runs. Its token is new at each start.
 
 ## The files stay the truth
