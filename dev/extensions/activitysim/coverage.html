@@ -481,8 +481,8 @@ one logsum was 0.007 off.</p>
 <td><p>ActivitySim's own expressions on the same MTC trips: all 24 outputs identical</p></td>
 </tr>
 <tr class="row-even"><td><p>write_trip_matrices</p></td>
-<td><p>the core's <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step and step <code class="docutils literal notranslate"><span class="pre">activitysim.write_trip_matrices</span></code></p></td>
-<td><p>ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with <code class="docutils literal notranslate"><span class="pre">tables:</span></code> naming them as ABM3 does, equal ABM3's expressions on the same trips</p></td>
+<td><p>the core's <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step and the steps <code class="docutils literal notranslate"><span class="pre">activitysim.write_trip_matrices</span></code> and, where trips park, <code class="docutils literal notranslate"><span class="pre">activitysim.parked_trip_ends</span></code></p></td>
+<td><p>ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with <code class="docutils literal notranslate"><span class="pre">tables:</span></code> naming them as ABM3 does, equal ABM3's expressions on the same trips. ARC's with parking: all 70 equal ActivitySim's, <a class="reference internal" href="../../import-activitysim.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">but for its evening hours</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -494,9 +494,7 @@ one logsum was 0.007 off.</p>
 row a cell, not a column a mode or purpose, and bins as <code class="docutils literal notranslate"><span class="pre">lo</span></code> and <code class="docutils literal notranslate"><span class="pre">hi</span></code>. The trip
 preprocessor's times and costs are not ported, since no output reads them.</p></li>
 <li><p>write_trip_matrices divides by one sample rate for the run, not by a sample_rate
-column that differs by household, and does not move a drive trip's ends
-to its parking zone (ActivitySim does when parking location ran; a project can
-give od_matrices its own origin and destination columns).</p></li>
+column that differs by household.</p></li>
 <li><p>The cross-border models have not run against ActivitySim's cross-border example,
 which needs SANDAG's own extension code, and no cross-border project ships here.</p></li>
 <li><p>Park and ride is checked with made-up lots, as no example of ActivitySim's has any.</p></li>

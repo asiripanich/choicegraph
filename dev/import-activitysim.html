@@ -687,11 +687,16 @@ Switch it on (<code class="docutils literal notranslate"><span class="pre">-</sp
 <tr class="row-even"><td><p>-1 for a trip with no parking zone in reach</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">allow_zero_probs:</span> <span class="pre">true</span></code>: the trip's <code class="docutils literal notranslate"><span class="pre">parking_zone</span></code> is empty</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AUTO_MODES</span></code>, the drive modes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">modes:</span></code> of the step <code class="docutils literal notranslate"><span class="pre">parked_trip_ends</span></code></p></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>ActivitySim 1.6 does not start with ARC's own file: add <code class="docutils literal notranslate"><span class="pre">AUTO_MODES:</span></code> to it, the list of its drive modes. ActivitySim's trip matrices
-then send a drive trip to its parking zone. The project's send it to its destination, and the report says so.</p>
+<p>The trip matrices then count the car to and from its <a class="reference internal" href="extensions/activitysim/location-models.html#cars-that-park-in-the-trip-matrices"><span class="std std-ref">parking zone</span></a>,
+as ActivitySim's do.</p>
+<p>ActivitySim 1.6 does not start with ARC's own file: add <code class="docutils literal notranslate"><span class="pre">AUTO_MODES:</span></code> to it, the list of its drive modes. The import takes the file without it,
+but then the matrices send a drive trip to its destination, and the report says so.</p>
 </section>
 <section id="import">
 <span id="1-import"></span><h2>1. Import<a class="headerlink" href="#import" title="Link to this heading">¶</a></h2>
@@ -1355,7 +1360,9 @@ message says which setting to change. ActivitySim's log says the first and the l
 </table>
 </div>
 <p>prototype_arc was compared once more with <code class="docutils literal notranslate"><span class="pre">parking_location</span></code> switched on, for 1,000 households and with made-up parking zones, as the
-example has none: all 4,207 trips that park do so in the same zone, and the 172 that ActivitySim gives no zone get none here.</p>
+example has none: all 4,207 trips that park do so in the same zone, and the 172 that ActivitySim gives no zone get none here. On the same
+trips its 70 trip matrices are the same too, but for the evening's: ARC's preprocessor tests the hours with <code class="docutils literal notranslate"><span class="pre">|</span></code> where the evening
+does not run over midnight, so in ActivitySim they hold the trips of the whole day. The project's hold the evening's.</p>
 <p>The six destination models of placeholder_psrc and production_semcog are sampled among two-zone small zones and not
 compared. ActivitySim ran production_semcog without its four university models. <code class="docutils literal notranslate"><span class="pre">trip_purpose_and_destination</span></code> was compared
 in none, as nobody had this choice, and neither were the disaggregate accessibilities of prototype_mtc_extended. The

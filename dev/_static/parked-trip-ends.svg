@@ -1,0 +1,21 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 236" role="img" aria-label="Where the trip matrices count a tour that parks. On the way out the car goes from home to the parking zone and the person walks on to work: the matrices count the car from home to the parking zone. On the way back the person walks to the car, so the matrices count the car from the parking zone to home. The trips table keeps work as the destination of the first trip and the origin of the second.">
+  <defs><marker id="cg-ptends" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-name" x="260" y="22" text-anchor="middle">what the matrices count</text>
+  <text class="cg-sub" x="260" y="40" text-anchor="middle">matrix_origin to matrix_destination</text>
+  <text class="cg-name" x="652" y="22" text-anchor="middle">on foot</text>
+  <text class="cg-sub" x="652" y="40" text-anchor="middle">in no matrix, as in ActivitySim</text>
+  <rect class="cg-box" x="10" y="76" width="120" height="120" rx="10"/>
+  <text class="cg-name" x="70" y="141" text-anchor="middle">home</text>
+  <rect class="cg-cmd" x="392" y="76" width="150" height="120" rx="10"/>
+  <text class="cg-name" x="467" y="134" text-anchor="middle">parking zone</text>
+  <text class="cg-sub" x="467" y="153" text-anchor="middle">parking_zone</text>
+  <rect class="cg-box" x="750" y="76" width="120" height="120" rx="10"/>
+  <text class="cg-name" x="810" y="141" text-anchor="middle">work</text>
+  <text class="cg-sub" x="260" y="100" text-anchor="middle">trip out, by car</text>
+  <path class="cg-arrow" d="M134,110 L386,110" marker-end="url(#cg-ptends)"/>
+  <path class="cg-arrow" d="M546,110 L744,110" stroke-dasharray="4 5" marker-end="url(#cg-ptends)"/>
+  <text class="cg-sub" x="260" y="152" text-anchor="middle">trip back, by car</text>
+  <path class="cg-arrow" d="M388,162 L136,162" marker-end="url(#cg-ptends)"/>
+  <path class="cg-arrow" d="M746,162 L548,162" stroke-dasharray="4 5" marker-end="url(#cg-ptends)"/>
+  <text class="cg-sub" x="440" y="224" text-anchor="middle">The trips table still says home to work and work to home: origin and destination do not change</text>
+</svg>

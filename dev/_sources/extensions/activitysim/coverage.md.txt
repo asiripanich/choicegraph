@@ -41,7 +41,7 @@ one logsum was 0.007 off.
 | parking_location | plain model through the parking zone | choice by choice on prototype_arc, imported with parking switched on: all 4,207 the same |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
 | summarize | the core's `models/summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
-| write_trip_matrices | the core's `od_matrices` step and step `activitysim.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips |
+| write_trip_matrices | the core's `od_matrices` step and the steps `activitysim.write_trip_matrices` and, where trips park, `activitysim.parked_trip_ends` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips. ARC's with parking: all 70 equal ActivitySim's, [but for its evening hours](../../import-activitysim.md#what-is-left-in-activitysims-examples) |
 
 ## Gaps
 
@@ -49,9 +49,7 @@ one logsum was 0.007 off.
   row a cell, not a column a mode or purpose, and bins as `lo` and `hi`. The trip
   preprocessor's times and costs are not ported, since no output reads them.
 - write_trip_matrices divides by one sample rate for the run, not by a sample_rate
-  column that differs by household, and does not move a drive trip's ends
-  to its parking zone (ActivitySim does when parking location ran; a project can
-  give od_matrices its own origin and destination columns).
+  column that differs by household.
 - The cross-border models have not run against ActivitySim's cross-border example,
   which needs SANDAG's own extension code, and no cross-border project ships here.
 - Park and ride is checked with made-up lots, as no example of ActivitySim's has any.
