@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 611" width="720" height="611" role="img" aria-label="Share of a weekday's trips, observed and modelled" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#666666">
+<rect width="720" height="611" rx="6" fill="#ffffff"/>
+<text x="16" y="24" font-weight="600" fill="#191919">Share of a weekday's trips</text>
+
+<rect x="16" y="38" width="11" height="11" rx="2" fill="#9a9a9a"/><text x="33" y="48">Observed, 2012 to 2015</text>
+<rect x="202" y="38" width="11" height="11" rx="2" fill="#b5a6f0"/><text x="219" y="48">Model, As shipped</text>
+<rect x="353" y="38" width="11" height="11" rx="2" fill="#6a4ce2"/><text x="370" y="48">Model, Calibrated</text>
+<text x="288" y="88" text-anchor="end" fill="#191919">Drive alone</text>
+<path d="M300,66h330.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="640.1" y="75" font-size="10">40.9%</text>
+<path d="M300,79h308.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="618.2" y="88" font-size="10">38.2%</text>
+<path d="M300,92h356.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="666.0" y="101" font-size="10">44.1%</text>
+<text x="288" y="138" text-anchor="end" fill="#191919">Shared ride, 2</text>
+<path d="M300,115h184.8q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="494.8" y="124" font-size="10">23.1%</text>
+<path d="M300,128h151.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="461.1" y="137" font-size="10">19.0%</text>
+<path d="M300,141h146.7q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="456.7" y="150" font-size="10">18.5%</text>
+<text x="288" y="186" text-anchor="end" fill="#191919">Shared ride, 3 or more</text>
+<path d="M300,164h116.9q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="426.9" y="173" font-size="10">14.8%</text>
+<path d="M300,177h123.3q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="433.3" y="186" font-size="10">15.6%</text>
+<path d="M300,190h97.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="407.1" y="199" font-size="10">12.4%</text>
+<text x="288" y="236" text-anchor="end" fill="#191919">Walk</text>
+<path d="M300,213h93.7q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="403.7" y="222" font-size="10">12.0%</text>
+<path d="M300,226h83.3q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="393.3" y="235" font-size="10">10.7%</text>
+<path d="M300,239h120.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="430.1" y="248" font-size="10">15.2%</text>
+<text x="288" y="284" text-anchor="end" fill="#191919">Bike</text>
+<path d="M300,262h12.7q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="322.7" y="271" font-size="10">2.1%</text>
+<path d="M300,275h5.7q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="315.7" y="284" font-size="10">1.2%</text>
+<path d="M300,288h16.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="326.2" y="297" font-size="10">2.5%</text>
+<text x="288" y="334" text-anchor="end" fill="#191919">Local bus</text>
+<path d="M300,311h19.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="329.2" y="320" font-size="10">2.8%</text>
+<path d="M300,324h30.9q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="340.9" y="333" font-size="10">4.3%</text>
+<path d="M300,337h15.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="325.0" y="346" font-size="10">2.3%</text>
+<text x="288" y="382" text-anchor="end" fill="#191919">Light rail and ferry</text>
+<path d="M300,360h3.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="313.2" y="369" font-size="10">0.9%</text>
+<path d="M300,373h8.9q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="318.9" y="382" font-size="10">1.6%</text>
+<path d="M300,386h2.6q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="312.6" y="395" font-size="10">0.8%</text>
+<text x="288" y="432" text-anchor="end" fill="#191919">Express bus</text>
+<path d="M300,409h0.0q1.2,0,1.2,1.2v8.7q0,1.2,-1.2,1.2H300Z" fill="#9a9a9a"/><text x="307.2" y="418" font-size="10">0.1%</text>
+<path d="M300,422h1.4q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="311.4" y="431" font-size="10">0.7%</text>
+<path d="M300,435h0.0q2.8,0,2.8,2.8v5.5q0,2.8,-2.8,2.8H300Z" fill="#6a4ce2"/><text x="308.8" y="444" font-size="10">0.3%</text>
+<text x="288" y="480" text-anchor="end" fill="#191919">BART</text>
+<path d="M300,458h11.3q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="321.3" y="467" font-size="10">1.9%</text>
+<path d="M300,471h13.4q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="323.4" y="480" font-size="10">2.1%</text>
+<path d="M300,484h8.0q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="318.0" y="493" font-size="10">1.5%</text>
+<text x="288" y="530" text-anchor="end" fill="#191919">Commuter rail</text>
+<path d="M300,507h0.0q2.1,0,2.1,2.1v6.8q0,2.1,-2.1,2.1H300Z" fill="#9a9a9a"/><text x="308.1" y="516" font-size="10">0.3%</text>
+<path d="M300,520h0.0q1.2,0,1.2,1.2v8.6q0,1.2,-1.2,1.2H300Z" fill="#b5a6f0"/><text x="307.2" y="529" font-size="10">0.1%</text>
+<path d="M300,533h0.0q1.2,0,1.2,1.2v8.6q0,1.2,-1.2,1.2H300Z" fill="#6a4ce2"/><text x="307.2" y="542" font-size="10">0.1%</text>
+<text x="288" y="578" text-anchor="end" fill="#191919">Taxi and ride hail</text>
+<path d="M300,556h5.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="315.1" y="565" font-size="10">1.1%</text>
+<path d="M300,569h48.9q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="358.9" y="578" font-size="10">6.5%</text>
+<path d="M300,582h14.5q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#6a4ce2"/><text x="324.5" y="591" font-size="10">2.3%</text>
+</svg>

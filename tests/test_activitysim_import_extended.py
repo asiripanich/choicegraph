@@ -28,6 +28,10 @@ def _model(imported, name: str) -> dict:
     return yaml.safe_load((imported[0] / f"packages/activitysim/models/{name}.yaml").read_text())
 
 
+def _starter(name: str) -> dict:
+    return yaml.safe_load((STARTER / f"models/{name}.yaml").read_text())
+
+
 def _derived(imported, table: str) -> dict:
     return yaml.safe_load((imported[0] / "packages/activitysim/entities.yaml").read_text())["entities"][table][
         "derived"
@@ -53,6 +57,25 @@ def test_the_steps_are_the_starters(imported):
     assert set(ours) - set(starters) == {"accessibility", "disaggregate_accessibility"}
     others = ({*ours} & {*starters}) - {"initialize_vehicles", "vehicle_type_choice"}
     assert [s for s in ours if s in others] == [s for s in starters if s in others]
+
+
+def test_the_shadow_prices_are_the_starters(imported):
+    """The settings of shadow_pricing.yaml. The starter has the zones' columns as they are in the input file."""
+    blocks = {
+        model: [spec["shadow_pricing"] for spec in (_model(imported, model), _starter(model))]
+        for model in ("school_location", "workplace_location")
+    }
+    supply = [ours.pop("supply") for ours, _ in blocks.values()]
+    for _, starters in blocks.values():
+        starters.pop("supply")
+    assert all(ours == starters for ours, starters in blocks.values())
+    assert supply == [
+        "where(chooser.school_segment == 3, dest.TOTENR_univ, "
+        "where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))",
+        "dest.TOTEMP_scaled",
+    ]
+    zones = _derived(imported, "zones")
+    assert (zones["TOTENR_univ"], zones["TOTEMP_scaled"]) == ("COLLFTE + COLLPTE", "TOTEMP * (1 - ext_work_share)")
 
 
 def test_the_disaggregate_accessibilities_are_the_starters_step(imported):

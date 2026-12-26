@@ -1,0 +1,7 @@
+# What a run says about MTC's targets. targets.py adds the targets themselves, and every run is then set beside them.
+summaries:
+  commutes: {from: persons, where: workplace_zone_id >= 0, share_of: work_area, within: [home_area]}
+  distance_to_school: {from: persons, where: school_zone_id >= 0, value: distance_to_school, by: [studies_at], stat: mean}
+  tour_modes: {from: tours, share_of: mtc_mode, within: [mtc_purpose, mtc_cars]}
+  kinds_of_transit: {from: tours, where: mtc_transit != '', share_of: mtc_transit, within: [mtc_riders]}
+  trip_modes: {from: trips, share_of: mtc_mode, within: [mtc_purpose, mtc_tour_mode]}

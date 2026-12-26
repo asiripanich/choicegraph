@@ -1,8 +1,15 @@
 """examples/mtc_estimation: the adapters that make ActivitySim's survey files what the models read, and the fit of the models
 of car ownership and free parking beside the estimates that ActivitySim publishes. The survey of that fit is checked in
-(tests/data/asim_estimation); the download is never part of a test (the example's README has the commands)."""
+(tests/data/asim_estimation). The nightly job (.github/workflows/nightly.yml) downloads the whole example and fits its 24
+models:
 
+    python examples/mtc_estimation/build.py WORK
+    CHOICEGRAPH_ESTIMATION_WORK=WORK pytest --runbenchmark -m benchmark tests/test_example_mtc_estimation.py
+"""
+
+import json
 import math
+import os
 import shutil
 from pathlib import Path
 
@@ -18,7 +25,35 @@ from mtcdata import DATA, asim_configs
 
 SAVED = "hh_work_auto_savings_ratio"
 SHOPS = "entities: {zones: {key: zone_id, attrs: [auPkRetail, auOpRetail, trPkRetail, trOpRetail, nmRetail]}}\n"
-SURVEY = Path(__file__).resolve().parents[1] / "examples" / "mtc_estimation" / "survey"
+ROOT = Path(__file__).resolve().parents[1]
+SURVEY = ROOT / "examples" / "mtc_estimation" / "survey"
+# The log-likelihood of each fit of the example, at ActivitySim's coefficients and fitted. ActivitySim publishes the first
+# three starts, and the fits of cars (-1732.44, with more coefficients free) and parking; the example's README compares.
+LOG_LIKELIHOODS = {
+    "auto_ownership": (-1752.41, -1732.58),
+    "free_parking": (-486.13, -484.09),
+    "mandatory_tour_frequency": (-434.78, -422.93),
+    "atwork_subtour_frequency": (-1351.90, -1338.41),
+    "school_location": (-5463.37, -4727.37),
+    "workplace_location": (-15970.15, -14377.72),
+    "non_mandatory_tour_destination": (-14357.66, -13524.66),
+    "joint_tour_destination": (-525.81, -494.66),
+    "atwork_subtour_destination": (-2706.38, -2486.66),
+    "tour_mode_choice+atwork_subtour_mode_choice": (-6430.14, -6366.03),
+    "trip_mode_choice": (-10420.76, -8144.91),
+    "cdap": (-2378.42, -2339.21),
+    "mandatory_tour_scheduling_work": (-8375.26, -8351.64),
+    "mandatory_tour_scheduling_school": (-2382.51, -2336.88),
+    "joint_tour_frequency": (-434.09, -426.26),
+    "joint_tour_composition": (-9.99, -9.99),
+    "joint_tour_participation": (-58.32, -55.72),
+    "joint_tour_scheduling": (-185.18, -177.52),
+    "non_mandatory_tour_frequency": (-5531.38, -5399.13),
+    "non_mandatory_tour_scheduling": (-9325.74, -9299.25),
+    "atwork_subtour_scheduling": (-1353.60, -1340.13),
+    "stop_frequency": (-6185.56, -6115.41),
+    "trip_destination": (-37768.36, -14393.56),
+}
 
 
 def _adapter(name: str):
@@ -41,10 +76,22 @@ def test_no_school_is_a_blank_zone() -> None:
     assert df.rows() == [(None, 7), (12, None)]
 
 
-def test_tours_have_their_length_and_their_party(tmp_path) -> None:
+def test_tours_have_their_length_their_party_and_their_number(tmp_path) -> None:
     pl.DataFrame({"tour_id": [2, 2, 2], "person_id": [1, 2, 3]}).write_csv(tmp_path / "joint_tour_participants.csv")
-    df = _adapter("tours")(None, pl.DataFrame({"tour_id": [1, 2], "start": [8, 10], "end": [17, 10]}), tmp_path)
-    assert df.select("duration", "number_of_participants").rows() == [(9, 1), (0, 3)]
+    tours = {
+        "tour_id": [1, 2, 3, 4],
+        "person_id": [7, 1, 7, 7],
+        "parent_tour_id": [None, None, None, 1],
+        "tour_type": ["shopping", "eatout", "escort", "eat"],
+        "tour_category": ["non_mandatory", "joint", "non_mandatory", "atwork"],
+        "start": [8, 10, 18, 12],
+        "end": [17, 10, 19, 13],
+    }
+    df = _adapter("tours")(None, pl.DataFrame(tours), tmp_path)
+    assert df.select("duration", "number_of_participants").rows() == [(9, 1), (0, 3), (1, 1), (1, 1)]
+    # escorting is made before shopping, whatever the tours' own numbers
+    assert df["tour_num"].to_list() == [2, 1, 1, 1] and df["tour_count"].to_list() == [2, 1, 2, 1]
+    assert df["tour_type_num"].to_list() == [1, 1, 1, 1] and df["tour_type_count"].to_list() == [1, 1, 1, 1]
 
 
 def test_trips_are_counted_for_each_direction_of_a_tour() -> None:
@@ -111,3 +158,27 @@ def test_the_estimates_are_those_that_activitysim_publishes(tmp_path, capsys) ->
     for more in ("coef_cars4_drivers_3", "coef_cars4_drivers_4_up"):
         gap = [x[more] - x["coef_cars4_drivers_2"] for x in (value, theirs)]
         assert gap[0] == pytest.approx(gap[1], abs=0.1 * error[more]), more
+
+
+@pytest.mark.benchmark
+def test_the_models_of_the_example_fit_as_the_readme_says(monkeypatch, capsys) -> None:
+    if not (work := os.environ.get("CHOICEGRAPH_ESTIMATION_WORK")):
+        pytest.skip("set CHOICEGRAPH_ESTIMATION_WORK to the folder that examples/mtc_estimation/build.py made")
+    project = Path(work).resolve() / "project"
+    found = {}
+    for name in ("modes", "destinations", "frequencies", "days", "stops"):
+        assert main(["estimate", name, str(project)]) == 0, capsys.readouterr().out
+        for fit in json.loads((project / f"runs/{name}/estimation/fit.json").read_text(encoding="utf-8"))["fits"]:
+            assert fit["settled"], fit["models"]
+            found["+".join(fit["models"])] = tuple(fit["log_likelihood"][k] for k in ("now", "fitted"))
+    assert found.keys() == LOG_LIKELIHOODS.keys()
+    off = {m: found[m] for m, known in LOG_LIKELIHOODS.items() if found[m] != pytest.approx(known, abs=0.02)}
+    assert not off, f"log-likelihoods other than recorded: {off}"
+
+    monkeypatch.syspath_prepend(ROOT / "docs")
+    from capture_estimation_example import SAMPLED, matched
+
+    # ActivitySim fits the destinations to a sample of zones, so its published estimates are near ours, not equal
+    pairs = matched(Path(work).resolve(), SAMPLED)
+    far = pairs.filter((pl.col("value") - pl.col("published")).abs() > 1.1 * pl.col("standard_error"))
+    assert pairs.height == 39 and far.is_empty(), far

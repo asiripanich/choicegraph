@@ -469,3 +469,13 @@ models:
       others mostly follow how many days a week they telecommute.
     choosers: persons
     as: {is_telecommuting: telecommuting}
+  telework_arrangement:
+    description: Whether each worker works at home for some hours of the simulated day (ActivitySim's telework_arrangement).
+    choosers: persons
+    as: {has_in_home_work_activity: has_in_home}
+  telework_duration:
+    description: >
+      For how long each worker with work at home does it on the simulated day (ActivitySim's
+      telework_duration): a range of hours, drawn from a table of shares or chosen by a logit.
+    choosers: persons
+    as: telework_duration_category

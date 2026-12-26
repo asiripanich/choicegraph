@@ -651,15 +651,14 @@ def test_mtc_models_on_a_survey_of_what_a_run_chose(tmp_path, capsys):
 
 
 @pytest.mark.slow
-def test_lint_says_which_models_need_more_than_a_survey_has(tmp_path, capsys):
+def test_lint_says_which_models_need_more(tmp_path, capsys):
     mtc = copy_starter(tmp_path / "mtc")
     ask(
         mtc,
-        "survey: ../..\nmodels:\n  cdap: {observed: persons.cdap_activity}\n  mandatory_tour_scheduling_work: {observed: tours.start}\n  vehicle_type_choice:\n",
+        "survey: ../..\nmodels:\n  mandatory_tour_scheduling_work: {observed: tours.start}\n  vehicle_type_choice:\n",
     )
     assert main(["lint", str(mtc), "--estimation", "modes"]) == 1
     said = capsys.readouterr().out
-    assert "3 problems" in said
-    assert "a step of activitysim.cdap cannot be called on its own yet" in said
-    assert "mandatory_tour_scheduling_work chooses in rounds" in said
-    assert "so say which one holds what was observed: observed: vehicles.<column>" in said
+    assert "2 problems" in said
+    assert "chooses start, end, duration together, so start alone does not say which" in said
+    assert "vehicle_type_choice chooses in rounds without a timetable:" in said

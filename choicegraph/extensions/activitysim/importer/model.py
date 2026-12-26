@@ -15,7 +15,7 @@ from pathlib import Path
 
 import polars as pl
 
-from . import accessibility, cdap, escorting, location, scheduling, segments, spec as imp, ties, vehicles
+from . import accessibility, cdap, escorting, location, scheduling, segments, shadow, spec as imp, ties, vehicles
 from .coefficients import Coefficients
 from .configs import NOT_FOUND, Configs, Settings, as_settings, csv_text, header, read_table
 from .folder import ModelsFolder
@@ -97,6 +97,9 @@ class Model:
         if part:
             over = {**over, "spec": {**(over.get("spec") or {}), "filter": part.filter}}
             yml = yml.plus(yml["SPEC_SEGMENTS"][part.spec])  # this part's SPEC and COEFFICIENTS
+        if usual := over.get("filter_column"):
+            chosen = f"chooser.{yml.get('CHOOSER_FILTER_COLUMN_NAME', usual)}"
+            over = {**over, "spec": {"filter": chosen, **(over.get("spec") or {})}}
         self.folder.later[self.label] = {column for table in PERSONS_MERGED for column in self.tables.later(table)}
         self.over: dict = over  # what wiring.yaml says of it
         self.yml: Settings = yml
@@ -114,7 +117,9 @@ class Model:
             return self._cdap()
         if self.over.get("accessibility"):
             return self._accessibility()
-        if self.over.get("probabilities"):
+        if (shares := self.over.get("probabilities")) and not any(
+            self.yml.get(key) == value for key, value in (shares.get("unless") or {}).items()
+        ):
             return self._probabilities()
         if self.over.get("vehicle_types"):
             self._vehicle_types()
@@ -201,12 +206,13 @@ class Model:
         self.folder.add(self.label, spec, "from ActivitySim's accessibility.csv")
 
     def _probabilities(self) -> None:
-        """A model that draws from a table of observed shares (trip_purpose, trip_scheduling): there are no
+        """A model that draws from a table of observed shares (trip_purpose, telework_duration): there are no
         utilities, so the spec is the preprocessor's columns and a probabilities: block over that table."""
         spec, yml = self.over["probabilities"], self.yml
         name = yml.get(spec["file"]) or spec.get("default")  # a config that leaves the key out: ActivitySim's file name
         src = self.cfgs.file(name)
-        assert src is not None
+        if src is None:
+            raise ImportError_(f"{spec['file']} names no table of shares")
         derived: dict = dict(spec.get("prepare") or {})
         skipped: list = []
         pre, files = self.cfgs.preprocessor(yml.get("preprocessor"))
@@ -219,11 +225,15 @@ class Model:
         if "pairs" in spec:
             self._note_missing_pairs(src, *spec["pairs"])
         out: dict = {"model": self.label, "unit": self.unit}
+        if choosers := (self.over.get("spec") or {}).get("filter"):
+            out["filter"] = choosers
+        row = {k: v for k, v in spec.items() if k in ("match", "between")}  # the columns that pick a row of the table
+        if match := yml.get(spec.get("match_setting", "probs_join_cols")):
+            row["match"] = list(match)
+            above = {c: self.tables.through(self.unit, c) for c in match if c not in derived}
+            derived |= {c: path for c, path in above.items() if path and c not in self.tables.all_columns(self.unit)}
         if derived:
             out["prepare"] = {"derived": derived}
-        row = {k: v for k, v in spec.items() if k in ("match", "between")}  # the columns that pick a row of the table
-        if yml.get("probs_join_cols"):
-            row["match"] = list(yml["probs_join_cols"])
         if yml.get("use_depart_time") is False:
             row.pop("between", None)
         out["probabilities"] = {"table": src.name, **row}
@@ -633,6 +643,12 @@ class Model:
                 f"{self.asim}: SEGMENTS leaves out {', '.join(others)}, which the size terms have: ActivitySim would "
                 "give a tour of that type no destination, and here it chooses one"
             )
+        try:
+            if (priced := shadow.block(got, yml, cfgs)) is not None:
+                top["shadow_pricing"] = priced
+                self.folder.priced.add(self.asim)
+        except ImportError_ as exc:  # the model is whole without it
+            self.report.notes.append(f"{self.asim}: {exc}")
         got.insert(top)
         block, inputs = self._logsum_chooser(self.over["destination"])
         self.prepare = {**block, **self.prepare}
@@ -747,6 +763,9 @@ class Model:
             re.fullmatch(rf"{strip}\d+(?:plus)?", a) for a in alternatives
         ):  # car3plus is 3
             got.rename_alternatives({a: int(re.findall(r"\d+", a)[0]) for a in alternatives})
+        for name, setting in (over.get("numbered") or {}).items():  # the name that models.yaml's as: has for it
+            if (given := alternatives[int(self.yml.get(setting, 0))]) != name:
+                got.rename_alternatives({given: name, name: given})
         if not self.yml.get("LOGSUM_SETTINGS") and "chooser.mode_choice_logsum" in str(got.yaml):
             # ActivitySim computes mode_choice_logsum only for a model with LOGSUM_SETTINGS; elsewhere the column is not
             # there to read, and a row that reads it can only be evaluated as nothing

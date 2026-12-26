@@ -41,6 +41,7 @@ from ..choices.capacity import Solve
 from ..choices.choice import reasons_of
 from ..choices.chunks import chunk_rows, cut, opened
 from ..choices.entity_choice import EntityChoice
+from ..choices.rounds import Windowed
 from ..choices.switch import Switches, switches
 from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
@@ -70,9 +71,11 @@ class ModelCall:
         compiled: CompiledModel,
         entity: EntityChoice | None = None,
         shadow: Any = "run",
+        survey: bool = False,
     ):
         self.project, self.package, self.step = project, pkg, step
         self.spec, self.compiled, self.entity, self.shadow = model, compiled, entity, shadow
+        self.survey = survey  # the tables hold what every chooser chose, not a run's
         self.only: pl.Series | None = None  # the keys of the choosers to read, of a finished run (None: all it logged)
         self.warnings: list[str] = []  # what a finished run's tables cannot say exactly
 
@@ -84,8 +87,9 @@ class ModelCall:
     @functools.cached_property
     def _replayed(self) -> bool:
         """A model that chooses in rounds, each seeing what the rounds before chose: computed by
-        running its round loop on scratch state (core.steps.replay), not by one bind."""
-        return self.spec.sequence is not None
+        running its round loop on scratch state (core.steps.replay), not by one bind. On a survey, `design` binds a
+        round at a time with what people chose in the rounds before."""
+        return self.spec.sequence is not None and not self.survey
 
     @functools.cached_property
     def _key(self) -> str:
@@ -200,7 +204,8 @@ class ModelCall:
                 data = data.with_table(model.choosers, rows)
             if self._replayed:  # the rounds bind each group themselves, with the windows they have then
                 return data, rows, None
-            problems = data.check(rows, model.requires(), set(self.compiled.submodels))
+            # a round is checked as it is bound: until then it lacks what the rounds before leave (`design`)
+            problems = [] if model.sequence else data.check(rows, model.requires(), set(self.compiled.submodels))
             if problems:
                 raise DataError(f"{model.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
             rows = rows.filter(pl.Series(self.compiled.keeps(data, rows)))
@@ -257,37 +262,70 @@ class ModelCall:
     def blank_keys(self, rows: pl.DataFrame) -> dict[str, np.ndarray]:
         """`table.column` -> which of these of its chooser rows have it empty, for the links, zones, periods and keys of
         coefficients without which `design` stops."""
-        return blank_keys(self.compiled, self._prepared[0], rows, self.spec.choosers)
+        seq, unit = self.spec.sequence, self.spec.choosers
+        given = frozenset() if seq is None else frozenset(seq.previous_columns)
+        found = blank_keys(self.compiled, self._prepared[0], rows, unit, given)
+        if seq is not None:
+            for column in (c for c in {seq.rounds, seq.timetable, seq.previous_by} if c in rows.columns):
+                if (empty := rows[column].is_null().to_numpy()).any():
+                    found[f"{unit}.{column}"] = empty
+        return found
 
-    def design(self, rows: pl.DataFrame, observed: np.ndarray) -> Iterator[BoundModel]:
-        """The model on these of its chooser rows, bound with every term, a chunk at a time, for core.estimation: a
-        chunk fits the step's chunk_mb with its design array (`BoundModel.X`) and the table made of it. A chooser with
-        no available alternative or a blank utility does not stop it (`BoundModel.blank`, `stranded_error`).
+    def design(self, observed: np.ndarray, todo: np.ndarray) -> Iterator[tuple[np.ndarray, BoundModel]]:
+        """(their places in `choosers`, the model bound to them with every term), a chunk of the choosers `todo` at a
+        time, for core.estimation: a chunk fits the step's chunk_mb with its design array (`BoundModel.X`) and the table
+        made of it. A chooser with no available alternative or a blank utility does not stop it (`BoundModel.blank`,
+        `stranded_error`).
 
-        observed: the place in `alternatives` of what each of them chose. A call with a sample of zones has it in each
-        chooser's sample (`zonesample._with_observed`). The sample is not the one a run draws: choices made
-        in a run would be told by the same draws as the sample they are fitted to.
+        observed: the place in `alternatives` of what each chooser chose, -1 when it is not known. A call with a sample
+        of zones has it in each chooser's sample (`zonesample._with_observed`). The sample is not the one a run draws:
+        choices made in a run would be told by the same draws as the sample they are fitted to.
 
         A chooser without a key the model needs does stop it: ask `blank_keys` first."""
-        data, kw = self._prepared[0], {**self._bind_kw, "skip_stranded": True, "past_blanks": True}
+        kw = {**self._bind_kw, "skip_stranded": True, "past_blanks": True}
         sampled = self.spec.sample is not None
         if sampled:
             kw["draws"] = self.project.streams.step(f"{self.spec.name}.estimation_sample")
         mb = self.project._step_chunk_mb(self.step) or STREAM_CHUNK_MB
-        n = rows.height
-        if n > 1:
-            with self._skims_as_read(), opened():
-                two = {"observed": observed[:2]} if sampled else {}  # chunk_rows binds the first two
-                n = chunk_rows(self.compiled, data, rows, mb, copies=3 * len(self.compiled.coef_names), **kw, **two)
-        done = 0
-        for part in cut(rows, n, None):
-            if sampled:
-                kw["observed"] = observed[done : done + part.height]
-            done += part.height
-            with self._skims_as_read(), opened():
-                bound = self.compiled.bind(data, part, **kw)
-                bound.utilities()
-            yield bound
+        for places, rows, data in self._rounds(observed, todo):
+            n = rows.height
+            if n > 1:
+                with self._skims_as_read(), opened():
+                    two = {"observed": observed[places[:2]]} if sampled else {}  # chunk_rows binds the first two
+                    n = chunk_rows(self.compiled, data, rows, mb, copies=3 * len(self.compiled.coef_names), **kw, **two)
+            done = 0
+            for part in cut(rows, n, None):
+                here = places[done : done + part.height]
+                done += part.height
+                if sampled:
+                    kw["observed"] = observed[here]
+                with self._skims_as_read(), opened():
+                    bound = self.compiled.bind(data, part, **kw)
+                    bound.utilities()
+                yield here, bound
+
+    def _rounds(self, observed: np.ndarray, todo: np.ndarray) -> Iterator[tuple[np.ndarray, pl.DataFrame, Any]]:
+        """(places, their rows, the data context) of the choosers `todo`: all at once, or a round at a time for a model
+        that chooses in rounds, each with the windows and the last choices that the rounds before left. Every chooser
+        whose choice is known fills them, also one that is not of `todo`."""
+        data, rows, _ = self._prepared
+        seq = self.spec.sequence
+        if seq is None:
+            yield todo, rows[todo], data
+            return
+        from .step_context import StepContext
+
+        w = Windowed(StepContext(self.project, self.package, self.step, "micro"), self.spec)
+        w.carried(rows[:0])  # says which column the rounds lack
+        whole = ~np.any([rows[c].is_null().to_numpy() for c in (*w.read, seq.rounds)], axis=0)
+        for r in sorted(rows[seq.rounds].drop_nulls().unique().to_list()):
+            mine = (rows[seq.rounds] == r).fill_null(False).to_numpy() & whole
+            if len(places := np.intersect1d(np.flatnonzero(mine), todo)):
+                part = w.carried(rows[places])
+                yield places, part, replace(data, timetables={**data.timetables, "tt": w.seen(part)})
+            known = np.flatnonzero(mine & (observed >= 0))
+            if len(known):
+                w.fill(rows[known], observed[known], survey=True)
 
     def _parts(self, keys=None):
         """The BoundModels that hold the choosers whose utilities are computed (those with these keys): one for a model
@@ -656,13 +694,17 @@ class ModelCall:
 
 
 # ---------------------------------------------------------------------------- opening
-def open_call(project: Project, name: str, sample: int | str | None, shadow: Any = "run") -> ModelCall:
-    """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet."""
+def open_call(
+    project: Project, name: str, sample: int | str | None, shadow: Any = "run", survey: bool = False
+) -> ModelCall:
+    """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet.
+    survey: the project's tables hold what people were seen to choose (core.estimation), so a model whose rounds read
+    only that has its utilities computed too (Kind.on_survey, `ModelCall.design`)."""
     pkg, step = project._step(name)
     assert isinstance(step, ModelStep)  # the steps it looks among
     model, compiled = project._compiled(step)
     kind = step.options.get("kind")
-    plain_kind = kind is None or find_kind(kind).plain
+    plain_kind = kind is None or find_kind(kind).plain or (survey and find_kind(kind).on_survey is not None)
     entity = None
     if isinstance(model, EntityChoice):
         entity, model = model, model.spec
@@ -686,4 +728,4 @@ def open_call(project: Project, name: str, sample: int | str | None, shadow: Any
         if drawn != model.sample:
             model = replace(model, sample=drawn)
             compiled = project._models.compile(model, step)
-    return ModelCall(project, pkg, step, model, compiled, entity, shadow)
+    return ModelCall(project, pkg, step, model, compiled, entity, shadow, survey)

@@ -22,6 +22,7 @@ one logsum was 0.007 off.
 | school_location, workplace_location | `school_location`, `workplace_location` (location kind, shadow pricing) | 40 seeds |
 | work_from_home, transit_pass_subsidy, transit_pass_ownership, telecommute_frequency | plain models | choice by choice on MWCOG's example, all the same |
 | telecommute_status | plain model | MWCOG's data with SANDAG ABM3's spec, 3 seeds |
+| telework_arrangement, telework_duration (in ActivitySim's main version, not in 1.6.0) | plain models ([telework](https://cg.amarin.dev/stable/extensions/activitysim/telework.html)) | choice by choice on MTC with made-up coefficients, all the same |
 | auto_ownership_simulate, free_parking | `auto_ownership`, `free_parking` | 40 seeds |
 | vehicle_type_choice, vehicle_allocation | plain and allocation kind | 40 seeds (allocation through tour mode) |
 | cdap_simulate | `cdap` (cdap kind) | 40 seeds |

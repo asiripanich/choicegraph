@@ -1,0 +1,23 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 292" role="img" aria-label="How the two models split the workers of a run. Of 4,361 workers, telework_arrangement gives 1,374 some hours of work at home on the day, and 2,987 none. Of the 1,374, telework_duration gives 540 a short time of 4 hours and 834 a long one of 8 hours.">
+  <style>.cg-flow .cg-g { fill: var(--color-foreground-border); } .cg-flow .cg-n { fill: var(--color-foreground-border); fill-opacity: 0.25; }</style>
+  <rect class="cg-c1" x="20" y="70.0" width="12" height="200.0"/>
+  <path class="cg-e1" d="M32,70.0 C181.0,70.0 181.0,64.0 330,64.0 L330,127.0 C181.0,127.0 181.0,133.0 32,133.0 z"/>
+  <path class="cg-n" d="M32,133.0 C181.0,133.0 181.0,141.0 330,141.0 L330,278.0 C181.0,278.0 181.0,270.0 32,270.0 z"/>
+  <rect class="cg-c1" x="330" y="64.0" width="12" height="63.0"/>
+  <rect class="cg-g" x="330" y="141.0" width="12" height="137.0"/>
+  <path class="cg-e2" d="M342,64.0 C491.0,64.0 491.0,56.0 640,56.0 L640,80.8 C491.0,80.8 491.0,88.8 342,88.8 z"/>
+  <path class="cg-e3" d="M342,88.8 C491.0,88.8 491.0,96.8 640,96.8 L640,135.0 C491.0,135.0 491.0,127.0 342,127.0 z"/>
+  <rect class="cg-c2" x="640" y="56.0" width="12" height="24.8"/>
+  <rect class="cg-c3" x="640" y="96.8" width="12" height="38.2"/>
+  <text class="cg-name" x="20" y="18.0">Workers</text>
+  <text class="cg-sub" x="20" y="36.0">4,361</text>
+  <text class="cg-name" x="330" y="18.0">telework_arrangement</text>
+  <text class="cg-sub" x="330" y="36.0">some hours of work at home today?</text>
+  <text class="cg-name" x="640" y="18.0">telework_duration</text>
+  <text class="cg-sub" x="640" y="36.0">for how long?</text>
+  <text class="cg-sub" x="350" y="214.5">no category, 0 hours</text>
+  <text class="cg-name" x="660" y="73.4">short, 4 hours: 540</text>
+  <text class="cg-name" x="660" y="120.9">long, 8 hours: 834</text>
+  <text class="cg-name" x="320" y="100.5" text-anchor="end">yes: 1,374</text>
+  <text class="cg-name" x="320" y="214.5" text-anchor="end">no: 2,987</text>
+</svg>

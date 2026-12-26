@@ -31,8 +31,7 @@ Each ActivitySim 1.6.0 example below was imported and run on the data that Activ
 Where `network_los.yaml` names the skims by a pattern (`skims*.omx`), the import looks for the files in the `data`
 folder next to the configs. If yours are elsewhere, name them under `skims:` in `project.yaml`.
 
-A model written in a region's own Python in `extensions/` is not imported, and three-zone transit (TVPB) is not
-supported.
+A model written in a region's own Python in `extensions/` is not imported.
 
 ## What becomes what
 
@@ -45,6 +44,7 @@ supported.
 | a model's preprocessor | that spec's `prepare:` block |
 | `school_escorting.yaml` and its specs | a model for each of its three choices, and the MTC starter's steps that give the tours their escorts |
 | `disaggregate_accessibility.yaml` and the made-up households | the step `activitysim.disaggregate_accessibility` and its template files |
+| `shadow_pricing.yaml`, with `use_shadow_pricing: True` in `settings.yaml` | a `shadow_pricing:` block in the spec of each location model ([below](#shadow-prices)) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |
 | `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](final-tables.md) |
 | `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml`: the same OMX files with the same matrix names |
@@ -53,6 +53,46 @@ supported.
 
 The import also sets `method: monte_carlo` in `project.yaml`, so that the project draws its choices as
 ActivitySim does.
+
+## Shadow prices
+
+
+Configs with `use_shadow_pricing: True` give a project that uses shadow prices from its first run. The three methods of
+ActivitySim are all here, and the block has the settings that its method reads, by their names in lower case:
+
+
+- **What each zone should attract** (`supply:`) is the column that `school_segmentation_targets` or
+  `workplace_segmentation_targets` names for each segment with the `simulation` method, and the size term with `ctramp` and
+  `daysim`.
+- **A sample works with every method.** ActivitySim uses `ctramp` and `daysim` only in a run of every household, and by
+  default compares the choosers with the size terms as they are. The project scales the size terms to the number of
+  choosers. For ActivitySim's way, write `scale_targets: false` in the block.
+- **Saved prices are not read.** ActivitySim starts from a file of its data folder if there is one
+  (`LOAD_SAVED_SHADOW_PRICES`). Here a run starts afresh, or from an earlier run with
+  `--option shadow_prices=runs/NAME` (`ctramp` and `daysim`).
+- **What a block can't say** is a line of the report's notes, and the model runs without shadow prices: a segment with no
+  column of targets, or `ctramp` with a size term that isn't `log(1 + size)` with a coefficient of 1.
+
+<details>
+<summary>Checked against ActivitySim</summary>
+
+ActivitySim 1.6.0 and the imported project ran on all 5,000 households of its 25-zone example, up to 10 rounds, with
+size terms scaled to the choosers in both. The table has the share of people who would have to go to another zone for every
+zone to have its target. Without shadow prices it is 4 to 5% of workers and 6 to 7% of pupils and students. The draws
+differ, so the people do too.
+
+| Method | Workers: ActivitySim | Workers: choicegraph | Pupils and students: ActivitySim | Pupils and students: choicegraph |
+| --- | --- | --- | --- | --- |
+| `ctramp` | 4.9% | 1.5% | 4.4% | 1.4% |
+| `daysim` | 3.8% | 1.1% | 3.8% | 3.0% |
+| `simulation` | 1.4% | 1.3% | 1.6% | 1.9% |
+
+With so few people `ctramp` and `daysim` do not settle in ActivitySim, which draws new random numbers in each round (unless it
+chooses with explicit error terms). Here every round has the same draws, so only the prices move the choices.
+
+</details>
+
+[Shadow pricing](https://cg.amarin.dev/stable/models/shadow-pricing.html) says how each method works and how to change it in `project.yaml`.
 
 ## 1. Import
 
@@ -78,7 +118,7 @@ files, so it never writes over an edit. Put the folder under Git before you edit
 | What a run writes | the tables and matrices a run writes, and what was left out and why | check it |
 | Constants | the names made into `c.name`, renamed, or left as plain values | no |
 | Shared and fixed coefficients | how many coefficients each model has, over how many cells, what ActivitySim holds, and which models read the same files there ([below](#how-a-spec-is-converted)) | no |
-| Notes | settings the import changed or does not read, such as `households_sample_size` (use `--sample N`), `FAILFIX: drop_and_cleanup` and `use_shadow_pricing: True`, and rows that convert but may not do what they seem to | read it before the first run |
+| Notes | settings the import changed or does not read, such as `households_sample_size` (use `--sample N`) and `FAILFIX: drop_and_cleanup`, how the project's [shadow prices](#shadow-prices) differ, and rows that convert but may not do what they seem to | read it before the first run |
 | Unavailable (-999) made availability | -999 terms that became `availability:` rules | only if a -999 was a calibrated value |
 
 A setting in the YAML of a model, or in `network_los.yaml`, that the import did not ask for is in the notes: `the import
@@ -159,7 +199,8 @@ Some of ActivitySim's ways to write a row need care:
 - **A type of tour that ActivitySim's examples do not have**, in the alternatives file of a tour frequency model,
   is reported and not made: the step that makes the tours knows the examples' types only.
 
-The import reads ActivitySim 1.6 only ([which examples import](#which-activitysim-examples-import)).
+The import reads ActivitySim 1.6, and the two [telework models](https://cg.amarin.dev/stable/extensions/activitysim/telework.html) that came after it
+([which examples import](#which-activitysim-examples-import)).
 [Coverage](coverage.md) lists every ActivitySim step and how it runs here.
 
 ## 4. Point it at your data

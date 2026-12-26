@@ -29,7 +29,8 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **Full region with the loop.** 2.9 million households until the car trips settle, in three passes, on a cloud machine with 4 cores
   and 16 GB ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)).
 - **Beside real traffic.** Trucks, traffic from outside the region and ride hail join the roads, and
-  [the Bay Area page](bay-area-counts.md) puts the run beside 953 counted road links. The models are not fitted to the region yet.
+  [the docs' section on the Bay Area](bay-area.md) puts the run beside 953 counted road links, calibrates the models to 182 targets of the
+  region's surveys, and does it again.
 - **A run in a fixed amount of memory.** `--memory 16` runs households in blocks, and `--workers N` runs N at
   once ([workers, memory and chunks](workers-memory-chunks.md)).
 - **Skims shared across runs.** The [skim store](skims.md) keeps one copy in RAM for every run on a machine.
@@ -61,8 +62,11 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and
   preprocessor row of six ActivitySim 1.6 examples: prototype_mtc, prototype_mtc_extended, prototype_arc,
   prototype_mwcog, and placeholder_psrc and production_semcog (two zones). Each project runs every step as
-  imported, SEMCOG's without its four university models
+  imported, SEMCOG's without its four university models, and with
+  [shadow prices](import-activitysim.md#shadow-prices) where the configs use them
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
+- **Telework.** [Two models](extensions/activitysim/telework.md) of who works at home for some hours of the day and for
+  how long, as in ActivitySim's main version after 1.6.0, also from an import.
 - **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
   inside their tolerance.
 - **Calibration.** [`choicegraph calibrate NAME`](calibration.md) moves coefficients of several models together
@@ -90,7 +94,7 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.
-  - Three-zone transit (TVPB) and models in a region's own Python are not imported.
+  - Models in a region's own Python are not imported.
 
 <details>
 <summary>Speed and memory in numbers</summary>

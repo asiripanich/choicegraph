@@ -189,6 +189,17 @@ def stops(step, model, compiled):
     return combine(out.parts, model, alternatives=p.entity)
 
 
+def on_survey(step, model) -> None:
+    """Point each trip at the end of its leg, where a run has it going until its stop is chosen: the logsum of the way
+    on from a zone is to there. A leg ends where its last trip does."""
+    chooser, opts, link = model.choosers, step.options, step.step.options["link"]
+    key = step.key(chooser)
+    trips = step.table(chooser).select(key, opts["round"], *opts["leg"], link)
+    last = pl.col(link).sort_by(opts["round"]).last().over(opts["leg"])
+    trips = trips.select(key, end=last).drop_nulls()
+    step.world.link(f"{chooser}.{link}", trips[key].to_numpy(), trips["end"].cast(pl.Int64).to_numpy())
+
+
 def writes(model, options) -> list[str]:
     """Where the next trip starts and which stops found no zone, for lint and the graph."""
     return [f"{model.choosers}.{options['next']}", f"{model.choosers}.failed"]
@@ -198,7 +209,7 @@ def reads(model, options) -> list[str]:
     return [f"{model.choosers}.{c}" for c in (options["round"], *options["leg"])]
 
 
-KIND = Kind(run=stops, options=options, writes=writes, reads=reads, meets=never)
+KIND = Kind(run=stops, options=options, writes=writes, reads=reads, on_survey=on_survey, meets=never)
 
 
 def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:
