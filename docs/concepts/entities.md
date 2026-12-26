@@ -85,6 +85,10 @@ entity point at the same table, the name says the role (`home_zone`, `work_zone`
 A link to many rows takes a plural (`participants`). A link's name can't clash with
 an attribute of its entity, because it reads as a column there.
 
+A link may lead back to its own table (`persons.friend`, `tours.parent_tour`): a spec for persons reads `friend.age`
+like any other linked column, whichever rows choose together. It reads the stored and derived columns and those a step
+made, not the `prepare:` columns of the model.
+
 ## Where does this formula go?
 
 A formula can live in three places. Pick by who reads it:

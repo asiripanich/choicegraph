@@ -413,7 +413,7 @@ def blank_refs(view: "Evaluator") -> set[Ref]:
             blank = has_blank(view.choosers[ref.name])
         elif ref.ns in ("alt", "dest", "orig"):  # the whole table, not a value per chooser
             table = spec.alternatives_from if ref.ns == "alt" else ctx.zones
-            blank = table is not None and has_blank(ctx.table(table)[ref.name])
+            blank = table is not None and has_blank(ctx.every_row(table)[ref.name])
         elif ref.ns in ctx.relations:
             blank = bool(isnull(view.resolve(ref, False)).any())
         else:

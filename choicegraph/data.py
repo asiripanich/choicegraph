@@ -320,9 +320,21 @@ class DataContext:
     links: frozenset[str] = frozenset()
     # the run's random numbers, for the zones a logsum draws (viazone.py)
     streams: RandomStreams = field(default_factory=lambda: RandomStreams(0))
+    # table -> every row of it, where `tables` holds only the choosers of a chunk: what a link (persons.friend) or a
+    # model's zones and alternatives are looked up in
+    whole: dict[str, pl.DataFrame] = field(default_factory=dict)
 
     def with_table(self, name: str, df: pl.DataFrame, id_column: str | None = None) -> "DataContext":
         """New context with one table replaced; the original is untouched."""
+        return self._with(name, df, id_column, {k: v for k, v in self.whole.items() if k != name})
+
+    def with_choosers(self, name: str, df: pl.DataFrame, id_column: str | None = None) -> "DataContext":
+        """New context with other rows of the choosers' table; a link that leads back to it still finds every row."""
+        return self._with(name, df, id_column, self.whole)
+
+    def _with(
+        self, name: str, df: pl.DataFrame, id_column: str | None, whole: dict[str, pl.DataFrame]
+    ) -> "DataContext":
         ids = {**self.ids, name: id_column or self.ids[name]}
         if ids[name] not in df.columns:
             raise DataError(f"table {name!r} has no id column {ids[name]!r}")
@@ -336,7 +348,12 @@ class DataContext:
             timetables=self.timetables,
             links=self.links,
             streams=self.streams,
+            whole=whole,
         )
+
+    def every_row(self, name: str) -> pl.DataFrame:
+        """The table with every row, also that of the choosers, of which table() gives the chunk's."""
+        return self.whole[name] if name in self.whole else self.table(name)
 
     def table(self, name: str) -> pl.DataFrame:
         try:
@@ -349,10 +366,10 @@ class DataContext:
 
     def positions(self, table: str, keys) -> np.ndarray:
         """Row positions in `table` for the given ID values."""
-        cached = self._pos_cache.get(table)
-        if cached is None or cached[0] is not self.tables[table]:
-            index = RowIndex(wide_numpy(self.table(table)[self.id_column(table)]), roomy=True)
-            cached = self._pos_cache[table] = (self.tables[table], index)
+        cached, rows = self._pos_cache.get(table), self.every_row(table)
+        if cached is None or cached[0] is not rows:
+            index = RowIndex(wide_numpy(rows[self.id_column(table)]), roomy=True)
+            cached = self._pos_cache[table] = (rows, index)
         pos = cached[1].find(keys)
         if (pos < 0).any():
             lost = np.asarray(keys)[pos < 0]
@@ -365,7 +382,7 @@ class DataContext:
         """List every reference that cannot be resolved, without computing anything."""
         problems = []
         chooser_cols = set(choosers.columns)
-        zone_cols = set(self.table(self.zones).columns) if self.zones in self.tables else set()
+        zone_cols = set(self.every_row(self.zones).columns) if self.zones in self.tables else set()
         skims = set() if self.skims is None else self.skims.names()
         for r in sorted(refs, key=str):
             if r.ns == "chooser" and r.name not in chooser_cols:
@@ -378,7 +395,7 @@ class DataContext:
                 else:
                     assert not isinstance(rel, str)
                     table, _ = rel
-                    if r.name not in self.table(table).columns:
+                    if r.name not in self.every_row(table).columns:
                         problems.append(f"{r}: no column {r.name!r} on {table}")
             elif r.ns in ZONE_NS and r.name not in zone_cols:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
@@ -418,10 +435,10 @@ class DataContext:
             keys = self.related(choosers, key_ns, key_col)
         else:
             keys = wide_numpy(choosers[key])
-        return _gathered(self.table(table)[column], self.positions(table, keys))
+        return _gathered(self.every_row(table)[column], self.positions(table, keys))
 
     def zone_values(self, column: str, zone_ids) -> np.ndarray:
-        return _gathered(self.table(self.zones)[column], self.positions(self.zones, zone_ids))
+        return _gathered(self.every_row(self.zones)[column], self.positions(self.zones, zone_ids))
 
 
 def _some(keys: np.ndarray, show: int = 5) -> str:

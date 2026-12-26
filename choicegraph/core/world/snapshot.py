@@ -384,6 +384,9 @@ class Snapshot:
         passes its view, so columns a choice or step made are
         seen through links too (person.household.cars).
 
+        `choosers`: the rows that choose (a chunk of them), which `context.table(chooser)` then gives. A link that leads
+        back to their table, and zones that choose among the zones, find every row that `table(chooser)` gives.
+
         `positions`: a dict the context keeps the row positions of its tables' keys in; contexts that
         share one (the chunks of a step) work out the positions in a related table once.
 
@@ -397,11 +400,12 @@ class Snapshot:
         rel = self.relations(chooser)
         zones = alternatives or self.world.zones
         names = {chooser, *(t for t, _ in rel.values()), *(t for t in (zones, also) if t in decl.entities)}
-        tables = {n: table(n) for n in names}
+        tables, whole = {n: table(n) for n in names}, {}
         if choosers is not None:
-            tables[chooser] = choosers
+            whole[chooser], tables[chooser] = tables[chooser], choosers
         if alt_table is not None:
             tables[zones] = alt_table
+            whole.pop(zones, None)  # the alternatives are these rows only
         ids = {n: decl.entities[n].key for n in tables}
         return DataContext(
             tables,
@@ -412,4 +416,5 @@ class Snapshot:
             _pos_cache={} if positions is None else positions,
             links=frozenset(link.name for entity in decl.entities for link in decl.one_links(entity)),
             streams=streams or self.world.streams,
+            whole=whole,
         )

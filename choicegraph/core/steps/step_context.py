@@ -114,6 +114,7 @@ class _Prepare:
         self._table = table or (lambda name: ctx.table(name, small=name in kept_narrow))
         self.key = project.declarations.entities[model.choosers].key
         self.positions: dict = {}  # the data contexts' row positions, shared by every chunk
+        self._every: pl.DataFrame | None = None  # every row of the choosers, made ready (_looked_up)
         others = {snap.world.zones, model.alternatives_from, *(t for t, _ in snap.relations(model.choosers).values())}
         # the other tables as they stand now: one that the step changes from here on would be read beside rows from before
         read = (others & project.declarations.entities.keys()) - {model.choosers}
@@ -170,6 +171,16 @@ class _Prepare:
             found = self._tables[name] = self._table(name)
         return found
 
+    def _looked_up(self, name: str) -> pl.DataFrame:
+        """A table as the data context reads it. Zones that choose among the zones (or start from one) are read column by
+        column like the others, so they are wide and have their prepare: columns, every one of them in every chunk."""
+        if name != self.model.choosers or name not in (self.snap.world.zones, self.model.alternatives_from):
+            return self.table(name)
+        if self._every is None:
+            self._every = widen(self.table(name))  # what a probabilities: lookup's filter reads while they are made
+            self._every = self.chunk(self.rows)
+        return self._every
+
     def context(self, choosers: pl.DataFrame):
         """The data context of one chunk of prepared choosers. Its skims are those of now, as the prepare: formulas read
         them, not those of when the rows were prepared: a step may write a skim version between two runs. A derived column
@@ -177,7 +188,7 @@ class _Prepare:
         return self.snap.context(
             self.model.choosers,
             choosers=choosers,
-            table=self.table,
+            table=self._looked_up,
             positions=self.positions,
             also=self.model.alternatives_entity,
             skims=self.project.world.current_skims(),

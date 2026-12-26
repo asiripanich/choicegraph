@@ -90,7 +90,7 @@ def together(step, model, compiled, observed):
     inside = members.filter(pl.col(sp.order) <= sp.max_members)
     lacks = {
         f"{model.choosers}.{c}": inside[c].is_null().to_numpy() for c in dict.fromkeys((sp.member_type, "age"))
-    } | blank_keys(compiled.member, data.with_table(model.choosers, inside, key), inside, model.choosers)
+    } | blank_keys(compiled.member, data.with_choosers(model.choosers, inside, key), inside, model.choosers)
     out = inside[sp.group][:0]
     for why, of in (
         (NOT_OBSERVED, inside["_took"].is_null().to_numpy()),

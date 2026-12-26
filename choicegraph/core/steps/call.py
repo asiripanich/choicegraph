@@ -208,7 +208,7 @@ class ModelCall:
                 rows, data = ctx.prepare(model, table=ctx.table).ready()
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
                 rows = rows.join(logged, on=self._key, how="semi", maintain_order="left")
-                data = data.with_table(model.choosers, rows)
+                data = data.with_choosers(model.choosers, rows)
             if self._replayed:  # the rounds bind each group themselves, with the windows they have then
                 return data, rows, None
             # a round is checked as it is bound: until then it lacks what the rounds before leave (`design`)
@@ -219,7 +219,7 @@ class ModelCall:
             if self.seen is not None:
                 own = rows.drop([c for c in self.seen.columns if c != self._key], strict=False)
                 rows = self.seen.drop("observed").join(own, on=self._key, how="inner", maintain_order="left")
-                data = data.with_table(model.choosers, rows)
+                data = data.with_choosers(model.choosers, rows)
             return data, rows, None
 
     @functools.cached_property
