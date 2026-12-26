@@ -444,26 +444,25 @@ def compare(was: dict, now: dict, upto: int) -> str | None:
     for n, rec in was["loops"].items():
         if rec["first"] in old and rec["last"] in old and now["loops"].get(n) != rec:
             return f"loop {n} changed"
+    for n, rec in now["loops"].items():
+        if rec["first"] in new and was["loops"].get(n) != rec:
+            return f"loop {n} now goes over steps that already ran"
     return None
 
 
 def first_change(was: dict, now: dict) -> int | None:
     """The first position of the live plan where it is not the saved plan: another step there, or a loop that
-    starts there with other settings or another end. None when the live plan starts with the whole saved
+    starts there, or did, with other settings or another end. None when the live plan starts with the whole saved
     plan (steps added after it are new steps, which status reports on its own)."""
     old, new = was["steps"], now["steps"]
-    for k in range(min(len(old), len(new))):
-        if old[k] != new[k]:
-            return k
-    for n, rec in was["loops"].items():
-        live = now["loops"].get(n)
-        if live != rec:
-            at = rec["first"]
-            return new.index(at) if at in new else min(len(old), len(new))
-    for n, rec in now["loops"].items():
-        if n not in was["loops"]:
-            return new.index(rec["first"])
-    return None
+    both = min(len(old), len(new))
+    found = [k for k in range(both) if old[k] != new[k]][:1]
+    for n in {**was["loops"], **now["loops"]}:
+        rec, live = was["loops"].get(n), now["loops"].get(n)
+        if rec != live:
+            starts = [loop["first"] for loop in (rec, live) if loop is not None]
+            found += [new.index(at) if at in new else both for at in starts]
+    return min(found, default=None)
 
 
 def check_labels(package: str, steps: Sequence["StepDecl"]) -> None:
