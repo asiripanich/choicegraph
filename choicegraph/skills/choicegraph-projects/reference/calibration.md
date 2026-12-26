@@ -141,7 +141,7 @@ In `runs/work_modes/calibration/`:
 | `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves |
 | `cells.csv` | each cell: model, the CSV that gives its value, name, index, alternative, value before and after |
 | `parameters.csv` | the parameter table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
-| `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew |
+| `targets.csv` | each target row: target, tolerance, the [observations behind it](#how-sure-is-a-target) and their error, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the full runs drew it |
@@ -268,8 +268,83 @@ So three things decide who gives way when not all targets can be met:
 | say it matters more | give it a `weight:`: with `weight: 4` its rows count four times as much |
 | mind its number of rows | every row counts, so a target of 20 rows weighs more than one of 6. Set `weight:` to even them out |
 
-Set a tolerance from what the data can bear: a share from 250 observations is not known to a percentage point. A row of
-the CSV can have its own `tolerance`. Use `weight:` only when two targets cannot both be met.
+Use `weight:` only when two targets cannot both be met. How precise a target can be is for its data to say:
+
+## How sure is a target?
+
+
+A share that a survey worked out from 19 tours is not known to a percentage point. Say how many **observations** are
+behind each row, in an `n` column, and choicegraph does three things with it:
+
+```csv
+# calibrations/small_survey/survey.csv
+car_group,way,target,n
+a car each,drive alone,0.48951,286
+a car each,bike,0.02447,286
+fewer cars than workers,walk,0.01052,95
+no car,shared ride,0.21052,19
+...
+```
+
+
+| it | how |
+| --- | --- |
+| **says how sure each row is** | its `error`: one standard error of a random sample, as a percentage of the target |
+| **lets an unsure row pull less** | a row is held no tighter than two of its errors, however small `tolerance:` is |
+| **warns of the rows it is least sure of** | from an error of 25%, and more strongly over 50% |
+
+A warning changes nothing. **You choose** what to do with such a row: keep it, leave it out with `no` in a `use` column, or
+take small groups together. A row left out still appears in the results, so you see how far the model is from it.
+
+```console
+$ choicegraph lint . --calibration small_survey
+...
+target work_modes: 19 rows (n 19 to 286; 17 held to twice their sampling error, wider than the tolerance), ...
+warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (n 286, error 70%); ...
+warning: work_modes: 4 of 19 rows have few observations: an error of 25% to 50% of the target: a car each, bike (n 286, error 37%); ...
+```
+
+After the passes, `calibrate` also warns of a **shift** that hardly anything else holds: at least three quarters of what decides it
+comes from rows it warned of.
+
+```text
+warning: the shift walk rests on few observations: work_modes fewer cars than workers, walk; work_modes a car each, walk; ...
+```
+
+That depends on the model as much as on the survey. The same 19 tours matter little where one constant
+serves all car groups, and decide everything where the group has a constant of its own.
+
+**Does it help?** We let one run of the MTC starter play the region, with six known shifts, and drew eight surveys of 400 work
+tours from it. Then we calibrated to each survey twice. With `n` counting, the shifts ended nearer the right ones in
+seven of the eight, and less than half as far off overall (0.40 against 0.91). Without it, the calibration chased the
+few people who walked. One survey went the other way: 400 tours are few, and `n` cannot add what they do not say.
+
+
+<details>
+<summary>What to write as <code>n</code>, and how the error is worked out</summary>
+
+| target | `n` is | error, as a share of the target |
+| --- | --- | --- |
+| a share `p`, also of `bins:` | **all** the observations of the group, the same number on each of its rows: every work tour of the car group, not the ones by bike | √((1 − p) / (p × n)) |
+| a count | the observations counted, before any weights | 1 / √n |
+| a mean or a sum | shown, and nothing more: the error depends on how much the values vary, which `n` does not say. Write a `tolerance` | |
+
+So a rare choice needs a far larger survey than a common one:
+
+| share | error with 30 | with 100 | with 1,000 | needed for an error of 25% |
+| --- | --- | --- | --- | --- |
+| 50% | 18% | 10% | 3% | 16 |
+| 10% | 55% | 30% | 9% | 144 |
+| 1% | 182% | 99% | 31% | about 1,600 |
+
+- A survey with uneven weights knows less than its number of records says. Write its effective number: the sum of the
+  weights, squared, divided by the sum of the squared weights.
+- Leave `n` blank where the value is a full count, such as a census or ticket sales. The row keeps its tolerance.
+- A row with a `tolerance` of its own keeps it: you have said how precise it is.
+- `widen: false` on a target keeps `tolerance:` for all its rows. `warn: [10%, 30%]` sets other levels to warn at.
+- `targets.csv` has the tolerance used under `tolerance`, the one you wrote under `asked`, and `n`, `error` and `use`.
+
+</details>
 
 ## More examples
 
@@ -289,13 +364,13 @@ entities:
 ```
 
 ```csv
-# calibrations/work_modes_by_cars/work_modes_by_cars.csv: a row's own tolerance where few tours stand behind it
-car_group,tour_mode,target,tolerance,n
-a car each,DRIVEALONEFREE,0.4506,,4166
-a car each,SHARED2FREE,0.2021,,4166
-fewer cars than workers,SHARED2FREE,0.2711,0.015,1199
-no car,TNC_SINGLE,0.2033,0.03,246
-no car,WALK_LOC,0.252,0.03,246
+# calibrations/work_modes_by_cars/work_modes_by_cars.csv: a tolerance of its own for a row of a small group
+car_group,tour_mode,target,tolerance
+a car each,DRIVEALONEFREE,0.4506,
+a car each,SHARED2FREE,0.2021,
+fewer cars than workers,SHARED2FREE,0.2711,0.015
+no car,TNC_SINGLE,0.2033,0.03
+no car,WALK_LOC,0.252,0.03
 ...
 ```
 
@@ -452,8 +527,10 @@ A target is a summary with the CSV of what it should be. A summary written here 
 | key | what it says |
 | --- | --- |
 | `summary:` | the summary: `from:`, `where:`, and `share_of:`, `bins:` or `stat:`, as in [summaries](https://cg.amarin.dev/stable/models/summaries.html) |
-| `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, `n` and `note` |
+| `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, [`n`, `use`](#how-sure-is-a-target) and `note` |
 | `tolerance:` | how far the model may be from the target: a number in the value's unit, or a share of the target (`5%`) |
+| `widen:` | `true` unless given: a row with `n` is held no tighter than twice its sampling error. `false`: always to `tolerance:` |
+| `warn:` | the sampling errors to warn of and to warn of strongly, `[25%, 50%]` unless given |
 | `loss:` | `squared` unless given, or `absolute` (below) |
 | `objective:` | `true` unless given. `false`: only reported against its target, before and after |
 | `weight:` | how much its rows count beside the other targets' rows, 1 unless given |

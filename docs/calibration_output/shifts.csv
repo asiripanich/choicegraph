@@ -1,0 +1,97 @@
+survey,widen,shift,right,found
+1,true,shared ride,0.4,0.3983
+1,true,walk,-0.6,-0.7094
+1,true,bike,0.6,0.8048
+1,true,walk to transit,0.5,0.3108
+1,true,drive to transit,-0.5,-0.6141
+1,true,ride hail,-0.7,-0.7713
+1,false,shared ride,0.4,0.4188
+1,false,walk,-0.6,0.0563
+1,false,bike,0.6,0.8634
+1,false,walk to transit,0.5,-0.2459
+1,false,drive to transit,-0.5,-1.3844
+1,false,ride hail,-0.7,-0.7194
+2,true,shared ride,0.4,0.4373
+2,true,walk,-0.6,-0.5355
+2,true,bike,0.6,0.1715
+2,true,walk to transit,0.5,0.4285
+2,true,drive to transit,-0.5,-0.9057
+2,true,ride hail,-0.7,-0.8358
+2,false,shared ride,0.4,0.4126
+2,false,walk,-0.6,-0.7906
+2,false,bike,0.6,0.5774
+2,false,walk to transit,0.5,-0.1417
+2,false,drive to transit,-0.5,-0.9678
+2,false,ride hail,-0.7,-1.064
+3,true,shared ride,0.4,0.5117
+3,true,walk,-0.6,-0.7654
+3,true,bike,0.6,-0.1179
+3,true,walk to transit,0.5,0.5495
+3,true,drive to transit,-0.5,-0.3813
+3,true,ride hail,-0.7,-0.3009
+3,false,shared ride,0.4,0.4968
+3,false,walk,-0.6,-2.0968
+3,false,bike,0.6,-1.052
+3,false,walk to transit,0.5,0.2658
+3,false,drive to transit,-0.5,-0.2696
+3,false,ride hail,-0.7,0.1654
+4,true,shared ride,0.4,0.3697
+4,true,walk,-0.6,-0.2704
+4,true,bike,0.6,0.947
+4,true,walk to transit,0.5,0.6561
+4,true,drive to transit,-0.5,-1.1745
+4,true,ride hail,-0.7,-0.2035
+4,false,shared ride,0.4,0.2864
+4,false,walk,-0.6,0.373
+4,false,bike,0.6,1.2165
+4,false,walk to transit,0.5,0.2443
+4,false,drive to transit,-0.5,-1.8424
+4,false,ride hail,-0.7,0.2137
+5,true,shared ride,0.4,0.2961
+5,true,walk,-0.6,-0.6634
+5,true,bike,0.6,1.0465
+5,true,walk to transit,0.5,0.3624
+5,true,drive to transit,-0.5,-1.0731
+5,true,ride hail,-0.7,-0.7352
+5,false,shared ride,0.4,0.2201
+5,false,walk,-0.6,-0.0263
+5,false,bike,0.6,1.19
+5,false,walk to transit,0.5,0.8888
+5,false,drive to transit,-0.5,-0.6107
+5,false,ride hail,-0.7,-0.1582
+6,true,shared ride,0.4,0.4656
+6,true,walk,-0.6,-1.8439
+6,true,bike,0.6,0.6713
+6,true,walk to transit,0.5,0.1848
+6,true,drive to transit,-0.5,-0.4841
+6,true,ride hail,-0.7,-0.6932
+6,false,shared ride,0.4,0.5329
+6,false,walk,-0.6,-5.0
+6,false,bike,0.6,0.1192
+6,false,walk to transit,0.5,0.3536
+6,false,drive to transit,-0.5,0.3663
+6,false,ride hail,-0.7,-0.7793
+7,true,shared ride,0.4,0.3699
+7,true,walk,-0.6,-1.0417
+7,true,bike,0.6,0.6669
+7,true,walk to transit,0.5,0.6211
+7,true,drive to transit,-0.5,-1.0771
+7,true,ride hail,-0.7,-0.6006
+7,false,shared ride,0.4,0.3879
+7,false,walk,-0.6,-0.5181
+7,false,bike,0.6,1.2947
+7,false,walk to transit,0.5,0.7611
+7,false,drive to transit,-0.5,-2.1336
+7,false,ride hail,-0.7,0.2185
+8,true,shared ride,0.4,0.3819
+8,true,walk,-0.6,-1.4539
+8,true,bike,0.6,-0.0564
+8,true,walk to transit,0.5,0.4216
+8,true,drive to transit,-0.5,-0.8024
+8,true,ride hail,-0.7,-1.9481
+8,false,shared ride,0.4,0.3559
+8,false,walk,-0.6,-0.1429
+8,false,bike,0.6,0.1648
+8,false,walk to transit,0.5,1.2823
+8,false,drive to transit,-0.5,0.4235
+8,false,ride hail,-0.7,-0.8916
