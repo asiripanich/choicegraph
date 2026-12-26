@@ -269,6 +269,10 @@ models:
 
 ### Vehicles
 
+```{raw} html
+:file: _generated/showcase/video-estimate-vehicles.html
+```
+
 A household's vehicles are chosen one by one, and each depends on those before it: a household with an SUV may want no
 second one. A survey has them all at once, so each is fitted with only the earlier ones in view:
 
