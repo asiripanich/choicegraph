@@ -14,6 +14,7 @@ from choicegraph.no_alternative import BlankUtilities, NoAlternative, clauses
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_tree import unparse
+from projects import write_project
 from toy_data import build_context
 from toy_models import PLACE, PLACE_OD
 
@@ -149,6 +150,48 @@ def test_skipped_households_leave_every_table_and_are_written_out(tmp_path):
     assert "chooser.bad == 0" in out["diagnosis"][0]
     assert '--sample "[3]"' in out["rerun"][0] and "save.reasons" in out["rerun"][0]
     assert cg._skip.summary() == {"households": 2, "share": 0.2, "total": 10.0}
+
+
+PEOPLE = """entities:
+  households: {key: household_id}
+  persons: {key: person_id, links: {household: {to: households}}}
+  tours: {key: tour_id, links: {person: {to: persons}}}
+  trips: {key: trip_id, attrs: [bad], links: {person: {to: persons}, tour: {to: tours}}}
+"""
+
+TRIPS = """import polars as pl
+
+
+def build(world, households=None, **_):
+    keys = [1, 2, 3, 4]
+    world.add("households", pl.DataFrame({"household_id": keys}))
+    world.add_rows("persons", pl.DataFrame({"person_id": keys}), {"household": keys})
+    world.add_rows("tours", pl.DataFrame({"tour_id": keys}), {"person": keys})
+    trips = pl.DataFrame({"trip_id": keys, "bad": [0, 0, 1, 0]})
+    world.add_rows("trips", trips, {"person": [1, None, None, None], "tour": keys})
+"""
+
+TRIP_MODE = """model: mode
+unit: trips
+coefficients: mode.csv
+alternatives: [a, b]
+availability: {a: chooser.bad == 0, b: chooser.bad == 0}
+utilities:
+  - p.asc[alt]
+"""
+
+
+def test_a_trip_that_names_its_tour_alone_goes_with_the_tours_household(tmp_path):
+    """When the household is skipped, and when its reasons are kept."""
+    import choicegraph
+
+    models = {"mode.yaml": TRIP_MODE, "mode.csv": "name,index,value,a,b\nasc,,,0,1\n"}
+    more = "skip_failed_households: 1\nsave: {reasons: {households: [2]}}\n"
+    step = "  - model: models/mode.yaml\n"
+    cg = choicegraph.open(write_project(tmp_path / "p", TRIPS, PEOPLE, step, models, project=more))
+    cg.simulate()
+    assert set(cg._skip.households) == {3} and cg.view("trips")["trip_id"].to_list() == [1, 2, 4]
+    assert set(cg.log.reasons["key"]) == {2}
 
 
 def test_a_share_is_of_the_households(tmp_path):

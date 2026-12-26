@@ -215,18 +215,20 @@ def household_chunks(project: Project, chunk_mb: float) -> Chunks:
     chunk[np.argsort(homes.to_numpy(), kind="stable")] = np.arange(homes.len()) // per
     out = Chunks(n, {HOUSEHOLDS: chunk})
 
-    def of_rows(entity: str, keys: pl.Series) -> np.ndarray:
-        """The chunk of the row of `entity` that each key names (the first chunk for none)."""
+    def of_rows(entity: str, keys: pl.Series) -> pl.Series:
+        """The chunk of the row of `entity` that each key names; null for none."""
         tags = pl.DataFrame({"key": snap.columns(entity, set())[decl.entities[entity].key], "chunk": out.ids[entity]})
-        found = pl.DataFrame({"key": keys}).join(tags, on="key", how="left", maintain_order="left")["chunk"]
-        return found.fill_null(0).to_numpy()
+        return pl.DataFrame({"key": keys}).join(tags, on="key", how="left", maintain_order="left")["chunk"]
 
-    for entity, link in links.items():
+    for entity, whose in links.items():
         if f"entity:{entity}" in held:  # rows were added to it
-            out.ids[entity] = of_rows(link.target, snap.columns(entity, set())[link.name])
+            rows = snap.columns(entity, set())
+            found = [of_rows(link.target, rows[link.name]) for link in whose if link.target in out.ids]
+            first = pl.repeat(0, rows.height, dtype=pl.Int32)  # for a row of no household
+            out.ids[entity] = pl.select(pl.coalesce(*found, first)).to_series().to_numpy()
     for name, link in decl.links.items():
         if link.many and link.source in out.ids:
-            out.links[name] = of_rows(link.source, snap.links(name)["source"])
+            out.links[name] = of_rows(link.source, snap.links(name)["source"]).fill_null(0).to_numpy()
     return out
 
 

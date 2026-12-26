@@ -6,7 +6,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from blockdata import ENTITIES, city_project, plan_of, whole_run, workplaces
+from blockdata import ENTITIES, city_project, plan_of, shadow_with_tours, whole_run, workplaces
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.packages.phases import COMBINE, ONCE
 from choicegraph.core.parallel import blocks
@@ -223,6 +223,30 @@ def test_the_choices_of_a_whole_table_are_logged_once(tmp_path):
     assert outcome.rows == one.log.count() == many.log.count()
     steps = pl.read_csv(Layout(tmp_path / "many").steps)
     assert dict(steps.select("name", "rows").iter_rows())["zone_kind"] == many.view("zones").height
+
+
+# ------------------------------------------------------------------ rows of no household
+@pytest.mark.slow
+@pytest.mark.parametrize("blocks_at_once", [(3, 1), (4, 2)])  # the shared phase on one process, and on two
+def test_persons_of_no_household_are_in_the_run_once(tmp_path, blocks_at_once):
+    """Every tenth person has none, and chooses a workplace beside the others, then the mode of the tour it makes."""
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    edit(
+        project / "data.py",
+        ("[(i + 1) // 2 for i in", "[(i + 1) // 2 if i % 10 else None for i in"),
+        (
+            'is_in(hh["household_id"].implode()))',
+            'is_in(hh["household_id"].implode()) | pl.col("household_id").is_null())',
+        ),
+        ('world.link("persons', 'persons = persons.drop_nulls()\n    world.link("persons'),
+    )
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", *blocks_at_once)
+    for run in (one, many):
+        assert run.view("persons")["household"].null_count() == 100 and run.view("tours").height == 1000
+    assert_same_choices(one, many)
+    prices = [pl.read_parquet(Layout(tmp_path / run).shadow / "workplace_location.parquet") for run in ("one", "many")]
+    assert prices[0].equals(prices[1])
 
 
 # ------------------------------------------------------------------ the choice log, and what a hook is handed

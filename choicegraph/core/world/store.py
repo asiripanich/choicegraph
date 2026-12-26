@@ -708,8 +708,8 @@ class World:
         only: dict[str, set[str] | None] | None = None,
         links: bool = True,
     ) -> "World":
-        """A saved world. slice=(rank, blocks): only that block's households and what belongs to them
-        (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
+        """A saved world. slice=(rank, blocks): only that block's households and what belongs to them, and in the first
+        block what belongs to no household (core.world.share); the other tables whole. only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
         read when it is among the columns wanted (`depends.stored` names it for a column that counts over it). links: False
@@ -721,7 +721,7 @@ class World:
             from .share import share_keys
 
             world._slice = slice
-            keep = world._share = share_keys(folder, decl, world._in_slice)
+            keep = world._share = share_keys(folder, decl, world._in_slice, first=slice[0] == 0)
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
                 name = path.stem

@@ -8,7 +8,7 @@ import pytest
 
 from choicegraph.core.packages.decl import Declarations
 from choicegraph.core.steps.package_files import load_package
-from choicegraph.core.world.links import end_households, household_links
+from choicegraph.core.world.links import end_households, household_links, households_of, linked_keys
 from choicegraph.core.world.store import World, child_keys
 from choicegraph.errors import DataError, SpecError
 
@@ -225,6 +225,72 @@ entities:
     w.link("persons.household", [9], [2])
     end_households(w, {2})
     assert left() == {"zones": [1], **want}
+
+
+PEOPLE = """
+entities:
+  trips: {key: trip_id, links: {person: {to: persons}, tour: {to: tours}}}
+  tours: {key: tour_id, links: {person: {to: persons}, parent: {to: tours}}}
+  persons: {key: person_id, links: {household: {to: households}}}
+  households: {key: household_id, links: {head: {to: persons}}}
+"""
+
+
+def _people(tmp_path) -> World:
+    """20 households with a person each, and 10 persons of none; a tour a person, and 5 of no one; a trip a tour. Trips 1
+    to 10 name their tour alone, 11 to 20 neither tour nor person."""
+    decl = Declarations()
+    decl.add(load_package(_pkg(tmp_path, PEOPLE)))
+    w = World(decl)
+    for name, n in {"households": 20, "persons": 30, "tours": 35, "trips": 35}.items():
+        w.add(name, pl.DataFrame({decl.entities[name].key: range(1, n + 1)}))
+    keys = np.arange(1, 36)
+    w.link("persons.household", keys[:20], keys[:20])
+    w.link("tours.person", keys[:30], keys[:30])
+    w.link("trips.person", keys[20:30], keys[20:30])
+    w.link("trips.tour", keys[:10], keys[:10])
+    w.link("trips.tour", keys[20:], keys[20:])
+    return w
+
+
+def _in_shares(w: World, folder: Path) -> list[dict[str, set[int]]]:
+    """The keys of each table that each of three shares of the saved world holds: every row is in one."""
+    w.save(folder)
+    shares = [World.load(folder, w.decl, slice=(i, 3)) for i in range(3)]
+    key = {name: e.key for name, e in w.decl.entities.items()}
+    held = [{name: set(rows[key[name]]) for name, rows in share._rows.items()} for share in shares]
+    for name, rows in w._rows.items():
+        assert sorted(k for share in held for k in share[name]) == rows[key[name]].to_list(), name
+    return held
+
+
+def test_a_row_of_a_saved_world_is_in_its_households_share_or_the_first(tmp_path):
+    held = _in_shares(_people(tmp_path), tmp_path / "saved")
+    for i, share in enumerate(held):
+        homes, of_none = share["households"], set() if i else set(range(21, 36))
+        assert homes and share["persons"] == homes | (of_none - set(range(31, 36)))
+        assert share["tours"] == homes | of_none
+        assert share["trips"] == {t for t in homes if t <= 10} | of_none | (set() if i else set(range(11, 21)))
+
+
+def test_the_rows_of_a_table_whose_owners_have_no_table_yet_are_in_the_first_share(tmp_path):
+    w = _people(tmp_path)
+    del w._rows["persons"]
+    first, *others = _in_shares(w, tmp_path / "saved")
+    assert len(first["tours"]) == len(first["trips"]) == 35 and not any(share["tours"] for share in others)
+
+
+def test_a_trip_that_names_its_tour_alone_ends_with_the_tours_household(tmp_path):
+    w = _people(tmp_path)
+    end_households(w, {3, 4})
+    left = [k for k in range(1, 36) if k not in (3, 4)]
+    assert w._rows["trips"]["trip_id"].to_list() == w._rows["tours"]["tour_id"].to_list() == left
+
+
+def test_the_household_of_a_trip_is_its_tours_where_it_names_no_person(tmp_path):
+    w = _people(tmp_path)
+    assert households_of(w, "trips", range(5, 36)) == {k: k for k in range(5, 11)}
+    assert linked_keys(w, "trips", "households", [3, 4, 15]).tolist() == [3, 4]
 
 
 def test_rows_added_again_replace_the_earlier_ones_and_their_links(world):

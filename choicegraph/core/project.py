@@ -93,7 +93,7 @@ from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed
 from .world.inputs import SAMPLE_OPTION, adapter, load_inputs, sample_after
 from .world.layout import Layout
-from .world.links import end_households, households_of, link_path, partitioned_entities
+from .world.links import end_households, end_rows_of_none, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
 from .world.model_files import model_files, read_model_files
 from .world.store import World
@@ -271,14 +271,17 @@ class Project:
 
     def _keep_share(self) -> None:
         """In the shared phase on several processes: keep this process's households and what belongs to them, for an input
-        adapter that did not take its share through world.sample, and make the skipped-households limit one for the
-        whole run: its total is the households' weight over every process."""
+        adapter that did not take its share through world.sample, and leave the rows of no household to the first
+        process. Make the skipped-households limit one for the whole run: its total is the households' weight over every
+        process."""
         world = self.world
         if HOUSEHOLDS in world._rows:
             table = world._rows[HOUSEHOLDS]
             mine = world._in_slice(table[self.declarations.entities[HOUSEHOLDS].key])
             if not mine.all():
                 end_households(world, table.filter(pl.Series(~mine))[self.declarations.entities[HOUSEHOLDS].key])
+            if self._team.rank:
+                end_rows_of_none(world)
         self._skip.share_total(self._team)
 
     # ---------------------------------------------------------------- the described system

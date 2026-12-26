@@ -158,6 +158,19 @@ def test_the_shares_of_the_households_are_the_tables_of_one_piece(tmp_path, samp
     assert all(world._rows["zones"].height == 3 for world in parts)
 
 
+def test_a_row_without_its_first_link_is_in_the_share_that_its_other_link_leads_to(tmp_path):
+    """A lift with no driver is in the process that holds its rider, once."""
+    with_two_links(tmp_path, range(2 * N, N, -1))
+    lifts = tmp_path / "inputs" / "lifts.csv"
+    pl.read_csv(lifts).with_columns(driver=pl.lit(None, pl.Int64)).write_csv(lifts)
+    visits = tmp_path / "inputs" / "visits.csv"
+    pl.read_csv(visits).with_columns(host="guest").write_csv(visits)
+    parts = list(shares(tmp_path))
+    assert sorted(x for world in parts for x in world._rows["lifts"]["lift_id"]) == list(range(1, N + 1))
+    for world in parts:
+        assert set(world._rows["lifts"]["rider"]) <= set(world._rows["persons"]["person_id"])
+
+
 @pytest.mark.parametrize("table, link", [("lifts", "rider"), ("visits", "guest")])
 def test_a_row_of_two_households_that_two_processes_hold_is_an_error(tmp_path, table, link):
     """Neither can hold it whole, and to leave it out would change the run."""

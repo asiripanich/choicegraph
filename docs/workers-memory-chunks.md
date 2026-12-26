@@ -97,6 +97,7 @@ What runs where:
   hold the two households of a row, the run stops and asks for `--workers 1`.
 - **Blocks:** each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
   that belongs to no household too: what these choose, and the trips `od_matrices` counts of them, count once in the run.
+  A person whose household is empty is in the first block, with that person's tours and trips.
 - **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
 

@@ -48,7 +48,7 @@ from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
-from .links import end_households, household_links
+from .links import end_households, household_links, of_households
 
 if TYPE_CHECKING:
     from .store import World
@@ -293,25 +293,28 @@ def load_inputs(
 
 
 def _mine(
-    world, table: str, keys: pl.Series, links: dict[str, pl.Series], elsewhere: dict[str, pl.Series], at: str
+    world: World,
+    table: str,
+    keys: pl.Series,
+    links: dict[str, pl.Series],
+    elsewhere: dict[str, pl.Series],
+    at: str,
 ) -> pl.Series:
-    """Which rows go with this process's share of the households, by the link through which a block takes its rows from a
-    save (`share.share_keys`). The keys of the others are kept in `elsewhere`, and a row that another of its links leads
-    to one of them is an error: it belongs in two processes."""
-
-    def away(link: str) -> pl.Series:
-        others = elsewhere.get(world.decl.links[f"{table}.{link}"].target, keys.clear())
-        return links[link].is_in(others.implode()).fill_null(False)
-
-    first = household_links(world.decl).get(table)
-    by = first.name if first is not None else None
+    """Which rows go with this process's share of the households, by the links through which a block takes its rows from
+    a save (`share.share_keys`). The keys of the others are kept in `elsewhere`, and a row that another of its links
+    leads to one of them is an error: it belongs in two processes. (A row of no household is in every process here:
+    `Project._keep_share` leaves it to the first.)"""
+    whose = [link for link in household_links(world.decl).get(table, ()) if link.name in links]
     if table == HOUSEHOLDS:
         mine = pl.Series(world._in_slice(keys))
+    elif whose:
+        mine = ~pl.DataFrame(links).select(of_households(whose, elsewhere)).to_series()
     else:
-        mine = ~away(by) if by in links else pl.repeat(True, keys.len(), eager=True)
+        mine = pl.repeat(True, keys.len(), eager=True)
     elsewhere[table] = keys.filter(~mine)
-    for link in (name for name in links if name != by):
-        lost = keys.filter(mine & away(link))
+    for link, ids in links.items():
+        others = elsewhere.get(world.decl.links[f"{table}.{link}"].target, keys.clear())
+        lost = keys.filter(mine & ids.is_in(others.implode()).fill_null(False))
         if lost.len():
             raise DataError(
                 f"{at}: {link} leads to a household that another process holds, in {lost.len():,} rows, e.g. {keys.name} "
