@@ -68,8 +68,6 @@ def participation(step, model, compiled):
     opts = step.options
     if model.choosers != TABLE:
         raise SpecError(f"{where}: the spec's unit is {TABLE}, the candidates this kind makes")
-    if step.mode != "micro":
-        raise SpecError(f"{where}: a party is drawn until it fits its composition, so it runs in micro mode only")
     cand = candidates(step)
     if not cand.height:
         return None
@@ -175,7 +173,16 @@ def reads(model, options) -> list[str]:
     return [*(f"tours.{c}" for c in tours), *(f"persons.{c}" for c in persons)]
 
 
-KIND = Kind(run=participation, options=options, writes=writes, reads=reads, meets=never, together=together, group=group)
+KIND = Kind(
+    run=participation,
+    options=options,
+    writes=writes,
+    reads=reads,
+    meets=never,
+    together=together,
+    group=group,
+    micro="a party is drawn until it fits its composition",
+)
 
 
 def candidates(step) -> pl.DataFrame:

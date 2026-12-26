@@ -28,6 +28,7 @@ by its path too (`scenario_file`, from the project's folder when it is inside it
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import re
@@ -308,8 +309,29 @@ def put(marker: Path, meta: dict) -> None:
     """Write a run.json or seeds.json in one step: when that fails the old one is still whole, and a copy of the run
     made with hard links keeps its own."""
     new = marker.with_name(marker.name + ".new") if marker.exists() else marker
-    new.write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
+    text = json.dumps(meta, indent=1, default=str).encode()
+    try:
+        new.write_bytes(text)
+    except OSError:
+        if new == marker:
+            raise
+        new.unlink(missing_ok=True)
+        _put_in_place(marker, text)
+        return
     insist(lambda: new.replace(marker), marker.parent)
+
+
+_BLOCK = 4096  # bytes: a file takes whole blocks of the disk, so one can grow to the end of its last on a full disk
+
+
+def _put_in_place(marker: Path, text: bytes) -> None:
+    """Write over the file itself, where the disk is full: only a text that takes no more room."""
+    room = -(-marker.stat().st_size // _BLOCK) * _BLOCK
+    if len(text) > room or marker.stat().st_nlink > 1:
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), str(marker))
+    with open(marker, "r+b") as f:
+        f.write(text)
+        f.truncate()
 
 
 def said(marker: Path) -> dict:
@@ -610,7 +632,8 @@ class Replaced:
         none, because `calibrate NAME --accept` reads it after the scenario has been run; the next calibration of
         the name replaces it."""
         own, theirs = self.folder / CALIBRATION, self.kept / CALIBRATION
-        with contextlib.suppress(PermissionError):  # open in another program, on Windows: the next run deletes the rest
+        with contextlib.suppress(OSError):  # open in another program, on Windows or a network drive: the next run
+            # deletes the rest
             if theirs.is_dir() and not own.exists() and self.folder.is_dir():
                 insist(lambda: theirs.rename(own), theirs)
                 shutil.rmtree(own / SCENARIO_BEFORE, ignore_errors=True)
@@ -667,11 +690,11 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
         else:
             clear(kept)
             insist(lambda: folder.rename(kept), folder)
-    except PermissionError as error:
+    except OSError as error:
         raise SpecError(
-            f"{folder} cannot be set aside for the new run ({error.strerror}: {error.filename}). On Windows this is so "
-            "while another program has a file of it open, such as a notebook that loaded the run or a spreadsheet: "
-            "close it, or give the new run another --name"
+            f"{folder} cannot be set aside for the new run ({error.strerror}: {error.filename}). On Windows, and on a "
+            "network drive, this is so while another program has that file open, such as a notebook that loaded the run "
+            "or a spreadsheet: close it, or give the new run another --name"
         ) from None
     if folder != named:
         folder.mkdir()

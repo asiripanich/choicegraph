@@ -536,6 +536,22 @@ def _parse_nests(raw, alts: list[str], sets: dict, where: str, effective: dict) 
     return nests
 
 
+def _no_name(name: str) -> str:
+    """Why an attribute cannot have this name; "" when it can."""
+    taken = {
+        PARAM: "p.name reads a coefficient",
+        CONSTANT: "c.name reads a constant of constants.yaml",
+        ALT: "it stands for the alternative",
+    }
+    if name in taken:
+        return taken[name]
+    if name in NAMESPACES:
+        return f"{name}.X reads data"
+    if name in FUNCTIONS:
+        return f"{name}() is a function"
+    return "" if name.isidentifier() else "write letters, digits and _, not starting with a digit"
+
+
 def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
     """keys: {name: ns.column} or {name: {from: ns.column, values: [...]}}."""
     if raw is None:
@@ -546,8 +562,8 @@ def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
     for name, body in raw.items():
         at = f"{where}.keys.{name}"
         name = str(name)
-        if not name.isidentifier() or name in (ALT, PARAM, CONSTANT, *NAMESPACES):
-            raise SpecError(f"{at}: not a valid key name")
+        if name not in FUNCTIONS and (why := _no_name(name)):
+            raise SpecError(f"{at}: not a valid key name: {why}")
         if name in attributes:
             raise SpecError(f"{at}: {name!r} is an attribute too; give the key or the attribute another name")
         values = None
@@ -892,8 +908,8 @@ class _Attributes:
         return out
 
     def _check_name(self, name: str, sets: dict) -> None:
-        if not name.isidentifier() or name in FUNCTIONS or name in (PARAM, ALT, CONSTANT) or name in NAMESPACES:
-            raise SpecError(f"{self.where}: {name!r} is not a valid attribute name")
+        if why := _no_name(name):
+            raise SpecError(f"{self.where}: {name!r} is not a valid attribute name: {why}")
 
     def view(self, alt: str | None) -> "_View":
         """The names as alternative alt reads them; None: only those given for every one."""

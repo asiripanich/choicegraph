@@ -721,7 +721,8 @@ class ModelCall:
 
     def save_coefficients(self, path: str | Path) -> Path:
         """Write the coefficients as a CSV in the layout specs read (name, index, value, one
-        column per alternative), so a calibration result stays a CSV. Notes are not kept."""
+        column per alternative), so a calibration result stays a CSV, in a new folder if need be. Notes are not kept."""
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         return coef_edit.write_csv(self.compiled.coefficients, self.spec.alternative_names, path)
 
     def coefficients(self, of: str | None = None) -> pl.DataFrame:

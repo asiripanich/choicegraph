@@ -40,8 +40,6 @@ _KEPT = ("tour", "outbound", "trip_num", "trip_count", "leg_duration")
 
 def leg_departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.leg_departures)"
-    if step.mode != "micro":
-        raise SpecError(f"{where}: each leg draws one split of its hours, so it runs in micro mode only")
     table = model.alternatives_table
     if table is None or COLUMN not in table.columns:
         raise SpecError(
@@ -195,4 +193,4 @@ def reads(model, options) -> list[str]:
     return ["tours.start", "tours.end", *(f"trips.{c}" for c in ("tour", "outbound", "trip_num", "trip_count"))]
 
 
-KIND = Kind(run=leg_departures, reads=reads, meets=never)
+KIND = Kind(run=leg_departures, reads=reads, meets=never, micro="each leg draws one split of its hours")

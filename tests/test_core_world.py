@@ -532,3 +532,9 @@ def test_a_table_view_has_one_column_order_whatever_the_cache_held(world):
     world._keep_derived([("buildings", "big")])  # drops zone_rent from the cache
     world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [70.0]}))
     assert world.snapshot().table("buildings").columns == order
+
+
+def test_rows_added_to_a_linked_table_may_bring_a_weight_that_it_does_not_store(world):
+    world.add("buildings", pl.DataFrame({"bldg_id": [4], "floorspace": [80.0], "weight": [2.0]}))
+    got = world.snapshot().table("buildings").sort("bldg_id")
+    assert got["weight"].to_list() == [1.0, 1.0, 1.0, 2.0] and got["zone"].to_list() == [1, 1, 2, None]

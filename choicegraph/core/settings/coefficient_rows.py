@@ -270,8 +270,9 @@ def new_keys(rows: Rows, pkg: PackageDecl) -> list[str]:
 
 
 def count(files: list[Path]) -> int:
-    """How many rows the files of one model change, a row that two of them give counted once."""
-    return pl.concat([_read(path, KEY) for path in files]).select("name", "index").n_unique()
+    """How many rows the files of one model change, a row that two of them give counted once, also when one of them
+    writes its key as 1 and the other as 1.0."""
+    return len({row(*r) for path in files for r in _read(path, KEY).select("name", "index").iter_rows()})
 
 
 def said(rows: Rows) -> list[str]:

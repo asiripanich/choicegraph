@@ -9,10 +9,13 @@ import pytest
 
 from choicegraph import DataError
 from choicegraph.data import DataContext
-from choicegraph.engine import compile_model
+from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankUtilities, NoAlternative, clauses
+from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
+from choicegraph.spec_tree import unparse
 from toy_data import build_context
+from toy_models import PLACE, PLACE_OD
 
 
 def named():
@@ -252,3 +255,37 @@ def test_a_run_that_carries_on_from_a_checkpoint_counts_the_households_skipped_b
     assert said[0] == said[1] == {"households": 3, "share": 0.3, "total": 10.0}
     lists = [pl.read_parquet(tmp_path / run / "outputs" / "skipped_households.parquet") for run in ("whole", "rest")]
     assert lists[0].equals(lists[1]) and lists[0]["model"].to_list() == ["choose", "choose", "after"]
+
+
+def test_a_rule_is_counted_over_the_places_that_a_chooser_drew():
+    """The sample draws from half of the zones and the rule closes those: that it leaves the others open is no help."""
+    ctx = build_context(n_tours=40)
+    raw = {"model": "place", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones", "alternatives": ["zone"]}
+    raw |= {"utilities": PLACE, "sample": {"size": 4, "spec": "place_sample.yaml"}}
+    raw |= {"availability": {"zone": "alt.zone_id <= 104"}}
+    near = {**raw, "model": "place_sample", "availability": {"zone": "alt.zone_id > 104"}}
+    del near["sample"]
+    model = compile_model(
+        parse_spec(raw), {"b_dist": -0.3}, {SAMPLE_KEY: compile_model(parse_spec(near), {"b_dist": -0.3})}
+    )
+    with pytest.raises(NoAlternative) as e:
+        model.bind(ctx, draws=RandomStreams(1).step("s"))
+    assert set(e.value.rows["leaves"]) == {0} and max(e.value.rows["of"]) <= 4 > min(e.value.rows["of"])
+
+
+def test_a_term_or_a_rule_that_takes_text_for_a_number_is_named():
+    ctx = build_context(n_tours=40)
+    raw = {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["p.k * chooser.purpose"]}
+    with pytest.raises(DataError, match=r"m: the term .*chooser\.purpose.* takes text for a number: .* holds text"):
+        compile_model(parse_spec(raw), {"k": 1.0}).bind(ctx)
+    raw |= {"utilities": ["p.k * 1"], "availability": {"b": "chooser.purpose > 0"}}
+    with pytest.raises(DataError, match="m: the availability of b takes text for a number"):
+        compile_model(parse_spec(raw), {"k": 1.0}).bind(ctx)
+
+
+def test_an_expression_is_shown_as_the_spec_writes_it():
+    """A constant as c.name, and a quoted text as it is, whatever it looks like."""
+    text = "(chooser.x == 'p.c.x') * (chooser.y > c.old)"
+    raw = {"model": "m", "unit": "tours", "alternatives": ["a"], "utilities": [f"p.k * {text}"]}
+    shown = " ".join(unparse(term.expr.tree) for term in parse_spec(raw).alternatives[0].terms)
+    assert "'p.c.x'" in shown and "c.old" in shown and "p.c.old" not in shown

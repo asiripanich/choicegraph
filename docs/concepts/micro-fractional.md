@@ -38,7 +38,14 @@ kind of table as a micro run.
 | random noise between scenarios | removed by keyed draws | none |
 
 Scheduling and group choices such as daily activity patterns change what the next
-choice sees, so they run as micro simulation.
+choice sees, so they run as micro simulation. `--mode fractional` is refused before the run starts when it would reach such
+a step, with the step's name and the reason:
+
+```console
+$ choicegraph run my_project --mode fractional
+choicegraph run: --mode fractional does not fit these steps, so nothing was run:
+  - activitysim.trip_destination runs in micro mode only: each stop starts where the one before ended
+```
 
 ## How a micro choice is drawn
 

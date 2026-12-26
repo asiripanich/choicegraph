@@ -119,6 +119,7 @@ import importlib
 import importlib.metadata
 import importlib.util
 import sys
+import traceback
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -196,6 +197,9 @@ class Kind:
     `summed` says that `run` adds up what they meet over with `step.team`, so that several processes can run the step
     together, each on its share of the households; without it the step, and those before it, run in one process.
 
+    `micro` says why the kind needs one choice for each chooser ("each stop starts where the one before ended"), or is a
+    function of the model and the options that does ("" when it doesn't): a fractional run is refused before it starts.
+
     A plain kind that makes new rows from its choice (tours from a tour frequency) may say how, so that a calibration
     can work out a summary of those rows from the choice's probabilities: `made(model, options)` gives the table the
     rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make
@@ -221,6 +225,7 @@ class Kind:
     call_inputs: Callable[..., dict[str, Any]] | None = None
     meets: WhyMeet | None = None
     summed: bool = False
+    micro: str | Callable[[Any, dict[str, Any]], str] = ""
     made: Callable[..., tuple[str, str, set[str], Any]] | None = None
     remake: Callable[..., Any] | None = None
     marginals: Callable[..., tuple[Any, Any, list[str]]] | None = None
@@ -238,14 +243,8 @@ class Kind:
         return str(getattr(self.run, "__name__", self.run))
 
     def _ask(self, hook: str, *given: Any) -> Any:
-        """What the kind's function `hook` answers. One that fails is a spec error naming the kind: it is the extension's
-        code, and may raise anything."""
-        try:
-            return getattr(self, hook)(*given)
-        except SpecError:
-            raise
-        except Exception as exc:
-            raise SpecError(f"{hook}() of kind {self._name!r} failed: {type(exc).__name__}: {exc}") from exc
+        """What the kind's function `hook` answers."""
+        return ask(f"{hook}() of kind {self._name!r}", getattr(self, hook), *given)
 
     def settings(self, model: Any, given: dict[str, Any], decl: Declarations) -> dict[str, Any]:
         """The settings `given` to a step, checked and complete (`options`)."""
@@ -266,6 +265,10 @@ class Kind:
                 f"meets() of kind {self._name!r} returned {why!r}; it returns the reason households meet, or None"
             )
         return why or ""
+
+    def why_micro(self, model: Any, options: dict[str, Any]) -> str:
+        """Why the kind needs one choice for each chooser with this model and these settings ("" when it doesn't)."""
+        return self.micro if isinstance(self.micro, str) else str(self._ask("micro", model, options) or "")
 
     def touches(self, side: str, model: Any, options: dict[str, Any]) -> list[str]:
         """What the kind says it `reads` or `writes` for this model and these settings, [] when it says nothing."""
@@ -306,6 +309,7 @@ class ExtensionStep:
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
     `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a
     run in blocks runs any other step once in each block, on that block's households alone. `summed` is a Kind's too.
+    `micro` says why the step needs one choice for each chooser, so that a fractional run is refused before it starts.
     `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables).
     `libraries` are the Python packages it needs beside those of its extension (`Library`)."""
 
@@ -321,6 +325,7 @@ class ExtensionStep:
     meets: Callable[[dict[str, Any]], str | None] | None = None
     summed: bool = False
     libraries: tuple[Library, ...] = ()
+    micro: str = ""
 
 
 def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:
@@ -409,6 +414,19 @@ def _extension_attr(what: str, name: str, attr: str, example: str) -> tuple[str,
     return part, getattr(_module(ext), attr, {}) or {}
 
 
+def ask(what: str, function: Callable[..., Any], *given: Any) -> Any:
+    """What a function of an extension answers. One that fails is a spec error that says so (what: its name) and where: it
+    is the extension's code, and may raise anything."""
+    try:
+        return function(*given)
+    except SpecError:
+        raise
+    except Exception as exc:
+        at = traceback.extract_tb(exc.__traceback__)[-1]
+        place = f" ({Path(at.filename).name}:{at.lineno})" if exc.__traceback__ is not None else ""
+        raise SpecError(f"{what} failed: {type(exc).__name__}: {exc}{place}") from exc
+
+
 def find_kind(name: str) -> Kind:
     """The Kind of a model kind named `<extension>.<kind>`."""
     kind, kinds = _extension_attr("kind", name, "KINDS", "activitysim.location")
@@ -488,7 +506,12 @@ def _models_of(folder: Path) -> dict[str, Any]:
 @functools.lru_cache(maxsize=32)
 def _models_in(path: Path, stamp: tuple[int, int]) -> dict[str, Any]:
     with at_file(path):
-        return (read_yaml(path, kind="extension_models") or {}).get("models") or {}
+        raw = read_yaml(path, kind="extension_models") or {}
+        if unknown := [k for k in raw if k != "models"]:
+            raise SpecError(
+                f"unknown key {unknown[0]!r}{near(unknown[0], ['models'])}; it holds the models under models:"
+            )
+        return raw.get("models") or {}
 
 
 _MODEL_KEYS = {"spec", "description", "choosers", "filter", "as", "link", "kind", "with"}

@@ -319,18 +319,26 @@ def _skims(out: Path, run: Import) -> str | dict | None:
     data = run.cfgs.dirs[0].parent / "data"  # where ActivitySim's examples have their files
     taz = los.get("taz_skims")
     omx = taz.get("omx") if isinstance(taz, dict) else taz
-    skims: str | dict | None = omx if isinstance(omx, str) else None
-    if isinstance(omx, str) and "*" in omx:  # a pattern: the files of the data folder that it matches
-        found = sorted(f.name for f in data.glob(omx)) if data.is_dir() else []
+    named = [omx] if isinstance(omx, str) else [str(name) for name in omx or []]
+    files: list[str] = []
+    for name in named:
+        if "*" not in name:
+            files.append(name)
+            continue
+        # a pattern: the files of the data folder that it matches
+        found = sorted(f.name for f in data.glob(name)) if data.is_dir() else []
         says = f"it matched {', '.join(found)} next to the configs"
         if not found:
             says = "name the skims files under skims: in project.yaml"
-        report.notes.append(f"network_los taz_skims is the pattern {omx}: {says}")
-        skims = {"store": "skims", "omx": found} if found else None
+        report.notes.append(f"network_los taz_skims is the pattern {name}: {says}")
+        files += [file for file in found if file not in files]
+    skims: str | dict | None = {"store": "skims", "omx": files} if files else None
+    if files == named and len(files) == 1:
+        skims = files[0]
     system = int(los.get("zone_system") or 1)
     if system == 2:
         (out / "adapters.py").write_text(TWO_ZONE_ADAPTER, encoding="utf-8")
-        return _two_zones(los, [omx] if isinstance(omx, str) else list(omx or []), data, run)
+        return _two_zones(los, named, data, run)
     if system != 1:
         report.notes.append(
             f"network_los.yaml has `zone_system: {los['zone_system']}`, which choicegraph does not have: the project "

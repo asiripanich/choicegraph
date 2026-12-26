@@ -32,6 +32,7 @@ from pathlib import Path
 
 from ..._yaml import read_yaml
 from ...errors import SpecError
+from ...yaml_lines import at_file
 from ..packages import entity_files, extensions, step_changes
 from ..packages.decl import DEFAULT_CHUNK_MB
 from ..packages.runplan import packages_of, parse_flows
@@ -146,7 +147,8 @@ def resolve(folder: str | Path) -> Resolved:
     names = functools.cache(lambda: _step_names(layers, merged.get("run")))  # read only when a name needs it
     places: dict[str, list[step_changes.Place]] = {}
     for layer, raw in changes:  # after run:, which says whose steps they are
-        value = step_changes.full_names(raw, names)
+        with at_file(layer.folder / OWN):  # a parent's mistake is said at the parent's file
+            value = step_changes.full_names(raw, names)
         merged[step_changes.KEY] = step_changes.combine(merged.get(step_changes.KEY) or {}, value)
         places = step_changes.places(layer.folder / OWN, raw, value, places)
         origins.update({f"{step_changes.KEY}.{k}": layer.label for k in value})

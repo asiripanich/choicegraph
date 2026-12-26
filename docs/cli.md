@@ -97,7 +97,9 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, `--estimation NAME` an [estimation](estimation.md) and its survey project, and `--flow NAME` one flow of `run:`. `--calibration NAME`
+finds any. `--packages activitysim` checks a subset, `--estimation NAME` an [estimation](estimation.md) and its survey project, and `--flow NAME` one flow of `run:`. `--scenario NAME` checks
+the project with [a scenario](scenarios.md) applied, and `--option`, `--sample`, `--inputs-dir` and `--skims-dir` say what a [run](#run) with them would read.
+`--blocks` also shows the phase each step has in [a run in blocks](workers-memory-chunks.md), and what such a run cannot do. `--calibration NAME`
 also checks `calibrations/NAME/calibration.yaml` against the project, prints what it will do and writes
 `calibrations/NAME/parameters.csv`, a row for every cell that may move ([calibration](calibration.md#2-check-it)). A note names the coefficients the specs use that are
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
@@ -181,7 +183,7 @@ extends activitysim/mtc: .../extensions/activitysim/projects/mtc
 Prints each key of project.yaml as it resolves over the projects it
 [extends](concepts/packages.md#extending-another-project), each option and each `inputs:` entry on its own
 row, each [constant](models/inputs.md#constants) as `constants.<name>`, and the file the value came from: the project's own project.yaml, a parent (named as
-`extends:` names it), `local.yaml`, `--option` (give them as for `run`), or `(default)`. It loads no
+`extends:` names it), `local.yaml`, the command (`--option`, `--sample`, `--inputs-dir` and `--skims-dir`, given as for [`run`](#run)), or `(default)`. It loads no
 data and runs nothing. `--scenario NAME` shows the project with [a scenario](scenarios.md) applied, each value
 it changes named as `scenarios/NAME.yaml`; `NAME` may also be the path of a scenario file.
 
@@ -271,7 +273,7 @@ Holds a project against a finished ActivitySim 1.6 run. It runs each model of th
 as they stood just before ActivitySim ran that model, with the random numbers ActivitySim drew, and lists every choice
 and every column that differs. `ASIM_OUTPUT` is the run's output folder and `OUT_DIR` the project (left out, the one of
 this folder). `--model` compares that model alone and prints the utilities of the first choices that differ;
-`--base-seed` is the run's `rng_base_seed`, if it had one.
+`--base-seed` is the run's `rng_base_seed`, if it had one, and `--inputs-dir` and `--skims-dir` say where the data is, as for [`run`](#run).
 
 The differences go to `differences.csv` and `columns.csv` in `compare-activitysim/`, or in the folder of `--out`. The
 command ends with 0 only when nothing is left for you to look into: all that was compared is the same, but for rounding and
@@ -344,9 +346,11 @@ depends on is stale (the arrows of [`graph`](#graph)):
 | choicegraph itself | nothing: status names the version that made the run when it is another |
 
 A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
-from the first difference stale.
+from the first difference stale. Of a run that failed or was stopped, its latest checkpoint is compared, and the steps that it did not get to are
+stale (`did not run`); without a checkpoint there is nothing to compare.
 It exits with 1 when anything is stale, and `--json` prints the list (a step is `activitysim.tour_mode_choice`). The project defaults to the
-one the run was made from; pass another folder after the run to compare against it.
+one the run was made from; pass another folder after the run to compare against it. The flow and the scenario are the run's own too;
+`--flow NAME` and `--scenario NAME` compare it with another.
 
 A finished run also holds `graph.html`, the [interactive graph page](#the-interactive-page) of the project it ran.
 
@@ -361,6 +365,7 @@ read it, in run order, from what each step declares it reads and writes. No data
 that adds rows to a table or reads all of it, and does not name the column too, is marked "(the whole
 table)", and a step in a loop says so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
 names is refused with the nearest names. `--json` prints the lists.
+`--packages a,b` looks at these packages only.
 In the [interactive page](#the-interactive-page), `graph.html#trace=tours.tour_mode` opens on the
 column's table.
 
@@ -374,7 +379,7 @@ $ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
 $ choicegraph graph examples/mtc_small --io -o mtc_small-io.svg
 ```
 
-Without `-o` it prints Mermaid text. With it, the format follows the file's extension, or `--format`: `.html` is an
+Without `-o` (`--out`) it prints Mermaid text. With it, the format follows the file's extension, or `--format`: `.html` is an
 interactive page to explore, `.svg` a picture, and `.dot`, `.json`, `.mmd` and `.md` work too. No format needs Graphviz or a
 network: the SVG layout is built in, and the HTML page carries all it needs.
 
@@ -424,7 +429,7 @@ steps numbered in run order, then the entities with link arcs between them.
 | green (`--io`) | what a step writes: a link, a column or new rows |
 | slate (`--io`) | a table a python step reads (`reads:`) |
 
-With `--packages`, the graph shows the packages named.
+With `--packages`, the graph shows the packages named, and with `--flow NAME` another flow of `run:` than the first.
 
 ## compile
 
@@ -455,6 +460,8 @@ started together.
   second: the first run of the MTC project takes as long as the second.
 - **After a spec edit.** Run it again to see the compile cost of the edit once, up front. A kernel already in
   the cache is reported as such.
+- **For which run.** `--flow`, `--option`, `--sample`, `--inputs-dir` and `--skims-dir`, as for [`run`](#run), when the runs that follow have them;
+  `--packages a,b` builds the kernels of these packages only.
 - **Models with no plan.** Each is listed with the reason, and a run computes its utilities in NumPy. `--list`
   says what there is and compiles nothing.
 
@@ -497,7 +504,7 @@ and with `--verbose`, which keeps the colours, a run in one piece prints that ta
 | `--at-once N` | with `--seeds` or several scenarios: how many run at the same time (default: as many as fit the memory and the cores) |
 | `--base RUN` | the base run whose final road times and shadow prices a scenario starts from, [instead of `runs/base`](scenarios.md#memory-and-time): a run's name or its folder. `compare` then puts the scenario beside that run |
 | `--cold` | start a scenario's loop from the project's own skims and its shadow prices afresh, as the base run did |
-| `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
+| `--mode micro` or `--mode fractional` | individuals, or weighted segments (a step with `as:`, `link:` or `sequence:`, and some kinds, need one choice for each row: a fractional run says which steps do, and doesn't start) |
 | `--sample 1000` | the households the run uses: a number or a percent of them at random, ids (`"[12, 15]"`), a CSV or Parquet file of ids, or `all`. Default: [`sample:`](models/inputs.md#run-on-a-sample) in project.yaml, else all |
 | `--inputs-dir FOLDER` | the folder of the input files, instead of the project's `inputs/` |
 | `--skims-dir FOLDER` | the folder of the skim stores, instead of the inputs folder |
@@ -764,7 +771,7 @@ Writes a Markdown section for each table, from what
 [`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds): type,
 unit, range or codes, whether it may be missing and what it means, then its links, derived
 columns and checks. A last column marks the columns and links an input must fill, with the step
-that reads each first. Without `--out` the text goes to the terminal.
+that reads each first. Without `--out` the text goes to the terminal. `--packages a,b` describes the tables of these packages.
 
 ## schema
 

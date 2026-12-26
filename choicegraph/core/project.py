@@ -65,6 +65,7 @@ from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
 from .packages.depends import StepReads
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
 from .panels import kept as panels_kept
+from .reporting import runlog
 from .reporting.progress import Progress, saved_steps
 from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
 from .saved.why import explain
@@ -545,6 +546,8 @@ class Project:
         to the end; the tables are then put back as the loop's last iteration found them before step `stop`.
         keep: collect the steps' full results for the caller; otherwise each is dropped once logged.
         loops: False runs the steps of a loop once each."""
+        if wrong := self._not_fractional(mode, plan, first, stop):
+            raise SpecError("; ".join(wrong))
         if plan is self.plan:
             for name in self.packages:  # packages of tables alone have no steps to run, and ran
                 if not self.declarations.packages[name].steps and name not in self._ran:
@@ -554,6 +557,16 @@ class Project:
             return self._walk_steps(plan, first, stop, mode, hold, keep, loops)
         finally:
             self._walking = was
+
+    def _not_fractional(self, mode: str, plan: RunPlan, first: int, stop: int) -> list[str]:
+        """The steps among those that need one choice for each chooser, which a run in fractional mode doesn't make."""
+        if mode != "fractional":
+            return []
+        decl = self.declarations
+        steps = [decl.packages[name].steps[i] for name, i in plan.steps[first:stop]]
+        return [
+            f"{st.package}.{st.label} runs in micro mode only: {why}" for st in steps if (why := st.micro_only(decl))
+        ]
 
     def _step_at(self, plan: RunPlan, k: int, mode: str) -> tuple[PackageDecl, int]:
         """The step at position k of the plan, the run having reached its package first."""
@@ -1365,7 +1378,9 @@ class Project:
         meta = runs.read(folder)
         if "saved_run" not in meta:  # written when the run is saved, at its end
             state = {"failed": "failed", "running": "is still going"}.get(runs.status(meta) or "", "was stopped")
-            raise DataError(f"the run in {folder} {state}, so it cannot be read back (see {folder / 'run.log'})")
+            log = folder / runlog.FILE  # which a run in Python (Project.save) has none of
+            see = f" (see {log})" if log.exists() else f": {meta['message']}" if meta.get("message") else ""
+            raise DataError(f"the run in {folder} {state}, so it cannot be read back{see}")
         if not meta["saved_run"]:
             raise DataError(
                 f"{folder} was run with save: {{state: false}}, so it kept its results only: its tables, summaries and "

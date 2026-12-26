@@ -245,7 +245,7 @@ def _base(project: Project, folder: Path, mode: str, into: Path | None) -> tuple
         return {}, f"there is no base run at {named} to start from"
     meta = runs.read(folder)
     if meta.get("status") != "finished":
-        return meta, f"{named} is {meta.get('status', 'not finished')}, not finished"
+        return meta, f"{named} is {runs.status(meta) or 'unreadable'}, not finished"
     if meta.get("scenario"):
         ran = meta.get("scenario_file") or scenarios.shown(meta["scenario"])
         return meta, f"{named} ran {ran}, not the base"

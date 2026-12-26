@@ -181,7 +181,12 @@ def find(folder: str | Path, step: str | None = None) -> Path:
     made = Layout(folder).checkpoints
     if runs.is_run(folder) and not made.exists():  # a checkpoint (or a run with none: resume says so)
         if step is not None:
-            raise SpecError(f"{folder} is a checkpoint itself; --resume-after chooses among a run's checkpoints")
+            if runs.read(folder).get("status") == "checkpoint":
+                raise SpecError(f"{folder} is a checkpoint itself; --resume-after chooses among a run's checkpoints")
+            raise SpecError(
+                f"{folder} has no checkpoints, so there is none after {step!r}: run the project with --checkpoint all, "
+                "and a later run can start from any of them"
+            )
         return folder
     found = checkpoints_of(folder)
     if not found:

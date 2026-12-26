@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from ..._near import near
-from ...engine import load_coefficients
+from ...engine import compile_model, load_coefficients
 from ...errors import SpecError
 from ...kernels.plan import NotPlanned
 from ...kernels.utility_plan import GIVEN_NS
@@ -26,7 +26,7 @@ from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
 from ...spec_tree import SKIM_NS, ZONE_NS, Ref
 from ...yaml_lines import shown
-from ..choices.models import constants_of
+from ..choices.models import constants_of, overlay_constants
 from ..packages.contract import LOG, LOG_IS_READ, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..packages.depends import ALL, Touched, label, measure_id, read_by, table_id
@@ -46,6 +46,7 @@ _WRITES = {
     "remove": "remove",
     "new_keys": "add",
 }
+_ANY_HAS = ("add", "remove", "update")  # what a list, a set or a mapping has too
 _LINKS = {"link": "link", "unlink": "unlink"}
 BAD_SPEC = (SpecError, OSError, KeyError, TypeError, ValueError)  # what a spec that does not load raises
 MODELS = "@models"  # made[MODELS]: names of the models that run before a step
@@ -81,7 +82,10 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     out = Code()
     if path is None:
         return out
-    tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+    except SyntaxError as exc:
+        raise SpecError(f"{shown(path)}:{exc.lineno}: this is not Python: {exc.msg}") from None
     func = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn), None)
     if func is None:
         return out
@@ -119,6 +123,16 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     # again until no name is new: the walk may meet world = sandbox.world before sandbox = step.sandbox()
     while found := {name for name, value in bound if in_sandbox(value)} - apart:
         apart |= found
+    worlds: set[str] = set()  # names bound to the run's world: world = step.world
+
+    def of_world(node: ast.AST | None) -> bool:
+        """Whether an `add`, `remove` or `update` on this is one of a table: any list, set or mapping has them too."""
+        if isinstance(node, ast.Attribute):
+            return node.attr == "world"
+        return isinstance(node, ast.Name) and (node.id == "world" or node.id in worlds)
+
+    while found := {name for name, value in bound if of_world(value)} - worlds:
+        worlds |= found
     for node in ast.walk(func):
         if in_sandbox(node):
             continue
@@ -147,7 +161,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
         verb, arg = node.func.attr, first.value
         if verb == "add" and isinstance(node.func.value, ast.Name) and node.func.value.id in writers:
             out.skim_writes.append(arg)
-        elif verb in _WRITES:
+        elif verb in _WRITES and (verb not in _ANY_HAS or of_world(node.func.value)):
             out.writes.append((arg, _WRITES[verb]))
         elif verb in _LINKS:
             out.links.append((arg, _LINKS[verb]))
@@ -269,7 +283,11 @@ class StepChecks:
 
     def read_code(self, function: str) -> None:
         """Read the step's function, before any step is described: the columns it attaches are there for the others."""
-        self.code = read_code(self.pkg, function)
+        try:
+            self.code = read_code(self.pkg, function)
+        except SpecError as exc:
+            self.report(str(exc))
+            return
         self._note_code(function)
         if not self.code.found:
             self.report(f"{self.where}: python function {function!r} not found in the package folder")
@@ -410,6 +428,7 @@ class StepChecks:
                 self.report(f"{where} {model.name}: logsums: {name}: {exc}")
                 continue
             detail.append(f"logsum of {name}")
+            self._check_compiles(sub, model.logsums[name], f"{where} {model.name}: logsums: {name}")
             self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
             self.g.make_details.append(partial(self._logsum_without_kernel, where, model, name, sub))
             as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
@@ -442,8 +461,23 @@ class StepChecks:
         except BAD_SPEC as exc:
             self.report(f"{where} {model.name}: logsum_via: {exc}")
             return None
+        self._check_compiles(lots, model.logsum_via, f"{where} {model.name}: logsum_via")
         self.g.constants_read |= {constant for constant, _ in constants_of(lots)}
         return lots
+
+    def _check_compiles(self, sub: ChoiceModel, path: str | Path, where: str) -> None:
+        """What a spec that another reads (its logsum, its sample) says and its coefficients lack, once for all readers.
+        A spec that a step has as its own is left to that step."""
+        if id(sub) in self.g.compiled:
+            return
+        self.g.compiled[id(sub)] = sub
+        overlay_constants(sub, self.g.constants)
+        try:
+            compile_model(sub)
+        except BAD_SPEC as exc:
+            steps = [step for pkg in self.decl.packages.values() for step in pkg.steps]
+            if Path(path).resolve() not in {Path(step.target).resolve() for step in steps}:
+                self.report(f"{where}: {exc}")
 
     def note_unavailable_coefficients(self, model: ChoiceModel) -> None:
         """Warn, from the specs alone, about a coefficient the spec uses whose value is -999 or lower: such a term
@@ -498,6 +532,7 @@ class StepChecks:
         except BAD_SPEC as exc:
             self.report(f"{self.where} {model.name}: sample: {exc}")
             return
+        self._check_compiles(sub, model.sample.spec, f"{self.where} {model.name}: sample")
         detail.append(f"draws {model.sample.size} {model.alternatives_from} from {sub.name}")
         self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
         self.check_refs(f"{self.where} {model.name} sample", sub, set(sub.requires()))

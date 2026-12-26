@@ -39,8 +39,6 @@ def check(options: dict, decl: Declarations, known: Callable[[str], set[str]] | 
 def trip_purpose_and_destination(ctx: StepContext) -> None:
     where = f"{ctx.package.name}.{ctx.step.label}"
     opts = ctx.options  # checked by the step's options (steps.py)
-    if ctx.mode != "micro":
-        raise SpecError(f"{where}: runs in micro mode only, like the stops it tries again")
     if wrong := check(opts, ctx.declarations):
         raise SpecError(f"{where}: {wrong[0]}")
     purpose, destination = opts["purpose"], opts["destination"]
