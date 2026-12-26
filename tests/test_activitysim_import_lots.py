@@ -8,7 +8,7 @@ import yaml
 import choicegraph as cg
 from choicegraph.cli import main as cli
 from choicegraph.extensions.activitysim.importer.project import import_project
-from test_skimstore import _write_omx
+from choicegraph.omx import write_omx
 
 FILES = {
     "settings.yaml": """
@@ -228,7 +228,7 @@ def test_the_imported_project_runs(tmp_path):
     rail[:, 5] = rail[5, :] = 0
     names = {"TIME": 30 * apart, "RAIL": rail}
     mats = {f"{name}__{p}": m for name, m in names.items() for p in ("AM", "PM")}
-    _write_omx(data / "skims.omx", {**mats, "DIST": apart}, zones)
+    write_omx(data / "skims.omx", zones, {**mats, "DIST": apart}.items())
     where = ["--inputs-dir", str(data), "--skims-dir", str(data)]
     assert not cli(["run", str(out), *where, "--no-compile"])
     world = cg.load(out / "runs/base").world.snapshot()
