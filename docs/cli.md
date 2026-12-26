@@ -765,7 +765,7 @@ $ choicegraph skills install --user
 $ choicegraph skills list my_city
 ```
 
-Copies the agent skills this version of choicegraph ships into a folder an agent reads them from: `choicegraph-projects`
+Copies the [agent skills](agent-skills.md) this version of choicegraph ships into a folder an agent reads them from: `choicegraph-projects`
 (set up and run a project), `choicegraph-specs` (write or change a model), `choicegraph-own-step` (add a step, a summary
 or a kind of your own) and `choicegraph-import-activitysim` (bring ActivitySim configs over). The folder is `.claude/skills` of the project given (default: the
 current folder), of your user (`--user`), or any folder (`--dir DIR`). Each copy is stamped in its SKILL.md
