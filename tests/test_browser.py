@@ -159,6 +159,23 @@ def test_the_exported_graph_page_opens_on_the_table_of_its_address(page, city, t
     panel.get_by_role("heading", name="The model").wait_for()
 
 
+def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
+    go(page, starter, "graph")
+
+    def lit(step: str) -> str:
+        return page.locator(".g-cards").get_by_role("button", name=re.compile(f"^{step}(,|$)")).get_attribute("class")
+
+    page.get_by_role("button", name=re.compile("^tour mode choice,")).click()
+    assert ("g-in" in lit("auto ownership"), "g-out" in lit("trip mode choice"), "g-off" in lit("school location")) == (
+        True,
+    ) * 3
+    page.get_by_role("button", name="All the way").click()
+    assert "g-far-in" in lit("school location")  # through the steps between them
+    page.get_by_role("group", name="Tables").get_by_role("button", name="households").click()
+    page.get_by_role("region", name="What is picked").get_by_role("heading", name="households", exact=True).wait_for()
+    assert ("g-in" in lit("auto ownership"), "g-off" in lit("tour mode choice")) == (True, True)
+
+
 def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, city):
     csv = city / CSV
     was = csv.read_bytes()
