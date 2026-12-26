@@ -78,6 +78,12 @@ def own_destination(od: dict) -> bool:
     return od.get("via") == ALT and od.get("dest") is not None
 
 
+def of_alternative(ref: Ref, od: dict) -> bool:
+    """Whether `ref` is a column of the alternative, in a model over a table: dest.X is the chooser's own there when it
+    has an `own_destination`."""
+    return ref.ns == ALT or (ref.ns == "dest" and not own_destination(od))
+
+
 def is_constant_name(parameter_name: str) -> bool:
     """Whether a model's parameter is a constant (c.name) rather than a coefficient."""
     return parameter_name.startswith(CONSTANT_PREFIX)
