@@ -238,7 +238,7 @@ skip_failed_households=0.01%` for one run.
 - A run that would skip more than the limit stops with the error above, checked after
   every chunk.
 - Nothing is scaled up for the missing households. The run's last line and `run.json`
-  say how many were skipped and their share. A comparison of two scenarios should leave
+  say how many were skipped and their share by weight. A comparison of two scenarios should leave
   out the households either one skipped.
 - The skipped households are not a random sample (they have tight schedules), so a share
   above a few hundredths of a percent says the spec needs fixing, not a bigger limit.
@@ -297,7 +297,9 @@ so make them columns in `prepare:` or `derived:`. The same functions work in ent
 expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
 are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
 Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as
-`hh.cars == 1` counts as 1 or 0 in a utility. `x in [6, 7, 8]` and `x not in [...]`
+`hh.cars == 1` counts as 1 or 0 in a utility. So does a column of true and false in arithmetic,
+in `min`, `max`, `clip` and `abs`, and beside a number: `person.worker + person.student - person.retired`
+goes from -1 to 2. `x in [6, 7, 8]` and `x not in [...]`
 test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
 
 ## `for alt in`
@@ -674,6 +676,9 @@ utility:
   - p.size   * log(dwellings)
 coefficients: residential_location.csv
 ```
+
+A filter reads the columns of its table and, through links, those of others (`households[home_zone.is_cbd == 1]`). A count
+or a sum of other rows is a [derived column](https://cg.amarin.dev/stable/concepts/entities.html#links-to-many-rows) first.
 
 Such a model takes a `shadow_pricing:` block too
 ([shadow pricing](shadow-pricing.md#choices-among-other-entities)).

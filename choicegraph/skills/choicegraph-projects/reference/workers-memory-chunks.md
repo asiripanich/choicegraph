@@ -27,7 +27,7 @@ The choices are the same whichever way a run is split.
 | exactly B blocks | `--blocks B` | overrides the number the budget picks |
 | a step to use less working memory | `chunk_mb:` | smaller chunks inside a step |
 
-With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. The run prints the figure and how it was worked out.
+With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. In a container both are of its limit. Files that the system only keeps in memory to read them again count as available. The run prints the figure and how it was worked out.
 
 ## Memory: `--memory`
 
@@ -67,8 +67,11 @@ rows, peak, engine and chunks, is in `run.log` in the run's folder: `grep "block
 ## Cores: `--cores`
 
 `--cores N` (or `cores: N` in local.yaml; the command line wins) is the most cores the whole run may use, threads and
-processes together; the default is every core. Every thread pool is sized to N (Numba, BLAS, OpenMP, Polars), and so is
-every count of processes: blocks at once, the shared phase, kernel compiling. It works on macOS, which cannot pin a process to cores.
+processes together; the default is every core, or on Linux those that `taskset`, a batch scheduler or a container's set of
+cores (`docker run --cpuset-cpus`) holds the command to. A container's limit on processor time (`docker run --cpus 2`, a CPU
+limit in Kubernetes) is not seen: the default is still every core there, so give `--cores 2`. Every thread pool is sized to N
+(Numba, BLAS, OpenMP, Polars), and so is every count of processes: blocks at once, the shared phase, kernel compiling. It
+works on macOS, which cannot pin a process to cores.
 The command starts itself again once, with the pools sized, because a library fixes its pool when it loads.
 
 With `--workers W` the W processes share the N cores, N//W threads each, and a W above N is cut to N with a note.
@@ -87,10 +90,13 @@ What runs where:
 - **Shared:** every step up to the last one where households meet: shadow prices, `with: pnr`, the mean of
   `scale_operating_cost`. With `--workers N` it runs on N processes, each with a share of the households, which add up the zone
   counts of every shadow price round (the choices and prices are those of one process) and the costs behind the mean;
-  with `shadow_pricing:` on a choice among entities, or `with: pnr`, it stays one process and the plan says so. The
-  blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
+  with `shadow_pricing:` on a choice among entities or for choosers of no household (firms), or `with: pnr`, it stays one
+  process and the plan says so. The blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
+  An input table that links to two persons or two households, such as lifts, goes by its first link. When two processes
+  hold the two households of a row, the run stops and asks for `--workers 1`.
 - **Blocks:** each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
   that belongs to no household too: what these choose, and the trips `od_matrices` counts of them, count once in the run.
+  A person whose household is empty is in the first block, with that person's tours and trips.
 - **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
 

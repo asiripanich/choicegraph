@@ -68,6 +68,28 @@ can change between releases, and no compatibility shims are kept.
 - **`choicegraph compare` and the Compare tab match a summary's rows when one run has a label more**, such as 2+ beside 0 and 1, or 2.5 beside 1
   and 2. They could show a row twice or compare it with the wrong one. `compare` no longer stops when nobody is in a table of shares in
   one of the runs, and says which run that is.
+- **A run in blocks keeps the rows that belong to no household.** A person with an empty household was missing from a run with `--blocks`, `--workers` or
+  `--memory`, with all that person's tours and trips. They are in the first block now. A trip that names its tour and no person goes with the tour's
+  household, where it was missing too, also when `skip_failed_households:` skips the household or `save: {reasons: ...}` keeps its reasons.
+- **Firms with shadow prices choose the same with `--workers N` as in one piece.** Their demand was counted once for every process, so the prices, and the
+  zones they chose, were others. Such a step now runs in one process, and the plan says so.
+- **With `--workers`, a table in `inputs:` that links to two households no longer loses rows.** A row whose two households are in different processes was
+  dropped without a word. It now stops the run, which asks for `--workers 1`.
+- A Python step that reads the choices of a model from the shared phase is refused in blocks however it names the model: in a constant at the top of
+  `steps.py`, in a function that it calls, or in a loop over `step.log.models`. It could read no choices, or one block's, without a word.
+- **A sample of households takes everything below its persons along.** A table in `inputs:` that links to persons, and not to households, stopped every run
+  with `--sample`.
+- **`skip_failed_households: 5%` is 5% of the households by weight.** With household weights the skipped ones were counted, and then compared with the
+  weight of all, so a run went on far past its limit. A limit given as a number still counts households.
+- Ids that a file holds as `1.0, 2.0`, as pandas writes a column with one missing, load like whole numbers. An id with a fraction is an error that names
+  the table and the column.
+- A CSV may have a hundred whole numbers before its first decimal: a scenario's coefficients, the probabilities of `extend:`, a links file and the pairs of
+  a two-zone store were refused. A changed row of coefficients with an empty value is an error that names the row, not a Python traceback.
+- **In a container with a memory limit, the cache of files counts as free.** After one run little looked free, and the next was cut into many small
+  blocks: 50,000 households took 9 minutes in a test, now 40 seconds, with the same choices.
+- **A run held to some of the cores uses those**, on Linux: `--workers auto` under `taskset`, a batch scheduler or a container's set of cores
+  (`docker run --cpuset-cpus`) started a block for every core of the machine. A container's limit on processor time (`docker run --cpus 2`) is not
+  seen: give `--cores 2` there.
 
 ### Python steps
 
@@ -78,6 +100,7 @@ can change between releases, and no compatibility shims are kept.
 - **A call on a scheduling model of a finished run stops** when a later step has numbered the tours again, and names that step. It gave wrong probabilities.
 - `log.choices("tour_mod")` and `log.reasons_for` refuse a model that has no choices, with the nearest name. They gave an empty table.
 - `save_coefficients` makes the folder it writes to. Rows with a weight can be added to a table that stores none, whatever the order of their columns.
+- `step.team.divide(name, n, fn)` in a Python step or a kind of model works out an array for `n` zones, a share in each process.
 
 ### Calibration
 
@@ -106,6 +129,8 @@ can change between releases, and no compatibility shims are kept.
   `value:` is a column named `count`, `sum` or `share`. It stopped with an error.
 - With `--sample`, the counts and sums of a target with `objective: false` are compared with the sample's share of the target, as the calibrated ones
   are. They looked far outside. The line on a target also names the rows that the run has no value for.
+- **A target for bins of equal width finds its bins.** With `bins: {start: 0, width: 0.1}`, a target row written `0.2,0.3` was set beside 0, since the
+  computer's edge is 0.30000000000000004. A calibration to such a target may give other shifts than in 0.2.
 
 ### Estimation
 
@@ -160,6 +185,24 @@ can change between releases, and no compatibility shims are kept.
 - `logsum_via: lots.yaml` in a mode choice spec: where another model reads its logsum, a lot is drawn for each destination with that spec, and
   the logsum goes through it. So destination choice sees how near a lot makes a place. `via.X` reads a column of the lot.
 - In a spec with `od: {via: alt}`, `od.`, `do.` and `dest.` now read the chooser's own trip. Before, lint refused them.
+- **A true/false column counts as 1 and 0 in every formula.** Under `derived:` and `prepare:`, a sum of flags minus a flag could give 4294967295, and a
+  product, a difference, a minimum or the negative of flags stopped the run. `x in [1, 2]` works there on a column of any kind of number too.
+- An empty cell of a true/false column that a formula adds, multiplies or compares by size stops the run with the message about blank utilities, which
+  names the model, the choosers and the term. It was a Python error.
+- **A difference of two columns of unsigned 64-bit integers may be below 0.** It came out as about 18 quintillion and gave wrong choices.
+- **Text in quotes is compared as it is written**, also with two spaces in a row, such as `'20  to 30'`, in a spec, in `checks:` and in a choice among the
+  rows of a table, and the browser app writes it back so. It was read with one space and never matched.
+- **Two rows of a coefficients file that match equally well are an error** also when the file has a row with a lone `*`. One of them was taken without a word.
+- A row with a lone `*` and a value for each alternative covers a coefficient with several keys, such as `p.asc[income, purpose, alt]`. The run asked for
+  the very row that was there.
+- In a choice among entities, a filter can read through a link (`chooser: firms[home.cbd == 1]`); it passed lint and stopped the run. `status` and `trace`
+  know what it reads, and lint names a path that leads nowhere and a filter that counts other rows. A missing demand or supply in `shadow_pricing:`
+  stops with its column and ids.
+- **A sample of zones on the way (`via: alt`) in a two-zone project** read the alternative's zone where the spec names the chooser's own destination,
+  `dest.`, so it was drawn with wrong weights. **Such a model gives other results than in 0.2.** `choicegraph estimate` no longer takes such a term for
+  the size of a zone.
+- `availability:` works in a spec of the ActivitySim `accessibility` kind: a destination it rules out adds nothing to the column, and a zone with no
+  destination left has 0. The column was not a number before, or the run stopped.
 
 ### What `lint` finds
 
@@ -190,6 +233,13 @@ your own are no longer read as writes to a table.
   round before. Over 10 rounds for 500,000 MTC households the two steps took 132 s in place of 190 s, and 141 s in place of 160 s with
   `method: monte_carlo`. The choices are the same. An extension's kind that runs its model in rounds can do so too, with `KeptLogsums`.
 - `choicegraph estimate` fits a scheduling model in about a quarter less time and a vehicle type model in about a sixth less, with the same estimates.
+- With Numba before 0.68, compiled kernels are kept for the next run too. Each run compiled them again.
+- **Less work in every run**, with the same choices. A step works out only the counts and sums of a table that it reads, the check for missing values in
+  `availability:` works out only the rules that one may decide, and a model is not measured again for each round to cut its chunks. On 50,000 households of
+  the MTC project, the counts and sums take 1.5 s in place of 2.9 s, and the check 0.7 s in place of 1.8 s, of a run of about 30 s.
+- **`--workers` takes less work.** The processes of the shared phase divide the zones of an ActivitySim `accessibility` step, where each worked out all of
+  them, and the blocks of a project opened by a relative path (`choicegraph run .`) no longer read every spec again: about 2 s of processor time a
+  block for the ActivitySim starter.
 
 ## 0.2.0 (2026-12-26)
 
