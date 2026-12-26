@@ -235,6 +235,27 @@ In both files a step's comments are those on its lines and those right above it.
 the lines go, and back with **Put back**, **Undo** and **Bring my changes back**. The app remembers those of a line that went, for as long as it runs: a step that you
 move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
 
+## The limits of a loop
+
+![The head of the loop demand_supply in the run order, with a box for its most passes and one for the share of demand it stops under; a badge counts one change](https://cg.amarin.dev/stable/_images/ui-loop.png)
+
+A [demand and supply loop](loops.md) ends at the first of its two limits, and both are boxes at its head in the run order.
+Type a number and press Enter.
+
+| box | in project.yaml | what it does |
+|---|---|---|
+| **at most … passes** | `max_iterations: 10` | the loop never runs more passes than this |
+| **stop once demand moves under … %** | `until: {demand_change: 0.01}` | it ends sooner, when a pass moves less demand than this; `1` is `0.01` |
+
+Leave the second box empty to run every pass: the file then says `until: {}`, and a comment on that line stays. A change is listed
+with the others, under **Loop** and its name, with **Undo** and **Revert this loop**.
+
+Only the number changes where it stands in `run:`. A project that runs the loop of one it
+[extends](packages.md#extending-another-project) has no `run:` of its own, and a project's `run:` replaces its parent's whole. So the
+first change copies the parent's `run:` into your project.yaml, and later changes to the parent's run order no longer reach it. Undo the
+change, or type the parent's numbers again, while the app that copied it still runs, and the copy goes. The app edits no other part of a loop: its steps and new loops are written in
+project.yaml.
+
 ## Running
 
 

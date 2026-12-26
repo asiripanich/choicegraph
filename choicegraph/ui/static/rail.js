@@ -1,10 +1,37 @@
 // The steps in the order they run. A step is dragged to another place; a badge counts what the project changes in it.
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { soft, stageName } from "./common.js";
+import { html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { soft, stageName, Stopped } from "./common.js";
 
 const DOTS = { model: "model", "own code": "own", code: "code" };
 
-export function RunOrder({ order, current, open, stepEdit, counts }) {
+// One of a loop's limits: saved when the box is left, or with Enter; Escape puts back what the file says.
+function Limit({ loop, field, label, hint, save }) {
+  const value = loop[field];
+  const [text, setText] = useState(value);
+  const own = useRef(null);
+  const locked = useContext(Stopped);
+  useEffect(() => { setText(value); }, [value]);
+  const put = async (e) => {
+    const now = e.target.value;
+    if (now.trim() !== value && !await save({ loop: loop.name, key: field, value: now, was: value })) setText(value);
+  };
+  return html`<input ref=${own} class=${`txt lim${text === "" ? " off" : ""}`} aria-label=${label} title=${hint} spellcheck="false" inputmode="decimal" readonly=${locked}
+    placeholder=${field === "demand_change" ? "off" : ""} value=${text} onInput=${(e) => setText(e.target.value)} onBlur=${put}
+    onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(value); requestAnimationFrame(() => own.current && own.current.blur()); } }} />`;
+}
+
+// The head of a loop: its name, and the two limits that end it, whichever comes first.
+function LoopHead({ loop, changed, save }) {
+  return html`<div class="loop-head">
+    <div>Loop <b>${loop.name}</b>${changed ? html` <span class="nc" title=${`${changed} changed here`}>${changed}</span>` : null}</div>
+    <div>at most <${Limit} loop=${loop} field="max_iterations" label=${`Most passes of loop ${loop.name}`} hint="The loop ends after this many passes" save=${save} /> passes</div>
+    <div>stop once demand moves under <${Limit} loop=${loop} field="demand_change" label=${`Stop loop ${loop.name} once demand moves under, in percent`}
+      hint="The loop ends sooner when a pass moves less than this share of demand. Blank: every pass runs" save=${save} /> %</div>
+    ${loop.from ? html`<div class="from">From ${loop.from}. A change copies its run: into your project.yaml.</div>` : null}
+  </div>`;
+}
+
+export function RunOrder({ order, current, open, stepEdit, loopEdit, counts }) {
   const [drag, setDrag] = useState(null);  // the step being dragged
   const [over, setOver] = useState(null);
   const list = useRef(null);
@@ -21,7 +48,7 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
   let loop = null;
   let inLoop = [];
   const flush = () => {
-    if (loop) items.push(html`<div class="loop"><div class="loop-head">Loop <b>${loop.name}</b>, at most ${loop.max_iterations} passes</div>${inLoop}</div>`);
+    if (loop) items.push(html`<div class="loop" key=${`loop ${loop.name}`}><${LoopHead} loop=${loop} changed=${counts[`loop:${loop.name}`]} save=${loopEdit} />${inLoop}</div>`);
     loop = null;
     inLoop = [];
   };

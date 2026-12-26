@@ -96,7 +96,10 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .stage { font-size: 12px; color: var(--mut); margin: 12px 8px 3px; }
 .stage .mono { font-size: 11px; }
 .loop { border: 1px dashed var(--edge-strong); border-radius: 9px; margin: 10px 0; padding: 0 0 6px; }
-.loop-head { font-size: 12px; color: var(--mut); padding: 7px 8px 0; }
+.loop-head { font-size: 12px; color: var(--mut); padding: 7px 8px 0; line-height: 1.9; }
+.loop-head .txt.lim { width: 46px; padding: 0 5px; text-align: right; color: var(--ink); }
+.loop-head .nc { display: inline-block; }
+.loop-head .from { line-height: 1.4; margin-top: 3px; }
 .step { width: 100%; display: flex; align-items: baseline; gap: 8px; border: 0; background: transparent; border-radius: 6px; padding: 5px 8px; text-align: left; font-size: 12.5px; }
 .step:hover { background: var(--hover); }
 .step[draggable="true"] { cursor: grab; }

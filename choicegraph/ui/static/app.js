@@ -184,6 +184,24 @@ function App() {
       setSaving((n) => n - 1);
     }
   }), [step]);
+  // a limit of a loop of the run order, in project.yaml
+  const loopEdit = useCallback((args) => once(JSON.stringify(args), async () => {
+    clearTimeout(later.current);
+    later.current = null;
+    setSaving((n) => n + 1);
+    try {
+      const out = await api("edit", { op: "set_loop", ...args });
+      setChanges(out.changes);
+      setNotice(null);
+      await loadAll();  // the run order and lint's problems, and the open step again
+      return true;
+    } catch (e) {
+      failed(e);
+      return false;
+    } finally {
+      setSaving((n) => n - 1);
+    }
+  }), []);
   // of the step that is shown, which is still the one before while the next is read
   const shownFile = ((step && step.files || []).find((f) => f.open) || {}).file || null;
   const edit = useCallback((op, args) => stepEdit(step.id, op, args, shownFile), [step, shownFile]);
@@ -227,7 +245,7 @@ function App() {
     seeResults=${(run) => visit(resultsAddress(run))} calibrates=${place.calibrates} picked=${place.picked} calibrate=${(name) => visit(name === null ? "run" : calibrateAddress(name))} />`);
   const unread = project.error;
   return frame(html`<div class="cols">
-      <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />
+      <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} loopEdit=${loopEdit} counts=${changes.counts} />
       <main class="page">
         ${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}
         ${unread ? html`<div class="notice" role="alert"><span><b>The project could not be read.</b> ${unread}<br />${step && !step.error ? "The step below is as it was before. " : ""}The page follows once the file reads again.</span></div>` : null}
