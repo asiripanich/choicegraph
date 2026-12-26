@@ -207,7 +207,11 @@ until `choicegraph calibrate NAME --accept`, which writes the project's own coef
 parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in
 project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's
 are held to its share. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume`
-(`--passes N` counts the ones done too), also after a target was changed. Lint names a target value no model can choose; fix it, as the row is left out.
+(`--passes N` counts the ones done too), also after a target was changed.
+At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and warns of those the targets
+barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target that tells the
+shift from the others, group its cells with others, or leave it out. Set `move:` and `bounds:` for a coefficient that is no constant (the default range,
+5 either way, is made for constants; a nest's scale `mu[NEST]` keeps its valid range by itself), and leave time and cost as they were estimated. Lint names a target value no model can choose; fix it, as the row is left out.
 Day pattern (`cdap`) is calibrated from each member's own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models' choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour cannot be calibrated yet. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table,
 and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
 (`reference/calibration.md`).

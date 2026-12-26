@@ -149,6 +149,11 @@ def page(
             if warned
             else []
         ),
+        *(
+            ["<h2>Barely held</h2><ul>" + "".join(f"<li>{html.escape(w)}</li>" for w in result.loose) + "</ul>"]
+            if result.loose
+            else []
+        ),
         "<h2>Gaps to target, before and after</h2>",
         '<p class="note">Hollow: before. Filled: after (green inside the tolerance, orange outside). The values are '
         "what the models' probabilities give, so they carry no drawing noise; the run's drawn values are in "
@@ -174,7 +179,12 @@ def page(
             else []
         ),
         "<h2>Shifts</h2>",
-        _table(shifts, ("shift",)),
+        '<p class="note"><code>could be off</code>: how far from its value the shift could be, the others following, '
+        "before the targets came out one tolerance further off. One that could be off by about as much as its limits "
+        "allow is barely held by them.</p>"
+        if result.open is not None
+        else "",
+        _table(shifts if result.open is not None else shifts.drop("could_be_off"), ("shift",)),
         f"<details><summary>the {cells.height} cells they move</summary>",
         _table(cells, ("shift", "model", "file", "name", "index", "alt")),
         "</details>",

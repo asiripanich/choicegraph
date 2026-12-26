@@ -46,7 +46,7 @@ import json
 import shutil
 import time
 from collections.abc import Callable, Collection, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +54,7 @@ import numpy as np
 import polars as pl
 
 from ... import coef_edit
-from ...engine import KEY_SEP, index_patterns
+from ...engine import KEY_SEP, SCALE, index_patterns
 from ...errors import DataError, SpecError
 from ...machine.files import insist
 from ...spec import ChoiceModel
@@ -82,14 +82,16 @@ from . import progress
 from .observed import as_last
 from .progress import Progress
 from .report import page
-from .solve import SMALL, Solved, SpsaState, log_ratio, loss, reason_text, solve, spsa
+from .solve import SMALL, Solved, SpsaState, leeway, log_ratio, loss, measure, reason_text, solve, spsa
 
 FOLDER = runs.CALIBRATION  # runs/<name>/calibration/: what the calibration did
 ABOUT = "about.json"  # in it: how it ended and what its targets count, for a program that shows it
 GAIN = 0.01  # a rerun is worth it when the solve expects this share less of the squared gaps
 CHANCE = 4  # standard errors a drawn value may be off its expected one by before something else must have changed it
+OPEN = 0.25  # the targets barely hold a shift that could be off by this share of the way between its limits, or more
 HELD = 0.75  # a shift rests on few observations when rows with a large error are this share of what holds it
 TRUST = 0.25  # what a rerun leaves of the effect a shift was thought to have on a linked target, at the least
+LEAST_SCALE = 0.01  # a shift takes no nest's scale below this: only the best of the nest counts there
 KEPT = 6  # sets of probabilities a call keeps for the shift values tried last
 
 
@@ -1214,6 +1216,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
     steps = {step.label: (position, pkg, step) for position, pkg, step in _model_steps(project)}
     tables: dict[str, pl.DataFrame] = {}
     files: dict[str, Path] = {}
+    compiled_of: dict[str, Any] = {}
     for model in cal.models:
         if model not in steps:
             continue  # parameters.groups names the closest
@@ -1221,12 +1224,14 @@ def plan(project: Any, cal: Calibration) -> Plan:
         own = fitted.table_of(project, compiled)
         if own is not None:
             tables[model], files[model] = own
+            compiled_of[model] = compiled
         elif "kind" in steps[model][2].options:
             raise SpecError(
                 f"{cal.label}: parameters: {model} is run by {steps[model][2].options['kind']}, which a calibration "
                 f"cannot shift yet: it moves only the coefficients of a plain choice model"
             )
     found, notes = parameters.groups(cal.parameters, tables)
+    found = _within_nests(found, compiled_of, notes)
     by_file: dict[Path, str] = {}
     for model, path in files.items():
         by_file.setdefault(path, model)
@@ -1405,6 +1410,54 @@ def plan(project: Any, cal: Calibration) -> Plan:
     return at
 
 
+def _within_nests(found: list[Group], compiled: dict[str, Any], notes: list[str]) -> list[Group]:
+    """The shifts with their limits cut so that every nest's scale they move stays one the engine takes, wherever the
+    others go: above 0, and no larger than the scale of the nest around it (1 for one inside none), which
+    engine.check_nest_scales refuses. Two scales that two shifts move, one nest inside the other, meet halfway between
+    their values, or where the entries' own limits already keep them apart."""
+    lo, hi = [s.lo for s in found], [s.hi for s in found]
+    for model, made in compiled.items():
+        nests = getattr(made.spec, "nests", ())  # a model that chooses for a household together has none
+        scale = {n.name: float(made.parameter(SCALE, (n.name,))) for n in nests}
+        around = {m: n.name for n in nests for m in n.members if m in scale}
+        by: dict[str, int] = {}  # nest -> the shift that moves its scale
+        for k, shift in enumerate(found):
+            for cell in shift.cells:
+                if cell.model == model and cell.name == SCALE:
+                    rows = index_patterns(cell.index, model)
+                    by |= {n: k for n in scale if made.match(SCALE, (n,)) in rows}
+        for nest, value in scale.items():
+            i, outer = by.get(nest), around.get(nest)
+            j = None if outer is None else by.get(outer)
+            top = 1.0 if outer is None else scale[outer]
+            if i is not None:
+                lo[i] = max(lo[i], min(LEAST_SCALE, value) - value)
+            if i == j:
+                continue  # neither moves, or one shift moves both alike
+            if i is None:
+                assert j is not None
+                lo[j] = max(lo[j], value - top)
+            elif j is None:
+                hi[i] = min(hi[i], top - value)
+            elif value + hi[i] > top + lo[j]:
+                meet = min(max((value + top) / 2, top + lo[j]), value + hi[i])
+                hi[i], lo[j] = min(hi[i], meet - value), max(lo[j], meet - top)
+    out = []
+    for shift, low, high in zip(found, lo, hi):
+        if (low, high) != (shift.lo, shift.hi):
+            fine = 10.0**parameters.DECIMALS  # as a shift is written, never beyond the limit by the rounding of it
+            low, high = min(np.ceil(low * fine - 1e-3) / fine, 0.0), max(np.floor(high * fine + 1e-3) / fine, 0.0)
+            stuck = high - low < 10.0**-parameters.DECIMALS
+            notes.append(
+                f"{shift.name}: "
+                + ("cannot move" if stuck else f"may move from {low:+.4g} to {high:+.4g}")
+                + ", so that each nest's scale stays above 0 and no larger than that of the nest around it, 1 at the top"
+            )
+            shift = replace(shift, lo=float(low), hi=float(high))
+        out.append(shift)
+    return out
+
+
 def _few(wanted: list[Matched], cal: Calibration) -> list[str]:
     """A line for each target with rows whose sampling error is large, the ones to warn of strongly apart. The rows
     are still calibrated to: which to leave out is the modeler's choice."""
@@ -1461,6 +1514,37 @@ def _held_by_few(at: Plan, table: np.ndarray | None, left_out: np.ndarray) -> li
                 f"few people happened to do: give its cells one shift with others, or leave them out of the calibration"
             )
     return out
+
+
+def _answers(
+    current: "Pass", replies: "Replies | None", x: np.ndarray, given: np.ndarray, lo: np.ndarray, hi: np.ndarray
+) -> np.ndarray:
+    """How each calibrated value answers each shift at x, where the pass kept gave `given`, by the calls of the last pass. The table a solve
+    ends with is corrected by the moves it tried and by what the reruns drew, and their noise makes a shift look better
+    held than it is."""
+    table = measure(current.values, x, current.values(x), lo, hi)
+    if replies is not None:
+        table[replies.rows] = replies.table(given)[replies.rows]
+    return table
+
+
+def _barely_held(at: Plan, x: np.ndarray, open_: np.ndarray) -> list[str]:
+    """A line for the shifts whose value the targets say little about (solve.leeway): they could be off by OPEN of
+    the way between their limits, or more. What the calibration gave them comes from the way it took there."""
+    loose = [
+        (open_[i], f"{s.name} ({x[i]:+.4g}, could be {open_[i]:.2g} off)")
+        for i, s in enumerate(at.shifts)
+        if s.hi - s.lo >= 10.0**-parameters.DECIMALS and open_[i] >= OPEN * (s.hi - s.lo)
+    ]
+    if not loose:
+        return []
+    shown = [text for _, text in sorted(loose, key=lambda one: -one[0])]
+    return [
+        f"the targets barely hold {len(loose)} of the {len(at.shifts)} shifts: {'; '.join(shown[:5])}"
+        + (f"; and {len(shown) - 5} more" if len(shown) > 5 else "")
+        + ". With the other shifts following, they would be met about as well with such a shift that far from its value. "
+        "Narrow its move:, give its cells one shift with others, add a target that tells it from them, or leave it out"
+    ]
 
 
 def _check_rows(
@@ -2073,6 +2157,8 @@ class Result:
     apart: list[str] = field(default_factory=list)  # the target rows where that is further from `after` than chance
     left_out: np.ndarray | None = None  # the calibrated targets' rows left out: not used, or no choice could give them
     few: list[str] = field(default_factory=list)  # the shifts that rest on few observations
+    open: np.ndarray | None = None  # how far off each shift could be, by its targets (solve.leeway; None: not measured)
+    loose: list[str] = field(default_factory=list)  # the shifts the targets barely hold
 
     @property
     def target(self) -> np.ndarray:
@@ -2252,6 +2338,7 @@ def run(
             ).write(keep)
 
     reason = "passes"
+    by_table = False  # whether a solve of this run learned how the values answer the shifts
     while True:
         remember()
         if since_best >= 2:
@@ -2306,6 +2393,7 @@ def run(
                 **options,
             )
         else:
+            by_table = True
             solved = solve(
                 expected, x, lo, hi, target, tolerance, weight, table=table, at=values, absolute=absolute, **options
             )
@@ -2369,6 +2457,12 @@ def run(
         else:
             since_best += 1
     kept = calibration.write_scenario(root, cal, parameters.rows(at.shifts, best_x), reason_text(reason), run_name)
+    answers, open_ = None, None
+    if table is not None or by_table:  # while this pass's calls are there
+        t = time.perf_counter()
+        answers = _answers(current, replies, best_x, best_values, lo, hi)
+        open_ = leeway(answers, tolerance, fitted, lo, hi)
+        say(f"  measured how far the targets hold each shift in {time.perf_counter() - t:.1f} s")
     t = time.perf_counter()
     if best_number == len(rows):  # the last pass ran under these very shifts: it runs on from where it stopped
         ran_on = not current.whole
@@ -2398,8 +2492,9 @@ def run(
                 "warning",
             )
         )
-    thin = _held_by_few(at, table, left_out)
-    for line in thin:
+    thin = _held_by_few(at, answers, left_out)
+    loose = [] if open_ is None else _barely_held(at, best_x, open_)
+    for line in [*thin, *loose]:
         say(said(f"warning: {line}"))
     remember(reason)
     return Result(
@@ -2407,7 +2502,7 @@ def run(
         best_x,
         before,
         best_values,
-        table,
+        answers,
         rows,
         reason,
         drawn_before,
@@ -2419,6 +2514,8 @@ def run(
         apart,
         left_out,
         thin,
+        open_,
+        loose,
     )
 
 
@@ -2512,6 +2609,9 @@ def write(result: Result, folder: Path) -> Path:
             "highest": [s.hi for s in at.shifts],
             "at_limit": [bool(v <= s.lo + 1e-9 or v >= s.hi - 1e-9) for s, v in zip(at.shifts, result.x)],
             "cells": [len(s.cells) for s in at.shifts],
+            "could_be_off": pl.Series(
+                [None] * len(at.shifts) if result.open is None else result.open, dtype=pl.Float64
+            ),
         }
     )
     shifts.write_csv(out / "shifts.csv")
@@ -2657,6 +2757,7 @@ def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
         "notes": result.plan.notes,
         "apart": result.apart,
         "few": result.few,
+        "loose": result.loose,
         "targets": [counts(m) for m in targets],
     }
 
