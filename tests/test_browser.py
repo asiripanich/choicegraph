@@ -488,6 +488,18 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     assert "f.households=income" in page.url
 
 
+def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
+    """The segment has income < 60000, which 60000 itself is not in."""
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_label("Saved segment").select_option("low_income")
+    page.get_by_role("button", name="Change the filter income < 60000").click()
+    page.get_by_role("textbox", name="From").fill("20000")
+    page.get_by_text("income >= 20000 and income < 60000").wait_for()
+    page.get_by_role("textbox", name="to", exact=True).fill("50000")
+    page.get_by_role("button", name="Apply filter").click()
+    page.get_by_role("button", name="Change the filter income >= 20000 and income < 50000").wait_for()
+
+
 def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     """What is shown of it stays while it is made, though it is no finished run then."""
     answers: list[str] = []

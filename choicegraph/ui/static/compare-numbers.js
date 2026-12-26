@@ -241,8 +241,10 @@ export const joined = (list) => list.map((c) => list.length > 1 && loose(c.text)
 
 export const oneOf = (column, values) => values.length === 1 ? `${column} == ${quoted(values[0])}` : `${column} in [${values.map(quoted).join(", ")}]`;
 
-export function between(column, from, to) {
-  return [from !== null && `${column} >= ${from}`, to !== null && `${column} <= ${to}`].filter(Boolean).join(" and ");
+// was: the chip that is being changed, whose > and < stay as they are
+export function between(column, from, to, was) {
+  const sign = (end, mark) => was && was[end] && !was[end].same ? mark : `${mark}=`;
+  return [from !== null && `${column} ${sign("from", ">")} ${from}`, to !== null && `${column} ${sign("to", "<")} ${to}`].filter(Boolean).join(" and ");
 }
 
 // a chip in words; says: a value -> what it means, for the columns whose values are known; unit: of its numbers
