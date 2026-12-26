@@ -243,3 +243,16 @@ def test_trace_tells_a_column_that_a_step_names_from_one_it_meets_in_the_whole_t
 
     columns = ("price", "use", "vacant_floorspace", "zone", "floorspace")
     assert [c for c in columns if whole(c)] == ["floorspace"]
+
+
+def test_trace_names_the_steps_that_read_a_column_through_a_derived_one(capsys):
+    """tour_mode reads income_group of its household, which is worked out from income_k, and that from income;
+    accessibility reads every column of tours, which has its household's income_group."""
+    assert cli.main(["trace", "households.income", str(CITY)]) == 0
+    read = capsys.readouterr().out.split("read by:")[1]
+    assert "  travel.tour_mode (through households.income_group, households.income_k)\n" in read
+    assert "  travel.accessibility (through tours.income_group)\n" in read
+    assert cli.main(["trace", "households.income_k", str(CITY), "--json"]) == 0
+    uses = {use["step"]: use for use in json.loads(capsys.readouterr().out)["read"]}
+    assert uses["travel.tour_mode"]["through"] == []  # it names income_k itself
+    assert uses["travel.accessibility"]["through"] == ["tours.income_group"]
