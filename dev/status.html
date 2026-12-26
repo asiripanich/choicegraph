@@ -398,7 +398,8 @@ again with new coefficients.</p></li>
 <li><p><strong>Import ActivitySim configs.</strong> <a class="reference internal" href="import-activitysim.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code></span></a> converts every spec and
 preprocessor row of six ActivitySim 1.6 examples: prototype_mtc, prototype_mtc_extended, prototype_arc,
 prototype_mwcog, and placeholder_psrc and production_semcog (two zones). Each project runs every step as
-imported, SEMCOG's without its four university models
+imported, SEMCOG's without its four university models, and with
+<a class="reference internal" href="import-activitysim.html#shadow-prices"><span class="std std-ref">shadow prices</span></a> where the configs use them
 (<a class="reference internal" href="import-activitysim.html#which-activitysim-examples-import"><span class="std std-ref">which examples import</span></a>).</p></li>
 <li><p><strong>Targets.</strong> The values a <a class="reference internal" href="models/summaries.html#targets"><span class="std std-ref">summary</span></a> should have. Every run says how many are
 inside their tolerance.</p></li>
@@ -432,7 +433,7 @@ run made; no real survey has been fitted.</p></li>
 <ul>
 <li><p>production_semcog's four university models are left out on purpose.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">recode_columns</span></code> is not applied: zone ids are read as they are in the file.</p></li>
-<li><p>Three-zone transit (TVPB) and models in a region's own Python are not imported.</p></li>
+<li><p>Models in a region's own Python are not imported.</p></li>
 </ul>
 </li>
 </ul>

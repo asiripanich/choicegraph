@@ -342,7 +342,8 @@ number per zone and segment, the shadow price, added to each zone's utility as t
 term <code class="docutils literal notranslate"><span class="pre">shadow_price</span></code>. A negative price makes a full zone less attractive; the method
 finds the prices that bring each zone's choosers in line with its supply.</p>
 <p><strong>Coming from ActivitySim:</strong> ActivitySim's three methods (<code class="docutils literal notranslate"><span class="pre">ctramp</span></code>, <code class="docutils literal notranslate"><span class="pre">daysim</span></code> and <code class="docutils literal notranslate"><span class="pre">simulation</span></code>) are here, set in a
-<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block of the location model's own spec in place of <code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>. A fourth,
+<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block of the location model's own spec in place of <code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, which the
+<a class="reference internal" href="../import-activitysim.html#shadow-prices"><span class="std std-ref">import</span></a> writes for you. A fourth,
 <code class="docutils literal notranslate"><span class="pre">expected</span></code>, works for any destination model.</p>
 <p>The model's <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block sets up the process; the shadow prices are what it
 produces. It says <strong>how</strong> to find the prices and <strong>what</strong> to balance:</p>

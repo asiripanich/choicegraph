@@ -447,8 +447,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </div>
 <p>Where <code class="docutils literal notranslate"><span class="pre">network_los.yaml</span></code> names the skims by a pattern (<code class="docutils literal notranslate"><span class="pre">skims*.omx</span></code>), the import looks for the files in the <code class="docutils literal notranslate"><span class="pre">data</span></code>
 folder next to the configs. If yours are elsewhere, name them under <code class="docutils literal notranslate"><span class="pre">skims:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
-<p>A model written in a region's own Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> is not imported, and three-zone transit (TVPB) is not
-supported.</p>
+<p>A model written in a region's own Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> is not imported.</p>
 </section>
 <section id="what-becomes-what">
 <h2>What becomes what<a class="headerlink" href="#what-becomes-what" title="Link to this heading">¶</a></h2>
@@ -481,19 +480,22 @@ supported.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">disaggregate_accessibility.yaml</span></code> and the made-up households</p></td>
 <td><p>the step <code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code> and its template files</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<td><p>a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block in the spec of each location model (<a class="reference internal" href="#shadow-prices">below</a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, read as <code class="docutils literal notranslate"><span class="pre">c.name</span></code> (<a class="reference internal" href="#constants">below</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>: the <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc">final tables</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/trip_matrices.yaml</span></code>: the same OMX files with the same matrix names</p></td>
 </tr>
-<tr class="row-even"><td><p>(none)</p></td>
+<tr class="row-odd"><td><p>(none)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>: the MTC starter's summaries whose columns the project has, for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
 <td><p>not converted: write the summaries you need in <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code></p></td>
 </tr>
 </tbody>
@@ -501,6 +503,111 @@ supported.</p>
 </div>
 <p>The import also sets <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, so that the project draws its choices as
 ActivitySim does.</p>
+</section>
+<section id="shadow-prices">
+<h2>Shadow prices<a class="headerlink" href="#shadow-prices" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/shadow-prices.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/52fb0d89c7ef4f8b0fdbee78f4d3befdaffe997c/videos/shadow-prices.mp4" aria-label="Video: Shadow prices come over too, 1:04"></video>
+<figcaption><strong>Video, 1:04.</strong> The import writes ActivitySim&#x27;s shadow pricing settings into each location model, and the zones fill as well. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Configs with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> give a project that uses shadow prices from its first run. The three methods of
+ActivitySim are all here, and the block has the settings that its method reads, by their names in lower case:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="How the import carries shadow prices over. On the left, shadow_pricing.yaml of ActivitySim: the method, its settings, and the column of jobs or school places that each segment is held to. On the right, the shadow_pricing block that the import writes in school_location.yaml: the same method and settings by their names in lower case, the segment, and the supply as one expression over the segments. A setting that is at its default is left out.">
+  <defs><marker id="cg-ashead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub" x="10" y="18">ActivitySim: one file for all the location models</text>
+  <rect class="cg-box" x="10" y="28" width="340" height="262" rx="10"/>
+  <text class="cg-name" x="24" y="52">shadow_pricing.yaml</text>
+  <text class="cg-sub" x="430" y="18">choicegraph: a block in the spec of each model</text>
+  <rect class="cg-cmd" x="430" y="28" width="440" height="262" rx="10"/>
+  <text class="cg-name" x="444" y="52">school_location.yaml</text>
+  <text class="cg-code" x="444" y="78">shadow_pricing:</text>
+  <text class="cg-code" x="24" y="100">SHADOW_PRICE_METHOD: simulation</text>
+  <text class="cg-code" x="458" y="100">method: simulation</text>
+  <path class="cg-arrow" d="M356,96 L424,96" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="122">MAX_ITERATIONS: 10</text>
+  <text class="cg-code" x="458" y="122">max_iterations: 10</text>
+  <path class="cg-arrow" d="M356,118 L424,118" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="144">FAIL_THRESHOLD: 1</text>
+  <text class="cg-code" x="458" y="144">fail_threshold: 1</text>
+  <path class="cg-arrow" d="M356,140 L424,140" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="166">PERCENT_TOLERANCE: 5</text>
+  <text class="cg-sub" x="196" y="166">the default, so left out</text>
+  <text class="cg-code" x="458" y="166">segment: chooser.school_segment</text>
+  <text class="cg-code" x="24" y="206">school_segmentation_targets:</text>
+  <rect class="cg-c1" x="38" y="217" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="226">university: TOTENR_univ</text>
+  <rect class="cg-c2" x="38" y="239" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="248">highschool: HSENROLL</text>
+  <rect class="cg-c3" x="38" y="261" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="270">gradeschool: AGE0519</text>
+  <path class="cg-arrow" d="M356,224 L424,224" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="458" y="206">supply:</text>
+  <rect class="cg-c1" x="458" y="217" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="472" y="226">where(chooser.school_segment == 3, dest.TOTENR_univ,</text>
+  <rect class="cg-c2" x="472" y="239" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="486" y="248">where(chooser.school_segment == 2, dest.HSENROLL,</text>
+  <rect class="cg-c3" x="486" y="261" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="500" y="270">dest.AGE0519))</text>
+</svg>
+</div>
+<ul class="simple">
+<li><p><strong>What each zone should attract</strong> (<code class="docutils literal notranslate"><span class="pre">supply:</span></code>) is the column that <code class="docutils literal notranslate"><span class="pre">school_segmentation_targets</span></code> or
+<code class="docutils literal notranslate"><span class="pre">workplace_segmentation_targets</span></code> names for each segment with the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method, and the size term with <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> and
+<code class="docutils literal notranslate"><span class="pre">daysim</span></code>.</p></li>
+<li><p><strong>A sample works with every method.</strong> ActivitySim uses <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> and <code class="docutils literal notranslate"><span class="pre">daysim</span></code> only in a run of every household, and by
+default compares the choosers with the size terms as they are. The project scales the size terms to the number of
+choosers. For ActivitySim's way, write <code class="docutils literal notranslate"><span class="pre">scale_targets:</span> <span class="pre">false</span></code> in the block.</p></li>
+<li><p><strong>Saved prices are not read.</strong> ActivitySim starts from a file of its data folder if there is one
+(<code class="docutils literal notranslate"><span class="pre">LOAD_SAVED_SHADOW_PRICES</span></code>). Here a run starts afresh, or from an earlier run with
+<code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">shadow_prices=runs/NAME</span></code> (<code class="docutils literal notranslate"><span class="pre">ctramp</span></code> and <code class="docutils literal notranslate"><span class="pre">daysim</span></code>).</p></li>
+<li><p><strong>What a block can't say</strong> is a line of the report's notes, and the model runs without shadow prices: a segment with no
+column of targets, or <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> with a size term that isn't <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">size)</span></code> with a coefficient of 1.</p></li>
+</ul>
+<details>
+<summary>Checked against ActivitySim</summary>
+<p>ActivitySim 1.6.0 and the imported project ran on all 5,000 households of its 25-zone example, up to 10 rounds, with
+size terms scaled to the choosers in both. The table has the share of people who would have to go to another zone for every
+zone to have its target. Without shadow prices it is 4 to 5% of workers and 6 to 7% of pupils and students. The draws
+differ, so the people do too.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Method</p></th>
+<th class="head"><p>Workers: ActivitySim</p></th>
+<th class="head"><p>Workers: choicegraph</p></th>
+<th class="head"><p>Pupils and students: ActivitySim</p></th>
+<th class="head"><p>Pupils and students: choicegraph</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ctramp</span></code></p></td>
+<td><p>4.9%</p></td>
+<td><p>1.5%</p></td>
+<td><p>4.4%</p></td>
+<td><p>1.4%</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">daysim</span></code></p></td>
+<td><p>3.8%</p></td>
+<td><p>1.1%</p></td>
+<td><p>3.8%</p></td>
+<td><p>3.0%</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">simulation</span></code></p></td>
+<td><p>1.4%</p></td>
+<td><p>1.3%</p></td>
+<td><p>1.6%</p></td>
+<td><p>1.9%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>With so few people <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> and <code class="docutils literal notranslate"><span class="pre">daysim</span></code> do not settle in ActivitySim, which draws new random numbers in each round (unless it
+chooses with explicit error terms). Here every round has the same draws, so only the prices move the choices.</p>
+</details>
+<p><a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">Shadow pricing</span></a> says how each method works and how to change it in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
 </section>
 <section id="import">
 <span id="1-import"></span><h2>1. Import<a class="headerlink" href="#import" title="Link to this heading">¶</a></h2>
@@ -546,7 +653,7 @@ files, so it never writes over an edit. Put the folder under Git before you edit
 <td><p>no</p></td>
 </tr>
 <tr class="row-odd"><td><p>Notes</p></td>
-<td><p>settings the import changed or does not read, such as <code class="docutils literal notranslate"><span class="pre">households_sample_size</span></code> (use <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">N</span></code>), <code class="docutils literal notranslate"><span class="pre">FAILFIX:</span> <span class="pre">drop_and_cleanup</span></code> and <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code>, and rows that convert but may not do what they seem to</p></td>
+<td><p>settings the import changed or does not read, such as <code class="docutils literal notranslate"><span class="pre">households_sample_size</span></code> (use <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">N</span></code>) and <code class="docutils literal notranslate"><span class="pre">FAILFIX:</span> <span class="pre">drop_and_cleanup</span></code>, how the project's <a class="reference internal" href="#shadow-prices">shadow prices</a> differ, and rows that convert but may not do what they seem to</p></td>
 <td><p>read it before the first run</p></td>
 </tr>
 <tr class="row-even"><td><p>Unavailable (-999) made availability</p></td>
@@ -1333,6 +1440,7 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
 <li><a class="reference internal" href="#">Import your ActivitySim configs</a><ul>
 <li><a class="reference internal" href="#which-activitysim-examples-import">Which ActivitySim examples import</a></li>
 <li><a class="reference internal" href="#what-becomes-what">What becomes what</a></li>
+<li><a class="reference internal" href="#shadow-prices">Shadow prices</a></li>
 <li><a class="reference internal" href="#import">1. Import</a></li>
 <li><a class="reference internal" href="#read-the-report">2. Read the report</a></li>
 <li><a class="reference internal" href="#finish-what-is-left">3. Finish what is left</a></li>
