@@ -6,9 +6,10 @@ no data and writes nothing. Words are those of the project (words.py).
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..errors import SpecError
+from ..errors import DataError, SpecError
 from .calibration import _bins_of, _few, _key_said, _shift_said
 
 if TYPE_CHECKING:
@@ -16,28 +17,64 @@ if TYPE_CHECKING:
 
 
 def listed(loaded: "_Loaded") -> list[dict]:
-    """Every calibration by name, with its description; `error` for a file that does not read."""
+    """Every calibration by name, with its description; `error` for a file that does not read, and `stopped` for one that
+    `calibrate --resume` can carry on, in the run of its name."""
     from ..core.settings import calibration
 
     out = []
     for name in calibration.names(loaded.decl.chain):
         try:
             cal = calibration.read(loaded.decl.chain, name)
-            out.append({"name": name, "description": cal.description, "flow": cal.flow, "error": None})
+            stopped = _stopped(loaded, name, cal.flow)
+            out.append(
+                {"name": name, "description": cal.description, "flow": cal.flow, "error": None, "stopped": stopped}
+            )
         except (SpecError, OSError, ValueError) as exc:
-            out.append({"name": name, "description": None, "flow": None, "error": str(exc)})
+            out.append({"name": name, "description": None, "flow": None, "error": str(exc), "stopped": None})
     return out
+
+
+def _stopped(loaded: "_Loaded", name: str, flow: str | None) -> dict | None:
+    """How far a calibration came that has more to do: its passes, the best of them, and whether it can be carried on."""
+    from ..core.calibration import calibrate
+    from ..core.saved import runs
+    from ..core.settings.project_decl import ProjectDecl
+
+    folder = runs.run_folder(loaded.decl.root, name)
+    try:
+        if runs.going(runs.said(folder / "run.json")):
+            return None
+    except (OSError, ValueError):  # no run there: only what a stopped one set aside
+        pass
+    try:
+        # read afresh: the plan declares the calibration's own summaries in the project it is given
+        at = calibrate.stopped(ProjectDecl.load(loaded.decl.root, flow=flow), name, folder)
+    except SpecError as exc:
+        return {"passes": None, "refused": str(exc)}
+    if at is None:
+        return None
+    return {
+        "passes": at.passes,
+        "limit": at.limit,
+        "when": at.when,
+        "used_up": at.reason is not None,  # it made all the passes it may, and more may bring it nearer
+        "best": {"number": at.best.number, "met": at.best.inside, "rows": at.best.rows},
+        "refused": at.refused,
+        "changed": at.changed,
+    }
 
 
 def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     """What calibration `name` would do, on the project read with the flow it runs: the target rows it aims at, the numbers it
-    may move, and the steps that a pass runs again. `problems`: why it cannot run."""
-    from ..core.calibration import calibrate
+    may move, and the steps that a pass runs again. `problems`: why it cannot run. Targets from a survey are the ones it gave
+    last, and are worked out here when it has given none."""
+    from ..core.calibration import calibrate, observed
     from ..core.project import Project
     from ..core.settings import calibration
     from ..core.settings.project_decl import ProjectDecl
 
-    cal = calibration.read(loaded.decl.chain, name)
+    asked = calibration.read(loaded.decl.chain, name)
+    cal = observed.as_last(loaded.decl, asked)
     out: dict = {
         "name": name,
         "file": ws._shown(cal.file),
@@ -47,6 +84,13 @@ def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     }
     if loaded.graph.problems:  # lint says them, and the command would stop at them
         return {**out, "plan": None}
+    if any(
+        g.surveyed and not Path(last.file or "").is_file() for g, last in zip(asked.targets, cal.targets, strict=True)
+    ):
+        try:
+            cal = observed.worked_out(loaded.decl, asked, say=lambda _: None)
+        except (SpecError, DataError) as exc:
+            return {**out, "problems": [str(exc)], "plan": None}
     # read afresh: the plan declares the calibration's own summaries in the project it is given
     light = Project(ProjectDecl.load(ws.root, flow=loaded.graph.flow), None, build=False)
     light.graph = loaded.graph

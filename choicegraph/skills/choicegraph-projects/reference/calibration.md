@@ -253,6 +253,8 @@ model the shifts change: the models' probabilities are not kept, because they ca
 
 `--sample` and the other options of the run are the ones it had; you need not give them again.
 
+In the [browser app](ui.md#a-calibration), the same is a button: **Carry on from pass 2**.
+
 <details>
 <summary>What it checks before it goes on</summary>
 

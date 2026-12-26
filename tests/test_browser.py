@@ -381,7 +381,7 @@ def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrat
     sees(page, "Before and after")
 
 
-def test_a_calibration_starts_from_the_app_and_each_pass_shows_as_it_ends(to_calibrate, page):
+def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_calibrate, page):
     go(page, to_calibrate, "run")
     page.get_by_role("button", name="Calibrate it").click()
     what = page.get_by_role("region", name="What it will do")
@@ -390,7 +390,10 @@ def test_a_calibration_starts_from_the_app_and_each_pass_shows_as_it_ends(to_cal
     assert "7 target rows" in said and "in 3 groups" in said
     assert page.locator(".step.again").count() == 1  # tour_mode, the last step and the one that reads the numbers
     page.get_by_text("choicegraph calibrate modes,").wait_for()
+    page.get_by_label("Passes, at most").fill("1")
     page.get_by_role("button", name="Start the calibration").click()
+    page.get_by_role("button", name="Carry on from pass 1").click(timeout=60_000)  # it used up its pass
+    page.get_by_text("calibrate modes --resume --passes 6").first.wait_for()
     page.get_by_role("button", name="See the report").wait_for(timeout=60_000)
     went = page.get_by_role("region", name="Passes").inner_text()
     assert "Pass 1" in went and "7 of 7 target rows met" in went

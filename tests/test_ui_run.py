@@ -455,3 +455,37 @@ def test_a_calibration_from_the_app_shows_its_passes_and_a_stopped_one_puts_the_
     st = wait(lambda s: not s["running"])
     assert (st["status"], st["put_back"]) == ("stopped", True) and st["calibration"]["passes"]
     assert {f: f.read_bytes() for f in (root / "scenarios").iterdir()} == was
+
+
+def test_a_stopped_calibration_is_carried_on_from_the_app(tmp_path):
+    root = calibration_city.make(tmp_path / "city")
+    (root / "local.yaml").write_text("options: {households: 600}\n")
+    ws = Workspace(root)
+    runner = ws.runner
+
+    def wait(until):
+        for _ in range(600):
+            st = runner.status()
+            if until(st):
+                return st
+            time.sleep(0.05)
+        raise AssertionError(st)
+
+    def stopped():
+        return ws.calibrations()["calibrations"][0]["stopped"]
+
+    assert stopped() is None
+    runner.start({"calibration": "modes", "passes": "1"})  # it uses up the passes it may make
+    wait(lambda s: not s["running"])
+    at = stopped()
+    assert (at["passes"], at["used_up"], at["refused"], at["changed"]) == (1, True, None, [])
+    assert at["best"]["number"] == 1 and at["best"]["met"] < at["best"]["rows"] == 7
+
+    asked = {"calibration": "modes", "resume": True, "sample": "9", "passes": "6", "replace": "modes"}
+    runner.start(asked)
+    st = wait(lambda s: not s["running"])
+    assert st["command"] == "choicegraph calibrate modes --resume --passes 6"
+    done = st["calibration"]
+    assert (st["status"], done["from"], done["limit"]) == ("finished", 1, 6)
+    assert [p["number"] for p in done["passes"]] == list(range(1, len(done["passes"]) + 1))
+    assert done["passes"][-1]["met"] == 7 and stopped() is None

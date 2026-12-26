@@ -2,7 +2,7 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, labelOf, plural, soft, stageName } from "./common.js";
 import { beside, start, writeHash } from "./compare-state.js";
-import { CalibrateForm, Going } from "./calibrate.js";
+import { CalibrateForm, CarryOn, Going } from "./calibrate.js";
 import { Calibration } from "./calibration.js";
 import { Problems } from "./problems.js";
 
@@ -41,7 +41,7 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
     let stop = false;
     api("calibrations").then((d) => { if (!stop) setList(d.calibrations); }, (e) => { if (!stop) setError(String(e.message || e)); });
     return () => { stop = true; };
-  }, [calibrates, project.signature]);
+  }, [calibrates, project.signature, going]);
   const known = (list || []).find((c) => c.name === aim);
   useEffect(() => {
     if (!known || known.error || going) return;
@@ -88,7 +88,8 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
     html`Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${shown}` : ""}, so a run would stop before it starts.
     <${Problems} problems=${problems} open=${open} here=${here} />`}</div>` : null;
   const again = doing && doing.plan ? new Set(doing.plan.again) : null;
-  const now = active && active.started ? html`<${RunNow} run=${active} stop=${stopRun} stopping=${stopping} seeResults=${seeResults} open=${open} here=${here} />` : null;
+  const cut = calibrates && active && active.started && !going ? (list || []).find((c) => c.name === active.name && c.stopped) : null;  // the one that just stopped
+  const now = active && active.started ? html`<${RunNow} carry=${cut ? html`<${CarryOn} key=${cut.name} c=${cut} send=${send} lint=${!plan || problems.length > 0} />` : null} run=${active} stop=${stopRun} stopping=${stopping} seeResults=${seeResults} open=${open} here=${here} />` : null;
   const shownFirst = calibrates && active && active.calibration;  // how it ended, over the long form of the next
   const kind = (on, to, name) => html`<button class="sht" aria-current=${on ? "true" : "false"} onClick=${() => { if (!on) calibrate(to); }}>${name}</button>`;
   return html`<div class="cols run-cols">
@@ -104,7 +105,7 @@ export function RunScreen({ project, order, open, seeResults, form: typed, setFo
       ${data && !going ? html`<section class="card">
         <nav class="vtabs" aria-label="What to start">${kind(!calibrates, null, "Run the model")}${kind(calibrates, "", "Calibrate it")}</nav>
         ${calibrates ? list ? html`${lint}<${CalibrateForm} list=${list} name=${aim} pick=${calibrate} what=${doing} form=${form} setForm=${setForm} runs=${data.runs}
-          send=${send} lint=${!plan || problems.length > 0} open=${open} here=${here} />` : html`<p class="mut">Reading…</p>` : html`
+          send=${send} lint=${!plan || problems.length > 0} open=${open} here=${here} above=${cut && cut.name} />` : html`<p class="mut">Reading…</p>` : html`
         <div class="run-form">
           <label>Name <input class="mono" value=${form.name === null ? free : form.name} placeholder=${free}
             onInput=${(e) => { setAsking(null); set("name")(e); }} /></label>
@@ -192,7 +193,7 @@ const places = (s) => s.where.map((w) => w.replace(/^(calibration )?pass \d+( ag
 const PEAK = html`<th class="r" title="The most memory of its own the step's process held; in a run in blocks, that of every process added up">peak</th>`;
 
 // what the run prints wraps, but not the lines of its table of steps, whose columns stand under each other
-function RunNow({ run, stop, stopping, seeResults, open, here }) {
+function RunNow({ run, carry, stop, stopping, seeResults, open, here }) {
   const box = useRef(null);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [run.console.length, run.console[run.console.length - 1]]);
   const steps = (run.progress && run.progress.steps) || [];
@@ -217,6 +218,7 @@ function RunNow({ run, stop, stopping, seeResults, open, here }) {
     ${run.shown && run.shown !== run.name ? html`<p class="mut">A run of several seeds. Below is <span class="mono">${run.shown}</span>, the one that started last.</p>` : null}
     ${run.followed ? html`<p class="mut">This page did not start this run: it was started from a shell, or before the app was last started.</p>` : null}
     ${run.calibration ? html`<${Going} c=${run.calibration} running=${run.running} part=${part} busy=${now.length > 0} putBack=${run.put_back} name=${run.name} />` : null}
+    ${carry}
     ${now.length ? html`<p>Now: ${now.map((s) => html`<span class="chip">${s.name}${passOf(s) ? `, ${passOf(s)}` : ""}${places(s) ? ` (${places(s)})` : ""}</span> `)}</p>` : null}
     ${!steps.length && run.put_back && run.calibration ? null : !steps.length ? html`<p class="mut">${run.running ? "Reading the project and the inputs…" : "No step ran."}</p>` : run.calibration ?
       html`<details class="summary" open=${run.running}><summary>Steps of ${part.replace(" again", ", run again")}</summary>${table}</details>` : table}

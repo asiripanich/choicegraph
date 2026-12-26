@@ -441,6 +441,9 @@ details.summary summary { cursor: pointer; }
 .cback > span { color: #6d56b8; font-size: 16px; }
 .cplan details.summary { max-width: 860px; }
 .cfew summary { color: #6f5500; }
+.cgo { border: 1px solid #cfc4ee; background: #f8f6fe; border-radius: 8px; padding: 11px 14px 14px; margin: 4px 0 18px; max-width: 640px; }
+.cgo .run-tools { align-items: center; gap: 14px; }
+.cgo input { width: 64px; margin-left: 6px; border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; color: var(--ink); }
 .cgoing { margin: 10px 0 14px; }
 .cgoing ol { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
 .cgoing li { display: grid; grid-template-columns: 74px minmax(80px, 220px) minmax(150px, max-content) 1fr; gap: 4px 14px; align-items: center; }

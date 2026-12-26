@@ -22,7 +22,7 @@
     POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
                              open: {step, file}: answers that step again too
     POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
-                             saved run it may replace), or `choicegraph calibrate` ({calibration, name, sample, passes});
+                             saved run it may replace), or `choicegraph calibrate` ({calibration, name, sample, passes}; resume: carry on);
                              POST /api/stop stops it
 
 Every /api request carries the token the command printed (the X-Token header), and its Host header must be this

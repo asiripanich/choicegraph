@@ -7,8 +7,9 @@ import { first, labelOf, plural, soft } from "./common.js";
 const passes = (n) => `${n} ${n === 1 ? "pass" : "passes"}`;
 
 // list: the project's calibrations; name: the picked one; what: its plan, once read; form, setForm: what is typed; runs: the
-// saved ones; send(body, form): start it, and what the form holds then; lint: the problems of the project itself, already shown; open: opens a step
-export function CalibrateForm({ list, name, pick, what, form, setForm, runs, send, lint, open, here }) {
+// saved ones; send(body, form): start it, and what the form holds then; lint: the problems of the project itself, already shown; open: opens a step;
+// above: the calibration that the page already offers to carry on
+export function CalibrateForm({ list, name, pick, what, form, setForm, runs, send, lint, open, here, above }) {
   const [asking, setAsking] = useState(null);  // the saved run that a second click replaces
   if (!list.length) return html`<div>
     <p>This project has no calibration yet. One is a file that says which numbers of a model may move, and the targets to meet:</p>
@@ -33,8 +34,10 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, sen
     <ul class="saved cpick" aria-label="Calibrations">${list.map((c) => html`<li class=${c.name === name ? "picked" : ""}>
       <button aria-pressed=${c.name === name ? "true" : "false"} onClick=${() => { setAsking(null); pick(c.name); }}><span class="mono">${c.name}</span>
         ${c.description ? html`<span class="mut sm">${first(c.description)}</span>` : null}
+        ${c.stopped && c.stopped.passes ? html`<span class="mut sm">Stopped after pass ${c.stopped.passes}</span>` : null}
         ${last(c.name) ? html`<span class="mut sm">Last time: ${last(c.name).calibration.met} of ${last(c.name).calibration.rows} target rows met</span>` : null}</button></li>`)}</ul>
     ${trouble.length ? html`<div class="fit bad why">${trouble.map((t) => html`<p>${t}</p>`)}</div>` : null}
+    ${chosen && chosen.stopped && chosen.name !== above ? html`<${CarryOn} key=${name} c=${chosen} send=${send} lint=${lint} />` : null}
     ${chosen && !trouble.length ? what && what.plan ? html`<${Plan} key=${name} what=${what} limit=${Number(form.passes) || what.passes} open=${open} here=${here} />` :
       lint ? null : html`<p class="mut">Reading what it will do…</p>` : null}
     <div class="run-form">
@@ -45,8 +48,27 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, sen
     <p class="mut">Runs <span class="mono">${cmd}</span>, the same as from a shell. It saves to <span class="mono">runs/${to}</span>${replaces ? html`, <strong>replacing the result saved there</strong>` : ""}. Your project does not change until you accept the result.</p>
     ${asking && replaces ? html`<div class="notice" role="alert"><span>The result saved in <span class="mono">runs/${to}</span> is replaced once this one finishes. If you stop it, the saved result comes back.</span>
       <button class="btn" onClick=${() => setAsking(null)}>Keep it</button></div>` : null}
-    <div class="run-tools"><button class="btn strong" disabled=${lint || trouble.length > 0 || !what || !what.plan} onClick=${start}>${asking && replaces ? `Replace runs/${to}` : "Start the calibration"}</button></div>
+    <div class="run-tools"><button class="btn strong" disabled=${lint || trouble.length > 0 || !what || !what.plan} onClick=${start}>${asking && replaces ? `Replace runs/${to}` : chosen && chosen.stopped ? "Start again from pass 1" : "Start the calibration"}</button></div>
   </div>`;
+}
+
+// c: a calibration that can go on, with how far it came (ui/calibrations.py)
+export function CarryOn({ c, send, lint }) {
+  const s = c.stopped;
+  const [typed, setTyped] = useState("");
+  if (!s.passes || s.refused) return html`<section class="cgo" aria-label="Carry on"><p><b>It stopped${s.passes ? ` after pass ${s.passes}` : ""}, and cannot be carried on.</b></p><p class="why">${s.refused}</p></section>`;
+  const least = s.passes + 1;
+  const upTo = typed.trim() || (s.used_up ? String(Math.max(s.limit, 2 * s.passes)) : "");  // the ones done included
+  const wrong = upTo && !(Number(upTo) >= least);
+  const over = s.changed.length > 0;
+  return html`<section class="cgo" aria-label="Carry on">
+    <p><b>${s.used_up ? `It made all its ${passes(s.passes)}, and more may bring it nearer.` : `It stopped after pass ${s.passes}.`}</b>${" "}
+      Best so far: pass ${s.best.number}, with <strong>${s.best.met} of ${s.best.rows}</strong> target rows met.</p>
+    ${over ? html`<p>Changed since: ${s.changed.join("; ")}. So it starts over, and tries the numbers of pass ${s.best.number} in its second pass.</p>` : null}
+    <div class="run-tools"><label>Passes, at most <input class="mono" value=${typed} placeholder=${upTo || s.limit} onInput=${(e) => setTyped(e.target.value)} title="in all, the ones it has made included" /></label>
+      <button class="btn strong" disabled=${lint || wrong} onClick=${() => send({ calibration: c.name, name: c.name, resume: true, passes: upTo, replace: c.name })}>${over ? `Start from pass ${s.best.number}'s numbers` : `Carry on from pass ${s.passes}`}</button></div>
+    ${wrong ? html`<p class="why">Give ${least} or more: the passes it has made count too.</p>` : null}
+  </section>`;
 }
 
 // ---------------------------------------------------------------------- what it will do
@@ -94,8 +116,10 @@ export function Going({ c, running, part, busy, putBack, name }) {
   const last = ended ? c.passes[ended - 1] : null;
   const doing = !running ? null :
     again ? ["Last run", busy ? `the whole model with the numbers of pass ${now}, to save` : "saving the run and its report"] :
+    !ended && c.from ? ["Again", busy ? "running the project up to the numbers that change" : "getting ready to carry on"] :
     now > ended ? [`Pass ${now}`, !busy ? "comparing with the targets" : now === 1 ? "running the project as it is" : "running with the new numbers"] :
     !ended ? ["Pass 1", "getting ready"] :
+    ended === c.from && (now === 0 || (busy && now === ended)) ? [`Pass ${ended}`, "once more, to carry on from it"] :
     busy ? [`Pass ${now}`, "running on to the end of the model"] :
     last.met === last.rows || ended === c.limit ? ["Last run", "saving the run and its report"] : [`Pass ${ended + 1}`, "working out the new numbers"];
   if (!ended && !running) return null;

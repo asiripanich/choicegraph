@@ -274,13 +274,19 @@ A [study](studies.md) made by `choicegraph study` is listed too; it opens on the
 (marked in the run order), and the target rows it **compares** with. Open a line under them for each target with its sample, how far
 each number may move, and the warnings about targets that rest on few observations. When something in the file is wrong, it says what, and the
 button waits. For a quick try, type a number of households.
+Targets [from a survey](calibration.md#targets-from-a-survey) show as they were worked out last, or are worked out as you pick the calibration.
 
 ![a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)
 
 **While it runs**, each pass has a bar with how many target rows it met. The pass that it keeps at the end is marked. **See the report**
 opens [its report](#the-report-of-a-calibration) once it is done. Your project does not change until you accept the result, with the command that the report shows.
 
-**Stop** ends it, and the last result is back as it was.
+![a stopped calibration: its two passes, the last result put back, and a button that carries on from pass 2](https://cg.amarin.dev/stable/_images/ui-calibrate-stopped.png)
+
+**When it stopped**, by **Stop** or a failure, the last result is back as it was, and the passes are kept: **Carry on from pass 2** goes on
+from there ([`--resume`](calibration.md#carry-on-a-calibration-that-stopped)). One that used up its passes can have more in the same way.
+If its targets changed since, the box says so, and it starts over from the best numbers so far. The app offers this for a calibration
+saved under its own name; for one with another name, use the command line.
 
 A finished calibration is a run and a scenario of its name, so the Compare tab puts it beside other runs. **Calibrate again**, on its results, comes back here.
 A calibration started from a shell shows here too.

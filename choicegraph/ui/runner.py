@@ -94,6 +94,8 @@ def command(root: Path, args: dict) -> list[str]:
     passes = str(args.get("passes") or "").strip()
     if passes and (not passes.isdecimal() or int(passes) < 1):
         raise SpecError(f"passes: {passes!r} is not a number of passes, 1 or more")
+    # one that carries on keeps the options it had
+    form = {"passes": "--passes"} if args.get("resume") else {"sample": "--sample", "passes": "--passes"}
     return [
         *cmd,
         "calibrate",
@@ -101,7 +103,8 @@ def command(root: Path, args: dict) -> list[str]:
         str(root),
         "--name",
         name,
-        *_flags(args, {"sample": "--sample", "passes": "--passes"}),
+        *(["--resume"] if args.get("resume") else []),
+        *_flags(args, form),
     ]
 
 
@@ -247,7 +250,7 @@ class Runner:
         self.cmd: list[str] = []
         self.name = ""
         self.flow = ""  # the flow asked for; empty: the first of run:
-        self.calibration: dict | None = None  # {name, limit, passes} of a calibration, with the passes last seen
+        self.calibration: dict | None = None  # {name, limit, passes, from} of a calibration: the passes last seen
         self.started = 0.0
         self.ended: float | None = None
         self.output: Path | None = None  # what the run prints, until its folder has a run.log
@@ -266,8 +269,8 @@ class Runner:
             if self.running():
                 raise SpecError(f"run {self.name} is still going; stop it first")
             cmd = command(self.root, args)
-            aim = self._aim(str(args.get("calibration") or ""))
             folder = runs.run_folder(self.root, cmd[cmd.index("--name") + 1])
+            aim, carried = self._aim(str(args.get("calibration") or ""), folder if args.get("resume") else None)
             if folder.exists() and args.get("replace") != folder.name:
                 raise SpecError(
                     f"runs/{folder.name} holds a saved run; give this one another name, or say it replaces it"
@@ -288,17 +291,24 @@ class Runner:
                 )
             self.flow = aim.flow or "" if aim else str(args.get("flow") or "").strip()
             limit = aim and int(cmd[cmd.index("--passes") + 1] if "--passes" in cmd else aim.passes)
-            self.calibration = {"name": aim.name, "limit": limit, "passes": []} if aim else None
+            self.calibration = {"name": aim.name, "limit": limit, "passes": [], "from": carried} if aim else None
             self.cmd, self.started, self.ended = cmd, time.time(), None
             self.told_to_stop, self.followed = False, None
         return self.status()
 
-    def _aim(self, name: str) -> "Calibration | None":
-        """The calibration of a name, read from its file; None for no name."""
+    def _aim(self, name: str, carry_on: Path | None) -> "tuple[Calibration | None, int | None]":
+        """The calibration of a name, read from its file, and the pass that it carries on from, of one stopped in the run's
+        folder `carry_on`; None for no name, and for one that starts over."""
+        from ..core.calibration import calibrate
         from ..core.settings import calibration
         from ..core.settings.project_decl import ProjectDecl
 
-        return calibration.read(ProjectDecl.load(self.root).chain, name) if name else None
+        if not name:
+            return None, None
+        decl = ProjectDecl.load(self.root)
+        aim = calibration.read(decl.chain, name)
+        at = calibrate.stopped(ProjectDecl.load(self.root, flow=aim.flow), name, carry_on) if carry_on else None
+        return aim, at.passes if at is not None and not at.changed else None
 
     def console(self) -> list[str]:
         """The last lines the run printed."""
@@ -427,14 +437,16 @@ class Runner:
             "message": message,
             "console": self._tail(folder / "run.log"),
             "progress": _failed_steps(progress, status),
-            "calibration": {"name": None, "limit": None, "passes": passes_of(folder)} if calibrates else None,
+            "calibration": {"name": None, "limit": None, "passes": passes_of(folder), "from": None}
+            if calibrates
+            else None,
             "put_back": False,
         }
 
     def status(self) -> dict:
         """The run the app started (or follows): its command, whether it goes, its output, and its steps so far.
         shown: the run whose steps they are, name/seed_K in a run of several seeds. seconds: None until it has begun.
-        calibration: its passes so far, of a calibration. put_back: the run it was to replace is there again."""
+        calibration: of a calibration, its passes so far (from: the one it carried on from). put_back: the run it was to replace is there again."""
         from ..core.saved import runs
 
         if not self.running():
