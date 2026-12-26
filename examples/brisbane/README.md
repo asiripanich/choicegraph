@@ -54,7 +54,8 @@ The fitted values are in `project/coefficients/`. Those in `project/packages/act
 - **The files are pinned.** [sources.csv](sources.csv) has the address, licence and SHA-256 of each. If a publisher has replaced
   one, the build stops and names it. It never goes on with other data without saying so.
 - **Two publishers do not keep old files.** Translink writes each new timetable over the last, and Overture Maps deletes a release
-  after about two months. Give the build a folder or web address that has the old ones (`--copies`), or take today's
+  after about two months. So the build takes the timetable, the roads and the places from
+  [our copies](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1). To take today's instead, name the file
   (`--new seq_gtfs.zip`), and expect other numbers.
 - **Every estimate can be checked.** `build.py --estimate` fits all the models again from their starting values, in the order they
   need each other, and prints the largest difference from the values here.

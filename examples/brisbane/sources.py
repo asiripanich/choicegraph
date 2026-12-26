@@ -2,8 +2,8 @@
 
 `sources.csv` has every file's address, licence and checksum. A file that is not the same any more stops the build, which says
 which one it is: a model from other data is another model. Two publishers do not keep their old files. Translink puts each new
-timetable at the same address, and Overture deletes a release after about two months. Their files have to come from a copy
-(`copies`, a folder or a web address)."""
+timetable at the same address, and Overture deletes a release after about two months. The list has the address of a `copy` of
+their files, which comes first."""
 
 from __future__ import annotations
 
@@ -96,7 +96,8 @@ def get(folder: Path, copies: str | None = None, new: tuple[str, ...] = ()) -> d
     rows, wrong = list(csv.DictReader(LIST.open(encoding="utf-8"))), []
     for row in rows:
         path, name = folder / row["file"], row["file"]
-        tries = [row["address"]] if name in new or not copies else [f"{copies.rstrip('/')}/{name}", row["address"]]
+        ours = [f"{copies.rstrip('/')}/{name}"] if copies else []
+        tries = [a for a in (*([] if name in new else [*ours, row["copy"]]), row["address"]) if a]
         why = ""
         while not path.exists() or (
             name not in new

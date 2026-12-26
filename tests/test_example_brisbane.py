@@ -85,7 +85,7 @@ def test_a_file_that_its_publisher_replaced_stops_the_build(scripts, tmp_path, m
     pinned = sources.checksum(tmp_path / "copies/timetable.zip")
     (tmp_path / "today.zip").write_text("this month")
     (tmp_path / "list.csv").write_text(
-        f"what,file,address,licence,bytes,sha256\ntimetable,timetable.zip,{tmp_path / 'today.zip'},,,{pinned}\n"
+        f"what,file,address,copy,licence,bytes,sha256\ntimetable,timetable.zip,{tmp_path / 'today.zip'},,,,{pinned}\n"
     )
     monkeypatch.setattr(sources, "LIST", tmp_path / "list.csv")
     with pytest.raises(SystemExit, match=r"timetable.zip: it is not the file"):

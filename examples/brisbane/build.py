@@ -6,8 +6,9 @@ The first run downloads 420 MB into WORK/data and takes about 7 minutes. It make
 times, and the survey's tables. They go to `project/inputs/` and `survey/inputs/`, which git does not keep. The survey of 2025 and
 2026 is the base year: it goes to WORK/base_year, and no model is estimated on it.
 
-`sources.csv` holds every file's address and checksum. When a publisher has replaced a file, the build stops and names it;
-`--copies` says where the old ones are (a folder or a web address), `--new FILE` takes today's instead.
+`sources.csv` holds every file's address and checksum, and where our copy is of a file that its publisher will replace. When a file
+is another one, the build stops and names it; `--copies` says where the right ones are (a folder or a web address), `--new FILE` takes
+today's instead.
 
 `--estimate` fits every model from its starting values in the order they need each other, in a copy of the project under WORK, and
 says how far the result is from the values in `project/coefficients/`. About 6 minutes."""

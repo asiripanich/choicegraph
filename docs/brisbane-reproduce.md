@@ -21,16 +21,16 @@ On another kind of machine the last digits may differ.
 [sources.csv](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/sources.csv) has the address, the licence and the
 SHA-256 checksum of each file. The build never goes on with other data without saying so.
 
-| File | What its publisher does | If it is gone |
+| File | What its publisher does | Where the build gets it |
 | --- | --- | --- |
-| Travel survey | has kept its old releases so far | a kept copy: the licence allows one |
-| Census areas | a file in a public repository | the Bureau of Statistics publishes the same areas |
-| **Timetable** | writes each new one **over the last** | a kept copy, or today's |
-| **Roads and places** | deletes a release after **about two months** | a kept copy, or today's |
+| Travel survey | has kept its old releases so far | the publisher |
+| Census areas | a file in a public repository | the publisher |
+| **Timetable** | writes each new one **over the last** | [our copy](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1), then the publisher |
+| **Roads and places** | deletes a release after **about two months** | [our copy](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1), then the publisher |
 
 ```console
-$ python examples/brisbane/build.py --copies FOLDER     # has the kept files
-$ python examples/brisbane/build.py --new seq_gtfs.zip  # takes today's
+$ python examples/brisbane/build.py --new seq_gtfs.zip  # takes today's timetable
+$ python examples/brisbane/build.py --copies FOLDER     # has files that you kept yourself
 ```
 
 With today's file everything still runs, and the estimates come out a little different.
