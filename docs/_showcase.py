@@ -5,7 +5,7 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
 
     coefficients.txt                         `choicegraph coefficients` on one of the MTC example's specs
     colours.html, lint-problems.txt          what each colour of a command's output means, and `choicegraph lint` on a misspelt name
-    video-*.html, videos.html                the videos, from the table in docs/_videos.py
+    video-*.html, videos.html, videos-app.html  the videos, from the table in docs/_videos.py
     workflow.html, loop.html, run-flow.html, choice-log.html and the rest  the diagrams in docs/_static/, as figures
 
 Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
