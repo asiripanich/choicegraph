@@ -40,6 +40,7 @@ A model written in a region's own Python in `extensions/` is not imported.
 | `settings.yaml`: `input_table_list` | `inputs:` in `project.yaml` |
 | `settings.yaml`: `models:` | the run order: the steps in `packages/activitysim/package.yaml` |
 | a model's YAML, spec CSV and coefficients CSV | `packages/activitysim/models/<model>.yaml` and its CSV ([below](#how-a-spec-is-converted)) |
+| the mode choice that a `LOGSUM_SETTINGS` names, when `models:` does not run it | its spec, which the logsums read, without a step |
 | `annotate_persons.csv` and the other annotate files | derived columns in the package's `entities.yaml` |
 | a model's preprocessor | that spec's `prepare:` block |
 | `school_escorting.yaml` and its specs | a model for each of its three choices, and the MTC starter's steps that give the tours their escorts |
@@ -172,9 +173,13 @@ Some of ActivitySim's ways to write a row need care:
 - **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land
   use columns that `destination_choice_size_terms.csv` gives, with the row's own coefficient. A zone with no size
   is not available.
+- **A destination choice with no `LOGSUM_SETTINGS`**, or a blank one, has no `logsums:`, and a row that reads a logsum reads
+  0, as in ActivitySim. The notes name it.
 - **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut`
   outside its bins, a person whose household has no row in a `groupby`. A comparison with a blank is false, as
-  in pandas.
+  in pandas, and `!=` is true. The import does this for the columns that may be blank: those that a row of the configs
+  tests or fills (`.isna()`, `.fillna(0)`), and those with an empty cell in the data file, also in a -999 row. It looks
+  for the data files in the `data` folder next to the configs, and the notes of the report name those that are not there.
 - **A division of whole numbers by 0** (`df.cars // df.workers`, `%`) is infinite or a blank in a row that starts with
   `@` or makes a column, and 0 in the other rows of a spec, as in ActivitySim. A utility that comes out infinite or
   blank stops the run, here too.
@@ -500,6 +505,7 @@ as `c.costPerMile` in the specs, so a fuel cost is one number to change.
 - the configs folder's own `constants.yaml` (`PTYPE_FULL` and other codes),
 - lists, text, and tables of whole numbers named `*_MAP` (a mode name to its code),
 - a table indexed by a computed value,
+- a table in a row that gives a value to the keys it lacks (`df.area_type.map(WAIT).fillna(0)`), or asks for them (`.notna()`),
 - a number the accessibility step reads (that step does not read `constants.yaml` yet),
 - a constant a spec only compares with `==`, `!=` or `in` (`ID_SAN_FRANCISCO`).
 

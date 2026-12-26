@@ -28,10 +28,13 @@ persons:
     - person_id                # a column: stored, derived, or made by a step
     - household                # a link: written as household_id
     - age_16_p                 # a derived column, by name
-    - household_id: person.household           # a link hop: the person's household
     - workplace_location_logsum: logsum(workplace_location)   # a model's logsum, from the choice log
-    - origin_id: origin        # a link under the name the file gives (zone links are written with _id)
   only: true                   # write just the columns listed (default false: every other column follows)
+trips:
+  columns:
+    - trip_id
+    - household_id: person.household           # a link hop: the household of the trip's person
+    - origin_id: origin        # a link under the name the file gives (zone links are written with _id)
 ```
 
 - **Id columns come first.** A table's own key goes first, then its parent keys nearest to farthest (a trip: its tour, its person, its household), then any other id column such as a zone. The other columns follow.

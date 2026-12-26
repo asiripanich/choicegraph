@@ -90,6 +90,8 @@ can change between releases, and no compatibility shims are kept.
 - **A run held to some of the cores uses those**, on Linux: `--workers auto` under `taskset`, a batch scheduler or a container's set of cores
   (`docker run --cpuset-cpus`) started a block for every core of the machine. A container's limit on processor time (`docker run --cpus 2`) is not
   seen: give `--cores 2` there.
+- **`check(by=)`, `shares(by=)` and `choicegraph explain --by`** take any column of the choosers, also one that the model does not read. The choosers with an
+  empty cell are a group of their own. A column with the name of one of the result's own, such as `alternative`, is refused with a message that says what to do.
 
 ### Python steps
 
@@ -131,6 +133,8 @@ can change between releases, and no compatibility shims are kept.
   are. They looked far outside. The line on a target also names the rows that the run has no value for.
 - **A target for bins of equal width finds its bins.** With `bins: {start: 0, width: 0.1}`, a target row written `0.2,0.3` was set beside 0, since the
   computer's edge is 0.30000000000000004. A calibration to such a target may give other shifts than in 0.2.
+- `calibrate --resume` that starts over, because a target has changed, reports the values from before its own first pass, not those of the calibration
+  that stopped.
 
 ### Estimation
 
@@ -153,6 +157,23 @@ can change between releases, and no compatibility shims are kept.
   by how much. The sample behind each target is beside it, marked where it is small.
 - **Compare uncertainty studies** on the Compare tab: a card says what each study takes as uncertain, side by side, and the Values view shows
   the range of every value, over the draws of a study or over seeds. Click a row of an open decision to see each run as a dot, and what moves it.
+- **What you type is what is kept.** A setting typed over while the one before was being saved could write a number nobody typed (7 and then 20 gave 70), and
+  going back to the old value was lost. A skim and its multiplier typed one after the other lost the first of them, and a mode just added to a class of trip
+  matrices got no people per vehicle.
+- **Compare and Results keep up.** A run made again under its name shows its new numbers in an open Compare page a few seconds after it has finished, and an
+  open Results page says so when an edit makes its run stale. A filter in Compare keeps its `>` or `<` when its other end is changed.
+- **Revert all** and **Revert this model** also put back what was changed in a step before it was taken out.
+- The app opens and edits a YAML file with a tab before a comment, and a CSV of coefficients whose notes have a line break. `calibrate --accept` and
+  `estimate --accept` could cut such a note and leave a CSV that did not load.
+- The app starts and carries on a calibration after the summary of a target from a survey was edited, such as with another `within:`. It refused the target's
+  old CSV, though the command worked it out again. When the survey itself fails, the app names the step that failed.
+
+### Transit
+
+- **Riders ride a line before they get off it.** Between zones that share a stop, the transit skims could show a trip with no minute on board, and riders whom
+  no line serves were assigned all the same. Such riders now ride a line or are counted as having no transit. **Transit skims can differ from those of 0.2.**
+- Transit takes networks that stopped it or gave a skim of 0 before: zones in any order in the skim store, a walk to a stop that goes one way only, and a
+  period in which none of a class's lines run. Of two walk links between the same nodes, riders take the shorter, not both.
 
 ### Coming from ActivitySim
 
@@ -170,6 +191,21 @@ can change between releases, and no compatibility shims are kept.
   value and its file, and shows an expression that it cannot read as it is written.
 - `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
   a trip with no parking zone in reach.
+- **Import a folder again to get these fixes**: a project that an earlier version imported keeps its old specs.
+- **The import reads blanks as pandas does in more places.** A comparison with a blank is false also inside another comparison and in a test of four or more
+  conditions, and a person with a blank is among the others that a row counts. The import now sees `pd.isna(x)`, `np.isnan(x)` and `df['x']`, follows
+  the columns that it names itself, and looks for empty cells in the data files in the `data` folder next to the configs, for -999 rows too. The report
+  names the files that are not there.
+- A -999 row that fills a blank (`df.m.fillna(0) < 30`, where a preprocessor makes `m`) closes the alternative to those with a blank. It stayed open to them.
+- `&` and `|` in a spec's row without `@` join whole comparisons inside every pair of brackets, as in pandas: `time * (a > 1 & b > 2)` became another term.
+- A row that one segment's spec has twice adds twice. It counted once. Columns of 0 and 1 made with `isin` or with several conditions add up: the sum of two was
+  at most 1.
+- A label with two spaces in a row keeps them. It matched nothing in the data.
+- **A short `models:` list imports a project that loads.** The mode choice that a `LOGSUM_SETTINGS` names is imported as a spec without a step when
+  `settings.yaml` does not run it. The location models named a file that was not there, and the report did not say so.
+- A destination choice with a blank `LOGSUM_SETTINGS`, or none, is imported without logsums, and a row that reads one reads 0. The model could not load.
+- A row that gives a value to the keys a constants table lacks (`df.area_type.map(WAIT).fillna(0)`) gives that value, a size-term segment whose weights are all
+  0 has no zone to choose, and any number can be a coefficient in a segment's spec. The first two stopped the run, and the last the import of the model.
 
 ### Model specs
 
@@ -203,6 +239,7 @@ can change between releases, and no compatibility shims are kept.
   the size of a zone.
 - `availability:` works in a spec of the ActivitySim `accessibility` kind: a destination it rules out adds nothing to the column, and a zone with no
   destination left has 0. The column was not a number before, or the run stopped.
+- `isnull(x)` in a spec takes a column of text too, and whole-number alternatives are written in `nests:` as in `alternatives:`, without quotes.
 
 ### What `lint` finds
 
@@ -219,6 +256,8 @@ can change between releases, and no compatibility shims are kept.
 - In other settings of the extensions: a vehicle allocation `column:` that the spec's `prepare:` does not make, unknown settings inside
   `disaggregate_accessibility` (and a run warns when its `where:` matches nothing), person types of the daily pattern that are not lists of
   whole numbers, and a road assignment's `scale:`, `gap:`, `algorithm:`, `periods:`, `max_iterations:`, `cores:` and `pce:`.
+- A scheduling model that stores nothing: its `sequence:` has a `timetable:` and no `keep:`, though its tours have columns for the start and the end. Those
+  columns stayed empty and later models read blanks. The example in the docs had this mistake.
 
 Its messages improved too. A mistake in `entities.yaml`, `run:`, `sample:` or `steps:` has the file and line of the key to change, in the project that wrote it
 when that is a parent, and the nearest name. A `steps.py` that is not Python, and an extension whose code fails, are one line with the place in place of a
@@ -240,6 +279,8 @@ your own are no longer read as writes to a table.
 - **`--workers` takes less work.** The processes of the shared phase divide the zones of an ActivitySim `accessibility` step, where each worked out all of
   them, and the blocks of a project opened by a relative path (`choicegraph run .`) no longer read every spec again: about 2 s of processor time a
   block for the ActivitySim starter.
+- In the browser app, a click on a saved run of the MTC starter takes about 0.15 s of processor time in place of 0.55 s, and typing a number 10 to 20% less.
+- `choicegraph import activitysim` takes 16 to 27% less processor time on three of ActivitySim's examples.
 
 ## 0.2.0 (2026-12-26)
 
