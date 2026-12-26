@@ -166,7 +166,7 @@ def _choose(compiled, data, choosers, origins: pl.Series, J: int, sample_draws, 
             U[:, cols] = compiled.bind(data, df, apply_filter=False).utilities()
         else:  # this origin's drawn pairs, for the tours that drew one
             counts, prob = picks[0][:, cols], picks[1][:, cols]
-            rows = counts.any(axis=1)
+            rows = np.asarray(counts.any(axis=1))
             U[:, cols] = -np.inf
             if rows.any():
                 b = compiled.bind(

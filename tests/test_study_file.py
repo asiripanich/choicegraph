@@ -287,6 +287,15 @@ def test_an_entry_the_project_cannot_vary(city, vary, scenario, match):
         Changes.of(s, ProjectDecl.load(city, scenario=scenario), SKIMS)
 
 
+@pytest.mark.parametrize("named", [None, []])
+def test_a_project_without_skims_varies_none(tmp_path, named):
+    """Whether its store is looked for or not: the entry is at fault, not the name of a skim."""
+    project = copy_city(tmp_path / "city")
+    s = study(project, {"skims": {"bus_fare": HALF}})
+    with pytest.raises(SpecError, match="vary: skims: bus_fare: project.yaml names no skims:"):
+        Changes.of(s, ProjectDecl.load(project), named)
+
+
 def test_a_coefficient_of_a_logsum_varies_by_the_name_a_changed_row_has(city):
     """Every number that `coefficients:` of a scenario can change can vary, by the same name."""
     s = study(city, {"coefficients": {"tour_mode": {"mu": {"sd": "5%"}}}})

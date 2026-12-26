@@ -102,7 +102,7 @@ class Changes:
         places = {(model, c.name): (c.package, c.file) for model, mine in cells.items() for c in mine}
         out = cls(study, decl, numbers, named=skims, places=places)
         entries = [e for e in study.varied if e.heading == SKIMS]
-        if entries and decl.skims is None:
+        if entries and not decl.skims:
             raise SpecError(f"{entries[0].where}: project.yaml names no skims:")
         out.skims = [(e, _skims(e, skims)) for e in entries] if skims is not None else [(e, []) for e in entries]
         _one_factor(out.skims)

@@ -2,7 +2,7 @@
 # CI (`ruff check .` and `ruff format --check .`) stays the gate. Install once per clone: `uv run pre-commit install`.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.9 # same version as the dev group in pyproject.toml
+    rev: v0.17.8 # same version as the dev group in pyproject.toml
     hooks:
       - id: ruff-check
         args: [--fix]
