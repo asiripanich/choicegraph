@@ -40,6 +40,8 @@ import survey
 import targets
 import zones
 
+from choicegraph.engine import load_coefficients
+
 HERE = Path(__file__).resolve().parent
 SCHOOL_DAY = "20270203"  # the Wednesday whose timetable is used, or a like one when a newer timetable does not have it
 # Which estimations may run side by side. The second round reads how easy each place is to reach, which the fit of `modes` says
@@ -154,15 +156,20 @@ def choicegraph(*words: str) -> None:
         raise SystemExit(f"{' '.join(words)}: {done.stdout[-2000:]}{done.stderr[-2000:]}")
 
 
+def values(path: Path) -> pl.DataFrame:
+    """A coefficients file as name, index and value: the alternative is the last of the index, whichever way the file has it."""
+    index = pl.concat_str("index", "alt", separator="/").str.strip_chars("/")
+    return load_coefficients(path).select("name", index.alias("index"), "value")
+
+
 def compared(ours: Path, new: Path) -> None:
-    """How far the values of `new` are from ours, by model."""
+    """How far our values are from those in the files of `new`, by model."""
     print(f"\nThe largest difference from {ours.relative_to(HERE)}/, by model:")
-    for path in sorted(new.glob("*.csv")):
-        if not (ours / path.name).exists():
-            print(f"  {path.stem:32} new")
+    for path in sorted(ours.glob("*.csv")):
+        if not (new / path.name).exists():
+            print(f"  {path.stem:32} not moved")
             continue
-        old, now = (pl.read_csv(folder / path.name, schema_overrides={"index": pl.String}) for folder in (ours, new))
-        both = old.join(now, on=["name", "index"], how="full", coalesce=True, nulls_equal=True, suffix="_new")
+        both = values(path).join(values(new / path.name), on=["name", "index"], how="left", suffix="_new")
         off = both.select((pl.col("value") - pl.col("value_new")).abs().fill_null(float("inf")).max()).item()
         print(f"  {path.stem:32} {len(both):4} coefficients  {off:.2g}")
 
@@ -182,7 +189,7 @@ def estimate(work: Path, say) -> None:
         with ThreadPoolExecutor(len(sides)) as pool:
             list(pool.map(fit, sides))
         fit(sum(sides, ()), "--accept")
-    compared(HERE / "project/coefficients", copy / "project/coefficients")
+    compared(HERE / "project/coefficients", copy / "project/packages/activitysim/models")  # accepted: over the start
 
 
 def calibrate(work: Path, say) -> None:

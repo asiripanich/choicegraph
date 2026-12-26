@@ -1756,7 +1756,7 @@ def test_accept_takes_the_values_the_scenario_holds_now(city, capsys):
     rows.write_text(good + "b_cost,,-0.3\n")
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), "--accept"]) == 2
-    assert "the scenario has rows the calibration did not move (tour_mode: b_cost[])" in capsys.readouterr().err
+    assert "the scenario has rows the calibration did not change (tour_mode: b_cost[])" in capsys.readouterr().err
     rows.write_text(good)
     assert main(["calibrate", "modes", str(city), "--accept"]) == 0
     out = capsys.readouterr().out

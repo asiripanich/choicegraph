@@ -54,7 +54,6 @@ import numpy as np
 import polars as pl
 
 from ... import coef_edit
-from ...engine import KEY_SEP, index_patterns
 from ...errors import DataError, SpecError
 from ...machine.files import insist
 from ...spec import ChoiceModel
@@ -66,7 +65,7 @@ from ..reporting.colour import mark, show
 from ..reporting.progress import within
 from ..reporting.words import and_, note as noted, said
 from ..saved import runs
-from ..settings import calibration, coefficient_rows, fitted, parameters, scenarios
+from ..settings import calibration, coefficient_rows, fitted, parameters
 from ..settings.calibration import Calibration, link_of
 from ..settings.options import STATE_OPTION
 from ..settings.parameters import Cell, Group
@@ -2693,30 +2692,14 @@ def _row_extra(rows: pl.DataFrame) -> pl.DataFrame:
 def file_of(project: "Project", at: Plan) -> Callable[[Cell], str]:
     """The file that gives a cell its value, as cells.csv names it: the CSV of changed rows project.yaml's
     `coefficients:` names, for a cell it gives, else the model's coefficients file."""
-    given = _given(project)
+    given = fitted.given(project)
 
     def shown(cell: Cell) -> str:
         path = at.files[cell.model]
-        row = given.get(path, {}).get((cell.name, _joined(cell.index, cell.alt)))
+        row = given.get(path, {}).get(coefficient_rows.row(cell.name, fitted.joined(cell.index, cell.alt)))
         return fitted.Edits(project.decl).shown(path if row is None else row.source)
 
     return shown
-
-
-def _given(project: "Project") -> dict[Path, dict[tuple[str, str], coefficient_rows.Given]]:
-    """The rows project.yaml's `coefficients:` changes, by the package's own coefficients file."""
-    out = {}
-    for pkg in project.declarations.packages.values():
-        for rel, rows in coefficient_rows.given(project.decl.changed_rows, project.decl.with_named(pkg)).items():
-            found = pkg.find(rel)
-            if found is not None:
-                out[found.resolve()] = rows
-    return out
-
-
-def _joined(index: str, alt: str) -> str:
-    """A cell's place as a CSV of changed rows writes it: the index, with the alternative last."""
-    return KEY_SEP.join(k for k in (index, alt) if k)
 
 
 # ---------------------------------------------------------------------------- accept
@@ -2777,7 +2760,7 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
             f"{run_name}; accept that one (`choicegraph calibrate {cal.name} --accept{again}`), or calibrate again"
         )
     cells = _read_cells(cells_file)
-    cells, lines = _as_in_scenario(cells, held, said)
+    cells, lines = held.now(cells, said, "calibration")
     light = Project(decl, None, build=False)
     steps = {step.label: (pkg, step) for _, pkg, step in _model_steps(light)}
     for name in cells["model"].unique(maintain_order=True):
@@ -2788,24 +2771,8 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
         f"{said}: {{cell}} is {{now}} now, not the {{value}} the calibration started from; run the calibration again"
     )
     fitted.check(light, packages, cells, "before", unlike)
-    own, given = decl.config.resolve(), _given(light)
     edits = fitted.Edits(decl, lines=lines)
-    for (name,), part in cells.group_by(["model"], maintain_order=True):
-        pkg, step = steps[str(name)]
-        _, path = fitted.table_of(light, light._compiled(step)[1])  # type: ignore[misc]  # it has the cells
-        in_file: dict = {}
-        in_rows = []
-        for r in part.filter((pl.col("after") - pl.col("before")).abs() > 0).iter_rows(named=True):
-            at = _joined(r["index"], r["alt"])
-            if path.is_relative_to(own) and (r["name"], at) not in given.get(path, {}):
-                in_file[coefficient_rows.row(r["name"], r["index"]), r["alt"] or "value"] = r["after"]
-            else:
-                in_rows.append((r["name"], at, r["after"]))
-        if in_file:
-            edits.csv(path, in_file)
-            edits.lines.append(f"{edits.shown(path)}: {len(in_file)} cells written")
-        if in_rows:
-            edits.rows(decl.with_named(pkg), pkg.relative(path), str(name), in_rows)
+    edits.cells(light, cells, steps)
 
     def right() -> None:
         now = Project(ProjectDecl.load(decl.root, flow=decl.flow), build=False)
@@ -2936,41 +2903,3 @@ def stopped(decl, name: str, run_folder: Path) -> Stopped | None:
     except (SpecError, DataError, KeyError, ValueError) as exc:
         out.refused = str(exc.args[0] if exc.args else exc)
     return out
-
-
-def _as_in_scenario(cells: pl.DataFrame, held: fitted.Held, said: str) -> tuple[pl.DataFrame, list[str]]:
-    """The cells with the values the scenario holds now: what `run --scenario` runs is what is accepted, a row changed
-    or taken out of the scenario's CSVs by hand included. A row the calibration did not move is refused. Returns the
-    cells and a line for each value that is not the calibration's."""
-    have: dict[tuple[str, str, str], float] = {}
-    for model, file in held.files().items():
-        path = held.path.parent / str(file)
-        if not path.is_file():
-            raise SpecError(f"{said}: scenarios/{held.path.name} names {file}, which is not there")
-        for name, index, value in scenarios.read_coefficients(path, held.path.name).iter_rows():
-            have[(str(model), str(name), str(index))] = float(value)
-    lines: list[str] = []
-    after: list[float] = []
-    used: set[tuple[str, str, str]] = set()
-    for r in cells.iter_rows(named=True):
-        # a row for several keys may be written by hand as one for each
-        each = [_joined(KEY_SEP.join(keys), r["alt"]) for keys in index_patterns(r["index"])]
-        places = [(r["model"], r["name"], at) for at in dict.fromkeys([_joined(r["index"], r["alt"]), *each])]
-        used |= set(places)
-        found = {have[k] for k in places if k in have}
-        at = f"{r['model']}: {r['name']}[{_joined(r['index'], r['alt'])}]"
-        if len(found) > 1:
-            raise SpecError(f"{said}: the scenario gives {at} more than one value; give each row of it the same")
-        value = found.pop() if found else r["before"]
-        if abs(value - r["after"]) > 1e-9 * max(1.0, abs(r["after"])):
-            how = f"the scenario holds {value:g}" if have.keys() & set(places) else "the scenario leaves it out"
-            lines.append(f"{at}: {how}, not the calibration's {r['after']:g}; the scenario's value is the one written")
-        after.append(value)
-    extra = sorted(set(have) - used)
-    if extra:
-        shown = ", ".join(f"{m}: {n}[{i}]" for m, n, i in extra[:5]) + (" ..." if len(extra) > 5 else "")
-        raise SpecError(
-            f"{said}: the scenario has rows the calibration did not move ({shown}); --accept writes only the cells the "
-            f"calibration moved: take them out of the scenario, or change the coefficients file itself"
-        )
-    return cells.with_columns(pl.Series("after", after, dtype=pl.Float64)), lines

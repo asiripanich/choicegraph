@@ -32,7 +32,7 @@ estimation.run). When a fit does not settle, the models that read it are not fit
     runs/<name>/estimation/report.md, estimates.csv, cells.csv, fit.json
     scenarios/<name>_estimated.yaml and a CSV of the changed rows for each model
 
-so the project is run with the new values as any scenario is, and `accept` makes them the project's own `coefficients:`.
+so the project is run with the new values as any scenario is, and `accept` makes them the project's own.
 """
 
 from __future__ import annotations
@@ -1089,9 +1089,10 @@ def scenario(root: str | Path, name: str) -> Held:
 
 
 def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
-    """Make the values of the last fit the project's own: its rows go to the CSVs that project.yaml's `coefficients:`
-    names, and its scenario goes away. Refused, with nothing written, when the fit did not settle or when what it started
-    from has changed: a coefficient, the spec or a logsum of a fitted model. Returns what was done, a line each."""
+    """Make the values of the last fit, as its scenario holds them, the project's own, each where the value it replaces
+    stands (`Edits.cells`), and take the scenario away. Refused, with nothing written, when the fit did not settle or when
+    what it started from has changed: a coefficient, the spec or a logsum of a fitted model. Returns what was done, a
+    line each."""
     said = f"estimate {name} --accept"
     if not (folder / FIT).is_file():
         raise SpecError(f"{said}: {folder} holds no fit; run `choicegraph estimate {name}` first")
@@ -1104,6 +1105,7 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
         raise SpecError(f"{said}: there is no {held.path}: the values were accepted already, or nothing was fitted")
     text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
     cells = pl.read_csv(folder / "cells.csv", schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
+    cells, lines = held.now(cells, said, "estimation")
     project = Project(decl, build=False)
     packages = about["packages"]
     check(
@@ -1114,12 +1116,8 @@ def accept(decl: ProjectDecl, name: str, folder: Path) -> list[str]:
         f"{said}: {{cell}} is {{now}} now, not the {{value}} the fit started from; fit again",
     )
     _check_the_rest(project, about, said)
-    edits = Edits(decl)
-    for model, file in held.files().items():
-        package, step = project._step(f"{packages[model]}.{model}")
-        at = _file_of(package, step)  # type: ignore[arg-type]  # _step finds model steps only
-        assert at is not None  # it was fitted
-        edits.rows(package, at, model, scenarios.read_coefficients(held.path.parent / file, held.path.name).iter_rows())
+    edits = Edits(decl, lines=lines)
+    edits.cells(project, cells, {model: project._step(f"{at}.{model}") for model, at in packages.items()})  # type: ignore[misc]
     edits.write(
         lambda: check(
             Project(ProjectDecl.load(decl.root), build=False), packages, cells, "after", f"{said}: {NOT_THERE}"

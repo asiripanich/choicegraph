@@ -204,13 +204,14 @@ class Given:
     layer: Path
 
 
-def given(rows: Rows, pkg: PackageDecl) -> dict[Path, dict[tuple[str, str], Given]]:
-    """The rows as `apply` puts them in place: {a coefficients file of the package, by its path in it:
-    {(name, index): where the row is given}}, the last to give it."""
-    out: dict[Path, dict[tuple[str, str], Given]] = {}
+def given(rows: Rows, pkg: PackageDecl) -> dict[Path, dict[Row, Given]]:
+    """The rows as `apply` puts them in place: {a coefficients file of the package, by its path in it: {the row, however
+    its index is spaced: where it is given}}, the last to give it."""
+    out: dict[Path, dict[Row, Given]] = {}
     for one, prefix, _, path, part in _each(rows, pkg):
         for name, index in part.select("name", "index").iter_rows():
-            out.setdefault(path, {})[name, index] = Given(one.file, _there(prefix, name), Path(one.by).parent.resolve())
+            given_by = Given(one.file, _there(prefix, name), Path(one.by).parent.resolve())
+            out.setdefault(path, {})[row(name, index)] = given_by
     return out
 
 

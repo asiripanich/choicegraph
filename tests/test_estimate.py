@@ -97,23 +97,28 @@ def test_an_estimation_from_the_file_to_the_project(city, capsys):
 
     assert not holds(ProjectDecl.load(city)) and holds(ProjectDecl.load(city, scenario="modes_estimated"))
     assert ((city / "project.yaml").read_text(), (city / CSV).read_text()) == before
+    capsys.readouterr()
     assert main(["estimate", "modes", str(city), "--accept"]) == 0
-    assert "tour_mode: coefficients/tour_mode.csv" in (city / "project.yaml").read_text()
-    assert (city / CSV).read_text() == before[1]  # the package's own file is not edited
+    assert f"{CSV}: 16 cells written" in capsys.readouterr().out
+    # the numbers beside the model are the ones it uses, and only the fitted ones are other than they were
+    assert (city / "project.yaml").read_text() == before[0] and not (city / "coefficients").exists()
+    was, now = before[1].splitlines(), (city / CSV).read_text().splitlines()
+    changed = [(a.split(",")[0], b.split(",")[0]) for a, b in zip(was, now, strict=True) if a != b]
+    assert {a for a, _ in changed} == {name for name, *_ in new} and all(a == b for a, b in changed)
     assert not list((city / "scenarios").iterdir()) and holds(ProjectDecl.load(city))
-    # once more, from the values it has now: nothing is left to gain, and the project's own rows are changed in place
+    # once more, from the values it has now: nothing is left to gain
     assert main(["estimate", "modes", str(city)]) == 0
     fits = json.loads((city / "runs/modes/estimation/fit.json").read_text())["fits"][0]["log_likelihood"]
     assert fits["fitted"] - fits["now"] < 1e-4
     assert main(["estimate", "modes", str(city), "--accept"]) == 0
-    assert [p.name for p in (city / "coefficients").iterdir()] == ["tour_mode.csv"]
     capsys.readouterr()
     assert main(["estimate", "modes", str(city), "--accept"]) == 2
     assert "accepted already" in capsys.readouterr().err
 
 
-def test_accept_changes_only_the_rows_it_has_new_values_for(city, capsys):
-    """In the project's own CSV, whatever model names it: here the second of two that read tour_mode.csv."""
+def test_accept_changes_each_value_where_it_stands(city, capsys):
+    """In the CSV of changed rows that gives it, whatever model names it (here the second of two that read
+    tour_mode.csv), and in the model's own otherwise. No other line of either changes."""
     again = (city / SPEC).read_text().replace("model: tour_mode\n", "model: tour_mode_again\n")
     (city / "packages/travel/models/tour_mode_again.yaml").write_text(again)
     package = city / "packages/travel/package.yaml"
@@ -127,15 +132,33 @@ def test_accept_changes_only_the_rows_it_has_new_values_for(city, capsys):
     (city / "project.yaml").write_text(
         (city / "project.yaml").read_text() + "coefficients:\n  tour_mode_again: mine.csv\n"
     )
-    was = (city / "project.yaml").read_text()
+    was, own = (city / "project.yaml").read_text(), (city / CSV).read_text()
     ask(city, HEAD + "parameters: [{rows: {tour_mode: [b_cost, 'asc[*/walk]', 'mu[pt]']}, group: each}]\n")
     assert main(["estimate", "modes", str(city)]) == 0
     assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
-    assert "mine.csv: 2 rows changed, 1 rows added" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "mine.csv: 2 rows changed" in out and f"{CSV}: 1 cells written" in out
     assert (city / "project.yaml").read_text() == was and not (city / "coefficients").exists()
     cost, walk, scale = (f"{v:.10g}" for v in table(city).sort("coefficient")["value"].gather([1, 0, 2]))
     new = mine.replace("-0.2\n", f"{cost}\n").replace('"asc",* / walk ,0.90', f"asc,* / walk ,{walk}")
-    assert (city / "mine.csv").read_text() == new + f"mu,pt,{scale}\n"
+    assert (city / "mine.csv").read_text() == new
+    assert (city / CSV).read_text() == own.replace("\nmu,pt,0.6,", f"\nmu,pt,{scale},")
+
+
+def test_accept_of_a_row_that_a_changed_row_splits(city, capsys):
+    """The model's CSV gives both nests one scale and the project changes one of them: the other's new value goes beside
+    it, as its line in the model's CSV is of both."""
+    own = (city / CSV).read_text()
+    own = own.replace("mu,auto,0.7", "mu,auto | pt,0.6").replace("mu,pt,0.6,,,,,,,,nest scale\n", "")
+    (city / CSV).write_text(own)
+    (city / "mine.csv").write_text("name,index,value\nmu,pt,0.5\n")
+    with (city / "project.yaml").open("a") as f:
+        f.write("coefficients: {tour_mode: mine.csv}\n")
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: 'mu[auto]'}}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
+    assert (city / CSV).read_text() == own
+    assert (city / "mine.csv").read_text().startswith("name,index,value\nmu,pt,0.5\nmu,auto,0.")
 
 
 def test_accept_tells_of_a_model_whose_changed_rows_are_in_the_same_csv(city, capsys):
@@ -149,19 +172,44 @@ def test_accept_tells_of_a_model_whose_changed_rows_are_in_the_same_csv(city, ca
     assert "1 rows changed; they are rows of tour_mode_again too, which gets" in capsys.readouterr().out
 
 
-def test_an_accept_that_fails_leaves_no_folder(city, monkeypatch):
-    ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
-    assert main(["estimate", "modes", str(city)]) == 0
-    was = (city / "project.yaml").read_text()
+def test_accept_changes_no_file_of_the_project_it_extends(city, tmp_path, monkeypatch):
+    """The new rows go to a CSV that its project.yaml names, and an accept that fails leaves no trace of it."""
+    child, theirs = tmp_path / "child", (city / CSV).read_text()
+    child.mkdir()
+    (child / "project.yaml").write_text("extends: ../city\n")
+    survey = tmp_path / "survey/project.yaml"
+    survey.write_text(survey.read_text().replace("extends: ../city", "extends: ../child"))
+    ask(child, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
+    assert main(["estimate", "modes", str(child)]) == 0
 
     def check(*asked) -> None:
         if asked[3] == "after":
-            assert (city / "coefficients/tour_mode.csv").exists()
+            assert (child / "coefficients/tour_mode.csv").exists()
             raise SpecError("no")
 
-    monkeypatch.setattr(estimate, "check", check)
-    assert main(["estimate", "modes", str(city), "--accept"]) == 2
-    assert (city / "project.yaml").read_text() == was and not (city / "coefficients").exists()
+    with monkeypatch.context() as patched:
+        patched.setattr(estimate, "check", check)
+        assert main(["estimate", "modes", str(child), "--accept"]) == 2
+    assert (child / "project.yaml").read_text() == "extends: ../city\n" and not (child / "coefficients").exists()
+
+    assert main(["estimate", "modes", str(child), "--accept"]) == 0
+    assert (child / "project.yaml").read_text().endswith("coefficients:\n  tour_mode: coefficients/tour_mode.csv\n")
+    assert (city / CSV).read_text() == theirs
+    assert [p.name for p in (child / "coefficients").iterdir()] == ["tour_mode.csv"]
+
+
+def test_accept_takes_the_values_the_scenario_holds_now(city, capsys):
+    """What `run --scenario` runs is what is accepted: a value changed in the scenario by hand is the one written."""
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: [b_cost, b_pass]}, group: name}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0
+    rows = city / "scenarios/modes_estimated_tour_mode.csv"
+    lines = rows.read_text().splitlines()
+    assert [x.split(",")[0] for x in lines] == ["name", "b_cost", "b_pass"]
+    rows.write_text("\n".join([lines[0], "b_cost,,-0.4", lines[2]]) + "\n")
+    capsys.readouterr()
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0
+    assert "tour_mode: b_cost[]: the scenario holds -0.4, not the estimation's -0.3" in capsys.readouterr().out
+    assert "\nb_cost,,-0.4" in (city / CSV).read_text()
 
 
 def test_a_row_of_several_keys_or_of_a_lone_star_stays_one_coefficient(city, capsys):

@@ -62,6 +62,13 @@ can change between releases, and no compatibility shims are kept.
 - A calibration that stopped at one of its `bounds:` can be run again after `--accept`. The rounding of the shift could leave a coefficient less than
   a millionth over the bound, and the next `lint` or `calibrate` then refused it.
 
+### Settings files
+
+- **`choicegraph estimate NAME --accept` writes the fitted values into the CSV beside the model** when that file is the project's own, as
+  `calibrate --accept` does. Before, they always went to `coefficients/<model>.csv`, and the CSV beside the model kept the numbers
+  the fit had started from. A value of the project that yours `extends:`, or of an extension, still goes there. A value you changed by hand in the
+  scenario `NAME_estimated` is the one that is written; before, `--accept` refused it.
+
 ### The browser app
 
 - **A loop has its own page**, opened by clicking it in the run order, where its two limits are edited: its most passes (`max_iterations`) and the share of demand it stops under
