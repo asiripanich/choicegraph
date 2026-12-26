@@ -335,6 +335,8 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Fixed
 
+- A project's own Python file (`steps.py`, an adapter of `data:`) that two threads load at once reaches both whole. The second
+  could get half a module, and say that it had no such function.
 - Ctrl-C is no longer lost in a run after a step used AequilibraE: a library that comes with it answers Ctrl-C in its own way.
 - Where two models read one coefficients CSV, a scenario's changed rows could be overridden without a word by the project's
   rows under the other model, and a child's by its parent's. The nearest now wins.
