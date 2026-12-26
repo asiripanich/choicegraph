@@ -195,7 +195,8 @@ def main(argv=None):
     for seg, d in segs:
         (y,) = Path(d).glob("*.yaml")
         specs[seg] = load_yaml(y.read_text(encoding="utf-8"))
-        tables[seg] = pl.read_csv(next(Path(d).glob("*.csv")), schema_overrides={"index": pl.String})
+        values = next(Path(d).glob("*.csv"))
+        tables[seg] = pl.read_csv(values, schema_overrides={"index": pl.String}, infer_schema_length=None)
     spec, table, _ = combine(specs, tables, o.by)
     out = Path(o.out)
     out.mkdir(parents=True, exist_ok=True)

@@ -210,7 +210,8 @@ def read(chain: list[Layer], scenario: str | Path) -> Scenario:
 def read_coefficients(path: Path, where: str) -> pl.DataFrame:
     """A scenario's coefficient CSV: the rows it changes, in the columns name, index (optional) and value."""
     try:
-        table = pl.read_csv(path, schema_overrides={"name": pl.String, "index": pl.String}, comment_prefix="#")
+        text = {"name": pl.String, "index": pl.String}
+        table = pl.read_csv(path, schema_overrides=text, comment_prefix="#", infer_schema_length=None)
     except (pl.exceptions.PolarsError, OSError) as exc:
         raise SpecError(f"{where}: cannot read {path.name}: {exc}") from None
     missing = [c for c in ("name", "value") if c not in table.columns]

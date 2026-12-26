@@ -12,6 +12,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.saved import resume
 from choicegraph.core.settings import coefficient_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.scenarios import read_coefficients
 from choicegraph.core.status import status
 from choicegraph.engine import load_coefficients
 from choicegraph.errors import SpecError
@@ -240,6 +241,14 @@ def test_a_space_for_no_index_is_no_index(tmp_path, parent):
     assert values(
         child_of(parent, tmp_path / "child", {"tour_mode": "name,index,value\nb_cost, ,-0.7\n"}), "b_cost"
     ) == [-0.7]
+
+
+def test_a_scenario_may_change_a_hundred_rows_to_whole_numbers_before_one_with_a_fraction(tmp_path):
+    (tmp_path / "quiet.csv").write_text(
+        "name,index,value\n" + "".join(f"b,{i},-999\n" for i in range(100)) + "b,x,-0.25\n"
+    )
+    changed = read_coefficients(tmp_path / "quiet.csv", "scenarios/quiet.yaml")
+    assert changed["value"].to_list() == [-999.0] * 100 + [-0.25]
 
 
 def test_a_file_may_not_change_the_same_row_in_two_forms(tmp_path):

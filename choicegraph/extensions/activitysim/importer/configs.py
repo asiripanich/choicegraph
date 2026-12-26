@@ -245,7 +245,7 @@ def read_table(path: str | Path, *needs: str) -> pl.DataFrame:
 
 def read_numbers(path: str | Path, *needs: str) -> pl.DataFrame:
     """read_table, with a column of numbers as numbers."""
-    return pl.read_csv(read_table(path, *needs).write_csv().encode())
+    return pl.read_csv(read_table(path, *needs).write_csv().encode(), infer_schema_length=None)
 
 
 def header(path: Path) -> list[str]:

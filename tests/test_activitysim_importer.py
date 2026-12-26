@@ -12,7 +12,14 @@ from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.extensions.activitysim.importer import cdap, escorting, segments as asim_segments, spec as imp, ties
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
-from choicegraph.extensions.activitysim.importer.configs import Configs, cut_rows, expression_rows, header, read_table
+from choicegraph.extensions.activitysim.importer.configs import (
+    Configs,
+    cut_rows,
+    expression_rows,
+    header,
+    read_numbers,
+    read_table,
+)
 from choicegraph.extensions.activitysim.importer.periods import Periods
 from choicegraph.extensions.activitysim.importer.translator import CALLS, ImportError_, Translator
 from choicegraph.extensions.activitysim.importer.vehicles import Fleet
@@ -41,6 +48,11 @@ def _coefficients(coefs, template=None):
     if isinstance(coefs, Coefficients):
         return coefs
     return Coefficients(dict(coefs), template or {}, "chooser.purpose" if template else None)
+
+
+def test_a_column_of_numbers_may_be_whole_in_a_hundred_rows_before_one_that_is_not(tmp_path):
+    (tmp_path / "fleet.csv").write_text("age,range\n" + "1,300\n" * 100 + "NA,212.5\n")
+    assert read_numbers(tmp_path / "fleet.csv")["range"].to_list() == [300.0] * 100 + [212.5]
 
 
 def test_a_row_is_a_term_and_its_cells_a_csv_row(tmp_path):
