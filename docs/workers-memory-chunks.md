@@ -91,8 +91,8 @@ What runs where:
 - **Shared:** every step up to the last one where households meet: shadow prices, `with: pnr`, the mean of
   `scale_operating_cost`. With `--workers N` it runs on N processes, each with a share of the households, which add up the zone
   counts of every shadow price round (the choices and prices are those of one process) and the costs behind the mean;
-  with `shadow_pricing:` on a choice among entities, or `with: pnr`, it stays one process and the plan says so. The
-  blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
+  with `shadow_pricing:` on a choice among entities or for choosers of no household (firms), or `with: pnr`, it stays one
+  process and the plan says so. The blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
   An input table that links to two persons or two households, such as lifts, goes by its first link. When two processes
   hold the two households of a row, the run stops and asks for `--workers 1`.
 - **Blocks:** each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row

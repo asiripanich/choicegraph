@@ -8,7 +8,7 @@ import pytest
 
 from blockdata import ENTITIES, city_project, plan_of, shadow_with_tours, whole_run, workplaces
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.packages.phases import COMBINE, ONCE
+from choicegraph.core.packages.phases import COMBINE, ONCE, SHARED
 from choicegraph.core.parallel import blocks
 from choicegraph.core.project import load
 from choicegraph.core.world.layout import Layout
@@ -223,6 +223,30 @@ def test_the_choices_of_a_whole_table_are_logged_once(tmp_path):
     assert outcome.rows == one.log.count() == many.log.count()
     steps = pl.read_csv(Layout(tmp_path / "many").steps)
     assert dict(steps.select("name", "rows").iter_rows())["zone_kind"] == many.view("zones").height
+
+
+FIRMS = "\n  firms: {key: firm_id, attrs: [seg], links: {workplace_zone_id: {to: zones}}}\n"
+
+
+def firms_choose(path: Path, method: str) -> Path:
+    """shadow_with_tours with 480 firms choosing a zone in the place of the persons, by shadow prices too."""
+    project = shadow_with_tours(path, method)
+    work = project / "packages" / "work"
+    edit(work / "entities.yaml", more=FIRMS)
+    edit(
+        project / "data.py", more='    world.add("firms", pl.DataFrame({"firm_id": range(1, 481), "seg": [1] * 480}))\n'
+    )
+    for spec in ("workplace_location.yaml", "workplace_location_sample.yaml"):
+        edit(work / "models" / spec, ("unit: persons", "unit: firms"))
+    return project
+
+
+@pytest.mark.parametrize("method", ["expected", "ctramp"])  # the core's way of finding the prices, and a kind's
+def test_firms_that_share_prices_choose_in_one_process(tmp_path, method):
+    """Each process would hold every firm, and the demand added up over them would count a firm once a process."""
+    plan = plan_of(firms_choose(tmp_path / "project", method))
+    assert not plan.problems and [s.why for s in plan.in_phase(SHARED)] == ["shadow pricing"]
+    assert plan.shared_processes(4) == 1 and "no step in it has households meet" in plan.shared_alone
 
 
 # ------------------------------------------------------------------ rows of no household

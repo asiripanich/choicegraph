@@ -195,7 +195,8 @@ class Kind:
     reason (a short text, "shadow pricing") or None. Every kind says it, with `meets=never`
     when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.
     `summed` says that `run` adds up what they meet over with `step.team`, so that several processes can run the step
-    together, each on its share of the households; without it the step, and those before it, run in one process.
+    together, each on its share of the households; without it, or when the choosers have no households (firms), the
+    step, and those before it, run in one process.
 
     `micro` says why the kind needs one choice for each chooser ("each stop starts where the one before ended"), or is a
     function of the model and the options that does ("" when it doesn't): a fractional run is refused before it starts.

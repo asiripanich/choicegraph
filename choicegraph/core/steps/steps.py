@@ -197,16 +197,18 @@ class ModelStep(StepDecl):
 
     def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
         model, name = self.load(), self.options.get("kind")
+        # each process holds the whole of a table with no households (firms), so its choices would be added up N times
+        divided = self._chooses(partitioned)[0] in partitioned
         if name:
             kind = find_kind(name)
             said = kind.why_meet(model, self.own_options(decl))
             if said:
-                return Meets(said, kind.summed)
+                return Meets(said, kind.summed and divided)
         if isinstance(model, EntityChoice) and model.chooser in partitioned:
             if model.shadow_pricing is not None:
                 return Meets("capacity")
         elif not name and "shadow_pricing" in self.options:
-            return Meets("shadow pricing", summed=True)  # the expected method adds up every chooser's demand
+            return Meets("shadow pricing", summed=divided)  # the expected method adds up every chooser's demand
         return Meets()
 
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
