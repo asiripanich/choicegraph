@@ -207,8 +207,11 @@ def test_a_setting_that_cannot_be_followed_is_said(tmp_path, lots, why):
 
 def test_the_imported_project_runs(tmp_path):
     """Six zones in a row, all homes in 1: 2 and 3 are lots, and 6 has jobs but no railway."""
-    models = yaml.safe_load(FILES["settings.yaml"])["models"][:-2]  # without the subtours, which get no destination here
-    out, _ = imported(tmp_path, settings={"models": models}, tour_mode_choice={"run_atwork_pnr_lot_choice": None})
+    models = yaml.safe_load(FILES["settings.yaml"])["models"][
+        :-2
+    ]  # without the subtours, which get no destination here
+    mode = {"run_atwork_pnr_lot_choice": None}
+    out, _ = imported(tmp_path, settings={"models": models}, tour_mode_choice=mode)
     data = tmp_path / "data"
     data.mkdir()
     zones, n = np.arange(1, 7), 400
