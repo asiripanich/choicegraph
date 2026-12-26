@@ -10,31 +10,32 @@
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
         <title>Calibration - choicegraph 0.2.0</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=370e01cc" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=f26931ef" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -339,12 +340,53 @@
 <h1>Calibration<a class="headerlink" href="#calibration" title="Link to this heading">¶</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> moves the coefficients you name until the <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a> you name meet
 their targets, all of them together and across models. Nothing of the project changes until you accept the result.</p>
-<p><img alt="How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing" src="_images/calibration1.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="calibration-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--cg-rest, #9a96a6)"/></marker>
+    <marker id="calibration-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--cg-rest, #9a96a6)"/></marker>
+  </defs>
+  <text class="cg-title" x="10" y="20">Once</text>
+  <rect x="10" y="30" width="330" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="175" y="49" text-anchor="middle">run up to the first step that reads</text>
+  <text x="175" y="66" text-anchor="middle">a coefficients file the shifts change</text>
+  <rect x="380" y="30" width="150" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="455" y="57" text-anchor="middle">checkpoint</text>
+  <path d="M340 52h38" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#calibration-a)"/>
+
+  <text class="cg-title" x="10" y="112">Each pass</text>
+  <rect x="10" y="122" width="200" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="110" y="141" text-anchor="middle">run on to the last model</text>
+  <text x="110" y="158" text-anchor="middle">a target needs, with the shifts</text>
+  <rect x="250" y="122" width="200" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="350" y="141" text-anchor="middle">keep each of those models'</text>
+  <text x="350" y="158" text-anchor="middle">choosers and term values</text>
+  <rect x="490" y="122" width="220" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="600" y="141" text-anchor="middle">every target row inside</text>
+  <text x="600" y="158" text-anchor="middle">its tolerance? then stop</text>
+  <path d="M210 144h38" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#calibration-a)"/>
+  <path d="M450 144h38" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#calibration-a)"/>
+  <path d="M455 74v20H170v26" stroke="var(--cg-rest, #9a96a6)" fill="none" marker-end="url(#calibration-a)"/>
+
+  <text class="cg-title" x="250" y="206">The solve: no rerun, tens of model calls</text>
+  <rect x="250" y="216" width="460" height="62" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="480" y="236" text-anchor="middle">summaries from the models' probabilities, at any shift values</text>
+  <text x="480" y="253" text-anchor="middle">all shifts moved together until all target rows are as near</text>
+  <text x="480" y="270" text-anchor="middle">as they get (damped Gauss-Newton least squares)</text>
+  <path d="M600 166v48" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#calibration-b)"/>
+  <text x="608" y="194" fill="var(--cg-mid, #5e596b)">not yet</text>
+  <path d="M250 247H110V168" stroke="var(--cg-rest, #9a96a6)" fill="none" marker-end="url(#calibration-b)"/>
+  <text x="118" y="240" fill="var(--cg-mid, #5e596b)">new shifts</text>
+
+  <rect x="10" y="296" width="700" height="28" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="360" y="315" font-size="12" text-anchor="middle">the result: scenarios/NAME.yaml, the best pass in runs/NAME, and a report; --accept makes it the project's own</text>
+</svg>
+</div>
 <p>You write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it. Then four commands:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--calibration<span class="w"> </span>work_modes<span class="w">    </span><span class="c1"># what will move, and for which targets</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w">               </span><span class="c1"># find the shifts, run them, report</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>work_modes<span class="w">                 </span><span class="c1"># what else moved, beside the base run</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w"> </span>--accept<span class="w">      </span><span class="c1"># make the result the project's own</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes    <span class="c"># what will move, and for which targets</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes               <span class="c"># find the shifts, run them, report</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes                 <span class="c"># what else moved, beside the base run</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>      <span class="c"># make the result the project's own</span>
 </pre></div>
 </div>
 <section id="how-to">
@@ -378,13 +420,13 @@ the MTC region. Its work tours share rides and take transit less than the target
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">drive to transit</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># calibrations/work_modes/work_tour_modes.csv
-tour_mode,target
-DRIVEALONEFREE,0.384
-SHARED2FREE,0.209
-SHARED3FREE,0.144
-WALK,0.038
-WALK_LOC,0.066
+<div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/work_modes/work_tour_modes.csv</span>
+<span class="nt">tour_mode,target</span>
+DRIVEALONEFREE,<span class="m">0.384</span>
+SHARED2FREE,<span class="m">0.209</span>
+SHARED3FREE,<span class="m">0.144</span>
+WALK,<span class="m">0.038</span>
+WALK_LOC,<span class="m">0.066</span>
 ...
 </pre></div>
 </div>
@@ -398,7 +440,7 @@ by one number, a <strong>shift</strong>. <code class="docutils literal notransla
 </section>
 <section id="check-it">
 <span id="2-check-it"></span><h3>2. Check it<a class="headerlink" href="#check-it" title="Link to this heading">¶</a></h3>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--calibration<span class="w"> </span>work_modes
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes
 </pre></div>
 </div>
 <p>Lint loads no data. It says how many cells will move, which steps a pass runs, and which models each target is worked
@@ -406,7 +448,7 @@ out from. It writes <code class="docutils literal notranslate"><span class="pre"
 its targets. Read that file before a long calibration.</p>
 <details>
 <summary>What lint prints, and what to read in it</summary>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--calibration<span class="w"> </span>work_modes
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes
 <span class="go">calibrations/work_modes/calibration.yaml: 5 shifts on 41 cells of tour_mode_choice.csv</span>
 <span class="go">calibrations/work_modes/calibration.yaml: a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more</span>
 <span class="go">calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice</span>
@@ -430,7 +472,7 @@ models after it run once, at the end.</p></li>
 </section>
 <section id="run-it">
 <span id="3-run-it"></span><h3>3. Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h3>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes
 <span class="go">...</span>
 <span class="go">pass 1: 13 of 20 target rows inside, the furthest gap at 9.22 tolerances (8.5 s)</span>
 <span class="go">  solved in 1.9 s (14 model calls): expects the furthest gap at 0.19 tolerances</span>
@@ -497,9 +539,9 @@ below, then the shifts, the cells and the passes. This one is of the <a class="r
 <span id="5-keep-it"></span><h3>5. Keep it<a class="headerlink" href="#keep-it" title="Link to this heading">¶</a></h3>
 <p>The shifts are a <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a>, <code class="docutils literal notranslate"><span class="pre">scenarios/work_modes.yaml</span></code>, with the moved rows in a CSV beside it. Run it
 and compare it as any scenario:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w">                                     </span><span class="c1"># the base, if it has not been run</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>work_modes<span class="w">                      </span><span class="c1"># what else moved</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w"> </span>--accept<span class="w">           </span><span class="c1"># make it the project's own</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span>                                     <span class="c"># the base, if it has not been run</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes                      <span class="c"># what else moved</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>           <span class="c"># make it the project's own</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--accept</span></code> runs nothing. Where it writes depends on whose coefficients CSV it is:</p>
@@ -521,7 +563,7 @@ and compare it as any scenario:</p>
 </table>
 </div>
 <p>In the example:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w"> </span>--accept
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>
 <span class="go">project.yaml: coefficients: names coefficients/tour_mode_choice.csv for tour_mode_choice</span>
 <span class="go">coefficients/tour_mode_choice.csv: 41 rows added</span>
 <span class="go">scenarios/work_modes.yaml taken away: the project itself is calibrated now</span>
@@ -641,13 +683,13 @@ the CSV can have its own <code class="docutils literal notranslate"><span class=
 <span class="w">      </span><span class="nt">car_group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">where(person.household.auto_ownership == 0, 'no car', where(person.household.auto_ownership &lt; person.household.num_workers, 'fewer cars than workers', 'a car each'))</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># calibrations/work_modes_by_cars/work_modes_by_cars.csv: a row's own tolerance where few tours stand behind it
-car_group,tour_mode,target,tolerance,n
-a car each,DRIVEALONEFREE,0.4506,,4166
-a car each,SHARED2FREE,0.2021,,4166
-fewer cars than workers,SHARED2FREE,0.2711,0.015,1199
-no car,TNC_SINGLE,0.2033,0.03,246
-no car,WALK_LOC,0.252,0.03,246
+<div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/work_modes_by_cars/work_modes_by_cars.csv: a row's own tolerance where few tours stand behind it</span>
+<span class="nt">car_group,tour_mode,target,tolerance,n</span>
+a car each,DRIVEALONEFREE,<span class="m">0.4506</span>,,<span class="m">4166</span>
+a car each,SHARED2FREE,<span class="m">0.2021</span>,,<span class="m">4166</span>
+fewer cars than workers,SHARED2FREE,<span class="m">0.2711</span>,<span class="m">0.015</span>,<span class="m">1199</span>
+no car,TNC_SINGLE,<span class="m">0.2033</span>,<span class="m">0.03</span>,<span class="m">246</span>
+no car,WALK_LOC,<span class="m">0.252</span>,<span class="m">0.03</span>,<span class="m">246</span>
 ...
 </pre></div>
 </div>
@@ -734,8 +776,8 @@ name it in the calibration:</p>
 <span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">flow</span><span class="p">:</span><span class="w"> </span><span class="nv">demand</span><span class="p p-Indicator">}</span>
 </pre></div>
 </div>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w">              </span><span class="c1"># passes of the flow `demand`</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>--scenario<span class="w"> </span>work_modes<span class="w">         </span><span class="c1"># the loop, with what the calibration found</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes              <span class="c"># passes of the flow `demand`</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--scenario</span> work_modes         <span class="c"># the loop, with what the calibration found</span>
 </pre></div>
 </div>
 <p>The calibration itself holds the road and transit times fixed. Have it hold the ones that the loop settles on, or the loop
@@ -1310,10 +1352,10 @@ because it measures what each shift does before it moves.</p>
 </section>
 <section id="the-command">
 <h2>The command<a class="headerlink" href="#the-command" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>NAME<span class="w"> </span><span class="o">[</span>PROJECT<span class="o">]</span><span class="w"> </span><span class="o">[</span>--passes<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>RUN<span class="o">]</span><span class="w"> </span><span class="o">[</span>--cores<span class="w"> </span>N<span class="o">]</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
 <span class="go">              [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>NAME<span class="w"> </span><span class="o">[</span>PROJECT<span class="o">]</span><span class="w"> </span>--accept<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>RUN<span class="o">]</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span><span class="o">[</span>PROJECT<span class="o">]</span><span class="w"> </span>--calibration<span class="w"> </span>NAME
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--accept</span> [--name RUN]
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> [PROJECT] <span class="na">--calibration</span> NAME
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code> and <code class="docutils literal notranslate"><span class="pre">--option</span></code> are those of <a class="reference internal" href="cli.html#run"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code></span></a>, for the passes and for the
@@ -1370,9 +1412,9 @@ saved run 25 are: one drive alone share was drawn 1.1 points under its target. T
 sample, the larger this noise, and calibrating again does not remove it.</p>
 <p>To see how much a summary moves by chance, run the calibrated model with several seeds and compare. <code class="docutils literal notranslate"><span class="pre">compare</span></code> then gives
 <a class="reference internal" href="scenarios.html#is-the-change-real-or-chance"><span class="std std-ref">the range each change lies in</span></a>:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>--seeds<span class="w"> </span><span class="m">5</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>--scenario<span class="w"> </span>work_modes<span class="w"> </span>--seeds<span class="w"> </span><span class="m">5</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>work_modes
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--seeds</span> <span class="m">5</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--scenario</span> work_modes <span class="na">--seeds</span> <span class="m">5</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes
 </pre></div>
 </div>
 <p>The <code class="docutils literal notranslate"><span class="pre">noise</span></code> column of <code class="docutils literal notranslate"><span class="pre">outputs/&lt;package&gt;/targets/</span></code> says for one run how large the drawing noise of a share is.</p>

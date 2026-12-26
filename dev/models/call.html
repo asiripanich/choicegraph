@@ -10,31 +10,32 @@
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
         <title>Calling one model - choicegraph 0.2.0</title>
-      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=370e01cc" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=f26931ef" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -359,7 +360,23 @@ same answer, and a call does not change a later run.</p>
 <p>The world keeps one state of every table, so after a whole run the tables are as the run ended.
 <code class="docutils literal notranslate"><span class="pre">cg.run_until(name)</span></code> runs in run order up to the step and stops before it, so the call
 sees the tables the step saw. Called again with a later step it carries on from there.</p>
-<p><img alt="A run stopped before one step; the call reads the tables at that point" src="../_images/call-run-until.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="A run stopped before one step; the call reads the tables at that point" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <rect x="10" y="40" width="110" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="65" y="67" text-anchor="middle">make_tours</text>
+  <rect x="150" y="40" width="130" height="44" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/>
+  <text x="215" y="67" text-anchor="middle">tour_mode</text>
+  <rect x="310" y="40" width="130" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="4 3"/>
+  <text x="375" y="67" text-anchor="middle" fill="var(--cg-mid, #5e596b)">od_matrices</text>
+  <rect x="470" y="40" width="110" height="44" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="4 3"/>
+  <text x="525" y="67" text-anchor="middle" fill="var(--cg-mid, #5e596b)">assign</text>
+  <path d="M120 62h30M280 62h30M440 62h30" stroke="var(--cg-rest, #9a96a6)" fill="none"/>
+  <path d="M135 110V90" stroke="var(--cg-rest, #9a96a6)" stroke-width="2"/>
+  <text x="135" y="130" text-anchor="middle" fill="var(--cg-mid, #5e596b)">run_until("tour_mode") stops here</text>
+  <text x="215" y="25" text-anchor="middle" fill="var(--cg-focus, #6d28e8)">cg.model("tour_mode") computes utilities for this</text>
+  <text x="450" y="25" text-anchor="middle" fill="var(--cg-mid, #5e596b)">not run</text>
+</svg>
+</div>
 <p>Inside a demand and supply loop the loop runs to its end, and the tables, the skims and
 the averaged matrices of its last iteration are put back as that iteration found them
 before the step: the call computes utilities for what the final choices saw. A project stopped inside a
@@ -390,7 +407,41 @@ project sets one), whatever the number of choosers:</p>
 choosers asked for. Asking for every chooser is an error past 20 million rows, and the
 error says to pass <code class="docutils literal notranslate"><span class="pre">keys=</span></code> or use <code class="docutils literal notranslate"><span class="pre">logsums()</span></code> or <code class="docutils literal notranslate"><span class="pre">shares()</span></code>.</p></li>
 </ul>
-<p><img alt="Chunks of choosers over every zone" src="../_images/call-destination.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="Chunks of choosers over every zone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <text class="cg-title" x="10" y="18">A destination model computes utilities for every zone, a chunk of choosers at a time</text>
+  <rect x="10" y="34" width="150" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="85" y="58" text-anchor="middle">Chooser rows</text>
+  <text x="85" y="82" text-anchor="middle">prepared once,</text>
+  <text x="85" y="100" text-anchor="middle">filter applied once</text>
+  <text x="85" y="132" text-anchor="middle" fill="var(--cg-mid, #5e596b)">100,000 rows</text>
+  <line x1="160" y1="109" x2="200" y2="109" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#call-destination-a)"/>
+  <rect x="200" y="34" width="160" height="150" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="280" y="58" text-anchor="middle">Chunks</text>
+  <text x="280" y="82" text-anchor="middle">sized to chunk_mb</text>
+  <rect x="215" y="96" width="130" height="18" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)"/>
+  <rect x="215" y="120" width="130" height="18" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)"/>
+  <rect x="215" y="144" width="130" height="18" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)" stroke-dasharray="4"/>
+  <text x="280" y="109" text-anchor="middle" font-size="11">rows x zones, in turn</text>
+  <line x1="360" y1="109" x2="400" y2="109" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#call-destination-a)"/>
+  <rect x="400" y="34" width="150" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="475" y="58" text-anchor="middle">Added up</text>
+  <text x="475" y="82" text-anchor="middle">logsums(): one number</text>
+  <text x="475" y="100" text-anchor="middle">per chooser</text>
+  <text x="475" y="126" text-anchor="middle">shares(): weights</text>
+  <text x="475" y="144" text-anchor="middle">summed, then divided</text>
+  <rect x="570" y="34" width="140" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="640" y="58" text-anchor="middle">Asked for by key</text>
+  <text x="640" y="82" text-anchor="middle" font-size="12">utilities(keys=[...])</text>
+  <text x="640" y="100" text-anchor="middle" font-size="12">probabilities(keys=[...])</text>
+  <text x="640" y="126" text-anchor="middle" font-size="12">terms(key)</text>
+  <text x="640" y="152" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">all choosers: an error past</text>
+  <text x="640" y="167" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">20 million rows</text>
+  <text x="10" y="222" fill="var(--cg-mid, #5e596b)">A coefficient change (also logsum.NAME.coef or sample.coef) binds afresh, chunk by chunk;</text>
+  <text x="10" y="240" fill="var(--cg-mid, #5e596b)">nothing is kept, so memory stays at one chunk.</text>
+  <defs><marker id="call-destination-a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--cg-rest, #9a96a6)"/></marker></defs>
+</svg>
+</div>
 <p>A choice among entities (<code class="docutils literal notranslate"><span class="pre">chooser:</span></code>, <code class="docutils literal notranslate"><span class="pre">alternatives:</span></code>) has its utilities computed on the same tables the run
 reads, with the capacity constants the balance finds on them, so the utilities include the
 shadow price or the price premium the run would settle on. Shadow prices of the
@@ -433,7 +484,30 @@ probabilities equal the logged ones. With the simulation method the choosers who
 chose again on streams of their own, so the call computes utilities for each on the first sample and says
 so. A project stopped before the step has no prices yet and says that too. Any other step
 given <code class="docutils literal notranslate"><span class="pre">shadow=</span></code> is an error.</p>
-<p><img alt="Which steps a call computes" src="../_images/call-kinds.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="Which steps a call computes" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 230" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <text class="cg-title" x="10" y="18">Which model steps a call can compute utilities for on its own</text>
+  <rect x="10" y="34" width="215" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="117" y="58" text-anchor="middle">One plain choice</text>
+  <text x="117" y="82" text-anchor="middle">YAML models, destination,</text>
+  <text x="117" y="100" text-anchor="middle">entity choice</text>
+  <text x="117" y="124" text-anchor="middle">kind: start_end, mode, generation</text>
+  <text x="117" y="160" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">Kind(plain=True)</text>
+  <rect x="245" y="34" width="215" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="352" y="58" text-anchor="middle">Plain, plus terms the kind adds</text>
+  <text x="352" y="82" text-anchor="middle">kind: location</text>
+  <text x="352" y="100" text-anchor="middle">shadow prices of the run</text>
+  <text x="352" y="124" text-anchor="middle">shadow="run" | None | prices</text>
+  <text x="352" y="160" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">Kind(call_inputs=hook)</text>
+  <rect x="480" y="34" width="230" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="595" y="58" text-anchor="middle">Not yet: error names the kind</text>
+  <text x="595" y="82" text-anchor="middle">makes its choosers: participation</text>
+  <text x="595" y="100" text-anchor="middle">rounds: stops, departures</text>
+  <text x="595" y="118" text-anchor="middle">pairs, vehicles by occupancy, CDAP</text>
+  <text x="595" y="160" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">run the step to compute these</text>
+  <text x="10" y="214" fill="var(--cg-mid, #5e596b)">A call never runs the kind's code that writes: the tours' hours, lots and prices are left as they are.</text>
+</svg>
+</div>
 <p>A kind with a hook, <code class="docutils literal notranslate"><span class="pre">Kind(call_inputs=hook)</span></code>, supplies what the call binds beyond the spec: the
 hook gets the call and the <code class="docutils literal notranslate"><span class="pre">shadow=</span></code> argument, and returns <code class="docutils literal notranslate"><span class="pre">{&quot;shadow&quot;:</span> <span class="pre">prices}</span></code> or <code class="docutils literal notranslate"><span class="pre">{}</span></code>.</p>
 <p>Kinds that make the rows they choose among or draw in rounds (participation, stops,
@@ -448,7 +522,31 @@ tables. A call runs the step's own round loop on a copy of the windows and chain
 each round's bound model, reads what was asked of it (utilities, probabilities, shares,
 logsums, terms) and lets it go. The project's windows, chains, tables and choice log are
 not touched, and calling twice gives the same answer.</p>
-<p><img alt="A call runs the round loop on a copy" src="../_images/call-rounds.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="A call runs the round loop on a copy" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270" font-family="Inter, system-ui, sans-serif" font-size="12">
+  <text class="cg-title" x="10" y="18">A call on a model that chooses in rounds runs its round loop on a copy</text>
+  <rect x="10" y="30" width="200" height="130" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="110" y="50" text-anchor="middle">the project (never changed)</text>
+  <text x="110" y="72" text-anchor="middle">windows, chains, tables, log</text>
+  <text x="110" y="94" text-anchor="middle" fill="var(--cg-mid, #5e596b)">copied: windows, chains</text>
+  <text x="110" y="112" text-anchor="middle" fill="var(--cg-mid, #5e596b)">shared: index, tables, log</text>
+  <path d="M210 95h40" stroke="var(--cg-rest, #9a96a6)" stroke-width="2"/>
+  <rect x="250" y="30" width="460" height="130" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="480" y="50" text-anchor="middle">scratch copy</text>
+  <g text-anchor="middle">
+    <rect x="270" y="64" width="90" height="34" rx="5" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)"/><text x="315" y="85">round 1</text>
+    <rect x="380" y="64" width="90" height="34" rx="5" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)"/><text x="425" y="85">round 2</text>
+    <rect x="490" y="64" width="90" height="34" rx="5" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)"/><text x="535" y="85">round 3</text>
+  </g>
+  <path d="M360 81h20M470 81h20" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="480" y="122" text-anchor="middle" fill="var(--cg-mid, #5e596b)">each round's bound model goes to the call: utilities, probabilities, shares</text>
+  <text x="480" y="142" text-anchor="middle" fill="var(--cg-mid, #5e596b)">then it is let go, so one round's cells are in memory at a time</text>
+  <rect x="10" y="180" width="700" height="76" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="360" y="200" text-anchor="middle">forced: the log holds the step's choices</text>
+  <text x="360" y="220" text-anchor="middle">windows and chains first set back to what earlier steps left,</text>
+  <text x="360" y="238" text-anchor="middle">then each round takes the logged choice, not a draw</text>
+</svg>
+</div>
 <ul class="simple">
 <li><p><strong>The step must have run</strong>, so the log holds its choices (a finished run, a loaded one, or a live project that has run past the step). The windows hold every step's choices, so they
 are first set back to what the steps before this one left, by putting their
@@ -488,7 +586,22 @@ A name or alternative the spec does not have is an error that names the closest 
 tables) and redoes only what reads a changed coefficient: the effective coefficients,
 the nest scales, a term that has a parameter inside it (a Box-Cox lambda), the sums and
 the probabilities. The result is bit for bit what a fresh run on the edited CSV gives.</p>
-<p><img alt="A coefficient change redoes only the cheap part" src="../_images/call-recompute.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="A coefficient change redoes only the cheap part" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 190" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <text class="cg-title" x="10" y="22">First call: once</text>
+  <rect x="10" y="32" width="150" height="40" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/><text x="85" y="57" text-anchor="middle">chooser rows, prepare</text>
+  <rect x="175" y="32" width="150" height="40" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/><text x="250" y="57" text-anchor="middle">skim lookups</text>
+  <rect x="340" y="32" width="160" height="40" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/><text x="420" y="57" text-anchor="middle">term values (kept)</text>
+  <path d="M160 52h15M325 52h15" stroke="var(--cg-rest, #9a96a6)"/>
+  <text class="cg-title" x="10" y="112">Each coefficient change: only this</text>
+  <rect x="10" y="122" width="150" height="40" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="85" y="147" text-anchor="middle">effective coefficients</text>
+  <rect x="175" y="122" width="150" height="40" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="250" y="147" text-anchor="middle">sum value × coefficient</text>
+  <rect x="340" y="122" width="160" height="40" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="420" y="147" text-anchor="middle">nests, probabilities</text>
+  <path d="M160 142h15M325 142h15" stroke="var(--cg-rest, #9a96a6)"/>
+  <path d="M420 72v50" stroke="var(--cg-rest, #9a96a6)" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="430" y="100" fill="var(--cg-mid, #5e596b)">kept values are reused</text>
+</svg>
+</div>
 <p><code class="docutils literal notranslate"><span class="pre">m.kept_mb</span></code> says how much is kept. When keeping it would pass the step's <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code>, the
 new call binds afresh instead; it is slower but gives the same numbers. A change that fills
 a blank cell (a term the CSV left out) also binds afresh, as it changes the terms.
@@ -533,7 +646,31 @@ healthy run, rarely past 3 in a table of a few hundred rows. A large <code class
 the probabilities disagree, or the tables the call computes utilities for are not those the model saw (a
 finished run warns when a later step rewrote a column the model reads). A fractional run
 logs the probabilities, so its <code class="docutils literal notranslate"><span class="pre">z</span></code> is 0.</p>
-<p><img alt="z is the gap in shares over what chance gives" src="../_images/call-check.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="z is the gap in shares over what chance gives" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <text class="cg-title" x="10" y="18">check(): the run's draws against the probabilities, in one group</text>
+  <rect x="10" y="34" width="190" height="110" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="105" y="58" text-anchor="middle">Analytic</text>
+  <text x="105" y="82" text-anchor="middle">share = sum of w x p</text>
+  <text x="105" y="100" text-anchor="middle">over the group's total</text>
+  <text x="105" y="124" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">from the model, no draws</text>
+  <rect x="265" y="34" width="190" height="110" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="360" y="58" text-anchor="middle">Simulated</text>
+  <text x="360" y="82" text-anchor="middle">share of the logged</text>
+  <text x="360" y="100" text-anchor="middle">weights the run chose</text>
+  <text x="360" y="124" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">from the choice log</text>
+  <rect x="520" y="34" width="190" height="110" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="615" y="58" text-anchor="middle">z</text>
+  <text x="615" y="82" text-anchor="middle">(simulated - analytic)</text>
+  <text x="615" y="100" text-anchor="middle">/ sqrt(sum w² p (1-p)) / total</text>
+  <text x="615" y="124" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">about 1 in size; past 3, look</text>
+  <line x1="200" y1="89" x2="265" y2="89" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4"/>
+  <line x1="455" y1="89" x2="520" y2="89" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#call-check-a)"/>
+  <text x="10" y="176" fill="var(--cg-mid, #5e596b)">Fractional run: the log holds the probabilities themselves, so z is 0.</text>
+  <text x="10" y="196" fill="var(--cg-mid, #5e596b)">Other coefficients: z says how far the logged choices are from what they give.</text>
+  <defs><marker id="call-check-a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--cg-rest, #9a96a6)"/></marker></defs>
+</svg>
+</div>
 <p>It needs the run's choices, so it works on a finished run and not on a project stopped
 before the step. On a call with other coefficients it says how far the logged choices are
 from what those coefficients give. A destination model streams in chunks, as <code class="docutils literal notranslate"><span class="pre">shares()</span></code>
@@ -549,7 +686,26 @@ same table; see <a class="reference internal" href="../cli.html#explain"><span c
 <span class="n">choicegraph</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"runs/base"</span><span class="p">)</span><span class="o">.</span><span class="n">model</span><span class="p">(</span><span class="s2">"tour_mode"</span><span class="p">)</span>  <span class="c1"># a finished run</span>
 </pre></div>
 </div>
-<p><img alt="Three ways to reach the tables a model saw" src="../_images/call-sources.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="Three ways to reach the tables a model saw" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 200" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <rect x="10" y="20" width="210" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="115" y="44" text-anchor="middle">Live project</text>
+  <text x="115" y="70" text-anchor="middle">run_until("step")</text>
+  <text x="115" y="94" text-anchor="middle">stops before the step</text>
+  <text x="115" y="130" text-anchor="middle" fill="var(--cg-mid, #5e596b)">exact</text>
+  <rect x="245" y="20" width="210" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="350" y="44" text-anchor="middle">Checkpoint</text>
+  <text x="350" y="70" text-anchor="middle">run_until(…, save=folder)</text>
+  <text x="350" y="94" text-anchor="middle">then load(folder).model(…)</text>
+  <text x="350" y="130" text-anchor="middle" fill="var(--cg-mid, #5e596b)">exact</text>
+  <rect x="480" y="20" width="210" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="585" y="44" text-anchor="middle">Finished run</text>
+  <text x="585" y="70" text-anchor="middle">load(folder).model(…)</text>
+  <text x="585" y="94" text-anchor="middle">log rows, log's skim version</text>
+  <text x="585" y="130" text-anchor="middle" fill="var(--cg-mid, #5e596b)">warns if a later step wrote</text>
+  <text x="585" y="148" text-anchor="middle" fill="var(--cg-mid, #5e596b)">a column the model reads</text>
+</svg>
+</div>
 <p>A <strong>checkpoint</strong> is a saved project stopped before a step. It holds the tables, the
 columns python steps attached, the time windows and chains that scheduling fills in, and
 the skim versions the run wrote and still has (links to its files, checked by digest on
@@ -582,11 +738,35 @@ when those are gone or of another run.</p>
 <span class="n">rest</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">"runs/rest"</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>tests/data/city<span class="w"> </span>--packages<span class="w"> </span>travel<span class="w"> </span>--until<span class="w"> </span>accessibility<span class="w"> </span>--out<span class="w"> </span>runs/ck
-<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>--from<span class="w"> </span>runs/ck<span class="w"> </span>--out<span class="w"> </span>runs/rest
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> tests/data/city <span class="na">--packages</span> travel <span class="na">--until</span> accessibility <span class="na">--out</span> runs/ck
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--from</span> runs/ck <span class="na">--out</span> runs/rest
 </pre></div>
 </div>
-<p><img alt="A checkpoint, and what a resume checks before it runs on" src="../_images/call-resume.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="A checkpoint, and what a resume checks before it runs on" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 250" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <text class="cg-title" x="10" y="20">One run</text>
+  <rect x="10" y="30" width="120" height="40" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="70" y="55" text-anchor="middle">make_tours</text>
+  <rect x="160" y="30" width="120" height="40" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="220" y="55" text-anchor="middle">tour_mode</text>
+  <rect x="310" y="30" width="120" height="40" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/>
+  <text x="370" y="55" text-anchor="middle">accessibility</text>
+  <rect x="460" y="30" width="120" height="40" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="520" y="55" text-anchor="middle">later steps</text>
+  <path d="M130 50h30M280 50h30M430 50h30" stroke="var(--cg-rest, #9a96a6)" fill="none"/>
+  <path d="M295 78V100" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/>
+  <text x="295" y="115" text-anchor="middle" fill="var(--cg-focus, #6d28e8)">run_until("accessibility", save="ck")</text>
+  <rect x="150" y="125" width="290" height="50" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="295" y="145" text-anchor="middle">checkpoint folder ck/</text>
+  <text x="295" y="163" text-anchor="middle" font-size="11">tables, log, state, and a hash of each file read</text>
+  <path d="M440 150h60" stroke="var(--cg-rest, #9a96a6)" fill="none"/>
+  <rect x="500" y="125" width="190" height="50" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="595" y="145" text-anchor="middle">cg.resume("ck").finish()</text>
+  <text x="595" y="163" text-anchor="middle" font-size="11">checks the hashes, then runs on</text>
+  <text x="10" y="215" fill="var(--cg-focus, #6d28e8)">changed file a saved step read: refused, naming file and step</text>
+  <text x="10" y="235" fill="var(--cg-mid, #5e596b)">changed file only later steps read: runs on, with the change</text>
+</svg>
+</div>
 <ul class="simple">
 <li><p><strong>The checkpoint is not touched.</strong> The resume copies the choice log to <code class="docutils literal notranslate"><span class="pre">into/state/log</span></code>,
 writes its own skim versions under <code class="docutils literal notranslate"><span class="pre">into</span></code>, and only reads those the checkpoint holds,
@@ -619,9 +799,9 @@ summaries; they are written when the resumed run is saved. A step that writes ta
 <h3>Checkpoints as the run goes<a class="headerlink" href="#checkpoints-as-the-run-goes" title="Link to this heading">¶</a></h3>
 <p>A run can save a checkpoint after each step it wants, so any of them can be carried on
 from later. They are off by default.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>tests/data/city<span class="w"> </span>--packages<span class="w"> </span>travel<span class="w"> </span>--out<span class="w"> </span>runs/base<span class="w"> </span>--checkpoint<span class="w"> </span>all
-<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>tests/data/city<span class="w"> </span>--packages<span class="w"> </span>travel<span class="w"> </span>--out<span class="w"> </span>runs/base<span class="w"> </span>--checkpoint<span class="w"> </span>tour_mode,accessibility<span class="w"> </span>--checkpoint-keep<span class="w"> </span>latest
-<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>--from<span class="w"> </span>runs/base<span class="w"> </span>--resume-after<span class="w"> </span>tour_mode<span class="w"> </span>--out<span class="w"> </span>runs/what_if
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> tests/data/city <span class="na">--packages</span> travel <span class="na">--out</span> runs/base <span class="na">--checkpoint</span> all
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> tests/data/city <span class="na">--packages</span> travel <span class="na">--out</span> runs/base <span class="na">--checkpoint</span> tour_mode,accessibility <span class="na">--checkpoint-keep</span> latest
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--from</span> runs/base <span class="na">--resume-after</span> tour_mode <span class="na">--out</span> runs/what_if
 </pre></div>
 </div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml</span>
@@ -629,7 +809,32 @@ from later. They are off by default.</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{checkpoints:</span> <span class="pre">{steps:</span> <span class="pre">all,</span> <span class="pre">keep:</span> <span class="pre">latest}}</span></code> keeps only the newest.</p>
-<p><img alt="Checkpoints share the files a step did not change" src="../_images/call-checkpoints.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="Checkpoints share the files a step did not change" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 270" font-family="Inter, system-ui, sans-serif" font-size="12">
+  <text class="cg-title" x="10" y="18">checkpoints/ as the run goes (--checkpoint all)</text>
+  <g text-anchor="middle">
+    <text x="150" y="44">001 after make_tours</text>
+    <text x="350" y="44">002 after tour_mode</text>
+    <text x="550" y="44">003 after accessibility</text>
+  </g>
+  <g font-size="11">
+    <rect x="60" y="54" width="180" height="22" rx="4" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="70" y="69">persons.parquet (written)</text>
+    <rect x="60" y="82" width="180" height="22" rx="4" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="70" y="97">tours.parquet (written)</text>
+    <rect x="60" y="110" width="180" height="22" rx="4" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="70" y="125">log/choices/... (written)</text>
+    <rect x="260" y="54" width="180" height="22" rx="4" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/><text x="270" y="69">persons.parquet (same file)</text>
+    <rect x="260" y="82" width="180" height="22" rx="4" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/><text x="270" y="97">tours.parquet (same file)</text>
+    <rect x="260" y="110" width="180" height="22" rx="4" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="270" y="125">log/choices/tour_mode (new)</text>
+    <rect x="460" y="54" width="180" height="22" rx="4" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/><text x="470" y="69">persons.parquet (same file)</text>
+    <rect x="460" y="82" width="180" height="22" rx="4" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/><text x="470" y="97">tours.parquet (same file)</text>
+    <rect x="460" y="110" width="180" height="22" rx="4" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="470" y="125">measure travel.logsum (new)</text>
+  </g>
+  <path d="M240 65h20M240 93h20M440 65h20M440 93h20" stroke="var(--cg-rest, #9a96a6)" stroke-width="2"/>
+  <rect x="10" y="150" width="14" height="14" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/><text x="30" y="162">new bytes on disk: what the step changed</text>
+  <rect x="10" y="172" width="14" height="14" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/><text x="30" y="184">a hard link to the file of the checkpoint before: no new bytes</text>
+  <text x="10" y="216" fill="var(--cg-mid, #5e596b)">--checkpoint-keep latest: delete 001 and 002; 003 keeps every file it links to.</text>
+  <text x="10" y="236" fill="var(--cg-mid, #5e596b)">--from run --resume-after tour_mode resumes from the folder made after that step.</text>
+</svg>
+</div>
 <ul class="simple">
 <li><p>Each is a folder <code class="docutils literal notranslate"><span class="pre">&lt;run</span> <span class="pre">folder&gt;/state/checkpoints/&lt;n&gt;_&lt;package&gt;_&lt;step&gt;/</span></code>, the same folder
 <code class="docutils literal notranslate"><span class="pre">run_until(save=)</span></code> makes, so <code class="docutils literal notranslate"><span class="pre">choicegraph.load</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph.resume</span></code> read it.

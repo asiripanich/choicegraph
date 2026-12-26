@@ -10,31 +10,32 @@
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
         <title>Entities and links - choicegraph 0.2.0</title>
-      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=370e01cc" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=f26931ef" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -340,7 +341,46 @@
 <p>An entity is a table of things that choose or are chosen: households, persons,
 tours, trips, vehicles, zones. A link joins a row to a row of another table, so a
 spec can read anything the chooser is connected to.</p>
-<p><img alt="Trips link to tours, tours to persons, persons to households, and each of them to zones" src="../_images/entities-links.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="Trips link to tours, tours to persons, persons to households, and each of them to zones" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <defs><marker id="entities-links-e" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--cg-rest, #9a96a6)"/></marker></defs>
+  <text class="cg-title" x="10" y="18">Each arrow is a link, named after what it points to</text>
+  <rect x="20" y="40" width="134" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="90" y="68" text-anchor="middle">trips</text>
+  <text x="90" y="88" text-anchor="middle" font-size="12">key: trip_id</text>
+  <rect x="222" y="40" width="126" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="285" y="68" text-anchor="middle">tours</text>
+  <text x="285" y="88" text-anchor="middle" font-size="12">key: tour_id</text>
+  <rect x="417" y="40" width="126" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="480" y="68" text-anchor="middle">persons</text>
+  <text x="480" y="88" text-anchor="middle" font-size="12">as: person</text>
+  <rect x="611" y="40" width="134" height="64" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="675" y="68" text-anchor="middle">households</text>
+  <text x="675" y="88" text-anchor="middle" font-size="12">as: hh</text>
+  <line x1="154" y1="66" x2="220" y2="66" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#entities-links-e)"/>
+  <text x="187" y="59" text-anchor="middle" font-size="12">tour</text>
+  <line x1="348" y1="62" x2="415" y2="62" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#entities-links-e)"/>
+  <text x="382" y="55" text-anchor="middle" font-size="12">person</text>
+  <line x1="348" y1="86" x2="415" y2="86" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4" marker-end="url(#entities-links-e)"/>
+  <text x="382" y="101" text-anchor="middle" font-size="11">participants</text>
+  <text x="382" y="114" text-anchor="middle" font-size="11">(many)</text>
+  <line x1="543" y1="66" x2="609" y2="66" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#entities-links-e)"/>
+  <text x="577" y="59" text-anchor="middle" font-size="11">household</text>
+  <rect x="20" y="190" width="725" height="54" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-mid, #5e596b)"/>
+  <text class="cg-name" x="382" y="222" text-anchor="middle">zones</text>
+  <line x1="90" y1="104" x2="90" y2="188" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#entities-links-e)"/>
+  <text x="98" y="140" font-size="12">origin,</text>
+  <text x="98" y="155" font-size="12">destination</text>
+  <line x1="285" y1="104" x2="285" y2="188" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#entities-links-e)"/>
+  <text x="293" y="150" font-size="12">destination</text>
+  <line x1="480" y1="104" x2="480" y2="188" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#entities-links-e)"/>
+  <text x="488" y="150" font-size="12">work_zone</text>
+  <line x1="675" y1="104" x2="675" y2="188" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#entities-links-e)"/>
+  <text x="683" y="150" font-size="12">home_zone</text>
+  <text x="10" y="272" fill="var(--cg-mid, #5e596b)">Follow the arrows with dots: a trip reads its household's cars as trip.tour.person.household.cars,</text>
+  <text x="10" y="290" fill="var(--cg-mid, #5e596b)">and a person's home zone parking cost as person.household.home_zone.parking_cost.</text>
+</svg>
+</div>
 <p>This page covers what most projects need. Typed columns, checks, links to many
 rows and measures are in <a class="reference internal" href="#advanced">Advanced</a>.</p>
 <section id="entities">

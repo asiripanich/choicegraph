@@ -1,22 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" width="720" height="246" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">
-<rect width="720" height="246" rx="6" fill="#fff"/>
-<text x="16" y="24" font-weight="600">Run time, middle of three runs (shorter is faster)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" width="720" height="246" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Run time, middle of three runs (shorter is faster)</text>
 <text x="252" y="53" text-anchor="end">MTC 100,000 households, 1 core</text>
-<rect x="260" y="40" width="44.6" height="18" rx="3" fill="#257de0"/>
+<rect x="260" y="40" width="44.6" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
 <text x="310.6" y="54">65 s · choicegraph</text>
 <text x="252" y="79" text-anchor="end"></text>
-<rect x="260" y="66" width="300.0" height="18" rx="3" fill="#f47230"/>
+<rect x="260" y="66" width="300.0" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
 <text x="566.0" y="80">437 s · ActivitySim</text>
 <text x="252" y="119" text-anchor="end">MTC 100,000 households, 4 cores</text>
-<rect x="260" y="106" width="22.0" height="18" rx="3" fill="#257de0"/>
+<rect x="260" y="106" width="22.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
 <text x="288.0" y="120">32 s · choicegraph</text>
 <text x="252" y="145" text-anchor="end"></text>
-<rect x="260" y="132" width="152.4" height="18" rx="3" fill="#f47230"/>
+<rect x="260" y="132" width="152.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
 <text x="418.4" y="146">222 s · ActivitySim</text>
 <text x="252" y="185" text-anchor="end">SANDAG 50,000 households, 1 core</text>
-<rect x="260" y="172" width="83.8" height="18" rx="3" fill="#257de0"/>
+<rect x="260" y="172" width="83.8" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
 <text x="349.8" y="186">122 s · choicegraph</text>
 <text x="252" y="211" text-anchor="end"></text>
-<rect x="260" y="198" width="257.4" height="18" rx="3" fill="#f47230"/>
+<rect x="260" y="198" width="257.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
 <text x="523.4" y="212">375 s · ActivitySim</text>
 </svg>

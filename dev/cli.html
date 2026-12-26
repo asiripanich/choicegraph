@@ -10,31 +10,32 @@
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
         <title>Command line - choicegraph 0.2.0</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=370e01cc" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=f26931ef" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -339,7 +340,7 @@
 <h1>Command line<a class="headerlink" href="#command-line" title="Link to this heading">¶</a></h1>
 <p><strong>Every <code class="docutils literal notranslate"><span class="pre">choicegraph</span></code> command, with its options.</strong> The ones you use most are <code class="docutils literal notranslate"><span class="pre">lint</span></code> (check a project without
 data), <code class="docutils literal notranslate"><span class="pre">run</span></code>, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> (why a choice was made). <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">COMMAND</span> <span class="pre">--help</span></code> prints the same options.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>--help
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="na">--help</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">choicegraph</span></code> works the same when the command isn't on your path.</p>
@@ -531,7 +532,7 @@ with 50,000 households (<code class="docutils literal notranslate"><span class="
 from one (<code class="docutils literal notranslate"><span class="pre">docs/capture_mtc_loop.py</span></code> makes it again).</p>
 <section id="lint">
 <h2>lint<a class="headerlink" href="#lint" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>WORK/project
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> WORK/project
 <span class="go">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class="go">extends examples/mtc_small -&gt; activitysim/mtc</span>
 <span class="go">mtc_region: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs</span>
@@ -557,7 +558,7 @@ columns to the tables of the one below it, and lint lists them by table (<code c
 The steps that <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml adds, moves, takes out or changes are listed too (<code class="docutils literal notranslate"><span class="pre">packages/activitysim:</span> <span class="pre">steps:</span> <span class="pre">places</span> <span class="pre">cdap;</span> <span class="pre">takes</span> <span class="pre">out</span> <span class="pre">free_parking;</span> <span class="pre">changes</span> <span class="pre">school_location,</span> <span class="pre">workplace_location</span></code>).</p>
 <p>Each problem is one line, told once however many steps read the file it is in. It starts with the file and line it
 points at, so an editor or terminal can jump there, and names the nearest name for a misspelt one:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>my_project
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project
 <span class="go">my_project: 3 problems</span>
 <span class="go">  - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean 'has_transit_pass'?</span>
 <span class="go">  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log</span>
@@ -583,7 +584,7 @@ overrides.</p>
 </section>
 <section id="config">
 <h2>config<a class="headerlink" href="#config" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>config<span class="w"> </span>examples/mtc_small
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">config</span> examples/mtc_small
 <span class="go">mtc_small: examples/mtc_small</span>
 <span class="go">extends activitysim/mtc: .../extensions/activitysim/projects/mtc</span>
 <span class="go">  method             eet                                                    project.yaml</span>
@@ -603,8 +604,8 @@ it changes named as <code class="docutils literal notranslate"><span class="pre"
 </section>
 <section id="new">
 <h2>new<a class="headerlink" href="#new" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>new<span class="w"> </span>my_city<span class="w"> </span>--from<span class="w"> </span>mtc
-<span class="gp">$ </span>choicegraph<span class="w"> </span>new<span class="w"> </span>my_city<span class="w"> </span>--from<span class="w"> </span>mtc<span class="w"> </span>--copy
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc <span class="na">--copy</span>
 </pre></div>
 </div>
 <p>Makes the folder <code class="docutils literal notranslate"><span class="pre">my_city</span></code>, a project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> the starter: its
@@ -618,7 +619,7 @@ fixes to the starter don't reach it.</p>
 </section>
 <section id="copy">
 <h2>copy<a class="headerlink" href="#copy" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>copy<span class="w"> </span>tour_mode_choice
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">copy</span> tour_mode_choice
 <span class="go">copied packages/activitysim/models/tour_mode_choice.yaml (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)</span>
 <span class="go">copied packages/activitysim/models/tour_mode_choice.csv (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)</span>
 </pre></div>
@@ -633,7 +634,7 @@ to the parent's. It takes several steps at once, and <code class="docutils liter
 </section>
 <section id="import">
 <h2>import<a class="headerlink" href="#import" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>import<span class="w"> </span>activitysim<span class="w"> </span>CONFIGS_DIR<span class="w"> </span>OUT_DIR<span class="w"> </span><span class="o">[</span>--configs-dir<span class="w"> </span>MORE<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>NAME<span class="o">]</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">import</span> activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [--name NAME]
 </pre></div>
 </div>
 <p>Makes a project folder from an ActivitySim configs folder, and writes <code class="docutils literal notranslate"><span class="pre">OUT_DIR/import_report.md</span></code> with
@@ -643,11 +644,11 @@ says what becomes what.</p>
 </section>
 <section id="compare">
 <h2>compare<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving<span class="w"> </span>--base<span class="w"> </span>b2
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>seed7<span class="w"> </span>--anyway
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving,fast_transit
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving,fast_transit<span class="w"> </span>--segment<span class="w"> </span>low_income
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving <span class="na">--base</span> b2
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> seed7 <span class="na">--anyway</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving,fast_transit
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving,fast_transit <span class="na">--segment</span> low_income
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -693,8 +694,8 @@ between the two runs that the scenario does not change itself, or another versio
 </section>
 <section id="compare-activitysim">
 <h2>compare activitysim<a class="headerlink" href="#compare-activitysim" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>activitysim<span class="w"> </span>ASIM_OUTPUT<span class="w"> </span>OUT_DIR
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>activitysim<span class="w"> </span>ASIM_OUTPUT<span class="w"> </span>OUT_DIR<span class="w"> </span>--model<span class="w"> </span>stop_frequency
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> activitysim ASIM_OUTPUT OUT_DIR
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> activitysim ASIM_OUTPUT OUT_DIR <span class="na">--model</span> stop_frequency
 </pre></div>
 </div>
 <p>Holds a project against a finished ActivitySim 1.6 run. It runs each model of the project from ActivitySim's own tables,
@@ -714,8 +715,8 @@ it, how to find a difference's cause, and what it does not compare.</p>
 </section>
 <section id="estimate">
 <h2>estimate<a class="headerlink" href="#estimate" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>modes<span class="w"> </span>my_project
-<span class="gp">$ </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>modes<span class="w"> </span>my_project<span class="w"> </span>--accept
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--accept</span>
 </pre></div>
 </div>
 <p>Experimental. Fits the coefficients that <code class="docutils literal notranslate"><span class="pre">estimations/modes/estimation.yaml</span></code> names to what a survey's people chose
@@ -727,7 +728,7 @@ project's own, without fitting again. <code class="docutils literal notranslate"
 </section>
 <section id="list">
 <h2>list<a class="headerlink" href="#list" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>list
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">list</span>
 <span class="go">name            status    started           seconds  peak GB  sample  scenario        seed  disk</span>
 <span class="go">base            finished  2026-12-16 09:12  612.0    6.4      50000   -               0     1.8 GB</span>
 <span class="go">dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB</span>
@@ -749,7 +750,7 @@ a study <code class="docutils literal notranslate"><span class="pre">fares_and_f
 </section>
 <section id="status">
 <h2>status<a class="headerlink" href="#status" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>status<span class="w"> </span>runs/base
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">status</span> runs/base
 <span class="go">runs/base: 2 of 3 steps stale against /work/city</span>
 <span class="go">  tour_mode      spec changed: tour_mode.yaml</span>
 <span class="go">  accessibility  after tour_mode</span>
@@ -795,7 +796,7 @@ one the run was made from; pass another folder after the run to compare against 
 </section>
 <section id="trace">
 <h2>trace<a class="headerlink" href="#trace" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>trace<span class="w"> </span>tours.tour_mode<span class="w"> </span>examples/mtc_small
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">trace</span> tours.tour_mode examples/mtc_small
 </pre></div>
 </div>
 <p>Says where a column comes from and which steps use it: the steps that write it and the steps that
@@ -808,11 +809,11 @@ column's table.</p>
 </section>
 <section id="graph">
 <h2>graph<a class="headerlink" href="#graph" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>graph<span class="w"> </span>examples/mtc_small
-<span class="gp">$ </span>choicegraph<span class="w"> </span>graph<span class="w"> </span>examples/mtc_small<span class="w"> </span>-o<span class="w"> </span>mtc_small.html
-<span class="gp">$ </span>choicegraph<span class="w"> </span>graph<span class="w"> </span>examples/mtc_small<span class="w"> </span>-o<span class="w"> </span>mtc_small.svg
-<span class="gp">$ </span>choicegraph<span class="w"> </span>graph<span class="w"> </span>examples/mtc_small<span class="w"> </span>--packages<span class="w"> </span>activitysim<span class="w"> </span>-o<span class="w"> </span>activitysim.svg
-<span class="gp">$ </span>choicegraph<span class="w"> </span>graph<span class="w"> </span>examples/mtc_small<span class="w"> </span>--io<span class="w"> </span>-o<span class="w"> </span>mtc_small-io.svg
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">-o</span> mtc_small.html
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">-o</span> mtc_small.svg
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">--packages</span> activitysim <span class="na">-o</span> activitysim.svg
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">--io</span> <span class="na">-o</span> mtc_small-io.svg
 </pre></div>
 </div>
 <p>Without <code class="docutils literal notranslate"><span class="pre">-o</span></code> it prints Mermaid text. With it, the format follows the file's extension, or <code class="docutils literal notranslate"><span class="pre">--format</span></code>: <code class="docutils literal notranslate"><span class="pre">.html</span></code> is an
@@ -925,7 +926,7 @@ steps numbered in run order, then the entities with link arcs between them.</p>
 </section>
 <section id="compile">
 <h2>compile<a class="headerlink" href="#compile" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>compile<span class="w"> </span>.
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compile</span> .
 <span class="go">my_region: 29 kernels and 5 helpers to build</span>
 <span class="go">  school_location: compiled in 1.2 s</span>
 <span class="go">  mandatory_tour_scheduling_work: compiled in 1.1 s</span>
@@ -986,7 +987,7 @@ memory 1.6 of 14.6 GB   slowest so far: trip_destination 5.7 s
 </div>
 <p>The table of the steps goes to <code class="docutils literal notranslate"><span class="pre">run.log</span></code> in the run's folder. In a file or a pipe (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">PROJECT</span> <span class="pre">|</span> <span class="pre">tee</span> <span class="pre">out.txt</span></code>),
 and with <code class="docutils literal notranslate"><span class="pre">--verbose</span></code>, a run in one piece prints that table instead:</p>
-<div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>WORK/project
+<div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> WORK/project
 <span class="go">memory: 13.6 GB (15.3 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 1.1 GB)</span>
 <span class="go">replacing the run in WORK/project/runs/base from 2026-12-22 00:24 (finished)</span>
 <span class="go">running activitysim_mtc (micro)</span>
@@ -1201,9 +1202,9 @@ choices to disk as it goes, so memory holds one step's choices at a time (see
 </section>
 <section id="calibrate">
 <h2>calibrate<a class="headerlink" href="#calibrate" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--calibration<span class="w"> </span>work_modes<span class="w">      </span><span class="c1"># what it will do, with no data loaded</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w">                 </span><span class="c1"># calibrations/work_modes/calibration.yaml of the project here</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w"> </span>--accept<span class="w">        </span><span class="c1"># make what it found the project's own</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes      <span class="c"># what it will do, with no data loaded</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes                 <span class="c"># calibrations/work_modes/calibration.yaml of the project here</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>        <span class="c"># make what it found the project's own</span>
 </pre></div>
 </div>
 <p>Moves the coefficients a calibration file names until its <a class="reference internal" href="calibration.html#targets"><span class="std std-ref">targets</span></a> are met, and keeps the
@@ -1239,9 +1240,9 @@ result as the <a class="reference internal" href="scenarios.html"><span class="s
 </section>
 <section id="study">
 <h2>study<a class="headerlink" href="#study" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>study
-<span class="gp">$ </span>choicegraph<span class="w"> </span>study<span class="w"> </span>fares_and_fuel<span class="w"> </span>--plan
-<span class="gp">$ </span>choicegraph<span class="w"> </span>study<span class="w"> </span>fares_and_fuel
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">study</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">study</span> fares_and_fuel <span class="na">--plan</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">study</span> fares_and_fuel
 </pre></div>
 </div>
 <p>Runs <code class="docutils literal notranslate"><span class="pre">studies/NAME.yaml</span></code>: the project as it is, then once with every draw of the numbers that the file says are uncertain,
@@ -1306,7 +1307,7 @@ error that names the closest one. The order is project.yaml, then local.yaml, th
 <section id="explain">
 <h2>explain<a class="headerlink" href="#explain" title="Link to this heading">¶</a></h2>
 <p>Says why choosers chose what they chose. <a class="reference internal" href="explain.html"><span class="std std-doc">Explain a choice</span></a> shows each answer with pictures.</p>
-<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --where key=480413001</span>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> WORK/run tour_mode_choice <span class="na">--where</span> key=480413001
 Tour 480413001 took <span class="cg-t-taken">WALK_LOC</span>, against the odds.
 The model gave it <span class="cg-t-taken">2.4%</span>. Its favourite was <span class="cg-t-other">DRIVEALONEFREE</span>, at <span class="cg-t-other">61%</span>.
 
@@ -1316,7 +1317,7 @@ Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
   <span class="cg-t-chance">Chance</span>       decided it: without the random draw, <span class="cg-t-other">DRIVEALONEFREE</span> wins
 </pre></div></div>
 <p><code class="docutils literal notranslate"><span class="pre">--shares</span></code> gives the shares alone, one row for every option chosen:</p>
-<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --shares</span>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> WORK/run tour_mode_choice <span class="na">--shares</span>
 176,164 tours chose.
 
                    <span class="cg-t-quiet">took it</span>    <span class="cg-t-quiet">share</span>
@@ -1380,7 +1381,7 @@ Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
 <p>Whether the draws agree with the probabilities is <code class="docutils literal notranslate"><span class="pre">--shares</span> <span class="pre">--analytic</span></code>, which computes utilities for the
 model again on the tables the run saved (<a class="reference internal" href="models/call.html#checking-a-run"><span class="std std-ref">calling one model</span></a>)
 and compares, by group (<code class="docutils literal notranslate"><span class="pre">--by</span></code> names a chooser column; the first rows of its table):</p>
-<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain WORK/run tour_mode_choice --shares --analytic --by tour_type</span>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> WORK/run tour_mode_choice <span class="na">--shares</span> <span class="na">--analytic</span> <span class="na">--by</span> tour_type
   <span class="cg-t-quiet">tour_type  option</span>            <span class="cg-t-quiet">expected</span>     <span class="cg-t-quiet">took it</span>      <span class="cg-t-quiet">z</span>
 
   eatout     BIKE                  1.2%        <span class="cg-t-taken">1.2%</span>   <span class="cg-t-quiet">-0.3</span>
@@ -1407,7 +1408,7 @@ says what it can use (the run's models, or the filters) and exits with 2. See
 </section>
 <section id="coefficients">
 <h2>coefficients<a class="headerlink" href="#coefficients" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>coefficients<span class="w"> </span>choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models/auto_ownership.yaml<span class="w"> </span>coef_asc
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">coefficients</span> choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models/auto_ownership.yaml coef_asc
 <span class="go">coef_asc:</span>
 <span class="go">┌───┬────────┬─────────┬─────────┬────────┐</span>
 <span class="go">│ 0 ┆ 1      ┆ 2       ┆ 3       ┆ 4      │</span>
@@ -1424,7 +1425,7 @@ parameter.</p>
 </section>
 <section id="spec-show">
 <h2>spec show<a class="headerlink" href="#spec-show" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>spec<span class="w"> </span>show<span class="w"> </span>mode.yaml
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">spec</span> show mode.yaml
 <span class="go">mode terms (the coefficient's value; blank: the term does not enter):</span>
 <span class="go">┌─────────────────┬──────┬───────┐</span>
 <span class="go">│ term            ┆ car  ┆ bus   │</span>
@@ -1450,7 +1451,7 @@ in. <code class="docutils literal notranslate"><span class="pre">--width</span> 
 </section>
 <section id="tables">
 <h2>tables<a class="headerlink" href="#tables" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>tables<span class="w"> </span>examples/mtc_small<span class="w"> </span>--out<span class="w"> </span>tables.md
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">tables</span> examples/mtc_small <span class="na">--out</span> tables.md
 </pre></div>
 </div>
 <p>Writes a Markdown section for each table, from what
@@ -1461,7 +1462,7 @@ that reads each first. Without <code class="docutils literal notranslate"><span 
 </section>
 <section id="schema">
 <h2>schema<a class="headerlink" href="#schema" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>schema<span class="w"> </span>examples/mtc_small<span class="w"> </span>--vscode
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">schema</span> examples/mtc_small <span class="na">--vscode</span>
 <span class="go">wrote 12 schemas to examples/mtc_small/.choicegraph/schemas</span>
 <span class="go">set yaml.schemas in examples/mtc_small/.vscode/settings.json</span>
 </pre></div>
@@ -1482,9 +1483,9 @@ loaders still check the rest, such as expressions and alternative names.</p>
 </section>
 <section id="skills">
 <h2>skills<a class="headerlink" href="#skills" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>skills<span class="w"> </span>install<span class="w"> </span>my_city
-<span class="gp">$ </span>choicegraph<span class="w"> </span>skills<span class="w"> </span>install<span class="w"> </span>--user
-<span class="gp">$ </span>choicegraph<span class="w"> </span>skills<span class="w"> </span>list<span class="w"> </span>my_city
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">skills</span> install my_city
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">skills</span> install <span class="na">--user</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">skills</span> list my_city
 </pre></div>
 </div>
 <p>Copies the agent skills this version of choicegraph ships into a folder an agent reads them from: <code class="docutils literal notranslate"><span class="pre">choicegraph-projects</span></code>

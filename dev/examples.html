@@ -10,31 +10,32 @@
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
         <title>Examples - choicegraph 0.2.0</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=370e01cc" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=f26931ef" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -386,13 +387,13 @@ transit riders: the skims each writes, and the lines each is assigned to after t
 it. The traffic is
 scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.</p>
 <p><strong>How to run it.</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>aequilibrae
-<span class="gp">$ </span><span class="nv">B</span><span class="o">=</span>https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-<span class="gp">$ </span>mkdir<span class="w"> </span>-p<span class="w"> </span>examples/mtc_small/inputs
-<span class="gp">$ </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>examples/mtc_small/inputs<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/land_use.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/households.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/persons.csv<span class="w"> </span>-O<span class="w"> </span><span class="nv">$B</span>/skims.omx<span class="o">)</span>
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>benchmarks/aequilibrae/network.py<span class="w"> </span>/tmp/cache<span class="w"> </span>examples/mtc_small/inputs/network/links.parquet
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>benchmarks/aequilibrae/transit.py<span class="w"> </span>/tmp/cache<span class="w"> </span>examples/mtc_small/inputs/network
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>examples/mtc_small<span class="w"> </span>--name<span class="w"> </span>mtc_small
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
+<span class="gp">$ </span>B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+<span class="gp">$ </span><span class="k">mkdir</span> <span class="na">-p</span> examples/mtc_small/inputs
+<span class="gp">$ </span>(<span class="k">cd</span> examples/mtc_small/inputs &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/land_use.csv <span class="na">-O</span> $B/households.csv <span class="na">-O</span> $B/persons.csv <span class="na">-O</span> $B/skims.omx)
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/mtc_small <span class="na">--name</span> mtc_small
 </pre></div>
 </div>
 <p>On a Mac, run <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code> first; on Windows, run these lines in Git Bash. The <code class="docutils literal notranslate"><span class="pre">curl</span></code> line downloads the example's data (4.7 MB), and the two scripts
@@ -413,9 +414,9 @@ pass on 4 cores; without it the models read the input transit skims. Shadow pric
 <code class="docutils literal notranslate"><span class="pre">--shadow-pricing</span> <span class="pre">[METHOD]</span></code> holds each zone's workers and pupils to its jobs and school places, and the README compares
 the methods.</p>
 <p><strong>How to run it.</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>aequilibrae
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>examples/mtc_region/build.py<span class="w"> </span>WORK<span class="w"> </span>--households<span class="w"> </span><span class="m">50000</span>
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>WORK/project<span class="w"> </span>--out<span class="w"> </span>WORK/run
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--out</span> WORK/run
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. The first <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 1.0 GB into it.</p>
@@ -434,12 +435,12 @@ the ones ActivitySim publishes. ActivitySim made it with a model run.</p>
 (the columns that a run works out as it goes) and <code class="docutils literal notranslate"><span class="pre">packages/activitysim/package.yaml</span></code> (the one step the models need first).
 <code class="docutils literal notranslate"><span class="pre">estimations/</span></code> has five: <code class="docutils literal notranslate"><span class="pre">modes</span></code>, <code class="docutils literal notranslate"><span class="pre">destinations</span></code>, <code class="docutils literal notranslate"><span class="pre">frequencies</span></code>, <code class="docutils literal notranslate"><span class="pre">days</span></code> (day patterns, joint tours and when tours are made) and <code class="docutils literal notranslate"><span class="pre">stops</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> compares the results with ActivitySim's.</p>
 <p><strong>How to run it.</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>examples/mtc_estimation/build.py<span class="w"> </span>WORK
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>modes<span class="w"> </span>WORK/project
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>destinations<span class="w"> </span>WORK/project
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>frequencies<span class="w"> </span>WORK/project
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>days<span class="w"> </span>WORK/project
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>stops<span class="w"> </span>WORK/project
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_estimation/build.py WORK
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> modes WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> destinations WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> frequencies WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> days WORK/project
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> stops WORK/project
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 97 MB into it, imports ActivitySim's configs as <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>
@@ -469,12 +470,12 @@ file of each in <code class="docutils literal notranslate"><span class="pre">pac
 <code class="docutils literal notranslate"><span class="pre">cg_av/</span></code> (its <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> entry point and <code class="docutils literal notranslate"><span class="pre">KINDS</span></code>). The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> has the file-by-file guide.</p>
 <p><strong>How to run it.</strong> The kind comes from the <code class="docutils literal notranslate"><span class="pre">cg-av</span></code> package, which <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> installs here. Get ActivitySim's
 data (4.7 MB) once, then run:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>mkdir<span class="w"> </span>-p<span class="w"> </span>/tmp/asim_data<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>/tmp/asim_data
-<span class="gp">$ </span><span class="nv">B</span><span class="o">=</span>https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-<span class="gp">$ </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/land_use.csv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/households.csv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/persons.csv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="nv">$B</span>/skims.omx
-<span class="gp">$ </span><span class="nb">cd</span><span class="w"> </span>-
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>examples/own_code
-<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>examples/own_code<span class="w"> </span>--inputs-dir<span class="w"> </span>/tmp/asim_data<span class="w"> </span>--sample<span class="w"> </span><span class="m">500</span><span class="w"> </span>--out<span class="w"> </span>runs/own
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">mkdir</span> <span class="na">-p</span> /tmp/asim_data &amp;&amp; <span class="k">cd</span> /tmp/asim_data
+<span class="gp">$ </span>B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+<span class="gp">$ </span><span class="k">curl</span> <span class="na">-fsSLO</span> $B/land_use.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/households.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/persons.csv &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/skims.omx
+<span class="gp">$ </span><span class="k">cd</span> <span class="na">-</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">lint</span> examples/own_code
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/own_code <span class="na">--inputs-dir</span> /tmp/asim_data <span class="na">--sample</span> <span class="m">500</span> <span class="na">--out</span> runs/own
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">lint</span></code> needs no data: it prints the run order and what each step touches.

@@ -10,31 +10,32 @@
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
         <title>Scenarios - choicegraph 0.2.0</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=370e01cc" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=f26931ef" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -433,10 +434,10 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </div>
 <p>A coefficient CSV has the columns <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code> and <code class="docutils literal notranslate"><span class="pre">value</span></code>, and names a row the way the model's own CSV does,
 with the alternative last in the slash form of the index:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># scenarios/dearer_driving.csv: the rows that change, nothing else
-name,index,value
-coef_ivt,work,-0.03
-walk_light_rail_ASC,work/WALK_LRF,1.2
+<div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># scenarios/dearer_driving.csv: the rows that change, nothing else</span>
+<span class="nt">name,index,value</span>
+coef_ivt,work,<span class="m">-0.03</span>
+walk_light_rail_ASC,work/WALK_LRF,<span class="m">1.2</span>
 </pre></div>
 </div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/dearer_driving.yaml</span>
@@ -482,10 +483,10 @@ the command's own flags. A project that <code class="docutils literal notranslat
 </section>
 <section id="run-it">
 <h2>Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving
-<span class="gp">$ </span>choicegraph<span class="w"> </span>config<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving
-<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving
-<span class="gp">$ </span>choicegraph<span class="w"> </span>status<span class="w"> </span>dearer_driving
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--scenario</span> dearer_driving
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">config</span> . <span class="na">--scenario</span> dearer_driving
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">status</span> dearer_driving
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the changes, the coefficient rows too. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file it came from. <code class="docutils literal notranslate"><span class="pre">status</span></code>
@@ -500,7 +501,7 @@ it change, as when its own CSV changes.</p>
 <h3>A file that is not in <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code><a class="headerlink" href="#a-file-that-is-not-in-scenarios" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">--scenario</span></code> also takes the path of a scenario file, which ends in <code class="docutils literal notranslate"><span class="pre">.yaml</span></code>. A script that writes many scenarios can
 keep them out of the project's own:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>studies/made/high_fuel_007.yaml<span class="w"> </span>--out<span class="w"> </span>studies/runs/007
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> studies/made/high_fuel_007.yaml <span class="na">--out</span> studies/runs/007
 </pre></div>
 </div>
 <ul class="simple">
@@ -519,7 +520,7 @@ takes names only.</p></li>
 </section>
 <section id="compare-it-with-the-base">
 <h2>Compare it with the base<a class="headerlink" href="#compare-it-with-the-base" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving
 <span class="go">dearer_driving beside base</span>
 
 <span class="go">                               base  dearer_driving            change</span>
@@ -647,7 +648,7 @@ side:</p>
 <text class="cg-tick" x="400.0" y="316.0" text-anchor="middle">points of the share of trips, beside the base</text>
 </svg>
 </div>
-<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving,fast_transit,free_transit
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving,fast_transit,free_transit
 <span class="go">dearer_driving, fast_transit and free_transit beside base</span>
 
 <span class="go">                              base  dearer_driving  fast_transit  free_transit</span>
@@ -684,9 +685,9 @@ them. A run that can't stand beside the base is named with the reason, and the c
 <h2>Is the change real, or chance?<a class="headerlink" href="#is-the-change-real-or-chance" title="Link to this heading">¶</a></h2>
 <p>One run is one set of random draws. A small change, such as walking up 0.1%, may be only those draws. Run the base
 and the scenario with several seeds, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> gives the range each change lies in:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--seeds<span class="w"> </span><span class="m">5</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving<span class="w"> </span>--seeds<span class="w"> </span><span class="m">5</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--seeds</span> <span class="m">5</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving <span class="na">--seeds</span> <span class="m">5</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving
 </pre></div>
 </div>
 <p>The runs are saved to <code class="docutils literal notranslate"><span class="pre">runs/base/seed_0</span></code> to <code class="docutils literal notranslate"><span class="pre">seed_4</span></code>, and the same under <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving/</span></code>.</p>
@@ -737,7 +738,7 @@ between the runs is then the scenario's doing and not the noise of another draw.
 <section id="memory-and-time">
 <h2>Memory and time<a class="headerlink" href="#memory-and-time" title="Link to this heading">¶</a></h2>
 <p>Several scenarios, or several seeds, run at the same time when they fit in memory:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving,free_transit<span class="w"> </span>--seeds<span class="w"> </span><span class="m">5</span><span class="w"> </span>--memory<span class="w"> </span><span class="m">24</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving,free_transit <span class="na">--seeds</span> <span class="m">5</span> <span class="na">--memory</span> <span class="m">24</span>
 </pre></div>
 </div>
 <ol class="arabic simple">
@@ -799,8 +800,8 @@ starts cold anyway, as the base did. A run <a class="reference internal" href="m
 starts as the checkpoint's run did, and warns when it cannot, because the base was run again since or is gone.</p>
 <p><code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code> names another base run to start from, by its name or its folder. The scenario must fit that run as it would
 fit <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>: one that ran a scenario itself, or with other options, is no base, and the run says so and starts cold.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--name<span class="w"> </span>base_2000<span class="w"> </span>--option<span class="w"> </span><span class="nv">households</span><span class="o">=</span><span class="m">2000</span>
-<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving<span class="w"> </span>--option<span class="w"> </span><span class="nv">households</span><span class="o">=</span><span class="m">2000</span><span class="w"> </span>--base<span class="w"> </span>base_2000
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--name</span> base_2000 <span class="na">--option</span> households=2000
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving <span class="na">--option</span> households=2000 <span class="na">--base</span> base_2000
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">run.json</span></code> keeps the name under <code class="docutils literal notranslate"><span class="pre">base_run</span></code>. A run carried on from a checkpoint uses the same one, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> puts

@@ -10,31 +10,32 @@
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
         <title>Performance and parity - choicegraph 0.2.0</title>
-      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=370e01cc" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=f26931ef" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -389,22 +390,170 @@ measured again with that fix. The ActivitySim figures are from 17 and 18 Decembe
 </table>
 </div>
 <p>The first whole-region row is the only one with ActivitySim beside it, so read it with the caveats in &quot;The whole region against ActivitySim&quot; below. Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit.</p>
-<a class="reference internal image-reference" href="_images/v010-time.svg"><img alt="Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s." src="_images/v010-time.svg" style="width: 100%;" />
-</a>
-<a class="reference internal image-reference" href="_images/v010-memory.svg"><img alt="Peak memory. MTC 100,000 households on 1 core: choicegraph 5.1 GB, ActivitySim 13.6 GB. On 4 cores: 7.1 and 14.3 GB. SANDAG 50,000 on 1 core: 2.5 and 11.8 GB." src="_images/v010-memory.svg" style="width: 100%;" />
-</a>
-<a class="reference internal image-reference" href="_images/v010-region-vs.svg"><img alt="Whole MTC region on 8 cores. choicegraph 6.3 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices." src="_images/v010-region-vs.svg" style="width: 100%;" />
-</a>
-<a class="reference internal image-reference" href="_images/v010-region.svg"><img alt="Whole MTC region in choicegraph with shadow pricing on. 1 core: 31 min, 19 GB peak. 8 cores: 6.3 min, 25 GB peak." src="_images/v010-region.svg" style="width: 100%;" />
-</a>
+<div class="cg-figure">
+<svg role="img" aria-label="Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Run time, middle of three runs (shorter is faster)</text>
+<text x="252" y="53" text-anchor="end">MTC 100,000 households, 1 core</text>
+<rect x="260" y="40" width="44.6" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="310.6" y="54">65 s · choicegraph</text>
+<text x="252" y="79" text-anchor="end"></text>
+<rect x="260" y="66" width="300.0" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="566.0" y="80">437 s · ActivitySim</text>
+<text x="252" y="119" text-anchor="end">MTC 100,000 households, 4 cores</text>
+<rect x="260" y="106" width="22.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="288.0" y="120">32 s · choicegraph</text>
+<text x="252" y="145" text-anchor="end"></text>
+<rect x="260" y="132" width="152.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="418.4" y="146">222 s · ActivitySim</text>
+<text x="252" y="185" text-anchor="end">SANDAG 50,000 households, 1 core</text>
+<rect x="260" y="172" width="83.8" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="349.8" y="186">122 s · choicegraph</text>
+<text x="252" y="211" text-anchor="end"></text>
+<rect x="260" y="198" width="257.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="523.4" y="212">375 s · ActivitySim</text>
+</svg>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Peak memory. MTC 100,000 households on 1 core: choicegraph 5.1 GB, ActivitySim 13.6 GB. On 4 cores: 7.1 and 14.3 GB. SANDAG 50,000 on 1 core: 2.5 and 11.8 GB." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Peak memory, with skim files (shorter is smaller)</text>
+<text x="252" y="53" text-anchor="end">MTC 100,000 households, 1 core</text>
+<rect x="260" y="40" width="107.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="373.0" y="54">5.1 GB · choicegraph</text>
+<text x="252" y="79" text-anchor="end"></text>
+<rect x="260" y="66" width="285.3" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="551.3" y="80">13.6 GB · ActivitySim</text>
+<text x="252" y="119" text-anchor="end">MTC 100,000 households, 4 cores</text>
+<rect x="260" y="106" width="149.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="415.0" y="120">7.1 GB · choicegraph</text>
+<text x="252" y="145" text-anchor="end"></text>
+<rect x="260" y="132" width="300.0" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="566.0" y="146">14.3 GB · ActivitySim</text>
+<text x="252" y="185" text-anchor="end">SANDAG 50,000 households, 1 core</text>
+<rect x="260" y="172" width="52.4" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="318.4" y="186">2.5 GB · choicegraph</text>
+<text x="252" y="211" text-anchor="end"></text>
+<rect x="260" y="198" width="247.6" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="513.6" y="212">11.8 GB · ActivitySim</text>
+</svg>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Whole MTC region on 8 cores. choicegraph 6.3 minutes with shadow pricing on, against ActivitySim&#x27;s published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="270" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households, 8 cores (shorter is faster)</text>
+<text x="16" y="58" font-weight="600" font-size="12">Ours with shadow pricing on, and ActivitySim's published run</text>
+<text x="292" y="79" text-anchor="end">choicegraph 0.1</text>
+<rect x="300" y="66" width="11.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="317.0" y="80">6.3 min</text>
+<text x="292" y="107" text-anchor="end">ActivitySim, published figure*</text>
+<rect x="300" y="94" width="280.0" height="18" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="586.0" y="108">2.7 hours</text>
+<text x="16" y="146" font-weight="600" font-size="12">Both measured here, shadow pricing off</text>
+<text x="292" y="167" text-anchor="end">choicegraph 0.1</text>
+<rect x="300" y="154" width="11.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="317.0" y="168">6.3 min</text>
+<text x="292" y="195" text-anchor="end">ActivitySim 1.6, in ten slices</text>
+<rect x="300" y="182" width="208.8" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="514.8" y="196">2 hours</text>
+<text x="16" y="240" font-size="12">* ActivitySim's own published run: a pre-release of 1.3 with sharrow, spring 2024, on a 24-core,</text>
+<text x="16" y="256" font-size="12">500 GB Windows server. Different machine and version from ours, so read it as a rough guide.</text>
+</svg>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Whole MTC region in choicegraph with shadow pricing on. 1 core: 31 min, 19 GB peak. 8 cores: 6.3 min, 25 GB peak." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="150" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households (choicegraph)</text>
+<text x="252" y="57" text-anchor="end">1 core</text>
+<rect x="260" y="44" width="300.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="566.0" y="58">31 min · peak 19 GB</text>
+<text x="252" y="87" text-anchor="end">8 cores</text>
+<rect x="260" y="74" width="61.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="327.0" y="88">6.3 min · peak 25 GB</text>
+<text x="16" y="136" font-size="12">Bars show time. Peak memory includes the skim files.</text>
+</svg>
+</div>
 <section id="memory-over-a-whole-region-run">
 <h3>Memory over a whole-region run<a class="headerlink" href="#memory-over-a-whole-region-run" title="Link to this heading">¶</a></h3>
 <p>On 8 cores choicegraph's processes peak at <strong>19.3 GB</strong>, and the whole container (which adds file cache, mostly the 3.2 GB of skims and the output files being written) at 25.9 GB, inside the 32 GB limit.</p>
-<a class="reference internal image-reference" href="_images/v010-memory-profile.svg"><img alt="Memory over time for the whole MTC region on 8 cores, shadow pricing on. choicegraph's processes rise to 19.3 GB, and the whole container reaches 25.9 GB, under the 32 GB limit. The run has shared steps, then 8 blocks at once, then combine." src="_images/v010-memory-profile.svg" style="width: 100%;" />
-</a>
+<div class="cg-figure">
+<svg role="img" aria-label="Memory over time for the whole MTC region on 8 cores, shadow pricing on. choicegraph&#x27;s processes rise to 19.3 GB, and the whole container reaches 25.9 GB, under the 32 GB limit. The run has shared steps, then 8 blocks at once, then combine." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" font-family="Inter, system-ui, sans-serif" font-size="12" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="400" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">choicegraph's processes peak at 19.3 GB on the whole region, under the 32 GB limit</text>
+<text x="16" y="44">8 cores, 2,875,192 households, shadow pricing on. The container adds file cache: skims (3.2 GB) and output files.</text>
+<rect x="16" y="56" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/><text x="34" y="66">Processes</text>
+<rect x="109" y="56" width="12" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/><text x="127" y="66">Whole container, with file cache</text>
+<rect x="56.0" y="78" width="74.3" height="262" fill="var(--cg-line, #e6e3ec)" fill-opacity="0.9"/>
+<text x="60.0" y="92" font-size="11">Shared steps</text>
+<rect x="130.3" y="78" width="530.9" height="262" fill="var(--cg-line, #e6e3ec)" fill-opacity="0.4"/>
+<text x="134.3" y="92" font-size="11">8 blocks at once</text>
+<rect x="661.1" y="78" width="34.2" height="262" fill="var(--cg-line, #e6e3ec)" fill-opacity="0.9"/>
+<text x="691.3" y="92" font-size="11" text-anchor="end">Combine</text>
+<line x1="56" x2="696" y1="340.0" y2="340.0" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="344.0" text-anchor="end">0 GB</text>
+<line x1="56" x2="696" y1="283.5" y2="283.5" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="287.5" text-anchor="end">8 GB</text>
+<line x1="56" x2="696" y1="227.1" y2="227.1" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="231.1" text-anchor="end">16 GB</text>
+<line x1="56" x2="696" y1="170.6" y2="170.6" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="174.6" text-anchor="end">24 GB</text>
+<line x1="56" x2="696" y1="114.1" y2="114.1" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="118.1" text-anchor="end">32 GB</text>
+<text x="56.0" y="358" text-anchor="middle">0 min</text>
+<text x="157.1" y="358" text-anchor="middle">1 min</text>
+<text x="258.1" y="358" text-anchor="middle">2 min</text>
+<text x="359.2" y="358" text-anchor="middle">3 min</text>
+<text x="460.2" y="358" text-anchor="middle">4 min</text>
+<text x="561.3" y="358" text-anchor="middle">5 min</text>
+<text x="662.3" y="358" text-anchor="middle">6 min</text>
+<line x1="56" x2="696" y1="114.1" y2="114.1" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="5 4"/>
+<text x="376.0" y="108.1" text-anchor="middle">32 GB limit</text>
+<path d="M56.0 337.9 L62.7 313.9 L69.5 306.8 L76.2 301.2 L82.9 301.2 L89.7 301.2 L96.4 301.2 L103.2 301.2 L109.9 299.8 L116.6 296.9 L123.4 304.7 L130.1 310.4 L136.8 296.9 L143.6 288.5 L150.3 283.5 L157.1 279.3 L163.8 277.9 L170.5 282.1 L177.3 270.8 L184.0 273.6 L190.7 272.9 L197.5 272.9 L204.2 272.2 L210.9 272.9 L217.7 275.8 L224.4 280.0 L231.2 280.0 L237.9 270.1 L244.6 263.1 L251.4 269.4 L258.1 272.2 L264.8 259.5 L271.6 256.7 L278.3 244.0 L285.1 256.7 L291.8 244.7 L298.5 245.4 L305.3 245.4 L312.0 244.7 L318.7 248.9 L325.5 253.9 L332.2 252.5 L338.9 253.2 L345.7 249.6 L352.4 246.1 L359.2 247.5 L365.9 247.5 L372.6 248.9 L379.4 241.2 L386.1 251.8 L392.8 249.6 L399.6 237.6 L406.3 236.9 L413.1 236.9 L419.8 229.2 L426.5 213.6 L433.3 203.8 L440.0 236.9 L446.7 230.6 L453.5 235.5 L460.2 236.2 L466.9 236.2 L473.7 236.2 L480.4 236.2 L487.2 236.2 L493.9 235.5 L500.6 234.8 L507.4 241.2 L514.1 244.7 L520.8 237.6 L527.6 235.5 L534.3 239.8 L541.1 241.9 L547.8 234.8 L554.5 235.5 L561.3 244.0 L568.0 244.0 L574.7 244.0 L581.5 244.0 L588.2 234.8 L594.9 230.6 L601.7 237.6 L608.4 246.8 L615.2 241.9 L621.9 239.1 L628.6 240.5 L635.4 242.6 L642.1 241.2 L648.8 230.6 L655.6 229.2 L662.3 246.1 L669.1 329.4 L675.8 322.4 L682.5 311.1 L689.3 318.8 L689.3 340 L56.0 340 Z" fill="var(--cg-focus, #6d28e8)" fill-opacity="0.25"/>
+<path d="M56.0 337.9 L62.7 313.9 L69.5 306.8 L76.2 301.2 L82.9 301.2 L89.7 301.2 L96.4 301.2 L103.2 301.2 L109.9 299.8 L116.6 296.9 L123.4 304.7 L130.1 310.4 L136.8 296.9 L143.6 288.5 L150.3 283.5 L157.1 279.3 L163.8 277.9 L170.5 282.1 L177.3 270.8 L184.0 273.6 L190.7 272.9 L197.5 272.9 L204.2 272.2 L210.9 272.9 L217.7 275.8 L224.4 280.0 L231.2 280.0 L237.9 270.1 L244.6 263.1 L251.4 269.4 L258.1 272.2 L264.8 259.5 L271.6 256.7 L278.3 244.0 L285.1 256.7 L291.8 244.7 L298.5 245.4 L305.3 245.4 L312.0 244.7 L318.7 248.9 L325.5 253.9 L332.2 252.5 L338.9 253.2 L345.7 249.6 L352.4 246.1 L359.2 247.5 L365.9 247.5 L372.6 248.9 L379.4 241.2 L386.1 251.8 L392.8 249.6 L399.6 237.6 L406.3 236.9 L413.1 236.9 L419.8 229.2 L426.5 213.6 L433.3 203.8 L440.0 236.9 L446.7 230.6 L453.5 235.5 L460.2 236.2 L466.9 236.2 L473.7 236.2 L480.4 236.2 L487.2 236.2 L493.9 235.5 L500.6 234.8 L507.4 241.2 L514.1 244.7 L520.8 237.6 L527.6 235.5 L534.3 239.8 L541.1 241.9 L547.8 234.8 L554.5 235.5 L561.3 244.0 L568.0 244.0 L574.7 244.0 L581.5 244.0 L588.2 234.8 L594.9 230.6 L601.7 237.6 L608.4 246.8 L615.2 241.9 L621.9 239.1 L628.6 240.5 L635.4 242.6 L642.1 241.2 L648.8 230.6 L655.6 229.2 L662.3 246.1 L669.1 329.4 L675.8 322.4 L682.5 311.1 L689.3 318.8" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/>
+<circle cx="433.3" cy="203.8" r="4" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M56.0 314.6 L62.7 287.8 L69.5 276.5 L76.2 270.1 L82.9 270.1 L89.7 269.4 L96.4 270.1 L103.2 270.8 L109.9 268.7 L116.6 265.9 L123.4 273.6 L130.1 279.3 L136.8 270.1 L143.6 259.5 L150.3 253.9 L157.1 248.2 L163.8 246.1 L170.5 249.6 L177.3 237.6 L184.0 239.8 L190.7 239.1 L197.5 239.8 L204.2 238.4 L210.9 239.8 L217.7 242.6 L224.4 246.1 L231.2 246.1 L237.9 235.5 L244.6 227.8 L251.4 234.1 L258.1 236.9 L264.8 223.5 L271.6 220.7 L278.3 205.9 L285.1 220.0 L291.8 206.6 L298.5 206.6 L305.3 206.6 L312.0 205.9 L318.7 210.1 L325.5 215.1 L332.2 214.4 L338.9 214.4 L345.7 210.8 L352.4 206.6 L359.2 208.0 L365.9 207.3 L372.6 208.7 L379.4 199.5 L386.1 210.1 L392.8 207.3 L399.6 193.9 L406.3 192.5 L413.1 192.5 L419.8 183.3 L426.5 167.1 L433.3 157.2 L440.0 191.8 L446.7 185.4 L453.5 190.4 L460.2 190.4 L466.9 190.4 L473.7 190.4 L480.4 190.4 L487.2 190.4 L493.9 190.4 L500.6 188.9 L507.4 195.3 L514.1 199.5 L520.8 191.8 L527.6 190.4 L534.3 194.6 L541.1 196.0 L547.8 188.9 L554.5 188.9 L561.3 198.1 L568.0 198.1 L574.7 198.1 L581.5 198.1 L588.2 186.1 L594.9 181.2 L601.7 187.5 L608.4 193.9 L615.2 185.4 L621.9 179.8 L628.6 178.4 L635.4 179.1 L642.1 176.9 L648.8 166.4 L655.6 164.9 L662.3 174.1 L669.1 250.4 L675.8 240.5 L682.5 226.4 L689.3 226.4" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="2"/>
+<circle cx="433.3" cy="157.2" r="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="441.3" y="195.8" stroke="var(--cg-paper, #ffffff)" stroke-width="4" paint-order="stroke">19.3 GB</text>
+<text x="441.3" y="149.2" stroke="var(--cg-paper, #ffffff)" stroke-width="4" paint-order="stroke">25.9 GB</text>
+<text x="16" y="380" font-size="11">Memory read every second, highest value in each 4 s. Run B2d at commit bd2cfa4d, Docker on a Mac.</text>
+</svg>
+</div>
 <p>Against 1 core, 8 cores is 4.9 times faster (6.3 min against 31) for 5.0 GB more peak (19.3 GB against 14.3 GB):</p>
-<a class="reference internal image-reference" href="_images/v010-memory-1v8.svg"><img alt="Memory of choicegraph's processes over time, whole region, shadow pricing on. 1 core peaks at 14.3 GB and ends at 31 minutes. 8 cores peaks at 19.3 GB and ends at 6 minutes." src="_images/v010-memory-1v8.svg" style="width: 100%;" />
-</a>
+<div class="cg-figure">
+<svg role="img" aria-label="Memory of choicegraph&#x27;s processes over time, whole region, shadow pricing on. 1 core peaks at 14.3 GB and ends at 31 minutes. 8 cores peaks at 19.3 GB and ends at 6 minutes." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" font-family="Inter, system-ui, sans-serif" font-size="12" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="400" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">8 cores finish 4.9 times faster and peak 5.0 GB higher than 1 core</text>
+<text x="16" y="44">Processes' memory over time, whole region, shadow pricing on.</text>
+<rect x="16" y="56" width="12" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/><text x="34" y="66">1 core</text>
+<rect x="88" y="56" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/><text x="106" y="66">8 cores</text>
+<line x1="56" x2="696" y1="340.0" y2="340.0" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="344.0" text-anchor="end">0 GB</text>
+<line x1="56" x2="696" y1="283.5" y2="283.5" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="287.5" text-anchor="end">8 GB</text>
+<line x1="56" x2="696" y1="227.1" y2="227.1" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="231.1" text-anchor="end">16 GB</text>
+<line x1="56" x2="696" y1="170.6" y2="170.6" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="174.6" text-anchor="end">24 GB</text>
+<line x1="56" x2="696" y1="114.1" y2="114.1" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="48" y="118.1" text-anchor="end">32 GB</text>
+<text x="56.0" y="358" text-anchor="middle">0 min</text>
+<text x="158.9" y="358" text-anchor="middle">5 min</text>
+<text x="261.9" y="358" text-anchor="middle">10 min</text>
+<text x="364.8" y="358" text-anchor="middle">15 min</text>
+<text x="467.8" y="358" text-anchor="middle">20 min</text>
+<text x="570.7" y="358" text-anchor="middle">25 min</text>
+<text x="673.7" y="358" text-anchor="middle">30 min</text>
+<line x1="56" x2="696" y1="114.1" y2="114.1" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="5 4"/>
+<text x="376.0" y="108.1" text-anchor="middle">32 GB limit</text>
+<path d="M56.0 323.8 L62.9 324.5 L69.7 323.1 L76.6 320.2 L83.5 328.7 L90.3 328.7 L97.2 328.0 L104.0 328.0 L110.9 326.6 L117.8 313.2 L124.6 313.9 L131.5 311.1 L138.4 306.1 L145.2 302.6 L152.1 312.5 L158.9 308.2 L165.8 316.7 L172.7 316.0 L179.5 316.7 L186.4 316.7 L193.3 313.9 L200.1 316.7 L207.0 316.7 L213.9 302.6 L220.7 303.3 L227.6 301.9 L234.4 304.0 L241.3 294.1 L248.2 294.1 L255.0 286.4 L261.9 270.8 L268.8 284.9 L275.6 274.4 L282.5 279.3 L289.4 276.5 L296.2 276.5 L303.1 278.6 L309.9 275.8 L316.8 274.4 L323.7 288.5 L330.5 298.4 L337.4 298.4 L344.3 298.4 L351.1 292.0 L358.0 282.1 L364.8 284.2 L371.7 283.5 L378.6 284.2 L385.4 281.4 L392.3 270.8 L399.2 293.4 L406.0 280.7 L412.9 266.6 L419.8 257.4 L426.6 242.6 L433.5 239.1 L440.3 250.4 L447.2 258.1 L454.1 256.0 L460.9 272.9 L467.8 272.9 L474.7 272.9 L481.5 272.9 L488.4 272.9 L495.2 272.9 L502.1 272.9 L509.0 272.9 L515.8 272.9 L522.7 268.0 L529.6 281.4 L536.4 277.2 L543.3 266.6 L550.2 260.2 L557.0 273.6 L563.9 273.6 L570.7 272.2 L577.6 255.3 L584.5 282.1 L591.3 282.1 L598.2 282.1 L605.1 280.7 L611.9 262.4 L618.8 256.7 L625.7 258.8 L632.5 288.5 L639.4 288.5 L646.2 288.5 L653.1 289.2 L660.0 288.5 L666.8 292.7 L673.7 285.6 L680.6 267.3 L687.4 266.6 L694.3 267.3" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="2"/>
+<circle cx="433.5" cy="239.1" r="4" fill="var(--cg-rest, #9a96a6)"/>
+<path d="M56.0 337.9 L57.4 313.9 L58.7 306.8 L60.1 301.2 L61.5 301.2 L62.9 301.2 L64.2 301.2 L65.6 301.2 L67.0 299.8 L68.4 296.9 L69.7 304.7 L71.1 310.4 L72.5 296.9 L73.8 288.5 L75.2 283.5 L76.6 279.3 L78.0 277.9 L79.3 282.1 L80.7 270.8 L82.1 273.6 L83.5 272.9 L84.8 272.9 L86.2 272.2 L87.6 272.9 L88.9 275.8 L90.3 280.0 L91.7 280.0 L93.1 270.1 L94.4 263.1 L95.8 269.4 L97.2 272.2 L98.6 259.5 L99.9 256.7 L101.3 244.0 L102.7 256.7 L104.0 244.7 L105.4 245.4 L106.8 245.4 L108.2 244.7 L109.5 248.9 L110.9 253.9 L112.3 252.5 L113.7 253.2 L115.0 249.6 L116.4 246.1 L117.8 247.5 L119.1 247.5 L120.5 248.9 L121.9 241.2 L123.3 251.8 L124.6 249.6 L126.0 237.6 L127.4 236.9 L128.8 236.9 L130.1 229.2 L131.5 213.6 L132.9 203.8 L134.2 236.9 L135.6 230.6 L137.0 235.5 L138.4 236.2 L139.7 236.2 L141.1 236.2 L142.5 236.2 L143.8 236.2 L145.2 235.5 L146.6 234.8 L148.0 241.2 L149.3 244.7 L150.7 237.6 L152.1 235.5 L153.5 239.8 L154.8 241.9 L156.2 234.8 L157.6 235.5 L158.9 244.0 L160.3 244.0 L161.7 244.0 L163.1 244.0 L164.4 234.8 L165.8 230.6 L167.2 237.6 L168.6 246.8 L169.9 241.9 L171.3 239.1 L172.7 240.5 L174.0 242.6 L175.4 241.2 L176.8 230.6 L178.2 229.2 L179.5 246.1 L180.9 329.4 L182.3 322.4 L183.7 311.1 L185.0 318.8" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/>
+<circle cx="132.9" cy="203.8" r="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="441.5" y="231.1" stroke="var(--cg-paper, #ffffff)" stroke-width="4" paint-order="stroke">1 core: 14.3 GB peak, ends at 31 min</text>
+<text x="140.9" y="195.8" stroke="var(--cg-paper, #ffffff)" stroke-width="4" paint-order="stroke">8 cores: 19.3 GB peak, ends at 6 min</text>
+<text x="16" y="380" font-size="11">1 core: highest value in each 20 s (run A1b). 8 cores: highest in each 4 s (run B2d). Commit bd2cfa4d.</text>
+</svg>
+</div>
 <p>The charts show one run each (1 core: the first of two, 8 cores: the middle of three), sampled every second. With shadow pricing off (and #579, which holds less memory) the processes peaked at 14.4 to 14.9 GB and the container at 23.0 to 23.6 GB over three runs; the charts above are from the earlier shadow-pricing-on runs. Combine writes the trip matrices and the combined tables after the blocks and takes about 40 s.</p>
 <details>
 <summary>The whole region against ActivitySim</summary>
@@ -626,12 +775,68 @@ commit <code class="docutils literal notranslate"><span class="pre">1e0a12d</spa
 the kernels once and caches them: 61.6 s and 1.21 GB in a run measured for this page.
 This is one small model on one machine, so treat it as a reading of this setup rather
 than of a full region.</p>
-<a class="reference internal image-reference" href="_images/total-time.svg"><img alt="Total run time. choicegraph 26.9 s, ActivitySim 92.4 s, ActivitySim with sharrow 69.8 s." src="_images/total-time.svg" style="width: 100%;" />
-</a>
-<a class="reference internal image-reference" href="_images/peak-memory.svg"><img alt="Peak resident memory. choicegraph 0.82 GB, ActivitySim 0.77 GB, ActivitySim with sharrow 1.08 GB." src="_images/peak-memory.svg" style="width: 100%;" />
-</a>
-<a class="reference internal image-reference" href="_images/memory-over-time.svg"><img alt="Resident memory over one run of each setup. choicegraph stays below 0.8 GB and finishes first. ActivitySim stays below 0.8 GB, and with sharrow near or below 1.1 GB." src="_images/memory-over-time.svg" style="width: 100%;" />
-</a>
+<div class="cg-figure">
+<svg role="img" aria-label="Total run time. choicegraph 26.9 s, ActivitySim 92.4 s, ActivitySim with sharrow 69.8 s." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 142" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="142" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Total run time, whole process</text>
+<text x="222.0" y="55.0" text-anchor="end">choicegraph</text>
+<rect x="230" y="43" width="119.3" height="17" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M337.6 51.5H353.8" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
+<text x="360.8" y="56.0" text-anchor="start">26.9 s</text>
+<text x="222.0" y="85.0" text-anchor="end">ActivitySim</text>
+<rect x="230" y="73" width="409.7" height="17" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<path d="M615.7 81.5H640.0" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
+<text x="647.0" y="86.0" text-anchor="start">92.4 s</text>
+<text x="222.0" y="115.0" text-anchor="end">ActivitySim with sharrow</text>
+<rect x="230" y="103" width="309.5" height="17" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<path d="M521.7 111.5H565.8" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
+<text x="572.8" y="116.0" text-anchor="start">69.8 s</text>
+</svg>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Peak resident memory. choicegraph 0.82 GB, ActivitySim 0.77 GB, ActivitySim with sharrow 1.08 GB." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 142" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="142" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Peak resident memory</text>
+<text x="222.0" y="55.0" text-anchor="end">choicegraph</text>
+<rect x="230" y="43" width="308.4" height="17" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<path d="M534.7 51.5H538.4" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
+<text x="545.4" y="56.0" text-anchor="start">0.82 GB</text>
+<text x="222.0" y="85.0" text-anchor="end">ActivitySim</text>
+<rect x="230" y="73" width="289.6" height="17" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<path d="M519.6 81.5H523.4" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
+<text x="530.4" y="86.0" text-anchor="start">0.77 GB</text>
+<text x="222.0" y="115.0" text-anchor="end">ActivitySim with sharrow</text>
+<rect x="230" y="103" width="406.2" height="17" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<path d="M632.5 111.5H640.0" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
+<text x="647.0" y="116.0" text-anchor="start">1.08 GB</text>
+</svg>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Resident memory over one run of each setup. choicegraph stays below 0.8 GB and finishes first. ActivitySim stays below 0.8 GB, and with sharrow near or below 1.1 GB." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="340" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Resident memory over one run (GB)</text>
+<path d="M16 46h22" stroke="var(--cg-focus, #6d28e8)" stroke-width="3"/>
+<text x="46.0" y="50.0" text-anchor="start">choicegraph</text>
+<path d="M226 46h22" stroke="var(--cg-rest, #9a96a6)" stroke-width="3"/>
+<text x="256.0" y="50.0" text-anchor="start">ActivitySim</text>
+<path d="M436 46h22" stroke="var(--cg-rest-soft, #d0ccd9)" stroke-width="3" stroke-dasharray="4 3"/>
+<text x="466.0" y="50.0" text-anchor="start">ActivitySim with sharrow</text>
+<path d="M60 306.0H704" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="52.0" y="310.0" text-anchor="end">0</text>
+<path d="M60 184.0H704" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="52.0" y="188.0" text-anchor="end">1</text>
+<path d="M60 62.0H704" stroke="var(--cg-line, #e6e3ec)"/>
+<text x="52.0" y="66.0" text-anchor="end">2</text>
+<text x="60.0" y="328.0" text-anchor="middle">0 s</text>
+<text x="199.6" y="328.0" text-anchor="middle">20 s</text>
+<text x="339.3" y="328.0" text-anchor="middle">40 s</text>
+<text x="478.9" y="328.0" text-anchor="middle">60 s</text>
+<text x="618.5" y="328.0" text-anchor="middle">80 s</text>
+<path d="M60.0 305.3L60.7 302.4L61.5 302.4L62.2 302.3L62.9 302.3L63.6 302.3L64.3 302.0L65.0 301.5L65.7 301.5L66.4 301.5L67.1 301.5L67.8 301.5L68.5 301.5L69.2 301.5L69.9 301.5L70.7 301.4L71.4 301.3L72.1 301.3L72.8 301.3L73.5 301.3L74.2 301.2L74.9 301.0L75.6 301.0L76.4 300.9L77.1 300.9L77.8 300.9L78.5 300.4L79.2 300.4L79.9 299.4L80.7 298.8L81.4 298.8L82.1 298.1L82.8 298.0L83.5 297.9L84.2 297.7L84.9 297.3L85.6 297.0L86.3 296.8L87.0 296.5L87.7 296.3L88.4 296.1L89.2 295.9L89.9 295.8L90.6 295.4L91.3 294.8L92.0 294.6L92.7 294.6L93.4 294.4L94.1 294.3L94.8 293.6L95.5 293.6L96.2 293.4L96.9 293.4L97.6 293.3L98.3 293.0L99.1 292.6L99.8 292.6L100.5 292.4L101.2 292.3L101.9 292.0L102.6 291.8L103.3 291.5L104.1 291.3L104.8 291.0L105.5 290.7L106.1 290.5L106.8 290.1L107.5 290.0L108.2 289.7L109.0 289.5L109.7 289.3L110.4 289.2L111.1 288.8L111.8 288.7L112.5 288.6L113.3 287.9L114.0 287.3L114.7 286.6L115.4 286.3L116.1 286.2L116.8 286.1L117.5 286.1L118.2 286.1L118.9 285.8L119.6 285.7L120.3 285.7L121.1 285.6L121.8 285.2L122.5 285.0L123.2 284.9L123.9 284.8L124.6 284.8L125.3 284.7L126.0 284.7L126.7 284.8L127.4 283.6L128.1 283.3L128.8 282.4L129.5 280.0L130.2 279.8L131.0 279.3L131.7 278.5L132.4 273.5L133.1 272.7L133.8 272.9L134.6 272.9L135.3 272.9L136.0 272.2L136.7 268.4L137.4 267.1L138.1 266.6L138.8 265.1L139.5 262.1L140.2 262.1L140.9 261.6L141.6 261.4L142.3 261.3L143.1 261.1L143.8 259.7L144.5 259.0L145.2 258.7L145.9 256.5L146.6 256.5L147.3 255.7L148.0 255.7L148.7 254.8L149.4 254.8L150.2 258.9L150.9 259.0L151.6 259.2L152.3 258.2L153.0 258.1L153.7 258.0L154.4 258.0L155.1 256.4L155.9 252.1L156.6 246.6L157.3 241.7L158.0 238.8L158.7 253.0L159.4 249.2L160.1 253.7L160.8 251.8L161.5 251.4L162.2 251.7L162.9 256.8L163.6 257.0L164.3 255.6L165.1 256.0L165.8 255.3L166.5 255.1L167.2 255.5L167.9 255.4L168.6 255.5L169.3 255.5L170.0 255.5L170.7 255.5L171.4 255.0L172.1 254.9L172.8 254.8L173.6 254.7L174.3 255.0L175.0 255.1L175.7 254.7L176.4 254.7L177.1 254.7L177.8 252.5L178.5 252.5L179.2 252.6L179.9 252.6L180.6 251.3L181.3 251.5L182.0 250.2L182.7 249.6L183.4 252.4L184.1 251.3L184.8 251.4L185.6 251.4L186.3 251.4L187.0 249.8L187.7 249.4L188.4 249.4L189.1 249.1L189.8 249.1L190.6 249.5L191.3 249.5L192.0 249.0L192.7 248.6L193.4 248.6L194.1 248.8L194.8 248.8L195.5 248.8L196.2 246.2L196.9 246.9L197.6 247.1L198.3 246.2L199.1 246.1L199.8 246.0L200.5 245.9L201.2 245.8L201.9 245.7L202.6 245.7L203.3 246.0L204.0 245.0L204.7 232.4L205.4 219.0L206.1 234.6L206.8 232.3L207.5 231.7L208.2 232.5L209.0 232.3L209.7 230.3L210.4 230.3L211.1 230.7L211.8 230.7L212.5 230.7L213.2 230.6L213.9 230.3L214.6 230.1L215.3 230.2L216.0 228.6L216.7 226.8L217.4 226.8L218.1 223.3L218.9 218.5L219.6 227.4L220.3 227.3L221.0 227.2L221.7 224.4L222.4 219.7L223.2 227.2L223.9 227.0L224.6 226.9L225.3 226.9L226.0 227.2L226.7 227.1L227.4 227.1L228.1 227.1L228.8 226.8L229.5 226.7L230.2 226.7L230.9 226.5L231.6 227.4L232.3 227.6L233.1 228.0L233.8 227.8L234.5 227.8L235.2 228.0L235.9 224.2L236.6 217.9L237.3 208.6L238.0 224.1L238.7 223.6L239.4 221.7L240.1 221.8L240.8 221.4L241.5 226.4L242.3 226.7L243.0 227.0L243.7 227.3L244.4 227.4L245.1 230.4L245.8 231.5L246.6 234.2L247.3 235.1" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5"/>
+<path d="M60.1 305.6L60.8 302.6L61.5 300.9L62.2 296.9L62.9 294.5L63.6 292.4L64.3 291.1L65.0 286.6L65.7 285.3L66.4 284.3L67.1 283.1L67.9 282.9L68.6 281.1L69.3 280.1L70.0 277.6L70.7 276.4L71.5 275.0L72.1 273.8L72.8 272.1L73.5 271.0L74.2 269.1L74.9 268.0L75.7 267.4L76.4 266.6L77.1 265.1L77.8 264.0L78.5 263.4L79.2 263.0L80.0 263.0L80.7 262.9L81.4 262.9L82.1 262.8L82.8 261.2L83.5 259.2L84.2 259.2L84.9 258.5L85.6 258.0L86.3 257.9L87.0 257.8L87.8 256.3L88.5 256.2L89.2 254.0L89.9 251.7L90.6 249.9L91.3 249.2L92.0 248.8L92.7 248.3L93.4 248.2L94.1 248.2L94.8 247.9L95.5 247.9L96.2 247.7L96.9 247.7L97.7 247.6L98.4 247.6L99.1 247.6L99.8 247.6L100.5 247.6L101.2 247.5L101.9 247.5L102.6 247.4L103.4 247.1L104.1 246.9L104.8 246.9L105.5 247.4L106.1 247.3L106.8 247.3L107.6 247.2L108.3 247.2L109.0 247.1L109.7 247.0L110.4 247.0L111.1 247.0L111.8 246.5L112.5 245.8L113.3 245.3L114.0 244.7L114.7 244.2L115.4 246.1L116.1 246.1L116.8 246.0L117.5 246.0L118.2 246.0L118.9 246.0L119.6 246.0L120.3 246.0L121.0 246.0L121.7 246.0L122.4 246.0L123.2 246.0L123.9 246.0L124.6 246.0L125.3 246.0L126.0 246.0L126.7 246.0L127.4 246.0L128.1 246.0L128.8 246.0L129.5 246.0L130.2 246.0L130.9 246.0L131.6 245.9L132.4 243.0L133.1 243.0L133.8 241.0L134.5 240.0L135.2 239.2L135.9 238.4L136.6 237.7L137.4 235.9L138.1 242.0L138.8 242.0L139.5 242.0L140.2 241.1L140.8 240.4L141.5 239.9L142.2 239.4L143.0 242.0L143.7 242.0L144.4 242.0L145.1 242.0L145.8 242.0L146.5 242.0L147.3 242.0L148.0 242.0L148.7 241.4L149.4 241.4L150.1 241.4L150.8 240.5L151.5 239.7L152.2 239.2L152.9 238.5L153.6 237.9L154.3 241.4L155.0 241.4L155.7 241.4L156.4 241.4L157.2 241.4L157.9 241.4L158.6 241.4L159.3 241.4L160.0 241.4L160.7 241.4L161.4 241.4L162.1 241.4L162.8 241.4L163.5 241.4L164.2 241.4L164.9 241.4L165.6 241.4L166.4 241.4L167.1 241.4L167.8 241.4L168.5 241.4L169.2 241.4L169.9 241.4L170.6 241.4L171.4 241.4L172.1 241.4L172.8 241.4L173.5 241.4L174.2 241.4L174.9 241.4L175.6 241.4L176.3 241.4L177.0 241.4L177.7 241.4L178.4 241.4L179.1 241.4L179.8 241.4L180.5 241.4L181.3 241.4L182.0 241.4L182.7 241.4L183.4 241.4L184.1 241.4L184.8 241.4L185.5 241.4L186.2 241.4L186.9 241.3L187.6 241.3L188.3 227.5L189.0 214.7L189.8 214.7L190.5 214.7L191.2 214.7L191.9 214.7L192.6 214.7L193.3 214.7L194.1 214.7L194.7 214.6L195.4 214.6L196.1 214.6L196.8 214.6L197.5 214.6L198.3 214.6L199.0 214.6L199.7 214.6L200.4 214.6L201.1 214.6L201.9 245.9L202.6 245.9L203.3 245.9L204.0 245.9L204.7 245.9L205.4 245.9L206.1 245.9L206.8 245.9L207.5 245.9L208.2 245.9L208.9 245.3L209.6 245.2L210.3 245.2L211.1 245.2L211.8 245.2L212.5 245.2L213.2 245.2L213.9 245.2L214.6 245.2L215.3 245.2L216.0 245.2L216.7 245.2L217.4 245.2L218.1 245.2L218.8 245.2L219.5 245.2L220.2 245.2L221.0 245.2L221.7 245.2L222.4 245.2L223.1 245.2L223.8 245.0L224.5 245.0L225.3 245.0L226.0 245.0L226.7 245.0L227.4 245.0L228.1 245.0L228.7 245.0L229.4 245.0L230.2 245.0L230.9 245.0L231.6 245.0L232.3 245.0L233.0 245.0L233.7 245.0L234.5 244.9L235.2 244.9L235.9 244.9L236.6 244.9L237.3 244.9L238.0 244.9L238.7 244.9L239.4 242.3L240.1 241.4L240.8 241.3L241.5 241.0L242.3 239.7L243.0 236.4L243.7 229.2L244.4 229.2L245.1 229.2L245.8 228.1L246.5 226.5L247.3 225.3L247.9 224.2L248.6 223.2L249.3 222.2L250.0 221.2L250.8 220.1L251.5 219.1L252.2 218.4L252.9 217.1L253.6 229.2L254.3 236.0L255.0 228.8L255.8 227.6L256.5 227.6L257.2 227.6L257.9 227.6L258.6 227.5L259.3 227.4L260.0 227.3L260.7 227.2L261.4 227.2L262.1 227.1L262.8 227.0L263.5 227.0L264.2 226.9L265.0 226.8L265.7 226.8L266.4 226.8L267.1 226.7L267.8 226.7L268.5 226.7L269.2 226.7L269.9 226.7L270.6 226.7L271.3 226.7L272.0 226.7L272.7 226.7L273.4 226.7L274.1 226.7L274.9 226.1L275.6 226.0L276.3 226.0L277.0 225.4L277.7 225.4L278.4 225.0L279.1 225.0L279.9 225.0L280.6 225.0L281.3 225.0L282.0 225.0L282.6 225.0L283.3 225.0L284.0 225.0L284.8 225.0L285.5 225.0L286.2 225.0L286.9 225.0L287.6 225.0L288.3 225.0L289.0 225.0L289.8 225.0L290.5 225.0L291.2 225.0L291.9 225.0L292.6 225.0L293.3 225.0L294.0 225.0L294.7 225.0L295.4 225.0L296.1 225.0L296.8 224.8L297.6 224.7L298.3 224.7L299.0 224.7L299.7 224.7L300.4 224.7L301.1 224.7L301.8 224.7L302.5 224.7L303.2 224.7L303.9 224.7L304.6 224.7L305.3 224.7L306.0 224.7L306.7 224.7L307.5 224.7L308.2 224.7L308.9 224.7L309.6 224.7L310.3 224.7L311.0 224.7L311.8 224.7L312.5 224.7L313.2 224.7L313.9 224.7L314.6 224.7L315.3 224.7L316.0 224.2L316.7 224.2L317.4 224.2L318.1 224.2L318.8 224.2L319.5 224.2L320.2 224.2L320.9 224.6L321.7 224.6L322.4 224.6L323.1 224.6L323.8 224.6L324.5 224.6L325.2 224.6L325.9 224.6L326.6 224.6L327.3 224.6L328.1 224.6L328.8 224.6L329.5 224.6L330.2 224.6L330.9 224.6L331.6 224.6L332.3 224.6L333.1 224.6L333.8 224.6L334.5 224.6L335.2 224.6L335.9 224.6L336.5 224.4L337.2 224.4L338.0 224.4L338.7 224.4L339.4 224.7L340.1 224.6L340.8 224.6L341.6 224.6L342.3 224.6L343.0 224.6L343.7 224.6L344.4 224.6L345.1 224.6L345.8 224.6L346.5 224.6L347.2 224.6L347.9 224.6L348.6 224.6L349.3 224.6L350.1 224.6L350.8 224.5L351.5 224.1L352.2 224.1L352.9 224.1L353.6 223.1L354.3 222.3L355.1 221.6L355.7 221.0L356.4 219.8L357.1 224.1L357.8 224.1L358.5 224.1L359.2 224.1L360.0 224.1L360.7 224.1L361.4 224.1L362.1 224.1L362.8 224.1L363.6 223.6L364.3 222.9L365.0 222.1L365.7 221.6L366.4 220.8L367.1 219.5L367.8 224.1L368.5 224.1L369.2 224.1L369.9 224.1L370.6 224.1L371.3 224.1L372.0 224.1L372.8 224.1L373.5 224.1L374.2 224.1L374.9 224.1L375.6 224.1L376.3 224.1L377.0 224.1L377.7 224.1L378.4 224.1L379.1 224.4L379.8 224.2L380.5 219.8L381.2 219.8L381.9 219.8L382.7 219.8L383.4 219.8L384.1 219.8L384.8 219.8L385.5 219.8L386.2 219.8L387.0 219.8L387.7 219.8L388.4 219.8L389.1 219.8L389.7 219.6L390.4 219.6L391.1 219.5L391.9 219.5L392.6 219.5L393.3 219.5L394.0 219.5L394.7 219.5L395.4 219.5L396.2 219.5L396.9 219.5L397.6 219.4L398.3 219.4L399.0 219.4L399.7 219.4L400.4 219.4L401.1 219.4L401.8 219.4L402.5 219.4L403.2 219.4L403.9 219.4L404.6 219.4L405.4 219.4L406.1 219.4L406.8 219.4L407.5 219.4L408.2 219.4L408.9 219.4L409.6 219.4L410.3 219.4L411.0 219.4L411.7 219.4L412.5 219.4L413.2 219.4L413.9 219.4L414.6 219.4L415.3 219.4L416.1 219.4L416.8 219.4L417.5 219.4L418.2 219.4L418.9 219.4L419.6 219.4L420.3 219.4L421.0 219.4L421.7 219.4L422.4 219.4L423.1 219.4L423.8 219.4L424.5 219.4L425.3 219.4L426.0 219.4L426.7 219.4L427.4 219.6L428.1 219.6L428.8 219.6L429.5 219.6L430.2 219.6L430.9 219.6L431.6 219.6L432.3 219.6L433.0 219.6L433.7 219.6L434.4 219.6L435.2 219.6L435.9 219.8L436.6 219.8L437.3 219.8L438.0 219.8L438.7 219.6L439.4 219.6L440.2 219.6L440.9 219.6L441.6 219.6L442.3 219.5L443.0 219.3L443.7 218.6L444.4 218.6L445.1 218.6L445.8 218.6L446.5 218.6L447.2 218.6L447.9 218.6L448.7 218.6L449.4 218.6L450.1 218.6L450.8 218.6L451.5 218.6L452.2 218.6L452.9 218.6L453.6 218.6L454.3 218.6L455.0 218.6L455.7 218.6L456.5 218.6L457.2 218.6L457.9 218.6L458.6 218.6L459.3 218.6L460.0 218.6L460.7 218.6L461.4 218.6L462.2 218.6L462.8 218.6L463.5 218.6L464.2 218.6L464.9 218.6L465.6 218.6L466.3 218.6L467.1 218.6L467.8 218.6L468.5 218.6L469.2 218.6L469.9 218.6L470.6 218.6L471.3 218.6L472.1 218.6L472.8 218.6L473.5 218.6L474.2 218.6L474.9 218.6L475.6 218.6L476.3 218.6L477.0 218.6L477.7 218.6L478.4 218.6L479.1 218.6L479.8 218.6L480.5 218.6L481.2 218.6L482.0 218.6L482.7 218.6L483.4 218.6L484.1 218.6L484.8 218.6L485.5 218.6L486.2 218.6L486.9 218.6L487.6 218.6L488.3 218.6L489.0 218.6L489.8 218.6L490.5 218.6L491.2 218.6L491.9 218.6L492.6 218.6L493.3 218.6L494.1 218.6L494.8 218.6L495.5 218.6L496.2 218.6L496.9 218.6L497.5 218.6L498.3 218.6L499.0 218.6L499.7 218.6L500.4 218.6L501.1 218.6L501.8 218.6L502.5 218.6L503.3 218.6L504.0 218.6L504.7 218.6L505.4 218.6L506.1 218.6L506.8 218.6L507.5 218.6L508.2 218.6L508.9 218.6L509.6 218.6L510.3 218.6L511.0 218.6L511.8 218.6L512.5 218.6L513.2 218.6L513.9 218.6L514.6 218.6L515.3 218.6L516.0 218.6L516.7 218.6L517.4 218.6L518.1 218.6L518.8 218.6L519.5 218.6L520.2 218.6L521.0 218.6L521.7 218.6L522.4 218.6L523.1 218.6L523.8 218.6L524.5 218.6L525.3 218.6L526.0 218.6L526.7 218.6L527.4 218.6L528.1 218.6L528.8 218.6L529.5 218.6L530.2 218.6L530.9 218.6L531.6 218.6L532.3 218.6L533.0 218.6L533.8 218.6L534.5 218.6L535.2 218.6L535.9 218.6L536.6 218.6L537.3 218.6L538.0 218.6L538.7 218.6L539.4 218.6L540.1 218.6L540.8 218.6L541.5 218.6L542.2 218.6L543.0 218.6L543.7 218.6L544.4 218.6L545.1 218.6L545.8 218.6L546.5 218.6L547.3 218.6L548.0 218.6L548.7 218.6L549.4 218.6L550.1 218.6L550.7 218.6L551.5 218.6L552.2 218.6L552.9 218.6L553.6 218.6L554.3 218.6L555.1 218.6L555.8 218.6L556.5 218.6L557.2 218.6L557.9 218.6L558.6 218.6L559.3 218.6L560.0 218.6L560.7 218.6L561.4 218.6L562.1 218.6L562.9 218.6L563.6 218.6L564.3 218.6L565.0 218.6L565.7 218.6L566.4 218.6L567.2 218.6L567.9 218.6L568.6 218.6L569.3 218.6L570.0 218.6L570.7 218.6L571.4 218.6L572.1 218.6L572.8 218.6L573.5 218.6L574.3 218.6L575.0 218.6L575.7 218.6L576.4 218.6L577.1 218.6L577.8 218.6L578.5 218.6L579.2 218.6L579.9 218.6L580.6 218.6L581.3 218.6L582.0 218.6L582.8 218.6L583.5 218.6L584.2 218.6L584.9 218.6L585.6 218.6L586.3 218.6L587.0 218.6L587.8 218.6L588.5 218.6L589.1 218.6L589.8 218.6L590.5 218.6L591.2 218.6L591.9 218.6L592.6 218.6L593.4 218.6L594.1 218.6L594.8 218.6L595.5 218.6L596.2 218.6L596.9 218.6L597.7 218.6L598.4 218.6L599.1 218.6L599.8 218.6L600.5 218.6L601.2 218.6L601.9 218.6L602.6 218.6L603.3 218.6L604.0 218.7L604.7 218.7L605.5 218.7L606.2 218.7L606.9 218.7L607.6 218.7L608.3 218.7L609.0 218.7L609.7 218.7L610.4 218.7L611.1 218.7L611.8 218.7L612.5 218.7L613.2 218.7L614.0 218.7L614.7 218.7L615.4 218.7L616.1 218.7L616.8 218.7L617.5 218.7L618.2 218.7L619.0 218.7L619.7 218.7L620.4 218.7L621.1 218.7L621.8 218.7L622.5 218.7L623.2 218.7L623.9 218.7L624.6 218.7L625.3 218.7L626.0 218.7L626.7 218.7L627.4 218.7L628.2 218.7L628.9 218.7L629.6 218.7L630.3 218.7L631.0 218.7L631.7 218.7L632.4 218.7L633.1 218.7L633.8 218.7L634.5 218.7L635.2 218.7L635.9 218.7L636.7 218.7L637.4 218.7L638.1 218.7L638.8 218.7L639.5 218.7L640.2 218.7L640.9 218.7L641.6 218.7L642.4 218.7L643.0 218.7L643.7 218.7L644.4 218.7L645.1 218.7L645.8 218.7L646.5 218.7L647.2 218.7L648.0 218.7L648.7 218.7L649.4 218.7L650.1 218.7L650.8 218.7L651.5 218.7L652.2 218.7L652.9 218.7L653.7 218.7L654.4 218.7L655.1 218.7L655.8 218.7L656.5 218.7L657.2 218.7L657.9 218.7L658.5 218.7L659.3 218.7L660.0 218.7L660.7 218.7L661.4 218.7L662.1 218.7L662.8 218.7L663.5 218.7L664.2 218.7L665.0 218.7L665.7 218.7L666.4 218.7L667.1 218.7L667.8 218.7L668.5 218.7L669.2 218.7L669.9 218.7L670.6 218.7L671.3 218.7L672.0 218.7L672.7 218.7L673.5 218.7L674.2 218.7L674.9 218.7L675.6 218.7L676.3 218.7L677.0 218.7L677.7 218.7L678.4 218.7L679.1 218.7L679.8 218.7L680.5 218.7L681.2 218.7L681.9 218.7L682.6 218.7L683.4 218.7L684.1 218.7L684.8 218.7L685.5 218.7L686.2 218.7L686.9 218.7L687.6 218.7L688.3 218.7L689.1 218.7L689.8 218.7L690.5 218.7L691.2 218.7L691.9 218.7L692.5 218.0L693.2 217.7L694.0 217.7L694.7 218.1L695.4 217.9L696.1 217.9L696.8 217.8L697.6 217.8L698.3 218.1L699.0 218.1L699.7 218.1L700.4 218.2L701.1 218.2L701.8 218.2L702.5 218.2L703.2 218.2L704.0 218.2" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+<path d="M60.0 305.3L60.7 301.8L61.5 297.5L62.2 293.5L62.9 291.3L63.6 284.7L64.3 282.4L65.0 280.1L65.7 279.7L66.4 276.1L67.1 273.9L67.8 273.0L68.5 270.8L69.2 268.9L69.9 267.0L70.6 266.4L71.4 265.4L72.1 263.3L72.8 262.5L73.5 261.9L74.2 261.8L74.9 261.8L75.6 261.7L76.3 261.7L77.0 261.3L77.7 258.6L78.4 258.2L79.1 258.1L79.9 257.9L80.6 257.8L81.3 257.7L82.0 257.5L82.7 257.3L83.4 257.3L84.1 255.2L84.9 255.1L85.6 254.9L86.3 254.9L86.9 254.8L87.6 254.8L88.3 254.7L89.0 254.7L89.8 254.7L90.5 254.6L91.2 254.6L91.9 252.9L92.6 253.0L93.3 252.9L94.0 250.3L94.8 246.6L95.5 245.9L96.2 247.1L96.9 244.9L97.6 244.6L98.3 244.6L99.0 244.6L99.7 244.5L100.4 244.4L101.1 244.3L101.8 244.1L102.6 244.1L103.3 244.1L104.0 244.1L104.7 244.1L105.4 244.1L106.1 244.1L106.8 244.0L107.5 243.9L108.2 243.9L108.9 243.9L109.6 243.9L110.4 243.9L111.1 243.8L111.8 243.6L112.5 243.6L113.2 243.6L113.9 243.5L114.7 243.5L115.4 243.5L116.1 243.5L116.8 241.7L117.5 241.7L118.2 241.6L118.9 241.5L119.6 241.4L120.3 241.1L121.0 240.8L121.7 240.8L122.4 240.7L123.1 239.8L123.8 238.9L124.6 239.2L125.3 239.1L126.0 240.4L126.7 240.3L127.4 240.3L128.1 240.3L128.8 240.3L129.5 240.5L130.2 240.5L130.9 240.5L131.6 240.5L132.3 240.5L133.0 240.5L133.7 240.5L134.5 240.5L135.2 240.5L135.9 240.5L136.6 240.5L137.3 240.5L138.0 239.1L138.7 237.6L139.5 235.9L140.2 233.5L140.8 233.5L141.5 239.0L142.2 237.4L142.9 236.9L143.7 239.0L144.4 237.5L145.1 236.9L145.8 236.9L146.5 236.4L147.2 236.4L148.0 236.4L148.7 237.9L149.4 237.1L150.1 237.1L150.8 237.1L151.5 237.1L152.2 237.1L152.9 237.1L153.6 237.1L154.3 237.1L155.1 238.8L155.8 238.8L156.5 238.8L157.2 238.8L157.9 237.6L158.6 237.6L159.4 237.6L160.0 237.6L160.7 237.6L161.4 237.6L162.1 237.6L162.8 237.6L163.6 237.6L164.3 237.6L165.0 237.6L165.7 237.6L166.4 237.6L167.1 237.6L167.9 237.6L168.6 237.6L169.3 237.6L170.0 237.6L170.7 237.6L171.4 237.6L172.1 237.6L172.8 237.6L173.5 237.6L174.2 237.6L174.9 237.6L175.6 237.6L176.4 237.6L177.1 237.6L177.8 237.6L178.5 239.5L179.2 238.0L179.9 237.9L180.6 237.9L181.3 237.9L182.0 237.9L182.7 237.8L183.4 237.8L184.1 237.6L184.8 237.6L185.6 237.6L186.3 237.6L187.0 237.6L187.7 237.5L188.4 237.4L189.1 237.4L189.9 237.4L190.6 237.4L191.3 237.4L192.0 237.4L192.7 237.4L193.4 237.5L194.1 237.5L194.8 237.5L195.5 237.5L196.2 237.5L196.9 237.5L197.7 237.5L198.4 237.5L199.1 237.5L199.8 237.5L200.5 237.5L201.2 237.5L201.9 237.4L202.6 237.3L203.3 236.5L204.0 236.2L204.7 235.7L205.4 235.6L206.1 234.5L206.8 233.8L207.5 233.6L208.3 233.5L209.0 231.8L209.7 231.7L210.4 231.3L211.1 231.2L211.8 231.1L212.5 231.1L213.2 227.6L213.9 227.5L214.6 227.3L215.3 227.3L216.0 227.3L216.7 227.3L217.4 227.1L218.2 223.3L218.9 222.1L219.6 220.1L220.3 214.6L221.0 214.1L221.7 214.0L222.4 220.8L223.2 214.6L223.9 210.1L224.6 210.1L225.3 210.1L226.0 210.1L226.7 210.1L227.4 210.1L228.1 210.1L228.8 210.1L229.5 210.1L230.2 210.0L230.9 210.0L231.7 209.9L232.4 209.9L233.1 209.9L233.8 209.9L234.5 209.9L235.2 209.9L235.9 209.9L236.6 209.9L237.3 209.9L238.0 209.9L238.7 209.9L239.4 209.9L240.2 209.9L240.9 209.6L241.6 209.6L242.3 209.6L243.0 209.5L243.7 209.4L244.4 209.4L245.1 209.4L245.9 208.9L246.6 208.9L247.3 208.9L247.9 208.9L248.6 208.5L249.3 208.4L250.0 208.4L250.8 208.4L251.5 208.4L252.2 208.4L252.9 208.4L253.6 208.3L254.3 208.3L255.1 208.3L255.8 208.3L256.5 208.2L257.2 207.6L257.9 207.6L258.6 207.5L259.3 207.4L260.0 207.4L260.7 207.3L261.4 207.3L262.1 207.8L262.8 207.8L263.6 207.8L264.3 207.8L265.0 207.7L265.7 207.7L266.4 207.7L267.1 207.7L267.8 207.7L268.5 207.7L269.2 207.7L269.9 207.7L270.6 207.7L271.3 207.7L272.1 207.7L272.8 207.7L273.5 207.7L274.2 207.7L274.9 207.7L275.6 207.7L276.3 207.7L277.1 207.7L277.8 207.7L278.5 207.6L279.2 207.9L279.9 207.7L280.6 207.4L281.3 207.4L282.0 207.4L282.7 207.4L283.4 207.4L284.1 207.2L284.8 206.7L285.5 206.7L286.3 206.7L287.0 206.7L287.7 206.7L288.4 206.7L289.1 206.7L289.8 206.7L290.5 206.7L291.2 206.7L291.9 206.7L292.6 206.7L293.3 206.7L294.0 206.7L294.7 206.7L295.5 206.7L296.2 206.7L296.9 206.7L297.6 206.7L298.3 206.7L299.1 206.7L299.8 206.7L300.5 206.7L301.2 201.2L301.8 201.1L302.5 201.1L303.2 201.1L304.0 201.1L304.7 201.1L305.4 200.3L306.1 200.3L306.8 200.3L307.5 200.3L308.3 200.3L309.0 200.2L309.7 200.0L310.4 199.7L311.1 199.6L311.8 199.4L312.5 199.2L313.2 198.9L313.9 198.5L314.6 198.5L315.3 198.5L316.0 198.4L316.8 198.4L317.5 198.4L318.2 198.4L318.9 198.4L319.6 201.0L320.3 200.9L321.0 200.9L321.7 200.9L322.4 200.7L323.1 200.6L323.8 200.5L324.5 200.5L325.3 200.5L326.0 200.5L326.7 200.4L327.4 200.4L328.1 200.4L328.9 200.4L329.6 200.4L330.3 200.4L331.0 200.4L331.7 200.4L332.4 200.4L333.1 200.4L333.8 200.4L334.5 200.4L335.2 200.4L335.9 200.8L336.6 200.8L337.3 200.7L338.1 200.7L338.8 200.7L339.5 200.4L340.2 200.4L340.9 200.2L341.6 199.9L342.3 199.9L343.0 199.8L343.7 199.7L344.4 199.9L345.1 199.8L345.8 199.7L346.6 199.5L347.3 199.5L348.0 199.1L348.7 199.0L349.4 198.9L350.2 198.7L350.9 198.5L351.6 198.2L352.3 198.1L353.0 197.9L353.7 197.9L354.4 197.9L355.1 197.9L355.8 197.9L356.5 197.7L357.2 197.2L357.9 197.2L358.7 197.2L359.4 196.9L360.1 196.4L360.8 196.3L361.5 196.3L362.2 196.3L362.9 196.3L363.6 196.1L364.3 196.1L365.0 196.0L365.7 195.9L366.4 195.7L367.2 195.5L367.9 195.5L368.6 195.5L369.3 195.5L370.0 195.4L370.7 195.0L371.5 194.6L372.2 194.5L372.9 192.9L373.6 192.8L374.3 192.7L375.0 192.7L375.7 192.7L376.4 192.7L377.1 192.4L377.8 192.3L378.5 192.3L379.2 192.3L380.0 192.3L380.7 192.3L381.4 192.3L382.1 192.3L382.8 192.3L383.5 192.3L384.2 192.2L384.9 192.2L385.6 192.1L386.3 191.5L387.0 190.6L387.8 190.6L388.5 190.5L389.2 189.1L389.9 189.1L390.6 188.9L391.4 188.1L392.1 188.1L392.8 187.9L393.5 187.9L394.1 187.9L394.8 187.9L395.6 187.9L396.3 187.9L397.0 187.9L397.7 187.9L398.4 187.9L399.1 187.9L399.9 187.9L400.6 187.9L401.3 187.9L402.0 187.9L402.7 187.9L403.4 187.9L404.1 186.7L404.8 186.7L405.5 186.3L406.2 186.3L406.9 186.3L407.6 186.3L408.3 186.3L409.1 186.3L409.8 186.3L410.5 186.3L411.2 186.3L411.9 186.3L412.6 186.3L413.3 186.3L414.0 186.3L414.7 186.3L415.4 186.3L416.1 186.3L416.8 186.3L417.5 186.3L418.3 186.3L419.0 186.3L419.7 186.3L420.4 186.3L421.1 186.3L421.8 186.3L422.6 186.3L423.3 186.3L424.0 186.3L424.7 186.3L425.4 186.3L426.1 186.3L426.8 186.3L427.5 186.3L428.2 186.3L428.9 186.3L429.6 186.3L430.3 186.3L431.0 186.3L431.8 186.3L432.5 186.3L433.2 186.3L433.9 186.3L434.6 186.3L435.3 186.3L436.0 186.3L436.7 186.3L437.4 186.3L438.1 186.3L438.8 186.3L439.5 186.3L440.2 186.3L441.0 186.3L441.7 186.3L442.4 186.3L443.1 186.3L443.8 186.3L444.5 186.3L445.2 186.3L445.9 186.3L446.7 186.3L447.3 186.3L448.0 186.3L448.7 186.3L449.4 186.3L450.2 186.3L450.9 186.3L451.6 186.3L452.3 186.3L453.0 186.3L453.8 186.3L454.5 186.3L455.2 186.3L455.9 186.3L456.6 186.3L457.3 186.3L458.0 186.3L458.7 186.3L459.4 186.3L460.1 186.3L460.8 186.4L461.5 185.6L462.3 185.6L463.0 185.6L463.7 185.6L464.4 185.6L465.1 185.6L465.9 185.6L466.5 185.6L467.2 185.6L467.9 185.6L468.6 185.6L469.3 185.6L470.0 185.6L470.8 185.6L471.5 185.6L472.2 185.6L472.9 185.6L473.6 185.6L474.4 185.6L475.1 185.6L475.8 185.6L476.5 185.6L477.2 185.6L477.9 185.6L478.6 185.6L479.3 185.6L480.0 185.6L480.7 185.6L481.4 185.6L482.2 185.6L482.9 185.6L483.6 185.6L484.3 185.6L485.0 185.6L485.7 185.6L486.4 185.6L487.1 185.6L487.8 185.6L488.5 185.6L489.2 185.6L489.9 185.6L490.7 185.6L491.4 185.6L492.1 185.6L492.8 185.6L493.5 185.6L494.2 185.6L495.0 185.6L495.7 185.6L496.4 185.6L497.1 185.6L497.8 185.6L498.5 185.6L499.2 185.6L499.9 185.6L500.6 185.6L501.3 185.6L502.1 185.6L502.8 185.6L503.5 185.6L504.2 185.6L504.9 186.0L505.6 186.0L506.3 186.0L507.0 186.0L507.7 186.0L508.4 185.7L509.1 185.7L509.8 185.7L510.5 185.7L511.3 185.5L512.0 185.4L512.7 185.4L513.4 185.4L514.1 185.4L514.8 185.0L515.6 184.3L516.3 184.0L517.0 184.0L517.7 183.9L518.4 183.9L519.1 183.9L519.8 183.9L520.5 183.1L521.2 183.1L521.9 182.6L522.7 182.5L523.4 181.6L524.1 181.3L524.8 181.2L525.5 181.2L526.2 181.2L526.9 181.2L527.6 181.2L528.3 180.3L529.0 177.2L529.8 173.8L530.5 173.8L531.2 173.1L531.9 171.8L532.6 181.5L533.4 181.7L534.1 181.7L534.8 181.7L535.5 181.7L536.2 181.7L536.9 181.7L537.6 181.7L538.3 181.7L539.0 181.7L539.7 181.7L540.4 181.7L541.1 181.7L541.8 182.7L542.6 182.7L543.3 182.7L544.0 182.7L544.7 182.7L545.4 187.8L546.1 188.7L546.8 188.7" fill="none" stroke="var(--cg-rest-soft, #d0ccd9)" stroke-width="1.5" stroke-dasharray="4 3"/>
+</svg>
+</div>
 <section id="many-cores-workers">
 <span id="id1"></span><span id="many-cores---workers"></span><h3>Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#many-cores-workers" title="Link to this heading">¶</a></h3>
 <p>The options and how they fit together are on <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a>.</p>
@@ -900,8 +1105,102 @@ once a pass, or a project with two loops that both run after the shared phase. <
 </section>
 <section id="time-by-stage">
 <h3>Time by stage<a class="headerlink" href="#time-by-stage" title="Link to this heading">¶</a></h3>
-<a class="reference internal image-reference" href="_images/time-by-stage.svg"><img alt="Seconds in each model stage. choicegraph is quicker than both ActivitySim setups at every stage except start-up, where both are quicker." src="_images/time-by-stage.svg" style="width: 100%;" />
-</a>
+<div class="cg-figure">
+<svg role="img" aria-label="Seconds in each model stage. choicegraph is quicker than both ActivitySim setups at every stage except start-up, where both are quicker." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 730" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="730" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Seconds by model stage</text>
+<rect x="16" y="40" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="34.0" y="51.0" text-anchor="start">choicegraph</text>
+<rect x="226" y="40" width="12" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="244.0" y="51.0" text-anchor="start">ActivitySim</text>
+<rect x="436" y="40" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="454.0" y="51.0" text-anchor="start">ActivitySim with sharrow</text>
+<text x="232.0" y="97.0" text-anchor="end">Start-up and loading</text>
+<rect x="240" y="74" width="102.9" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="348.9" y="84" font-size="11">7.8</text>
+<rect x="240" y="88" width="42.1" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="288.1" y="98" font-size="11">3.2</text>
+<rect x="240" y="102" width="32.0" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="278.0" y="112" font-size="11">2.4</text>
+<text x="232.0" y="151.0" text-anchor="end">Accessibility</text>
+<rect x="240" y="128" width="1.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="246.8" y="138" font-size="11">0.1</text>
+<rect x="240" y="142" width="18.9" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="264.9" y="152" font-size="11">1.4</text>
+<rect x="240" y="156" width="36.9" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="282.9" y="166" font-size="11">2.8</text>
+<text x="232.0" y="205.0" text-anchor="end">Long-term choices</text>
+<rect x="240" y="182" width="28.3" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="274.3" y="192" font-size="11">2.1</text>
+<rect x="240" y="196" width="188.7" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="434.7" y="206" font-size="11">14.3</text>
+<rect x="240" y="210" width="149.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="395.4" y="220" font-size="11">11.3</text>
+<text x="232.0" y="259.0" text-anchor="end">Vehicles</text>
+<rect x="240" y="236" width="13.5" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="259.5" y="246" font-size="11">1.0</text>
+<rect x="240" y="250" width="42.4" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="288.4" y="260" font-size="11">3.2</text>
+<rect x="240" y="264" width="14.1" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="260.1" y="274" font-size="11">1.1</text>
+<text x="232.0" y="313.0" text-anchor="end">Daily pattern and mandatory tours</text>
+<rect x="240" y="290" width="29.5" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="275.5" y="300" font-size="11">2.2</text>
+<rect x="240" y="304" width="176.6" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="422.6" y="314" font-size="11">13.4</text>
+<rect x="240" y="318" width="113.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="359.4" y="328" font-size="11">8.6</text>
+<text x="232.0" y="367.0" text-anchor="end">School escorting</text>
+<rect x="240" y="344" width="14.8" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="260.8" y="354" font-size="11">1.1</text>
+<rect x="240" y="358" width="30.5" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="276.5" y="368" font-size="11">2.3</text>
+<rect x="240" y="372" width="26.6" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="272.6" y="382" font-size="11">2.0</text>
+<text x="232.0" y="421.0" text-anchor="end">Joint tours</text>
+<rect x="240" y="398" width="10.6" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="256.6" y="408" font-size="11">0.8</text>
+<rect x="240" y="412" width="51.8" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="297.8" y="422" font-size="11">3.9</text>
+<rect x="240" y="426" width="45.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="291.2" y="436" font-size="11">3.4</text>
+<text x="232.0" y="475.0" text-anchor="end">Non-mandatory tours</text>
+<rect x="240" y="452" width="30.3" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="276.3" y="462" font-size="11">2.3</text>
+<rect x="240" y="466" width="102.4" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="348.4" y="476" font-size="11">7.8</text>
+<rect x="240" y="480" width="60.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="306.4" y="490" font-size="11">4.6</text>
+<text x="232.0" y="529.0" text-anchor="end">Tour mode</text>
+<rect x="240" y="506" width="10.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="256.0" y="516" font-size="11">0.8</text>
+<rect x="240" y="520" width="63.0" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="309.0" y="530" font-size="11">4.8</text>
+<rect x="240" y="534" width="51.1" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="297.1" y="544" font-size="11">3.9</text>
+<text x="232.0" y="583.0" text-anchor="end">At-work subtours</text>
+<rect x="240" y="560" width="11.9" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="257.9" y="570" font-size="11">0.9</text>
+<rect x="240" y="574" width="19.8" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="265.8" y="584" font-size="11">1.5</text>
+<rect x="240" y="588" width="25.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="271.2" y="598" font-size="11">1.9</text>
+<text x="232.0" y="637.0" text-anchor="end">Trips</text>
+<rect x="240" y="614" width="79.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="325.0" y="624" font-size="11">6.0</text>
+<rect x="240" y="628" width="420.0" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="666.0" y="638" font-size="11">31.8</text>
+<rect x="240" y="642" width="328.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="574.2" y="652" font-size="11">24.8</text>
+<text x="232.0" y="691.0" text-anchor="end">Writing outputs</text>
+<rect x="240" y="668" width="4.8" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="250.8" y="678" font-size="11">0.4</text>
+<rect x="240" y="682" width="17.7" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="263.7" y="692" font-size="11">1.3</text>
+<rect x="240" y="696" width="19.3" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="265.3" y="706" font-size="11">1.5</text>
+</svg>
+</div>
 <p>The two engines split the work into different steps, so the stages group them.
 choicegraph takes about 8 s to start, against 2 to 3 s for ActivitySim.</p>
 </section>
@@ -1052,8 +1351,46 @@ stop frequency step reads them.</p></li>
 <li><p><strong>ActivitySim labels some university students' escort trips &quot;school&quot;.</strong> Count the two
 purposes together and no stop purpose differs.</p></li>
 </ol>
-<a class="reference internal image-reference" href="_images/v010-gaps.svg"><img alt="Figures differing from ActivitySim by more than 3, 4, 5 and 8 standard errors. Expected by chance 56, 12, 3 and 0. As run 99, 50, 36 and 21. With the four causes removed 57, 13, 3 and 0." src="_images/v010-gaps.svg" style="width: 100%;" />
-</a>
+<div class="cg-figure">
+<svg role="img" aria-label="Figures differing from ActivitySim by more than 3, 4, 5 and 8 standard errors. Expected by chance 56, 12, 3 and 0. As run 99, 50, 36 and 21. With the four causes removed 57, 13, 3 and 0." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 406" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="406" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Whole region: figures that differ from ActivitySim by more than N standard errors</text>
+<rect x="16" y="38" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="34" y="49">expected by chance</text>
+<rect x="236" y="38" width="12" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="254" y="49">as run</text>
+<rect x="456" y="38" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="474" y="49">four causes removed</text>
+<text x="112" y="94" text-anchor="end">over 3</text>
+<rect x="120" y="66" width="203.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="329.6" y="78">56</text>
+<rect x="120" y="86" width="360.0" height="14" fill="var(--cg-rest, #9a96a6)"/>
+<text x="486.0" y="98">99</text>
+<rect x="120" y="106" width="207.3" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="333.3" y="118">57</text>
+<text x="112" y="174" text-anchor="end">over 4</text>
+<rect x="120" y="146" width="43.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="169.6" y="158">12</text>
+<rect x="120" y="166" width="181.8" height="14" fill="var(--cg-rest, #9a96a6)"/>
+<text x="307.8" y="178">50</text>
+<rect x="120" y="186" width="47.3" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="173.3" y="198">13</text>
+<text x="112" y="254" text-anchor="end">over 5</text>
+<rect x="120" y="226" width="10.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="136.9" y="238">3</text>
+<rect x="120" y="246" width="130.9" height="14" fill="var(--cg-rest, #9a96a6)"/>
+<text x="256.9" y="258">36</text>
+<rect x="120" y="266" width="10.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="136.9" y="278">3</text>
+<text x="112" y="334" text-anchor="end">over 8</text>
+<rect x="120" y="306" width="1.5" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="127.5" y="318">0</text>
+<rect x="120" y="326" width="76.4" height="14" fill="var(--cg-rest, #9a96a6)"/>
+<text x="202.4" y="338">21</text>
+<rect x="120" y="346" width="1.5" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="127.5" y="358">0</text>
+</svg>
+</div>
 <p>Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
 causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.</p>
 <details>
@@ -1147,8 +1484,86 @@ causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21,
 seeds in each engine, on the same 5,000 households, against ActivitySim 1.6.0. That
 gives 377 summaries (zone shares, shares by alternative, means and counts per
 household), each compared as the difference of the two means in standard errors.</p>
-<a class="reference internal image-reference" href="_images/parity.svg"><img alt="Summaries in each model by how many standard errors apart the two engines are. Of 377, 336 are within 2, 34 between 2 and 3, and 7 over 3." src="_images/parity.svg" style="width: 100%;" />
-</a>
+<div class="cg-figure">
+<svg role="img" aria-label="Summaries in each model by how many standard errors apart the two engines are. Of 377, 336 are within 2, 34 between 2 and 3, and 7 over 3." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 490" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="490" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">ActivitySim parity: summaries compared in each model, 40 seeds a side</text>
+<rect x="16" y="40" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="34.0" y="51.0" text-anchor="start">within 2 standard errors</text>
+<rect x="236" y="40" width="12" height="12" rx="2" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="254.0" y="51.0" text-anchor="start">2 to 3</text>
+<rect x="456" y="40" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="474.0" y="51.0" text-anchor="start">over 3</text>
+<text x="382.0" y="83.0" text-anchor="end">school and workplace location</text>
+<rect x="390.0" y="72" width="165.7" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="556.7" y="72" width="14.3" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="572.0" y="72" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="581.9" y="83.0" text-anchor="start">64 (6 over 2)</text>
+<text x="382.0" y="107.0" text-anchor="end">auto ownership</text>
+<rect x="390.0" y="96" width="14.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="411.3" y="107.0" text-anchor="start">5</text>
+<text x="382.0" y="131.0" text-anchor="end">vehicle type choice</text>
+<rect x="390.0" y="120" width="34.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="431.3" y="131.0" text-anchor="start">12</text>
+<text x="382.0" y="155.0" text-anchor="end">free parking</text>
+<rect x="390.0" y="144" width="5.7" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="402.7" y="155.0" text-anchor="start">2</text>
+<text x="382.0" y="179.0" text-anchor="end">cdap</text>
+<rect x="390.0" y="168" width="51.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="442.4" y="168" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="460.9" y="179.0" text-anchor="start">22 (4 over 2)</text>
+<text x="382.0" y="203.0" text-anchor="end">mandatory tour frequency</text>
+<rect x="390.0" y="192" width="31.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="422.4" y="192" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="440.9" y="203.0" text-anchor="start">15 (4 over 2)</text>
+<text x="382.0" y="227.0" text-anchor="end">mandatory tour scheduling</text>
+<rect x="390.0" y="216" width="14.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="405.3" y="216" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="415.1" y="227.0" text-anchor="start">6 (1 over 2)</text>
+<text x="382.0" y="251.0" text-anchor="end">school escorting</text>
+<rect x="390.0" y="240" width="11.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="408.4" y="251.0" text-anchor="start">4</text>
+<text x="382.0" y="275.0" text-anchor="end">joint tour frequency, composition, participation</text>
+<rect x="390.0" y="264" width="28.6" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="425.6" y="275.0" text-anchor="start">10</text>
+<text x="382.0" y="299.0" text-anchor="end">joint tour destination and scheduling</text>
+<rect x="390.0" y="288" width="2.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="393.9" y="288" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="406.6" y="299.0" text-anchor="start">3 (2 over 2)</text>
+<text x="382.0" y="323.0" text-anchor="end">non-mandatory tour frequency</text>
+<rect x="390.0" y="312" width="11.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="402.4" y="312" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="415.1" y="323.0" text-anchor="start">6 (2 over 2)</text>
+<text x="382.0" y="347.0" text-anchor="end">non-mandatory tour scheduling</text>
+<rect x="390.0" y="336" width="40.0" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="431.0" y="336" width="11.4" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="449.4" y="347.0" text-anchor="start">18 (4 over 2)</text>
+<text x="382.0" y="371.0" text-anchor="end">tour mode choice</text>
+<rect x="390.0" y="360" width="97.1" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="488.1" y="360" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="492.0" y="360" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="501.9" y="371.0" text-anchor="start">36 (2 over 2)</text>
+<text x="382.0" y="395.0" text-anchor="end">at-work subtours</text>
+<rect x="390.0" y="384" width="54.3" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="445.3" y="384" width="2.9" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="455.1" y="395.0" text-anchor="start">20 (1 over 2)</text>
+<text x="382.0" y="419.0" text-anchor="end">stop frequency</text>
+<rect x="390.0" y="408" width="162.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="553.9" y="408" width="17.1" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="572.0" y="408" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="581.9" y="419.0" text-anchor="start">64 (7 over 2)</text>
+<text x="382.0" y="443.0" text-anchor="end">trip purpose, destination, scheduling</text>
+<rect x="390.0" y="432" width="211.4" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="602.4" y="432" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="609.1" y="432" width="2.9" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="619.0" y="443.0" text-anchor="start">77 (3 over 2)</text>
+<text x="382.0" y="467.0" text-anchor="end">trip mode choice</text>
+<rect x="390.0" y="456" width="22.9" height="14" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<rect x="413.9" y="456" width="5.7" height="14" fill="var(--cg-focus-soft, #bda6f6)"/>
+<rect x="420.6" y="456" width="8.6" height="14" fill="var(--cg-focus, #6d28e8)"/>
+<text x="436.1" y="467.0" text-anchor="start">13 (5 over 2)</text>
+</svg>
+</div>
 <p>41 summaries are over 2 standard errors apart and 7 over 3, where chance alone would
 give about 18 and 1. So there is more difference than noise explains, though every
 remaining gap over 3 is small in absolute terms:</p>

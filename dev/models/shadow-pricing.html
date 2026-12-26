@@ -10,31 +10,32 @@
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
         <title>Shadow pricing - choicegraph 0.2.0</title>
-      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=370e01cc" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=f26931ef" />
     
     
 
 
 <style>
   body {
-    --color-code-background: #f2f2f2;
-  --color-code-foreground: #1e1e1e;
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
   
   }
   @media not print {
     body[data-theme="dark"] {
-      --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
-        --color-code-background: #202020;
-  --color-code-foreground: #d0d0d0;
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
   
       }
     }
@@ -371,7 +372,42 @@ with supplies of their own (school places by grade) are balanced one by one.</p>
 </div>
 <section id="the-methods">
 <h2>The methods<a class="headerlink" href="#the-methods" title="Link to this heading">¶</a></h2>
-<p><img alt="Two ways to find shadow prices" src="../_images/shadow-pricing.svg" /></p>
+<div class="cg-figure">
+<svg role="img" aria-label="Two ways to find shadow prices" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <text class="cg-title" x="10" y="18">expected (core): compute utilities once, loop on the numbers, choose once</text>
+  <rect x="10" y="32" width="160" height="90" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="90" y="56" text-anchor="middle">1. Compute utilities</text>
+  <text x="90" y="78" text-anchor="middle">once, for each chooser's</text>
+  <text x="90" y="96" text-anchor="middle">zones; held in memory</text>
+  <line x1="170" y1="77" x2="198" y2="77" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#shadow-pricing-a)"/>
+  <rect x="200" y="32" width="380" height="90" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="390" y="56" text-anchor="middle">2. Rounds on the held utilities (no draws)</text>
+  <text x="390" y="78" text-anchor="middle">expected demand = sum of probabilities by zone</text>
+  <text x="390" y="96" text-anchor="middle">price += damping × ln(target / demand), until every zone</text>
+  <text x="390" y="114" text-anchor="middle">is within tolerance of its target</text>
+  <line x1="580" y1="77" x2="608" y2="77" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#shadow-pricing-a)"/>
+  <rect x="610" y="32" width="140" height="90" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="680" y="56" text-anchor="middle">3. Choose once</text>
+  <text x="680" y="78" text-anchor="middle">with the prices</text>
+  <text x="680" y="96" text-anchor="middle">as a utility term</text>
+  <text class="cg-title" x="10" y="168">ctramp, daysim, simulation (activitysim.location): run the whole model each round</text>
+  <rect x="10" y="182" width="160" height="70" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="90" y="206" text-anchor="middle">Compute utilities</text>
+  <text x="90" y="226" text-anchor="middle">every round</text>
+  <line x1="170" y1="217" x2="198" y2="217" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#shadow-pricing-a)"/>
+  <rect x="200" y="182" width="160" height="70" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text class="cg-name" x="280" y="206" text-anchor="middle">Choose</text>
+  <text x="280" y="226" text-anchor="middle">random draws</text>
+  <line x1="360" y1="217" x2="388" y2="217" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#shadow-pricing-a)"/>
+  <rect x="390" y="182" width="190" height="70" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="485" y="206" text-anchor="middle">Count choices by zone</text>
+  <text x="485" y="226" text-anchor="middle">compare with the supply,</text>
+  <text x="485" y="244" text-anchor="middle">adjust each zone</text>
+  <path d="M485,252 L485,272 L90,272 L90,254" fill="none" stroke="var(--cg-rest, #9a96a6)" marker-end="url(#shadow-pricing-a)"/>
+  <text x="290" y="290" text-anchor="middle" fill="var(--cg-mid, #5e596b)">repeat until the fit is good enough or max_iterations</text>
+  <defs><marker id="shadow-pricing-a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--cg-rest, #9a96a6)"/></marker></defs>
+</svg>
+</div>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>

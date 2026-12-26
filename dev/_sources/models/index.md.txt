@@ -8,7 +8,7 @@ files, and `choicegraph lint` can check it before anything runs.
 
 ## A project's files
 
-```
+```text
 myregion/
   project.yaml            what runs, and which files fill the tables (or extends: a starter)
   inputs/                 input files: households, persons, zones, skims
