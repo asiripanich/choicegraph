@@ -62,7 +62,15 @@ SKIM_NS = {
     "dp_skims": "dp",  # each candidate stop to the tour's primary destination (od.primary)
     "dpt_skims": "dp",
     "op_skims": "ov",  # origin to the parking zone (od.via: alt)
+    "opt_skims": "ov",
     "pd_skims": "vd",  # parking zone to the destination
+    "pdt_skims": "vd",
+    "olt_skims": "ov",  # origin to the park and ride lot, at the out period
+    "ol_skims": "ov",
+    "ldt_skims": "vd",  # the lot to the destination
+    "ld_skims": "vd",
+    "dlt_skims": "dv",  # and back, at the in period
+    "lot_skims": "vo",
 }
 
 
@@ -395,7 +403,7 @@ class Translator(ast.NodeTransformer):
                     raise ImportError_("'in' needs a list")
                 eq = isin(left, c.elts)
                 out.append(ast.UnaryOp(ast.Not(), eq) if isinstance(op, ast.NotIn) else eq)
-            elif _is_zone(left) and (no := _NO_ZONE.get(ast.unparse(ast.Compare(_X, [op], [c])))) is not None:
+            elif _is_zone(left) and (no := _no_zone(left, op, c)) is not None:
                 if _of_zone_numbers(ast.Compare(left, [op], [c])):  # < 1: ActivitySim's first zone too
                     self.say(ZONE_NUMBERS)
                 out.append(call("isnull", left) if no else _negated(call("isnull", left)))
@@ -759,9 +767,12 @@ def _negated(x: ast.expr) -> ast.expr:
     return ast.Constant(not x.value) if isinstance(x, ast.Constant) else ast.UnaryOp(ast.Not(), x)
 
 
+LOT = ("pnr_zone",)  # a tour's park and ride lot, which many have none of
+
+
 def _is_zone(x: ast.expr) -> bool:
     """Is a translated expression a column of zones (workplace_zone_id)."""
-    return isinstance(x, (ast.Name, ast.Attribute)) and ast.unparse(x).endswith("zone_id")
+    return isinstance(x, (ast.Name, ast.Attribute)) and ast.unparse(x).endswith(("zone_id", *LOT))
 
 
 # What is known of an expression's values. A column's is in the `kind` that Translator.visit gives its node.
@@ -870,7 +881,19 @@ def _of_bits(op: ast.operator, left: ast.expr, right: ast.expr) -> ast.expr:
     return ast.BoolOp(ast.Or(), [flag, ast.Compare(number, [ast.NotEq()], [ast.Constant(0)])])
 
 
-VALUES = {"od", "do", "dp", "ov", "vd", "od_back", "do_out", "logsum", "c"}  # X.name is no column of a table
+VALUES = {
+    "od",
+    "do",
+    "dp",
+    "ov",
+    "vd",
+    "dv",
+    "vo",
+    "od_back",
+    "do_out",
+    "logsum",
+    "c",
+}  # X.name is no column of a table
 
 
 def _is_whole(x: ast.expr) -> bool:
@@ -953,6 +976,14 @@ BLANKS = ("None", "0 / 0")
 # Tests of a column of zones for ActivitySim's -1, no zone, which is a blank here: whether they hold for a blank
 _X = ast.Name("x")
 _NO_ZONE = {"x < 0": True, "x <= 0": True, "x < 1": True, "x <= -1": True, "x == -1": True, "x != -1": False}
+
+
+def _no_zone(x: ast.expr, op: ast.cmpop, number: ast.expr) -> bool | None:
+    """Whether a test of a column of zones holds for a blank, if it is a test for one. That of a tour's lot may ask if
+    there is one, too."""
+    test = ast.unparse(ast.Compare(_X, [op], [number]))
+    there = {"x >= 0": False, "x > 0": False, "x > -1": False} if ast.unparse(x).endswith(LOT) else {}
+    return {**_NO_ZONE, **there}.get(test)
 
 
 def _with_other(x: ast.expr, value: ast.expr) -> ast.expr | None:

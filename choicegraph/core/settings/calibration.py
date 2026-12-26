@@ -10,6 +10,7 @@ may move, the targets to meet and the method that finds the moves. Its target CS
         move: [-2, 2]                               # how far a shift may go from the value now
         bounds: [-20, 20]                           # where the value itself must stay
         keep_sign: true                             # no cell crosses 0
+    survey: ../../../survey                  # a survey project, as an estimation's: the targets with no file: are of it
     targets:
       work_tour_modes:                       # a summary written here, with its target CSV beside this file
         summary: {from: tours, where: tour_type == 'work', share_of: tour_mode}
@@ -19,6 +20,9 @@ may move, the targets to meet and the method that finds the moves. Its target CS
         warn: [25%, 50%]                     # the sampling errors to warn of, and to warn of strongly
         loss: squared                        # or absolute
         objective: true                      # false: only reported against its target
+      school_modes:                          # tolerance: and no file:, worked out from the survey (core.calibration.observed)
+        summary: {from: tours, where: tour_type == 'school', share_of: tour_mode}
+        tolerance: 0.01
       work_distance:                         # or the name of a summary with a target in models/summaries.yaml
     watch: [tour_modes]                      # reported before and after, with no target
     passes: 6                                # reruns at most
@@ -31,6 +35,9 @@ to, so under it an entry of parameters: says which rows with `link:`:
         group: alt
         link: work_tour_modes                # the rows of that target that hold the shift's alternatives
         # link: {target: work_tour_modes, where: {car_group: none}, direction: down, damping: 0.5}
+
+Under any method, a target that no model's probabilities give (a Python summary) needs a link: to it, from the entry
+whose shift moves it: it is then counted again in each pass (core.calibration.calibrate.Replies).
 
 `choicegraph calibrate work_modes` finds one number for each shift, adds it to every cell the shift holds, and
 keeps the result as a scenario, `scenarios/work_modes.yaml`, so the calibrated project is run, compared and looked
@@ -63,12 +70,13 @@ if TYPE_CHECKING:
 
 FOLDER = "calibrations"
 FILE = "calibration.yaml"  # calibrations/<name>/calibration.yaml
-KEYS = ("description", "run", "parameters", "targets", "watch", "passes", "method")
+KEYS = ("description", "run", "parameters", "targets", "survey", "watch", "passes", "method")
+SURVEY_KEYS = ("project", "weights")
 RUN_KEYS = ("flow", "through")
 LINK_KEYS = ("target", "where", "direction", "damping")
 DIRECTIONS = ("up", "down")  # of a link: up when a higher parameter raises the linked value
 TARGET_KEYS = ("summary", "file", "tolerance", "value", "source", "widen", "warn", "loss", "objective", "weight")
-OF_FILE = ("tolerance", "value", "source", "widen", "warn")  # the ones that go with file:
+OF_FILE = ("tolerance", "value", "source", "widen", "warn")  # the ones that go with file: or a survey
 LOSSES = ("squared", "absolute")
 PASSES = 6
 # each method of method: with its options and what they are unless the file says (None: worked out in the solve)
@@ -99,7 +107,8 @@ _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 @dataclass(frozen=True)
 class Goal:
     """One entry of targets:. With `summary`, the summary is written here; with `file`, the target is the CSV beside
-    calibration.yaml; with neither, the name is a summary that has its target in models/summaries.yaml."""
+    calibration.yaml; with `surveyed`, it is worked out from the survey; else the name is a summary that has its target
+    in models/summaries.yaml."""
 
     name: str
     summary: dict | None = None  # the summary as summaries.yaml would write it
@@ -113,13 +122,24 @@ class Goal:
     where: str = ""
     widen: object = None  # as written, like tolerance
     warn: object = None
+    surveyed: bool = False  # the target is worked out from the calibration's survey (core.calibration.observed)
+
+
+@dataclass(frozen=True)
+class Survey:
+    """survey: of a calibration file: the survey project its targets with no file: are worked out from."""
+
+    project: Path
+    # table -> how many a row of it stands for: a column of it or an expression, or one number for them all
+    weights: dict[str, str | float]
 
 
 @dataclass(frozen=True)
 class Link:
-    """link: of a parameters: entry (Parameter.extra): the target rows its shifts follow under method: log_ratio. A shift is linked to
-    the rows of `target` that pass `where` and hold, in one of the target's group columns, the alternative of one of
-    the shift's cells and, for an entry grouped by index or name, that key or name (parameters.Group.key)."""
+    """link: of a parameters: entry (Parameter.extra): the target rows its shifts follow under method: log_ratio, and
+    the ones they move of a target counted from each rerun. A shift is linked to the rows of `target` that pass `where`
+    and hold, in one of the target's group columns, the alternative of one of the shift's cells and, for an entry
+    grouped by index or name, that key or name (parameters.Group.key)."""
 
     target: str
     where: tuple[tuple[str, tuple[str, ...]], ...] = ()  # column -> the values a row may have
@@ -154,6 +174,7 @@ class Calibration:
     flow: str | None = None
     through: str | None = None  # run: {through: MODEL}: a pass stops after this step
     method: Method = Method()
+    survey: Survey | None = None
 
     @property
     def label(self) -> str:
@@ -206,7 +227,12 @@ def parse(raw, name: str, path: Path) -> Calibration:
     if description is not None and not isinstance(description, str):
         raise SpecError(f"{where}: description: is text")
     flow, through = _run(raw.get("run"), f"{where}: run")
-    targets = _targets(raw.get("targets"), where)
+    survey = _survey(raw.get("survey"), f"{where}: survey", path)
+    targets = _targets(raw.get("targets"), where, survey is not None)
+    if survey is not None and not any(g.surveyed for g in targets):
+        raise SpecError(
+            f"{where}: survey: is what a target with tolerance: and no file: is worked out from, and no target is so"
+        )
     if not any(g.objective for g in targets):
         raise SpecError(
             f"{where}: needs targets:, the summaries to meet, such as work_modes: {{summary: {{from: tours, "
@@ -227,7 +253,9 @@ def parse(raw, name: str, path: Path) -> Calibration:
     if isinstance(passes, bool) or not isinstance(passes, int) or passes < 1:
         raise SpecError(f"{where}: passes: is a whole number of reruns, 1 or more; got {passes!r}")
     method = _method(raw.get("method"), f"{where}: method")
-    return Calibration(name, path, description, tuple(targets), entries, tuple(watch), passes, flow, through, method)
+    return Calibration(
+        name, path, description, tuple(targets), entries, tuple(watch), passes, flow, through, method, survey
+    )
 
 
 def _run(raw, where: str) -> tuple[str | None, str | None]:
@@ -245,8 +273,33 @@ def _run(raw, where: str) -> tuple[str | None, str | None]:
     return raw.get("flow"), raw.get("through")
 
 
-def _targets(raw, where: str) -> list[Goal]:
-    """targets: a mapping of each target's name to its settings, or a list of names of summaries.yaml."""
+def _survey(raw, where: str, file: Path) -> Survey | None:
+    """survey: FOLDER, or {project: FOLDER, weights: {table: column or number}}, the folder from the file's own."""
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        raw = {"project": raw}
+    if not isinstance(raw, dict) or not isinstance(raw.get("project"), str) or set(raw) - set(SURVEY_KEYS):
+        raise SpecError(
+            f"{where}: is the folder of the survey's project, from this file's folder, such as ../../../survey, or "
+            f"{{project: ../../../survey, weights: {{tours: tour_weight}}}}"
+        )
+    weights = raw.get("weights") or {}
+    if not isinstance(weights, dict) or not all(isinstance(t, str) for t in weights):
+        raise SpecError(f"{where}: weights: maps a table to the column that holds its weights, or to one number")
+    for table, weight in weights.items():
+        text = isinstance(weight, str) and weight.strip()
+        if not text and (isinstance(weight, bool) or not isinstance(weight, (int, float)) or not weight > 0):
+            raise SpecError(
+                f"{where}: weights: {table}: is a column of {table}, a path to one (person.weight) or a number above "
+                f"0; got {weight!r}"
+            )
+    return Survey((file.parent / raw["project"]).resolve(), dict(weights))
+
+
+def _targets(raw, where: str, survey: bool = False) -> list[Goal]:
+    """targets: a mapping of each target's name to its settings, or a list of names of summaries.yaml. survey: the file
+    names a survey, which a target with tolerance: and no file: is worked out from."""
     if raw is None:
         return []
     if isinstance(raw, (list, tuple)) and all(isinstance(n, str) for n in raw):
@@ -278,17 +331,23 @@ def _targets(raw, where: str) -> list[Goal]:
             raise SpecError(f"{at}: summary: is a summary as summaries.yaml writes one, such as {{from: tours, ...}}")
         if file is not None and (not isinstance(file, str) or not file.strip()):
             raise SpecError(f"{at}: file: is a CSV beside {FILE}, such as file: {name}.csv")
-        if summary is not None and file is None:
-            raise SpecError(f"{at}: a summary written here needs file:, its target CSV beside {FILE}")
-        if file is not None and "tolerance" not in body:
+        surveyed = survey and file is None and (summary is not None or "tolerance" in body)
+        if summary is not None and file is None and not surveyed:
+            raise SpecError(
+                f"{at}: a summary written here needs file:, its target CSV beside {FILE}, or survey: at the top of the "
+                f"file, the survey project to work it out from"
+            )
+        if (file is not None or surveyed) and "tolerance" not in body:
             raise SpecError(
                 f"{at}: needs tolerance:, how far the model may be from the target: a number in the value's unit "
                 f"(0.01 of a share is one percentage point) or a share of the target (5%)"
             )
-        if file is None and any(k in body for k in OF_FILE):
+        if file is None and not surveyed and any(k in body for k in OF_FILE):
             given = next(k for k in OF_FILE if k in body)
             raise SpecError(
-                f"{at}: {given}: goes with file:. With no file:, the target is the one summaries.yaml gives {name}"
+                f"{at}: {given}: goes with file:"
+                + (", or with tolerance: for a target from the survey" if survey else "")
+                + f". With no file:, the target is the one summaries.yaml gives {name}"
             )
         loss = body.get("loss", LOSSES[0])
         if loss not in LOSSES:
@@ -313,6 +372,7 @@ def _targets(raw, where: str) -> list[Goal]:
                 at,
                 body.get("widen"),
                 body.get("warn"),
+                surveyed,
             )
         )
     return out

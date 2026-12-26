@@ -384,17 +384,35 @@ summary of the project. Those with a row for each zone are folded at the end.
 - **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. With several
   seeds a line shows the range. A filled dot is a change whose range leaves out zero, and a hollow dot could be chance, as
   every change of a single run could. With a 95% range, about 1 change in 20 looks clear by chance.
-- **Values** draws the base and each run as bars, and **Table** gives the numbers.
+- **Values** draws the base and each run as bars, with a dark line for the range of the value, and **Table** gives the numbers.
 - **Open**, or a click in the list of decisions, shows one decision at full width with all its options and numbers.
 - A model with nests shows the nests first. A long list shows the rows that changed most.
 - Changes of fewer than 500 rows are faded, in the headline figures too, and a panel says so when a filter does not narrow it.
 
-A [study](studies.md) shows how sure the numbers are. Its line is how far the uncertain inputs move a number, and under the
+### How sure the numbers are
+
+```{raw} html
+:file: _generated/showcase/video-compare-studies.html
+```
+
+Tick a [study](studies.md), or several. **What is uncertain** says what each one takes as unsure, and how far its runs went from the
+project's own value. Read it before the ranges: a study that varies less has narrower ranges, and is no surer for it.
+
+![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](ui-compare-uncertain.png)
+
+In the panels, the line of a study is how far the uncertain inputs move a number, and under the
 range stands the input that moves it most. The line says nothing about chance, as all runs of a study have the same households and
 the same random draws. A filled dot goes the same way in every draw (in nearly every one, where there are 20 or more), and a
 hollow one up in some and down in others.
 
-![tour_mode_choice of a study, open: the range of the project as it is and of free transit for each mode, with the input that moves it most](ui-compare-study.png)
+![tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most](ui-compare-study.png)
+
+Click a row of an open decision to see **every run** behind it, a dot for each draw of a study or each seed. The shade is the range,
+and the upright line the number in the table. **What moves it** has a bar for each input of a study: how far the
+result goes when that input goes from low to high, and its share of the ups and downs. In a scenario both are of its change, and under
+**Values** of its value.
+
+![the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it](ui-compare-runs.png)
 
 A run of other households or another seed than the base is not shown until you press **Compare anyway**, and then a warning stays.
 What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for

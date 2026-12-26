@@ -11,6 +11,12 @@ work_and_school person's school tour starts after the work tour ends, as in Acti
 Each spec's `prepare:` block gives the tour the person's columns and what the tour mode
 logsum reads; `logsum_inputs` evaluates that logsum once per pair of periods.
 `tdd_alts` holds the periods and the logsum's durations by purpose as derived columns.
+The tour's own values, such as cars, age and income, are looked up once for the tour and used
+for every pair:
+
+![What the logsum of one tour reads for each of 15 pairs of periods: the periods and hours of each pair, and the tour's cars, age
+and income, looked up once and copied](../../_static/period-pairs.svg)
+
 Over 4 seeds on the full MTC sample, start, end and duration shares by purpose were
 within noise of ActivitySim 1.6.0 (77 cells, 4 over 2 se, none over 3).
 

@@ -35,10 +35,11 @@ import polars as pl
 
 from ..._near import near
 from ...errors import SpecError
+from ...machine.files import delete
 from ..reporting.colour import bare, mark
 from ..reporting.words import count, percent, rows_of, table
 from ..tables.matrices import DEMAND_SCHEMA
-from ..tables.stack import link_file
+from ..tables.stack import link_file, stack_files
 from .links import link_target, linked_keys
 
 if TYPE_CHECKING:
@@ -57,8 +58,13 @@ SCHEMA = {
     "prob": pl.Float64,
     "logsum": pl.Float64,
     "weight": pl.Float64,
-    "margin": pl.Float64,  # method: eet: the choice's utility plus error, less the runner-up's (null otherwise)
+    # method: eet, and save: margin: the choice's utility plus error, less the runner-up's (null otherwise)
+    "margin": pl.Float64,
 }
+# A row is held, in memory and on disk, with seven digits of these, not sixteen: random digits do not compress, and these
+# columns are most of the log. They are read as SCHEMA has them, so that sums over them lose nothing more.
+NARROW = dict.fromkeys(("prob", "logsum", "margin"), pl.Float32)
+HELD = {**SCHEMA, **NARROW}
 SKIMS_SCHEMA = {
     "run": pl.String,
     "model": pl.String,
@@ -120,7 +126,7 @@ class ChoiceLog:
         log/reasons/iteration=0/model=tour_mode/part.parquet
         log/models.json, log/skims.parquet
 
-    A run in blocks has a file from each block there, block-N.parquet (_merge).
+    A run in blocks ends with the same files: those of its blocks are put together (_merge).
 
     The loops' iterations (loop.parquet) go to `record_to`, a run's outputs folder, where that is not set beside
     the choices; their final matrices (demand.parquet) always go beside the choices. Each is written only when
@@ -201,7 +207,7 @@ class ChoiceLog:
                 ),
             },
             schema=SCHEMA,
-        )
+        ).cast(HELD)  # type: ignore[arg-type]  # polars stub: invariant Mapping key union
         why = None
         if result.reasons is not None and result.reasons.height:
             why = (
@@ -385,11 +391,11 @@ class ChoiceLog:
             at = TABLES.index(kind)
             held = [p[at] for (r, _, m), p in self._parts.items() if model in (None, m) and run in (None, r)]
             frames = [df for df in held if df is not None and df.height]
-            return pl.concat(frames).lazy() if frames else None
+            return _wide(pl.concat(frames).lazy(), kind) if frames else None
         files = self._stored(kind, model)
         if not files:
             return None
-        scan = pl.scan_parquet(files)
+        scan = _wide(pl.scan_parquet(files), kind)
         return scan if run is None else scan.filter(pl.col("run") == run)
 
     def _stored(self, kind: str, model: str | None) -> list[Path]:
@@ -526,20 +532,26 @@ class ChoiceLog:
     @staticmethod
     def _merge(saves: list[Path], folder: Path, record: Path) -> None:
         """Make the logs that the parts of a run in blocks streamed to `saves` one log in `folder`, with its
-        loop.parquet in `record`. The files of choices and reasons are moved, not read: a model's folder has one from
-        each part that logged it, block-N.parquet. The loops, their matrices and the shadow pricing rounds are the
-        same in every part, and so are the skims that a model read."""
+        loop.parquet in `record`. A model's choices, and its reasons, are one file after another in one, part.parquet,
+        and the parts' own files are gone. The loops, their matrices and the shadow pricing rounds are the same in
+        every part, and so are the skims that a model read."""
         drop_choices(folder)
         folder.mkdir(parents=True, exist_ok=True)
         models: dict = {}
-        for rank, save in enumerate(saves):
-            for kind in TABLES:
-                for path in _files(save, kind, None):
-                    target = folder / path.relative_to(save).with_name(f"block-{rank}.parquet")
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(path, target)
+        parts: dict[Path, list[Path]] = {}  # a file of the whole log -> the parts' files of it
+        for save in dict.fromkeys(saves):  # listed twice when no step of a loop is left to its blocks
+            for path in (p for kind in TABLES for p in _files(save, kind, None)):
+                parts.setdefault(path.relative_to(save), []).append(path)
             for model, info in json.loads((save / "models.json").read_bytes()).items():
                 models.setdefault(model, info)
+        for file, paths in parts.items():
+            if len(paths) == 1:
+                (folder / file).parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(paths[0], folder / file)
+                continue
+            stack_files(paths, folder / file)
+            for path in paths:  # one model at a time, so that the disk never holds the log twice
+                delete(path)
         (folder / "models.json").write_text(json.dumps(models, indent=1), encoding="utf-8")
         for name, where in (("loop", record), ("demand", folder), ("shadow_rounds", folder)):
             if (saves[0] / f"{name}.parquet").exists():
@@ -622,6 +634,11 @@ def _write(folder: Path, kind: str, iteration: int, model: str, df: pl.DataFrame
     d.mkdir(parents=True, exist_ok=True)
     df.write_parquet(d / "part.tmp")  # then renamed: a checkpoint's hard link to the old file keeps its content
     (d / "part.tmp").replace(d / "part.parquet")
+
+
+def _wide(rows: pl.LazyFrame, kind: str) -> pl.LazyFrame:
+    """The choices as SCHEMA has them, or the reasons as they are."""
+    return rows.with_columns(pl.col(*NARROW).cast(pl.Float64)) if kind == "choices" else rows
 
 
 def _files(folder: Path, kind: str, model: str | None) -> list[Path]:

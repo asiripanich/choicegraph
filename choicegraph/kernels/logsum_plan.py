@@ -14,7 +14,9 @@ Every value in a utility is sorted by what it varies with:
           parameter indexed by data). The NumPy engine evaluates these once per
           chooser, so text columns and parameter lookups stay there.
 * zone  : the zone being computed only (dest.<column>). Evaluated once per zone.
-* skim  : one cell of one matrix, for the pair's origin and destination.
+* via   : the zone the pair goes through only (via.<column>, and the chooser column od.via names, a
+          tour's park and ride lot). Evaluated once per such zone, and once for a pair with none.
+* skim  : one cell of one matrix, for two of the pair's zones: origin, destination, via.
 * pair  : anything that mixes those. Only these are compiled.
 
 The zone being computed is the pair's destination (`varies="dest"`, the plan of a location
@@ -28,27 +30,28 @@ The plan keeps the NumPy engine's order of work (terms in spec order, the same s
 the nests), so a kernel gives the engine's logsums to rounding.
 
 Not planned (the engine then computes utilities for the model with NumPy): a model with
-alternatives_from, a sample or logsums of its own, legs through a third zone (dp., ov.
-and the like), alt. columns, and text that a pair-level expression would have to read.
+alternatives_from, a sample or logsums of its own, the second leg of a detour (dp.), alt.
+columns, and text that a pair-level expression would have to read.
 """
 
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
 import polars as pl
 
 from ..data import DataContext
-from ..evaluator import Evaluator
+from ..evaluator import Evaluator, has_zone
 from ..spec import ChoiceModel
-from ..spec_tree import ALT, ALT_LEGS, LEGS, Ref
+from ..spec_tree import ALT, ALT_LEGS, LEGS, VIA_NS, Ref, _refs
 from .plan import (
     ALT_END,
     PAIR,
     ROW,
+    VIA,
     ZONE,
     KernelPlan,
     Leg,
@@ -80,9 +83,15 @@ class LogsumPlan(KernelPlan):
 
     varies: str = "dest"  # the od: end the zone being computed takes: dest, or orig for a logsum from the zone
     zones: list[ast.AST] = field(default_factory=list)  # one value per destination zone
+    vias: list[ast.AST] = field(default_factory=list)  # one value per via zone, and for none
     alternatives: list[AltPlan] = field(default_factory=list)
     nests: list[NestPlan] = field(default_factory=list)
     root: tuple[tuple[str, int], ...] = ()  # what the root sums, in the engine's order
+
+    @property
+    def goes_through(self) -> bool:
+        """Whether a utility reads the zone a pair goes through."""
+        return bool(self.vias) or any("via" in (leg.frm, leg.to) for leg in self.legs)
 
 
 @dataclass
@@ -97,6 +106,9 @@ class LogsumInputs:
     row_values: np.ndarray  # (choosers, len(plan.rows))
     zone_values: np.ndarray  # (zones, len(plan.zones))
     coefs: np.ndarray  # (groups, len(plan.coefs))
+    via: np.ndarray  # (pairs,) the zone each goes through, as a row of the via arrays, whose last is for none
+    via_pos: np.ndarray  # (via zones + 1,) position in the skims, -1 for none
+    via_values: np.ndarray  # (via zones + 1, len(plan.vias))
     skims: tuple  # for each leg, its matrix, or a coded one's (codes, values) (`plan.by_periods`)
 
 
@@ -117,6 +129,9 @@ class _LogsumPlanner(Planner):
         self.varies = varies
         zone_ref = orig if varies == "orig" else dest
         self.zone_column = zone_ref.name if isinstance(zone_ref, Ref) else None  # the chooser column the zone replaces
+        via = spec.od.get("via")
+        self.via_column = via.name if isinstance(via, Ref) and via.ns == "chooser" else None
+        self._via_slots: dict[int, int] = {}
         plan = LogsumPlan(spec.name, varies=varies)
         super().__init__(spec, plan, plan.zones)
 
@@ -129,14 +144,26 @@ class _LogsumPlanner(Planner):
             return PAIR
         if ns == self.varies or (ns == "chooser" and node.attr == self.zone_column):
             return ZONE
-        if ns in (ALT, "logsum", *LEGS):  # the legs that are left go through a third zone
+        if self.via_column is not None:
+            if ns in VIA_NS:
+                for end in LEGS[ns][:2]:
+                    if self.spec.od.get(end) is None:
+                        self._refuse(node, f"the model's od: has no {end}")
+                return PAIR
+            if ns == "via" or (ns == "chooser" and node.attr == self.via_column):
+                return VIA
+        if ns in (ALT, "logsum", "via", *LEGS):  # the legs that are left go through a third zone
             self._refuse(node, self.NOT_READ)
         return ROW
 
+    def _via(self, node: ast.AST) -> Value:
+        return (VIA, self._slot(self._via_slots, self.plan.vias, node))
+
     def _leg_of(self, ns: str) -> Leg:
         # "orig" names the chooser's own end of a pair: their destination when it is the origin that varies
-        frm, to = (ALT_END if end == self.varies else "orig" for end in LEGS[ns][:2])
-        return Leg("", frm, to, LEGS[ns][2])
+        names = {self.varies: ALT_END, "via": "via"}
+        frm, to = (names.get(end, "orig") for end in LEGS[ns][:2])
+        return Leg("", frm, to, LEGS[ns][2], partial=ns in VIA_NS)
 
     # ---- the model -------------------------------------------------------
     def build(self) -> LogsumPlan:
@@ -155,6 +182,8 @@ class _LogsumPlanner(Planner):
         order = [a.name for a in spec.alternatives] + [n.name for n in spec.nests]
         plan.root = tuple(names[m] for m in order if m not in nested)
         self.finish()
+        if any(ref.ns == "via" or ref == spec.od.get("via") for ref in plan.index_refs):
+            raise NotPlanned("a coefficient indexed by the via zone")
         return plan
 
 
@@ -189,9 +218,11 @@ def inputs(
     zone_ids: np.ndarray,
     zone: np.ndarray,
     unit: str | None = None,
+    via: pl.Series | None = None,
 ) -> list[tuple[np.ndarray, LogsumInputs]]:
     """The arrays for the pairs (choosers[row[q]], zone_ids[zone[q]]): one set for each
     combination of periods among them, with the pairs it covers (positions in row).
+    via: the zone each pair goes through, in place of the chooser's own od.via.
 
     Raises NotPlanned when a value turns out to be text, or the skims are not plain
     matrices (two zone levels)."""
@@ -202,7 +233,7 @@ def inputs(
     zone_ids = np.asarray(zone_ids)
     choosers = choosers.with_columns(pl.lit(zone_ids[0]).alias(varying.name))  # no row value reads it
     compiled.check_data(ctx, choosers)
-    return _parts(plan, Evaluator(compiled, ctx, choosers, unit), row, zone_ids, zone)
+    return _parts(plan, Evaluator(compiled, ctx, choosers, unit), row, zone_ids, zone, via)
 
 
 def own_inputs(plan: LogsumPlan, bound: Evaluator) -> list[tuple[np.ndarray, LogsumInputs]]:
@@ -220,9 +251,73 @@ def own_inputs(plan: LogsumPlan, bound: Evaluator) -> list[tuple[np.ndarray, Log
     return _parts(plan, bound, np.arange(bound.n), zone_ids, zone.ravel())
 
 
+def _through(plan: LogsumPlan, bound: Evaluator, row: np.ndarray, via: pl.Series | None) -> tuple:
+    """`LogsumInputs.via`, `via_pos` and `via_values`."""
+    if not plan.goes_through:
+        return np.zeros(len(row), np.int64), np.zeros(1, np.int64), np.empty((1, 0))
+    column = bound.spec.od["via"].name
+    zones = np.asarray((bound.choosers[column] if via is None else via).to_numpy())
+    there = has_zone(zones)
+    ids, at = np.unique(zones[there].astype(np.int64), return_inverse=True)
+    place = np.full(len(zones), len(ids), dtype=np.int64)  # the row for none
+    place[there] = at.ravel()
+    positions = np.full(len(ids) + 1, -1, dtype=np.int64)
+    if any("via" in (leg.frm, leg.to) for leg in plan.legs):
+        positions[:-1] = bound.ctx.skims.positions(ids)  # type: ignore[union-attr]  # _parts refuses a leg without skims
+    one_each = bound.choosers[np.zeros(len(ids) + 1, dtype=np.int64)].with_columns(
+        pl.Series(column, [*ids.tolist(), None], dtype=pl.Int64)
+    )
+    by_via = Evaluator(bound.compiled, bound.ctx, one_each, bound.unit)
+    values = as_columns(plan.vias, lambda tree: by_via.eval(tree, False), len(ids) + 1)
+    return place[row] if via is None else place, positions, values
+
+
+def repeated_inputs(plan: LogsumPlan, bound: Evaluator, given: pl.DataFrame) -> list[tuple[np.ndarray, LogsumInputs]]:
+    """The arrays for each chooser of `bound` once for each row of `given`, whose values stand in the columns it names
+    (not the od: ends), as `inputs` makes them: pair q is chooser q // len(given) with row q % len(given). What reads
+    none of those columns is worked out once for each chooser."""
+    times, names = given.height, set(given.columns)
+    zone_ids, zone = np.unique(bound.od("dest"), return_inverse=True)
+    arrays = _arrays(plan, bound, np.repeat(np.arange(bound.n), times), zone_ids, np.repeat(zone.ravel(), times))
+    changes = lambda refs: any(bound.columns_read(ref) & names for ref in refs)
+    trees = {k: tree for k, tree in enumerate(plan.rows) if changes(_refs(tree))}
+    by_given = changes(plan.index_refs)
+    periods = [ref for key in ("period", "back_period") if isinstance(ref := bound.spec.od.get(key), Ref)]
+    every = bound.repeated(
+        given, {*periods, *(ref for t in trees.values() for ref in _refs(t)), *(plan.index_refs if by_given else ())}
+    )
+    if trees or by_given:  # then each pair has values of its own
+        values = np.repeat(arrays.row_values, times, axis=0)
+        values[:, list(trees)] = as_columns(list(trees.values()), lambda tree: every.eval(tree, False), every.n)
+        group, coefs = np.repeat(arrays.group, times), arrays.coefs
+        if by_given:
+            found = coefficient_rows(plan, bound.compiled, every)
+            group, coefs = np.ascontiguousarray(found[0], dtype=np.int64), found[1]
+        orig = np.repeat(arrays.orig, times)
+        arrays = replace(arrays, row=np.arange(every.n), orig=orig, group=group, coefs=coefs, row_values=values)
+    return _by_call(arrays, by_periods(plan, every))
+
+
 def _parts(
-    plan: LogsumPlan, bound: Evaluator, row: np.ndarray, zone_ids: np.ndarray, zone: np.ndarray
+    plan: LogsumPlan,
+    bound: Evaluator,
+    row: np.ndarray,
+    zone_ids: np.ndarray,
+    zone: np.ndarray,
+    via: pl.Series | None = None,
 ) -> list[tuple[np.ndarray, LogsumInputs]]:
+    return _by_call(_arrays(plan, bound, row, zone_ids, zone, via), by_periods(plan, bound, row))
+
+
+def _arrays(
+    plan: LogsumPlan,
+    bound: Evaluator,
+    row: np.ndarray,
+    zone_ids: np.ndarray,
+    zone: np.ndarray,
+    via: pl.Series | None = None,
+) -> LogsumInputs:
+    """The arrays of all the pairs, but for the skims, which differ by period."""
     from ..twozone import TwoZoneSkims
 
     n, skims, varying = bound.n, bound.ctx.skims, bound.spec.od.get(plan.varies)
@@ -247,20 +342,29 @@ def _parts(
     else:
         orig, dest_pos = np.zeros(n, dtype=np.int64), np.zeros(len(zone_ids), dtype=np.int64)
 
+    through, via_pos, via_values = _through(plan, bound, row, via)
     ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)
+    return LogsumInputs(
+        ints(row),
+        ints(zone),
+        ints(orig),
+        ints(dest_pos),
+        ints(group),
+        row_values,
+        zone_values,
+        coefs,
+        ints(through),
+        ints(via_pos),
+        via_values,
+        (),
+    )
+
+
+def _by_call(arrays: LogsumInputs, calls: list[tuple[np.ndarray, tuple]]) -> list[tuple[np.ndarray, LogsumInputs]]:
+    """The arrays of each call of `by_periods`: its pairs and their skims."""
     parts = []
-    for pairs, matrices in by_periods(plan, bound, row):
-        rows, zones = (row, zone) if len(pairs) == len(row) else (row[pairs], zone[pairs])
-        arrays = LogsumInputs(
-            ints(rows),
-            ints(zones),
-            ints(orig),
-            ints(dest_pos),
-            ints(group),
-            row_values,
-            zone_values,
-            coefs,
-            matrices,
-        )
-        parts.append((pairs, arrays))
+    for pairs, skims in calls:
+        whole = len(pairs) == len(arrays.row)
+        row, zone, via = (a if whole else a[pairs] for a in (arrays.row, arrays.zone, arrays.via))
+        parts.append((pairs, replace(arrays, row=row, zone=zone, via=via, skims=skims)))
     return parts

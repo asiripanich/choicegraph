@@ -150,6 +150,7 @@ targets: work_tour_modes: 13 of 20 target rows inside; furthest: DRIVEALONEFREE 
 | `tolerance`, `inside` | the row's tolerance as a number, and whether the gap is within it |
 | `noise` | for a share or a count: the standard deviation a drawn value has at this run's number of rows, so a gap of a few times the noise is not worth chasing |
 | `n`, `use`, `note` | from the target CSV |
+| `count` | with `n`, for a share: the observations of the row itself, the target × `n` unless the CSV says |
 | `asked`, `error` | with `n`: the tolerance before the sampling error widened it, and that error as a share of the target |
 
 [`choicegraph calibrate`](https://cg.amarin.dev/stable/calibration.html) moves coefficients until the rows are inside.

@@ -638,17 +638,18 @@ class ModelCall:
     def weigh(
         self, choices: pl.DataFrame, inside: np.ndarray | None = None, rivals: int = 1, draws: bool = False
     ) -> Weighed:
-        """These choices of the log (key, option, margin, weight), each beside its likeliest rivals
+        """These choices of the log (key, option, prob, margin, weight), each beside its likeliest rivals
         (core.choices.weigh). inside: the options asked about, else each chooser's own; draws: also the random draws a
         run with explicit error terms made."""
         if self.entity is not None:
             raise SpecError(f"{self.spec.name}: a choice among entities keeps its reasons only as it runs")
-        stream = self.project.streams.step(self.spec.name) if draws else None
+        eet = self.project.decl.method == "eet"
+        stream = self.project.streams.step(self.spec.name) if draws and eet else None
         keys = choices["key"].implode()
         return Weighed.together(self._each(lambda b: weigh(b, choices, inside, rivals, stream), keys))
 
     def switches(self, choices: pl.DataFrame, change: dict[str, float] | None = None, turns: bool = False) -> Switches:
-        """These choices of the log (key, option, margin) made again with the run's own random draws and parts of the
+        """These choices of the log (key, option, prob, margin) made again with the run's own random draws and parts of the
         utility that count for more or less (core.choices.switch)."""
         if self.entity is not None:
             raise SpecError(f"{self.spec.name}: a choice among entities cannot be made again")

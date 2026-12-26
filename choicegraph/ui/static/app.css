@@ -720,6 +720,8 @@ details.summary summary { cursor: pointer; }
 .cbarset { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 0; }
 .few .cbarset { opacity: .5; }
 .cbar { display: flex; align-items: center; gap: 6px; height: 13px; }
+.cbar { position: relative; }
+.cwhisker { position: absolute; top: 5px; height: 3px; min-width: 2px; background: var(--ink); box-shadow: 0 0 0 1px #fff; }
 .cbar i { height: 10px; min-width: 1px; border-radius: 0 3px 3px 0; }
 .cbar .cnum { font-size: 11.5px; line-height: 1; color: var(--mut); }
 .ctable { overflow-x: auto; }
@@ -732,6 +734,51 @@ details.summary summary { cursor: pointer; }
 .ctable tbody th.cunder { padding-left: 14px; }
 .ctable .cchange { padding: 0; }
 .cpanel.open .cchart, .cpanel.open .cvalues { overflow-x: auto; }
+
+/* what the studies take as uncertain, and a row in every run behind it */
+.cuncertain summary { cursor: pointer; }
+.cuncertain summary h2 { display: inline; margin-right: 10px; }
+.cuncertain .cchart { margin-top: 10px; column-gap: 18px; }
+.cuncertain .cchart { grid-template-columns: minmax(90px, max-content) minmax(140px, 1fr) repeat(var(--studies), minmax(0, max-content)); }
+.cuncertain .crow { column-gap: 18px; }
+@media (max-width: 1000px) {
+  .cuncertain .cchart { grid-template-columns: minmax(90px, max-content) repeat(var(--studies), minmax(0, 1fr)); }
+  .cuncertain .cplot, .cuncertain .cdrawn, .cuncertain .crow.last { display: none; }
+}
+.cuncertain .cplot > b { position: absolute; height: 5px; border-radius: 3px; min-width: 2px; }
+.cstudy { font-size: 12.5px; line-height: 1.35; max-width: 270px; padding: 4px 0; overflow-wrap: anywhere; }
+.crow.copens { cursor: pointer; }
+.cruns-of { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; }
+.cruns-of::before { content: "\25B8"; color: var(--mut); display: inline-block; width: 13px; font-size: 11px; }
+.cruns-of[aria-expanded="true"]::before { content: "\25BE"; }
+.cruns-under { background: var(--soft); border-top: 0; }
+.cruns-under > div { grid-column: 1 / -1; min-width: 0; }
+.cevery-run { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px 34px; padding: 12px 16px 14px; }
+.cevery-run.only, p.cevery-run { grid-template-columns: minmax(0, 1fr); }
+.cevery-run h3 { font-size: 13px; }
+.cevery-run h3 .mut { font-weight: 400; font-size: 12px; margin-left: 5px; }
+.clane-of { font-size: 12px; line-height: 1.4; }
+.clane .cplot, .clane-axis .caxis { margin: 0 8px; }
+.clane-axis .caxis { display: block; }
+.clane-axis { grid-column: 1; font-size: 11.5px; margin-top: -6px; }
+.clane .cplot { border-bottom: 1px solid var(--edge); }
+.clane .cplot > b { position: absolute; top: 0; bottom: 0; }
+.cshade { opacity: .13; }
+.cnow { width: 2px; margin-left: -1px; }
+.clane s { position: absolute; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; border: 1px solid #fff; }
+.cmoves { align-self: center; min-width: 0; }
+.cmoves ul { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.cmoves li { display: grid; grid-template-columns: minmax(60px, 120px) minmax(50px, 1fr) 62px 36px; gap: 8px; align-items: center; padding: 1.5px 0; }
+.cmoves li .mono { overflow-wrap: anywhere; line-height: 1.2; }
+.cmoves li .cnum { text-align: right; }
+.cmove { position: relative; height: 11px; }
+.cmove i { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--edge-strong); }
+.cmove b { position: absolute; top: 1px; bottom: 1px; min-width: 1px; border-radius: 2px; }
+.cpale { color: var(--mut); }
+.cpale .cmove b { opacity: .3; }
+.cevery-note { grid-column: 1 / -1; }
+@media (max-width: 1150px) { .cevery-run { grid-template-columns: minmax(0, 1fr); } }
+
 .ctip { position: fixed; z-index: 20; pointer-events: none; background: #fff; border: 1px solid var(--ink); border-radius: 9px; padding: 9px 12px; font-size: 12.5px; box-shadow: 0 10px 26px rgba(20, 20, 40, .14); }
 .ctip > p { margin-bottom: 4px; }
 .ctiprow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 0 7px; align-items: baseline; padding: 3px 0; line-height: 1.35; font-variant-numeric: tabular-nums; }

@@ -34,7 +34,6 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from itertools import takewhile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -49,25 +48,25 @@ from ...spec import ChoiceModel
 from ...spec_tree import CONSTANT_PREFIX
 from ...yaml_lines import key_lines, shown
 from ..choices.rounds import alternatives
+from ..lint import surveys
 from ..lint.graph import SystemGraph, describe
 from ..lint.problems import Problem
 from ..lint.unread import missing_files
-from ..packages.depends import ALL, Need, node_id, stored, table_id
+from ..packages.depends import ALL, Need, node_id, stored
 from ..packages.extensions import Kind, find_kind, package_roots
-from ..packages.runplan import Ref
 from ..packages.step_changes import Names
 from ..parallel import budget
 from ..project import Project
 from ..reporting.colour import bare, mark, show
 from ..saved import runs
-from ..settings import extends, local
+from ..settings import extends
 from ..settings.parameters import Parameter, Pattern, parse
 from ..settings.project_decl import ProjectDecl
 from ..steps.call import CHOICE, open_call
 from ..steps.package_files import step_names
 from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, StepDecl
-from ..world.inputs import SAMPLE_OPTION, InputDecl, file_columns, need_problems, table_file
+from ..world.inputs import SAMPLE_OPTION, need_problems
 from ..world.model_files import model_files, read_model_files
 from . import bundle, estimate, together
 from .turns import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched, telling
@@ -254,7 +253,7 @@ class Survey:
     @property
     def own(self) -> list[Layer]:
         """The survey's own projects: those of its chain above our project (none when it is our project)."""
-        return _own(self.decl, self.project)
+        return surveys.own_layers(self.decl, self.project)
 
     def lines(self) -> list[str]:
         """What it would do, for people."""
@@ -298,7 +297,7 @@ def survey(root: str | Path, name: str) -> Survey:
                 f"project's; give its project.yaml extends: with the way to {base}"
             )
         )
-    decl = _as_survey(decl, _own(decl, here))
+    decl = surveys.as_survey(decl, surveys.own_layers(decl, here))
     packages: dict[str, tuple[str, ...]] = {}
     where: dict[str, tuple[str, str]] = {}  # model as written -> (package, step)
     names = {p: step_names(p, package_roots(decl.folders, p)) for p in decl.packages}
@@ -329,7 +328,7 @@ def survey(root: str | Path, name: str) -> Survey:
         if not _is_model(decl, package, label)
     ]
     graph = describe(decl.root, decl=decl)
-    decl = replace(decl, inputs=_inputs_used(decl, _own(decl, here), graph))
+    decl = replace(decl, inputs=surveys.inputs_used(decl, surveys.own_layers(decl, here), graph))
     found = Survey(est, here, decl, graph, problems=wrong)
     if not wrong:
         found.problems = _spoilers(found) or _lacking(found)
@@ -352,48 +351,13 @@ def _placed(problem: Problem, decl: ProjectDecl) -> Problem:
 
 def _spoilers(found: Survey) -> list[Problem]:
     """The steps that would run and overwrite what the survey holds."""
-    files = {table: _columns(found.decl, table) for table in found.decl.inputs}
+    files = {table: surveys.columns(found.decl, table) for table in found.decl.inputs}
     spoil: dict[str, list[tuple[str, str]]] = {}  # package -> its steps that do, and what they write
     for t in (t for t in found.graph.touched if t.in_plan):
         why = next((why for w in sorted(t.writes) if (why := _overwrites(*w, files))), None)
         if why is not None:
             spoil.setdefault(t.package, []).append((found.graph.nodes[t.step].label, why))
     return [_spoils(found, package, those) for package, those in spoil.items()]
-
-
-def _own(decl: ProjectDecl, project: ProjectDecl) -> list[Layer]:
-    ours = project.root.resolve()
-    return list(takewhile(lambda layer: layer.folder.resolve() != ours, decl.chain))
-
-
-def _as_survey(decl: ProjectDecl, own: list[Layer]) -> ProjectDecl:
-    """The survey project without what only our runs need of the project it extends: `sample:`, and the stages and loops
-    of `run:`, of which it keeps the packages. Of those it runs the ones whose package.yaml is the survey's own."""
-    labels = {layer.label for layer in own}
-    if own and decl.option_sources.get(SAMPLE_OPTION) not in {None, local.FILE, *labels}:
-        decl = replace(decl, options={k: v for k, v in decl.options.items() if k != SAMPLE_OPTION})
-    if own and decl.origins.get("run") not in labels:
-        decl = replace(decl, run=[Ref(p) for p in decl.packages if _package_file(own, p).is_file()])
-    return decl
-
-
-def _package_file(own: list[Layer], package: str) -> Path:
-    """The survey's own package.yaml of a package; where it would be, when there is none."""
-    files = [layer.folder / "packages" / package / "package.yaml" for layer in own]
-    return next((f for f in files if f.is_file()), files[0])
-
-
-def _inputs_used(decl: ProjectDecl, own: list[Layer], graph: SystemGraph) -> dict[str, InputDecl]:
-    """inputs: without the entries that only our runs need (a road network): inherited, with no file of the survey, of
-    tables that nothing in the estimation reads and no other table links to."""
-    labels = {layer.label for layer in own}
-    gone = {t for t, d in decl.inputs.items() if missing_files({t: d}, [], decl.root, decl.options)}
-    spare = {t for t in gone if own and decl.origins.get(f"inputs.{t}") not in labels}
-    spare -= {table for t in graph.touched for table, _ in t.reads | t.writes} | {n.entity for n in graph.needs}
-    links = [(e.src, e.dst) for e in graph.edges if e.kind == "link"]
-    while linked := {t for t in spare for a, b in links if b == table_id(t) and a not in map(table_id, spare)}:
-        spare -= linked
-    return {t: d for t, d in decl.inputs.items() if t not in spare}
 
 
 def _lacking(found: Survey) -> list[Problem]:
@@ -433,7 +397,7 @@ def _lacking(found: Survey) -> list[Problem]:
             out += [Problem(text + must).located()] if text else []
             continue
         if _draws(found.project, maker):
-            entities = shown(_package_file(found.own, maker.package).with_name("entities.yaml"))
+            entities = shown(surveys.package_file(found.own, maker.package).with_name("entities.yaml"))
             what = f"{entities}: the models read {need.entity}.{need.column}, which this file must declare"
             out.append(Problem(f"{text or what}; {label} chooses it in a run, and the survey must hold it").located())
         elif need.name not in steps.setdefault(maker.package, {}).setdefault(label, []):
@@ -441,7 +405,7 @@ def _lacking(found: Survey) -> list[Problem]:
         undeclared = re.compile(rf"\b{re.escape(need.column)}'?, which {re.escape(need.entity)} does not declare")
         others = [p for p in others if not undeclared.search(p)]  # said by the step that makes it
     for package, makes in steps.items():
-        file = _package_file(found.own, package)
+        file = surveys.package_file(found.own, package)
         what = "; ".join(f"{label} makes {_some(columns)}" for label, columns in makes.items())
         out.append(
             Problem(
@@ -462,7 +426,7 @@ def _follows(ours: Project, maker: Any, need: Need, survey: ProjectDecl) -> bool
     model = ours._compiled(step)[0] if isinstance(step, ModelStep) else None
     if not in_turn(model) or model.choosers != need.entity or need.entity not in survey.inputs:
         return False
-    told, have = telling(ours, model), _columns(survey, need.entity)
+    told, have = telling(ours, model), surveys.columns(survey, need.entity)
     return need.column in kept(ours, model) and need.column not in told and (have is None or set(told) <= have)
 
 
@@ -648,7 +612,11 @@ def _constants(compiled: Any) -> list[str]:
 def _spoils(found: Survey, package: str, steps: list[tuple[str, str]]) -> Problem:
     """The problem of a package's steps that write what the survey holds."""
     labels = [s for s, _ in steps]
-    file = _package_file(found.own, package) if found.own else found.decl.root / "packages" / package / "package.yaml"
+    file = (
+        surveys.package_file(found.own, package)
+        if found.own
+        else found.decl.root / "packages" / package / "package.yaml"
+    )
     if not file.is_file():
         return Problem(
             f"{shown(file)}: the survey project has no such file and names {package} under run:, so it runs every step of "
@@ -802,19 +770,6 @@ def _columns_there(found: Survey, m: Listed, made: set[tuple[str, str]], project
 def _keys(est: Estimation, m: Listed) -> set[str]:
     w = next(w for w in est.models if w.model.rpartition(".")[2] == m.model)
     return {k for k in COLUMN_KEYS if getattr(w, k) is not None}
-
-
-def _columns(decl: ProjectDecl, table: str) -> set[str] | None:
-    """The columns an inputs: entry fills, by the table's names; None when only reading it would tell."""
-    d = decl.inputs[table]
-    if d.python is not None or d.file is None:
-        return None
-    try:
-        path = table_file(d, decl.root, decl.options)
-    except SpecError:
-        return None
-    columns = file_columns(path, d.comment) if path.exists() else None
-    return None if columns is None else {d.rename.get(c, c) for c in columns} | set(d.links)
 
 
 def _overwrites(table: str, column: str, files: dict[str, set[str] | None]) -> str | None:

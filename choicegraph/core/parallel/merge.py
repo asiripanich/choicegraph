@@ -6,7 +6,7 @@ saved run in the folder `choicegraph run --out` names, by what each holds:
 
     tables of households (households, persons, tours, trips, ...)   stacked, block after block
     tables every block holds whole (zones, alternatives, measures)  block 0's
-    choice log: a model's choices and reasons     one file per block in the model's folder
+    choice log: a model's choices and reasons     stacked, one file for each model
     time windows, last choices of chains, columns python steps attached   stacked like tables
     shadow prices, skim versions, loops           block 0's (every block has the same)
     skipped households                            stacked

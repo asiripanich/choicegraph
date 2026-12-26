@@ -5,7 +5,7 @@ their targets, all of them together and across models. Nothing of the project ch
 
 ![How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing](calibration.svg)
 
-You write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it. Then four commands:
+You write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it, or the name of [your survey](#targets-from-a-survey). Then four commands:
 
 ```console
 $ choicegraph lint . --calibration work_modes    # what will move, and for which targets
@@ -285,7 +285,8 @@ Use `weight:` only when two targets cannot both be met. How precise a target can
 ```
 
 A share that a survey worked out from 19 tours is not known to a percentage point. Say how many **observations** are
-behind each row, in an `n` column, and choicegraph does three things with it:
+behind each share, in an `n` column, and choicegraph does three things with it. `n` is the whole that the shares are of, here
+all the work tours of the car group, so it is the same on each row of the group:
 
 ```csv
 # calibrations/small_survey/survey.csv
@@ -314,8 +315,8 @@ take small groups together. A row left out still appears in the results, so you 
 $ choicegraph lint . --calibration small_survey
 ...
 target work_modes: 19 rows (n 19 to 286; 17 held to twice their sampling error, wider than the tolerance), ...
-warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (n 286, error 70%); ...
-warning: work_modes: 4 of 19 rows have few observations: an error of 25% to 50% of the target: a car each, bike (n 286, error 37%); ...
+warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (2 observations, error 70%); ...
+warning: work_modes: 4 of 19 rows have few observations: an error of 25% to 50% of the target: a car each, bike (7 observations, error 37%); ...
 ```
 
 After the passes, `calibrate` also warns of a **shift** that hardly anything else holds: at least three quarters of what decides it
@@ -359,7 +360,175 @@ So a rare choice needs a far larger survey than a common one:
 - Leave `n` blank where the value is a full count, such as a census or ticket sales. The row keeps its tolerance.
 - A row with a `tolerance` of its own keeps it: you have said how precise it is.
 - `widen: false` on a target keeps `tolerance:` for all its rows. `warn: [10%, 30%]` sets other levels to warn at.
-- `targets.csv` has the tolerance used under `tolerance`, the one you wrote under `asked`, and `n`, `error` and `use`.
+- The warnings, the report and `targets.csv` also show each row's own **`count`**: the observations of the row itself, such as the
+  tours by bike. It is the share times `n`, unless the CSV has a `count` column. It is there to read; the error comes from `n`.
+- `targets.csv` has the tolerance used under `tolerance`, the one you wrote under `asked`, and `count`, `n`, `error` and `use`.
+
+</details>
+
+## Targets from a survey
+
+```{raw} html
+:file: _generated/showcase/video-calibrate-to-your-survey.html
+```
+
+If you have the survey itself, you need no target CSV. Name the survey, and choicegraph works out each target from it, with
+the same summary that it uses for the run:
+
+```{raw} html
+:file: _generated/showcase/calibration-survey.html
+```
+
+```yaml
+# calibrations/work_modes/calibration.yaml
+survey: ../../../survey                # the survey's project, from this file's folder
+targets:
+  work_modes:                          # tolerance: and no file: it comes from the survey
+    summary: {from: tours, where: tour_type == 'work', share_of: tour_mode}
+    tolerance: 0.01
+```
+
+The survey is a small project that [extends yours](estimation.md#estimate-a-model) and has the survey's tables. It is the
+one `choicegraph estimate` reads, so one survey project serves both.
+
+The targets it makes are kept as a table, with two numbers from the survey beside each share:
+
+```csv
+# calibrations/work_modes/survey/work_modes.csv
+# count: the tours of the row; n: all the tours its share is of
+tour_mode,target,count,n
+DRIVEALONEFREE,0.3083804143126177,655,2124
+WALK_LOC,0.14689265536723164,312,2124
+TAXI,0.0032956685499058377,7,2124
+...
+```
+
+| column | what it is | here |
+| --- | --- | --- |
+| `target` | the share, `count` ÷ `n` (with weights, the weighted share) | 655 ÷ 2,124 = 30.8% drive alone |
+| `count` | the tours of this row | 655 tours driving alone, and only 7 by taxi |
+| `n` | **all** the tours the shares are of, so the same on every row | 2,124 work tours |
+
+Together they say [how sure each row is](#how-sure-is-a-target): the 7 taxi tours pull less than the 655, and are warned of.
+
+Here are the work tours of 2,000 San Francisco households, from ActivitySim's estimation example (a survey made with a
+model run, so it checks the tool, not how San Francisco travels). Six constants moved. Of 14
+modes, 7 were inside the tolerance before and 13 are after four passes, in 20 seconds:
+
+```{raw} html
+:file: _generated/showcase/calibration-from-survey.html
+```
+
+```console
+$ choicegraph calibrate work_modes
+work_modes: its target is from 2,124 tours of the survey project survey
+...
+  target work_modes: 14 rows (n 2,124; 7 held to twice their sampling error, wider than the tolerance), ...
+...
+done in 20.3 s after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)
+```
+
+The one outside is driving to a local bus: 0.3% in the survey and 1.4% in the model. No shift was given to it.
+
+**Expansion weights** go under `survey:`, by table. A count or a sum needs them, since it is of everyone:
+
+```yaml
+survey:
+  project: ../../../survey
+  weights: {tours: person.weight_day, households: 20}    # a column, a path to one, or one number for every row
+```
+
+<details>
+<summary>What is counted, and how to change a target by hand</summary>
+
+- **The CSV is written for you to see**: `calibrations/NAME/survey/<target>.csv`, by `lint` and by `calibrate`, each time
+  anew. To leave a row out or give it a tolerance of its own, copy the file beside `calibration.yaml`, edit the copy and
+  name it with `file:`.
+- **Rows that nobody told are left out**: a tour with no mode, or with no weight. The output says how many.
+- **With weights**, `count` is still the tours counted, each as one, and `n` is what the survey is worth: the sum of the weights, squared, divided by the sum of the squared
+  weights. It treats tours as separate observations. Tours of one person are alike, so the true error is somewhat larger.
+- **A mode nobody in the survey used** has no row, so nothing holds it. Give it a row in a copy of the CSV if it should
+  stay at 0.
+- **A table's own `weight` column** counts without being named.
+- **Names must be the project's.** Where the survey calls a mode or a column something else, say so with `rename:` under its
+  `inputs:`, or with a [`python:` adapter](concepts/packages.md). A column of its own, such as a weight, goes in its
+  entities.yaml.
+- **A Python summary** of `summaries.yaml` works too: `NAME: {value: share, tolerance: 0.05}`. The text and whole-number
+  columns of its table are the groups, and a column `n` the observations.
+- **A step of the survey's own** `package.yaml` runs when it makes a column that a summary reads.
+- Targets with a `file:` can stand beside these.
+
+</details>
+
+## Any number a run gives
+
+```{raw} html
+:file: _generated/showcase/video-calibrate-to-any-number.html
+```
+
+Some numbers follow from no model's probabilities: the share of households where everybody stays at home, a median
+commute, the mode of the tour that a trip belongs to. They can be targets too. Name the shift that moves the number,
+with `link:`, and choicegraph runs the models again in each pass and counts it.
+
+```python
+# packages/activitysim/counts.py
+def home_all_day(persons):
+    homes = persons.group_by("household").agg(home=(pl.col("cdap_activity") == "H").all())
+    return homes.select(share=pl.col("home").mean())
+```
+
+```yaml
+# packages/activitysim/models/summaries.yaml
+summaries:
+  home_all_day: {python: counts.home_all_day, reads: [persons.cdap_activity, persons.household]}
+
+# calibrations/home/calibration.yaml
+targets:
+  home_all_day: {file: home_all_day.csv, value: share, tolerance: 0.005}
+parameters:
+  - rows: {cdap: "coef_H_*"}
+    name: home together
+    link: home_all_day        # a higher shift gives more of it; else {target: home_all_day, direction: down}
+```
+
+```{raw} html
+:file: _generated/showcase/calibration-counted.html
+```
+
+The first step is a guess, and each pass shows what the shift really did. Once two passes have the target between
+them, the next goes between the two. Here the constants pull harder than the guess says, so the third pass goes past
+6%, and the fourth comes within the half point allowed. A target of 2% is out of reach: the shift ends at its limit, and
+the output says so.
+
+```console
+$ choicegraph calibrate home
+...
+  target home_all_day: 1 row, counted from each rerun
+pass 1: 0 of 1 target rows inside, the furthest gap at 3.80 tolerances (0.1 s)
+  counted: home_all_day is 0.041 against 0.06
+...
+pass 4: 1 of 1 target rows inside, the furthest gap at 0.96 tolerances (0.1 s)
+  counted: home_all_day is 0.0552 against 0.06
+```
+
+Such a target can stand beside ones that are worked out from probabilities, in one calibration. Prefer those where you
+have the choice: they need fewer passes and have no drawing noise.
+
+<details>
+<summary>What to know before you use one</summary>
+
+- **It has drawing noise.** In the example, 12 random seeds gave from 5.5% to 6.7% of the 5,000 households. A tolerance
+  under about half a point there cannot be told from chance: take more households, or a wider tolerance.
+- **A pass stops after the last step that changes what the summary reads.** So name the columns under `reads:`
+  (`persons.cdap_activity`): with the whole table (`persons`), a pass runs until the last step that writes to it.
+- **It needs passes.** Four or five in our trials: one number with one shift (above), and the share of trips by the mode of
+  their tour, walk and bike with a shift each. More where one shift moves several numbers. `passes:` allows 6 unless
+  given.
+- **One shift for one number works best.** With several shifts linked to a number, or several numbers to a shift, the
+  passes have to tell their effects apart.
+- **The link says which way.** If the number goes the other way than the link says, by more than its tolerance, the
+  output names it. Check `direction:`, or whether something else moves the number.
+- **A model inside a loop** still cannot be calibrated: use a flow without the loop, `run: {flow: NAME}`.
 
 </details>
 
@@ -518,6 +687,7 @@ The file is in the project's folder. A project that `extends:` another can run i
 | key | what it says |
 | --- | --- |
 | `targets:` | what to meet: a mapping of each target's name to its settings ([targets](#targets)) |
+| `survey:` | the survey project that targets with no `file:` are worked out from, or `{project: FOLDER, weights: {TABLE: COLUMN}}` ([targets from a survey](#targets-from-a-survey)) |
 | `parameters:` | what may move: a list of entries ([parameters](#parameters)) |
 | `run:` | `{through: MODEL}`: the step a pass stops after. `{flow: NAME}`: the flow of `run:` the passes run, when it is not the first ([where a pass stops](#where-a-pass-stops)) |
 | `watch:` | summaries reported before and after, with no target (`calibration/watch/`) |
@@ -537,14 +707,15 @@ A target is a summary with the CSV of what it should be. A summary written here 
 | --- | --- | --- |
 | `NAME: {summary: {...}, file: X.csv, tolerance: 0.01}` | written here, as `summaries.yaml` writes one | beside `calibration.yaml` |
 | `NAME: {file: X.csv, tolerance: 0.01}` | the summary `NAME` of `summaries.yaml` | beside `calibration.yaml` |
+| `NAME: {summary: {...}, tolerance: 0.01}`, or without `summary:` | as in the two rows above | worked out from the [survey](#targets-from-a-survey) named under `survey:` |
 | `NAME:` (nothing more, or only `weight:`, `loss:`, `objective:`) | the summary `NAME` of `summaries.yaml` | the one `summaries.yaml` gives it under [`targets:`](models/summaries.md#targets) |
 
-`targets: [work_tour_modes, work_distance]` is short for the third form.
+`targets: [work_tour_modes, work_distance]` is short for the last form.
 
 | key | what it says |
 | --- | --- |
 | `summary:` | the summary: `from:`, `where:`, and `share_of:`, `bins:` or `stat:`, as in [summaries](models/summaries.md) |
-| `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, [`n`, `use`](#how-sure-is-a-target) and `note` |
+| `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, [`n`, `count`, `use`](#how-sure-is-a-target) and `note` |
 | `tolerance:` | how far the model may be from the target: a number in the value's unit, or a share of the target (`5%`) |
 | `widen:` | `true` unless given: a row with `n` is held no tighter than twice its sampling error. `false`: always to `tolerance:` |
 | `warn:` | the sampling errors to warn of and to warn of strongly, `[25%, 50%]` unless given |
@@ -596,7 +767,7 @@ first of them meets its limit.
 | `bounds:` | `[lowest, highest]` the value of a cell itself must stay inside. `null` leaves an end open |
 | `keep_sign:` | `true`: no cell crosses 0 |
 | `name:` | what the shift is called in the output |
-| `link:` | the target rows the entry's shifts follow, for `method: log_ratio` (below) |
+| `link:` | the target rows the entry's shifts move: needed for a target that is [counted from each rerun](#any-number-a-run-gives), and for `method: log_ratio` (below) |
 
 A shift moves all its cells by the same number, so its range is the tightest of what `move:`, `bounds:` and
 `keep_sign:` leave for any of its cells. A cell that is outside `bounds:` in its file is an error.
@@ -912,7 +1083,7 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 ## Limitations
 
 - **A calibrated summary's table must be the model's chooser table.** Tour mode shares of `tours` can be calibrated. Trips by the
-  mode of their tour cannot. Lint names a target that cannot be calibrated; `objective: false` only reports it.
+  mode of their tour are [counted from each rerun](#any-number-a-run-gives), which needs a `link:`. Lint names such a target; `objective: false` only reports it.
 - **Road times are held.** There is no calibration to counts, vehicle distance or matrices yet.
 - **Not estimation.** The shifts are calibrated to aggregate targets, with no standard errors. Many shifts against few target
   rows follow noise: keep shifts fewer than target rows, and set limits.
@@ -948,10 +1119,11 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 - **Time of day is calibrated round by round.** A summary of what a scheduling model keeps on its tours (`start`,
   `end`) is worked out from each round's probabilities, each round on the hours the run drew for the rounds
   before it, so a later round answers a shift of an earlier one only through the next pass.
-- **Models a call cannot stand in for** count as the run drew them and cannot be calibrated on their own:
+- **Models a call cannot stand in for** count as the run drew them. A target of nothing else is
+  [counted from each rerun](#any-number-a-run-gives):
   destination models over every zone without `sample:`, models run by an extension kind that is not a plain
-  model step, models that choose in rounds but keep none of their alternatives' columns, and models inside a
-  loop (use `run: {flow: NAME}`).
+  model step, and models that choose in rounds but keep none of their alternatives' columns. Models inside a
+  loop cannot be calibrated either way (use `run: {flow: NAME}`).
 - **Shadow pricing by simulation follows the run.** ActivitySim's `simulation` method sends choosers of full
   zones to choose again, so the run's result is not what the model's probabilities give. For a summary of such
   a model the values the run drew are calibrated, and the probabilities say only how they answer a shift. It
@@ -960,11 +1132,9 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
   measured.
 - **A choice that a later step changes** needs more passes, and may have rows no shift can reach: the rows the
   step changed keep the value it gave them. On 5,000 households, school tour modes with escorting took 5 passes.
-- **Python summaries, and `min` and `max`,** cannot be calibrated (they can be watched, or reported with
-  `objective: false`).
-- **Only the methods here.** A target that no model's probabilities give (any formula of the final tables)
-  cannot be calibrated by `newton`, `log_ratio` or this `spsa`, which all work on model calls. A method that
-  reruns the models for such targets is not built.
+- **Python summaries, and `min` and `max`,** have no probabilities to be worked out from, so they are
+  [counted from each rerun](#any-number-a-run-gives). A count that a Python summary gives is not scaled under
+  `--sample`: write its target for the sample.
 - **Coefficients only.** [Constants](models/inputs.md) (`c.name`) are not calibrated; make a number a
   coefficient to calibrate it. Entity choices and rows read by extension kinds from their own files are not
   reached.

@@ -5,14 +5,28 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.3.0 (unreleased)
 
+### Runs
+
+- **A smaller choice log**, with the same choices: 59% less on the disk for the whole Bay Area under `method: eet` (3.26 GB, now 1.34 GB), and
+  39% less under `method: monte_carlo` (50,000 households). It keeps seven digits of `prob`, `logsum` and `margin`, and a run in blocks leaves
+  one file for each model, not one for each block.
+- **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
+  the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
+  make fewer choices again than with it.
+
 ### Calibration
 
 - **How sure a target is.** With an `n` column in a target's CSV, the observations behind each row, choicegraph works out the row's sampling
-  error, holds the row no tighter than twice that error, and shows `n` in the report. So a target from few observations pulls less.
+  error, holds the row no tighter than twice that error, and shows `n` and the row's own `count` in the report. So a target from few observations pulls less.
   A row with a `tolerance` of its own keeps it, and `widen: false` turns this off. **A calibration whose CSV has an `n` already may
   give other shifts than in 0.2.**
 - `choicegraph lint --calibration` and `calibrate` warn of rows with an error of 25% of the target or more, and more strongly over 50% (`warn:` sets
   other levels), and of a shift that rests on such rows. They stay in use: `no` in a `use` column leaves a row out, and the results still show it.
+- **Targets from a survey.** With `survey:` in calibration.yaml, the survey project that `choicegraph estimate` reads, a target with no `file:` is
+  worked out from the survey's own tables with the same summary as the run's, with weights if it has them, and comes with its `n` and `count`.
+- **Any number a run gives can be a target**: a Python summary, a `min` or a `max`, or a choice whose probabilities a calibration cannot
+  work with. Name the shift that moves it, with `link:`, and each pass runs the models again, counts the number and learns how strongly the shift
+  pulls. These were refused before.
 
 ### The browser app
 
@@ -21,6 +35,37 @@ can change between releases, and no compatibility shims are kept.
 - **The report of a calibration** in `choicegraph ui`: open its run on the Results tab. It says how many target rows are met and which are still
   off, draws every row before and after beside its target, and shows what the calibration changed. Click a row to see which changes moved it, and
   by how much. The sample behind each target is beside it, marked where it is small.
+- **Compare uncertainty studies** on the Compare tab: a card says what each study takes as uncertain, side by side, and the Values view shows
+  the range of every value, over the draws of a study or over seeds. Click a row of an open decision to see each run as a dot, and what moves it.
+
+### Coming from ActivitySim
+
+- **Park and ride.** The import of ActivitySim configs now takes `park_and_ride_lot_choice.yaml` and all of its settings: who can use a lot, full
+  lots, lots for tours from work, and lots in the logsums. On ActivitySim's example with made-up lots all 5,000 households choose
+  what they choose in ActivitySim, and `choicegraph compare activitysim` compares these models too
+  ([Park and ride](docs/extensions/activitysim/park-and-ride.md)).
+- **Parking location is imported rightly.** With `parking_location` switched on, as ARC's configs allow, the import took the spec's segments for
+  the alternatives, and `lint` refused the model. It is now a [choice among the parking zones](docs/import-activitysim.md#where-a-trip-parks). In
+  ActivitySim 1.6.0 and here, all 4,207 trips of an ARC run park in the same zone.
+- **The trip matrices count a car to its parking zone** where `parking_location` runs, and from there on the way back, as ActivitySim's do. The new step
+  [`parked_trip_ends`](docs/extensions/activitysim/location-models.md#cars-that-park-in-the-trip-matrices) does so in any project. On ARC's example
+  the matrices are the same as ActivitySim's, but for its evening ones, which hold the trips of the whole day there. Import again to get the step.
+- `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
+  a trip with no parking zone in reach.
+
+### Model specs
+
+- `logsum_via: lots.yaml` in a mode choice spec: where another model reads its logsum, a lot is drawn for each destination with that spec, and
+  the logsum goes through it. So destination choice sees how near a lot makes a place. `via.X` reads a column of the lot.
+- In a spec with `od: {via: alt}`, `od.`, `do.` and `dest.` now read the chooser's own trip. Before, lint refused them.
+
+### Speed
+
+- Work and school tour scheduling take about a sixth less time: a tour's own values are looked up once for its mode choice logsums, not again
+  for every pair of periods. Models choose as before.
+- School and workplace location with `ctramp` or `daysim` shadow prices read the mode choice logsum of a zone that a person draws again from the
+  round before. Over 10 rounds for 500,000 MTC households the two steps took 132 s in place of 190 s, and 141 s in place of 160 s with
+  `method: monte_carlo`. The choices are the same. An extension's kind that runs its model in rounds can do so too, with `KeptLogsums`.
 
 ## 0.2.0 (2026-12-26)
 

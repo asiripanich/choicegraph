@@ -120,6 +120,24 @@ round runs the whole model, draws the choices, counts them by zone and adjusts:
 
 They take `balance: match` only.
 
+In a round of ctramp or daysim everyone chooses again, but part of what a round needs is known from the one before. A
+price changes which zones a person looks at, not how easy a zone is to reach. So the mode choice logsum of each zone that
+a person draws again is read from the last round, and only the new ones are worked out:
+
+![The zones that one worker draws in three rounds: all five logsums are worked out in round 1, and only that of the one new
+zone in rounds 2 and 3](https://cg.amarin.dev/stable/_images/kept-logsums.svg)
+
+How many are drawn again depends on how the run draws (workplace location of 500,000 MTC households, `ctramp` with 10 rounds,
+4 cores in the cloud):
+
+| Draws | Zones drawn in the round before | School and workplace location |
+|---|---|---|
+| explicit error terms (`method: eet`, the default) | 92% in round 2, 99% in round 10 | 190 s → 132 s |
+| `method: monte_carlo`, as in ActivitySim | 25% in round 2, 67% in round 10 | 160 s → 141 s |
+
+The choices are the same as when every logsum is worked out again. The step holds the last round's logsums while it runs, about
+0.3 KB for a person: with the MTC region's 4 million workers it peaked at 3.6 GB in place of 2.5 GB, less than the steps after it take.
+
 ## Results and saved prices
 
 Every method gives the step's result a `shadow` table with one row per segment and zone:

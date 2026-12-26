@@ -6,6 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.errors import DataError
+from choicegraph.testing import LOG_DIGITS
 from sequence_project import make, make_group  # the scheduling project: work tours, then the other tours, in rounds
 
 
@@ -33,9 +34,9 @@ def chosen_probability(cg, model, call=None):
 def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(done, model):
     got = chosen_probability(done, model)
     assert got.height == logged(done, model).height > 0
-    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
     later = got.filter(pl.col("key").is_in([11, 12, 31]))  # the second and third tours: rounds after the first
-    assert later.height and np.allclose(later["prob"], later["prob_call"], rtol=0, atol=1e-12)
+    assert later.height and np.allclose(later["prob"], later["prob_call"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
@@ -98,7 +99,7 @@ def test_under_error_terms_a_call_still_matches_the_run(tmp_path):
     cg = choicegraph.open(root)
     cg.simulate()
     got = chosen_probability(cg, "other_schedule")
-    assert got.height == 3 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+    assert got.height == 3 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
 
 
 @pytest.mark.parametrize("model", ["work", "joint", "atwork"])
@@ -106,7 +107,7 @@ def test_joint_tours_and_subtours_replay_too(tmp_path, model):  # the joint tour
     cg = choicegraph.open(make_group(tmp_path))
     cg.simulate()
     got = chosen_probability(cg, model)
-    assert got.height == 1 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+    assert got.height == 1 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_a_call_on_a_run_stopped_after_the_step_replays_its_rounds(tmp_path):
@@ -114,7 +115,7 @@ def test_a_call_on_a_run_stopped_after_the_step_replays_its_rounds(tmp_path):
     cg.run_until("other_schedule")  # work_schedule has run and logged its choices; the run goes on later
     got = chosen_probability(cg, "work_schedule")
     assert got.height == logged(cg, "work_schedule").height > 0
-    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_a_chain_of_subtours_starts_empty_in_a_call(tmp_path):  # the first round reads no choice of a later one
@@ -140,4 +141,4 @@ def test_a_chain_of_subtours_starts_empty_in_a_call(tmp_path):  # the first roun
     cg.simulate()
     got = chosen_probability(cg, "atwork")
     assert got["key"].to_list() == [60, 61] and got["prob"].max() < 1 - 1e-6
-    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)

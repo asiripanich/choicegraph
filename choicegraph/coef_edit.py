@@ -30,6 +30,7 @@ from ._near import near
 from .data import key_text
 from .engine import ALT_COLUMN, KEY_SEP, SAMPLE_KEY, CompiledModel, index_patterns
 from .errors import SpecError
+from .viazone import VIA_KEY
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}
@@ -142,9 +143,11 @@ def override_table(model: str, table: pl.DataFrame, reads: Reads, alternatives: 
 
 def _route(compiled: CompiledModel, changes) -> tuple[object, dict[str, object]]:
     """(the changes to the model's own coefficients, the changes to each sub-model by its name):
-    a change named `logsum.<name>.<coefficient>` or `sample.<coefficient>` goes to that model."""
+    a change named `logsum.<name>.<coefficient>`, `sample.<coefficient>` or `via.<coefficient>` (the lots' model of a
+    logsum) goes to that model."""
     spec = compiled.spec
-    shown = {SAMPLE_KEY: "sample", **{n: f"logsum.{n}" for n in compiled.submodels if n != SAMPLE_KEY}}
+    own_names = {SAMPLE_KEY: "sample", VIA_KEY: "via"}
+    shown = {SAMPLE_KEY: "sample", **{n: own_names.get(n, f"logsum.{n}") for n in compiled.submodels}}
     by_prefix = {f"{v}.": k for k, v in shown.items()}
 
     def where(name: str) -> tuple[str | None, str]:

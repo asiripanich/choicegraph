@@ -8,8 +8,8 @@
 
 A target belongs to a summary of the same name. Its CSV, beside summaries.yaml, has the summary's group columns
 (a share's `within:` columns and its `share_of:` column; `by:`; `lo` and `hi` of a histogram's bins), then `target`,
-and optionally `tolerance` (that row's own), `n` (the observations behind the value), `use` and `note`. A group with
-no row has no target.
+and optionally `tolerance` (that row's own), `n` (the observations behind the value), `use` and `note`; beside a
+share, `count` too. A group with no row has no target.
 
 `n` is how many observations a value was worked out from: for a share, all those of its group (every work tour of
 the survey, not the ones by bike); for a count, those counted. It gives the row's `error`, one standard error of a
@@ -17,7 +17,8 @@ simple random sample as a share of the target: 10% from 100 observations is 0.10
 A row with no tolerance of its own is then held no tighter than two of those errors, which the truth is within 19
 times in 20, so a target nobody knows well pulls less (`widen: false` keeps `tolerance:` for every row), and a
 calibration warns of the rows whose error is large (`warn: [25%, 50%]`). A sum or a mean needs the spread of its
-values, which `n` does not say, so its `n` is only shown. `use` is yes or no: a row that is not used is shown beside
+values, which `n` does not say, so its `n` is only shown. `count` is for the reader: of the `n` behind a share, the
+observations of the row itself (the tours by bike). Without it, it is worked out as the share times `n`. `use` is yes or no: a row that is not used is shown beside
 the others and counts for nothing.
 
 `tolerance:` is how far the model may be from the target and still be inside: a number in the value's own unit
@@ -49,6 +50,7 @@ KEYS = {"file", "tolerance", "source", "value", "description", "widen", "warn"}
 EXTRA = ("tolerance", "n", "use", "note")  # a target CSV's optional columns
 MADE = ("asked", "error")  # what `rows` adds where the CSV has n: the tolerance before it was widened, and the error
 SURE = 2  # the standard errors a row's tolerance is at least
+COUNT = "count"  # beside n, of a share: the observations of the row itself
 WARN = (0.25, 0.5)  # an error to warn of, and one to warn of strongly, as shares of the target
 _PERCENT = re.compile(r"^\s*([0-9]*\.?[0-9]+)\s*%\s*$")
 
@@ -96,11 +98,13 @@ class Target:
             raise SpecError(f"{self.where}: cannot read {self.file.name}: {exc}") from None
         groups = self.groups(summary, df.columns)
         missing = [c for c in (*groups, "target") if c not in df.columns]
-        unknown = [c for c in df.columns if c not in (*groups, "target", *EXTRA)]
+        shares = summary.kind in ("share_of", "bins") and self.column(summary) == "share"
+        known = (*EXTRA, COUNT) if shares and COUNT not in groups else EXTRA
+        unknown = [c for c in df.columns if c not in (*groups, "target", *known)]
         if missing or unknown:
             raise SpecError(
                 f"{self.where}: {self.file.name} has the columns {', '.join([*groups, 'target'])} "
-                f"(and optionally {', '.join(EXTRA)}); got {', '.join(df.columns)}"
+                f"(and optionally {', '.join(known)}); got {', '.join(df.columns)}"
             )
         if df.is_empty():
             raise SpecError(f"{self.where}: {self.file.name} has no rows")
@@ -135,7 +139,7 @@ class Target:
                 f"{self.where}: {self.file.name}: {row}: the tolerance is a share of the target and the target is 0, "
                 f"so no value but 0 is inside; give the row a number under a tolerance column, such as 0.005"
             )
-        if summary.kind in ("share_of", "bins") and self.column(summary) == "share":
+        if shares:
             by = list(summary.by)
             total = df.group_by(by).agg(pl.col("target").sum()) if by else df.select(pl.col("target").sum())
             if (total["target"] > 1 + 1e-6).any() or (df["target"] < 0).any():
@@ -170,6 +174,8 @@ class Target:
             least = pl.min_horizontal(1 / n, pl.lit(0.5))  # none or all of n observed is not known for certain
             q = pl.when(p <= 0).then(least).when(p >= 1).then(1 - least).otherwise(p)
             spread = (q * (1 - q) / n).sqrt()
+            if COUNT not in self.groups(summary, df.columns):
+                df = self._with_count(df)
         elif column == "count":
             spread = p.abs() / n.sqrt()
         else:
@@ -180,6 +186,19 @@ class Target:
         return df.with_columns(
             tolerance=pl.when(own).then("tolerance").otherwise(pl.max_horizontal("tolerance", SURE * spread))
         )
+
+    def _with_count(self, df: pl.DataFrame) -> pl.DataFrame:
+        """The rows of shares with `count`, the observations of each row itself: as the CSV says, else its share of n."""
+        its = pl.col("target") * pl.col("n")
+        if COUNT not in df.columns:
+            return df.with_columns(its.alias(COUNT))
+        try:
+            df = df.with_columns(pl.col(COUNT).cast(pl.Float64, strict=True))
+        except pl.exceptions.PolarsError:
+            raise SpecError(
+                f"{self.where}: {self.file.name}: {COUNT}: is the number of observations of the row itself, or blank"
+            ) from None
+        return df.with_columns(pl.col(COUNT).fill_null(its))
 
 
 def _tolerance(raw, where: str) -> tuple[float, bool] | None:
@@ -368,7 +387,7 @@ def against(
         noise = pl.when(n > 0).then(spread if value == "share" else spread * n if value == "count" else None)
     out = out.with_columns(gap=pl.col("model") - pl.col("target"), noise=noise)
     out = out.with_columns(inside=(pl.col("gap").abs() <= pl.col("tolerance")).fill_null(False))
-    kept = [c for c in ("asked", "n", "error", "use", "note") if c in out.columns and c not in groups]
+    kept = [c for c in ("asked", COUNT, "n", "error", "use", "note") if c in out.columns and c not in groups]
     return out.select(*groups, "model", "target", "gap", "tolerance", "inside", "noise", *kept)
 
 

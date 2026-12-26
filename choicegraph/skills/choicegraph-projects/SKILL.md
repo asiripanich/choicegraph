@@ -116,7 +116,8 @@ says to delete it.
   `reference/loops.md` has every key.
 - **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: neither). `state: false`
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
-  resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole.
+  resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
+  (default false) fills the choice log's `margin` column: how far ahead of the runner-up each choice came, with `method: eet`.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
   project that extends another overrides one value by listing it alone. A
   coefficient is an estimated value (see "An estimation" below); a constant is not.
@@ -175,19 +176,29 @@ vary:
 
 Ask the user for the ranges, or say that they are your own guess: they decide the answer.
 
+To see it instead of reading it, the Compare tab of `choicegraph ui` puts several studies side by side: what each one varies,
+the ranges, and each run behind a number.
+
 ## A calibration
 
 A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs.
 `targets:` holds each target: a `summary:` written there with `file:` (a CSV beside it with the
 summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
 `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
-When the targets come from a survey, give the CSV an `n` column: all the observations of the row's group (every work
+With a survey project (the one an estimation reads), write `survey: ../../../survey` at the top and leave `file:` out: each target
+with a `tolerance:` is then worked out from the survey, `n` included (`survey: {project: ..., weights: {tours: COLUMN}}` with
+expansion weights, which a count or a sum needs).
+When you have only numbers from a survey, give the CSV an `n` column: all the observations of the row's group (every work
 tour of the car group, not the ones by bike). The row is then held no tighter than twice its sampling error, and lint
 warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them,
 leave a row out with `no` in a `use` column, or take small groups together.
+A target that no probabilities give (a Python summary, a `min` or `max`, trips by the mode of their tour) needs
+`link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}` when a higher
+coefficient lowers it): each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above
+that noise. Name columns under the summary's `reads:`, not whole tables, or a pass runs too far.
 `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with
 `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target
-rows a parameter follows, for `method: log_ratio`; `newton` is the default and needs none). `run: {through: MODEL}`
+rows a parameter follows, for such a target and for `method: log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}`
 says where a pass stops; left out, it stops after the last model a target needs. Check it with
 `choicegraph lint . --calibration NAME` (it writes `calibrations/NAME/parameters.csv`, every parameter
 with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read

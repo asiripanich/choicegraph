@@ -20,7 +20,7 @@ from choicegraph.evaluator import varies_for
 from choicegraph.kernels import cache, logsum_numba, logsum_plan, report as kernel_report, runtime
 from choicegraph.kernels.logsum_plan import LogsumInputs, plan_logsums
 from choicegraph.kernels.plan import Leg, NotPlanned
-from choicegraph.no_alternative import BlankUtilities, NoAlternative
+from choicegraph.no_alternative import BlankAvailability, BlankUtilities, NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
@@ -397,6 +397,106 @@ def test_rows_fall_back_to_numpy_when_the_plan_refuses(ctx, plain_logsums, monke
         _own_ends(ctx, monkeypatch, refusing, kernel_rows=100, require=True)
 
 
+# ---------------------------------------------------------------- each chooser with every row of a small table
+PERIODS = {"period": ["AM", "AM", "IP"], "back_period": ["AM", "IP", "IP"]}
+
+
+def _repeated(monkeypatch, m, ctx, given):
+    """(the logsums of every tour with each row of `given`, whether their values were worked out once a tour), held to
+    the ones of a row for each."""
+    tours = ctx.table("tours").drop(*given.columns)
+    once = m._kernel_repeated(ctx, tours, given, None)
+    got = m.repeated_logsums(ctx, tours, given)
+    with monkeypatch.context() as patch:
+        patch.setattr(type(m), "_kernel_repeated", lambda *_: None)
+        by_row = m.repeated_logsums(ctx, tours, given)
+    assert np.array_equal(got, by_row) and got.shape == (tours.height, given.height)
+    row, at = np.divmod(np.arange(got.size), given.height)
+    plain = m.bind(ctx, tours[row].with_columns(given[at]), apply_filter=False).logsums()
+    assert np.array_equal(got.ravel(), plain)
+    return got, once is not None
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        {},  # the periods alone, which only say which skims are read
+        {"x": [0.5, 8.0, 2.5]},  # a number of the utilities
+        {"purpose": ["work", "education", "work"]},  # what the coefficients are looked up by
+        {"x": [0.5, 8.0, 2.5], "purpose": ["work", "education", "work"]},
+        {"person_id": [3, 1, 2]},  # a link: another person's income and cars
+    ],
+)
+@pytest.mark.parametrize("kernel_rows", [2**18, 100])  # all the tours at once, and in blocks
+def test_logsums_of_every_pair_of_periods_are_those_of_a_row_for_each(
+    ctx, plain_logsums, monkeypatch, more, kernel_rows
+):
+    monkeypatch.setattr(engine, "KERNEL_ROWS", kernel_rows)
+    coefficients = pl.DataFrame(
+        {"name": ["b", "c", "c"], "index": ["*", "work", "education"], "value": [-0.1, 0.2, 0.7]}
+    )
+    m = named_model(
+        [
+            "is_a * p.b * (od.asym + do.asym) * hh.cars",
+            "is_a * p.c[purpose] * chooser.x",
+            "is_z * p.b * dest.jobs / 99",
+        ],
+        coefficients,
+        keys={"purpose": {"from": "chooser.purpose", "values": ["work", "education"]}},
+        **A_Z,
+    )
+    got, once = _repeated(monkeypatch, m, ctx, pl.DataFrame({**PERIODS, **more}))
+    assert once and len(np.unique(got)) > got.shape[0]  # it varies with the tour and with the row
+
+
+def test_what_reads_no_period_is_looked_up_once_for_each_tour(ctx, plain_logsums, monkeypatch):
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    tours, looked_up = ctx.table("tours").drop("period"), []
+    related = DataContext.related
+    monkeypatch.setattr(DataContext, "related", lambda *a: (looked_up.append(a[1].height), related(*a))[1])
+    with kernel_report.collecting() as report:
+        mode.repeated_logsums(ctx, tours, pl.DataFrame({"period": ["AM", "IP"]}))
+    assert report.kernel == {"tour_mode": 2 * tours.height} and not report.numpy  # every logsum is counted
+    # the coefficients are worked out for one tour of each purpose
+    assert tours.height in looked_up and max(looked_up) == tours.height
+
+
+def test_rows_are_made_where_a_value_a_tour_will_not_do(ctx, plain_logsums, monkeypatch):
+    """A row that moves an end of the trip, one with a missing value, a model with no kernel, and few pairs."""
+    terms = ["is_a * p.b * od.asym", "is_z * p.b * where(isnull(chooser.x), 1, 2)"]
+    m = named_model(terms, **A_Z)
+    zones = ctx.table("zones")["zone_id"].to_list()
+    assert not _repeated(monkeypatch, m, ctx, pl.DataFrame({"dest_zone": zones[:3], **PERIODS}))[1]
+    assert not _repeated(monkeypatch, m, ctx, pl.DataFrame({"x": [1.0, None, 2.0], **PERIODS}))[1]
+    refused = named_model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
+    assert not _repeated(monkeypatch, refused, ctx, pl.DataFrame(PERIODS))[1]
+    monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 10**9)
+    assert not _repeated(monkeypatch, m, ctx, pl.DataFrame(PERIODS))[1]
+
+
+@pytest.mark.filterwarnings("ignore:divide by zero")  # the plain kernel's log of no alternatives
+@pytest.mark.filterwarnings("ignore:invalid value")
+@pytest.mark.parametrize(
+    "terms, rules, kind",
+    [
+        (["is_a * p.b * od.dist", "is_z * p.b"], {"a": "chooser.x > 9", "z": "chooser.x > 9"}, NoAlternative),
+        (["is_a * p.b * log(chooser.x)", "is_z * p.b"], {}, BlankUtilities),
+        (["is_a * p.b * od.dist", "is_z * p.b"], {"a": "chooser.flag > 0"}, BlankAvailability),
+    ],
+)
+def test_a_tour_with_no_logsum_stops_as_a_row_for_each_does(ctx, plain_logsums, monkeypatch, terms, rules, kind):
+    m = named_model(terms, availability=rules, **A_Z)
+    tours = ctx.table("tours").drop(*PERIODS)
+    tours = tours.with_columns(flag=pl.Series([None, 1.0, 1.0] * (tours.height // 3)))
+    said = []
+    for kept in (type(m)._kernel_repeated, lambda *_: None):
+        monkeypatch.setattr(type(m), "_kernel_repeated", kept)
+        with pytest.raises(kind) as error:
+            m.repeated_logsums(ctx, tours, pl.DataFrame(PERIODS))
+        said.append((str(error.value), error.value.ids.tolist()))
+    assert said[0] == said[1]
+
+
 # ---------------------------------------------------------------- compiled
 @pytest.mark.slow
 def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
@@ -455,7 +555,7 @@ def test_pairs_are_taken_origin_by_origin():
     blank = np.empty(0)
 
     def pairs(row, orig):
-        return LogsumInputs(row, row, orig, row, row, blank, blank, blank, ())
+        return LogsumInputs(row, row, orig, row, row, blank, blank, blank, row, row, blank, ())
 
     want = np.argsort(orig[row], kind="stable")
     assert np.array_equal(logsum_numba._by_origin(pairs(row, orig)), want)

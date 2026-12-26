@@ -61,6 +61,20 @@ availability:
 """
 
 
+# a model whose logsum differs by zone and by person, for a spec that reads logsum.mode
+MODE = """
+model: mode
+unit: persons
+od: {orig: chooser.home, dest: chooser.destination}
+coefficients: workplace_location.csv
+alternatives: [bus, car]
+utilities:
+  - is_car * p.pull * dest.pull * chooser.seg
+attributes:
+  car: {is_car: 1}
+"""
+
+
 def solved(spec, solve):
     """The spec with how its shadow prices are found: "method: ctramp, max_iterations: 15" in its shadow_pricing: block."""
     lines = "".join(f"  {line}\n" for line in solve.split(", ")) if solve else ""

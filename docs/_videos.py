@@ -37,6 +37,15 @@ class Video:
 # Videos have no numbers, on screen or spoken, because a page plays one on its own. A new one goes where it is best found.
 VIDEOS = (
     Video(
+        "promo",
+        "choicegraph in one minute",
+        "1:02",
+        "index",
+        "What it is for: fast runs, reasons for every choice, a range for every forecast, and your ActivitySim model.",
+        "Made in December 2026, with the run times of 0.1.0",
+        commit="27b90180c0669423a8090651f2a5369b5ce126a1",
+    ),
+    Video(
         "getting-started",
         "Getting started",
         "3:02",
@@ -146,6 +155,24 @@ VIDEOS = (
         section="#how-sure-is-a-target",
     ),
     Video(
+        "calibrate-to-your-survey",
+        "Calibrate to your survey",
+        "1:34",
+        "calibration",
+        "Name the survey, and choicegraph works out the targets from it, counted the way the run is.",
+        commit="1001a1ca6a7acc1d591129c58dc9e45e7d717796",
+        section="#targets-from-a-survey",
+    ),
+    Video(
+        "calibrate-to-any-number",
+        "Calibrate to any number a run gives",
+        "1:40",
+        "calibration",
+        "Count a number that no model's probabilities give, such as the households where everybody stays at home, and calibrate to it.",
+        commit="126a43bac658f85a60278656f80b76be9decc1f0",
+        section="#any-number-a-run-gives",
+    ),
+    Video(
         "shadow-prices",
         "Shadow prices come over too",
         "1:09",
@@ -160,6 +187,14 @@ VIDEOS = (
         "extensions/activitysim/telework",
         "Who does some of the day's work at home, and for how long, with the same choices as ActivitySim.",
         "Made with the development version, December 2026",
+    ),
+    Video(
+        "park-and-ride",
+        "Park and ride",
+        "1:26",
+        "extensions/activitysim/park-and-ride",
+        "Three choices that know the lots: where to go, which lot and which mode, and what happens at a full lot.",
+        commit="6ef9ace79234972fed42b4c8808ab40113480f6f",
     ),
     Video(
         "estimate-day",
@@ -241,6 +276,16 @@ VIDEOS = (
         "ui",
         "Free transit beside the base, for everyone and for the poorer households.",
         section="#compare",
+        group="videos-app",
+    ),
+    Video(
+        "compare-studies",
+        "Compare uncertainty studies in the browser",
+        "1:25",
+        "ui",
+        "Two studies side by side: what each takes as uncertain, the range of a result, and every run behind it.",
+        commit="8da7f47e26dc631c1f09a803b7f7bf6153754966",
+        section="#how-sure-the-numbers-are",
         group="videos-app",
     ),
     Video(

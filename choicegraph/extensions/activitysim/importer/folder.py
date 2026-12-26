@@ -18,6 +18,7 @@ import yaml
 
 from .annotate import LINKS
 from .configs import extension_yaml
+from .lots import LINK
 from .spec import OF_A_TOUR, Imported, change_strings, dump_yaml, with_keys
 from .tables import CHOOSER_PARENTS, PERSONS_MERGED, Tables
 
@@ -145,6 +146,12 @@ class ModelsFolder:
             for key in ("member_model", "overflow_model")
             if body.get(key)
         }
+        lots = {name: Path(body["logsum_via"]).stem for name, body in bodies.items() if body.get("logsum_via")}
+        # a logsum that draws a lot for each destination reads what the choice of the lot does, and not the tour's own lot
+        asked = {
+            name: (reads[name] | reads.get(lots[name], set())) - {LINK} if name in lots else reads[name]
+            for name in reads
+        }
         for name, body in bodies.items():
             unit = body.get("unit")
             if unit not in CHOOSER_PARENTS or name.endswith("_sample"):
@@ -160,15 +167,18 @@ class ModelsFolder:
                 absent = {c: v for c, v in self.absent.items() if c not in there}
                 none = {"tour_type": "", "tour_category": "", **dict.fromkeys(OF_A_TOUR, False)}
                 known = {**none, **self.not_tour, **absent, **inputs.get(key, {})}
-                if read := {c: v for c, v in known.items() if c in reads.get(logsum, ())}:
+                if read := {c: v for c, v in known.items() if c in asked.get(logsum, ())}:
                     inputs[key] = read
                     body = with_keys(body, {"logsum_inputs": inputs}, after="logsums")
             derived = (body.get("prepare") or {}).get("derived") or {}
             given = {column for values in inputs.values() for column in values}
-            wanted = reads[name].union(*(reads.get(logsum, set()) - given for logsum in logsums.values()))
-            borrowed = _logsum_columns(body, [bodies.get(logsum) or {} for logsum in logsums.values()])
+            wanted = reads[name].union(*(asked.get(logsum, set()) - given for logsum in logsums.values()))
+            through = [file for logsum in logsums.values() for file in (logsum, lots.get(logsum)) if file]
+            borrowed = _logsum_columns(body, [bodies.get(file) or {} for file in through])
             for logsum in logsums.values():
                 borrowed |= self.logsum_columns.get(logsum, {})
+            if unit == "persons":  # who has no tour yet, and so no lot, in a logsum that draws none
+                borrowed.setdefault(LINK, "None")
             add = {}
             for column in sorted(wanted - tables.all_columns(unit) - set(derived)):
                 if reach := borrowed.get(column) or tables.through(unit, column):

@@ -126,6 +126,35 @@ def study_of(city: Path) -> Path:
     return folder
 
 
+LIMITS = (9, 4, 6, 12, 7, 10, 5, 11, 8)  # the constant that each draw of `drawn` has, the project's own first
+
+
+def drawn(city: Path, name: str = "limits") -> Path:
+    """A study of 8 draws of the project and of short_walks, whose runs keep their rows. In a draw with a limit k below 12,
+    the first 12 - k tours on foot of the project go by bike; in short_walks nothing depends on it."""
+    folder, walks = city / "runs" / name, city / "runs" / "short_walks"
+    on_foot = tours(city / "runs" / "base").filter(pl.col("mode") == "walk")["tour_id"].sort().to_list()
+    assert len(on_foot) > 12
+    for k, limit in enumerate(LIMITS):
+        for scenario, run in (("base", city / "runs" / "base"), ("short_walks", walks)):
+            copy = folder / "runs" / f"{scenario}_{k:03d}"
+            shutil.copytree(run, copy, ignore=shutil.ignore_patterns("compare"))
+            if k and scenario == "base":
+                set_modes(copy, dict.fromkeys(on_foot[: 12 - limit], "bike"))
+    wanted = [f"{scenario}_{k:03d}" for scenario in ("base", "short_walks") for k in range(len(LIMITS))]
+    runs = {run: {"status": "finished"} for run in wanted}
+    about = {
+        "description": "how far do people walk?",
+        "vary": {"walk_limit": "9, from 4 to 12", "luck": "0, from 0 to 1"},
+    }
+    meta = {"status": "finished", "wanted": wanted, "scenarios": ["short_walks"], "runs": runs, **about}
+    (folder / "study.json").write_text(json.dumps(meta))
+    luck = [0, 0.4, 0.9, 0.3, 0.6, 0.1, 0.5, 0.8, 0.2]
+    draws = pl.DataFrame({"draw": range(len(LIMITS)), "walk_limit": LIMITS, "luck": luck}, strict=False)
+    draws.write_csv(folder / "inputs.csv")
+    return folder
+
+
 @dataclass
 class Side:
     """A study's side, as core.dashboard.studies gives it."""
@@ -135,4 +164,5 @@ class Side:
     draws: int
     tables: dict
     ranges: dict = field(default_factory=dict)
+    of_value: dict = field(default_factory=dict)
     note: str = ""

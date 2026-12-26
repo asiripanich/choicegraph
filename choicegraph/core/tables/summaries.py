@@ -293,8 +293,9 @@ def compute_all(
     skims=None,
     merged: dict[str, pl.DataFrame] | None = None,
     constants: "Constants | None" = None,
+    only: tuple[str, ...] | None = None,
 ) -> dict[str, pl.DataFrame]:
-    """Every summary of the package, in its file's order, each python summary after the summaries it takes.
+    """Every summary of the package (only: these), in its file's order, each python summary after the summaries it takes.
     merged: summaries already worked out (from the blocks' sums, core.parallel.combine), which are not worked out
     again."""
     done: dict[str, pl.DataFrame] = dict(merged or {})
@@ -315,9 +316,10 @@ def compute_all(
         done[name] = compute(s, package, table, skims, done, constants)
         return done[name]
 
-    for name in summaries:
+    names = tuple(summaries) if only is None else only
+    for name in names:
         one(name, ())
-    return {name: done[name] for name in summaries}
+    return {name: done[name] for name in names}
 
 
 def partial(

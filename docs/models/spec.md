@@ -65,6 +65,7 @@ nests:
 | `coefficients` | the CSV of parameter values, beside the spec |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
 | `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}`; one spec may serve under two names (`logsums: {mode_out: trip_mode.yaml, mode_back: trip_mode.yaml}`) |
+| `logsum_via` | in a mode choice: the spec that draws the zone on the way (`od: {via: ...}`), such as a park and ride lot, for each row where another model reads this one's logsum ([park and ride](../extensions/activitysim/park-and-ride.md#let-destination-choice-see-the-lots)) |
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
@@ -286,6 +287,7 @@ A name the utilities do not read is an error.
 | `chooser.x` | a column of the chooser |
 | `hh.x`, `person.x` | a column of a linked entity, by the short name its entity declares with `as:` |
 | `dest.x` | a column of the destination zone |
+| `via.x` | a column of the zone on the way, that `via:` in the `od` block names, such as a park and ride lot |
 | `alt.x` | a column of the alternatives table, in a model with `alternatives_from:` |
 | `od.x`, `do.x` | a skim on the outbound or return leg (below) |
 | `od[alt].x` | the skim `<alt>_x`, or `<prefix>_x` with a [skim set](#skim-sets), inside `for alt in <set>` |
@@ -402,9 +404,9 @@ legs are all fixed needs no `period` in its `od` block, and lint reports a perio
 second leg of a detour in stop location choice. The four via legs go through a zone
 on the way, such as a park and ride lot: `via:` in the `od` block is a chooser column
 (the tour's lot, in tour mode choice), or `alt` when each alternative zone is the via
-zone (choosing the lot). With `via: alt`, `od.`, `do.`, `dp.` and `dest.` have no
-alternative to read, so lint stops them; the lot's own columns are `alt.X`. A matrix stored without a period
-serves every period. See [the skim store](../skims.md) for how skims are stored.
+zone (choosing the lot). The zone's own columns are `via.X`, blank for a chooser without one. With `via: alt` they are
+`alt.X`, and with `dest:` in the `od` block too, `od.`, `do.` and `dest.X` read the chooser's own trip. A matrix stored
+without a period serves every period. See [the skim store](../skims.md) for how skims are stored.
 
 ## Keys
 
@@ -552,7 +554,7 @@ match.
   `~/.cache/choicegraph`, or the folder `CHOICEGRAPH_CACHE` names, for the user alone
   (see [compiled kernels](../performance.md#compiled-kernels)).
 - Computed with NumPy instead: a logsum model with `alternatives_from:`, a `sample:` or
-  `logsums:` of its own, legs through a third zone (`dp.`, `ov.` and the like),
+  `logsums:` of its own, the leg to the primary destination (`dp.`),
   [two zone levels](../two-zone.md), or fewer than 4,096 pairs.
 - To check: each model step's row in `steps.csv` has `engine` (`kernel`, `numpy` or
   `mixed`) and, when a kernel was refused, `kernel_note` with the reason.

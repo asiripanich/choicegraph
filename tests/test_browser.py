@@ -304,6 +304,35 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     assert "f.households=income" in page.url
 
 
+def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
+    dashboard_city.drawn(city)
+    go(page, app, "compare?base=base&runs=limits")
+    card = page.locator("details", has=page.get_by_role("heading", name="What is uncertain"))
+    limit = card.get_by_role("row", name=re.compile("^walk_limit"))
+    assert "9, from 4 to 12" in limit.inner_text()
+    page.get_by_role("button", name="Open tour_mode").click()
+    panel = page.locator("#panel-tour_mode")
+    walk = panel.get_by_role("button", name="Walk").first
+    walk.click()
+    runs = page.get_by_role("region", name=re.compile("^Walk in every run"))
+    runs.wait_for()
+    assert runs.locator("s").count() == 16  # a dot for each draw of the project, and of the scenario
+    own = runs.locator("li", has_text="walk_limit").first.inner_text()
+    assert "8 draws" in runs.inner_text() and "+" in own and "row=" in page.url
+    page.get_by_role("button", name="Values").click()  # the same row, by its values
+    shares = [
+        dashboard_city.shares(dashboard_city.tours(city / f"runs/limits/runs/base_{k:03d}"), "mode")["walk"]
+        for k in range(1, 9)
+    ]
+    low, high = (f"{100 * x:.1f}" for x in (min(shares), max(shares)))
+    sees(page, f"{low} to {high}%", "#panel-tour_mode")
+    page.reload()  # the address keeps the row that is open
+    runs.wait_for()
+    walk.click()
+    runs.wait_for(state="detached")
+    assert "row=" not in page.url
+
+
 def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
     go(page, starter)
     steps = page.locator("aside .list button.step")
