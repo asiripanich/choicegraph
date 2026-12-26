@@ -438,10 +438,9 @@ options:
                         the run is then named after the flow unless --name is given, when it is
                         not the default flow)
   --scenario NAME|FILE  run the project with scenarios/NAME.yaml applied, or with the scenario
-                        file FILE, a path that ends in .yaml: the constants, coefficient rows,
-                        inputs, skims and options it changes. The run is saved to runs/NAME (the
-                        file's name without .yaml) unless --name is given, and keeps the base's
-                        seed
+                        file FILE, a path that ends in .yaml: the constants, coefficients, inputs,
+                        skims and options it changes. The run is saved to runs/NAME (the file's
+                        name without .yaml) unless --name is given, and keeps the base's seed
   --seed K              the seed of the random draws, instead of project.yaml's seed:
   --seeds N             run the project, or each scenario of --scenario, N times, with the seed
                         and the ones after it, each saved to runs/NAME/seed_K. Run the base and a
