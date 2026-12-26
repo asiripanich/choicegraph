@@ -261,7 +261,9 @@ Import a folder again to get the changes below: a project that an earlier versio
   writes the data and fits nothing. `choicegraph lint --estimation NAME` checks the files without data. Models are fitted
   in the order listed, a destination with the logsum of the tour mode values fitted before it. Destinations are fitted over
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
-  corrected for the draws, for regions with tens of thousands of zones. `examples/mtc_estimation` fits 12 models to the
+  corrected for the draws, for regions with tens of thousands of zones. Models that choose in rounds (tour scheduling,
+  trip destination) see the hours that were free at their turn, and a household's day patterns and the party of a joint tour are fitted
+  as one choice. `examples/mtc_estimation` fits 24 models to the
   survey of ActivitySim's estimation example and compares the answers with ActivitySim's.
 - `--accept` is the same code for `calibrate` and `estimate`: both write to the same files in the same way, say which rows of each
   file changed, and put every file back when the project does not read as it should with them.

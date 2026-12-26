@@ -27,6 +27,8 @@ ALLOWED = {
     ("activitysim/joint.py", "BoundJoint.__init__"): "member and option models, inside the joint model's bind",
     ("activitysim/joint.py", "BoundJoint._overflow_bound"): "overflow members, inside the joint model's bind",
     ("activitysim/cdap.py", "marginals"): "each chunk of whole households from row_chunks",
+    ("activitysim/cdap.py", "together"): "each chunk of whole households from row_chunks, for estimation",
+    ("activitysim/participation.py", "together"): "each chunk of whole tours from row_chunks, for estimation",
     ("activitysim/od.py", "_choose"): "each chunk of tours from row_chunks",
     (
         "activitysim/compare/known.py",

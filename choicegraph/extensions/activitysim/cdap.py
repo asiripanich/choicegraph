@@ -25,7 +25,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import Kind, SpecError, never, row_chunks
+from choicegraph.extend import NOT_OBSERVED, Kind, LeftOut, SpecError, blank_keys, key_texts, never, row_chunks
 
 from . import settings
 from .generation import numbers
@@ -64,6 +64,63 @@ def marginals(step, model, compiled) -> tuple[np.ndarray, np.ndarray, list[str]]
         return np.empty(0, np.int64), np.empty((0, len(labels))), labels
     got = pl.concat(parts)
     return got[sp.member].to_numpy().astype(np.int64), got.select(labels).to_numpy().astype(float), labels
+
+
+def group(model, decl) -> str:
+    """The table whose rows choose: households."""
+    link = decl.link(model.choosers, model.spec.group)
+    if link is None:
+        raise SpecError(
+            f"{model.name}: group: {model.spec.group} is no link of {model.choosers}, so no table has its rows"
+        )
+    return link.target
+
+
+def together(step, model, compiled, observed):
+    """The households of a survey with the patterns their members can take together and the one they took, for
+    `choicegraph estimate` (Party in choicegraph.extend). The members past max_members, who choose by the overflow model,
+    have no part in it."""
+    sp, key = model.spec, step.key(model.choosers)
+    members, data = _ranked(step, model)
+    members = members.join(observed.rename({"key": key, "observed": "_took"}), on=key, how="left")
+    inside = members.filter(pl.col(sp.order) <= sp.max_members)
+    lacks = {
+        f"{model.choosers}.{c}": inside[c].is_null().to_numpy() for c in dict.fromkeys((sp.member_type, "age"))
+    } | blank_keys(compiled.member, data.with_table(model.choosers, inside, key), inside, model.choosers)
+    out = inside[sp.group][:0]
+    for why, of in (
+        (NOT_OBSERVED, inside["_took"].is_null().to_numpy()),
+        *((f"{c} is empty", r) for c, r in lacks.items()),
+    ):
+        lost = inside.filter(pl.Series(of) & ~pl.col(sp.group).is_in(out.implode()))[sp.group].unique().sort()
+        if len(lost):
+            yield LeftOut(lost.to_numpy(), why if why == NOT_OBSERVED else f"of a member, {why}")
+            out = out.append(lost)
+    members = members.filter(~pl.col(sp.group).is_in(out.implode())).sort(sp.group)
+    if not members.height:
+        return
+    option = None
+    if sp.option is not None:
+        table = group(model, step.declarations)
+        homes = step.table(table)
+        if OPTION_COLUMN not in homes.columns:
+            raise SpecError(
+                f"{model.name}: the survey must say in {table}.{OPTION_COLUMN} who had a joint tour (1 or 0)"
+            )
+        option = dict(homes.select(step.key(table), pl.col(OPTION_COLUMN).cast(pl.Int64)).iter_rows())
+    names = {a: i for i, a in enumerate(sp.member_alternatives)}
+    # each group's combinations, and what each coefficient of an interaction multiplies in them
+    per = _member_bytes(compiled) * (1 + len({r.coef for r in sp.interactions}) // 4)
+    for part in row_chunks(members, per, together=sp.group):
+        bound = compiled.bind(data, part, survey=True)
+        took = key_texts(bound.modelled["_took"]).replace_strict(names, default=-1, return_dtype=pl.Int64).to_numpy()
+        for s, c in bound.classes.items():
+            digits = took[c["rows"]]
+            chosen = digits @ (len(names) ** np.arange(s - 1, -1, -1))  # as itertools.product counts them
+            if option is not None:
+                with_it = np.array([option.get(g) if option.get(g) is not None else -1 for g in c["groups"].tolist()])
+                chosen = np.where(with_it < 0, -1, chosen + (with_it > 0) * len(names) ** s)
+            yield bound.party(s, np.where((digits < 0).any(axis=1), -1, chosen))
 
 
 def _ranked(step, model):
@@ -128,7 +185,16 @@ def reads(model, options) -> list[str]:
     return [f"{model.choosers}.{c}" for c in (sp.group, sp.member_type, "age")]
 
 
-KIND = Kind(run=cdap, options=options, writes=writes, reads=reads, meets=never, marginals=marginals)
+KIND = Kind(
+    run=cdap,
+    options=options,
+    writes=writes,
+    reads=reads,
+    meets=never,
+    marginals=marginals,
+    together=together,
+    group=group,
+)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

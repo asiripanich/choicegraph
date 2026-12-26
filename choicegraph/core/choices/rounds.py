@@ -26,7 +26,7 @@ the rounds are logged together as one record of the model.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -167,16 +167,24 @@ def choose(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFrame | 
     return (_on_windows if seq.timetable else _on_the_table)(ctx, model, compiled, rows)
 
 
-def rewind(ctx: StepContext, model: ChoiceModel, before: Iterable[ChoiceModel]) -> None:
-    """Set what choose() reads back to what it was when the model's step ran, from the choices the run logged: the
-    windows and chains hold those of the models `before` it, and the columns the model keeps are empty.
+def rewind(
+    ctx: StepContext,
+    model: ChoiceModel,
+    before: Iterable[ChoiceModel],
+    chose: Callable[[ChoiceModel], pl.DataFrame | None] | None = None,
+) -> None:
+    """Set what choose() reads back to what it was when the model's step ran: the windows and chains hold the choices of
+    the models `before` it, and the columns the model keeps are empty. chose(model): the key and the option of each of
+    its choices, in the order they were made, None for a model that made none; the ones the run logged when left out.
     This changes what the project holds, so it is for a copy (Project._scratch)."""
     seq = _sequence(model)
     log, run = ctx.project.log, ctx.project.run_id
     if seq.timetable is None:
-        chose = log.choices(model.name, run=run, columns=["key"])["key"]
-        _empty(ctx, model, chose)
+        logged = log.choices(model.name, run=run, columns=["key"])["key"]
+        _empty(ctx, model, logged)
         return
+    if chose is None:
+        chose = lambda m: log.choices(m.name, run=run, columns=["key", "option"]) if m.name in log.models else None
     decl = ctx.project.declarations
     chain, windows = _chain(ctx, model), _windows_key(model, decl)
     chain.clear()
@@ -186,10 +194,10 @@ def rewind(ctx: StepContext, model: ChoiceModel, before: Iterable[ChoiceModel]) 
     for m in before:
         filled = windows is not None and _windows_key(m, decl) == windows
         continued = _chain_key(m) == _chain_key(model)
-        if not (filled or continued) or m.name not in log.models:
+        if not (filled or continued):
             continue
-        logged = log.choices(m.name, run=run, columns=["key", "option"])
-        if not logged.height:
+        made = chose(m)
+        if made is None or not made.height:
             continue
         table = ctx.table(m.choosers)
         key = pl.col(decl.entities[m.choosers].key).alias("key")
@@ -197,11 +205,10 @@ def rewind(ctx: StepContext, model: ChoiceModel, before: Iterable[ChoiceModel]) 
             whose = _members(ctx, m)
             if whose is None:
                 owner = pl.col(str(_sequence(m).timetable)).alias("owner")
-                fills = logged.join(table.select(key, owner), on="key", how="left", maintain_order="left")
+                fills = made.join(table.select(key, owner), on="key", how="left", maintain_order="left")
             else:  # a joint tour may have no members
-                fills = logged.join(whose, on="key", how="inner", maintain_order="left")
-            # not assign(), which takes one choice per owner: these are the choices of all the model's rounds
-            np.bitwise_or.at(tt.windows, tt.rows(fills["owner"].to_numpy()), tt.fp[fills["option"].to_numpy()])
+                fills = made.join(whose, on="key", how="inner", maintain_order="left")
+            _mark(tt, fills["owner"].to_numpy(), fills["option"].to_numpy())
         if continued:
             by = str(seq.previous_by)
             if by not in table.columns:
@@ -209,10 +216,8 @@ def rewind(ctx: StepContext, model: ChoiceModel, before: Iterable[ChoiceModel]) 
                     f"{model.name}: its chain column {by!r} is not a column of {m.choosers}, "
                     f"so the chains before it cannot be rebuilt from the log"
                 )
-            # in logged order: the last one stands
-            links = logged.join(
-                table.select(key, pl.col(by).alias("chain")), on="key", how="left", maintain_order="left"
-            )
+            # in the order made: the last one stands
+            links = made.join(table.select(key, pl.col(by).alias("chain")), on="key", how="left", maintain_order="left")
             chain.update(links["chain"].to_numpy(), links["option"].to_numpy())
 
 
@@ -240,7 +245,7 @@ def _windows(ctx: StepContext, model: ChoiceModel) -> Timetable:
     seq, decl, world = _sequence(model), ctx.project.declarations, ctx.project.world
     owner = owner_link(model, decl).target
     own_key = decl.entities[owner].key
-    alts, alt_id = _alternatives(ctx, model)
+    alts, alt_id = alternatives(ctx, model)
     if seq.inside:
         return inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
     owners = world.snapshot().columns(owner, set())[own_key].to_numpy()
@@ -263,7 +268,7 @@ def _members(ctx: StepContext, model: ChoiceModel) -> pl.DataFrame | None:
     return links.select(pl.col("source").alias("key"), pl.col("target").alias("owner"))
 
 
-def _alternatives(ctx: StepContext, model: ChoiceModel) -> tuple[pl.DataFrame, str]:
+def alternatives(ctx: StepContext, model: ChoiceModel) -> tuple[pl.DataFrame, str]:
     """The alternatives' table and its id column: one the project declares, or the spec's own (grid:)."""
     entity = model.alternatives_entity
     if entity is not None:
@@ -273,63 +278,92 @@ def _alternatives(ctx: StepContext, model: ChoiceModel) -> tuple[pl.DataFrame, s
 
 
 # ---------------------------------------------------------------- the two forms
+class Windowed:
+    """What the rounds of a model over windows read and fill: the owners' windows and the chains, which the models
+    before it on them left. With a timetable link to many rows a chooser reads the union of the members' windows, and
+    its choice fills every member's."""
+
+    def __init__(self, ctx: StepContext, model: ChoiceModel):
+        self.model, self.seq = model, _sequence(model)
+        self.tt, self.members, self.last = _windows(ctx, model), _members(ctx, model), _chain(ctx, model)
+        self.alts, _ = alternatives(ctx, model)
+        self.key = ctx.project.declarations.entities[model.choosers].key
+        self.chain, self.owner = str(self.seq.previous_by), str(self.seq.timetable)
+        # the chooser columns the rounds read
+        self.read = list(dict.fromkeys([self.chain, self.owner] if self.members is None else [self.chain]))
+        self._carry = {c: self.alts[c].to_numpy() for c in self.seq.carry}
+
+    def carried(self, choosers: pl.DataFrame) -> pl.DataFrame:
+        """The choosers with their `<carry>_previous` columns."""
+        for col in self.read:
+            if col not in choosers.columns:
+                raise SpecError(
+                    f"{self.model.name}: sequence reads chooser column {col!r}, which {self.model.choosers} lacks"
+                )
+        prev = self.last.get(choosers[self.chain].to_numpy())  # ActivitySim: first alternative
+        return choosers.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in self._carry.items()})
+
+    def seen(self, choosers: pl.DataFrame) -> tuple[Timetable, str]:
+        """(the windows these choosers read, the column of theirs that says whose), as a data context has them."""
+        if self.members is None:
+            return self.tt, self.owner
+        ids = choosers[self.key]
+        m = self.members.filter(pl.col("key").is_in(ids.implode()))
+        return self.tt.union(ids.to_numpy(), m["key"].to_numpy(), m["owner"].to_numpy(), self.tt), self.key
+
+    def fill(self, chosen: pl.DataFrame, positions: np.ndarray, survey: bool = False) -> None:
+        """Take what a round chose: rows with the key and the columns of `read`, and the place of each one's choice
+        among the alternatives. survey: the choices are what people said they did, so one owner may have two tours of
+        one round."""
+        owners, at = None, positions
+        if self.members is None:
+            owners = chosen[self.owner].to_numpy()
+        else:
+            took = chosen.select(pl.col(self.key).alias("key"), _pos=pl.Series(positions))
+            fill = self.members.join(took, on="key", how="inner")
+            owners, at = fill["owner"].to_numpy(), fill["_pos"].to_numpy()
+        (_mark if survey else Timetable.assign)(self.tt, owners, at)
+        self.last.update(chosen[self.chain].to_numpy(), positions)
+
+
+def _mark(tt: Timetable, owners: np.ndarray, positions: np.ndarray) -> None:
+    """Fill the owners' windows with choices of several rounds at once, where assign() takes one for each owner."""
+    np.bitwise_or.at(tt.windows, tt.rows(owners), tt.fp[positions])
+
+
 def _on_windows(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFrame | None) -> ChoiceResult:
     """Rounds that read and fill the owners' windows and the chains.
 
     A round takes its rows, and each chunk of them is given its `<carry>_previous` columns and its prepare: columns,
-    so nothing the size of the whole table is prepared; the windows a chunk reads are set on its own context. With a
-    timetable link to many rows, a round reads the union of the members' windows and the choice fills every member's."""
+    so nothing the size of the whole table is prepared; the windows a chunk reads are set on its own context."""
     prep, seq = ctx.prepare(model, rows), _sequence(model)
     rows = prep.rows
-    tt, members, last = _windows(ctx, model), _members(ctx, model), _chain(ctx, model)
-    alts, _ = _alternatives(ctx, model)
-    key = ctx.project.declarations.entities[model.choosers].key
+    w = Windowed(ctx, model)
     if seq.rounds not in rows.columns:
         raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {model.choosers} lacks")
     prepared = set(model.prepare.columns) if model.prepare is not None else set()
     clash = [c for c in seq.previous_columns if c in rows.columns or c in prepared]
     if clash:
         raise SpecError(f"{model.name}: sequence fills {clash}, which {model.choosers} already has")
-    carry = {c: alts[c].to_numpy() for c in seq.carry}
-    chain, owner = str(seq.previous_by), str(seq.timetable)
-    read = list(dict.fromkeys([chain, owner] if members is None else [chain]))  # the chooser columns the rounds read
-
-    def add_carry(choosers: pl.DataFrame) -> pl.DataFrame:
-        for col in read:
-            if col not in choosers.columns:
-                raise SpecError(f"{model.name}: sequence reads chooser column {col!r}, which {model.choosers} lacks")
-        prev = last.get(choosers[chain].to_numpy())  # ActivitySim: first alternative
-        return choosers.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in carry.items()})
 
     def round_chunk(part: pl.DataFrame):
-        choosers, data = prep.ready(part, after=add_carry)
-        windows, whose = tt, owner
-        if members is not None:  # the union of the participants' windows
-            ids = choosers[key]
-            m = members.filter(pl.col("key").is_in(ids.implode()))
-            windows, whose = tt.union(ids.to_numpy(), m["key"].to_numpy(), m["owner"].to_numpy(), tt), key
-        data.timetables = {**data.timetables, "tt": (windows, whose)}
+        choosers, data = prep.ready(part, after=w.carried)
+        data.timetables = {**data.timetables, "tt": w.seen(choosers)}
         return choosers, data
 
     parts: list[ChoiceResult] = []
     for r in sorted(rows[seq.rounds].drop_nulls().unique().to_list()):
         df = rows.filter(pl.col(seq.rounds) == r)
-        res = run_prepared(compiled, round_chunk, df, streams=ctx.streams, kind="micro", keep=read)
+        res = run_prepared(compiled, round_chunk, df, streams=ctx.streams, kind="micro", keep=w.read)
         if len(res.keys) == 0:
             continue
         assert res.kept is not None  # the key and `read`, as the choices have them; not held after the round
-        chosen, res.kept = res.kept.with_columns(_pos=pl.Series(res.options)), None
-        if members is None:
-            tt.assign(chosen[owner].to_numpy(), chosen["_pos"].to_numpy())
-        else:
-            m = members.filter(pl.col("key").is_in(df[key].implode()))
-            fill = m.join(chosen.select(pl.col(key).alias("key"), "_pos"), on="key", how="inner")
-            tt.assign(fill["owner"].to_numpy(), fill["_pos"].to_numpy())
-        last.update(chosen[chain].to_numpy(), chosen["_pos"].to_numpy())
+        w.fill(res.kept, res.options)
+        res.kept = None
         parts.append(res)
-    result = combine(parts, model, labels=[str(a) for a in tt.alt_ids])
+    result = combine(parts, model, labels=[str(a) for a in w.tt.alt_ids])
     if seq.keep and len(result.keys):  # the chosen times, on the chooser rows
-        ctx.keep_columns(model, result.keys, {c: alts[c].to_numpy()[result.options] for c in seq.keep})
+        ctx.keep_columns(model, result.keys, {c: w.alts[c].to_numpy()[result.options] for c in seq.keep})
     return result
 
 
@@ -354,7 +388,7 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
         if len(res.keys) == 0:
             continue
         if seq.keep:
-            alts, alt_id = _alternatives(ctx, model)
+            alts, alt_id = alternatives(ctx, model)
             got = (
                 pl.DataFrame({alt_id: res.options})
                 .with_columns(pl.col(alt_id).cast(alts[alt_id].dtype))

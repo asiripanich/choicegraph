@@ -150,6 +150,15 @@ VIDEOS = (
         "Made with the development version, December 2026",
         commit="7e5a282f8656f0a3edec16ea5021b2314c1c844a",
     ),
+    Video(
+        "estimate-day",
+        "Fit a whole day to your survey",
+        "1:40",
+        "estimation",
+        "Day patterns, joint tours, tour times and stops, each fitted to what its turn in a run would see.",
+        commit="49711aa85b725f5dfd39e37161324eb21106607d",
+        section="#tours-in-rounds",
+    ),
 )
 
 
