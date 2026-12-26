@@ -317,6 +317,8 @@ TRY = {
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # as the app's server: a page keeps its connections
+
     def log_message(self, format, *args):
         pass
 

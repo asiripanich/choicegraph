@@ -1,6 +1,7 @@
 """`choicegraph ui`: the model reader, the workspace the screens read, and the server's token and host checks."""
 
 import hashlib
+import http.client
 import json
 import re
 import socket
@@ -238,3 +239,35 @@ def test_a_page_may_ask_for_all_its_files_at_once(ws):
         for one in asked:
             one.close()
         server.server_close()
+
+
+def test_a_page_keeps_its_connection_and_a_refused_post_ends_it(app):
+    """A page asks for some thirty files. With a connection for each, Windows now and then has no room for the next."""
+    page = http.client.HTTPConnection("127.0.0.1", app.port, timeout=5)
+
+    def ask(method: str, path: str, **more) -> tuple[int, bool]:
+        page.request(method, path, **more)
+        answer = page.getresponse()
+        answer.read()
+        return answer.status, page.sock is not None  # http.client drops the socket when the answer ends the connection
+
+    token = {"X-Token": app.token}
+    assert ask("GET", "/static/app.js") == (200, True)
+    first = page.sock
+    assert ask("GET", "/static/nothing.js") == (404, True)
+    assert ask("GET", "/api/signature", headers=token) == (200, True)
+    assert ask("POST", "/api/no-route", body="{}", headers={**token, "Content-Type": "application/json"}) == (404, True)
+    assert page.sock is first
+    # a body that is not read must not pass for the next request
+    assert ask("POST", "/api/edit", body="GET /static/app.js HTTP/1.1\r\n\r\n") == (403, False)
+    assert ask("POST", "/api/edit", body="text", headers={**token, "Content-Type": "text/plain"}) == (415, False)
+    page.close()
+
+
+def test_a_browser_that_hangs_up_is_not_an_error_on_the_console(app, capfd):
+    for error, said in ((ConnectionResetError(), False), (KeyError("a fault of ours"), True)):
+        try:
+            raise error
+        except Exception:
+            app.handle_error(None, ("127.0.0.1", 1))
+        assert bool(capfd.readouterr().err) is said
