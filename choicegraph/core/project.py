@@ -988,6 +988,7 @@ class Project:
     def _run_once(self, package: str, index: int) -> None:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
         every block has finished."""
+        self._still_there()
         if package not in self._ran:
             self._enter(package, self._mode)
         pkg = self.declarations.packages[package]
@@ -1037,7 +1038,7 @@ class Project:
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         if folder is None:
-            folder = runs.run_folder(self.decl.root, self.run_id) if self._temporary else self.run_dir
+            folder = self._own_folder() if self._temporary else self.run_dir
         folder = Path(folder)
         if not final:
             return self._save(folder, reuse, final)
@@ -1059,6 +1060,12 @@ class Project:
         if replaced is not None:
             replaced.delete()
         return folder
+
+    def _own_folder(self) -> Path:
+        """runs/NAME of the project, as the command names a run: after its flow and its scenario when it is not the
+        project's own run."""
+        named = None if self.run_id == runs.default_name(self.decl) else self.run_id
+        return runs.run_folder(self.decl.root, runs.saved_as(self.decl, named))
 
     def _save_over(self, folder: Path) -> Path:
         """Save into a run folder that the command running this project holds already, though the project ran in
@@ -1092,10 +1099,10 @@ class Project:
         runs.Record.start(self.run_dir, self.decl.root, self.name, self.decl.seed, git=False)
         self._take(self.run_dir)
 
-    def _take(self, folder: Path) -> None:
-        """The run in `folder` is this one. Another may be opened or saved there later, and this one is then over: its
-        files are gone, so it runs no step, reads no choices from there, and is not saved."""
-        self._still_there = self.log._still_there = runs.claim(folder)
+    def _take(self, folder: Path, key: str | None = None) -> None:
+        """The run in `folder` is this one (key: the one with this key). Another may be opened or saved there later, and
+        this one is then over: its files are gone, so it runs no step, reads no choices from there, and is not saved."""
+        self._still_there = self.log._still_there = runs.claim(folder, key)
 
     def _save_in_place(self, reuse: Any) -> Path:
         """Save into run_dir, which holds nothing but this run: what was there was set aside when it began."""
@@ -1262,7 +1269,7 @@ class Project:
             runs.Record.start(into, runs.project_of(folder), into.name, None, git=False)
             project = cls._resume(folder, into)
         except BaseException:
-            runs.clear(into)
+            runs.clear(runs.real(into))
             if replaced is not None:
                 replaced.put_back()
             raise
@@ -1334,6 +1341,10 @@ class Project:
             project._segments = panels_kept.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
             project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
+            prices = Layout(into).shadow  # its own copy: the checkpoint's folder may be written again as this run goes
+            if project._saved_from is not None and project._saved_from.exists():
+                shutil.copytree(project._saved_from, prices, dirs_exist_ok=True)
+            project._saved_from = prices
         return project
 
     @classmethod
@@ -1455,7 +1466,8 @@ def open(
     # absolute: the working folder may change before the run is saved
     decl = ProjectDecl.load(Path(project).absolute(), flow=flow, scenario=scenario, seed=seed)
     run_dir = None if run_dir is None else Path(run_dir).absolute()
-    opened = Project(decl, packages, given_options(options, sample, inputs_dir, skims_dir), run_dir=run_dir)
+    given = given_options(options, sample, inputs_dir, skims_dir)
+    opened = Project(decl, packages, given, run_id=runs.default_name(decl), run_dir=run_dir)
     if run_dir is None:
         opened._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))
     else:

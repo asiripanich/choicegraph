@@ -30,6 +30,7 @@ from ..choices.models import constants_of
 from ..packages.contract import LOG, LOG_IS_READ, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..packages.depends import ALL, Touched, label, measure_id, read_by, table_id
+from ..packages.own_code import constants_read, leaves
 from ..tables import expr as cexpr
 from ..tables.matrices import OD_MATRICES
 from ..world.links import relations_of
@@ -213,13 +214,6 @@ def _utilities_without_kernel(where: str, model: ChoiceModel) -> list[str]:
     return [f"{where} {model.name}: its kernel is given from NumPy: {', '.join(ast.unparse(t) for t in plan.givens)}"]
 
 
-def _leaves(value) -> list:
-    """Every plain value in nested lists and mappings."""
-    if isinstance(value, dict):
-        return [x for v in value.values() for x in _leaves(v)]
-    return [x for v in value for x in _leaves(v)] if isinstance(value, list) else [value]
-
-
 def _own(spec: ChoiceModel, given: set[str]) -> set[Ref]:
     """What the spec of a logsum reads, but for the chooser's columns that are given to it for each alternative."""
     return {ref for ref in spec.requires() if ref.ns != "chooser" or ref.name not in given}
@@ -255,7 +249,7 @@ class StepChecks:
     @property
     def named(self) -> set[str]:
         """Every value in the step's with:, as text: what its settings may name."""
-        return {str(v) for v in _leaves(self.step.options.get("with"))}
+        return {str(v) for v in leaves(self.step.options.get("with"))}
 
     def known(self, table: str) -> set[str]:
         """The columns of a table: declared, or made by a step."""
@@ -276,11 +270,19 @@ class StepChecks:
     def read_code(self, function: str) -> None:
         """Read the step's function, before any step is described: the columns it attaches are there for the others."""
         self.code = read_code(self.pkg, function)
+        self._note_code(function)
         if not self.code.found:
             self.report(f"{self.where}: python function {function!r} not found in the package folder")
         for table, verb in self.code.writes:
             if verb == "attach":
                 self.made.setdefault(table, set()).update(self.code.strings)
+
+    def _note_code(self, function: str) -> None:
+        """The constants that the Python file of a step's function reads."""
+        path = self.pkg.find(f"{function.rpartition('.')[0]}.py")
+        if path is not None:
+            told = {str(v) for v in leaves(self.step.options)}
+            self.g.constants_read |= constants_read(path, self.g.constants.names(), told)
 
     def note_constants(self, model) -> None:
         """What the model reads of constants.yaml, kept for the note about constants nothing reads. An unknown name in
@@ -532,6 +534,8 @@ class StepChecks:
                 self.report(
                     f"{self.where} {model.name}: probabilities match on {col!r}, which {chooser} does not declare"
                 )
+        if prep.python:
+            self._note_code(prep.python)
         if prep.python and not read_code(self.pkg, prep.python).found:
             self.report(
                 f"{self.where} {model.name}: prepare python function {prep.python!r} not found in the package folder"

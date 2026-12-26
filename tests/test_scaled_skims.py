@@ -132,9 +132,10 @@ def test_times_one_makes_the_same_choices_and_a_scaled_run_those_of_a_store_mult
     decoded = CodedMatrix.decoded
     base = choices(city)
     one = choices(city, scenario(city, "one", {"times": {"*": 1}}))
-    assert_frame_equal(one.log.frame, base.log.frame)
+    assert set(one.log.frame["run"]) == {"one"}  # the name of its scenario, as the command calls a run
+    assert_frame_equal(one.log.frame.drop("run"), base.log.frame.drop("run"))
     dear = choices(city, scenario(city, "dear", {"times": {"*_fare": 1.7, "dist|car_cost": 0.6}}))
-    assert CodedMatrix.decoded == decoded and not dear.log.frame.equals(base.log.frame)
+    assert CodedMatrix.decoded == decoded and not dear.log.frame.drop("run").equals(base.log.frame.drop("run"))
 
     # the same skims multiplied in the OMX file: a cell is a float32 here, so both round the same product once.
     # Had the file more digits, it would be rounded after the product there and before it here: a last bit apart
@@ -142,7 +143,7 @@ def test_times_one_makes_the_same_choices_and_a_scaled_run_those_of_a_store_mult
     omx = ((f"{n}__{p}", m.astype(np.float64) * factor(n)) for (n, p), m in matrices.items())
     write_omx(city / "inputs" / "dear.omx", zones, omx)
     made = choices(city, scenario(city, "made", "dear.omx"))
-    assert_frame_equal(dear.log.frame, made.log.frame)
+    assert_frame_equal(dear.log.frame.drop("run"), made.log.frame.drop("run"))
     fares = [cg.view("tours")["fare"] for cg in (dear, made, base)]  # a derived column reads them too
     assert fares[0].equals(fares[1]) and np.allclose(fares[0], 1.7 * fares[2])
 

@@ -10,7 +10,8 @@ first, and only a folder that holds a run.json is ever cleared.
 
 `finished` is the last thing a save writes, so a folder that says so has every file. The `key` in run.json is new
 each time a run begins or is saved in the folder (`Record.start`). It tells a run from another that took its
-folder (`claim`). While a run goes, run.json also names its process, by id and machine, and when that process wrote it (`going`).
+folder (`claim`), which every run looks for before each step. While a run goes, run.json also names its process, by id
+and machine, and when that process wrote it (`going`).
 
 A run folder also keeps `config/`: a copy of what the run was made from (project.yaml, the input adapter
 and the project's own packages/), so a run opens with the specs and coefficients that made it even after
@@ -93,7 +94,7 @@ def saved_as(decl, name: str | None) -> str:
     if name is None and getattr(decl, "scenario", None) and default == default_name(replace(decl, scenario=None)):
         raise SpecError(
             f"{decl.scenario.label} would be saved to runs/{default}, which is the project's own run: give it a --name, or "
-            "the file another name"
+            "the file another name (from Python: save(folder))"
         )
     return name or default
 
@@ -360,12 +361,14 @@ SLACK = 10.0  # seconds a run's process may seem to have begun after it wrote it
 def going(meta: dict) -> bool:
     """Whether the run of this run.json (or seeds.json) still goes: it says running, and the process that wrote it is
     there. The number of a process that is gone can be another program's by now, one that began after this was written.
-    Of a run of another machine (runs/ on a shared drive) it cannot say, so a process of that number counts as the run's."""
+    Of a run of another machine or container (runs/ on a shared drive) it cannot say, so that counts as going."""
     pid = meta.get("pid")
-    if meta.get("status") != "running" or not isinstance(pid, int) or not alive(pid):
+    if meta.get("status") != "running" or not isinstance(pid, int):
         return False
     if meta.get("host") not in (None, _HOST):
         return True
+    if not alive(pid):
+        return False
     ended, began = began_at(pid)
     if ended:
         return False
@@ -408,6 +411,9 @@ def identity(root: str | Path, folder: Path, name: str, seed: object, started: s
     }
 
 
+_KEYS: set[str] = set()  # of the runs this process began or saved
+
+
 class Record:
     """The run.json of a run being made: written as running, then finished, failed or stopped."""
 
@@ -415,6 +421,10 @@ class Record:
         self.folder = folder
         self.meta = meta
         self._t = time.perf_counter()
+
+    def lost(self) -> bool:
+        """Whether the folder holds a run that another process began there since."""
+        return is_run(self.folder) and read(self.folder).get("key") not in _KEYS
 
     @classmethod
     def start(
@@ -429,6 +439,7 @@ class Record:
             "status": "running",
             "key": secrets.token_hex(8),
         }
+        _KEYS.add(meta["key"])
         _dump(folder, meta)
         return cls(folder, meta)
 
@@ -451,10 +462,10 @@ class Record:
         write(self.folder, meta)
 
 
-def claim(folder: Path) -> Callable[[], None]:
-    """A check for who goes on using the files of the run that is in `folder` now: it raises once they are another
-    run's, or those of a later save, or gone."""
-    key = read(folder).get("key")
+def claim(folder: Path, key: str | None = None) -> Callable[[], None]:
+    """A check for who goes on using the files of the run that is in `folder` now, or of the one with this key: it raises
+    once they are another run's, or those of a later save, or gone."""
+    key = key or read(folder).get("key")
 
     def holds(where: Path) -> bool:
         return is_run(where) and read(where).get("key") == key
@@ -468,8 +479,8 @@ def claim(folder: Path) -> Callable[[], None]:
             where = f"; it is in {kept} until the new run is saved ({back})"
         raise SpecError(
             f"{folder} no longer holds this run: the folder was written again, or removed, since this project was "
-            f"opened or loaded there{where}. Load the folder again to read what it holds now, and give runs that you "
-            "use side by side a folder each (run_dir=)"
+            f"opened or loaded there{where}. Load the folder again to read what it holds now, and give runs that go "
+            "side by side a folder each (--name, or run_dir= in Python)"
         )
 
     return check
@@ -580,6 +591,12 @@ CALIBRATION = (
 BEFORE = ".before"  # runs/base.before: the run that a run of base replaces, until that one finishes
 
 
+def real(folder: Path) -> Path:
+    """The folder itself, where `folder` is a link to one (runs/base on a bigger disk)."""
+    junction = getattr(os.path, "isjunction", lambda _: False)  # Python 3.12, for Windows
+    return folder.resolve() if folder.is_symlink() or junction(folder) else folder
+
+
 class Replaced:
     """The run a new one replaces, set aside until the new one finishes: deleted then, put back when the new one stops
     before its first step (a mistyped option), and kept beside it when it stops later. A calibration puts it back
@@ -621,11 +638,24 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
     NAME.before, and what comes back says so (with the date it was made) and settles it when the new run ends. A run
     still being written (its process is alive) is refused, and so is any other folder that holds files. `protect` are
     folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced. study:
-    the folder is a study's, whose many runs only the study itself replaces."""
-    folder = Path(folder)
+    the folder is a study's, whose many runs only the study itself replaces. Where `folder` is a link, the link stays, and
+    the run is set aside beside the folder that it leads to."""
+    named, folder = Path(folder), real(Path(folder))
+    if BEFORE in (named.name[-len(BEFORE) :], folder.name[-len(BEFORE) :]):
+        raise SpecError(
+            f"{named}: a run's name does not end in {BEFORE}, which is where a run is kept while a new one replaces it: "
+            "give the run another name"
+        )
     meta = replaceable(folder, protect, study)
     if meta is None:
+        if folder != named:  # the link may lead to a folder that is not there yet
+            folder.mkdir(parents=True, exist_ok=True)
         return None
+    if os.path.ismount(folder):  # Path.is_mount is not there on Windows
+        raise SpecError(
+            f"{folder} is where a disk is mounted, so the run there cannot be set aside for the new one: save to a folder "
+            f"on that disk (--out {folder / 'NAME'}), or remove the files of the run first"
+        )
     kept = beside(folder)
     before = replaceable(kept, protect, study)
     finished = _finished(meta)
@@ -643,6 +673,8 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
             "while another program has a file of it open, such as a notebook that loaded the run or a spreadsheet: "
             "close it, or give the new run another --name"
         ) from None
+    if folder != named:
+        folder.mkdir()
     when = (meta.get("started") or "")[:16].replace("T", " ")
     state = meta.get("status") or "unfinished"
     if "seeds" in meta:
@@ -656,7 +688,7 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = (), study: bool =
 def prepare_each(folders: list[Path]) -> list[Replaced | None]:
     """`prepare` for each of several runs that go together: when one is refused, none is set aside."""
     for folder in folders:
-        if replaceable(folder) is not None:
+        if replaceable(real(folder)) is not None:
             replaceable(beside(folder))
     return [prepare(folder) for folder in folders]
 
@@ -680,7 +712,7 @@ def clear(folder: Path) -> None:
 
 def beside(folder: Path) -> Path:
     """Where the run in `folder` is set aside."""
-    return folder.with_name(folder.name + BEFORE)
+    return (at := real(folder)).with_name(at.name + BEFORE)
 
 
 def _finished(meta: dict) -> int:
@@ -688,6 +720,28 @@ def _finished(meta: dict) -> int:
     if "wanted" in meta:
         return sum(run["status"] == "finished" for run in meta["runs"].values())
     return int(meta.get("status") in ("finished", "checkpoint"))
+
+
+def _said_or_nothing(marker: Path) -> dict:
+    try:
+        return said(marker)
+    except (OSError, ValueError):
+        return {}
+
+
+def _given_up(meta: dict) -> bool:
+    """Whether a run that names a process of this id and machine is over. One that this process began is. Another was
+    killed, as when a container starts again, unless it wrote its run.json since this process began: then it goes in
+    another container with the same name."""
+    if (meta.get("pid"), meta.get("host")) != (os.getpid(), _HOST):
+        return False
+    if "key" not in meta or meta["key"] in _KEYS:
+        return True
+    _, began = began_at(os.getpid())
+    try:
+        return began is None or datetime.fromisoformat(str(meta["written"])).timestamp() + 1 < began
+    except (KeyError, ValueError):
+        return True
 
 
 def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = False) -> dict | None:
@@ -713,11 +767,11 @@ def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = Fals
         meta = said(folder / marker)
     except (OSError, ValueError):
         meta = {}
-    # one of this process is over, or was given up; one of this id and machine was killed, as when a container restarts
-    given_up = (meta.get("pid"), meta.get("host")) == (os.getpid(), _HOST)
-    if going(meta) and not given_up:
+    each = [meta, *(_said_or_nothing(run) for run in folder.glob("*/run.json"))]  # of several seeds, or a study's
+    if still := next((m for m in each if going(m) and not _given_up(m)), None):
+        away = "" if still.get("host") in (None, _HOST) else f" on another machine, {still['host']}"
         raise SpecError(
-            f"{folder} is being written by a run that is still going (process {meta['pid']}); "
+            f"{folder} is being written by a run that is still going (process {still['pid']}{away}); "
             "wait for it, or give this run another --name. If no run is going there, remove the folder"
         )
     here = folder.resolve()

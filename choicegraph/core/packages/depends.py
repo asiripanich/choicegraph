@@ -291,6 +291,12 @@ def lacking(exc: Exception, tables: Mapping[str, Iterable[str]]) -> list[str]:
     return lost
 
 
+def _with_derived(decl: Declarations, names: Names) -> Names:
+    """`names`, and the derived columns of every table that they hold whole: a step that is given the table gets them."""
+    whole = [decl.entities[place] for place, name in names if name == ALL and place in decl.entities]
+    return names | {(e.name, d) for e in whole for d in e.derived}
+
+
 def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str, list[str]]:
     """What steps[at] reads that a step after it in the run order writes: label -> the steps.
     Skims, measures, matrices and the log are left out (a loop reads the last iteration's of
@@ -312,7 +318,7 @@ def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str,
 
 def dependencies(decl: Declarations, steps: list[Touched]) -> list[Dependency]:
     """The dependencies among `steps`, given in run order."""
-    reads = [stored(decl, s.reads) for s in steps]
+    reads = [stored(decl, _with_derived(decl, s.reads)) for s in steps]
     found: dict[tuple[int, int], set[str]] = {}
     back: dict[tuple[int, int], str] = {}
     for i, writer in enumerate(steps):

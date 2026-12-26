@@ -337,7 +337,7 @@ depends on is stale (the arrows of [`graph`](#graph)):
 | An edit to | makes stale |
 |---|---|
 | a step's spec, a CSV or another spec that it names (coefficients, probabilities, alternatives, logsums, a sample), its Python, its settings | the step, and what depends on it |
-| a constant | the steps that read it |
+| a constant | the steps that read it, also in their Python |
 | a package's `entities.yaml` | the package's steps |
 | project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:`, `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
 | the input data, the skims, `summaries.yaml` | nothing: status does not look at them |
@@ -502,7 +502,7 @@ and with `--verbose`, which keeps the colours, a run in one piece prints that ta
 | `--inputs-dir FOLDER` | the folder of the input files, instead of the project's `inputs/` |
 | `--skims-dir FOLDER` | the folder of the skim stores, instead of the inputs folder |
 | `--option name=value` | an option of the project's own, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. `--option save.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
-| `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run once it finishes: until then the old one is `runs/NAME.before`, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a `run.json` is ever replaced, and a run still being written is refused |
+| `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run once it finishes: until then the old one is `runs/NAME.before`, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a `run.json` is ever replaced, and a run still being written is refused. A name does not end in `.before` |
 | `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries (unless [`save: {state: false}`](concepts/packages.md#what-a-run-keeps)), and the tables the run's [`write_tables`](extensions/activitysim/final-tables.md) step writes; skim versions a run writes go here too |
 | `--no-save` | keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in `runs/` |
 | `--until STEP` | stop before the step and save a checkpoint to the run's folder ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
@@ -537,6 +537,17 @@ The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the
 choicegraph's version and the project's git commit. `finished` is written last, when every file is there, so a run
 that was killed never says so. The project and the skim versions the run wrote are recorded
 relative to the run's folder, so a run folder can be moved and opened from anywhere.
+
+To keep a run on another disk, make `runs/NAME` a link to a folder there: a rerun keeps the link, and the run it replaces waits
+beside that folder. Machines or containers may share `runs/`:
+
+| In `runs/NAME` there is | a run of that name |
+| --- | --- |
+| a run that ended, or one of this machine that was killed | replaces it |
+| a run of this machine that still goes | is refused |
+| an unfinished run of another machine | is refused, as nobody can say here whether it still goes: wait for it, or remove the folder |
+
+A run looks before each step whether the folder is still its own. When another run took it, it stops, and leaves the other alone.
 
 A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python
 when there is one. `run.json` has the same message, and the whole traceback is at the end of `run.log` (printed instead with `--no-save`):

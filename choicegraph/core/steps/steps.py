@@ -141,20 +141,20 @@ class ModelStep(StepDecl):
         pkg = models.declarations.packages[self.package]
         named = _resolved(files_of_spec(self.target, self.folders))
         changed = {_resolved([pkg.find(rel)])[0]: file for rel, file in pkg.changed.items()}  # with the project's rows
-        found: list[str | Path | None] = [changed.get(f, f) for f in named]
-        for s in specs_of(models.of(self)[0]):
-            prepare = getattr(s, "prepare", None)
-            if prepare is not None:
-                found.append(self.module(models, prepare.python))
-        return _resolved([*found, *super().files(models)])
+        return _resolved([*(changed.get(f, f) for f in named), *self.own_code(models), *super().files(models)])
 
     def constants(self, models: Models) -> dict[str, str]:
         """Those of its specs, of the models it reads (logsums:, sample:) and those read in turn, and of its formulas
-        (prepare:, filters)."""
+        (prepare:, filters), and of its Python."""
         model, compiled = models.of(self)
         names = {name for m in (model, *_submodels(compiled)) for name, _ in constants_of(m)}
         have = models.decl.constants
-        return {n: have.digest(n) for n in sorted(names) if n in have}
+        return {**super().constants(models), **{n: have.digest(n) for n in sorted(names) if n in have}}
+
+    def own_code(self, models: Models) -> list[Path]:
+        prepares = [getattr(s, "prepare", None) for s in specs_of(models.of(self)[0])]
+        found = [self.module(models, p.python) for p in prepares if p is not None]
+        return [*(f for f in found if f is not None), *super().own_code(models)]
 
     @property
     def title(self) -> str:
@@ -645,7 +645,11 @@ class PythonStep(StepDecl):
     writes_skims: ClassVar[bool] = True
 
     def files(self, models: Models) -> list[Path]:
-        return _resolved([self.module(models, self.target), *super().files(models)])
+        return _resolved([*self.own_code(models), *super().files(models)])
+
+    def own_code(self, models: Models) -> list[Path]:
+        own = self.module(models, self.target)
+        return [*([] if own is None else [own]), *super().own_code(models)]
 
     def adds(self, decl: Declarations) -> frozenset[str]:
         return self.contract(decl)[0].rows
