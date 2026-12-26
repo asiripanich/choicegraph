@@ -288,7 +288,7 @@ A [study](studies.md) made by `choicegraph study` is listed too; it opens on the
 
 Start a [calibration](calibration.md) from the command line; the app does not start one. The Run screen follows it as it
 follows any run, with each step's pass beside its name, and **Stop** puts the last result back. A finished calibration
-is a run and a scenario of its name, to open on the Results tab or put beside others on the Compare tab.
+is a run and a scenario of its name: the Results tab opens [its report](#the-report-of-a-calibration), and the Compare tab puts it beside other runs.
 
 After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
@@ -304,6 +304,38 @@ step. A run that failed or was stopped opens too, with the message and the steps
 has the steps so far, and its summaries once it has ended. A run of several seeds (`--seeds`) is listed with a run for each seed.
 **Compare with** on an open run puts it beside others on the next tab: a scenario beside the project as it is, and
 any other run as the base.
+
+### The report of a calibration
+
+```{raw} html
+:file: _generated/showcase/video-app-calibration.html
+```
+
+![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target](ui-calibration.png)
+
+A run that [`choicegraph calibrate`](calibration.md) made opens on its report, and the list of runs says how many target rows each
+one met. The targets in these pictures are made up.
+
+- **The answer first**: how many rows are met, the rows still off, by how much, and why the calibration ended.
+- **What to do next**: a calibration does not change your project. The box says where the new numbers are, with a link that
+  compares them with the base, and the command that makes them the project's own.
+- **Before and after**: a line for each target row, from where it was (hollow) to where it is (filled). The green band is the
+  tolerance. In a target of more than 12 rows, those that were met all along are folded.
+- **How sure each target is**: **sample** is how many observations are behind it, the `n` of the target's CSV, where it has one. Yellow marks a
+  target that [few observations](calibration.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
+
+Click a row to see which changes moved it, by about how much, and what its sample did to its tolerance. When nothing that the calibration may change moves a row that is
+still off, it says so:
+
+![one row opened: from 3.1% to 0.9% against a target of 1.2%, a sample of 190 that makes the tolerance wider, and the shifts that moved it, each with a bar](ui-calibration-row.png)
+
+**What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
+with a link to the model. A shift that rests on few observations is named under the table:
+
+![the shifts of the calibration as bars, one opened to its two coefficients, before and after](ui-calibration-changed.png)
+
+Below are the targets that were only reported, the watched summaries, and the passes. **Summaries and steps** has the rest of the run,
+as for any other.
 
 ## Compare
 

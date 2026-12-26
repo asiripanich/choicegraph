@@ -725,7 +725,7 @@ A <a class="reference internal" href="studies.html"><span class="std std-doc">st
 <p><img alt="the Run screen while a calibration goes on: the steps of pass 1 done, mandatory_tour_scheduling_work of pass 2 running, and what the calibration prints" src="_images/ui-calibrate.png" /></p>
 <p>Start a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> from the command line; the app does not start one. The Run screen follows it as it
 follows any run, with each step's pass beside its name, and <strong>Stop</strong> puts the last result back. A finished calibration
-is a run and a scenario of its name, to open on the Results tab or put beside others on the Compare tab.</p>
+is a run and a scenario of its name: the Results tab opens <a class="reference internal" href="#the-report-of-a-calibration">its report</a>, and the Compare tab puts it beside other runs.</p>
 <p>After <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code>, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml names. The app does not change the numbers of such a model
 yet: a line over the table says which file to edit.</p>
@@ -740,6 +740,35 @@ step. A run that failed or was stopped opens too, with the message and the steps
 has the steps so far, and its summaries once it has ended. A run of several seeds (<code class="docutils literal notranslate"><span class="pre">--seeds</span></code>) is listed with a run for each seed.
 <strong>Compare with</strong> on an open run puts it beside others on the next tab: a scenario beside the project as it is, and
 any other run as the base.</p>
+<section id="the-report-of-a-calibration">
+<h3>The report of a calibration<a class="headerlink" href="#the-report-of-a-calibration" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-calibration.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/9717d04847a86303da0e3a1c8f33bf74ffc800bc/videos/app-calibration.mp4" aria-label="Video: Read a calibration in the browser, 1:09"></video>
+<figcaption><strong>Video, 1:09.</strong> How many targets are met, which are still off and why, and what the calibration changed. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, the command that keeps the new numbers, and every row before and after beside its target" src="_images/ui-calibration.png" /></p>
+<p>A run that <a class="reference internal" href="calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code></span></a> made opens on its report, and the list of runs says how many target rows each
+one met. The targets in these pictures are made up.</p>
+<ul class="simple">
+<li><p><strong>The answer first</strong>: how many rows are met, the rows still off, by how much, and why the calibration ended.</p></li>
+<li><p><strong>What to do next</strong>: a calibration does not change your project. The box says where the new numbers are, with a link that
+compares them with the base, and the command that makes them the project's own.</p></li>
+<li><p><strong>Before and after</strong>: a line for each target row, from where it was (hollow) to where it is (filled). The green band is the
+tolerance. In a target of more than 12 rows, those that were met all along are folded.</p></li>
+<li><p><strong>How sure each target is</strong>: <strong>sample</strong> is how many observations are behind it, the <code class="docutils literal notranslate"><span class="pre">n</span></code> of the target's CSV, where it has one. Yellow marks a
+target that <a class="reference internal" href="calibration.html#how-sure-is-a-target"><span class="std std-ref">few observations</span></a> make unsure, and a frame one that rests on far too few.</p></li>
+</ul>
+<p>Click a row to see which changes moved it, by about how much, and what its sample did to its tolerance. When nothing that the calibration may change moves a row that is
+still off, it says so:</p>
+<p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a sample of 190 that makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
+<p><strong>What it changed</strong> lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
+with a link to the model. A shift that rests on few observations is named under the table:</p>
+<p><img alt="the shifts of the calibration as bars, one opened to its two coefficients, before and after" src="_images/ui-calibration-changed.png" /></p>
+<p>Below are the targets that were only reported, the watched summaries, and the passes. <strong>Summaries and steps</strong> has the rest of the run,
+as for any other.</p>
+</section>
 </section>
 <section id="compare">
 <h2>Compare<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
@@ -899,7 +928,10 @@ there and forward the port over SSH:</p>
 <li><a class="reference internal" href="#a-calibration">A calibration</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#results">Results</a></li>
+<li><a class="reference internal" href="#results">Results</a><ul>
+<li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#compare">Compare</a></li>
 <li><a class="reference internal" href="#the-files-stay-the-truth">The files stay the truth</a></li>
 <li><a class="reference internal" href="#safety">Safety</a></li>
