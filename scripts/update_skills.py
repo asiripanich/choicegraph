@@ -54,6 +54,7 @@ PAGES: dict[str, dict[str, str]] = {
         "activitysim.md": "extensions/activitysim/index.md",
         "coverage.md": "extensions/activitysim/coverage.md",
         "final-tables.md": "extensions/activitysim/final-tables.md",
+        "telework.md": "extensions/activitysim/telework.md",
     },
     "choicegraph-projects": {
         "quickstart.md": "quickstart.md",
@@ -65,6 +66,9 @@ PAGES: dict[str, dict[str, str]] = {
         "loops.md": "models/loops.md",
         "workers-memory-chunks.md": "workers-memory-chunks.md",
         "calibration.md": "calibration.md",
+        "estimation.md": "estimation.md",
+        "explain.md": "explain.md",
+        "ui.md": "ui.md",
     },
     "choicegraph-own-step": {
         "write-your-own-step.md": "models/write-your-own-step.md",

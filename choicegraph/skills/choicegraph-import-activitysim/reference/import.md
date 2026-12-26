@@ -199,7 +199,7 @@ Some of ActivitySim's ways to write a row need care:
 - **A type of tour that ActivitySim's examples do not have**, in the alternatives file of a tour frequency model,
   is reported and not made: the step that makes the tours knows the examples' types only.
 
-The import reads ActivitySim 1.6, and the two [telework models](https://cg.amarin.dev/stable/extensions/activitysim/telework.html) that came after it
+The import reads ActivitySim 1.6, and the two [telework models](telework.md) that came after it
 ([which examples import](#which-activitysim-examples-import)).
 [Coverage](coverage.md) lists every ActivitySim step and how it runs here.
 

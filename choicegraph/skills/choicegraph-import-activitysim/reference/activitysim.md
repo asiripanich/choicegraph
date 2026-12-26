@@ -22,7 +22,7 @@ The MTC starter runs them in stages, from long-term choices down to single trips
 | [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, and the gaps |
 | [Location models and accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
 | [Vehicles](https://cg.amarin.dev/stable/extensions/activitysim/vehicles.html) | vehicle type choice and vehicle allocation |
-| [Telework](https://cg.amarin.dev/stable/extensions/activitysim/telework.html) | who works at home for some hours of the day, and for how long |
+| [Telework](telework.md) | who works at home for some hours of the day, and for how long |
 | [School escorting](https://cg.amarin.dev/stable/extensions/activitysim/school-escorting.html) | the three escorting choices and the tours and trips they make |
 | [Tours](https://cg.amarin.dev/stable/extensions/activitysim/tours.html) | mandatory tour scheduling, cross-border tours and joint tours |
 | [Stops and trips](https://cg.amarin.dev/stable/extensions/activitysim/stops-and-trips.html) | stop frequency, trip purpose, destination, scheduling and mode |

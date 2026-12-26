@@ -16,6 +16,7 @@ Read a reference page when you need it, not all of them first:
 - `reference/activitysim.md`: the extension's models, its steps that need no spec, the alternatives tables.
 - `reference/coverage.md`: every ActivitySim 1.6.0 step, where it is in choicegraph, how it was checked, known differences.
 - `reference/final-tables.md`: the `write_tables` step that writes ActivitySim's `final_*` tables.
+- `reference/telework.md`: the two telework models, their columns and how ActivitySim's settings for them come across.
 - `reference/commands.md`: every `choicegraph` command with its options.
 
 To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
@@ -54,7 +55,8 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
 3. **Finish what is left.** For each row: read the reason, edit the spec or `entities.yaml` with the
    `choicegraph-specs` skill, delete `not_imported:` when its list is done, and run `choicegraph lint OUT`. Known cases:
    - A model from a region's own Python in `extensions/` (SEMCOG's university models) is not imported,
-     and the importer reads only ActivitySim 1.6. Tell the user; do not write those models.
+     and the importer reads ActivitySim 1.6 and the two telework models of its newer versions
+     (`reference/telework.md`). Tell the user; do not write those models.
    - A `rename_columns` entry whose column the input file lacks: ActivitySim skips it, choicegraph
      stops the run. The import leaves the entry out if the file is in the `data` folder beside the configs.
      Else delete that line under `inputs.TABLE.rename`.

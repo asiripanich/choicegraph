@@ -78,7 +78,8 @@ export UV_CACHE_DIR="$TMPDIR/uv-cache"    # keep it set for later uv commands
 AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync --extra aequilibrae
 ```
 
-Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. `reference/` holds
+Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. A change to what a user types
+or reads updates the SKILL.md that speaks of it, in the same PR; a test fails for a command that no SKILL.md names. `reference/` holds
 the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
 (`tests/test_skills.py` fails while it is stale and checks that each spec example lints and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
 package copy, so this repo's agents use the same skills.
@@ -160,7 +161,7 @@ examples/mtc_small/                                  # prototype_mtc's 5,000 hou
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
-tests/data/asim_configs/                             # ActivitySim 1.6.0's prototype_mtc, prototype_mwcog and prototype_arc configs, for the importer's tests
+tests/data/asim_configs/                             # ActivitySim 1.6.0's example configs (prototype_mtc, _extended, _arc, _mwcog, production_semcog), for the importer's tests
 tests/data/city/                                     # the one-year test city: travel, land use and housing on synthetic data; tests copy it
 tests/data/mtc/                                      # a slice of prototype_mtc (25 zones, 200 households, skims) for whole runs of the MTC starter; README.md says where it comes from
 ```

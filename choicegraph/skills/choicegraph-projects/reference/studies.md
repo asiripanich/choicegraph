@@ -194,7 +194,7 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](https://cg.amarin.dev/stable/ui.html#compare)
+As each run of the study ends, it works out its tables for everyone and for every segment. The [Compare screen](ui.md#compare)
 then shows the study as one entry: the project's own value in every table, its range, and what moves it most.
 `choicegraph compare NAME --segment low_income` prints it.
 
