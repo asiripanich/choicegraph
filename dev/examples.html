@@ -432,17 +432,19 @@ run too, in blocks.</p>
 the ones ActivitySim publishes. ActivitySim made it with a model run.</p>
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">survey/</span></code> is what a survey of your own would need: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> (its files and links), <code class="docutils literal notranslate"><span class="pre">adapters.py</span></code>
 (the columns that a run works out as it goes) and <code class="docutils literal notranslate"><span class="pre">packages/activitysim/package.yaml</span></code> (the one step the models need first).
-<code class="docutils literal notranslate"><span class="pre">estimations/</span></code> has three: <code class="docutils literal notranslate"><span class="pre">modes</span></code>, <code class="docutils literal notranslate"><span class="pre">destinations</span></code> and <code class="docutils literal notranslate"><span class="pre">frequencies</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> compares the results with ActivitySim's.</p>
+<code class="docutils literal notranslate"><span class="pre">estimations/</span></code> has five: <code class="docutils literal notranslate"><span class="pre">modes</span></code>, <code class="docutils literal notranslate"><span class="pre">destinations</span></code>, <code class="docutils literal notranslate"><span class="pre">frequencies</span></code>, <code class="docutils literal notranslate"><span class="pre">days</span></code> (day patterns, joint tours and when tours are made) and <code class="docutils literal notranslate"><span class="pre">stops</span></code>. The folder's <code class="docutils literal notranslate"><span class="pre">README.md</span></code> compares the results with ActivitySim's.</p>
 <p><strong>How to run it.</strong></p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>examples/mtc_estimation/build.py<span class="w"> </span>WORK
 <span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>modes<span class="w"> </span>WORK/project
 <span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>destinations<span class="w"> </span>WORK/project
 <span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>frequencies<span class="w"> </span>WORK/project
+<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>days<span class="w"> </span>WORK/project
+<span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>choicegraph<span class="w"> </span>estimate<span class="w"> </span>stops<span class="w"> </span>WORK/project
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing. <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 97 MB into it, imports ActivitySim's configs as <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>
 and puts the survey beside it.</p>
-<p><strong>Expected output.</strong> The three take 18, 10 and 4 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:</p>
+<p><strong>Expected output.</strong> They take 18, 10, 4, 33 and 28 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
   log-likelihood -10,420.8 now, -8,144.9 fitted; 8 steps, 3.3 s
 </pre></div>

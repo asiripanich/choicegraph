@@ -88,7 +88,7 @@ the ones ActivitySim publishes. ActivitySim made it with a model run.
 
 **What to look at.** `survey/` is what a survey of your own would need: `project.yaml` (its files and links), `adapters.py`
 (the columns that a run works out as it goes) and `packages/activitysim/package.yaml` (the one step the models need first).
-`estimations/` has three: `modes`, `destinations` and `frequencies`. The folder's `README.md` compares the results with ActivitySim's.
+`estimations/` has five: `modes`, `destinations`, `frequencies`, `days` (day patterns, joint tours and when tours are made) and `stops`. The folder's `README.md` compares the results with ActivitySim's.
 
 **How to run it.**
 
@@ -97,12 +97,14 @@ $ uv run python examples/mtc_estimation/build.py WORK
 $ uv run choicegraph estimate modes WORK/project
 $ uv run choicegraph estimate destinations WORK/project
 $ uv run choicegraph estimate frequencies WORK/project
+$ uv run choicegraph estimate days WORK/project
+$ uv run choicegraph estimate stops WORK/project
 ```
 
 `WORK` is a folder of your choosing. `build.py` downloads 97 MB into it, imports ActivitySim's configs as `WORK/project`
 and puts the survey beside it.
 
-**Expected output.** The three take 18, 10 and 4 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:
+**Expected output.** They take 18, 10, 4, 33 and 28 seconds on 4 cores, and the first run about 40 seconds more to compile. The first one's last model:
 
 ```text
 trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers

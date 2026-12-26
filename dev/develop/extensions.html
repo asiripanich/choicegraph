@@ -442,6 +442,15 @@ extension ships, with its own <code class="docutils literal notranslate"><span c
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">marginals(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code></p></td>
 <td><p>for a kind whose choosers choose together (the members of a household): each chooser's key, its probability of each alternative, and the alternatives, so that a calibration can fit the choosers' own choices. Its compiled model then says which coefficients it reads: <code class="docutils literal notranslate"><span class="pre">coefficient_table</span></code>, <code class="docutils literal notranslate"><span class="pre">coefficients_path</span></code>, <code class="docutils literal notranslate"><span class="pre">models()</span></code> and <code class="docutils literal notranslate"><span class="pre">with_rows</span></code></p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_survey(step,</span> <span class="pre">model)</span></code></p></td>
+<td><p>for a kind whose choosers a run takes one after the other: writes what a row held before its choice where a survey has the choice (a trip going to the end of its leg), so that <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> computes what the run did. It is undone after the model</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">together(step,</span> <span class="pre">model,</span> <span class="pre">compiled,</span> <span class="pre">observed)</span></code></p></td>
+<td><p>for a kind whose choosers choose together: yields a <code class="docutils literal notranslate"><span class="pre">Party</span></code> for the groups of each size, with their combinations, and a <code class="docutils literal notranslate"><span class="pre">LeftOut</span></code> for those that cannot be fitted, so that <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> can fit it. <code class="docutils literal notranslate"><span class="pre">observed</span></code> is the <code class="docutils literal notranslate"><span class="pre">key</span></code> and the <code class="docutils literal notranslate"><span class="pre">observed</span></code> choice of each member, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a step with no <code class="docutils literal notranslate"><span class="pre">as:</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">group(model,</span> <span class="pre">decl)</span></code></p></td>
+<td><p>with <code class="docutils literal notranslate"><span class="pre">together</span></code>: the table with a row for each group (<code class="docutils literal notranslate"><span class="pre">&quot;households&quot;</span></code>)</p></td>
+</tr>
 </tbody>
 </table>
 </div>

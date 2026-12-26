@@ -340,7 +340,7 @@
 <p><code class="docutils literal notranslate"><span class="pre">cg.model(&quot;tour_mode&quot;)</span></code> returns a <code class="docutils literal notranslate"><span class="pre">ModelCall</span></code>. See <a class="reference internal" href="../models/call.html"><span class="std std-doc">Calling one model</span></a> for what it does.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.steps.call.</span></span><span class="sig-name descname"><span class="pre">ModelCall</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pkg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'run'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.steps.call.</span></span><span class="sig-name descname"><span class="pre">ModelCall</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pkg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'run'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">survey</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall" title="Link to this definition">¶</a></dt>
 <dd><p>One model step, bound to the chooser rows and tables as they stand.</p>
 <p>Built by <cite>Project.model(name)</cite>. The tables are read when the first result is asked
 for and kept, so later results (and a later run on the same project) do not change it.</p>
@@ -354,6 +354,7 @@ for and kept, so later results (and a later run on the same project) do not chan
 <li><p><strong>compiled</strong> (<a class="reference internal" href="engine.html#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a>)</p></li>
 <li><p><strong>entity</strong> (<em>EntityChoice</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>shadow</strong> (<em>Any</em>)</p></li>
+<li><p><strong>survey</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -388,23 +389,24 @@ coefficients without which <cite>design</cite> stops.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall.design">
-<span class="sig-name descname"><span class="pre">design</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">observed</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.design"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.design" title="Link to this definition">¶</a></dt>
-<dd><p>The model on these of its chooser rows, bound with every term, a chunk at a time, for core.estimation: a
-chunk fits the step's chunk_mb with its design array (<cite>BoundModel.X</cite>) and the table made of it. A chooser with
-no available alternative or a blank utility does not stop it (<cite>BoundModel.blank</cite>, <cite>stranded_error</cite>).</p>
-<p>observed: the place in <cite>alternatives</cite> of what each of them chose. A call with a sample of zones has it in each
-chooser's sample (<cite>zonesample._with_observed</cite>). The sample is not the one a run draws: choices made
-in a run would be told by the same draws as the sample they are fitted to.</p>
+<span class="sig-name descname"><span class="pre">design</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">observed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">todo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.design"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.design" title="Link to this definition">¶</a></dt>
+<dd><p>(their places in <cite>choosers</cite>, the model bound to them with every term), a chunk of the choosers <cite>todo</cite> at a
+time, for core.estimation: a chunk fits the step's chunk_mb with its design array (<cite>BoundModel.X</cite>) and the table
+made of it. A chooser with no available alternative or a blank utility does not stop it (<cite>BoundModel.blank</cite>,
+<cite>stranded_error</cite>).</p>
+<p>observed: the place in <cite>alternatives</cite> of what each chooser chose, -1 when it is not known. A call with a sample
+of zones has it in each chooser's sample (<cite>zonesample._with_observed</cite>). The sample is not the one a run draws:
+choices made in a run would be told by the same draws as the sample they are fitted to.</p>
 <p>A chooser without a key the model needs does stop it: ask <cite>blank_keys</cite> first.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>rows</strong> (<em>pl.DataFrame</em>)</p></li>
 <li><p><strong>observed</strong> (<em>np.ndarray</em>)</p></li>
+<li><p><strong>todo</strong> (<em>np.ndarray</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>Iterator[<a class="reference internal" href="engine.html#choicegraph.engine.BoundModel" title="choicegraph.engine.BoundModel">BoundModel</a>]</p>
+<dd class="field-even"><p>Iterator[tuple[np.ndarray, <a class="reference internal" href="engine.html#choicegraph.engine.BoundModel" title="choicegraph.engine.BoundModel">BoundModel</a>]]</p>
 </dd>
 </dl>
 </dd></dl>
