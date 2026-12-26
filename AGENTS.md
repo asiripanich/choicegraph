@@ -14,6 +14,7 @@ uv run pytest                                                      # quick suite
 uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
+uv run pytest --part I/N                                           # run part I of N of the tests, such as 2/3, as CI does on several machines at once
 uv run pytest --browser NAME                                       # also run tests marked browser, in chromium, firefox, webkit, chrome or msedge (needs uv sync --group browser)
 uv run pytest -q --runslow                                         # every test, as CI runs them (Python versions below)
 uv run ruff check .                                                # lint (bug rules, unused noqa comments, import order); CI fails on any finding
@@ -54,7 +55,7 @@ merge and record the results in the PR.
 `.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`, and `windows-latest` and `macos-latest` for the tests), never on a
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
 `browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
-Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, main and a run started by hand on 3.11 to 3.14. Locally, run only the quick relevant tests.
+Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, split over several machines (`--part`), main and a run started by hand on 3.11 to 3.14 (Windows: 3.11 and 3.14). macOS has one job, on 3.14, as GitHub is short of Macs. Locally, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run lint, the format check and mypy

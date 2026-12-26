@@ -2,7 +2,8 @@ name: browser
 
 # Opens `choicegraph ui` in real browsers and clicks through it (tests/test_browser.py): every step of the MTC starter,
 # an edit and its undo, a run from start to results, and two runs compared. Each system has a browser that people there
-# use; WebKit is the engine of Safari. The other tests are in tests.yml, which does not install a browser.
+# use. The other tests are in tests.yml, whose macOS job also clicks through the app, in WebKit, the engine of Safari:
+# GitHub is short of Macs, so one job does both.
 on:
   push:
     branches: [main]
@@ -16,9 +17,9 @@ on:
     paths-ignore: *docs_only
   workflow_dispatch:
 
-concurrency:
+concurrency:  # as in tests.yml: a run on main is left to finish
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -35,7 +36,6 @@ jobs:
           - { os: ubuntu-latest, browser: chrome }   # Chrome and Edge are on GitHub's machines already
           - { os: ubuntu-latest, browser: firefox, install: --with-deps firefox }
           - { os: windows-latest, browser: msedge }
-          - { os: macos-latest, browser: webkit, install: webkit }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

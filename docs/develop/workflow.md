@@ -45,8 +45,10 @@ in `tests/data/asim_estimation/`.
 <summary>CI</summary>
 
 GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
-The tests run on Linux, Windows and macOS each time (`ubuntu-latest`, `windows-latest` and `macos-latest`), side by side.
-The browser app has jobs of its own (`browser.yml`).
+The tests run on Linux, Windows and macOS each time (`ubuntu-latest`, `windows-latest` and `macos-latest`), side by side; `main` takes 3.11 and 3.14 on Windows.
+macOS always runs Python 3.14, in one job that also clicks through the browser app, because GitHub is short of Macs.
+For a pull request, the tests on Linux and Windows are split over two and three machines, so each job runs a part of them. `uv run pytest --runslow --part 2/3` runs the same part on yours.
+The browser app has jobs of its own on Linux and Windows (`browser.yml`).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
