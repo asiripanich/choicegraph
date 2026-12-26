@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import polars as pl
 
 from ..._near import near
@@ -48,7 +49,7 @@ from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
-from .links import check_whole, end_households, household_links, of_households
+from .links import check_whole, end_households, household_links, of_households, partitioned_entities
 
 if TYPE_CHECKING:
     from .store import World
@@ -298,6 +299,8 @@ def load_inputs(
             had = pl.concat([had, listed.get(table, had.clear())])
             left.dropped[table] = had.filter(~had.is_in(kept[table].implode()))
         if world._slice is not None:
+            if df.height:  # new_keys counts on from the last key of the table, whoever holds it
+                world._max_key[table] = max(world._max_key.get(table, 0), int(df[entity.key].max()))
             mine = _mine(world, table, df[entity.key], links, left.elsewhere)
             df, links = df.filter(mine), {name: ids.filter(mine) for name, ids in links.items()}
         world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
@@ -335,6 +338,27 @@ def keep_share(world: World, left: LeftOut) -> None:
         check_whole(world, held, others.__getitem__, "process")
     for table, keys in ends.items():  # last: ending a row ends the links to it
         world.remove(table, keys)
+
+
+def check_numbered(world: World, data: str, gather: Callable[[str, dict], list[dict]]) -> None:
+    """Raise DataError when new rows of two processes have one key: the data: function took it from world.new_keys for the
+    households that its process holds, and not for all of the run's. gather: every process's keys, by table (`Team.gather`)."""
+    mine, numbered = {}, world._numbered or {}
+    for table in partitioned_entities(world.decl) & world._rows.keys() & numbered.keys():
+        keys, given = world._rows[table][world.decl.entities[table].key], np.concatenate(numbered[table])
+        mine[table] = keys.filter(keys.is_in(pl.Series(given).implode())).to_numpy()
+    each = gather("the keys that data: took from world.new_keys", mine)
+    for table in sorted({table for keys in each for table in keys}):
+        found = pl.Series(np.concatenate([keys[table] for keys in each if table in keys]))
+        twice = found.filter(found.is_duplicated()).unique().sort()
+        if twice.len():
+            raise DataError(
+                f"data: {data} gives new {table} of two processes one {world.decl.entities[table].key}, in {twice.len():,} "
+                f"rows, e.g. {', '.join(map(str, twice.head(5)))}: each process of a run with --workers holds a share of the "
+                "households, and world.new_keys counts on from the last key of the file in all of them. Make each key from "
+                f"the row it is for, above every key of the file, as 10**9 + {world.decl.entities[HOUSEHOLDS].key}, or run "
+                "the project in one piece, with --blocks 1"
+            )
 
 
 def _mine(

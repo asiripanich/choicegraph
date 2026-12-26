@@ -226,6 +226,7 @@ class World:
         self._links: dict[str, pl.DataFrame] = {}
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
+        self._numbered: dict[str, list[np.ndarray]] | None = None  # the keys new_keys counted on to, where they matter
         self._snapshot: Snapshot | None = None
         self._skims = self.skim_catalog.copy()  # the skims that the snapshot and the derived columns kept read
         # Derived columns outlive a snapshot: each is kept until something it is worked out from is written.
@@ -470,8 +471,10 @@ class World:
         if parents is None:
             if n is None:
                 raise DataError(f"{name}: new_keys needs a count or parents")
-            start = self._max_key.get(name, 0) + 1
-            return np.arange(start, start + n, dtype=np.int64)
+            keys = np.arange(n, dtype=np.int64) + self._max_key.get(name, 0) + 1
+            if self._numbered is not None:
+                self._numbered.setdefault(name, []).append(keys)
+            return keys
         keys = child_keys(parents, ordinals, maker, where=name)
         if n is not None and n != len(keys):
             raise DataError(f"{name}: new_keys was asked for {n} keys and given {len(keys)} parents")

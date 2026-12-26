@@ -256,6 +256,47 @@ def test_what_a_data_function_adds_to_the_households_of_a_file_is_of_those_the_r
             opened(tmp_path, sample=sample)
 
 
+LODGERS = """import polars as pl
+
+
+def build(world, **_):
+    homes = {homes}
+    keys = world.new_keys("persons", len(homes))
+    world.add_rows("persons", pl.DataFrame({{"person_id": keys, "age": 30}}), {{"household": homes}})
+"""
+
+
+@pytest.mark.parametrize("sample", [None, 20])
+def test_new_persons_that_a_data_function_numbers_have_the_keys_of_a_run_in_one_piece(tmp_path, sample):
+    """They count on from the last person of the file, not from the last one that the process holds."""
+    project(tmp_path, more="data: data.py:build\n")
+    (tmp_path / "data.py").write_text(LODGERS.format(homes=f"range(10, {N} + 1, 10)"))
+    one = rows(choicegraph.open(tmp_path, sample=sample), "persons")
+    parts = [rows(part, "persons") for part in each_process(tmp_path, sample=sample)]
+    assert one["person_id"].n_unique() == one.height > (0 if sample else 2 * N)
+    assert pl.concat(parts).sort("person_id").equals(one.sort("person_id"))
+
+
+def test_new_persons_that_each_process_numbers_for_its_own_households_are_an_error(tmp_path):
+    """The first lodger of each has one key; the rows of no process hold two of them, so nothing else would say so."""
+    project(tmp_path, more="data: data.py:build\n")
+    (tmp_path / "data.py").write_text(LODGERS.format(homes="world.snapshot().raw('households')['household_id'][::10]"))
+    assert rows(choicegraph.open(tmp_path), "persons").height == 2 * N + N // 10
+    said: dict[str, list] = {}
+
+    class Heard(OneOf):
+        def gather(self, what, value):
+            said.setdefault(what, []).append(value)
+            return said[what]
+
+    says = (
+        rf"^data: data.py:build gives new persons of two processes one person_id, in \d+ rows, e\.g\. {2 * N + 1}, .*"
+    )
+    with pytest.raises(DataError, match=says + r"10\*\*9 \+ household_id.* --blocks 1$"):
+        for rank in range(2):
+            Project(ProjectDecl.load(tmp_path), None, {}, team=Heard(rank, 2))
+
+
 @pytest.mark.parametrize("sample", [None, 20])
 def test_a_person_whose_household_is_not_in_the_file_is_an_error(tmp_path, sample):
     households = project(tmp_path) / "inputs" / "households.parquet"

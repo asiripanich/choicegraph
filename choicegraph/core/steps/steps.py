@@ -97,8 +97,8 @@ def _divided(c: Contract, partitioned: frozenset[str], given: Iterable[str] = ()
 
 
 def _made_alike(c: Contract, split: str, partitioned: frozenset[str]) -> frozenset[str]:
-    """The tables that blocks divide to which a step's Python adds the same rows in every block, as it reads none of what
-    they divide (split, of `_divided`)."""
+    """The tables that blocks divide to which a step's Python, or a model's kind, adds the same rows in every block, as it
+    reads none of what they divide (split, of `_divided`)."""
     return frozenset() if split else c.rows & partitioned
 
 
@@ -595,7 +595,8 @@ class ModelStep(StepDecl):
         model, compiled = project._compiled(self)
         if "kind" in self.options:  # an extension's model kind runs the project's spec
             self.own_options(project.declarations)  # a bad setting stops the step here, whatever the kind reads
-            return find_kind(self.options["kind"]).run(ctx, model, compiled)
+            with project._made_alike(self._kind_alike(project.declarations, model)):
+                return find_kind(self.options["kind"]).run(ctx, model, compiled)
         if isinstance(model, ExtensionModel):
             raise SpecError(f"{model.name}: {self.target} is run by a model kind; name one with kind: in the step")
         if isinstance(model, EntityChoice):
@@ -610,6 +611,15 @@ class ModelStep(StepDecl):
         if model.sequence is not None:
             return rounds.choose(ctx, model, compiled)
         return ctx.run(model, compiled)
+
+    def _kind_alike(self, decl: Declarations, model: Any) -> frozenset[str]:
+        """The tables that blocks divide to which its kind adds the same rows in every block: the choosers (firms) are a
+        table that each block holds whole, and it reads none that they divide."""
+        partitioned = partitioned_entities(decl)
+        if (model.chooser if isinstance(model, EntityChoice) else model.choosers) in partitioned:
+            return frozenset()
+        says = self.of_kind(decl)[0]
+        return _made_alike(says, _divided(says, partitioned)[0], partitioned)
 
     def _keep(self, ctx: StepContext, result: ChoiceResult) -> None:
         """Log what was chosen, then as: and link:."""

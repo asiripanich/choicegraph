@@ -30,7 +30,7 @@ from choicegraph.core.launch import RunRequest
 from choicegraph.core.packages.decl import Declarations, EntityDecl
 from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
 from choicegraph.core.parallel import blocks, combine
-from choicegraph.core.parallel.merge import _world
+from choicegraph.core.parallel.merge import _each_key_once, _world
 from choicegraph.core.parallel.phase_work import Block
 from choicegraph.core.project import load
 from choicegraph.core.saved import state
@@ -574,6 +574,18 @@ def test_a_key_that_two_blocks_gave_stops_the_run(tmp_path):
     pl.DataFrame({"tour_id": [12]}).write_parquet(saves[0] / "entity" / "tours.parquet")
     _world(saves, tmp_path / "out", DECL, frozenset({"tours"}))
     assert pl.read_parquet(tmp_path / "out/entity/tours.parquet")["tour_id"].to_list() == [12, 11, 31, 30]
+
+
+@pytest.mark.parametrize(
+    "table, says", [("tours", "that add rows of tours: work.make_tours. "), ("persons", "data: function")]
+)
+def test_the_run_that_stops_at_a_key_of_two_blocks_says_who_gave_it(tmp_path, table, says):
+    decl = ProjectDecl.load(shadow_with_tours(tmp_path / "project", "ctramp")).declarations()
+    files = [tmp_path / "0.parquet", tmp_path / "1.parquet"]
+    for file in files:
+        pl.DataFrame({decl.entities[table].key: [7]}).write_parquet(file)
+    with pytest.raises(DataError, match=says):
+        _each_key_once(table, files, decl)
 
 
 KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id", "tours": "tour_id"}

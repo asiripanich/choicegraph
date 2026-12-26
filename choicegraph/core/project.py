@@ -91,7 +91,16 @@ from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed
-from .world.inputs import SAMPLE_OPTION, LeftOut, adapter, keep_share, load_inputs, read_sample, sample_after
+from .world.inputs import (
+    SAMPLE_OPTION,
+    LeftOut,
+    adapter,
+    check_numbered,
+    keep_share,
+    load_inputs,
+    read_sample,
+    sample_after,
+)
 from .world.layout import Layout
 from .world.links import end_others, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
@@ -249,10 +258,14 @@ class Project:
                 left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders)
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
+            self.world._numbered = None if team.alone else {}
             self._fill(self.world)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
             keep_share(self.world, left)
+            if decl.data and not team.alone:
+                check_numbered(self.world, decl.data, team.gather)
+                self.world._numbered = None
             if not team.alone:  # the limit is one for the whole run: a share of every process's households
                 self._skip.share_total(team)
             if decl.inputs or decl.data:

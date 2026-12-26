@@ -351,6 +351,47 @@ def test_rows_made_from_a_table_that_every_block_holds_whole_are_in_the_run_once
     assert sorted(made["trips"]) == [*range(1001, 1013), *range(2001, 2013)]
 
 
+def test_rows_that_a_model_makes_of_a_table_that_every_block_holds_whole_are_in_the_run_once(tmp_path):
+    """A frequency model of the firms: every block has all of them choose, and makes the tours of all."""
+    build = """import polars as pl
+
+
+def build(world, **_):
+    world.add("firms", pl.DataFrame({"firm_id": range(1, 31)}))
+    world.add("counts", pl.DataFrame({"row_id": [1, 2], "alt": ["one", "two"], "truck": [1, 2]}))
+    world.add("households", pl.DataFrame({"household_id": range(1, 7)}))
+    world.add("tours", pl.DataFrame({"tour_id": range(1, 7), "kind": "own"}))
+    world.link("tours.household", range(1, 7), range(1, 7))
+"""
+    tables = """entities:
+  firms: {key: firm_id}
+  counts: {key: row_id, attrs: [alt, truck]}
+  households: {key: household_id}
+  tours: {key: tour_id, attrs: [kind], links: {household: {to: households}, firm: {to: firms}}}
+"""
+    step = "  - model: models/firm_tours.yaml\n    kind: activitysim.generation\n"
+    step += "    with: {makes: tours, link: firm, counts: counts, types: [truck], columns: {type: kind}}\n"
+    spec = "model: firm_tours\nunit: firms\ncoefficients: firm_tours.csv\nalternatives: [one, two]\nutilities:\n  - p.asc[alt]\n"
+    root = write_project(
+        tmp_path,
+        build,
+        tables,
+        step,
+        {"firm_tours.yaml": spec, "firm_tours.csv": "name,index,value,one,two\nasc,,,,1\n"},
+    )
+    whole = choicegraph.open(root)
+    whole.run_package("travel")
+    made = []
+    for rank in range(3):
+        cg = choicegraph.open(root)
+        cg.world._slice = rank, 3
+        cg.run_package("travel")
+        made.append(cg.view("tours").filter(kind="truck"))
+        assert cg.view("tours").filter(kind="own").height == 6  # what was there stays
+    assert made[0].height > 30 and made[0].equals(whole.view("tours").filter(kind="truck"))
+    assert made[1].height == made[2].height == 0
+
+
 def test_keys_made_from_parents_carry_the_steps_digit(tmp_path):
     # make_tours is the first step that adds tours (digit 0), second_tours the next (1):
     # a person's tours are person * 1000 + digit * 100 + 1, whoever else has tours
