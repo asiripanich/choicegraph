@@ -177,6 +177,17 @@ def test_tied_rows_are_an_error_unless_a_more_specific_row_settles_them():
     assert compile_model(m, coefs(*rows, ("asc", "work/0", None, 3.0, 3.0, 3.0)))
 
 
+def test_a_lone_star_settles_no_tie():
+    """It is the least specific row of all, so the lookup would take whichever tied row the file has first."""
+    m = spec(["p.b[hh.income_group, hh.purpose, hh.cars]"])
+    rows = [("b", "low/*/*", 1.0), ("b", "*/*/0", 2.0)]
+    for more in ([], [("b", "*", 0.0)], [("b", "*/*/*", 0.0)]):
+        with pytest.raises(SpecError, match=r"low/\*/\* and b,\*/\*/0 both match b\[low/\*/0\] equally well"):
+            compile_model(m, coefs(*rows, *more))
+    settled = compile_model(m, coefs(*rows, ("b", "*", 0.0), ("b", "low/*/0", 3.0)))
+    assert settled.parameter("b", ("low", "work", "0")) == 3.0 and settled.parameter("b", ("mid", "work", "1")) == 0.0
+
+
 @pytest.mark.parametrize(
     ("raw", "message"),
     [

@@ -279,7 +279,8 @@ def _ties(name: str, rows: list[tuple[tuple, str]], where: str) -> list[str]:
             if not all(x == y or ANY in (x, y) for x, y in zip(a, b)):
                 continue  # no key matches both
             both = tuple(y if x == ANY else x for x, y in zip(a, b))
-            if any(_covers(c, both) and c.count(ANY) < a.count(ANY) for c, _ in rows):
+            # a lone * has one star and settles nothing: it is the least specific of all
+            if any(_covers(c, both) and c != (ANY,) and c.count(ANY) < a.count(ANY) for c, _ in rows):
                 continue
             shown = KEY_SEP.join(both)
             out.append(
