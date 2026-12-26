@@ -4,6 +4,10 @@
 ones, written as YAML specs with CSV coefficients. A run is usually a demand and supply loop: the models
 and a road assignment repeat until trips settle. These docs are written for people who know ActivitySim.
 
+```{raw} html
+:file: _generated/showcase/video-promo.html
+```
+
 :::{note}
 choicegraph v0.2.0 is an **early release**: names and file formats may still change, with no backward
 compatibility. Much of the code and these docs were written with Claude, an AI model, and not all of it has

@@ -37,6 +37,15 @@ class Video:
 # Videos have no numbers, on screen or spoken, because a page plays one on its own. A new one goes where it is best found.
 VIDEOS = (
     Video(
+        "promo",
+        "choicegraph in one minute",
+        "1:02",
+        "index",
+        "What it is for: fast runs, reasons for every choice, a range for every forecast, and your ActivitySim model.",
+        "Made in December 2026, with the run times of 0.1.0",
+        commit="27b90180c0669423a8090651f2a5369b5ce126a1",
+    ),
+    Video(
         "getting-started",
         "Getting started",
         "3:02",
