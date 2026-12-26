@@ -245,7 +245,69 @@ models:
   for each person on each joint tour. Lint asks for the table when a model needs it.
 - **A stop is chosen on the way to the end of its leg**, so trip destination reads the time from there to where the leg ends.
   Give the trips their own start (`trips.origin`) and `trips.school_escort`, true or false, when the project has escorting.
-- A model that chooses in rounds with no `timetable:`, such as a household's vehicles one by one, cannot be fitted yet.
+
+### Vehicles
+
+A household's vehicles are chosen one by one, and each depends on those before it: a household with an SUV may want no
+second one. A survey has them all at once, so each is fitted with only the earlier ones in view:
+
+
+Then each tour takes one of them. A run asks this three times, as it does not know yet how many will be in the vehicle. A
+survey knows, so it fills one cell for a tour:
+
+
+```yaml
+models:
+  vehicle_type_choice:    # observed: vehicles.body_type, age, fuel_type
+  vehicle_allocation:     # observed: tours.vehicle_occup_1, _2 and _3_5
+```
+
+| The survey's table | Holds |
+| --- | --- |
+| `vehicles` | a row for each vehicle: its `household`, its number there (`vehicle_num`, from 1), and `body_type`, `age` and `fuel_type`, which say its type |
+| `tours` | `vehicle_occup_1`, `vehicle_occup_2` and `vehicle_occup_3_5`, the vehicle by the number of people in it. Declare them in the survey's entities.yaml, and leave out a column you have nothing for |
+
+- **A cell of `tours` holds** the vehicle's number (`2`), its type as a run writes it (`SUV_4_Gas`), or `non_hh_veh` for a vehicle
+  from outside the household. A tour with no vehicle has empty cells, and is left out.
+- **What follows from the type is filled in**: a vehicle's range, fuel use and cost per mile come from the table of types.
+- **A vehicle whose type is not in that table** is left out, and still counts for the ones after it.
+- **Number the vehicles in the order your model takes them.** The survey rarely says which was bought first, and the terms on
+  what the household already has are read in that order.
+
+<details>
+<summary>Make the columns from a survey that has a vehicle number and a number of people</summary>
+
+In the survey's `inputs:`, give tours a function, `python: adapters.py:tours`, and write it beside project.yaml:
+
+```python
+import polars as pl
+
+
+def tours(world, df):
+    people, vehicle = pl.col("people_in_vehicle"), pl.col("vehicle_num").cast(pl.String)
+    return df.with_columns(
+        vehicle_occup_1=pl.when(people == 1).then(vehicle),
+        vehicle_occup_2=pl.when(people == 2).then(vehicle),
+        vehicle_occup_3_5=pl.when(people >= 3).then(vehicle),
+    )
+```
+
+</details>
+
+<details>
+<summary>Does it find the right values? 5,000 households of the Bay Area example</summary>
+
+A run of the MTC starter chose 8,667 vehicles, and one for each tour at each number of people. We took these for a survey
+and fitted every coefficient, on 4 cores:
+
+| Model | Choices | Alternatives | Fitted | Within 1.96 standard errors of the run's value | Bundle | Fit |
+| --- | --- | --- | --- | --- | --- | --- |
+| Vehicle type | 8,667 | 500 | 100 of 124 | 98 | 12 s | 44 s |
+| Vehicle allocation | 51,456 | up to 5 | 43 of 44 | 43 | 0.6 s | 2 s |
+
+By chance alone about 1 in 20 would fall outside. The other coefficients are held, as these choices cannot tell them.
+
+</details>
 
 ### Choices made together
 
@@ -479,8 +541,6 @@ of `logsums_with_fitted`, which were fitted before.
 
 ## What it cannot do yet
 
-- **Vehicle type choice and vehicle allocation.** The first chooses in rounds with no `timetable:`, and the second cannot be
-  [called on its own](https://cg.amarin.dev/stable/models/call.html) as a plain choice.
 - **A Python function of `prepare:`** reads the survey's tables whole. The hours that later models choose are empty for
   it, as in a run, but the tours they make are there. Lint names the models that have one.
 - **Escorted schoolchildren.** In a project with ActivitySim's school escorting, a step after tour mode choice gives a child who is

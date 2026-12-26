@@ -111,11 +111,13 @@ def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0, sizes: bool
 
 
 @pytest.mark.parametrize("block", [fit_zones.BLOCK, 100])
-def test_the_files_give_the_numbers_of_the_fit_in_memory(tmp_path, monkeypatch, block):
+@pytest.mark.parametrize("few", [fit_zones.MANY, 1])  # with more coefficients than that, every two of them at once
+def test_the_files_give_the_numbers_of_the_fit_in_memory(tmp_path, monkeypatch, block, few):
     monkeypatch.setattr(fit_zones, "BLOCK", block)
     b = write(tmp_path / "b")
     files, whole = fit_zones.open_data(b, TAKES, 5), fit.Data(b, TAKES, 5)
     assert isinstance(files, fit_zones.Zones) and len(files.files) == 4
+    monkeypatch.setattr(fit_zones, "MANY", few)
     a, z = files.evaluate(AT, second=True), whole.evaluate(AT, second=True)
     assert a.value == pytest.approx(z.value, rel=1e-13)
     for name in ("gradient", "information", "curvature"):
@@ -203,6 +205,8 @@ def test_the_likelihood_with_sizes_and_its_derivatives(tmp_path, monkeypatch, bl
     np.testing.assert_allclose(at.gradient, slopes, rtol=1e-5, atol=1e-5)
     second = np.stack([(data.evaluate(HERE + h).gradient - data.evaluate(HERE - h).gradient) / 2e-5 for h in steps])
     np.testing.assert_allclose(at.curvature, -second, rtol=1e-5, atol=1e-4)
+    monkeypatch.setattr(fit_zones, "MANY", 1)
+    np.testing.assert_allclose(data.evaluate(HERE).information, at.information, rtol=1e-10, atol=1e-10)
     # the units: those that make up most of the size of the zones chosen, one for both groups' sizes, which share w_shops,
     # and one for the other
     of = [[(7, 0.3), (9, 1.0)], [(8, 0.6), (9, 1.0)], [(10, 0.5), (11, 2.0)]]

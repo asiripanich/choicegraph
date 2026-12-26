@@ -53,7 +53,7 @@ from ..lint.graph import SystemGraph, describe
 from ..lint.problems import Problem
 from ..lint.unread import missing_files
 from ..packages.depends import ALL, Need, node_id, stored, table_id
-from ..packages.extensions import find_kind, package_roots
+from ..packages.extensions import Kind, find_kind, package_roots
 from ..packages.runplan import Ref
 from ..packages.step_changes import Names
 from ..parallel import budget
@@ -62,14 +62,14 @@ from ..saved import runs
 from ..settings import extends, local
 from ..settings.parameters import Parameter, Pattern, parse
 from ..settings.project_decl import ProjectDecl
-from ..steps.call import open_call
+from ..steps.call import CHOICE, open_call
 from ..steps.package_files import step_names
 from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, StepDecl
 from ..world.inputs import SAMPLE_OPTION, InputDecl, file_columns, need_problems, table_file
 from ..world.model_files import model_files, read_model_files
 from . import bundle, estimate, together
-from .turns import Turns, ends_of, fill_links, kept, matched
+from .turns import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched, telling
 
 if TYPE_CHECKING:
     from ..settings.extends import Layer
@@ -217,6 +217,8 @@ class Listed:
     weight: str | None = None
     sample: int | None = None
     members: str | None = None  # the table of those who choose as one, each group of them a chooser
+    by_values: bool = False  # the columns hold what the alternative has (start, end), not its name
+    several: bool = False  # each column holds a choice of its own (Kind.seen)
 
     @property
     def node(self) -> str:
@@ -228,6 +230,7 @@ class Listed:
         if not self.observed:
             return f"the rows of {self.members}"
         together = f" of each of the {self.choosers}" if self.members else ""
+        together = ", each a choice" if self.several and len(self.observed) > 1 else together
         return f"{self.members or self.choosers}.{', '.join(self.observed)}{together}"
 
 
@@ -403,7 +406,8 @@ def _lacking(found: Survey) -> list[Problem]:
     listed = {(p, label) for p, labels in (found.decl.estimated or {}).items() for label in labels}
     out: list[Problem] = []
     steps: dict[str, dict[str, list[str]]] = {}  # package -> its steps, each with the columns that are missing
-    declared = Project(found.project, build=False).declarations
+    mine = Project(found.project, build=False)
+    declared = mine.declarations
     for need, text in lacking:
         maker = makers.get((need.entity, need.column))
         link = declared.links.get(f"{need.entity}.{need.column}")
@@ -419,6 +423,9 @@ def _lacking(found: Survey) -> list[Problem]:
                     )
                 )
                 continue
+        if maker is not None and found.own and _follows(mine, maker, need, found.decl):
+            found.graph.needs = [n for n in found.graph.needs if n != need]  # turns.fill_kept fills it
+            continue
         label = ours.nodes[maker.step].label if maker is not None and maker.step in ours.nodes else None
         if maker is None or label is None or not found.own or (maker.package, label) in listed:
             must = f"; {label} makes it in a run, and the survey must hold it" if label else ""
@@ -444,6 +451,18 @@ def _lacking(found: Survey) -> list[Problem]:
             )
         )
     return [*out, *others]
+
+
+def _follows(ours: Project, maker: Any, need: Need, survey: ProjectDecl) -> bool:
+    """Whether a column that the survey lacks follows from those that say which alternative a row is
+    (turns.fill_kept)."""
+    steps = ours.declarations.packages[maker.package].steps
+    step = next(s for i, s in enumerate(steps) if node_id(maker.package, i) == maker.step)
+    model = ours._compiled(step)[0] if isinstance(step, ModelStep) else None
+    if not in_turn(model) or model.choosers != need.entity or need.entity not in survey.inputs:
+        return False
+    told, have = telling(ours, model), _columns(survey, need.entity)
+    return need.column in kept(ours, model) and need.column not in told and (have is None or set(told) <= have)
 
 
 def _some(names: list[str], most: int = 5) -> str:
@@ -489,11 +508,6 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
             call = open_call(project, f"{package}.{label}", w.sample, None, survey=True)
             spec = call.spec
             if spec.sequence is not None:
-                if spec.sequence.timetable is None:
-                    raise SpecError(
-                        f"{label} chooses in rounds without a timetable:, each seeing what the rounds before chose, and "
-                        f"the bundle of such a model is not built yet"
-                    )
                 turns.before(package, label)
         except (SpecError, DataError) as exc:
             found.problems.append(Problem(f"{est.at('models', w.model)}: {exc}"))
@@ -505,7 +519,7 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
                     f"{label}: its shadow prices are left out, so the fit takes each alternative to have room for all "
                     f"who want it"
                 )
-            if spec.alternatives_table is not None and list(m.observed) != _kept(project, spec):
+            if spec.alternatives_table is not None and not m.by_values:
                 found.notes.append(
                     f"{label}: its alternatives are the rows of its grid, so {m.where} is a row's "
                     f"number, 0 to {spec.alternatives_table.height - 1}, and not its {spec.alternatives_table.columns[1]}"
@@ -668,7 +682,9 @@ def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
     if isinstance(writes, dict):  # as: {free_parking_at_work: free} makes a yes or no
         writes, flag = next(iter(writes.items()))
         flag = str(flag)
-    rounds = _kept(project, model)
+    if kind is not None and kind.seen is not None:
+        return _several(project, w, package, step, kind)
+    rounds = _told_by(project, model)
     if w.observed is None and writes is None and not rounds and members is None:
         raise SpecError(
             f"{label} makes no column of its own, so say which one holds what was observed: "
@@ -700,12 +716,43 @@ def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
             f"alternative it was; leave observed: out, and they are read from the survey"
         )
     observed = tuple(rounds) if w.observed is None and rounds else () if named is None else (named,)
-    at = pkg.steps.index(step)
-    return Listed(label, package, step, at, choosers, observed, flag, columns["weight"], w.sample, members)
+    at, by_values = pkg.steps.index(step), bool(rounds) and observed == tuple(rounds)
+    return Listed(label, package, step, at, choosers, observed, flag, columns["weight"], w.sample, members, by_values)
 
 
-def _kept(project: Project, model: Any) -> list[str]:
+def _several(project: Project, w: Wanted, package: str, step: ModelStep, kind: Kind) -> Listed:
+    """The model of a step that chooses several times for each row, in a column of the survey for each."""
+    model, choosers = project._compiled(step)[0], project._compiled(step)[0].choosers
+    assert kind.seen_in is not None  # the two go together
+    columns = kind.seen_in(model, step.own_options(project.declarations))
+    has = tuple(c for c in columns if _declared(project, choosers, c))
+    if w.observed is not None:
+        raise SpecError(
+            f"observed: {w.observed}: {step.label} makes a choice for each of {', '.join(columns)}, so it reads those "
+            f"that the survey has; leave observed: out"
+        )
+    if w.sample is not None:
+        raise SpecError(f"{step.label}: sample: is for a model that chooses a zone")
+    if not has:
+        raise SpecError(
+            f"{step.label} makes a choice for each of {', '.join(columns)}: declare those that the survey holds under "
+            f"{choosers} in the survey project's packages/{package}/entities.yaml"
+        )
+    weight = None
+    if w.weight is not None:
+        table, _, weight = w.weight.partition(".")
+        if table != choosers:
+            raise SpecError(
+                f"weight: {w.weight}: {step.label} is a choice of {choosers}, so name a column of {choosers}"
+            )
+    at = project.declarations.packages[package].steps.index(step)
+    return Listed(step.label, package, step, at, choosers, has, weight=weight, several=True)
+
+
+def _told_by(project: Project, model: Any) -> list[str]:
     """The columns that say together what a model in rounds chose, none for another model."""
+    if in_turn(model):
+        return telling(project, model)
     return kept(project, model) if isinstance(model, ChoiceModel) and model.sequence is not None else []
 
 
@@ -816,6 +863,7 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
         ours = Project(found.project, build=False)
         _alternatives_files(ours, project)
         fill_links(ours, project)
+        fill_kept(ours, project)
         turns = Turns(ours, project)
         began = estimate.fingerprints(ours, {m.model: m.package for m in found.models} if fit else {})
         read = {(m.package, m.index) for m in found.models}
@@ -913,7 +961,9 @@ def _write(
         "logsums_with_fitted": after,
     }
     model, compiled = project._compiled(m.step)
-    observed = _observed(project, m)  # before `at` empties the hours it chooses
+    seen = _seen(project, m) if m.several else None
+    observed = _observed(project, m, seen)  # before `at` empties the hours it chooses
+    held = _held(project, model) if in_turn(model) else None
     with turns.at(m.package, m.step, model):
         if m.members is not None:
             say(f"{m.model}: writing the bundle")
@@ -933,6 +983,7 @@ def _write(
                 f"{rows / 1e6:,.0f} million rows to write and to read at each step of the fit; sample: 200 under it "
                 f"fits it to a sample"
             )
+        call.seen, call.rounds_seen = seen, held
         say(f"{m.model}: writing the bundle")
         written = bundle.write(folder / m.model, call, observed, m.flag, says)
     return _said(written, m, t0, say)
@@ -967,10 +1018,27 @@ def _members_took(project: Project, m: Listed) -> pl.DataFrame | None:
     )
 
 
-def _observed(project: Project, m: Listed) -> pl.DataFrame:
+def _seen(project: Project, m: Listed) -> pl.DataFrame:
+    """What the survey says of each choice of a kind that makes several for a row, numbered."""
+    kind = find_kind(m.step.options["kind"])
+    assert kind.seen is not None
+    step = StepContext(project, project.declarations.packages[m.package], m.step, "micro")
+    seen = kind.seen(step, project._compiled(m.step)[0])
+    return seen.rename({"key": project.declarations.entities[m.choosers].key}).with_row_index(CHOICE)
+
+
+def _held(project: Project, model: ChoiceModel) -> pl.DataFrame:
+    """The key and the kept columns of the rows of a model in rounds, as the survey has them."""
+    columns = kept(project, model)
+    key = project.declarations.entities[model.choosers].key
+    return project.view(model.choosers, columns=frozenset(columns)).select(key, *columns)
+
+
+def _observed(project: Project, m: Listed, seen: pl.DataFrame | None = None) -> pl.DataFrame:
     """key, observed and weight of every row of the choosers, and `at`, the place of the alternative they chose, when
-    several columns say it together. No observed where their members say it."""
-    observed = m.observed if m.members is None else ()
+    columns say it by what it has. No observed where their members say it. seen: the choices of a model that makes
+    several for a row, each of which then has a row here."""
+    observed = m.observed if m.members is None and seen is None else ()
     columns = frozenset(c for c in (*observed, m.weight) if c is not None)
     e = project.declarations.entities[m.choosers]
     df = project.view(m.choosers, derived={c for c in columns if c in e.derived}, columns=columns)
@@ -984,7 +1052,7 @@ def _observed(project: Project, m: Listed) -> pl.DataFrame:
         given.alias("given"),
     )
     model = project._compiled(m.step)[0]
-    if m.observed and list(m.observed) == _kept(project, model):
+    if m.by_values:
         ctx = StepContext(project, project.declarations.packages[m.package], m.step, "micro")
         table, _ = alternatives(ctx, model)
         out = out.with_columns(at=matched(df, list(m.observed), table, m.model))
@@ -994,7 +1062,11 @@ def _observed(project: Project, m: Listed) -> pl.DataFrame:
             f"{m.model}: weight: {m.choosers}.{m.weight} is not a number in {len(odd):,} rows, such as {odd[0]!r}; name "
             f"a column of numbers, or empty those cells to leave their rows out"
         )
-    return out.drop("given")
+    out = out.drop("given")
+    if seen is None:
+        return out
+    each = seen.select(pl.col(CHOICE).alias("choice"), pl.col(e.key).alias("key"), "observed")
+    return each.join(out, on="key", how="left", maintain_order="left").drop("key").rename({"choice": "key"})
 
 
 def _observed_text(columns: tuple[str, ...]) -> pl.Expr:

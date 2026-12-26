@@ -91,6 +91,8 @@ def build(docs: Path, root: Path) -> None:
         "estimation-order",
         "estimation-turns",
         "estimation-together",
+        "estimation-vehicles",
+        "estimation-vehicle-use",
         "estimation-sample",
         "ui-flow",
         "ui-writes",

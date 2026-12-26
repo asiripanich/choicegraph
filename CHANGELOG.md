@@ -3,6 +3,16 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+- `choicegraph estimate` fits the two vehicle models. Vehicle type: each vehicle of a household sees only those before it, as in a run.
+  Vehicle allocation: the vehicle a tour used, at the number of people who were in it. The survey needs what says each vehicle's type;
+  its range and cost come from the table of types.
+- The fit of a model with many coefficients over a long list of alternatives is about ten times as fast: 124 coefficients, 500 vehicle
+  types and 8,667 vehicles take 44 s on 4 cores.
+- An extension's kind that runs its model several times for each row can say how a survey holds those choices: `Kind.seen` and
+  `Kind.seen_in`.
+
 ## 0.2.0 (unreleased)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
