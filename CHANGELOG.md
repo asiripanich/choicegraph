@@ -3,6 +3,13 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## 0.3.0 (unreleased)
+
+### Speed
+
+- Work and school tour scheduling take about a sixth less time: a tour's own values are looked up once for its mode choice logsums, not again
+  for every pair of periods. Models choose as before.
+
 ## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with

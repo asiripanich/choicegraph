@@ -351,7 +351,8 @@ def _blank(values: np.ndarray) -> np.ndarray:
     return np.zeros(values.shape, dtype=bool)
 
 
-def _has_blank(column: pl.Series) -> bool:
+def has_blank(column: pl.Series) -> bool:
+    """Whether a column has a missing value: null, or NaN."""
     return column.null_count() > 0 or (column.dtype.is_float() and bool(column.is_nan().any()))
 
 
@@ -384,10 +385,10 @@ def blank_refs(view: "Evaluator") -> set["Ref"]:
     read = {found for rule in rules for found in _values_read(view, rule.tree)}
     for ref in {ref for rule in rules for ref in rule.refs if (ref.ns, ref.name) in read}:
         if ref.ns == "chooser":
-            blank = _has_blank(view.choosers[ref.name])
+            blank = has_blank(view.choosers[ref.name])
         elif ref.ns in ("alt", "dest", "orig"):  # the whole table, not a value per chooser
             table = spec.alternatives_from if ref.ns == "alt" else ctx.zones
-            blank = table is not None and _has_blank(ctx.table(table)[ref.name])
+            blank = table is not None and has_blank(ctx.table(table)[ref.name])
         elif ref.ns in ctx.relations:
             blank = bool(_blank(np.asarray(view.resolve(ref, False))).any())
         else:

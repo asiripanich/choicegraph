@@ -45,6 +45,7 @@ from .no_alternative import (
     closed_by_prices,
     diagnose,
     diagnose_blank,
+    has_blank,
 )
 from .rng import (
     NestKeys,
@@ -727,6 +728,68 @@ class CompiledModel:
                 )
         return out
 
+    def repeated_logsums(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        given: pl.DataFrame,
+        unit: str | None = None,
+        stop: Callable[[DataError], None] | None = None,
+    ) -> np.ndarray:
+        """This model's logsum for each chooser with each row of `given`, whose values stand in the columns it names
+        (the periods and duration of a tour): (choosers, rows of given). stop: see pair_logsums."""
+        n, times = choosers.height, given.height
+        logsums = self._kernel_repeated(ctx, choosers, given, unit)
+        if logsums is not None:
+            return logsums
+
+        def each(s: slice) -> pl.DataFrame:
+            pair = np.arange(s.start, s.stop)
+            return choosers[pair // times].with_columns(
+                [pl.Series(c, given[c].to_numpy()[pair % times]) for c in given.columns]
+            )
+
+        return self.row_logsums(ctx, n * times, each, unit, stop).reshape(n, times)
+
+    def _kernel_repeated(
+        self, ctx: DataContext, choosers: pl.DataFrame, given: pl.DataFrame, unit: str | None
+    ) -> np.ndarray | None:
+        """`repeated_logsums` from the compiled kernel, with what does not read the columns of `given` worked out once
+        for each chooser. None when `row_logsums` has to make every row: there are few, no kernel takes them, `given`
+        moves an end of the trip, or a chooser may have no logsum, which it knows how to tell."""
+        from .kernels.logsum_plan import repeated_inputs
+
+        n, times = choosers.height, given.height
+        ends = [self.spec.od.get("orig"), self.spec.od.get("dest")]
+        if n * times < KERNEL_MIN_PAIRS or any(has_blank(given[c]) for c in given.columns):
+            return None
+        if not all(isinstance(end, Ref) and end.ns == "chooser" and end.name in choosers.columns for end in ends):
+            return None
+        found = self._logsum_kernel("dest")
+        if isinstance(found, str):
+            return None
+        plan, run = found
+        out, stranded, step = np.empty((n, times)), 0, max(KERNEL_ROWS // times, 1)
+        for i in range(0, n, step):
+            some = choosers.slice(i, step)
+            first = some.with_columns(given[c].new_from_index(0, some.height) for c in given.columns)
+            self.check_data(ctx, first)
+            bound = Evaluator(self, ctx, first, unit)
+            if blank_refs(bound):
+                return None
+            try:
+                parts = repeated_inputs(plan, bound, given)
+            except NotPlanned:
+                return None
+            block = out[i : i + step].reshape(-1)  # a view: the rows are whole
+            for pairs, arrays in parts:
+                block[pairs], bad = run(arrays)
+                stranded += bad
+        if (no_alternative.BLANK_STOPS and not (out < np.inf).all()) or (stranded and not self.allow_stranded):
+            return None
+        computed(self.spec.name, out.size, kernel=True)
+        return out
+
     def numpy_logsums(
         self,
         ctx: DataContext,
@@ -758,21 +821,13 @@ class CompiledModel:
         to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
         None when the model or the data has no kernel (logsum_plan says which), and the
         caller computes its utilities with NumPy. stop: see pair_logsums."""
-        from .kernels.logsum_plan import inputs, plan_logsums
+        from .kernels.logsum_plan import inputs
 
-        kernels = self.__dict__.setdefault("_logsum_kernels", {})
-        if varies not in kernels:
-            try:
-                from .kernels.logsum_numba import kernel
-
-                plan = plan_logsums(self.spec, varies)
-                kernels[varies] = (plan, kernel(plan))  # or why there is none
-            except NotPlanned as exc:
-                kernels[varies] = str(exc)
-        if isinstance(kernels[varies], str):
-            refused(self.spec.name, kernels[varies])
+        found = self._logsum_kernel(varies)
+        if isinstance(found, str):
+            refused(self.spec.name, found)
             return None
-        plan, run = kernels[varies]
+        plan, run = found
         stop = stop or _raise
         told = self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
         try:
@@ -791,6 +846,20 @@ class CompiledModel:
             stop(self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, closed, NoAlternative))
         computed(self.spec.name, len(row), kernel=True)
         return out
+
+    def _logsum_kernel(self, varies: str) -> tuple | str:
+        """(plan, kernel) of this model's logsum for a zone that takes the od: end `varies`, or why it has none."""
+        kernels = self.__dict__.setdefault("_logsum_kernels", {})
+        if varies not in kernels:
+            try:
+                from .kernels.logsum_numba import kernel
+                from .kernels.logsum_plan import plan_logsums
+
+                plan = plan_logsums(self.spec, varies)
+                kernels[varies] = (plan, kernel(plan))
+            except NotPlanned as exc:
+                kernels[varies] = str(exc)
+        return kernels[varies]
 
     def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, stop) -> np.ndarray:
         """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
