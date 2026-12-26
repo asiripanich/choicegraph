@@ -144,6 +144,7 @@ In `runs/work_modes/calibration/`:
 | `cells.csv` | each cell: model, the CSV that gives its value, name, index, alternative, value before and after |
 | `parameters.csv` | the parameter table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
 | `targets.csv` | each target row: target, tolerance, the [observations behind it](#how-sure-is-a-target) and their error, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew |
+| `progress/` | what [`--resume`](#carry-on-a-calibration-that-stopped) goes on from |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the full runs drew it |
@@ -192,7 +193,7 @@ A later calibration of the same cells writes into that CSV again. To drop a resu
 A calibration that is stopped (Ctrl-C) or fails puts the last result, its scenario and its saved run, back as it
 was. While it runs, the last saved run waits in `runs/NAME.before`, as for any run, with its scenario beside it; one
 killed outright leaves them there, and the next calibration of the name puts the scenario back before it starts. A
-calibration of a name that is still running is refused.
+calibration of a name that is still running is refused. A stopped one [can be carried on](#carry-on-a-calibration-that-stopped).
 
 <details>
 <summary>When <code>--accept</code> refuses</summary>
@@ -207,6 +208,59 @@ calibration of a name that is still running is refused.
 
 Nothing is written when any cell is refused. If the project does not read as it should with the new files, or one can't be
 written, `--accept` puts every file back and keeps the scenario.
+
+</details>
+
+## Carry on a calibration that stopped
+
+A calibration keeps what each pass gave, so one that was stopped, that failed, or that used up its `passes:` goes on from its
+last pass:
+
+```console
+$ choicegraph calibrate work_modes
+...
+pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)
+^C
+its 2 passes are kept: choicegraph calibrate work_modes --resume carries on from there
+
+$ choicegraph calibrate work_modes --resume
+...
+  carries on after pass 2, which is run once more
+pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)
+  solved in 0.7 s (5 model calls): expects the furthest gap at 1.01 tolerances
+pass 3: 13 of 14 target rows inside, the furthest gap at 1.03 tolerances (3.0 s)
+...
+done in 15.4 s after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)
+```
+
+```{raw} html
+:file: _generated/showcase/calibration-resume.html
+```
+
+It ends in the same coefficients as a calibration that never stopped. Going on costs one pass, and the steps before the first
+model the shifts change: the models' probabilities are not kept, because they can take gigabytes, so the last pass gives them again.
+
+| To | Write |
+| --- | --- |
+| go on after Ctrl-C, a full disk or a killed process | `--resume` |
+| allow more passes than the first time | `--resume --passes 10`: ten in all, the ones done included |
+| go on after a target, a tolerance or a limit was changed | `--resume`: it starts over, and tries the best shifts so far in its second pass |
+
+`--sample` and the other options of the run are the ones it had; you need not give them again.
+
+<details>
+<summary>What it checks before it goes on</summary>
+
+- **The coefficients.** A shift goes on only if its cells hold the values it started from. When you accepted the result or edited
+  the CSV since, a shift would count twice, so it starts from 0 again; when that is so for every shift, `--resume` is refused.
+- **The calibration.** If its targets, its method, its limits or the run's options are not as they were, the output names what changed, and what
+  the passes had shown is dropped. Only the shifts are taken over.
+- **Everything else.** The pass that is run once more must give the values it gave before. If it does not, the project or its
+  data has changed, and the calibration starts over in the same way.
+- **A calibration that is done** is not carried on: every row is inside, or no move brings the values nearer.
+
+The passes are in `runs/NAME/calibration/progress/`, small files. When the last result was put back after a stop, they are beside it,
+and that result can still be accepted.
 
 </details>
 
@@ -995,6 +1049,7 @@ because it measures what each shift does before it moves.
 ```console
 $ choicegraph calibrate NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
               [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]
+$ choicegraph calibrate NAME [PROJECT] --resume [--passes N] [--name RUN]
 $ choicegraph calibrate NAME [PROJECT] --accept [--name RUN]
 $ choicegraph lint [PROJECT] --calibration NAME
 ```

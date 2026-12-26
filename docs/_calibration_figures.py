@@ -1,5 +1,5 @@
-"""The pictures of docs/calibration.md on targets from few observations, from a survey and counted from each rerun, drawn
-from what the calibrations gave (docs/calibration_output/, made with docs/capture_calibration.py and
+"""The pictures of docs/calibration.md on targets from few observations, from a survey and counted from each rerun, and
+on a calibration that was stopped, drawn from what the calibrations gave (docs/calibration_output/, made with docs/capture_calibration.py and
 docs/capture_calibration_survey.py). docs/_showcase.py calls `draw`."""
 
 from __future__ import annotations
@@ -33,6 +33,8 @@ def draw(kept: Path, out: Path) -> None:
     with (kept / "from_survey.csv").open(encoding="utf-8", newline="") as f:
         figure(out, "calibration-from-survey", _from_survey(list(csv.DictReader(f))))
     figure(out, "calibration-counted", _counted((kept / "counted.txt").read_text(encoding="utf-8")))
+    whole, resumed = ((kept / f"{name}.txt").read_text(encoding="utf-8") for name in ("from_survey", "resumed"))
+    figure(out, "calibration-resume", _resumed(whole, *resumed.split("$ choicegraph calibrate work_modes --resume\n")))
 
 
 def _sure(rows: list[dict[str, str]]) -> str:
@@ -182,3 +184,43 @@ def _counted(printed: str) -> str:
         shown = ", ".join(f"{100 * v:.1f}%" for v in values)
         said.append(f"for a target of {100 * target:.0f}%: {shown}")
     return svg(bottom + 26, f"The share in each pass, {'; '.join(said)}", body)
+
+
+def _resumed(whole: str, stopped: str, resumed: str) -> str:
+    """The passes of a calibration that never stopped, above those of one that was stopped and then carried on."""
+    lanes = [("never stopped", whole), ("stopped in pass 3", stopped), ("then --resume", resumed)]
+    done = [re.findall(r"^pass (\d+): (\d+ of \d+) target rows inside", printed, re.M) for _, printed in lanes]
+    left, wide, tall, gap, top = 150, 112, 40, 10, 62
+    x = lambda n: left + (wide + gap) * (n - 1)
+    body = [text(0, 16, "Stopped after two passes, and carried on: the same end", "cg-title")]
+    last = max(int(n) for n, _ in done[0])
+    body += [text(x(n) + wide / 2, top - 14, f"pass {n}", "cg-tick", "middle") for n in range(1, last + 1)]
+    for k, ((name, _), passes) in enumerate(zip(lanes, done)):
+        y = top + k * (tall + 18)
+        body.append(text(0, y + tall / 2 + 4, name))
+        for n, inside in passes:
+            again = k == 2 and (n, inside) in done[1]
+            body += [
+                f'<rect class="{"cg-again" if again else "cg-f-soft" if k == 2 else "cg-within"}" x="{x(int(n))}" y="{y}" width="{wide}" '
+                f'height="{tall}" rx="6"/>',
+                text(
+                    x(int(n)) + wide / 2,
+                    y + tall / 2 + 4,
+                    "once more" if again else f"{inside} inside",
+                    "cg-label",
+                    "middle",
+                ),
+            ]
+        if k == 1:
+            at = x(int(passes[-1][0]) + 1)
+            body += [
+                f'<rect class="cg-cut" x="{at}" y="{y}" width="{wide / 2}" height="{tall}" rx="6"/>',
+                text(at + wide / 2 + 10, y + tall / 2 + 4, "Ctrl-C"),
+            ]
+        else:
+            body.append(text(x(last) + wide + 14, y + tall / 2 + 4, "done", "cg-value"))
+    said = (
+        f"A calibration that never stopped takes {last} passes. The same one stopped in pass 3 and carried on runs pass 2 "
+        f"once more, then passes 3 and 4, and gives the same numbers"
+    )
+    return svg(top + 3 * (tall + 18), said, body)
