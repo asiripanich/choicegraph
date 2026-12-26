@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Demand and supply loops" href="models/loops.html"><link rel="prev" title="Calibration" href="calibration.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Concepts" href="concepts/index.html"><link rel="prev" title="Segments" href="segments.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/studies.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -225,6 +225,8 @@
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
@@ -237,21 +239,28 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
-<ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
-<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
-<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Studies</a></li>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Studies: how sure is it?</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
@@ -405,6 +414,8 @@ far each result can move and <strong>which number moves it most</strong>:</p>
   <text class="cg-code" x="722" y="178" text-anchor="middle">runs/fares_and_fuel/report.html</text>
 </svg>
 </div>
+<p>A <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> is one change you choose. A study draws many values for numbers you are not sure of, for the
+base or for a scenario against it.</p>
 <section id="write-one">
 <h2>Write one<a class="headerlink" href="#write-one" title="Link to this heading">¶</a></h2>
 <p>A study is one file, <code class="docutils literal notranslate"><span class="pre">studies/NAME.yaml</span></code> in the project:</p>
@@ -843,23 +854,23 @@ cores: four at once, 0.5 GB each. It left 124 MB. The tables for everyone add 14
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="models/loops.html">
+          <a class="next-page" href="concepts/index.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Demand and supply loops</div>
+                <div class="title">Concepts</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="calibration.html">
+          <a class="prev-page" href="segments.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Calibration</div>
+                <div class="title">Segments</div>
                 
               </div>
             </a>

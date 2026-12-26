@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Segments" href="segments.html"><link rel="prev" title="Explain a choice" href="explain.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Segments" href="segments.html"><link rel="prev" title="Calibration" href="calibration.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/scenarios.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -225,6 +225,8 @@
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
@@ -237,21 +239,28 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
-<ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Scenarios</a></li>
-<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul class="current">
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
@@ -381,6 +390,35 @@ under <code class="docutils literal notranslate"><span class="pre">scenarios/</s
 </svg>
 </div>
 <p>The two runs use the same seed and the same households, so they differ only by what the scenario changes.</p>
+<p>Scenarios, <a class="reference internal" href="segments.html"><span class="std std-doc">segments</span></a> and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> answer three different questions about the future:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>The question</p></th>
+<th class="head"><p>You write</p></th>
+<th class="head"><p>New runs</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Scenario</strong></p></td>
+<td><p>What happens if fuel costs more?</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code>: what changes</p></td>
+<td><p>one for each scenario</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Segment</strong></p></td>
+<td><p>Who gains and who loses?</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>: a part of the population</p></td>
+<td><p>none, it counts runs you have</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Study</strong></p></td>
+<td><p>How sure is that result?</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">studies/NAME.yaml</span></code>: how uncertain the numbers are</p></td>
+<td><p>many, each with other numbers</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p><strong>Coming from ActivitySim:</strong> there, a scenario is usually a copy of the configs folder with a few files changed.
 Here it is one file with only the changes, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts its results beside the base run's.</p>
 <figure class="cg-video">
@@ -871,14 +909,14 @@ scenarios: one file with the ranges and one command that makes all the runs.</p>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="explain.html">
+          <a class="prev-page" href="calibration.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Explain a choice</div>
+                <div class="title">Calibration</div>
                 
               </div>
             </a>

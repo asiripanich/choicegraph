@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Calibration" href="calibration.html"><link rel="prev" title="Scenarios" href="scenarios.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Studies" href="studies.html"><link rel="prev" title="Scenarios" href="scenarios.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/segments.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -225,6 +225,8 @@
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
@@ -237,21 +239,28 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
-<ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
-<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Segments</a></li>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
@@ -381,6 +390,8 @@ counties, work trips by transit. <code class="docutils literal notranslate"><spa
 </div>
 <p>Free transit brings everyone's transit share up by 4.4 points, and that of poorer households in two counties by 7.3: the
 average hides who gains.</p>
+<p>A segment changes nothing in the model. To change something, write a <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a>; to see how sure a result is,
+write a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>.</p>
 <section id="write-one">
 <h2>Write one<a class="headerlink" href="#write-one" title="Link to this heading">¶</a></h2>
 <p>Segments stand in one file, <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> in the project, a name and its filters each:</p>
@@ -625,12 +636,12 @@ their tables for the segments that are in <code class="docutils literal notransl
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="calibration.html">
+          <a class="next-page" href="studies.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Calibration</div>
+                <div class="title">Studies</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

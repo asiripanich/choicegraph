@@ -225,6 +225,8 @@
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
@@ -237,21 +239,28 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
-<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
-<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
@@ -388,20 +397,26 @@ been reviewed by a person. Check results against a model you trust before relyin
 <tr class="row-even"><td><p>change a model</p></td>
 <td><p><a class="reference internal" href="models/index.html"><span class="std std-doc">Writing a model</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>read and edit a project in the browser (experimental)</p></td>
-<td><p><a class="reference internal" href="ui.html"><span class="std std-doc">The browser app</span></a></p></td>
-</tr>
-<tr class="row-even"><td><p>calibrate coefficients to observed targets</p></td>
-<td><p><a class="reference internal" href="calibration.html"><span class="std std-doc">Calibration</span></a></p></td>
-</tr>
 <tr class="row-odd"><td><p>fit coefficients to a survey (experimental)</p></td>
 <td><p><a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>run a big region, or many scenarios</p></td>
-<td><p><a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a>, <a class="reference internal" href="scenarios.html"><span class="std std-doc">Scenarios</span></a></p></td>
+<tr class="row-even"><td><p>read, edit and run a project in the browser (experimental)</p></td>
+<td><p><a class="reference internal" href="ui.html"><span class="std std-doc">The browser app</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>know why someone chose what they chose</p></td>
+<tr class="row-odd"><td><p>run a big region</p></td>
+<td><p><a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>know why someone chose what they chose</p></td>
 <td><p><a class="reference internal" href="explain.html"><span class="std std-doc">Explain a choice</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>calibrate coefficients to observed targets</p></td>
+<td><p><a class="reference internal" href="calibration.html"><span class="std std-doc">Calibration</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>see what a policy changes</p></td>
+<td><p><a class="reference internal" href="scenarios.html"><span class="std std-doc">Scenarios</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>see whom it helps and whom it hurts</p></td>
+<td><p><a class="reference internal" href="segments.html"><span class="std std-doc">Segments</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>know how sure a forecast is</p></td>
 <td><p><a class="reference internal" href="studies.html"><span class="std std-doc">Studies</span></a></p></td>
@@ -705,6 +720,12 @@ saved run. <a class="reference internal" href="mtc-loop.html"><span class="std s
 </pre></div>
 </div>
 </details>
+<div class="toctree-wrapper compound">
+</div>
+<div class="toctree-wrapper compound">
+</div>
+<div class="toctree-wrapper compound">
+</div>
 <div class="toctree-wrapper compound">
 </div>
 <div class="toctree-wrapper compound">
