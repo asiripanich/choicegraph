@@ -532,6 +532,71 @@ target held within two tolerances.</p></li>
 again. It needs micro mode, and it is what the MTC and SANDAG examples use.</p></li>
 </ul>
 <p>They take <code class="docutils literal notranslate"><span class="pre">balance:</span> <span class="pre">match</span></code> only.</p>
+<p>In a round of ctramp or daysim everyone chooses again, but part of what a round needs is known from the one before. A
+price changes which zones a person looks at, not how easy a zone is to reach. So the mode choice logsum of each zone that
+a person draws again is read from the last round, and only the new ones are worked out:</p>
+<div class="cg-figure">
+<svg role="img" aria-label="The zones that one worker draws in three rounds: all five logsums are worked out in round 1, and only that of the one newzone in rounds 2 and 3" font-family="Inter, system-ui, sans-serif" font-size="13" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 196">
+  <text class="cg-name" fill="var(--cg-ink, #17141f)" x="10" y="36">round 1</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="110" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="181" y="36" text-anchor="middle">zone 12: worked out</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="260" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="331" y="36" text-anchor="middle">zone 40: worked out</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="410" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="481" y="36" text-anchor="middle">zone 87: worked out</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="560" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="631" y="36" text-anchor="middle">zone 203: worked out</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="710" y="12" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="781" y="36" text-anchor="middle">zone 311: worked out</text>
+  <text class="cg-name" fill="var(--cg-ink, #17141f)" x="10" y="84">round 2</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="110" y="60" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="181" y="84" text-anchor="middle">zone 12: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="260" y="60" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="331" y="84" text-anchor="middle">zone 40: read</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="410" y="60" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="481" y="84" text-anchor="middle">zone 95: worked out</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="560" y="60" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="631" y="84" text-anchor="middle">zone 203: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="710" y="60" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="781" y="84" text-anchor="middle">zone 311: read</text>
+  <text class="cg-name" fill="var(--cg-ink, #17141f)" x="10" y="132">round 3</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="110" y="108" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="181" y="132" text-anchor="middle">zone 12: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="260" y="108" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="331" y="132" text-anchor="middle">zone 40: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="410" y="108" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="481" y="132" text-anchor="middle">zone 95: read</text>
+  <rect fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-line, #e6e3ec)" x="560" y="108" width="142" height="38" rx="7"/>
+  <text fill="var(--cg-mid, #5e596b)" x="631" y="132" text-anchor="middle">zone 203: read</text>
+  <rect fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5" x="710" y="108" width="142" height="38" rx="7"/>
+  <text font-weight="600" fill="var(--cg-ink, #17141f)" x="781" y="132" text-anchor="middle">zone 340: worked out</text>
+  <text fill="var(--cg-mid, #5e596b)" x="435" y="182" text-anchor="middle">The mode choice logsum of each zone that one worker draws, with 5 draws in place of the usual 30.</text>
+</svg>
+</div>
+<p>How many are drawn again depends on how the run draws (workplace location of 500,000 MTC households, <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> with 10 rounds,
+4 cores in the cloud):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Draws</p></th>
+<th class="head"><p>Zones drawn in the round before</p></th>
+<th class="head"><p>School and workplace location</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>explicit error terms (<code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, the default)</p></td>
+<td><p>92% in round 2, 99% in round 10</p></td>
+<td><p>190 s → 132 s</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code>, as in ActivitySim</p></td>
+<td><p>25% in round 2, 67% in round 10</p></td>
+<td><p>160 s → 141 s</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The choices are the same as when every logsum is worked out again. The step holds the last round's logsums while it runs, about
+0.3 KB for a person: with the MTC region's 4 million workers it peaked at 3.6 GB in place of 2.5 GB, less than the steps after it take.</p>
 </section>
 </section>
 <section id="results-and-saved-prices">

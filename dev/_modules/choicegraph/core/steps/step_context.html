@@ -344,6 +344,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">...data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataContext</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">CompiledModel</span><span class="p">,</span> <span class="n">compile_model</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataError</span><span class="p">,</span> <span class="n">SpecError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...kept_logsums</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeptLogsums</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...narrow</span><span class="w"> </span><span class="kn">import</span> <span class="n">WEIGHT</span><span class="p">,</span> <span class="n">narrow_frame</span><span class="p">,</span> <span class="n">weighted</span><span class="p">,</span> <span class="n">widen</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...rng</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomStreams</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChoiceModel</span><span class="p">,</span> <span class="n">Lookup</span>
@@ -574,8 +575,10 @@
         <span class="n">redraw</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">shadow</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">stream</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">kept</span><span class="p">:</span> <span class="n">KeptLogsums</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChoiceResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""StepContext.run() on these rows."""</span>
+<span class="w">        </span><span class="sd">"""StepContext.run() on these rows. kept: the logsums a kind that runs the model on them round after round</span>
+<span class="sd">        hands from one round to the next (KeptLogsums)."""</span>
         <span class="k">return</span> <span class="n">run_prepared</span><span class="p">(</span>
             <span class="n">compiled</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">ready</span><span class="p">,</span>
@@ -588,6 +591,7 @@
             <span class="n">together</span><span class="o">=</span><span class="n">together</span><span class="p">,</span>
             <span class="n">shadow</span><span class="o">=</span><span class="n">shadow</span><span class="p">,</span>
             <span class="n">stream</span><span class="o">=</span><span class="n">stream</span><span class="p">,</span>
+            <span class="n">kept</span><span class="o">=</span><span class="n">kept</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">row_chunks</span><span class="p">(</span>

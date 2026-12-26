@@ -1077,6 +1077,13 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_row_kernel</span></div>
 
 
+<div class="viewcode-block" id="CompiledModel.many_pairs">
+<a class="viewcode-back" href="../../api/engine.html#choicegraph.engine.CompiledModel.many_pairs">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">many_pairs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether so many pairs are worth a logsum kernel."""</span>
+        <span class="k">return</span> <span class="n">n</span> <span class="o">&gt;=</span> <span class="n">KERNEL_MIN_PAIRS</span></div>
+
+
 <div class="viewcode-block" id="CompiledModel.pair_logsums">
 <a class="viewcode-back" href="../../api/engine.html#choicegraph.engine.CompiledModel.pair_logsums">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">pair_logsums</span><span class="p">(</span>
@@ -1089,12 +1096,14 @@
         <span class="n">unit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">varies</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"dest"</span><span class="p">,</span>
         <span class="n">stop</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">DataError</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">among</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]): the zone takes the place of the</span>
 <span class="sd">        chooser's od.dest (with varies="orig": od.orig, for a logsum from the zone). A compiled kernel works them out,</span>
 <span class="sd">        or NumPy a block at a time when there are few of them or the model or its data has no kernel. stop: called with</span>
-<span class="sd">        the error of choosers who have no logsum, in place of raising it."""</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">KERNEL_MIN_PAIRS</span><span class="p">:</span>
+<span class="sd">        the error of choosers who have no logsum, in place of raising it. among: how many pairs these are some of, when</span>
+<span class="sd">        the others' logsums are known (KeptLogsums): it decides on the kernel, whose rounding is not quite NumPy's."""</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">many_pairs</span><span class="p">(</span><span class="n">among</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)):</span>
             <span class="n">via</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">draws_via</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_logsum_kernel</span><span class="p">(</span><span class="n">varies</span><span class="p">),</span> <span class="nb">str</span><span class="p">):</span>
                 <span class="n">via</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pairs_via</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">choosers</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">zone_ids</span><span class="p">,</span> <span class="n">zone</span><span class="p">,</span> <span class="n">unit</span><span class="p">,</span> <span class="n">varies</span><span class="p">,</span> <span class="n">stop</span><span class="p">)</span>

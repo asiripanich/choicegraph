@@ -552,7 +552,7 @@ is prepared at once. Pick the call by what the kind does:</p>
 </tr>
 <tr class="row-even"><td><p>calls the model more than once on the same rows (shadow price rounds)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">prepared</span> <span class="pre">=</span> <span class="pre">step.prepare(model,</span> <span class="pre">rows=None)</span></code> once, then <code class="docutils literal notranslate"><span class="pre">prepared.run(compiled,</span> <span class="pre">...)</span></code> or <code class="docutils literal notranslate"><span class="pre">prepared.model_chunks(compiled,</span> <span class="pre">...)</span></code> as often as it needs</p></td>
-<td><p>the python prepare function and the related tables are made once; each run reads the skims as they are then (a derived column of a table that reads a skim is part of the rows, and keeps its value)</p></td>
+<td><p>the python prepare function and the related tables are made once; each run reads the skims as they are then (a derived column of a table that reads a skim is part of the rows, and keeps its value). When every run has the same choosers and skims, <code class="docutils literal notranslate"><span class="pre">kept=KeptLogsums(rounds)</span></code> in each hands the logsums of the zones drawn to the next</p></td>
 </tr>
 <tr class="row-odd"><td><p>prepared its choosers itself</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">step.chunks(compiled,</span> <span class="pre">data,</span> <span class="pre">choosers)</span></code></p></td>
