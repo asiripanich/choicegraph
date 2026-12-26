@@ -34,6 +34,8 @@ they refuse, as a setting of its school escorting changed. Import ActivitySim co
   from there to edit it, and **Show in the graph** in its menu leads back.
 - The page of `choicegraph graph -o page.html`, also the `graph.html` of a run, has the same drawing. It opens on a phone too, and is a third of the
   size (240 KB, was 700 KB), as it no longer carries vis-network.
+- **Try the app** in the documentation: a demo of the browser app to click through with nothing installed. Change a number, run it and compare. Its
+  results are prepared: the docs site records them from the app at every build.
 - A saved run's folder has `progress.jsonl`: a line as each step starts and ends, also in each pass of a calibration, for a
   program that follows the run.
 - `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
