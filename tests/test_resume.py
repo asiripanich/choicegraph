@@ -555,6 +555,8 @@ def test_the_command_says_what_cannot_go_together(city, tmp_path, capsys):
     assert run_cli("--from", tmp_path / "ck", "--mode", "fractional", "--no-save") == 2
     out = capsys.readouterr().err
     assert "--mode cannot go with --from" in out
+    assert run_cli("--from", tmp_path / "ck", "--seed", "0", "--no-save") == 2  # 0 is a seed as any other
+    assert "--seed cannot go with --from" in capsys.readouterr().err
     coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
     choicegraph.open(city, options={"households": 30}).run_until("accessibility", save=tmp_path / "ck2")
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))

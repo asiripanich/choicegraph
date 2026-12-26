@@ -130,9 +130,9 @@ class RunRequest:
         """Which of these the request sets, as flags; --checkpoint none, against project.yaml's, asks for nothing."""
         flags = {"resume_from": "--from", "options": "--option"}
         asked = {n: getattr(self, n) for n in names if (n, getattr(self, n)) != ("checkpoint", "none")}
-        return [
-            flags.get(n, f"--{n.replace('_', '-')}") for n, value in asked.items() if value not in (None, False, {})
-        ]
+        # by identity: a seed of 0 is given, and 0 == False
+        given = [n for n, value in asked.items() if value is not None and value is not False and value != {}]
+        return [flags.get(n, f"--{n.replace('_', '-')}") for n in given]
 
     def check(self) -> None:
         """Refuse what cannot go together, before anything is read."""
