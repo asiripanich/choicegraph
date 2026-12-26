@@ -169,6 +169,7 @@ class Translator(ast.NodeTransformer):
         self.of_alternatives = of_alternatives
         self.remarks: list[str] = []
         self.python = True  # whether the row is Python's, or pandas.eval's
+        self.asked: set[str] = set()  # the named tables that the row asks if they have a value
         self.made: dict[str, ast.expr] = {}
         self.zeros: set[str] = set()  # those of them that are 0 for every chooser
         self.reach: dict[str, str] = {}
@@ -180,11 +181,35 @@ class Translator(ast.NodeTransformer):
         # an @ row is Python's, as those are that make columns; the others are pandas.eval's
         self.python = text.startswith("@") or self.on_table
         try:
-            tree = self.visit(parse(text.removeprefix("@"), python=self.python))
+            return self.read(parse(text.removeprefix("@"), python=self.python))
         except UNREADABLE as exc:
             raise ImportError_(str(exc)) from exc
+
+    def read(self, row: ast.expr) -> ast.expr:
+        """The tree of a row in choicegraph's names."""
+        self.asked = self._asked(row)
+        tree = self.visit(row)
+        tree.asked = self.asked
         self.about_zones(tree)
         return tree
+
+    def _asked(self, row: ast.expr) -> set[str]:
+        """The named tables that a row asks if they have a value, itself or in what an earlier row made: c.NAME[key] stops
+        the run at a key that the table does not have, where map(NAME).fillna(0) is 0."""
+        if not any(isinstance(value, NamedTable) for value in self.constants.values()):
+            return set()  # as for most rows
+
+        def names(tree: ast.AST) -> set[str]:
+            return {str(getattr(n, "id", getattr(n, "attr", ""))) for n in ast.walk(tree)}
+
+        asked = {name for n in ast.walk(row) if isinstance(n, ast.Call) and _asks(n) for name in names(n)}
+        tables = [self.constants.get(name) for name in asked]
+        for name in asked & self.made.keys():
+            tables += [getattr(node, "table", None) for node in ast.walk(self.made[name])]
+        found = {table.cname for table in tables if isinstance(table, NamedTable)}
+        for name in names(row) & self.made.keys():  # a row that reads _none, from _none@_wait.isna()
+            found |= getattr(self.made[name], "asked", set())
+        return found
 
     def say(self, remark: str) -> None:
         """Something that the report has to say of the row."""
@@ -217,7 +242,8 @@ class Translator(ast.NodeTransformer):
         """What a name reads as. column: it is written df.name, so it is no coefficient and no constant; code: it is
         only compared for being equal, so a constant is its plain number."""
         if name in self.made and not (column and self.on_table):
-            return self.made[name]
+            made = self.made[name]
+            return self._written_out(copy.deepcopy(made)) if self.asked else made
         if name in self.names:
             target = self.names[name]
             return ast.Constant(target) if isinstance(target, (int, float)) else attribute(*target.split(".", 1))
@@ -267,7 +293,23 @@ class Translator(ast.NodeTransformer):
         if not (isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)):
             table.book.computed_key(table)
             return None
-        return ast.Subscript(attribute("c", table.book.use(table)), key, ast.Load())
+        found = ast.Subscript(attribute("c", table.book.use(table)), key, ast.Load())
+        found.table = table  # type: ignore[attr-defined]
+        return self._written_out(found)
+
+    def _written_out(self, tree: ast.expr) -> ast.expr:
+        """tree with the tables written out that the row asks for a value, a blank for a key that they lack."""
+        asked, blank = self.asked, self.BLANK
+
+        class WriteOut(ast.NodeTransformer):
+            def visit_Subscript(self, node):
+                table = getattr(node, "table", None)
+                if table is None or table.cname not in asked:
+                    return node
+                table.book.may_lack_a_key(table)
+                return _from_table(table, node.slice, blank)
+
+        return WriteOut().visit(tree)
 
     def visit_Name(self, node, code: bool = False):
         if node.id in self.BARE:
@@ -610,10 +652,7 @@ class Translator(ast.NodeTransformer):
         key = self.visit(x)
         if isinstance(table, NamedTable) and (found := self._lookup(table, key)) is not None:
             return found
-        out = self.BLANK
-        for k, v in reversed(list(table.items())):
-            out = call("where", ast.Compare(key, [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), out)
-        return out
+        return _from_table(table, key, self.BLANK)
 
     def _cut(self, x: ast.expr, options: dict[str, Any], blank: bool = True) -> ast.expr:
         """pd.cut(x, bins=, labels=): the label of the bin, and a blank outside the bins or where x is one. right=False
@@ -685,6 +724,12 @@ def _timetable_call(name: str, args: list[ast.expr]) -> ast.expr:
     if got != hours:
         raise ImportError_(f"tt.{name} with hours {got}, expected {hours}")
     return attribute("tt", feature)
+
+
+def _asks(node: ast.Call) -> bool:
+    """Does a call ask if what it is given is a blank."""
+    asks = ("isna", "isnull", "notna", "notnull", "isnan", "fillna", "fmin", "fmax")
+    return isinstance(node.func, ast.Attribute) and node.func.attr in asks
 
 
 def _between(x: ast.expr, lower: ast.expr | None, upper: ast.expr | None) -> ast.expr:
@@ -962,6 +1007,13 @@ def _as_type(x: ast.expr, node: ast.Call) -> ast.expr:
     if kind.endswith(".dtype"):  # the categories of another column: a value stays itself
         return x
     raise ImportError_(f"astype({text})")
+
+
+def _from_table(table: Mapping, key: ast.expr, other: ast.expr) -> ast.expr:
+    """The table's value for the key, and `other` for a key that it does not have."""
+    for k, v in reversed(list(table.items())):
+        other = call("where", ast.Compare(key, [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), other)
+    return other
 
 
 def _filled(x: ast.expr, value: ast.expr) -> ast.expr:

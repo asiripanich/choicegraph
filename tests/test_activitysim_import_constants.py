@@ -2,8 +2,10 @@
 
 import ast
 
+import pytest
 import yaml
 
+from choicegraph.extensions.activitysim.importer.annotate import State, translate_rows
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.constants import NamedFloat, NamedTable
 from choicegraph.extensions.activitysim.importer.translator import Translator
@@ -69,6 +71,44 @@ def test_a_table_read_by_a_column_is_indexed_and_one_read_by_a_computed_value_is
     third = "where(chooser.area + 1 == 3, 13.3, 0 / 0)"  # blank for a key the table does not have
     assert computed == f"where(chooser.area + 1 == 1, 5.5, where(chooser.area + 1 == 2, 9.5, {third}))"
     assert "WAIT" in cfgs.constants.read
+
+
+@pytest.mark.parametrize(
+    "asim, ours",
+    [
+        ("df.area.map(WAIT).fillna(0)", "where({one}, 5.5, where({two}, 9.5, 0))"),
+        ("df.area.map(WAIT).isna()", "isnull(where({one}, 5.5, where({two}, 9.5, 0 / 0)))"),
+        ("np.where(df.area.map(WAIT).isna(), 0, df.area.map(WAIT))", "where({one}, 5.5, where({two}, 9.5, 0))"),
+        ("np.where(df.area.map(WAIT).notna(), df.area.map(WAIT), 5)", "where(not isnull({wait}), {wait}, 5)"),
+        ("np.where(df.area.map(WAIT).isna(), 5, df.area.map(WAIT) * 2)", "where(isnull({wait}), 5, {wait} * 2)"),
+        ("(df.area.map(WAIT) * 2).fillna(0)", "where(isnull({wait} * 2), 0, {wait} * 2)"),
+        ("np.where(_wait.notna(), _wait, 5)", "where(not isnull({wait}), {wait}, 5)"),
+        ("np.where(_none, 5, _wait * 2)", "where(isnull({wait}), 5, {wait} * 2)"),
+    ],
+)
+def test_a_table_that_may_lack_a_key_is_written_out(tmp_path, asim, ours):
+    """c.WAIT[chooser.area] stops the run at an area that the table does not have, which the row gives a value."""
+    cfgs = _configs(tmp_path, m={"WAIT": {1: 5.5, 2: 9.5}})
+    translator = Translator(cfgs.yaml("m")["CONSTANTS"])
+    for temporary, text in (("_wait", "@df.area.map(WAIT)"), ("_none", "@_wait.isna()")):  # what earlier rows made
+        translator.made[temporary] = translator.translate(text)
+    got = ast.unparse(translator.translate(f"@{asim}"))
+    wait = "where(chooser.area == 1, 5.5, where(chooser.area == 2, 9.5, 0 / 0))"
+    assert got == ours.format(one="chooser.area == 1", two="chooser.area == 2", wait=wait)
+    assert "WAIT" in cfgs.constants.why
+
+
+def test_a_table_keeps_its_name_where_a_row_asks_for_the_blanks_of_something_else(tmp_path):
+    cfgs = _configs(tmp_path, m={"WAIT": {1: 5.5, 2: 9.5}})
+    got = _text(cfgs.yaml("m")["CONSTANTS"], "@df.hours.fillna(0) * df.area.map(WAIT)")
+    assert got == "where(isnull(chooser.hours), 0, chooser.hours) * c.WAIT[chooser.area]"
+
+
+def test_a_preprocessors_row_gives_a_value_to_the_keys_that_a_table_lacks(tmp_path):
+    cfgs = _configs(tmp_path, m={"WAIT": {1: 5.5}})
+    state = State(constants=cfgs.yaml("m")["CONSTANTS"], columns={"persons": set(), "households": {"cars"}})
+    got = translate_rows([("wait", "(households.cars.map(WAIT) * 2).fillna(0)")], "persons", state).derived["wait"]
+    assert got == "where(isnull({0} * 2), 0, {0} * 2)".format("where(household.cars == 1, 5.5, None)")
 
 
 def test_constants_yaml_has_the_names_the_written_files_read_and_the_report_says_the_rest(tmp_path):

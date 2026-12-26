@@ -524,6 +524,7 @@ as `c.costPerMile` in the specs, so a fuel cost is one number to change.
 - the configs folder's own `constants.yaml` (`PTYPE_FULL` and other codes),
 - lists, text, and tables of whole numbers named `*_MAP` (a mode name to its code),
 - a table indexed by a computed value,
+- a table in a row that gives a value to the keys it lacks (`df.area_type.map(WAIT).fillna(0)`), or asks for them (`.notna()`),
 - a number the accessibility step reads (that step does not read `constants.yaml` yet),
 - a constant a spec only compares with `==`, `!=` or `in` (`ID_SAN_FRANCISCO`).
 

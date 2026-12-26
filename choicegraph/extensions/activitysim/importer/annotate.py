@@ -1027,8 +1027,7 @@ def translate_rows(rows: list[tuple[str, str]], table: str, state: State, into: 
             if again:  # x = f(x): the earlier definition is what the row reads
                 state.temps[target] = ast.parse(result.derived[target], mode="eval").body
             try:
-                tree = translator.visit(row)
-                translator.about_zones(tree)
+                tree = translator.read(row)
             finally:
                 if again:
                     state.temps.pop(target, None)

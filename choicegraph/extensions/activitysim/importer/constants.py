@@ -73,6 +73,9 @@ class NamedTable(dict):
     cname: str
     book: "Book"
 
+    def __deepcopy__(self, memo: dict) -> "NamedTable":
+        return self  # a copy of an expression that reads it tells the same Book
+
 
 Named = (NamedInt, NamedFloat)
 
@@ -152,6 +155,9 @@ class Book:
 
     def computed_key(self, v) -> None:
         self.why.setdefault(v.cname, "tables indexed by a computed value, not a column")
+
+    def may_lack_a_key(self, v) -> None:
+        self.why.setdefault(v.cname, "tables whose missing keys a row gives a value")
 
     def plain_for(self, constants: dict, step: str) -> dict:
         """`constants` as plain values, for a step that cannot read constants.yaml (its own expressions)."""
