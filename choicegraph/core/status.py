@@ -28,6 +28,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..errors import SpecError
 from ..machine.memory import no_garbage_collection
@@ -38,6 +39,9 @@ from .packages.runplan import RunPlan, first_change, make_run_plan, saved as sav
 from .reporting.colour import mark
 from .saved import resume, runs
 from .saved.checkpoints import checkpoints_of
+
+if TYPE_CHECKING:
+    from .lint.graph import SystemGraph
 
 
 @dataclass
@@ -70,12 +74,17 @@ class Status:
 
 @no_garbage_collection()  # it keeps nearly all it makes: the models of the lint and its own
 def status(
-    run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | Path | None = None
+    run: str | Path,
+    project: str | Path | None = None,
+    flow: str | None = None,
+    scenario: str | Path | None = None,
+    graph: "SystemGraph | None" = None,
 ) -> Status:
     """Compare a saved run with the project as it is now. flow: the flow of run: to compare with (None: the flow
     the run ran, so an edit that moves a stage to another flow shows as a changed run order). scenario: the
     scenario to compare with (None: the one the run ran, if any; of a file given by its path, that file, or the run's own
-    copy once it is gone)."""
+    copy once it is gone). graph: what `describe` gives for the project as it is now, without a scenario, from who has it
+    already; it takes the most time here, and is made again when the run is of another flow or packages, or of a scenario."""
     from .lint.graph import describe
     from .settings.project_decl import ProjectDecl
 
@@ -101,7 +110,8 @@ def status(
     scenario = scenario or runs.scenario_of(folder, meta, root)
     decl = ProjectDecl.load(root, None, flow, scenario)
     models = Models(decl, decl.declarations(packages))
-    graph = describe(root, packages, flow=flow, scenario=scenario)
+    if graph is None or scenario or (graph.flow, graph.packages) != (decl.flow, packages):
+        graph = describe(root, packages, flow=flow, scenario=scenario)
 
     declared = models.declarations.packages
     steps = {node_id(name, i): step for name in packages for i, step in enumerate(declared[name].steps)}

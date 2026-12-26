@@ -11,9 +11,13 @@ import csv
 import io
 import math
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..errors import SpecError
 from .runner import summarise
+
+if TYPE_CHECKING:
+    from ..core.lint.graph import SystemGraph
 
 ROWS = 300  # rows of a table sent to the page
 
@@ -84,8 +88,9 @@ def _steps(folder: Path) -> list[dict]:
     return list(out.values())
 
 
-def run_view(root: Path, name: str) -> dict:
-    """One saved run: what run.json says, its steps, its summaries, and what an edit made stale."""
+def run_view(root: Path, name: str, graph: "SystemGraph | None" = None) -> dict:
+    """One saved run: what run.json says, its steps, its summaries, and what an edit made stale. graph: the project's
+    (core.status)."""
     from ..core.saved import runs
     from ..core.world.layout import Layout
 
@@ -101,7 +106,7 @@ def run_view(root: Path, name: str) -> dict:
         try:
             from ..core.status import status
 
-            s = status(folder, root)
+            s = status(folder, root, graph=graph)
             stale = {"stale": [x.to_json() for x in s.stale], "gone": list(s.gone), "error": None}
         except (SpecError, OSError, KeyError, ValueError) as exc:
             stale["error"] = str(exc)
