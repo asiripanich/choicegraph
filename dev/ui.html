@@ -732,10 +732,30 @@ failed in. On the right are the project's saved runs, as <code class="docutils l
 A <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> made by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span></code> is listed too; it opens on the <a class="reference internal" href="#compare">Compare</a> tab, as Results opens single runs.</p>
 <section id="a-calibration">
 <h3>A calibration<a class="headerlink" href="#a-calibration" title="Link to this heading">¶</a></h3>
-<p><img alt="the Run screen while a calibration goes on: the steps of pass 1 done, mandatory_tour_scheduling_work of pass 2 running, and what the calibration prints" src="_images/ui-calibrate.png" /></p>
-<p>Start a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a> from the command line; the app does not start one. The Run screen follows it as it
-follows any run, with each step's pass beside its name, and <strong>Stop</strong> puts the last result back. A finished calibration
-is a run and a scenario of its name: the Results tab opens <a class="reference internal" href="#the-report-of-a-calibration">its report</a>, and the Compare tab puts it beside other runs.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-calibrate.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/cc1527bb361d230e121e01560784c593e929a47b/videos/app-calibrate.mp4" aria-label="Video: Calibrate in the browser, 1:08"></video>
+<figcaption><strong>Video, 1:08.</strong> See what a calibration will do, start it, stop it, carry it on, and open its report. Recorded with the development version, December 2026, with made-up targets; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><strong>Calibrate it</strong>, beside <strong>Run the model</strong>, starts a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a>. You write its file and its targets first
+(<a class="reference internal" href="calibration.html#write-the-calibration"><span class="std std-ref">how to</span></a>); the app lists what it finds in <code class="docutils literal notranslate"><span class="pre">calibrations/</span></code>. The targets in these pictures are made up.</p>
+<p><img alt="the calibrations of a project, one picked, and what it will do: move 31 numbers of tour_mode_choice, run 31 of 45 steps, compare 27 target rows, again until every row is met" src="_images/ui-calibrate-plan.png" /></p>
+<p><strong>Before it starts</strong>, pick one to see what it will do, in three boxes: the numbers it may <strong>move</strong>, the steps it then <strong>runs</strong> again
+(marked in the run order), and the target rows it <strong>compares</strong> with. Open a line under them for each target with its sample, how far
+each number may move, and the warnings about targets that rest on few observations. When something in the file is wrong, it says what, and the
+button waits. For a quick try, type a number of households.
+Targets <a class="reference internal" href="calibration.html#targets-from-a-survey"><span class="std std-ref">from a survey</span></a> show as they were worked out last, or are worked out as you pick the calibration.</p>
+<p><img alt="a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></p>
+<p><strong>While it runs</strong>, each pass has a bar with how many target rows it met. The pass that it keeps at the end is marked. <strong>See the report</strong>
+opens <a class="reference internal" href="#the-report-of-a-calibration">its report</a> once it is done. Your project does not change until you accept the result, with the command that the report shows.</p>
+<p><img alt="a stopped calibration: its two passes, the last result put back, and a button that carries on from pass 2" src="_images/ui-calibrate-stopped.png" /></p>
+<p><strong>When it stopped</strong>, by <strong>Stop</strong> or a failure, the last result is back as it was, and the passes are kept: <strong>Carry on from pass 2</strong> goes on
+from there (<a class="reference internal" href="calibration.html#carry-on-a-calibration-that-stopped"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--resume</span></code></span></a>). One that used up its passes can have more in the same way.
+If its targets changed since, the box says so, and it starts over from the best numbers so far. The app offers this for a calibration
+saved under its own name; for one with another name, use the command line.</p>
+<p>A finished calibration is a run and a scenario of its name, so the Compare tab puts it beside other runs. <strong>Calibrate again</strong>, on its results, comes back here.
+A calibration started from a shell shows here too.</p>
 <p>After <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code>, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml names. The app does not change the numbers of such a model
 yet: a line over the table says which file to edit.</p>
@@ -767,12 +787,13 @@ one met. The targets in these pictures are made up.</p>
 compares them with the base, and the command that makes them the project's own.</p></li>
 <li><p><strong>Before and after</strong>: a line for each target row, from where it was (hollow) to where it is (filled). The green band is the
 tolerance. In a target of more than 12 rows, those that were met all along are folded.</p></li>
-<li><p><strong>How sure each target is</strong>: <strong>sample</strong> is how many observations are behind it, the <code class="docutils literal notranslate"><span class="pre">n</span></code> of the target's CSV, where it has one. Yellow marks a
+<li><p><strong>How sure each target is</strong>: <strong>sample</strong> is how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey;
+hold the mouse over it for the whole. Yellow marks a
 target that <a class="reference internal" href="calibration.html#how-sure-is-a-target"><span class="std std-ref">few observations</span></a> make unsure, and a frame one that rests on far too few.</p></li>
 </ul>
 <p>Click a row to see which changes moved it, by about how much, and what its sample did to its tolerance. When nothing that the calibration may change moves a row that is
 still off, it says so:</p>
-<p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a sample of 190 that makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
+<p><img alt="one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar" src="_images/ui-calibration-row.png" /></p>
 <p><strong>What it changed</strong> lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
 with a link to the model. A shift that rests on few observations is named under the table:</p>
 <p><img alt="the shifts of the calibration as bars, one opened to its two coefficients, before and after" src="_images/ui-calibration-changed.png" /></p>
