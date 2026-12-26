@@ -128,7 +128,7 @@ choicegraph/core/choices/                            # Running a choice model on
 choicegraph/core/dashboard/                          # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
 choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
-choicegraph/core/lint/graph_page/                    # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
+choicegraph/core/lint/graph_page/                    # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Graph screen of `choicegraph ui`
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
 choicegraph/core/panels/                             # What each model and each summary of a run shows as a table, for everyone or under any filter.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.

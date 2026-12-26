@@ -1,18 +1,11 @@
-# The interactive graph page
+# The drawing of the model system
 
-`to_html` in `../render.py` fills `page.html` with the graph's JSON, `page.js` and
-vis-network, so a page is one file that needs no network.
+One drawing, in two places: the page of `choicegraph graph -o page.html` and the Graph screen of `choicegraph ui`.
 
 | file | is |
 |---|---|
-| `page.html` | the layout, the colours and the slots (`{{data}}` and so on) |
-| `page.js` | which boxes show, where they go and what a click does |
-| `vis-network.min.js` | draws the boxes and arrows; not ours, don't edit |
+| `graph.js` | the drawing: what stands where, and what a click does |
+| `graph.css` | its colours and layout, light and dark |
+| `page.html` | the page around it, with slots (`{{data}}` and so on) that `to_html` in `../render.py` fills, so that a page is one file that needs no network |
 
-vis-network 10.1.7, MIT or Apache-2.0 (used here under MIT, see `LICENSE-vis-network`), unchanged from
-<https://cdn.jsdelivr.net/npm/vis-network@10.1.7/standalone/umd/vis-network.min.js>
-
-SHA-256 `fac798962e6408f2be778cf5493278ab68da1f69f3efaa753f24e2ed2ff392af`
-
-To update it, download the new version's file, then change the version and the SHA-256 here
-(a test compares them).
+The app serves the first two as `/static/graph/...` (`choicegraph/ui/server.py`).

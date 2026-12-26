@@ -1,11 +1,12 @@
 // The choicegraph ui page. Everything it shows comes from the server's JSON; it keeps no model of the project.
 // Left: every step in the order it runs (rail.js). Right: the open step (step.js), as one table, with the bar of what
-// the project changes under it (changes.js). The Run and Results screens are in runs.js, the Compare screen in
-// compare.js. The address says which screen is open and what is picked on it, so that Back, Forward and a reload work.
+// the project changes under it (changes.js). The Graph screen is in graph-screen.js, the Run and Results screens are in
+// runs.js, the Compare screen in compare.js. The address says which screen is open and what is picked on it, so that Back, Forward and a reload work.
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, labelOf, leave, plural, Stopped } from "./common.js";
 import { CompareScreen } from "./compare.js";
+import { GraphScreen } from "./graph-screen.js";
 import { ProblemCount } from "./problems.js";
 import { RunOrder } from "./rail.js";
 import { ResultsScreen, RunScreen } from "./runs.js";
@@ -13,18 +14,20 @@ import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #run, #results, #results/RUN, #compare?... (compare-state.js), or a step: #package.step or #package.step|its file
+// #graph, #graph/STEP, #run, #results, #results/RUN, #compare?... (compare-state.js), or a step: #package.step or #package.step|its file
 function placeFromHash() {
   if (/^#compare(\?|$)/.test(location.hash)) return { screen: "compare", hash: location.hash };
   let parts;
   try { parts = location.hash.slice(1).split("/").map(decodeURIComponent); } catch (e) { parts = [""]; }  // cut short
   const [head, run] = parts;
+  if (head === "graph") return { screen: "graph", picked: run || null };
   if (head === "run") return { screen: "run" };
   if (head === "results") return { screen: "results", picked: run || "" };
   const [id, file] = parts.join("/").split("|");
   return { screen: "models", id: id || null, file: file || null };
 }
 const stepAddress = (id, file) => encodeURIComponent(file ? `${id}|${file}` : id);
+const graphAddress = (step) => ["graph", step].filter(Boolean).map(encodeURIComponent).join("/");
 const resultsAddress = (run) => ["results", run].filter(Boolean).map(encodeURIComponent).join("/");
 
 // what the bar says when nothing is changed: what can be edited in the open tab
@@ -67,7 +70,7 @@ function App() {
   };
 
   // ---- the address
-  const last = useRef({ models: "", run: "run", results: "results", compare: "compare" });  // where each screen was
+  const last = useRef({ models: "", graph: "graph", run: "run", results: "results", compare: "compare" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
   const arrive = () => {
     const p = placeFromHash();
@@ -215,6 +218,7 @@ function App() {
     <p class="unseen" role="status">${stopped ? "" : status}</p>
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
+  if (place.screen === "graph") return frame(html`<${GraphScreen} picked=${place.picked} pick=${(step) => visit(graphAddress(step))} open=${open} reads=${reads} />`);
   if (place.screen === "results") return frame(html`<${ResultsScreen} open=${open} picked=${place.picked}
     setPicked=${(run) => visit(resultsAddress(run))} compare=${(to) => visit(to.slice(1))} />`);
   if (place.screen === "compare") return frame(html`<${CompareScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} />`);
@@ -228,7 +232,8 @@ function App() {
         ${unread ? html`<div class="notice" role="alert"><span><b>The project could not be read.</b> ${unread}<br />${step && !step.error ? "The step below is as it was before. " : ""}The page follows once the file reads again.</span></div>` : null}
         ${step && step.error && unread ? null : !step ? html`<p class="loading">Reading the step…</p>` :
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
-          html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} changes=${changes} showing=${setTab} />`}
+          html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} changes=${changes} showing=${setTab}
+            seeGraph=${() => visit(graphAddress(step.id))} />`}
         <${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${where.id} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idleWords(step, tab)} undo=${undo} />
       </main>
     </div>`);
@@ -239,7 +244,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
     <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
-    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}${tab("compare", "Compare")}</nav>
+    <nav class="tabs" aria-label="Screens">${tab("models", "Models")}${tab("graph", "Graph")}${tab("run", "Run")}${tab("results", "Results")}${tab("compare", "Compare")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
       problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;
