@@ -1,11 +1,11 @@
-"""Draw every target of a fitted project beside two of its runs, for docs/bay-area-targets.md and docs/bay-area-fit.md.
+"""Draw every target of a calibrated project beside two of its runs, for docs/bay-area-targets.md and docs/bay-area-calibration.md.
 
-    python benchmarks/aequilibrae/fit_chart.py BEFORE AFTER CHARTS
+    python benchmarks/aequilibrae/calibration_chart.py BEFORE AFTER CHARTS
 
 BEFORE and AFTER are the folders of runs of a project with targets (examples/mtc_region/targets.py). CHARTS gets two pictures:
 
 - targets.svg: a square for each target, by what it is about, coloured by the run that first met it.
-- fit-targets.svg: a dot for each target that is a share, across by the target and up by the run, in one plot for each run.
+- calibrated-targets.svg: a dot for each target that is a share, across by the target and up by the run, in one plot for each run.
 """
 
 import argparse
@@ -50,12 +50,12 @@ def squares(counts: dict[str, list[int]]) -> str:
             w=left + ROW * step + 24,
             h=height,
             title="One square a target",
-            label="The targets by what they are about, and which of them the models met before and after the fit",
+            label="The targets by what they are about, and which of them the models met before and after the calibration",
         )
     ]
     looks = [
         ("met as shipped", f'fill="{TRUCKS}" stroke="{CARS}"'),
-        ("met after the fit", f'fill="{CARS}" stroke="{CARS}"'),
+        ("met after the calibration", f'fill="{CARS}" stroke="{CARS}"'),
         ("not met", f'fill="none" stroke="{SOFT}"'),
     ]
     if not any(n[2] for n in counts.values()):
@@ -85,7 +85,7 @@ def drawn(runs: dict[str, pl.DataFrame]) -> str:
             w=LEFT + 2 * SIDE + NEXT + 24,
             h=TOP + SIDE + 44,
             title="One dot a target: its share in the surveys, and in the model",
-            label="The model's shares against their targets, before and after the fit",
+            label="The model's shares against their targets, before and after the calibration",
         )
     ]
     at = lambda v: v * SIDE
@@ -120,5 +120,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     args.charts.mkdir(parents=True, exist_ok=True)
     (args.charts / "targets.svg").write_text(squares(met(args.before, args.after)), encoding="utf-8")
-    dots = drawn({"As shipped": points(args.before), "Fitted": points(args.after)})
-    (args.charts / "fit-targets.svg").write_text(dots, encoding="utf-8")
+    dots = drawn({"As shipped": points(args.before), "Calibrated": points(args.after)})
+    (args.charts / "calibrated-targets.svg").write_text(dots, encoding="utf-8")

@@ -125,7 +125,7 @@ VIDEOS = (
     ),
     Video(
         "bay-area",
-        "Fit a region to its surveys",
+        "Calibrate a region to its surveys",
         "1:35",
         "bay-area",
         "The Bay Area's models meet 182 survey targets, and the traffic counts test the result.",

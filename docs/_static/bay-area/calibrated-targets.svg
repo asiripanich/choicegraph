@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 714 408" width="714" height="408" role="img" aria-label="The model's shares against their targets, before and after the fit" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#666666">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 714 408" width="714" height="408" role="img" aria-label="The model's shares against their targets, before and after the calibration" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#666666">
 <rect width="714" height="408" rx="6" fill="#ffffff"/>
 <text x="16" y="24" font-weight="600" fill="#191919">One dot a target: its share in the surveys, and in the model</text>
 
@@ -201,7 +201,7 @@
 <circle cx="48.4" cy="363.7" r="3.5" fill="#b5a6f0" stroke="#6a4ce2" stroke-width="0.7" fill-opacity="0.7"/>
 <text x="191.0" y="400" text-anchor="middle">Surveys</text>
 <text x="56" y="92">Dashed: model equals survey</text>
-<text x="400" y="58" fill="#191919"><tspan font-weight="600">Fitted</tspan>: 180 of 180 inside their tolerance</text>
+<text x="400" y="58" fill="#191919"><tspan font-weight="600">Calibrated</tspan>: 180 of 180 inside their tolerance</text>
 <line x1="400" x2="690" y1="364.0" y2="364.0" stroke="#e6e6e6"/>
 <text x="394" y="368.0" text-anchor="end">0%</text>
 <text x="400.0" y="381" text-anchor="middle">0%</text>

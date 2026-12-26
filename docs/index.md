@@ -23,7 +23,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | see how close a real region comes to its counts and surveys | [The Bay Area, step by step](bay-area.md) |
 | change a model | [Writing a model](models/index.md) |
 | read and edit a project in the browser (experimental) | [The browser app](ui.md) |
-| fit coefficients to observed targets | [Calibration](calibration.md) |
+| calibrate coefficients to observed targets | [Calibration](calibration.md) |
 | run a big region, or many scenarios | [Workers, memory and chunks](workers-memory-chunks.md), [Scenarios](scenarios.md) |
 | know why someone chose what they chose | [Explain a choice](explain.md) |
 | know how sure a forecast is | [Studies](studies.md) |
@@ -163,7 +163,7 @@ examples
 bay-area
 bay-area-counts
 bay-area-targets
-bay-area-fit
+bay-area-calibration
 ```
 
 ```{toctree}

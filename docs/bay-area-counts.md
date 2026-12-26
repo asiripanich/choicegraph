@@ -56,8 +56,8 @@ Each dot is a stretch of road in one direction. On the dashed line the model has
 of the bus operators. Even that is too kind, because the model puts only the riders who walk to transit on its lines. The 420,000 trips
 a weekday that go by car to a station are missing, most of them on BART, which has 0.89 of its own count without them.
 
-Two things to fit first are therefore the trips by bus (local buses take 4.3% of all trips, where MTC's target is 2.8%) and by taxi and
-ride hail (6.5%, where it is 1.1%). The third is how far people travel to work. [Fit the Bay Area to its surveys](bay-area-fit.md)
+Two things to calibrate first are therefore the trips by bus (local buses take 4.3% of all trips, where MTC's target is 2.8%) and by taxi and
+ride hail (6.5%, where it is 1.1%). The third is how far people travel to work. [Calibrate the Bay Area to its surveys](bay-area-calibration.md)
 does all three.
 
 ## Run it yourself

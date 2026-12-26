@@ -1,4 +1,4 @@
-"""The fitted Bay Area example: what build.py --fitted adds to the project, and how targets.py turns MTC's tables into targets.
+"""The calibrated Bay Area example: what build.py --calibrated adds to the project, and how targets.py turns MTC's tables into targets.
 The tables here are made up; the real workbooks are never part of a test."""
 
 import polars as pl
@@ -16,7 +16,9 @@ PURPOSES = {ours: theirs for theirs, ours in targets.PURPOSES.items()}
 @pytest.fixture()
 def project(tmp_path):
     where = tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims"
-    return build.make_project(tmp_path / "project", *where, 10, transit=True, shadow_pricing="expected", fitted=True)
+    return build.make_project(
+        tmp_path / "project", *where, 10, transit=True, shadow_pricing="expected", calibrated=True
+    )
 
 
 def _tour_sheet(tours: dict, total: str = "Total", names=PURPOSES) -> list[tuple]:
@@ -29,7 +31,7 @@ def _tour_sheet(tours: dict, total: str = "Total", names=PURPOSES) -> list[tuple
     return [*rows, ("All Tours",), ("Walk", 9e9, 9e9, 9e9, 9e9)]
 
 
-def test_a_fitted_project_adds_the_commute_terms_to_the_starters_model(project):
+def test_a_calibrated_project_adds_the_commute_terms_to_the_starters_model(project):
     chain = [ProjectDecl.load(project, flow=flow).run for flow in (None, "demand")]
     assert chain[0] != chain[1]
     for name in ("workplace_location.yaml", "workplace_location_sample.yaml"):
@@ -44,7 +46,7 @@ def test_a_fitted_project_adds_the_commute_terms_to_the_starters_model(project):
         assert mine | {"utilities": shipped["utilities"]} == shipped
 
 
-def test_a_school_of_a_fitted_project_takes_a_fifth_more_pupils_than_its_places(project):
+def test_a_school_of_a_calibrated_project_takes_a_fifth_more_pupils_than_its_places(project):
     mine, shipped = (
         yaml.safe_load((at / "school_location.yaml").read_text(encoding="utf-8"))
         for at in (project / "packages/activitysim/models", build.MODELS)
@@ -149,7 +151,7 @@ def test_every_line_of_a_calibration_moves_a_coefficient_and_every_target_has_a_
     """targets.py on tables with a tour of each mode for each purpose, and the calibration that they are for, linted."""
     every = {p: dict.fromkeys([*targets.MODES, *targets.KINDS], (5, 5, 5)) for p in PURPOSES}
     trip_table = [
-        ("Trip Mode", *targets.FITTED_TOURS),
+        ("Trip Mode", *targets.CALIBRATED_TOURS),
         *((m, 5, 5, 5) for m in ("SR2", "Walk")),
         ("All Trip Modes", 0, 0, 0),
     ]

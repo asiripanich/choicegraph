@@ -205,13 +205,13 @@ def test_a_runs_trips_and_riders_beside_the_observed_ones():
     assert said["Between North Bay counties"] == [0.25, 0]
     drawn = compare.bars("Share", ["run"], said, "{:.0%}".format)
     assert ElementTree.fromstring(drawn) is not None and ">75%</text>" in drawn and "Model<" in drawn
-    twice = compare.bars("Share", ["shipped", "fitted"], {k: [*v, 0.99] for k, v in said.items()}, "{:.0%}".format)
+    twice = compare.bars("Share", ["shipped", "calibrated"], {k: [*v, 0.99] for k, v in said.items()}, "{:.0%}".format)
     assert ElementTree.fromstring(twice) is not None
-    assert twice.count(">99%</text>") == len(said) and "Model, shipped<" in twice and "Model, fitted<" in twice
+    assert twice.count(">99%</text>") == len(said) and "Model, shipped<" in twice and "Model, calibrated<" in twice
 
 
 def test_the_targets_are_drawn_by_the_run_that_first_met_them(tmp_path):
-    chart = _load("fit_chart")
+    chart = _load("calibration_chart")
     runs = {"before": [True, False, False, True], "after": [True, True, False, False]}
     for name, inside in runs.items():
         folder = tmp_path / name / "outputs" / "activitysim" / "targets"
@@ -220,7 +220,9 @@ def test_the_targets_are_drawn_by_the_run_that_first_met_them(tmp_path):
             pl.DataFrame({"target": 0.25, "model": 0.5, "inside": inside}).write_csv(folder / f"{kind}.csv")
     met = chart.met(tmp_path / "before", tmp_path / "after")
     assert set(met) == set(chart.KINDS)
-    assert set(map(tuple, met.values())) == {(1, 1, 2)}  # one by both, one more after the fit, and two not after it
+    assert set(map(tuple, met.values())) == {
+        (1, 1, 2)
+    }  # one by both, one more after the calibration, and two not after it
     drawing = ElementTree.fromstring(chart.squares(met))
     squares = [r for r in drawing.iter("{http://www.w3.org/2000/svg}rect") if r.get("rx") == "3"]
     assert len(squares) == 3 + 4 * len(chart.KINDS)  # the legend's, and one a target

@@ -1,7 +1,7 @@
 """Build the full-region MTC example: its data, its road network and its project folder.
 
     python examples/mtc_region/build.py WORK [--households 50000] [--transit] [--shadow-pricing [METHOD]]
-                                             [--other-traffic] [--fitted] [--cache DIR]
+                                             [--other-traffic] [--calibrated] [--cache DIR]
     choicegraph run WORK/project --out WORK/run
 
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
@@ -15,8 +15,8 @@ so that the models and the loop stay the ones mtc_small has. Transit is opt-in (
 road assignments skim no transit lines (the models read the input transit skims) and no riders are put on the lines.
 Shadow pricing is opt-in too (--shadow-pricing, or --shadow-pricing METHOD): without it school and work place location
 send people to zones whatever their school places and jobs, as mtc_small does. --other-traffic adds the traffic that the
-households' own cars leave out: trucks, cars from outside the region, and ride hail and taxis. --fitted takes the
-coefficients that were fitted to MTC's 2015 targets (fitted/), and sets the project up to be fitted again (targets.py).
+households' own cars leave out: trucks, cars from outside the region, and ride hail and taxis. --calibrated takes the
+coefficients that were calibrated to MTC's 2015 targets (calibrated/), and sets the project up to be calibrated again (targets.py).
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ ROOT = HERE.parents[1]
 LOOP = ROOT / "examples" / "mtc_small"
 BENCH = ROOT / "benchmarks" / "aequilibrae"
 MODELS = ROOT / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"  # the starter's
-FITTED = HERE / "fitted"
+CALIBRATED = HERE / "calibrated"
 DEFAULT_HOUSEHOLDS = 50_000
 LOCATIONS = ("activitysim.school_location", "activitysim.workplace_location")
 # How school and work place location find their shadow prices, by method: what each says of the MTC starter's
@@ -46,7 +46,7 @@ SHADOW_PRICING: dict[str, dict] = {
     "daysim": {"method": "daysim"},
 }
 # A term of work place location for each part of the region that a job is in, by the part its worker lives in
-# (persons.home_area of fitted/entities.yaml), so that the commutes between them can be fitted
+# (persons.home_area of calibrated/entities.yaml), so that the commutes between them can be calibrated
 WORK_AREAS = {
     "san_francisco": "dest.county_id == 1",
     "san_mateo": "dest.county_id == 2",
@@ -73,7 +73,7 @@ def make_project(
     transit: bool = False,
     shadow_pricing: str | None = None,
     other_traffic: bool = False,
-    fitted: bool = False,
+    calibrated: bool = False,
 ) -> Path:
     """A project in `out` that extends the loop example: local.yaml names the folders of the data and the
     skims, and project.yaml names the network's files, scales the trips the roads take by `scale` (steps:), and has the loop's run:, stopping at
@@ -85,7 +85,7 @@ def make_project(
     models read the input transit skims and no riders are put on the lines. `shadow_pricing` is the method (one of
     SHADOW_PRICING) that school and work place location find their prices with; None runs them without.
     `other_traffic` puts the matrices of other_traffic.omx, in `data`, on the roads, and the ride hail and taxi trips.
-    `fitted` takes the coefficients in fitted/, and adds what fitting them again needs: the columns that the targets are
+    `calibrated` takes the coefficients in calibrated/, and adds what calibrating them again needs: the columns that the targets are
     written by, the commute terms, and a second flow, `demand`, of the models alone."""
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
@@ -134,14 +134,14 @@ def make_project(
             road_trips.replace("classes.yaml#classes", "all_traffic.yaml#classes"), encoding="utf-8"
         )
         top["steps"]["aequilibrae.assign"]["with"]["classes"] = "all_traffic.yaml#classes"
-    if fitted:
+    if calibrated:
         add_commute_terms(out / "packages" / "activitysim" / "models")
         if shadow_pricing == "expected":  # ActivitySim's methods can only fill each school to its share
             cap_schools(out / "packages" / "activitysim" / "models", scale)
-        shutil.copyfile(FITTED / "entities.yaml", out / "packages" / "activitysim" / "entities.yaml")
-        shutil.copyfile(FITTED / "summaries.yaml", out / "packages" / "activitysim" / "models" / "summaries.yaml")
-        shutil.copytree(FITTED / "calibrations", out / "calibrations")
-        shutil.copytree(FITTED / "coefficients", out / "coefficients")
+        shutil.copyfile(CALIBRATED / "entities.yaml", out / "packages" / "activitysim" / "entities.yaml")
+        shutil.copyfile(CALIBRATED / "summaries.yaml", out / "packages" / "activitysim" / "models" / "summaries.yaml")
+        shutil.copytree(CALIBRATED / "calibrations", out / "calibrations")
+        shutil.copytree(CALIBRATED / "coefficients", out / "coefficients")
         top["coefficients"] = {f.stem: f"coefficients/{f.name}" for f in sorted((out / "coefficients").glob("*.csv"))}
         top["run"] = {"full": run, "demand": ["activitysim"]}  # a calibration's models are not in a loop
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False), encoding="utf-8")
@@ -223,9 +223,9 @@ def main() -> None:
         "traffic counts",
     )
     cli.add_argument(
-        "--fitted",
+        "--calibrated",
         action="store_true",
-        help="use the coefficients that were fitted to MTC's 2015 targets (README.md), and be ready to fit them again",
+        help="use the coefficients that were calibrated to MTC's 2015 targets (README.md), and be ready to calibrate them again",
     )
     cli.add_argument("--cache", type=Path, help="where the downloads go and stay (default WORK/cache)")
     args = cli.parse_args()
@@ -266,7 +266,7 @@ def main() -> None:
         transit=args.transit,
         shadow_pricing=args.shadow_pricing,
         other_traffic=args.other_traffic,
-        fitted=args.fitted,
+        calibrated=args.calibrated,
     )
     print(f"{n_households:,} households with {n_persons:,} people; their trips are scaled by {scale:.4g}")
     print(f"the run keeps the reasons of household {explain} (`choicegraph explain`)")

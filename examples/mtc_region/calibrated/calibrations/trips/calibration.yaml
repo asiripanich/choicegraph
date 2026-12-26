@@ -1,4 +1,4 @@
-# How people travel on each trip of a tour, fitted to MTC's targets of 2015. After `tours`, because a trip's way to travel
+# How people travel on each trip of a tour, calibrated to MTC's targets of 2015. After `tours`, because a trip's way to travel
 # depends on its tour's, and no tour on a trip's:
 #   choicegraph calibrate trips WORK/project
 description: the ways to travel on the trips of a tour, to MTC's targets of 2015

@@ -1,17 +1,17 @@
-"""Give a project the targets its models are fitted to: MTC's for 2015, scaled to one of its runs.
+"""Give a project the targets its models are calibrated to: MTC's for 2015, scaled to one of its runs.
 
     choicegraph run WORK/project --name before
     uv run --with openpyxl python examples/mtc_region/targets.py WORK/project before --cache WORK/cache
     choicegraph calibrate places WORK/project
 
-The project is one that build.py made with --fitted. This writes a CSV file for each target, and names it in the project's
+The project is one that build.py made with --calibrated. This writes a CSV file for each target, and names it in the project's
 summaries.yaml, so that every run after it is set beside them. The targets are those that the Metropolitan Transportation
 Commission calibrated Travel Model One to: the American Community Survey of 2011 to 2015 for where people work, the 2012
 California Household Travel Survey for the way to school and the modes, and the operators' on-board surveys for transit.
 They are in workbooks of its repository, which states no licence, so they are downloaded from a fixed commit and checked, and
 never copied into this one.
 
-A run is read for its totals, since the constants that are fitted decide how tours are made and not how many there are:
+A run is read for its totals, since the constants that are calibrated decide how tours are made and not how many there are:
 
 - the census gives the pattern of the commutes, and the run how many workers live and work in each part of the region;
 - transit riders are counted, so their number stays as it is, and the other modes share the rest of the run's tours in the
@@ -42,7 +42,7 @@ SHA256 = {
     "calibration/workbook_templates/15_TripModeChoice_blank.xlsx": "687865b28b452c0b3fb2fdf32ca909cb0d3f57ec552e4f0e5e8824bf486bab17",
 }
 AREAS = ("san_francisco", "san_mateo", "santa_clara", "east_bay", "east_bay", *["north_bay"] * 4)  # of counties 1 to 9
-# MTC's names, and those of fitted/entities.yaml
+# MTC's names, and those of calibrated/entities.yaml
 PURPOSES = {
     "Work": "work",
     "University": "university",
@@ -73,8 +73,8 @@ KINDS = {
     "Commuter Rail": "commuter rail",
 }
 ALONE = ("work", "school", "university")  # the purposes whose riders are told apart by the kind of transit
-FITTED_TOURS = ("SR2", "SR3+", "Walk-Transit")  # the modes of the tours whose trips are fitted
-FITTED_TRIPS = ("work", "school", "maintenance", "discretionary")  # and their purposes
+CALIBRATED_TOURS = ("SR2", "SR3+", "Walk-Transit")  # the modes of the tours whose trips are calibrated
+CALIBRATED_TRIPS = ("work", "school", "maintenance", "discretionary")  # and their purposes
 
 Table = dict[tuple[str, ...], float]
 
@@ -145,11 +145,11 @@ def trips_by_mode(rows: list[tuple]) -> Table:
     """Trips a day by the tour's purpose and mode, and the trip's mode."""
     out: Table = {}
     for purpose, table in blocks(rows, "All Trip Modes").items():
-        if purpose not in FITTED_TRIPS:
+        if purpose not in CALIBRATED_TRIPS:
             continue
         head = next(i for i, row in enumerate(table) if row[0] == "Trip Mode")
         for row in table[head + 1 :]:
-            for tour in FITTED_TOURS:
+            for tour in CALIBRATED_TOURS:
                 trips = row[table[head].index(tour)]
                 add(out, (purpose, mode(purpose, tour), mode(purpose, row[0])), trips)
     return out
@@ -210,7 +210,7 @@ def counted(run: Path, name: str, scale: float) -> pl.DataFrame:
     """A summary of the run, its counts scaled to every household."""
     file = run / "outputs" / "activitysim" / "summaries" / f"{name}.csv"
     if not file.exists():
-        raise SystemExit(f"no {file}: is the project made with build.py --fitted, and the run finished?")
+        raise SystemExit(f"no {file}: is the project made with build.py --calibrated, and the run finished?")
     return pl.read_csv(file).with_columns(pl.col("count") * scale)
 
 
@@ -277,7 +277,7 @@ def main(project: Path, run: Path, cache: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("project", type=Path, help="a project of build.py --fitted")
+    parser.add_argument("project", type=Path, help="a project of build.py --calibrated")
     parser.add_argument("run", help="the run whose totals the targets are scaled to: its name, or its folder")
     parser.add_argument("--cache", type=Path, required=True, help="where the downloads go and stay")
     args = parser.parse_args()

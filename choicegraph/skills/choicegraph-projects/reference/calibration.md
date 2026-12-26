@@ -409,7 +409,7 @@ changed by this, as it starts from its own free flow times:
 skims: [skims.omx, ../runs/full/state/skims/iter_05]    # the path from the folder of the skims, inputs/ here
 ```
 
-[The Bay Area's models](https://cg.amarin.dev/stable/bay-area-fit.html) were fitted this way: with the times of the loop, 1.6 times as many tours walked to
+[The Bay Area's models](https://cg.amarin.dev/stable/bay-area-calibration.html) were calibrated this way: with the times of the loop, 1.6 times as many tours walked to
 BART as with the skims that came with the data.
 
 A target written in the calibration file is reported by

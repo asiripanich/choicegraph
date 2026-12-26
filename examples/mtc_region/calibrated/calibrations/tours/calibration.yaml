@@ -1,4 +1,4 @@
-# How people travel on a tour, fitted to MTC's targets of 2015. After `places` and targets.py:
+# How people travel on a tour, calibrated to MTC's targets of 2015. After `places` and targets.py:
 #   choicegraph calibrate tours WORK/project
 # Every line under parameters: is one number that moves some constants of the model, or one for each kind of household.
 description: the ways to travel on a tour, and the kinds of transit, to MTC's targets of 2015
@@ -10,8 +10,8 @@ parameters:
   - {name: 'work, walk', rows: {tour_mode_choice: "ASC_*[work/WALK]"}, group: name}
   - {name: 'work, bike', rows: {tour_mode_choice: "ASC_*[work/BIKE]"}}
   - {name: 'work, shared ride 2', rows: {tour_mode_choice: "ASC_auto_*[work/SHARED2*]"}, group: name}
-  # commuters without a car are left out: none of the survey's 206 shares a ride with two others, so each fit would push the
-  # constant to its limit. It stays where the first fit left it, 5 below ActivitySim's
+  # commuters without a car are left out: none of the survey's 206 shares a ride with two others, so each calibration would push the
+  # constant to its limit. It stays where the first calibration left it, 5 below ActivitySim's
   - {name: 'work, shared ride 3', rows: {tour_mode_choice: "ASC_auto_*[work/SHARED3*]"}, group: name}
   - {name: 'work, walk to transit', rows: {tour_mode_choice: "ASC_*[work/WALK_*]"}, group: name}
   - {name: 'work, drive to transit', rows: {tour_mode_choice: "ASC_auto_*[work/DRIVE_*]"}, group: name}

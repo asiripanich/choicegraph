@@ -4,7 +4,7 @@
 
 <rect x="16" y="38" width="11" height="11" rx="2" fill="#9a9a9a"/><text x="33" y="48">Observed, 2012 to 2015</text>
 <rect x="202" y="38" width="11" height="11" rx="2" fill="#b5a6f0"/><text x="219" y="48">Model, As shipped</text>
-<rect x="353" y="38" width="11" height="11" rx="2" fill="#6a4ce2"/><text x="370" y="48">Model, Fitted</text>
+<rect x="353" y="38" width="11" height="11" rx="2" fill="#6a4ce2"/><text x="370" y="48">Model, Calibrated</text>
 <text x="288" y="88" text-anchor="end" fill="#191919">Drive alone</text>
 <path d="M300,66h330.1q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#9a9a9a"/><text x="640.1" y="75" font-size="10">40.9%</text>
 <path d="M300,79h308.2q4.0,0,4.0,4.0v3.0q0,4.0,-4.0,4.0H300Z" fill="#b5a6f0"/><text x="618.2" y="88" font-size="10">38.2%</text>

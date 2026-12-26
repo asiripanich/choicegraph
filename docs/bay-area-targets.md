@@ -1,12 +1,12 @@
 # The 182 targets of the Bay Area
 
 **A target is a number from a survey that the run should come close to.** For example, 21.7% of the workers who live in San Mateo county
-should work in San Francisco. As shipped the model has 19.5% there, and after [the fit](bay-area-fit.md) it has 21.9%.
+should work in San Francisco. As shipped the model has 19.5% there, and after [the calibration](bay-area-calibration.md) it has 21.9%.
 
-The Metropolitan Transportation Commission (MTC) fitted its own model of 2015 to these numbers. Each square is one of them:
+The Metropolitan Transportation Commission (MTC) calibrated its own model of 2015 to these numbers. Each square is one of them:
 
 ```{image} _static/bay-area/targets.svg
-:alt: A square for each of the 182 targets in five groups, where people work, how far they go to school, how they travel, which transit they take, and the trips on the way. 59 were met as shipped and the other 123 after the fit.
+:alt: A square for each of the 182 targets in five groups, where people work, how far they go to school, how they travel, which transit they take, and the trips on the way. 59 were met as shipped and the other 123 after the calibration.
 :width: 100%
 ```
 
@@ -23,7 +23,7 @@ The Metropolitan Transportation Commission (MTC) fitted its own model of 2015 to
 "How they travel" has the most, because it tells seven purposes apart, from work to a dinner out, and for three of them the households
 without a car, with fewer cars than workers, and with enough.
 
-## What the fit may move
+## What the calibration may move
 
 Every target needs something that can move it. `calibrate` adds a number to some constants of a model:
 
@@ -43,7 +43,7 @@ When the model is inside its **tolerance**. It is one point (of 100%) for a comm
 to travel on a tour it depends on how many tours the survey has: with 5,019 commutes of people who have a car, it is about one point, and
 with the 206 of those who have none, up to four.
 
-- **Groups that are too small are taken together.** The survey has thirteen tours to university by people without a car. A constant fitted
+- **Groups that are too small are taken together.** The survey has thirteen tours to university by people without a car. A constant calibrated
   to thirteen tours runs away.
 - **What a survey can't see is no target.** It tells that people travel together by the car they share, so no family in it ever walks
   together. If we asked for that, walking would vanish.
@@ -53,5 +53,5 @@ with the 206 of those who have none, up to four.
   share the rest. That is MTC's own rule.
 
 The numbers are in workbooks that MTC publishes on GitHub.
-[`targets.py`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#fitted-to-the-regions-surveys) downloads them and
+[`targets.py`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#calibrated-to-the-regions-surveys) downloads them and
 writes a target file for each group. How to write your own is in [Calibration](calibration.md).

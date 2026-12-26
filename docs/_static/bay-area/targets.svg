@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 372" width="720" height="372" role="img" aria-label="The targets by what they are about, and which of them the models met before and after the fit" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#666666">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 372" width="720" height="372" role="img" aria-label="The targets by what they are about, and which of them the models met before and after the calibration" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#666666">
 <rect width="720" height="372" rx="6" fill="#ffffff"/>
 <text x="16" y="24" font-weight="600" fill="#191919">One square a target</text>
 
 <rect x="246" y="45" width="14" height="14" rx="3" fill="#b5a6f0" stroke="#6a4ce2"/>
 <text x="267" y="57">met as shipped</text>
 <rect x="396" y="45" width="14" height="14" rx="3" fill="#6a4ce2" stroke="#6a4ce2"/>
-<text x="417" y="57">met after the fit</text>
+<text x="417" y="57">met after the calibration</text>
 <text x="16" y="92" fill="#191919" font-weight="600">Where people work</text>
 <text x="16" y="110">25 targets, 8 met as shipped</text>
 <rect x="246" y="80" width="14" height="14" rx="3" fill="#b5a6f0" stroke="#6a4ce2"/>

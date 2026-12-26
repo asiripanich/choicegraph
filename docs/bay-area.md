@@ -1,6 +1,6 @@
 # The Bay Area, step by step
 
-**This is choicegraph on a real region, from the raw data to a fitted model.** The San Francisco Bay Area has 2.9 million households,
+**This is choicegraph on a real region, from the raw data to a calibrated model.** The San Francisco Bay Area has 2.9 million households,
 and its planners, the Metropolitan Transportation Commission (MTC), publish what they counted and surveyed there in 2015. So every step
 here can be judged against what people really did.
 
@@ -11,7 +11,7 @@ here can be judged against what people really did.
 ## What we did
 
 ```{image} _static/bay-area/steps.svg
-:alt: Five steps. Build the region with its 2.9 million households, run it until the trips settle, compare it with the counts and surveys, fit it to 182 survey targets, and test it on the traffic counts.
+:alt: Five steps. Build the region with its 2.9 million households, run it until the trips settle, compare it with the counts and surveys, calibrate it to 182 survey targets, and test it on the traffic counts.
 :width: 100%
 ```
 
@@ -20,12 +20,12 @@ here can be judged against what people really did.
 | **1. Build** | ActivitySim's models of the region, with MTC's roads and transit lines. Trucks, traffic from outside the region and ride hail join the roads. | [The example](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region) |
 | **2. Run** | The models choose, [AequilibraE](extensions/aequilibrae.md) puts the trips on the roads, and the new times go back to the models, until the trips settle. | [Run the loop](mtc-loop.md) |
 | **3. Compare** | Set the run beside 953 counted roads, the riders of each transit operator, and the surveys. The roads come out well, and transit and ride hail don't. | [Beside its traffic counts](bay-area-counts.md) |
-| **4. Fit** | Write MTC's surveys as 182 targets, and let [`calibrate`](calibration.md) move the constants until the models meet them. | [The 182 targets](bay-area-targets.md), [the fit](bay-area-fit.md) |
-| **5. Test** | Run the whole loop again, and look at the traffic counts, which the fit never saw. | [The test](bay-area-fit.md#the-test) |
+| **4. Calibrate** | Write MTC's surveys as 182 targets, and let [`calibrate`](calibration.md) move the constants until the models meet them. | [The 182 targets](bay-area-targets.md), [the calibration](bay-area-calibration.md) |
+| **5. Test** | Run the whole loop again, and look at the traffic counts, which the calibration never saw. | [The test](bay-area-calibration.md#the-test) |
 
 ## What came out
 
-| | observed | as shipped | fitted |
+| | observed | as shipped | calibrated |
 | --- | ---: | ---: | ---: |
 | survey targets met | | 59 of 182 | **182 of 182** |
 | trips by taxi and ride hail | 1.1% | 6.5% | 2.3% |
@@ -37,14 +37,14 @@ here can be judged against what people really did.
 the 59 were counted in a run of 50,000.
 
 **Not everything is right yet.** The models still make more trips than the survey found, and the transit riders change lines too often.
-[What the fit does not show](bay-area-fit.md#what-this-does-not-show) has the list.
+[What the calibration does not show](bay-area-calibration.md#what-this-does-not-show) has the list.
 
 ## Try it
 
-You need a clone of the repository (`uv sync --extra aequilibrae`), about 10 GB of disk and 16 GB of memory. This runs the fitted models
+You need a clone of the repository (`uv sync --extra aequilibrae`), about 10 GB of disk and 16 GB of memory. This runs the calibrated models
 for 50,000 of the households:
 
 ```console
-$ uv run python examples/mtc_region/build.py WORK --fitted --shadow-pricing --other-traffic --transit
-$ uv run choicegraph run WORK/project --name fitted
+$ uv run python examples/mtc_region/build.py WORK --calibrated --shadow-pricing --other-traffic --transit
+$ uv run choicegraph run WORK/project --name calibrated
 ```

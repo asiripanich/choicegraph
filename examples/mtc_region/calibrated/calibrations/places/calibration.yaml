@@ -1,4 +1,4 @@
-# Where people work and study, fitted to the census and the household survey. After targets.py:
+# Where people work and study, calibrated to the census and the household survey. After targets.py:
 #   choicegraph calibrate places WORK/project
 description: commutes between parts of the region, and the way to school, to surveys of 2011 to 2015
 run: {flow: demand}
