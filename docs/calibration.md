@@ -964,7 +964,7 @@ A file can keep a block for each method and switch `use:`. An option of a block 
 
 | `newton:` option | unless given | what it says |
 | --- | --- | --- |
-| `max_calls` | 60 | model calls the moves of a solve may take, after the one call for each shift that measures what it does |
+| `max_calls` | 60 | model calls the moves of a solve may take. Measuring what the shifts do comes on top: one call for each shift, and one more for each when no move helps while a row is still outside its tolerance |
 
 | `log_ratio:` option | unless given | what it says |
 | --- | --- | --- |

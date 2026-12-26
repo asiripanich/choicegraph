@@ -444,6 +444,22 @@ def test_the_solve_finds_shifts_that_meet_shares_and_stops_at_limits():
     assert held.reason == "limits" and held.x.max() == 1.0 and held.x.min() == -1.0
 
 
+@pytest.mark.parametrize("seed, least", [(11, 42.6), (5, 2.3)])
+def test_a_solve_that_ends_at_limits_leaves_no_shift_that_would_still_help(seed, least):
+    """In the first a shift held at a limit has to be let go again, as the others pull it back once they have moved. In
+    the second the table that the moves corrected says too early that nothing helps any more."""
+    rng = np.random.default_rng(seed)
+    utilities = rng.normal(size=(200, 6)) + 1.5 * rng.normal(size=6)
+    p = lambda x: np.exp(utilities + np.append(0.0, x))
+    shares = lambda x: (p(x) / p(x).sum(1, keepdims=True)).mean(0)
+    target, tolerance, one = shares(rng.normal(size=5)), np.full(6, 0.01), np.ones(5)
+    far = lambda x: loss(shares(x) - target, tolerance, np.ones(6))
+    found = solve(shares, np.zeros(5), -one, one, target, tolerance)
+    assert found.reason == "limits" and far(found.x) < least
+    nudged = [np.clip(found.x + h * np.eye(5)[k], -one, one) for k in range(5) for h in (-0.05, 0.05)]
+    assert min(far(x) for x in nudged) > 0.999 * far(found.x)
+
+
 def test_the_solve_has_its_moves_left_after_measuring_more_shifts_than_it_has_calls():
     """max_calls: is what the moves may take; the table's one call a shift is not of them."""
     n = 80

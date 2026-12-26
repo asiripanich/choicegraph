@@ -7,7 +7,8 @@ are near to linear in a small move and not in a large one, so the solve is a dam
 2. Take the move that table says closes all the gaps at once, held back by a damping term and by each shift's limits.
 3. Call f at the move. If the gaps shrank, keep it, damp less, and correct the table with what the call showed
    (Broyden's update), which costs no call. If they grew, damp more and try a shorter move.
-4. Stop when every value is well inside its tolerance, when moves no longer help, or when the calls run out.
+4. Stop when every value is well inside its tolerance, when moves no longer help, or when the calls run out. Before a
+   value is left outside its tolerance because moves no longer help, learn the table once more where the shifts are.
 
 A gap counts by `weight / tolerance`, so a value with a tight tolerance pulls harder. Shifts that only move together
 (one constant too many in a set of shares) are held near where they started by the damping. Plain numpy, no scipy.
@@ -81,25 +82,37 @@ def measure(f: Callable[[np.ndarray], np.ndarray], x: np.ndarray, at: np.ndarray
 
 
 def _move(table: np.ndarray, gaps: np.ndarray, scale: np.ndarray, damp: float, x, lo, hi) -> np.ndarray:
-    """The damped least-squares move from x within the limits: a shift the move would take past a limit is held at
-    the limit, and the others are solved again for what is left of the gaps."""
+    """The damped least-squares move from x within the limits: the shifts are solved together, the first that meets a
+    limit on the way is held there and the others are solved again, and a held shift is let go when the others, where
+    they end, would have it back inside (the active set method)."""
     A = table * scale[:, None]
-    b = -gaps * scale
-    free = np.ones(x.size, bool)
+    normal = A.T @ A
+    size = max(float(np.trace(normal)) / max(x.size, 1), 1e-12)
+    normal = normal + damp * size * np.eye(x.size)
+    pull = A.T @ (-gaps * scale)
+    low, high = lo - x, hi - x
     move = np.zeros(x.size)
-    for _ in range(x.size + 1):
-        if not free.any():
+    held = np.zeros(x.size)  # 1 at its upper limit, -1 at its lower one
+    for _ in range(20 + 5 * x.size):
+        free = held == 0
+        way = np.zeros(x.size)
+        if free.any():
+            left = pull[free] - normal[np.ix_(free, ~free)] @ move[~free]  # less what the held shifts close
+            way[free] = np.linalg.solve(normal[np.ix_(free, free)], left) - move[free]
+        room = np.where(way > 0, high - move, move - low)
+        reach = np.divide(room, np.abs(way), out=np.full(x.size, np.inf), where=way != 0)
+        first = int(np.argmin(reach))
+        if reach[first] < 1:
+            move = move + reach[first] * way
+            held[first] = np.sign(way[first])
+            move[first] = high[first] if held[first] > 0 else low[first]
+            continue
+        move = move + way
+        back = held * (normal @ move - pull)  # above 0: the sum falls as the shift leaves its limit
+        worst = int(np.argmax(back))
+        if back[worst] <= 1e-12 * max(1.0, float(np.abs(pull).max())):
             break
-        a = A[:, free]
-        left = b - A[:, ~free] @ move[~free]  # the gaps less what the held shifts close
-        normal = a.T @ a
-        size = max(float(np.trace(normal)) / max(int(free.sum()), 1), 1e-12)
-        move[free] = np.linalg.solve(normal + damp * size * np.eye(int(free.sum())), a.T @ left)
-        out = free & ((x + move < lo - 1e-12) | (x + move > hi + 1e-12))
-        if not out.any():
-            break
-        move[out] = np.clip(x + move, lo, hi)[out] - x[out]
-        free &= ~out
+        held[worst] = 0
     return np.clip(x + move, lo, hi) - x
 
 
@@ -118,7 +131,7 @@ def solve(
 ) -> Solved:
     """The shift values, from x0 within [lo, hi], at which f is nearest its target. tolerance and weight are per
     value; table: a sensitivity table to start from (none: measured, one call for each shift); max_calls: the calls
-    the moves may take after that, so that many shifts leave as many moves as few; at: f(x0) when the caller has it; absolute: the values whose loss is the gap's size and not its square."""
+    the moves may take beside those that measure, so that many shifts leave as many moves as few; at: f(x0) when the caller has it; absolute: the values whose loss is the gap's size and not its square."""
     x = np.asarray(x0, float).copy()
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     target, tolerance = np.asarray(target, float), np.asarray(tolerance, float)
@@ -137,6 +150,7 @@ def solve(
     trace = [(calls, far(values))]
     if far(values) <= WELL_INSIDE:
         return Solved(x, values, np.zeros((target.size, x.size)) if table is None else table, calls, "inside", trace)
+    fresh, again = table is None, False  # whether the table was measured at x, and whether that was a second time
     if table is None:
         table = measure(call, x, values, hi)
         trace.append((calls, far(values)))
@@ -146,30 +160,29 @@ def solve(
     while calls - measured < max_calls:
         scale = _scale(values - target, tolerance, weight, absolute)
         move = _move(table, values - target, scale, damp, x, lo, hi)
-        if np.abs(move).max(initial=0.0) < SMALL:
-            reason = "limits" if ((x <= lo + 1e-12) | (x >= hi - 1e-12)).any() else "settled"
-            break
+        if np.abs(move).max(initial=0.0) < SMALL or damp > 1e6 or stalled >= 2:
+            if fresh or again or far(values) <= 1:
+                reason = "limits" if ((x <= lo + 1e-12) | (x >= hi - 1e-12)).any() else "settled"
+                break
+            # the moves showed the table only how the values answer along the way they went, and what it says of the
+            # rest was measured elsewhere: before a value is left outside, it is measured here
+            table = measure(call, x, values, hi)
+            measured += x.size
+            damp, stalled, fresh, again = DAMP, 0, True, True
+            continue
         tried = call(x + move)
         # what the call showed of how the values answer this move, whether the move is kept or not
         table += np.outer(tried - values - table @ move, move) / float(move @ move)
         if cost(tried) < cost(values):
             gain = 1 - cost(tried) / cost(values)
-            x, values, damp = x + move, tried, max(damp / 3, 1e-9)
+            x, values, damp, fresh = x + move, tried, max(damp / 3, 1e-9), False
             trace.append((calls, far(values)))
             if far(values) <= WELL_INSIDE:
                 reason = "inside"
                 break
             stalled = stalled + 1 if gain < 1e-3 else 0
-            if stalled >= 2:
-                reason = "settled"
-                break
         else:
             damp *= 4
-            if damp > 1e6:
-                reason = "settled"
-                break
-    if reason == "settled" and ((x <= lo + 1e-12) | (x >= hi - 1e-12)).any():
-        reason = "limits"
     return Solved(x, values, table, calls, reason, trace)
 
 
