@@ -1,0 +1,11 @@
+name,index,value
+adult_with_adults,participate,-3.963732203
+adult_with_children,participate,-2.800827319
+child_with_adults,participate,-1.365809185
+young_child_with_adults,participate,0.7153243527
+mandatory_day,participate,-1.289150617
+retired,participate,0.3540127343
+discretionary,participate,0.3528121131
+eatout,participate,1.173749357
+others,participate,-0.6500589991
+free,participate,1.427995087

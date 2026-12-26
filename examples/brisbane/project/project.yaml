@@ -4,4 +4,21 @@ run: [activitysim]
 skims: skims.omx
 inputs:
   zones: {file: zones}
-
+coefficients:
+  stop_frequency: coefficients/stop_frequency.csv
+  atwork_subtour_frequency: coefficients/atwork_subtour_frequency.csv
+  atwork_subtour_scheduling: coefficients/atwork_subtour_scheduling.csv
+  non_mandatory_tour_scheduling: coefficients/non_mandatory_tour_scheduling.csv
+  joint_tour_scheduling: coefficients/joint_tour_scheduling.csv
+  mandatory_tour_scheduling_school: coefficients/mandatory_tour_scheduling_school.csv
+  non_mandatory_tour_frequency: coefficients/non_mandatory_tour_frequency.csv
+  joint_tour_participation: coefficients/joint_tour_participation.csv
+  joint_tour_composition: coefficients/joint_tour_composition.csv
+  joint_tour_frequency: coefficients/joint_tour_frequency.csv
+  mandatory_tour_frequency: coefficients/mandatory_tour_frequency.csv
+  cdap: coefficients/cdap.csv
+  trip_mode_choice: coefficients/trip_mode_choice.csv
+  tour_mode_choice: coefficients/tour_mode_choice.csv
+  telecommute_frequency: coefficients/telecommute_frequency.csv
+  work_from_home: coefficients/work_from_home.csv
+  auto_ownership: coefficients/auto_ownership.csv

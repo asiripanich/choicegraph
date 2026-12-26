@@ -132,14 +132,8 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \
 $ uv run choicegraph estimate modes examples/brisbane/project
 ```
 
-**Expected output.** The build downloads 420 MB and takes about 6 minutes on 4 cores, and the estimation about a minute and a half. Its first model:
-
-```text
-tour_mode_choice and atwork_subtour_mode_choice: MODESN of MODESM coefficients fitted to 63,528 choosers
-  log-likelihood -124,657.1 now, MODESLL fitted; 8 steps, MODESS s
-```
-
-"Now" is what `project.yaml` holds. Take its `coefficients:` block out to start where we started.
+**Expected output.** The build downloads 420 MB and takes about 6 minutes on 4 cores, and the estimation about a minute and a half.
+`examples/brisbane/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after.
 
 ## own_code
 

@@ -10,7 +10,7 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \
     python examples/brisbane/build.py --estimate
 ```
 
-It downloads the files, makes the tables (6 minutes), fits all the models in order from their starting values (ESTTIME), and prints
+It downloads the files, makes the tables (6 minutes), fits all the models in order from their starting values (about 15 minutes), and prints
 the largest difference from the values in the repository, model by model.
 
 ## When a file has changed

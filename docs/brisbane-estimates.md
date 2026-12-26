@@ -18,8 +18,6 @@ $ choicegraph estimate destinations project
 
 ![Share of tours by car, on foot, by bike and by transit for five distances, in the survey and in the model](_static/brisbane/modes-by-distance.svg)
 
-![Share of workers by distance to work, in the survey and in the model](_static/brisbane/to-work.svg)
-
 **Draw this before you believe a fit.** The first version had the right number of transit tours and a good log-likelihood. The
 picture showed that it gave tours under 2 km four times too many, and long ones too few. Two terms put it right: hardly anyone takes a bus for a very short
 trip, and every kilometre by car costs money.
@@ -39,18 +37,6 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 - **Some of these are uncertain.** The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year will tell more.
 - **Working from home** depends most on the industry: common in IT and finance, rare in transport, hotels and restaurants.
-
-## How well each model fits
-
-<details>
-<summary>All 25 models</summary>
-
-Rho-squared is against equal shares: 0 is no better than a throw of the dice, and 1 is a perfect guess. A model with one common answer, such as "no tours from work",
-gets a high one easily, so compare it only between versions of the same model.
-
-FITS
-
-</details>
 
 ## When a fit looks wrong
 
