@@ -309,6 +309,9 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     else none.textContent = "No step or table has that name";
   }
   find.addEventListener("change", search);
+  // Enter too: Safari's list of suggestions takes it, and a name that was already asked for has no change. After the key, so
+  // that a suggestion it chose is in the box.
+  find.addEventListener("keydown", (e) => { if (e.key === "Enter") setTimeout(search); });
 
   function fill() {
     names.replaceChildren(...[...new Set(m.data.nodes.map((n) => n.label))].map((label) => el("option", { value: label })));
