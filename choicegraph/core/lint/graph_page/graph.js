@@ -218,8 +218,13 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     };
     for (const d of m.from.get(picked)) link(d, "in");
     for (const d of m.to.get(picked)) link(d, "out");
-    // a wire shows between the columns only, not in the gaps of a column that it passes behind
-    for (const x of new Map([...rows.values()].map((r) => { const b = box(r); return [Math.round(b.left), `M${b.left - 6},0H${b.right + 6}V${at.height}H${b.left - 6}Z`]; })).values()) svg.append(wire({ d: x, class: "g-behind" }));
+    // a wire shows between the columns and under a short one, not in the gaps between the cards that it passes behind
+    const ends = new Map();  // where each column's last card ends
+    for (const card of page.querySelectorAll(".g-card")) for (const r of card.getClientRects()) {
+      const left = Math.round(r.left - at.left), end = ends.get(left);
+      ends.set(left, { left, right: r.right - at.left, y: Math.max(end?.y ?? 0, r.bottom - at.top) });
+    }
+    for (const c of ends.values()) svg.append(wire({ d: `M${c.left},0H${c.right}V${c.y}H${c.left}Z`, class: "g-behind" }));
     page.prepend(svg);
   }
 
