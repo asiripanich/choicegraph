@@ -88,11 +88,11 @@ study fares_and_fuel: how far could transit demand be from our forecast?
   coef_ivt     10 numbers of tour_mode_choice  sd 10%
 100 draws, for the project and for free_transit: 203 runs, saved to runs/fares_and_fuel
 base_000, the project as it is; how far it is: runs/fares_and_fuel/runs/base_000/run.log
-base_000: finished in 19 s, 0.5 GB
-4 runs at once (0.5 GB each estimated, in 14.0 GB), 1 of 4 cores each; 202 to go
-1 of 202 runs done, about 21 min left
+base_000: finished in 22 s, 0.5 GB
+4 runs at once (0.5 GB each estimated, in 10.8 GB), 1 of 4 cores each; 202 to go
+1 of 202 runs done, about 34 min left
 ...
-197 of 202 runs done, about 29 s left
+198 of 202 runs done, about 21 s left
 ```
 
 - **Stopped, or a run failed?** Give the same command again, without `--again`. It keeps the runs that finished and makes
@@ -110,21 +110,21 @@ The command prints the same, and more results:
 
 ```console
                                project   90 in 100 runs lie between   moved most by
-person_tours                    19,286   19,260 and 19,294            coef_ivt 84%, fares 6%
-person_trips                    48,411   48,170 and 48,490            coef_ivt 78%, costPerMile 16%
-total_vmt                      237,899   217,000 and 246,000          costPerMile 86%, coef_ivt 13%
-tours_count                     18,847   18,821 and 18,853            coef_ivt 81%, fares 7%
-tours_per_household_count       3.8572   3.8520 and 3.8588            coef_ivt 84%, fares 6%
-trips_count                     47,328   47,090 and 47,400            coef_ivt 75%, costPerMile 18%
-trips_per_household_count        9.682   9.634 and 9.699              coef_ivt 78%, costPerMile 16%
-vmt_per_capita                    18.2   16.6 and 18.8                costPerMile 86%, coef_ivt 13%
+person_tours                    19,362   19,341 and 19,383            no one input ?
+person_trips                    48,551   48,340 and 48,690            coef_ivt 74%, costPerMile 13%
+total_vmt                      244,186   221,000 and 253,000          costPerMile 88%, coef_ivt 11%
+tours_count                     18,868   18,845 and 18,888            coef_ivt 43%
+tours_per_household_count       3.8724   3.8682 and 3.8766            no one input ?
+trips_count                     47,279   47,060 and 47,420            coef_ivt 76%, costPerMile 11%
+trips_per_household_count        9.710   9.667 and 9.739              coef_ivt 74%, costPerMile 13%
+vmt_per_capita                    18.7   16.9 and 19.4                costPerMile 88%, coef_ivt 11%
 trips_by_mode_count (sum)
-  DRIVEALONEFREE                18,528   17,600 and 18,900            coef_ivt 63%, costPerMile 33%
-  SHARED2FREE                    9,267   8,880 and 9,460              coef_ivt 67%, costPerMile 30%
-  SHARED3FREE                    7,598   7,170 and 7,800              coef_ivt 64%, costPerMile 33%
-  WALK                           5,393   5,240 and 5,810              costPerMile 59%, coef_ivt 38%
-  WALK_LOC                       1,957   1,740 and 2,230              coef_ivt 62%, fares 22%
-  TNC_SINGLE                     1,874   1,830 and 2,030              coef_ivt 54%, costPerMile 42%
+  DRIVEALONEFREE                18,852   17,900 and 19,400            coef_ivt 69%, costPerMile 26%
+  SHARED2FREE                    8,881   8,430 and 9,000              costPerMile 52%, coef_ivt 44%
+  SHARED3FREE                    7,803   7,370 and 8,020              coef_ivt 66%, costPerMile 29%
+  WALK                           5,321   5,090 and 5,730              costPerMile 52%, coef_ivt 45%
+  WALK_LOC                       1,914   1,760 and 2,280              coef_ivt 68%, fares 16%
+  TNC_SINGLE                     1,850   1,810 and 1,980              coef_ivt 60%, costPerMile 35%
   and 14 more
 ```
 
@@ -141,21 +141,21 @@ What a scenario changes is taken draw by draw, each run of the scenario beside t
 ```console
 free_transit beside the base, same draws
                             project   90 in 100 runs lie between                             moved most by
-person_tours                    -46   -49 and -31                  down in 100 of 100 runs   coef_ivt 28%, fares 24%
-person_trips                   -307   -347 and -252                down in 100 of 100 runs   fares 52%, coef_ivt 18%
-total_vmt                   -10,028   -12,000 and -8,900           down in 100 of 100 runs   fares 71%, coef_ivt 13%
-tours_count                     -46   -49 and -31                  down in 100 of 100 runs   coef_ivt 36%, fares 22%
-tours_per_household_count   -0.0092   -0.0098 and -0.0062          down in 100 of 100 runs   coef_ivt 28%, fares 24%
-trips_count                    -307   -349 and -253                down in 100 of 100 runs   fares 50%, coef_ivt 21%
-trips_per_household_count    -0.061   -0.069 and -0.050            down in 100 of 100 runs   fares 52%, coef_ivt 18%
-vmt_per_capita                -0.77   -0.91 and -0.68              down in 100 of 100 runs   fares 71%, coef_ivt 13%
+person_tours                    -40   -70 and -26                  down in 100 of 100 runs   no one input ?
+person_trips                   -369   -460 and -290                down in 100 of 100 runs   no one input ?
+total_vmt                   -13,636   -15,100 and -11,100          down in 100 of 100 runs   fares 56%, coef_ivt 19%
+tours_count                     -34   -64 and -25                  down in 100 of 100 runs   no one input ?
+tours_per_household_count   -0.0080   -0.0140 and -0.0052          down in 100 of 100 runs   no one input ?
+trips_count                    -343   -440 and -270                down in 100 of 100 runs   no one input ?
+trips_per_household_count    -0.074   -0.092 and -0.059            down in 100 of 100 runs   no one input ?
+vmt_per_capita                -1.04   -1.15 and -0.85              down in 100 of 100 runs   fares 56%, coef_ivt 19%
 trips_by_mode_count (sum)
-  DRIVEALONEFREE             -1,128   -1,290 and -990              down in 100 of 100 runs   fares 70%, costPerMile 24%
-  WALK_LOC                     +833   +730 and +1,010              up in 100 of 100 runs     fares 75%, costPerMile 20%
-  WALK_HVY                     +343   +320 and +440                up in 100 of 100 runs     fares 59%, costPerMile 29%
-  WALK                         -346   -420 and -290                down in 100 of 100 runs   fares 40%, costPerMile 31%
-  SHARED2FREE                  -322   -390 and -290                down in 100 of 100 runs   fares 48%, coef_ivt 14%
-  SHARED3FREE                  -236   -340 and -220                down in 100 of 100 runs   fares 54%, coef_ivt 13%
+  DRIVEALONEFREE             -1,152   -1,420 and -1,050            down in 100 of 100 runs   fares 59%, costPerMile 25%
+  WALK_LOC                     +896   +760 and +1,060              up in 100 of 100 runs     fares 52%, costPerMile 24%
+  WALK_HVY                     +424   +370 and +520                up in 100 of 100 runs     costPerMile 56%, fares 18%
+  WALK                         -366   -480 and -280                down in 100 of 100 runs   costPerMile 30%, coef_ivt 24%
+  SHARED3FREE                  -325   -430 and -230                down in 100 of 100 runs   costPerMile 23%, fares 22%
+  SHARED2FREE                  -303   -370 and -200                down in 100 of 100 runs   coef_ivt 43%, costPerMile 9%
 ```
 
 That range is often much narrower than the results' own, as most of what is uncertain moves both sides alike:
