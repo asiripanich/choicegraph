@@ -365,6 +365,16 @@ def test_a_scenario_that_changes_the_same_number_in_other_words(city):
     assert rows["tour_mode.csv"]["b_pass", ""] == {"value": 0.1}
 
 
+@pytest.mark.parametrize("vary, low, high", [("asc", 1.35, 1.35), ("asc[low/bus]", 1.35, 0.9)])
+def test_a_scenario_whose_row_lists_several_keys_of_what_varies(city, vary, low, high):
+    """low|high/bus is two numbers, and a run draws each of them, or one and leaves the other to the scenario."""
+    (city / "scenarios" / "bus.yaml").write_text("coefficients: {tour_mode: bus.csv}\n")
+    (city / "scenarios" / "bus.csv").write_text("name,index,value\nasc,low|high/bus,0.9\nb_pass,,0.1\n")
+    _, _, rows = drawn(city, {"coefficients": {"tour_mode": {vary: {**HALF, "name": "x"}}}}, {"x": 0.5}, "bus")
+    assert [rows["tour_mode.csv"]["asc", key]["bus"] for key in ("low", "high")] == pytest.approx([low, high])
+    assert rows["tour_mode.csv"]["b_pass", ""] == {"value": 0.1}
+
+
 def test_a_scenario_that_changes_the_same_number_by_a_logsum(tmp_path):
     project = copy_with_destination(tmp_path / "city")
     (project / "scenarios").mkdir()

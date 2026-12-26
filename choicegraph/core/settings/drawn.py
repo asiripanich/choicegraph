@@ -31,7 +31,7 @@ import polars as pl
 import yaml
 
 from ..._near import closest
-from ...data import key_text
+from ...engine import KEY_SEP, index_patterns
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..packages.depends import ALL
@@ -244,10 +244,11 @@ class Changes:
         for model in scenario.coefficients:
             mine = out.setdefault(model, {})
             for name, index, value in scenario.coefficient_changes(model).iter_rows():
-                index = "/".join(key_text(k.strip()) for k in index.split("/"))
-                place = (*self.places.get((model, name), ()), name.rpartition(".")[2], index)
-                if by.get(place, (model, name)) == (model, name):
-                    mine[name, index] = value
+                for keys in index_patterns(index):  # low|high/bus is two numbers, and a run may draw one of them
+                    one = KEY_SEP.join(keys)
+                    place = (*self.places.get((model, name), ()), name.rpartition(".")[2], one)
+                    if by.get(place, (model, name)) == (model, name):
+                        mine[name, one] = value
         return out
 
     def _skims(self, draws: Draws | None) -> object:
