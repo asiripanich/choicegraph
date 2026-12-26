@@ -41,7 +41,7 @@ A scenario file holds any of these keys, and only what it changes:
 A coefficient CSV has the columns `name`, `index` and `value`, and names a row the way the model's own CSV does,
 with the alternative last in the slash form of the index:
 
-```text
+```csv
 # scenarios/dearer_driving.csv: the rows that change, nothing else
 name,index,value
 coef_ivt,work,-0.03
@@ -234,29 +234,16 @@ $ choicegraph compare dearer_driving
 
 The runs are saved to `runs/base/seed_0` to `seed_4`, and the same under `runs/dearer_driving/`.
 
-This is the example above with 200 households instead of 5,000 (`--sample 200`), over 4 seeds, the runs named `base_seeds` and `dearer_seeds`:
+Of what the example above prints with 200 households instead of 5,000 (`--sample 200`), over 4 seeds, the runs named `base_200` and
+`dearer_200`:
 
-```text
-                            base_seeds  dearer_seeds             change              range
-vehicle distance               493,103       477,470    -15,633 (-3.2%)     -9.1% to +2.8% ?
-transit boardings               76,095        76,011      -83.7 (-0.1%)     -0.5% to +0.2% ?
-person_trips                       980         979.8     -0.25 (-0.03%)     -0.1% to +0.1% ?
-total_vmt                         40.2          38.6      -1.61 (-4.0%)    -13.4% to +5.4% ?
-...
-
-trips_by_mode_count (sum)
-  BIKE                            23.2          22.8       -0.5 (-2.2%)     -9.0% to +4.7% ?
-  DRIVEALONEFREE                   7.5          7.25      -0.25 (-3.3%)    -13.9% to +7.3% ?
-  SHARED2FREE                      6.5             6       -0.5 (-7.7%)   -32.2% to +16.8% ?
-  WALK                           646.5         647.8      +1.25 (+0.2%)     -0.5% to +0.8% ?
-  ...
-
-means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
-  0 in it
+```{literalinclude} compare_output/few.txt
+:language: console
+:class: cg-wide
 ```
 
-Every line has a `?`: 200 households are too few to say that dearer driving cut driving at all. More households, or
-more seeds, narrow the range.
+200 households are enough to say that dearer driving cuts driving: the range of `total_vmt` stays below zero. They are too
+few to say what becomes of shared ride hailing or of walking, whose lines have a `?`. More households, or more seeds, narrow the range.
 
 Seed 3 of the scenario is paired with seed 3 of the base, so each pair differs only by what the scenario changes.
 The change is the mean over the pairs, and the range is that mean plus or minus Student's t times the standard error

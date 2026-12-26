@@ -48,7 +48,7 @@ parameters:
     name: drive to transit
 ```
 
-```text
+```csv
 # calibrations/work_modes/work_tour_modes.csv
 tour_mode,target
 DRIVEALONEFREE,0.384
@@ -238,7 +238,7 @@ parameters:
     name: distance
 ```
 
-```text
+```console
 pass 1: 15 of 26 target rows inside, the furthest gap at 9.64 tolerances (9.9 s)
   solved in 9.2 s (39 model calls): expects the furthest gap at 0.46 tolerances
 pass 2: 26 of 26 target rows inside, the furthest gap at 0.64 tolerances (9.8 s)
@@ -286,7 +286,7 @@ entities:
       car_group: where(person.household.auto_ownership == 0, 'no car', where(person.household.auto_ownership < person.household.num_workers, 'fewer cars than workers', 'a car each'))
 ```
 
-```text
+```csv
 # calibrations/work_modes_by_cars/work_modes_by_cars.csv: a row's own tolerance where few tours stand behind it
 car_group,tour_mode,target,tolerance,n
 a car each,DRIVEALONEFREE,0.4506,,4166
@@ -321,7 +321,7 @@ parameters:
 watch: [trips_by_mode_count]
 ```
 
-```text
+```console
 pass 1: 12 of 24 target rows inside, the furthest gap at 10.77 tolerances (8.0 s)
 pass 2: 21 of 24 target rows inside, the furthest gap at 1.31 tolerances (9.6 s)
 ...
@@ -592,7 +592,7 @@ School escorting runs after tour mode choice and gives an escorted child the mod
 target of school tour modes is about the modes the run ends with, not about the ones the model chose. So a
 pass runs on past such a step, and lint says so:
 
-```text
+```console
 note: school_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
 ```
 

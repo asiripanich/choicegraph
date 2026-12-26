@@ -34,6 +34,7 @@ import polars as pl
 
 from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED
 from ..reporting.board import Board
+from ..reporting.colour import mark
 from ..reporting.progress import SCHEMA
 from ..saved.resume import Made
 from ..steps.loop import LoopState
@@ -78,7 +79,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
     assert lp is not None
     hub, looped = Hub(replace(job, folder=job.folder.resolve()), board), Looped()
     first, start = hub.run(shared, "before the loop", len(plan.steps_in(SHARED, "before")), note=", together")
-    board.say(f"before the loop done in {hub.seconds} s ({len(first.steps)} steps)")
+    board.say(f"{mark('good', 'before the loop done')} in {hub.seconds} s ({len(first.steps)} steps)")
     looped.take(start)
     last, done, k = _Pass(LoopState(lp), frozenset(), [], start, 0), False, 0
     while k < lp.max_iterations and not done:
@@ -93,7 +94,8 @@ def run_passes(job: Job, board: Board) -> Outcome:
         change, done = row["demand_change"], row["converged"]
         said = [] if change is None else [f"demand changed {change:.2%}"]
         said += ["the demand has settled"] if done else []
-        board.say(", ".join([f"pass {k} done in {round(time.perf_counter() - began, 1)} s", *said]))
+        ended = mark("good", f"pass {k} done")
+        board.say(", ".join([f"{ended} in {round(time.perf_counter() - began, 1)} s", *said]))
         board.loop_pass(f"pass {k}", ", ".join(said))
     looped.averages = last.state.averages()
     rows, saves = first.rows + last.rows, last.saves
@@ -130,7 +132,7 @@ def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) 
             loop=state,
             processes=hub.shared_procs,
         )
-        hub.board.say(f"{name}, shared done in {hub.seconds} s")
+        hub.board.say(f"{mark('good', f'{name}, shared done')} in {hub.seconds} s")
         assert done.carried.loop is not None
         state, rows = done.carried.loop, done.rows
         looped.take(of_shared)

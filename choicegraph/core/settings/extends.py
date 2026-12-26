@@ -277,6 +277,9 @@ def _rows_from(files: list[Path]) -> str:
     return f"{n} row{'s' if n != 1 else ''} from {', '.join(path.name for path in files)}"
 
 
+BY_DEFAULT = "(default)"  # where a value came from that no file sets
+
+
 def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
     """(key, value, where it came from) for everything the project's project.yaml resolves to: each top-level key,
     each option, each inputs: entry and each step change (steps:) on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
@@ -337,7 +340,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
         ]
     rows += [(k, _value(v), local.FILE) for k, v in local.read(decl.config).given.items()]  # how this machine runs it
     present = {r[0] for r in rows}
-    rows += [(k, _value(v), "(default)") for k, v in _DEFAULTS.items() if k not in present]
+    rows += [(k, _value(v), BY_DEFAULT) for k, v in _DEFAULTS.items() if k not in present]
     return rows
 
 

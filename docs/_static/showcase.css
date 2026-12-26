@@ -1,47 +1,17 @@
-/* Charts and diagrams drawn into the pages as inline SVG (docs/_showcase.py and
-   docs/_static/workflow.svg). Inks come from furo, so they follow its theme switch;
-   the series colours have a light and a dark step each. */
-
-body {
-  --cg-series-1: #257de0;
-  --cg-series-2: #f47230;
-  --cg-series-3: #00b894;
-  --cg-series-4: #f2a600;
-  --cg-series-5: #ee7fac;
-  --cg-series-6: #008a17;
-  --cg-series-7: #6a4ce2;
-}
-@media (prefers-color-scheme: dark) {
-  body:not([data-theme="light"]) {
-    --cg-series-1: #338ced;
-    --cg-series-2: #e76624;
-    --cg-series-3: #00a888;
-    --cg-series-4: #d28e05;
-    --cg-series-5: #e24d8b;
-    --cg-series-6: #0aac23;
-    --cg-series-7: #9887ef;
-  }
-}
-body[data-theme="dark"] {
-  --cg-series-1: #338ced;
-  --cg-series-2: #e76624;
-  --cg-series-3: #00a888;
-  --cg-series-4: #d28e05;
-  --cg-series-5: #e24d8b;
-  --cg-series-6: #0aac23;
-  --cg-series-7: #9887ef;
-}
+/* The parts of a figure: what each class of an SVG in these pages looks like. The colours and letters themselves are in
+   style.css. */
 
 .cg-figure {
   margin: 1.25rem 0;
   padding: 1rem 1.25rem;
   border: 1px solid var(--color-background-border);
   border-radius: 8px;
-  background: var(--color-background-primary);
+  background: var(--cg-paper);
   overflow-x: auto;
 }
 .cg-figure svg { display: block; width: 100%; min-width: 480px; height: auto; }
-.cg-figure text { font-family: var(--font-stack); fill: var(--color-foreground-primary); }
+.cg-figure svg, .cg-figure text { font-family: var(--font-stack); letter-spacing: -0.012em; }
+.cg-figure svg:not([fill]), .cg-flow text, .cg-chart text, .cg-figure .cg-title, .cg-figure .cg-name { fill: var(--cg-ink); }
 
 .cg-video { margin: 1.25rem 0; max-width: 40rem; }
 .cg-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--color-background-border); border-radius: 8px; }
@@ -53,33 +23,30 @@ body[data-theme="dark"] {
 .cg-video-card span { color: var(--color-foreground-secondary); font-variant-numeric: tabular-nums; }
 .cg-video-card p { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--color-foreground-secondary); }
 
-.cg-chart .cg-title { font-size: 14px; font-weight: 600; }
+.cg-figure .cg-title { font-family: var(--cg-heading); font-size: 16px; font-weight: 600; }
 .cg-chart .cg-label { font-size: 12.5px; }
-.cg-chart .cg-value, .cg-chart .cg-tick { font-size: 12px; fill: var(--color-foreground-secondary); font-variant-numeric: tabular-nums; }
-.cg-chart .cg-bar { fill: var(--cg-series-1); }
-.cg-chart .cg-f1 { fill: var(--cg-series-1); } .cg-chart .cg-f2 { fill: var(--cg-series-2); } .cg-chart .cg-f3 { fill: var(--cg-series-3); }
-.cg-chart .cg-axis { stroke: var(--color-foreground-border); stroke-width: 1; }
-.cg-chart .cg-grid { stroke: var(--color-background-border); stroke-width: 1; }
-.cg-chart .cg-leader { stroke: var(--color-foreground-border); stroke-width: 1; }
+.cg-chart .cg-value, .cg-chart .cg-tick { font-size: 12px; fill: var(--cg-mid); font-variant-numeric: tabular-nums; }
+.cg-chart .cg-bar { fill: var(--cg-focus); }
+.cg-chart .cg-f1 { fill: var(--cg-focus); } .cg-chart .cg-f2 { fill: var(--cg-second); } .cg-chart .cg-f3 { fill: var(--cg-third); }
+.cg-chart .cg-f-soft { fill: var(--cg-focus-soft); } .cg-chart .cg-f-rest, .cg-flow .cg-f-rest { fill: var(--cg-rest); } .cg-flow .cg-f-rest-soft { fill: var(--cg-rest-soft); }
+.cg-chart .cg-axis { stroke: var(--cg-edge); stroke-width: 1; }
+.cg-chart .cg-grid { stroke: var(--cg-line); stroke-width: 1; }
+.cg-chart .cg-leader { stroke: var(--cg-edge); stroke-width: 1; }
 .cg-chart .cg-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .cg-chart .cg-dot { stroke: none; }
 .cg-chart .cg-hit { fill-opacity: 0; stroke: none; }
-.cg-chart .cg-hit:hover { fill-opacity: 1; stroke: var(--color-background-primary); stroke-width: 2; r: 5px; }
-.cg-chart .cg-line.cg-s1 { stroke: var(--cg-series-1); } .cg-chart circle.cg-s1 { fill: var(--cg-series-1); }
-.cg-chart .cg-line.cg-s2 { stroke: var(--cg-series-2); } .cg-chart circle.cg-s2 { fill: var(--cg-series-2); }
-.cg-chart .cg-line.cg-s3 { stroke: var(--cg-series-3); } .cg-chart circle.cg-s3 { fill: var(--cg-series-3); }
-.cg-chart .cg-line.cg-s4 { stroke: var(--cg-series-4); } .cg-chart circle.cg-s4 { fill: var(--cg-series-4); }
-.cg-chart .cg-line.cg-s5 { stroke: var(--cg-series-5); } .cg-chart circle.cg-s5 { fill: var(--cg-series-5); }
-.cg-chart .cg-line.cg-s6 { stroke: var(--cg-series-6); } .cg-chart circle.cg-s6 { fill: var(--cg-series-6); }
-.cg-chart .cg-line.cg-s7 { stroke: var(--cg-series-7); } .cg-chart circle.cg-s7 { fill: var(--cg-series-7); }
+.cg-chart .cg-hit:hover { fill-opacity: 1; stroke: var(--cg-paper); stroke-width: 2; r: 5px; }
+.cg-chart .cg-line.cg-s1 { stroke: var(--cg-focus); } .cg-chart circle.cg-s1 { fill: var(--cg-focus); }
+.cg-chart .cg-line.cg-s2 { stroke: var(--cg-second); } .cg-chart circle.cg-s2 { fill: var(--cg-second); }
+.cg-chart .cg-line.cg-s3 { stroke: var(--cg-third); } .cg-chart circle.cg-s3 { fill: var(--cg-third); }
 
-.cg-flow .cg-box { fill: var(--color-background-secondary); stroke: var(--color-foreground-border); stroke-width: 1.5; }
-.cg-flow .cg-cmd { fill: var(--color-background-hover); stroke: var(--color-brand-primary); stroke-width: 1.5; }
-.cg-flow .cg-name { font-size: 14px; font-weight: 600; }
+.cg-flow .cg-box { fill: var(--cg-box); stroke: var(--cg-edge); stroke-width: 1.5; }
+.cg-flow .cg-cmd { fill: var(--cg-wash); stroke: var(--cg-focus); stroke-width: 1.5; }
+.cg-figure .cg-name { font-family: var(--cg-heading); font-size: 14.5px; font-weight: 600; }
 .cg-flow .cg-mono { font-family: var(--font-stack--monospace); font-size: 14px; font-weight: 600; }
-.cg-flow .cg-sub { font-size: 11.5px; fill: var(--color-foreground-secondary); }
-.cg-flow .cg-arrow { stroke: var(--color-foreground-muted); stroke-width: 1.5; fill: none; }
-.cg-flow .cg-head { fill: var(--color-foreground-muted); }
+.cg-flow .cg-sub { font-size: 11.5px; fill: var(--cg-mid); }
+.cg-flow .cg-arrow { stroke: var(--cg-rest); stroke-width: 1.5; fill: none; }
+.cg-flow .cg-head { fill: var(--cg-rest); }
 
 /* The model graph is wide: let it scroll instead of shrinking to unreadable. */
 .cg-scroll {
@@ -89,10 +56,10 @@ body[data-theme="dark"] {
   border: 1px solid var(--color-background-border);
   border-radius: 8px;
 }
-.cg-chart .cg-rule { stroke: var(--color-foreground-muted); stroke-width: 1; stroke-dasharray: 4 3; }
-.cg-chart .cg-point { stroke: var(--color-background-primary); stroke-width: 2; }
+.cg-chart .cg-rule { stroke: var(--cg-rest); stroke-width: 1; stroke-dasharray: 4 3; }
+.cg-chart .cg-point { stroke: var(--cg-paper); stroke-width: 2; }
 
-.cg-flow .cg-zone { fill: none; stroke: var(--color-foreground-border); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.cg-flow .cg-zone { fill: none; stroke: var(--cg-edge); stroke-width: 1.5; stroke-dasharray: 6 4; }
 
 /* Collapsed detail: a page shows its picture and summary first, the rest opens on demand. */
 details.cg-more, article details {
@@ -103,12 +70,12 @@ details.cg-more, article details {
 }
 article details > summary { cursor: pointer; font-weight: 600; }
 article details[open] > summary { margin-bottom: 0.5rem; }
-.cg-flow .cg-wait { fill: none; stroke: var(--color-foreground-border); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.cg-flow .cg-done { fill: var(--color-background-secondary); stroke: var(--color-foreground-border); stroke-width: 1.5; opacity: 0.55; }
-.cg-flow .cg-strong { font-weight: 600; fill: var(--color-foreground-primary); }
-.cg-flow .cg-bracket { stroke: var(--color-foreground-muted); stroke-width: 1.2; fill: none; }
-.cg-flow .cg-zoomline { stroke: var(--color-foreground-border); stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
-.cg-flow .cg-code { font-family: var(--font-stack--monospace); font-size: 11.5px; fill: var(--color-foreground-primary); white-space: pre; }
+.cg-flow .cg-wait { fill: none; stroke: var(--cg-edge); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.cg-flow .cg-done { fill: var(--cg-box); stroke: var(--cg-edge); stroke-width: 1.5; opacity: 0.55; }
+.cg-flow .cg-strong { font-weight: 600; fill: var(--cg-ink); }
+.cg-flow .cg-bracket { stroke: var(--cg-rest); stroke-width: 1.2; fill: none; }
+.cg-flow .cg-zoomline { stroke: var(--cg-edge); stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
+.cg-flow .cg-code { font-family: var(--font-stack--monospace); font-size: 11.5px; fill: var(--cg-ink); white-space: pre; }
 
 /* Long console output: a box of fixed height that scrolls, so the text after it stays close. */
 .cg-tall pre { max-height: 26em; overflow-y: auto; }
@@ -116,44 +83,52 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 /* Wide console output: smaller letters, so that a table of 105 columns fits the page. */
 .cg-wide pre { font-size: 0.68rem; }
 
+/* Output of long lines: broken at the edge, as a terminal breaks them. */
+.cg-wrap pre { white-space: pre-wrap; }
+
 .cg-version { margin: -0.4rem 0 0.6rem; text-align: center; font-size: 0.85rem; color: var(--color-foreground-secondary); }
 
 .cg-versions select { width: 100%; margin: 0 0 0.5rem; padding: 0.2rem; }
 
 /* Diagrams that tell alternatives apart by colour: a solid bar, its tinted half (an error term,
    a share), and a marker line. Colours follow the chart series, so light and dark both work. */
-.cg-flow .cg-c1 { fill: var(--cg-series-1); } .cg-flow .cg-c2 { fill: var(--cg-series-2); } .cg-flow .cg-c3 { fill: var(--cg-series-3); }
+.cg-flow .cg-c1 { fill: var(--cg-focus); } .cg-flow .cg-c2 { fill: var(--cg-second); } .cg-flow .cg-c3 { fill: var(--cg-third); }
 .cg-flow .cg-e1, .cg-flow .cg-e2, .cg-flow .cg-e3 { fill-opacity: 0.22; stroke-width: 1.2; stroke-dasharray: 3 2; }
-.cg-flow .cg-e1 { fill: var(--cg-series-1); stroke: var(--cg-series-1); }
-.cg-flow .cg-e2 { fill: var(--cg-series-2); stroke: var(--cg-series-2); }
-.cg-flow .cg-e3 { fill: var(--cg-series-3); stroke: var(--cg-series-3); }
-.cg-flow .cg-mark { stroke: var(--color-foreground-primary); stroke-width: 2; fill: none; }
-.cg-flow .cg-path1 { stroke: var(--cg-series-1); stroke-width: 2; fill: none; }
-.cg-flow .cg-path2 { stroke: var(--cg-series-2); stroke-width: 2; fill: none; }
-.cg-flow .cg-path3 { stroke: var(--cg-series-3); stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
-.cg-flow .cg-on { fill: var(--color-background-hover); stroke: var(--cg-series-3); stroke-width: 1.5; }
-.cg-flow .cg-cell { fill: var(--color-background-primary); stroke: var(--color-foreground-border); stroke-width: 1; }
-.cg-flow .cg-dim { fill: var(--color-foreground-muted); }
+.cg-flow .cg-e1 { fill: var(--cg-focus); stroke: var(--cg-focus); }
+.cg-flow .cg-e2 { fill: var(--cg-second); stroke: var(--cg-second); }
+.cg-flow .cg-e3 { fill: var(--cg-third); stroke: var(--cg-third); }
+.cg-flow .cg-mark { stroke: var(--cg-ink); stroke-width: 2; fill: none; }
+.cg-flow .cg-path1 { stroke: var(--cg-focus); stroke-width: 2; fill: none; }
+.cg-flow .cg-path2 { stroke: var(--cg-second); stroke-width: 2; fill: none; }
+.cg-flow .cg-path3 { stroke: var(--cg-third); stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+.cg-flow .cg-on { fill: var(--cg-wash); stroke: var(--cg-focus-soft); stroke-width: 1.5; }
+.cg-flow .cg-cell { fill: var(--cg-paper); stroke: var(--cg-edge); stroke-width: 1; }
+.cg-flow .cg-dim { fill: var(--cg-rest); }
 .cg-flow .cg-onbar { fill: #fff; font-size: 12px; font-weight: 600; }
 
 /* A chart of before and after: a hollow point is before, and a dashed line the value to find. */
-.cg-chart .cg-hollow { fill: var(--color-background-primary); stroke: var(--color-foreground-secondary); stroke-width: 1.6; }
-.cg-chart .cg-truth { stroke: var(--cg-series-2); stroke-width: 2; stroke-dasharray: 5 3; }
+.cg-chart .cg-hollow { fill: var(--cg-paper); stroke: var(--cg-mid); stroke-width: 1.6; }
+.cg-chart .cg-truth { stroke: var(--cg-mid); stroke-width: 2; stroke-dasharray: 5 3; }
 
-/* A command's own colours (choicegraph explain): one meaning each, in the text and in the pictures beside it. */
+/* The colours of a command's output (core/reporting/colour.py), one meaning each, in the text and in the pictures beside it.
+   .-Cg-NAME is the class of the same style in a `console` block (docs/_highlight.py). */
 body { --cg-taken: #0f7f9c; --cg-other: #a86400; --cg-more: #1a7f37; --cg-less: #c93a3a; --cg-chance: #9a3fb0; }
 @media (prefers-color-scheme: dark) {
   body:not([data-theme="light"]) { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #56d364; --cg-less: #ff7b72; --cg-chance: #d58be6; }
 }
 body[data-theme="dark"] { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #56d364; --cg-less: #ff7b72; --cg-chance: #d58be6; }
-.cg-t-taken { color: var(--cg-taken); font-weight: 700; }
-.cg-t-other { color: var(--cg-other); font-weight: 600; }
-.cg-t-more { color: var(--cg-more); }
-.cg-t-less { color: var(--cg-less); }
-.cg-t-chance { color: var(--cg-chance); }
-.cg-t-strong { font-weight: 700; }
-.cg-t-quiet { color: var(--color-foreground-muted); }
-.cg-t-command { color: var(--color-foreground-secondary); }
+.cg-t-taken, .highlight .-Cg-Taken { color: var(--cg-taken); font-weight: 700; }
+.cg-t-other, .highlight .-Cg-Other { color: var(--cg-other); font-weight: 600; }
+.cg-t-more, .highlight .-Cg-More { color: var(--cg-more); }
+.cg-t-less, .highlight .-Cg-Less { color: var(--cg-less); }
+.cg-t-chance, .highlight .-Cg-Chance { color: var(--cg-chance); }
+.cg-t-good, .highlight .-Cg-Good { color: var(--cg-more); font-weight: 700; }
+.cg-t-bad, .highlight .-Cg-Bad { color: var(--cg-less); font-weight: 700; }
+.cg-t-care, .highlight .-Cg-Care { color: var(--cg-other); font-weight: 700; }
+.cg-t-next, .highlight .-Cg-Next { color: var(--cg-taken); }
+.cg-t-strong, .highlight .-Cg-Strong { font-weight: 700; }
+.cg-t-quiet, .highlight .-Cg-Quiet { color: var(--color-foreground-muted); }
+.cg-t-command, .highlight .-Cg-Command { color: var(--color-foreground-secondary); }
 
 /* The pictures of the explain page, in the same colours as its answers. */
 .cg-chart .cg-i-taken { fill: var(--cg-taken); font-weight: 600; }
@@ -162,21 +137,21 @@ body[data-theme="dark"] { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #
 .cg-chart .cg-i-less { fill: var(--cg-less); }
 .cg-chart .cg-i-chance { fill: var(--cg-chance); }
 .cg-chart .cg-i-strong { font-weight: 600; }
-.cg-chart .cg-i-dot { fill: var(--color-foreground-primary); }
+.cg-chart .cg-i-dot { fill: var(--cg-ink); }
 .cg-chart .cg-i-draw { stroke: var(--cg-chance); stroke-width: 2.5; fill: none; }
 .cg-chart .cg-i-band { fill: var(--cg-taken); opacity: 0.1; }
 .cg-chart .cg-i-line { fill: none; stroke-width: 2.5; }
 .cg-chart .cg-i-line.cg-i-taken { stroke: var(--cg-taken); }
 .cg-chart .cg-i-line.cg-i-other { stroke: var(--cg-other); }
 .cg-chart .cg-i-line.cg-i-far { opacity: 0.45; }
-.cg-chart .cg-i-cross { fill: var(--color-background-primary); stroke: var(--color-foreground-primary); stroke-width: 2.5; }
-.cg-chart .cg-bar-all { fill: var(--color-foreground-muted); }
-.cg-chart .cg-hollow { fill: var(--color-background-primary); stroke: var(--cg-series-1); stroke-width: 2.5; }
+.cg-chart .cg-i-cross { fill: var(--cg-paper); stroke: var(--cg-ink); stroke-width: 2.5; }
+.cg-chart .cg-bar-all { fill: var(--cg-rest); }
+.cg-chart .cg-hollow { fill: var(--cg-paper); stroke: var(--cg-focus); stroke-width: 2.5; }
 .cg-flow .cg-q-taken { fill: var(--cg-taken); }
 .cg-flow .cg-q-more { fill: var(--cg-more); }
 .cg-flow .cg-q-less { fill: var(--cg-less); }
-.cg-flow .cg-q-far { fill: var(--color-foreground-border); opacity: 0.6; }
+.cg-flow .cg-q-far { fill: var(--cg-edge); opacity: 0.6; }
 .cg-flow .cg-q-line { fill: none; stroke-width: 2.5; }
 .cg-flow .cg-q-line.cg-q-taken { stroke: var(--cg-taken); }
 .cg-flow .cg-q-line.cg-q-other { stroke: var(--cg-other); }
-.cg-flow .cg-q-cross { fill: var(--color-background-primary); stroke: var(--color-foreground-primary); stroke-width: 2; }
+.cg-flow .cg-q-cross { fill: var(--cg-paper); stroke: var(--cg-ink); stroke-width: 2; }

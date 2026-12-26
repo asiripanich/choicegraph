@@ -66,6 +66,8 @@ from ...spec_tree import (
     param_reads_in,
 )
 from ..choices.party import NOT_OBSERVED
+from ..reporting.colour import mark
+from ..steps.call import CHOICE
 from ..world.links import households_of
 
 if TYPE_CHECKING:
@@ -107,7 +109,7 @@ class Written:
     sample: tuple[int, float] | None = None  # the draws a chooser made, and how many alternatives they have in the mean
 
     def lines(self) -> list[str]:
-        out = [f"{self.model}: {self.written:,} of {self.choosers:,} choosers written"]
+        out = [f"{mark('strong', self.model)}: {self.written:,} of {self.choosers:,} choosers written"]
         if self.sample is not None:
             draws, have = self.sample
             out.append(
@@ -115,7 +117,7 @@ class Written:
             )
         for reason, n in self.left_out.items():
             what = f": {self.examples[reason]}" if self.examples.get(reason) else ""
-            out.append(f"  left out {n:,}: {reason}{what}")
+            out.append(f"  {mark('care', f'left out {n:,}:')} {reason}{what}")
             if reason == BLANK:
                 out += [f"    {what}" for what in self.blank]
         if self.never:
@@ -196,11 +198,13 @@ def _names_outside(spec: ChoiceModel, sizes: set[str]) -> set[str]:
 
 def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | None, about: dict[str, Any]) -> Written:
     """Write the bundle of one model into `folder`. observed: `key`, `observed` and `weight` of every row of the
-    chooser table, and `at`, the alternative's place, where `observed` does not name it. flag: the alternative that True stands for when what was observed is a yes or no. about: what
-    bundle.json also says."""
+    chooser table (of every choice, for a kind that makes several for a row), and `at`, the alternative's place, where
+    `observed` does not name it. flag: the alternative that True stands for when what was observed is a yes or no.
+    about: what bundle.json also says."""
     (folder / "utilities").mkdir(parents=True)
     spec, compiled, project = call.spec, call.compiled, call.project
-    key = project.declarations.entities[spec.choosers].key
+    chooser = project.declarations.entities[spec.choosers].key
+    key = chooser if call.seen is None else CHOICE  # what tells the choices apart
     names = call.alternatives
     prepared = call.choosers
     seen = prepared.select(pl.col(key).alias("key")).join(observed, on="key", how="left", maintain_order="left")
@@ -227,6 +231,8 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     values: list[dict[str, np.ndarray]] = []
     offered = np.zeros(len(names), np.int64)  # to how many choosers each alternative is there
     order: list[np.ndarray] = []  # the places of the choosers written, as utilities/ has them
+    own: list[pl.DataFrame] = []  # their columns, as the model read them
+    keys = prepared[key].to_numpy()
     held_rows, said = 0, False
     for k, (rows, bound) in enumerate(call.design(at, todo) if len(todo) else ()):
         r, c, found = _alternatives(bound, at[rows])
@@ -251,7 +257,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
                 X[s.coefficient] -= np.log(total)
         pl.DataFrame(
             {
-                key: bound.ids[r],
+                key: keys[rows][r],
                 "alternative": pl.Series(names, dtype=_dtype(names)).gather(c),
                 "chosen": c == at[rows][r],
                 "fixed": fixed,
@@ -263,15 +269,16 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         good = why[rows] < 0
         values.append({text: v[good] for text, v in at_values.items()})
         order.append(rows[good])
+        own.append(bound.choosers.drop([key, "observed", "weight", "household"], strict=False).filter(pl.Series(good)))
     kept = np.concatenate(order) if order else todo
-    households = households_of(project.world, spec.choosers, seen["key"].to_numpy()) or {}
-    own = [c for c in prepared.columns if c not in (key, "observed", "weight", "household")]
+    whose = prepared[chooser]
+    households = households_of(project.world, spec.choosers, whose.unique().to_numpy()) or {}
     prepared[kept].select(
         pl.col(key),
         pl.Series("observed", [names[j] for j in at[kept]], dtype=_dtype(names)),
         pl.Series("weight", weight[kept]),
-        pl.Series("household", [households.get(i) for i in seen["key"].gather(kept)], dtype=pl.Int64),
-        *[pl.col(c) for c in own],
+        pl.Series("household", [households.get(i) for i in whose.gather(kept)], dtype=pl.Int64),
+        *(pl.concat(own, how="vertical_relaxed") if own else ()),
     ).write_parquet(folder / "choosers.parquet")
     texts = list(values[0]) if values else []
     pl.DataFrame(
@@ -290,6 +297,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     left = pl.DataFrame(
         {
             key: prepared[key].gather(out),
+            chooser: whose.gather(out),
             "reason": pl.Series([REASONS[i] for i in why[out]], dtype=pl.String),
             "observed": seen["observed"].gather(out).cast(pl.String),
         }

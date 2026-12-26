@@ -16,6 +16,7 @@ The package's `pyproject.toml` names it under the entry point group `choicegraph
 importable module, and the name before the `=` is what a project writes before the dot:
 
 ```{literalinclude} ../../examples/own_code/cg_av/pyproject.toml
+:language: toml
 :caption: examples/own_code/cg_av/pyproject.toml
 ```
 
@@ -50,6 +51,8 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `on_survey(step, model)` | for a kind whose choosers a run takes one after the other: writes what a row held before its choice where a survey has the choice (a trip going to the end of its leg), so that `choicegraph estimate` computes what the run did. It is undone after the model |
 | `together(step, model, compiled, observed)` | for a kind whose choosers choose together: yields a `Party` for the groups of each size, with their combinations, and a `LeftOut` for those that cannot be fitted, so that `choicegraph estimate` can fit it. `observed` is the `key` and the `observed` choice of each member, or `None` for a step with no `as:` |
 | `group(model, decl)` | with `together`: the table with a row for each group (`"households"`) |
+| `seen(step, model)` | for a kind that runs a plain model several times for each row, each time with other values in a column (a tour's vehicle, by the number of people in it): from a survey, a row for each choice that was seen, with its chooser's `key`, `observed` (the alternative's name, or empty) and the columns the kind sets. `choicegraph estimate` fits each as one plain choice |
+| `seen_in(model, options)` | with `seen`: the columns of the choosers in which a survey may hold those choices |
 
 `writes`, `reads` and `meets` get the settings that `options` returned, as `run` does: only `options` checks them or
 knows a default.

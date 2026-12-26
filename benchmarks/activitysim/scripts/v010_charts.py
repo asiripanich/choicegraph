@@ -7,7 +7,11 @@ median runs of 17 and 18 December 2026.
 import sys
 from pathlib import Path
 
-CG, ASIM = "#257de0", "#f47230"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs"))
+from _look import FONT, alone, token
+
+CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
+TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
 TESTS = [  # label, (choicegraph, ActivitySim): seconds, GB (peak with skim files)
     ("MTC 100,000 households, 1 core", (65, 5.1), (437, 13.6)),
     ("MTC 100,000 households, 4 cores", (32, 7.1), (222, 14.3)),
@@ -318,9 +322,9 @@ def chart(path, title, idx, unit, fmt):
     mx = max(v[idx] for _, a, b in TESTS for v in (a, b))
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-        f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
-        f'<text x="16" y="24" font-weight="600">{title}</text>',
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="{w}" height="{h}" rx="6" fill="{PAPER}"/>',
+        f'<text class="cg-title" x="16" y="24">{title}</text>',
     ]
     y = top
     for label, a, b in TESTS:
@@ -342,9 +346,9 @@ def region(path):
     rows = [("1 core", 31, 19.4), ("8 cores", 6.3, 25.4)]
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-        f'<rect width="720" height="{h}" rx="6" fill="#fff"/>',
-        '<text x="16" y="24" font-weight="600">Whole MTC region, 2.9 million households (choicegraph)</text>',
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="720" height="{h}" rx="6" fill="{PAPER}"/>',
+        '<text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households (choicegraph)</text>',
     ]
     y = 44
     for label, mins, gb in rows:
@@ -367,7 +371,7 @@ def region_vs(path):
             "Ours with shadow pricing on, and ActivitySim's published run",
             [
                 ("choicegraph 0.1", 6.3, CG, "6.3 min"),
-                ("ActivitySim, published figure*", 160.6, "#f9b48f", "2.7 hours"),
+                ("ActivitySim, published figure*", 160.6, SOFT, "2.7 hours"),
             ],
         ),
         (
@@ -382,9 +386,9 @@ def region_vs(path):
     h = top + len(groups) * (22 + 2 * 28 + 10) + 50
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-        f'<rect width="720" height="{h}" rx="6" fill="#fff"/>',
-        '<text x="16" y="24" font-weight="600">Whole MTC region, 2.9 million households, 8 cores (shorter is faster)</text>',
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="720" height="{h}" rx="6" fill="{PAPER}"/>',
+        '<text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households, 8 cores (shorter is faster)</text>',
     ]
     y = top
     for title, rows in groups:
@@ -407,6 +411,46 @@ def region_vs(path):
     path.write_text("\n".join(out) + "\n")
 
 
+def readme(folder):
+    """The README's chart: MTC, 100,000 households and the whole region, light and dark (the README has no style sheet)."""
+    ink = token("ink")
+    out = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" '
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="760" height="330" rx="8" fill="{PAPER}"/>',
+        f'<rect x="20" y="16" width="11" height="11" rx="2" fill="{CG}"/><text x="37" y="26">choicegraph 0.1.0</text>',
+        f'<rect x="164" y="16" width="11" height="11" rx="2" fill="{ASIM}"/><text x="181" y="26">ActivitySim 1.6.0 with sharrow</text>',
+    ]
+
+    def panel(x, y, title, rows, plot):
+        """`rows` are (name, ours, theirs, what each bar says), in one unit."""
+        out.append(f'<text x="{x}" y="{y}" font-size="15" font-weight="600" fill="{ink}">{title}</text>')
+        most = max(max(ours, theirs) for _, ours, theirs, _ in rows)
+        for i, (name, ours, theirs, said) in enumerate(rows):
+            top = y + 16 + 62 * i
+            out.append(f'<text x="{x}" y="{top + 26}">{name}</text>')
+            for k, (v, fill, words) in enumerate(((ours, CG, said[0]), (theirs, ASIM, said[1]))):
+                wide, high = max(plot * v / most, 3), top + 22 * k
+                look = f'font-weight="600" fill="{ink}"' if k == 0 else ""
+                out.append(f'<rect x="{x + 56}" y="{high}" width="{wide:.1f}" height="19" rx="3" fill="{fill}"/>')
+                out.append(f'<text x="{x + 62 + wide:.1f}" y="{high + 14}" {look}>{words}</text>')
+
+    (_, one, one_asim), (_, four, four_asim) = TESTS[:2]
+    names = ("1 core", "4 cores")
+    pairs = ((one, one_asim), (four, four_asim))
+    time = [(n, a[0], b[0], (f"{a[0]:g} s", f"{b[0]:g} s")) for n, (a, b) in zip(names, pairs)]
+    memory = [(n, a[1], b[1], (f"{a[1]:.1f} GB", f"{b[1]:.1f} GB")) for n, (a, b) in zip(names, pairs)]
+    panel(20, 62, "Run time, 100,000 households", time, 230)
+    panel(400, 62, "Peak memory, 100,000 households", memory, 210)
+    whole = [("8 cores", 6.3, 119.75, ("6.3 minutes, all households in one run", "2 hours, ten runs of a tenth"))]
+    panel(20, 226, "Run time, the whole region: 2.9 million households", whole, 430)
+    said = "MTC, the San Francisco Bay Area. Shorter is better. Both on the same laptop, each held to 32 GB of memory."
+    out.append(f'<text x="20" y="314" font-size="12">{said}</text>')
+    out.append("</svg>")
+    for name, dark in (("light", False), ("dark", True)):
+        (folder / f"v010-readme-{name}.svg").write_text(alone("\n".join(out) + "\n", dark))
+
+
 GAPS = [  # gap in standard errors, expected by chance, seen as run, seen with the four causes removed
     ("over 3", 56, 99, 57),
     ("over 4", 12, 50, 13),
@@ -418,13 +462,13 @@ GAPS = [  # gap in standard errors, expected by chance, seen as run, seen with t
 def gaps(path):
     """Figures (of about 3,780) that differ by more than N standard errors, full region."""
     w, left, plot = 720, 120, 360
-    cols = [("expected by chance", "#9aa4b2"), ("as run", ASIM), ("four causes removed", CG)]
+    cols = [("expected by chance", SOFT), ("as run", ASIM), ("four causes removed", CG)]
     h = 70 + len(GAPS) * 4 * 20 + 16
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-        f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
-        '<text x="16" y="24" font-weight="600">Whole region: figures that differ from ActivitySim by more than N standard errors</text>',
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="{w}" height="{h}" rx="6" fill="{PAPER}"/>',
+        '<text class="cg-title" x="16" y="24">Whole region: figures that differ from ActivitySim by more than N standard errors</text>',
     ]
     x = 16
     for name, col in cols:
@@ -451,9 +495,9 @@ def _lines(path, title, sub, series, tmax, xticks, bands=(), fill=None, notes=()
     ys = lambda v: yb - v / 34 * ph
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#444">',
-        f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
-        f'<text x="16" y="24" font-size="13" font-weight="600">{title}</text>',
+        f'font-family="{FONT}" font-size="12" fill="{TEXT}">',
+        f'<rect width="{w}" height="{h}" rx="6" fill="{PAPER}"/>',
+        f'<text class="cg-title" x="16" y="24">{title}</text>',
         f'<text x="16" y="44">{sub}</text>',
     ]
     x = 16
@@ -464,18 +508,23 @@ def _lines(path, title, sub, series, tmax, xticks, bands=(), fill=None, notes=()
         x += 30 + 7 * len(name)
     for i, (name, a, b) in enumerate(bands):
         out.append(
-            f'<rect x="{xs(a):.1f}" y="78" width="{xs(b) - xs(a):.1f}" height="{yb - 78}" fill="#eef1f5" fill-opacity="{0.9 if i % 2 == 0 else 0.4}"/>'
+            f'<rect x="{xs(a):.1f}" y="78" width="{xs(b) - xs(a):.1f}" height="{yb - 78}" fill="{LINE}" fill-opacity="{0.9 if i % 2 == 0 else 0.4}"/>'
         )
-        out.append(f'<text x="{xs(a) + 4:.1f}" y="92" font-size="11">{name}</text>')
+        if i < len(bands) - 1:
+            out.append(f'<text x="{xs(a) + 4:.1f}" y="92" font-size="11">{name}</text>')
+        else:  # the last band is narrower than its name
+            out.append(f'<text x="{xs(b) - 4:.1f}" y="92" font-size="11" text-anchor="end">{name}</text>')
     for v in (0, 8, 16, 24, 32):
-        out.append(f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" stroke="#e3e6ea"/>')
+        out.append(f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" stroke="{LINE}"/>')
         out.append(f'<text x="{x0 - 8}" y="{ys(v) + 4:.1f}" text-anchor="end">{v} GB</text>')
     for t in xticks:
         out.append(f'<text x="{xs(t * 60):.1f}" y="{yb + 18}" text-anchor="middle">{t} min</text>')
     out.append(
-        f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(32):.1f}" y2="{ys(32):.1f}" stroke="#9aa4b2" stroke-dasharray="5 4"/>'
+        f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(32):.1f}" y2="{ys(32):.1f}" stroke="{ASIM}" stroke-dasharray="5 4"/>'
     )
     out.append(f'<text x="{x0 + pw / 2:.1f}" y="{ys(32) - 6:.1f}" text-anchor="middle">32 GB limit</text>')
+    halo = f'stroke="{PAPER}" stroke-width="4" paint-order="stroke"'  # a label stays readable over a line
+    peaks = []
     for k, (name, col, pts, peak_label) in enumerate(series):
         d = " ".join(f"{'ML'[i > 0]}{xs(t):.1f} {ys(v):.1f}" for i, (t, v) in enumerate(pts))
         if fill == k:
@@ -485,7 +534,8 @@ def _lines(path, title, sub, series, tmax, xticks, bands=(), fill=None, notes=()
         out.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="2"/>')
         t, v = max(pts, key=lambda p: p[1])
         out.append(f'<circle cx="{xs(t):.1f}" cy="{ys(v):.1f}" r="4" fill="{col}"/>')
-        out.append(f'<text x="{min(xs(t) + 8, x0 + pw - 150):.1f}" y="{ys(v) - 8:.1f}">{peak_label}</text>')
+        peaks.append(f'<text x="{min(xs(t) + 8, x0 + pw - 150):.1f}" y="{ys(v) - 8:.1f}" {halo}>{peak_label}</text>')
+    out += peaks
     for i, line in enumerate(notes):
         out.append(f'<text x="16" y="{yb + 40 + 15 * i}" font-size="11">{line}</text>')
     out.append("</svg>")
@@ -502,7 +552,7 @@ def memory_profile(path):
         "8 cores, 2,875,192 households, shadow pricing on. The container adds file cache: skims (3.2 GB) and output files.",
         [
             ("Processes", CG, p8, f"{max(CORES8_PROC):.1f} GB"),
-            ("Whole container, with file cache", "#9aa4b2", tot, f"{max(CORES8_TOTAL):.1f} GB"),
+            ("Whole container, with file cache", ASIM, tot, f"{max(CORES8_TOTAL):.1f} GB"),
         ],
         380,
         range(7),
@@ -521,7 +571,7 @@ def memory_1v8(path):
         f"8 cores finish 4.9 times faster and peak {max(CORES8_PROC) - max(CORE1_PROC):.1f} GB higher than 1 core",
         "Processes' memory over time, whole region, shadow pricing on.",
         [
-            ("1 core", "#9aa4b2", one, f"1 core: {max(CORE1_PROC):.1f} GB peak, ends at 31 min"),
+            ("1 core", ASIM, one, f"1 core: {max(CORE1_PROC):.1f} GB peak, ends at 31 min"),
             ("8 cores", CG, eight, f"8 cores: {max(CORES8_PROC):.1f} GB peak, ends at 6 min"),
         ],
         1865,
@@ -541,3 +591,4 @@ if __name__ == "__main__":
     gaps(d / "v010-gaps.svg")
     memory_profile(d / "v010-memory-profile.svg")
     memory_1v8(d / "v010-memory-1v8.svg")
+    readme(d)

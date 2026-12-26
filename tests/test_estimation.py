@@ -11,6 +11,7 @@ import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core.estimation import bundle, estimation
 from choicegraph.core.estimation.bundle import Bundle, positions
+from choicegraph.core.reporting.colour import bare
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
@@ -221,7 +222,7 @@ def test_choosers_without_a_link_or_a_period_are_left_out(ran, tours, tmp_path, 
     out = capsys.readouterr().out
     assert "tours.person is empty for 1\n" in out and "tours.period is empty for 1\n" in out
     b = bundle.Written("m", 9, 9, 4, {bundle.BLANK: 2, bundle.NOT_AVAILABLE: 3}, blank=["tours.x is empty for 2"])
-    assert [line.split(":")[0].strip() for line in b.lines()[1:]] == [
+    assert [bare(line).split(":")[0].strip() for line in b.lines()[1:]] == [
         "left out 2", "tours.x is empty for 2", "left out 3"
     ]  # fmt: skip
 
@@ -593,6 +594,10 @@ inputs:
   persons: {file: persons, links: {household: household}}
   tours: {file: tours, links: {person: person, parent_tour: parent_tour}}
   trips: {file: trips, links: {tour: tour, person: person}}
+  vehicles: {file: vehicles, links: {household: household}}
+"""
+MTC_ENTITIES = """entities:
+  tours: {key: tour_id, attrs: [vehicle_occup_1, vehicle_occup_2, vehicle_occup_3_5]}
 """
 MTC_PACKAGE = """package: activitysim
 description: a survey with its tours and trips; only the zones' accessibility is worked out
@@ -602,6 +607,8 @@ steps:
 MTC_MODELS = {  # kind of model -> rows of the slice's survey whose choice a later step of the run took out
     "workplace_location": 0,  # every zone, a size term, a logsum of tour mode, shadow prices left out
     "auto_ownership": 0,
+    "vehicle_type_choice": 0,  # a vehicle at a time, each seeing the ones before it
+    "vehicle_allocation": 21,  # a choice for each number of people; escorting made 21 tours after it
     "free_parking": 0,  # a yes or no
     "non_mandatory_tour_destination": 0,
     "tour_mode_choice": 0,  # nests, a value of time per household
@@ -621,17 +628,24 @@ def test_mtc_models_on_a_survey_of_what_a_run_chose(tmp_path, capsys):
     (survey / "inputs").mkdir()
     (survey / "project.yaml").write_text(MTC_SURVEY)
     (survey / "packages/activitysim/package.yaml").write_text(MTC_PACKAGE)
+    (survey / "packages/activitysim/entities.yaml").write_text(MTC_ENTITIES)
     (survey / "inputs/land_use.csv").write_bytes((data / "land_use.csv").read_bytes())
 
     saw, order = {}, [run.declarations.packages[p].steps[i].label for p, i in run.plan.steps]
     for name in sorted(MTC_MODELS, key=order.index):
-        run.run_until(name)
+        # a model in rounds is computed on what its rounds chose, once they have
+        run.run_until(name if name != "vehicle_type_choice" else order[order.index(name) + 1])
+        if name == "vehicle_allocation":  # no call of its own: the run's log says how likely each choice was
+            continue
         call = run.model(name, **({"shadow": None} if name == "workplace_location" else {}))
         saw[name] = call.utilities().filter(pl.col("utility").is_finite())
     run.run_until("write_trip_matrices")
-    for table in ("households", "persons", "tours", "trips"):
+    allocated = [run.log.choices(f"vehicle_allocation_{level}") for level in ("1", "2", "3_5")]
+    for table in ("households", "persons", "vehicles", "tours", "trips"):
         df = run.view(table, derived=set())
         gone = [c for c in df.columns if c.startswith("school_escorting") or c in ("bundle", "weight")]
+        if table == "vehicles":  # they follow from its body, age and fuel
+            gone += ["Range", "MPG", "auto_operating_cost"]
         df.drop(gone).write_parquet(survey / "inputs" / f"{table}.parquet")
 
     ask(mtc, "survey: ../../../survey\nmodels:\n" + "".join(f"  {m}:\n" for m in MTC_MODELS))
@@ -643,11 +657,25 @@ def test_mtc_models_on_a_survey_of_what_a_run_chose(tmp_path, capsys):
         b = Bundle(mtc / "runs/modes/estimation" / name)
         left = pl.read_parquet(b.folder / "left_out.parquet")
         assert left.height == out, (name, left)
+        if name == "vehicle_allocation":
+            check_allocation(b, allocated)
+            continue
         theirs = saw[name].filter(~pl.col("key").is_in(left[b.key].implode()))
-        if name.endswith(("location", "destination")):
+        if name.endswith(("location", "destination", "vehicle_type_choice")):
             theirs = theirs.with_columns(pl.col("alternative").cast(pl.Int64))
         mine, engines = together(b, theirs)
         np.testing.assert_allclose(mine, engines, rtol=0, atol=1e-12, err_msg=name)
+
+
+def check_allocation(b: Bundle, allocated: list[pl.DataFrame]) -> None:
+    """The chance of the vehicle each tour took at each level is the one the run logged."""
+    of = b.utilities().with_columns(p=pl.col("utility").exp() / pl.col("utility").exp().sum().over(b.key))
+    took = of.filter("chosen").join(b.choosers.select(b.key, "tour_id", "occup"), on=b.key)
+    for level, logged in zip((1.0, 2.0, 3.5), allocated):
+        both = took.filter(occup=level).join(logged, left_on="tour_id", right_on="key", validate="1:1")
+        assert both.height == logged.height
+        # a run logs which of two vehicles of one type it was, and the tours hold the type: they are as likely
+        np.testing.assert_allclose(both["p"], both["prob"], rtol=0, atol=1e-12)
 
 
 @pytest.mark.slow
@@ -655,10 +683,10 @@ def test_lint_says_which_models_need_more(tmp_path, capsys):
     mtc = copy_starter(tmp_path / "mtc")
     ask(
         mtc,
-        "survey: ../..\nmodels:\n  mandatory_tour_scheduling_work: {observed: tours.start}\n  vehicle_type_choice:\n",
+        "survey: ../..\nmodels:\n  mandatory_tour_scheduling_work: {observed: tours.start}\n  vehicle_allocation:\n",
     )
     assert main(["lint", str(mtc), "--estimation", "modes"]) == 1
     said = capsys.readouterr().out
     assert "2 problems" in said
     assert "chooses start, end, duration together, so start alone does not say which" in said
-    assert "vehicle_type_choice chooses in rounds without a timetable:" in said
+    assert "vehicle_allocation makes a choice for each of vehicle_occup_1, vehicle_occup_2, vehicle_occup_3_5" in said

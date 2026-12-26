@@ -14,12 +14,7 @@
 
 Choice simulation for strategic transport models, built to be faster than ActivitySim and to use
 less memory. The demand models are YAML specs and CSV coefficients, with a road assignment that
-repeats until trips settle. In the v0.1.0 benchmark it ran 100,000 MTC households 6.7 times faster than
-ActivitySim with sharrow (65 s against 437 s on one core) and the whole MTC region (2.9 million
-households) in 31 min on one core and 6.3 min on eight. On the whole region without shadow pricing it took
-6.3 min on eight cores against ActivitySim's 2 hours
-([details](https://cg.amarin.dev/stable/performance.html#v0-1-0-benchmark)). These figures were measured on
-23 and 24 December 2026 (ActivitySim's on 17 and 18 December).
+repeats until trips settle.
 
 > **Early release.** Names and file formats may still change, with no backward compatibility.
 > [What works today](https://cg.amarin.dev/stable/status.html).
@@ -27,6 +22,26 @@ households) in 31 min on one core and 6.3 min on eight. On the whole region with
 > **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
 > against a model you trust before relying on them.
+
+## Faster than ActivitySim, in less memory
+
+On the MTC region, choicegraph ran 100,000 households **about 7 times faster** than ActivitySim with sharrow, in
+**a third to a half of the memory**. The whole region, 2.9 million households, took **6.3 minutes** on 8 cores
+against 2 hours.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/v010-readme-dark.svg">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/v010-readme-light.svg" alt="MTC, 100,000 households. Run time on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. Peak memory on 1 core: 5.1 GB and 13.6 GB. On 4 cores: 7.1 GB and 14.3 GB. The whole region on 8 cores: choicegraph 6.3 minutes in one run, ActivitySim 2 hours in ten runs of a tenth of the households." width="760">
+  </picture>
+</p>
+
+ActivitySim could not run the whole region in one go on this laptop, so it ran a tenth of the households at a time.
+Each of those runs peaked at 18 to 19 GB; choicegraph held all the households at once in 23 to 24 GB. Shadow pricing
+was off in both.
+
+Measured in December 2026 with choicegraph 0.1.0 and ActivitySim 1.6.0, on an Apple M3 Pro with 36 GB.
+[All the numbers and how they were measured](https://cg.amarin.dev/stable/performance.html#v0-1-0-benchmark).
 
 ## Try it in five minutes
 

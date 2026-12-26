@@ -9,6 +9,9 @@ read what is there by then: how much of a person's day is still free, and what t
     our run            mandatory -> joint -> non-mandatory -> at-work
     fitting joint      windows      empty    empty            empty
 
+A household's vehicles are chosen in rounds too, with no windows: the second sees the first. There the columns that say
+what each vehicle is are empty, and are put back a round at a time (`ModelCall._rounds_on_the_table`).
+
 The order is that of our project's run: a survey project need not list its models. A scheduling model here is any with
 a `sequence:`. What it chose for a tour is the row of its alternatives with the tour's own start and end (its `keep:`
 columns).
@@ -19,7 +22,7 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeGuard
 
 import numpy as np
 import polars as pl
@@ -33,6 +36,8 @@ from ..packages.extensions import find_kind
 from ..project import Project
 from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep
+from ..world.model_files import model_files, read_model_files
+from ..world.store import World
 
 if TYPE_CHECKING:
     from ..packages.decl import Declarations, LinkDecl, PackageDecl
@@ -119,14 +124,13 @@ class Turns:
         if not columns:
             return
         key = entities[table].key
-        now = self.survey.view(table, columns=frozenset(columns))
-        keys = self._rows(s)
-        self.survey.world.update(
-            table,
-            now.filter(pl.col(key).is_in(keys.implode())).select(
-                key, *(pl.lit(None, dtype=now.schema[c]).alias(c) for c in columns)
-            ),
-        )
+        now = self.survey.view(table, columns=frozenset(columns)).select(key, *columns)
+        blank = now.select(key, *(pl.lit(None, dtype=now.schema[c]).alias(c) for c in columns))
+        if in_turn(s.model):  # its filter: is asked before anything is chosen, and the others keep what they have
+            self.survey.world.update(table, blank)
+            self.survey.world.update(table, now.filter(~pl.col(key).is_in(self._rows(s).implode())))
+        else:
+            self.survey.world.update(table, blank.filter(pl.col(key).is_in(self._rows(s).implode())))
 
     def _rows(self, s: _Scheduler) -> pl.Series:
         """The keys of the rows a scheduling model chooses for: those its filter: keeps."""
@@ -170,6 +174,35 @@ def kept(project: Project, model: ChoiceModel) -> list[str]:
     return [c for c in model.sequence.keep if c in e.attrs]
 
 
+def telling(project: Project, model: ChoiceModel) -> list[str]:
+    """The columns of the choosers that a survey must hold to say what a model in rounds chose: of those it keeps, the
+    first that tell its alternatives apart (a vehicle's body, age and fuel; its range and cost follow from these). All
+    of them where the table of alternatives is not at hand."""
+    columns = kept(project, model)
+    if model.alternatives_entity is None:
+        table = model.alternatives_table
+    else:
+        table = _own_alternatives(project, model, columns)
+    if table is not None:
+        for n in range(1, len(columns)):
+            if not table.select(columns[:n]).is_duplicated().any():
+                return columns[:n]
+    return columns
+
+
+def _own_alternatives(project: Project, model: ChoiceModel, columns: list[str]) -> pl.DataFrame | None:
+    """The table of a model's alternatives, read from the file the spec names when nothing has filled it yet; None when
+    only the project's data would."""
+    name, world = str(model.alternatives_entity), project.world
+    if name not in world._rows:
+        if name not in (model.files or {}):
+            return None
+        world = World(project.declarations)  # of its own, for lint: with no skims to open
+        read_model_files(world, model_files([(model.name, model)]), whole=False)
+    derived = set(project.declarations.entities[name].derived)
+    return world.snapshot().columns(name, derived.intersection(columns))
+
+
 def matched(rows: pl.DataFrame, columns: list[str], alternatives: pl.DataFrame, model: str) -> pl.Series:
     """The place among the alternatives of the one with each row's values in these columns, empty for a row that has
     those of none, or lacks one."""
@@ -195,6 +228,31 @@ def ends_of(decl: Declarations, link: LinkDecl, tables: Iterable[str]) -> tuple[
         if link.source in ends and link.target in ends:
             return table, ends[link.source], ends[link.target]
     return None
+
+
+def fill_kept(ours: Project, survey: Project) -> None:
+    """Fill the columns that a model in rounds keeps of an alternative and the survey lacks (a vehicle's range), from
+    the alternative that the survey says each row is."""
+    for name, i in ours.plan.steps:
+        package = ours.declarations.packages[name]
+        step = package.steps[i]
+        model = ours._compiled(step)[0] if isinstance(step, ModelStep) else None
+        if not in_turn(model) or model.choosers not in survey.world._rows:
+            continue
+        told, columns = telling(survey, model), kept(survey, model)
+        rows = survey.view(model.choosers, columns=frozenset(columns))
+        empty = [c for c in columns if c not in told and (c not in rows.columns or rows[c].is_null().all())]
+        if not empty or not rows.height or rows.select(pl.all_horizontal(pl.col(told).is_null()).all()).item():
+            continue
+        table, _ = rounds.alternatives(StepContext(survey, package, step, "micro"), model)
+        at = matched(rows, told, table, step.label)
+        key = survey.declarations.entities[model.choosers].key
+        survey.world.update(model.choosers, rows.select(key, *(table[c].gather(at).alias(c) for c in empty)))
+
+
+def in_turn(model: Any) -> TypeGuard[ChoiceModel]:
+    """Whether a model chooses in rounds that see each other in the table, with no time windows."""
+    return isinstance(model, ChoiceModel) and model.sequence is not None and model.sequence.timetable is None
 
 
 def fill_links(ours: Project, survey: Project) -> None:

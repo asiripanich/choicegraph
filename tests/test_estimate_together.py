@@ -14,7 +14,7 @@ import sequence_project
 import stops_project
 from choicegraph.cli import main
 from choicegraph.core.choices.chunks import opened
-from choicegraph.core.estimation import estimate, estimation
+from choicegraph.core.estimation import estimation
 from choicegraph.core.estimation.bundle import Bundle
 from choicegraph.core.estimation.turns import Turns, fill_links
 from choicegraph.core.project import Project
@@ -22,64 +22,10 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.errors import DataError
 from choicegraph.extensions.activitysim.cdap import _ranked
-from surveydata import ask
+from surveydata import ask, bundle_of, fit_of, ran, survey_of, tables_of, within
 
-LINKS = {
-    "persons": {"household": "household"},
-    "trips": {"origin": "origin", "destination": "destination"},
-    "tours": {"person": "person", "tour_household": "tour_household", "parent_tour": "parent_tour"},
-    "joint_tour_participants": {"tour": "tour", "person": "person"},
-}
 CDAP = "survey: ../../survey\nmodels:\n  cdap:\n"
 PARTY = "survey: ../../survey\nmodels:\n  jtp:\n"
-
-
-def survey_of(root: Path, tables: dict[str, pl.DataFrame]) -> Path:
-    """A survey project in the project's folder, whose files hold these tables."""
-    at = root / "survey"
-    (at / "inputs").mkdir(parents=True)
-    lines = ["name: survey", "extends: ..", "data: null", "inputs:"]
-    for name, df in tables.items():
-        df.write_parquet(at / "inputs" / f"{name}.parquet")
-        links = ", ".join(f"{k}: {v}" for k, v in LINKS.get(name, {}).items() if v in df.columns)
-        lines.append(f"  {name}: {{file: {name}.parquet" + (f", links: {{{links}}}}}" if links else "}"))
-    (at / "project.yaml").write_text("\n".join(lines) + "\n")
-    package = at / "packages" / "travel"
-    package.mkdir(parents=True)
-    (package / "package.yaml").write_text("package: travel\ndescription: what people did\n")
-    return at
-
-
-def ran(root: Path) -> Project:
-    project = Project(ProjectDecl.load(root))
-    project.run_package("travel")
-    return project
-
-
-def tables_of(project: Project, *names: str) -> dict[str, pl.DataFrame]:
-    return {n: project.view(n, derived=set()) for n in names}
-
-
-def bundle_of(root: Path, name: str, model: str) -> tuple[Bundle, estimation.bundle.Written]:
-    found = estimation.survey(root, name)
-    assert not found.problems
-    out, done = estimation.write_bundles(found, root, say=str)
-    return Bundle(out / model), next(w for w in done if w.model == model)
-
-
-def fit_of(root: Path, name: str = "modes") -> estimate.Lot:
-    found = estimation.survey(root, name)
-    assert not found.problems
-    return estimation.run(found, root, say=str).lots[0]
-
-
-def within(root: Path, model: str, truth: dict[str, float], most: float = 3.5) -> None:
-    """Each fitted value is within `most` standard errors of the one the people chose with."""
-    fitted = pl.read_csv(root / "runs/modes/estimation/estimates.csv")
-    at = next(c for c in fitted.columns if fitted[c].dtype == pl.String and set(truth) <= set(fitted[c]))
-    for name, value in truth.items():
-        row = fitted.filter(pl.col(at) == name).row(0, named=True)
-        assert row["standard_error"] and abs(row["value"] - value) < most * row["standard_error"], (model, name, row)
 
 
 # ---------------------------------------------------------------- a household's day

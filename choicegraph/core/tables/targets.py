@@ -32,6 +32,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
+from ..reporting.colour import mark
 from .summaries import Summary
 
 FOLDER = "targets"  # outputs/<package>/targets/<name>.csv
@@ -270,9 +271,10 @@ def against(
 
 
 def line(name: str, table: pl.DataFrame, groups: list[str]) -> str:
-    """One line on a summary against its target: how many rows are inside, and the worst row."""
+    """One line on a summary against its target, with marks: how many rows are inside, and the worst row."""
     inside = int(table["inside"].sum())
-    text = f"{name}: {inside} of {table.height} target rows inside"
+    met = mark("good" if inside == table.height else "care", f"{inside} of {table.height}")
+    text = f"{name}: {met} target rows inside"
     off = table.filter(~pl.col("inside") & pl.col("gap").is_not_null())
     if off.height:
         worst = (
