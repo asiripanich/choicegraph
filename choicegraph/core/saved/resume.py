@@ -25,7 +25,8 @@ another reads. The same goes for constants (constants.yaml, c.name), those that 
 formulas of the derived columns it reads: by value, so an edit to one marks only the steps that read it. A step whose
 code may read any table (a prepare: python: function, the models of other steps) is recorded with all of them. Of a run
 that carries on from a checkpoint, the steps before it keep what they were recorded with. A run that choicegraph 0.2.0
-saved has no state.tables, and in state.declared the hash of each entities.yaml (`ByFile`).
+saved has no state.tables, in state.declared the hash of each entities.yaml (`ByFile`), and of a step that runs the
+models of other steps its own files alone (`as_kept`).
 
     run.json state.reads    {"<package>.<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
     run.json state.settings {"<package>.<step label>": "<sha256>"}
@@ -228,16 +229,40 @@ class Made(NamedTuple):
     # what is declared of the columns it reads, by table, and the columns it writes: known when a run is saved (`_complete`)
     tables: dict[str, str] | None = None
     writes: tuple[str, ...] = ()
+    # choicegraph 0.2.0 ran it, which kept its own files, settings and constants, and no tables (`as_kept`)
+    early: bool = False
 
 
-def made_of(models: Models, step: StepDecl) -> Made:
-    """What the step is made of as its files are now, with the models of other steps that its code runs."""
-    others = models_run(models, step)
+def made_of(models: Models, step: StepDecl, others: Iterable[StepDecl] | None = None) -> Made:
+    """What the step is made of as its files are now, with the models of other steps that its code runs (`others`)."""
+    others = models_run(models, step) if others is None else others
     files = dict.fromkeys(p for s in (step, *others) for p in s.files(models))
     constants = {name: digest for s in (step, *others) for name, digest in s.constants(models).items()}
     # who chooses in those models, which project.yaml's steps: may change too
     settings = "\n".join([step.settings(), *(str(s.options["filter"]) for s in others if "filter" in s.options)])
     return Made({shown_as(models, p): sha256_of(p) for p in files if p.exists()}, settings, constants)
+
+
+def as_kept(models: Models, step: StepDecl, ran: dict[str, Made]) -> tuple[Made, Made, bool]:
+    """What the step was made of when it ran and what it is made of now, each as far as the run kept it (`ran`, of
+    `noted`), and whether it runs a model that nothing was kept of.
+
+    A run of choicegraph 0.2.0 kept the files of a model for the model's own step alone. A step that runs the model is
+    compared on those too, unless the model's step had not run yet."""
+    was = ran[runplan.step_id(step)]
+    if not was.early:
+        return was, made_of(models, step), False
+    others = [s for s in models_run(models, step) if s is not step]
+    kept = [s for s in others if runplan.step_id(s) in ran and ran[runplan.step_id(s)].early]
+    before = [was, *(ran[runplan.step_id(s)] for s in kept)]
+    after = [made_of(models, s, ()) for s in (step, *kept)]
+    return _together(before), _together(after), len(kept) < len(others)
+
+
+def _together(steps: list[Made]) -> Made:
+    reads = {f: digest for m in steps for f, digest in m.reads.items()}
+    constants = {name: digest for m in steps for name, digest in m.constants.items()}
+    return Made(reads, "\n".join(m.settings for m in steps), constants, early=True)
 
 
 def note(project: Project, step: StepDecl) -> None:
@@ -271,7 +296,9 @@ def noted(saved: dict) -> dict[str, Made]:
     settings, constants = saved.get("settings", {}), saved.get("constants", {}).get("steps", {})
     tables, writes = saved.get("tables", {}), saved.get("writes", {})
     return {
-        k: Made(files, settings.get(k, ""), constants.get(k, {}), tables.get(k), tuple(writes.get(k, ())))
+        k: Made(
+            files, settings.get(k, ""), constants.get(k, {}), tables.get(k), tuple(writes.get(k, ())), k not in tables
+        )
         for k, files in saved.get("reads", {}).items()
     }
 
@@ -371,8 +398,8 @@ def check(project: Project, saved: dict, folder: Path) -> None:
                 problems.setdefault(shown, []).append((step_key, GONE))
             elif sha256_of(path) != digest:
                 problems.setdefault(shown, []).append((step_key, CHANGED))
-    constants, constants_as_now = (saved.get("constants") or {}).get("steps", {}), constants_now(models)
-    for step_key, files in saved["reads"].items() if not problems else ():
+    ran, constants_as_now = noted(saved), constants_now(models)
+    for step_key in saved["reads"] if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
         package, _, label = step_key.partition(".")
         pkg = project.declarations.packages.get(package)
@@ -380,14 +407,14 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         if step is None:
             continue
         # the files are as they were, but the step may read others now: the project's own copy, or changed rows
-        now = made_of(models, step)
-        shown, what = files_changed(files, now.reads)
+        was, now, _ = as_kept(models, step, ran)
+        shown, what = files_changed(was.reads, now.reads)
         if what:
             problems.setdefault(shown, []).append((step_key, what))
-        changed = constants_changed(constants.get(step_key, {}), constants_as_now)
+        changed = constants_changed(was.constants, constants_as_now)
         if changed:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, CHANGED))
-        if not what and saved.get("settings", {}).get(step_key, now.settings) != now.settings:
+        if not what and "settings" in saved and was.settings != now.settings:
             problems.setdefault(f"steps: {step.label} (its settings)", []).append((step_key, CHANGED))
     scenario = project.decl.scenario.ref if project.decl.scenario else None
     now_decl = type(project.decl).load(project.decl.root, project.decl.config, project.decl.flow, scenario)

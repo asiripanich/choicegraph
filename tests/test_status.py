@@ -311,6 +311,18 @@ def test_a_step_that_runs_a_model_of_another_step_reads_its_files(tmp_path, code
     assert got.get("what_if") == (f"coefficients changed: {edited}" if read else None), got
 
 
+# a step before the mode choice that runs its model
+WORTH = {
+    "travel.worth": """
+
+def worth(step):
+    other, model, compiled = step.other_step("tour_mode")
+    mean = float(other.run(model, compiled, other.table("tours")).logsum.mean())
+    step.attach("zones", step.table("zones").select("zone_id", worth=pl.lit(mean)))
+"""
+}
+
+
 def as_0_2_0_saved(folder):
     """The run.json of a run and of its checkpoints as choicegraph 0.2.0 kept them: of the declarations a hash of each
     entities.yaml and the constants in their formulas, and of a step its own files and the constants of its specs."""
@@ -323,6 +335,9 @@ def as_0_2_0_saved(folder):
         entities = sorted(proj.glob("packages/*/entities.yaml"))
         state["declared"] = {f.relative_to(proj).as_posix(): resume.sha256_of(f) for f in entities}
         state["constants"]["steps"] = dict.fromkeys(state["reads"], {})
+        state["settings"] = {step: digest.partition("\n")[0] for step, digest in state["settings"].items()}
+        for step in WORTH.keys() & state["reads"].keys():
+            state["reads"][step] = {f: digest for f, digest in state["reads"][step].items() if f.endswith("steps.py")}
         file.write_text(json.dumps(meta))
 
 
@@ -360,6 +375,32 @@ def test_an_edit_to_the_declarations_is_seen_in_a_run_that_0_2_0_saved(by_0_2_0,
     if first != "make_tours":  # there is no checkpoint before it
         assert cli.main(["run", "--from", str(folder), "--name", "again", "-q"]) == 0
         assert f"before {first}" in capsys.readouterr().out
+
+
+def test_a_run_that_0_2_0_saved_with_a_step_that_runs_another_steps_model(tmp_path, capsys):
+    """It kept the step's own files, and those of the model for the model's step alone, with none of who chooses."""
+    proj = copy_city(tmp_path / "city")
+    travel = proj / "packages" / "travel"
+    step = "  - python: steps.worth\n    reads: [zones, tours]\n    writes: [zones.worth]\n"
+    package, spec = travel / "package.yaml", travel / "models" / "tour_mode.yaml"
+    package.write_text(package.read_text().replace("  - model:", step + "  - model:", 1))
+    (travel / "steps.py").write_text((travel / "steps.py").read_text() + WORTH["travel.worth"])
+    folder = proj / "runs" / "base"
+    assert cli.main(["run", str(proj), *QUICK]) == 0
+    as_0_2_0_saved(folder)
+    first, worth, last = (next(folder.glob(f"state/checkpoints/*{s}")) for s in ("make_tours", "worth", "tour_mode"))
+    assert stale(proj, folder) == {} and status(folder, proj).unseen == ""
+    assert stale(proj, worth) == {"tour_mode": "did not run", "accessibility": "did not run"}
+    assert status(worth, proj).unseen.startswith("the models that step worth runs, of which")
+    assert cli.main(["run", "--from", str(last), "--name", "carried", "-q"]) == 0
+    assert cli.main(["run", str(proj), "--name", "whole", *QUICK]) == 0
+    capsys.readouterr()
+    assert cli.main(["compare", str(folder), "--base", str(proj / "runs" / "whole")]) == 0
+    assert "edited" not in capsys.readouterr().out
+    spec.write_text(spec.read_text() + "\n# edited\n")
+    assert stale(proj, folder)["worth"] == "spec changed: tour_mode.yaml"
+    assert cli.main(["run", "--from", str(folder), "--name", "again", "-q"]) == 0
+    assert f"carrying on from {first.name}" in capsys.readouterr().out
 
 
 def test_what_a_run_kept_no_record_of_is_said(by_0_2_0, capsys):

@@ -331,6 +331,14 @@ def test_compare_says_when_one_run_kept_no_record_of_the_declarations(city):
     file.write_text(json.dumps(meta))
     [told] = compare(city).told
     assert told.startswith("base was saved before runs kept a record of what the tables declare (entities.yaml)")
+    assert told.endswith("so an edit to that between the two runs is not known")
+    other = city / "runs" / "short_walks" / "run.json"  # with a step that runs a model whose own step is in neither run
+    now = json.loads(other.read_text())
+    now["state"]["reads"]["travel.make_tours"]["packages/travel/models/mine.yaml"] = "1" * 64
+    now["state"]["settings"]["travel.make_tours"] += "\nworker"  # who chooses in it
+    other.write_text(json.dumps(now))
+    [told] = compare(city).told
+    assert told.endswith("so an edit to that, or to mine.yaml, between the two runs is not known")
 
 
 def test_coefficients_that_the_scenario_changes_are_no_edit_in_any_step_that_reads_them(city):

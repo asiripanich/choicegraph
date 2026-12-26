@@ -16,6 +16,7 @@ import polars as pl
 
 from ...data import key_text
 from ...errors import SpecError
+from ..reporting.words import and_
 from ..settings import scenarios
 from ..settings.extends import Layer
 from ..tables import constants as constants_file
@@ -88,11 +89,14 @@ def told_differently(a: Results, b: Results) -> list[str]:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
         out.append(f"{EDITED}{', '.join(edits[:SHOWN])}{more}")
     kept = [(s, s.meta.get("state") or {}) for s in (a, b)]
-    without = [s.name for s, state in kept if "project" in state and "tables" not in state]
+    without = [(s.name, state["reads"]) for s, state in kept if "project" in state and "tables" not in state]
     if len(without) == 1:
+        name, early = without[0]
+        read = {f for _, state in kept for step in early for f in _by_name((state.get("reads") or {}).get(step, {}))}
+        others = sorted(read - {f for files in early.values() for f in _by_name(files)})
         out.append(
-            f"{without[0]} was saved before runs kept a record of what the tables declare (entities.yaml), so an edit to "
-            "that between the two runs is not known"
+            f"{name} was saved before runs kept a record of what the tables declare (entities.yaml), so an edit to that"
+            f"{f', or to {and_(others)},' if others else ''} between the two runs is not known"
         )
     if _other_skims(a, b):
         out.append("the skims changed between the two runs, so part of the change is theirs")
@@ -111,6 +115,11 @@ def _other_skims(a: Results, b: Results) -> bool:
     return all(s is None or s.skims is None for s in (scenario_ran(a), scenario_ran(b)))
 
 
+def _by_name(files: dict[str, str]) -> dict[str, str]:
+    """{file: hash} by the file's name alone: the scenario's project may read its own copy of one."""
+    return {Path(f).name: digest for f, digest in files.items()}
+
+
 def edited_between(a: Results, b: Results) -> list[str]:
     """What the two runs read that is not the same and that no scenario changes: files, constants, the settings of a
     step and those of the whole run, from the record each run keeps (core.saved.resume). The data itself is not in
@@ -120,18 +129,23 @@ def edited_between(a: Results, b: Results) -> list[str]:
         return []  # a run from before these were kept
     own = [s for s in (scenario_ran(a), scenario_ran(b)) if s is not None]
     out: list[str] = []
-    # by name: the scenario's project may read its own copy of a file
     read = {
-        step: unlike(*({Path(f).name: digest for f, digest in side["reads"][step].items()} for side in (was, now)))
+        step: unlike(*(_by_name(side["reads"][step]) for side in (was, now)))
         for step in was["reads"]
         if step in now["reads"]
     }
+    settings = {step: [side["settings"].get(step, "") for side in (was, now)] for step in read}
+    if ("tables" in was) != ("tables" in now):
+        # of a step that runs the models of others, choicegraph 0.2.0 kept its own files and settings alone (resume.as_kept)
+        early = (now if "tables" in was else was)["reads"]
+        read = {step: [f for f in files if f in _by_name(early[step])] for step, files in read.items()}
+        settings = {step: [told.partition("\n")[0] for told in both] for step, both in settings.items()}
     # the coefficients files that a scenario changes rows of, which every model that reads one reads changed
     changed = list(dict.fromkeys(f for side in (was, now) for f in side.get("changed", ())))
     out += [Path(f).name for f in changed if _differ(_copy(a, f), _copy(b, f))]
     for step, files in read.items():
         out += [f for f in files if f not in {Path(c).name for c in changed}]
-        if was["settings"].get(step) != now["settings"].get(step):
+        if len(set(settings[step])) > 1:
             out.append(f"the settings of {step}")
     tables = [side["declared"] for side in (was, now)]
     out += [f"the declaration of {t}" for t in unlike(*tables) if all(t in declared for declared in tables)]

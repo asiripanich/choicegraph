@@ -157,7 +157,7 @@ def _unseen(saved: dict, models: Models, steps: dict[str, StepDecl]) -> str:
     """What a run of an earlier choicegraph kept no record of, for the steps in which no edit was found."""
     if "tables" in saved:
         return ""
-    by_file, constants = resume.by_file(saved), (saved.get("constants") or {}).get("steps", {})
+    by_file, kept = resume.by_file(saved), resume.noted(saved)
     if by_file is None:
         out = ["what the tables declare (entities.yaml, and the constants in its formulas)"]
     else:
@@ -167,8 +167,10 @@ def _unseen(saved: dict, models: Models, steps: dict[str, StepDecl]) -> str:
     if more := [name for name in models.decl.packages if name not in models.declarations.packages]:
         out.append(f"whether the project got {these('package', more)} since or the command left it out (--packages)")
     formulas = by_file.constants if by_file is not None else {}
-    ran = [s for s in steps.values() if step_id(s) in saved["reads"]]
-    python = [s.label for s in ran if s.constants(models).keys() - {*constants.get(step_id(s), {}), *formulas}]
+    ran = [s for s in steps.values() if step_id(s) in kept]
+    if runs := [s.label for s in ran if resume.as_kept(models, s, kept)[2]]:
+        out.append(f"the models that {these('step', runs)} run{'s' * (len(runs) == 1)}")
+    python = [s.label for s in ran if s.constants(models).keys() - {*kept[step_id(s)].constants, *formulas}]
     if python:
         out.append(f"the constants that the Python of {these('step', python)} reads")
     return f"{and_(out)}, of which a run of an earlier choicegraph kept no record" if out else ""
@@ -186,9 +188,7 @@ def _own_changes(
     (core.saved.resume)."""
     whole = resume.settings_changed(saved.get("project"), models.decl)
     planned = (saved.get("plan") or {}).get("steps", ())  # the whole run's, also of a checkpoint
-    # what each step read, by hash (a run from before these were kept has none)
-    constants, tables = (saved.get("constants") or {}).get("steps", {}), saved.get("tables") or {}
-    now = resume.constants_now(models)
+    ran, now = resume.noted(saved), resume.constants_now(models)
     by_file = resume.by_file(saved)
     edited = set() if by_file is None else by_file.edited(models)
 
@@ -198,19 +198,19 @@ def _own_changes(
             return "did not run" if key in planned else "new step"
         if whole:
             return f"changed for the whole run: {'; '.join(whole)}"
-        made = resume.made_of(models, step)
-        if diff := _diff(saved["reads"][key], made.reads):
+        was, made, _ = resume.as_kept(models, step, ran)
+        if diff := _diff(was.reads, made.reads):
             return diff
         declared, formulas = resume.declared(models, touched[sid])
-        ran_with = dict(constants.get(key, {}))
+        ran_with = dict(was.constants)
         if by_file is not None:
             ran_with |= {n: by_file.constants[n] for n in {**formulas, **made.constants} if n in by_file.constants}
         if changed := resume.constants_changed(ran_with, now):
             return f"constant changed: {changed}"
-        if (saved.get("settings") or {}).get(key, made.settings) != made.settings:
+        if "settings" in saved and was.settings != made.settings:
             return "settings changed"
         if by_file is None:
-            other = ", ".join(resume.tables_changed(tables.get(key), declared))
+            other = ", ".join(resume.tables_changed(was.tables, declared))
         else:
             other = by_file.changed(edited, models, step, touched[sid])
         return f"declarations changed: {other}" if other else ""
