@@ -81,7 +81,11 @@ def view(run: Path, loaded: "_Loaded | None") -> dict | None:
         "targets": targets,
         "shifts": shifts,
         "passes": [
-            {"number": int(r["pass"]), "met": int(r["rows_inside"]), "furthest": _number(r["furthest_gap_in_tolerances"])}
+            {
+                "number": int(r["pass"]),
+                "met": int(r["rows_inside"]),
+                "furthest": _number(r["furthest_gap_in_tolerances"]),
+            }
             for r in _rows(folder / "passes.csv")
         ],
         "watched": [{"name": p.stem, **read_csv(p)} for p in sorted(folder.glob("watch/*.csv"))],
@@ -104,11 +108,11 @@ def _standing(about: dict, run: Path, loaded: "_Loaded | None") -> dict:
 
 
 # --------------------------------------------------------------------------- the targets
-def _targets(
-    folder: Path, about: list[dict], shifts: list[str], words: Words, loaded: "_Loaded | None"
-) -> list[dict]:
+def _targets(folder: Path, about: list[dict], shifts: list[str], words: Words, loaded: "_Loaded | None") -> list[dict]:
     """Each target with its rows, those that count before those only reported. A row of a calibrated target that no choice
-    could give is in `left_out`, by its name."""
+    could give is in `left_out` by its name, and one that its CSV says not to use in `unused`. `chance` is how far a target
+    may itself be off by who was asked, two of its standard errors (the CSV's `error`), and `small` that this is more than
+    the tolerance."""
     rows = _rows(folder / "targets.csv")
     moves = _rows(folder / "sensitivity.csv")  # of the calibrated targets' rows, which come first
     out = []
@@ -118,22 +122,22 @@ def _targets(
         answers = moves[at : at + len(t["keys"])]
         at += len(t["keys"])
         calibrated = bool(mine[0]["loss"])  # objective: false has none
-        made, left_out = [], []
+        made, left_out, unused = [], [], []
         for k, (key, r) in enumerate(zip(t["keys"], mine, strict=True)):
             said = _key_said(key, t, words, loaded)
             if calibrated and r["objective"] != "true":
-                left_out.append(", ".join(said))
+                (unused if r.get("use") == "no" else left_out).append(", ".join(said))
                 continue
             before, after, target = _number(r["before"]), _number(r["after"]), float(r["target"])
-            tolerance, sample = float(r["tolerance"]), _number(r["n"])
-            chance = _chance(target, sample, t["value"])
+            tolerance, error = float(r["tolerance"]), _number(r.get("error"))
+            chance = None if error is None else 2 * error * abs(target)
             made.append(
                 {
                     "said": said,
                     "name": r["row"],
                     "target": target,
                     "tolerance": tolerance,
-                    "sample": sample,
+                    "sample": _number(r.get("n")),
                     "chance": chance,
                     "small": chance is not None and chance > tolerance,
                     "before": before,
@@ -154,21 +158,10 @@ def _targets(
                 "of": _bins_of(t, words),
                 "rows": made,
                 "left_out": left_out,
+                "unused": unused,
             }
         )
     return sorted(out, key=lambda t: not t["calibrated"])
-
-
-def _chance(target: float, sample: float | None, value: str) -> float | None:
-    """How far a target may be off by the chance of who was asked: two standard errors of a plain random sample, so the
-    least it can be in a weighted survey. Of a share (with Agresti and Coull's four more answers, so that one of 0 is not
-    certain) and of a count; of no other value, as the spread of its answers is not known."""
-    if sample is None or sample <= 0 or value not in ("share", "count"):
-        return None
-    if value == "count":
-        return 2 * abs(target) / math.sqrt(sample)
-    p = (target * sample + 2) / (sample + 4)
-    return 2 * math.sqrt(p * (1 - p) / (sample + 4))
 
 
 def _key_said(key: list[str], target: dict, words: Words, loaded: "_Loaded | None") -> list[str]:
@@ -204,7 +197,8 @@ def _shifts(folder: Path, words: Words, loaded: "_Loaded | None") -> list[dict]:
                 "step": steps.get(c["model"]),
                 "model": c["model"],
                 "said": _cell_said(c, words),
-                "name": c["name"] + (f"[{', '.join(x for x in (c['index'], c['alt']) if x)}]" if c["index"] or c["alt"] else ""),
+                "name": c["name"]
+                + (f"[{', '.join(x for x in (c['index'], c['alt']) if x)}]" if c["index"] or c["alt"] else ""),
                 "before": float(c["before"]),
                 "after": float(c["after"]),
             }

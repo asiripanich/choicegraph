@@ -10,7 +10,9 @@ import polars as pl
 import pytest
 import yaml
 
+import calibration_city
 import choicegraph
+from calibration_city import CALIBRATION
 from choicegraph import SpecError
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
@@ -23,48 +25,15 @@ from choicegraph.core.tables import summaries
 from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
 from choicegraph.core.tables.targets import Target, against, parse_targets, sample_scale
 from choicegraph.core.world.catalog import INPUTS_OPTION
-from citydata import copy_city
+from choicegraph.ui.calibration import view
 
 OPT = ["--option", "households=600"]
-TRUTH = {"asc[*/train]": 0.4, "asc[low/train]": 0.7, "asc[*/bike]": -3.3, "asc[high/bike]": -3.8, "asc[*/walk]": 1.3}
-SUMMARIES = """  mode_shares: {from: tours, share_of: tour_mode}
-  modes_by_income: {from: tours, share_of: tour_mode, within: [income_group]}
-  cost_by_mode: {from: tours, value: 10 * (period == 'am'), stat: mean, by: [tour_mode]}
-"""
-CALIBRATION = """description: mode shares to invented targets
-targets: [mode_shares]
-parameters:
-  - rows: {tour_mode: "asc[*/train|bike|walk]"}
-    group: alt
-    move: [-2, 2]
-    name: asc
-watch: [modes_by_income]
-"""
 
 
 @pytest.fixture()
 def city(tmp_path):
-    """The test city with the mode choice written to tours.tour_mode, summaries of it, a target for the mode shares
-    (the shares its probabilities give at TRUTH's constants) and a calibration that moves three of the constants."""
-    proj = copy_city(tmp_path / "city")
-    package = proj / "packages" / "travel" / "package.yaml"
-    step = "  - model: models/tour_mode.yaml\n"
-    assert step in package.read_text()
-    package.write_text(package.read_text().replace(step, step + "    as: tour_mode\n"))
-    models = proj / "packages" / "travel" / "models"
-    (models / "summaries.yaml").write_text((models / "summaries.yaml").read_text() + SUMMARIES)
-    cg = choicegraph.open(proj, options={"households": 600})
-    cg.run_until("tour_mode")
-    shares = cg.model("tour_mode").with_coefficients(TRUTH).shares()
-    (models / "targets").mkdir()
-    shares.select(pl.col("alternative").alias("tour_mode"), pl.col("share").alias("target")).write_csv(
-        models / "targets" / "mode_shares.csv"
-    )
-    with (models / "summaries.yaml").open("a") as f:
-        f.write("targets:\n  mode_shares: {file: targets/mode_shares.csv, tolerance: 0.005, source: invented}\n")
-    (proj / "calibrations" / "modes").mkdir(parents=True)
-    (proj / "calibrations" / "modes" / "calibration.yaml").write_text(CALIBRATION)
-    return proj
+    """The test city with targets and the calibration `modes` (calibration_city.py)."""
+    return calibration_city.make(tmp_path / "city")
 
 
 # ------------------------------------------------------------------ targets
@@ -1223,6 +1192,9 @@ def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(c
     assert "very high, drive_alone" in out and "pass 1: " in out and " of 21 target rows inside" in out
     targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
     assert targets.filter(pl.col("row").str.starts_with("very high"))["objective"].to_list() == [False] * 7
+    shown = view(city / "runs" / "modes", None)["targets"][0]  # as the browser app has it
+    assert len(shown["rows"]) == 21 and len(shown["left_out"]) == 7
+    assert all(any(r["moves"]) for r in shown["rows"])
     shifts = pl.read_csv(city / "runs" / "modes" / "calibration" / "shifts.csv")
     assert (shifts["value"].abs() > 0.01).any()  # the rows that can be met moved the shifts
 

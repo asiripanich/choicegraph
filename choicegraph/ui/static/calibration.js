@@ -120,6 +120,7 @@ function TargetRows({ t, shifts }) {
       })}</div>` : null}
     ${fold ? html`<p class="sm"><button class="link" aria-expanded=${all ? "true" : "false"} onClick=${() => setAll(!all)}>${all ? "Show only the rows that were off" :
       was.length ? `Show the other ${t.rows.length - was.length}, met before and after` : `Show the ${t.rows.length} rows, all met before and after`}</button></p>` : null}
+    ${t.unused.length ? html`<p class="mut sm">Not used, as the target's file says (<span class="mono">use: no</span>): ${t.unused.join("; ")}.</p>` : null}
     ${t.left_out.length ? html`<p class="mut sm">Left out, as nobody in this run can choose ${t.left_out.length === 1 ? "it" : "them"}: ${t.left_out.join("; ")}.</p>` : null}
   </div>`;
 }

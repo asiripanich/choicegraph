@@ -454,8 +454,8 @@ details.summary summary { cursor: pointer; }
 .vscale span:last-child { text-align: right; }
 .vgroup > span { grid-column: 1 / -1; font-weight: 600; padding: 12px 0 4px; }
 .vname { border: 0; background: transparent; padding: 5px 0; text-align: left; line-height: 1.25; }
-.vname::before { content: "\25b8"; display: inline-block; width: 14px; color: var(--mut); font-size: 11px; }
-.vname[aria-expanded="true"]::before { content: "\25be"; }
+.vname::before { content: "\25b8"; content: "\25b8" / ""; display: inline-block; width: 14px; color: var(--mut); font-size: 11px; }
+.vname[aria-expanded="true"]::before { content: "\25be"; content: "\25be" / ""; }
 .vname:hover { color: var(--acc); }
 .vplot { height: 27px; margin: 0 8px; }
 .vplot > em { position: absolute; top: 0; bottom: 0; background: #dcefe3; }
