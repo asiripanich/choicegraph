@@ -9,6 +9,8 @@ uv run python examples/mtc_estimation/build.py WORK          # downloads 97 MB o
 uv run choicegraph estimate modes WORK/project               # how people travel, 18 s
 uv run choicegraph estimate destinations WORK/project        # where they go, 10 s
 uv run choicegraph estimate frequencies WORK/project         # how many cars and tours, 4 s
+uv run choicegraph estimate days WORK/project                # day patterns, joint tours, and when tours are made, 33 s
+uv run choicegraph estimate stops WORK/project               # the stops on the way, 28 s
 ```
 
 `WORK` is a folder of your choosing. The times are of 4 cores. The first run takes about 40 seconds longer, as it compiles. Each command prints what it did, and writes
@@ -22,14 +24,14 @@ ActivitySim made this survey with a model run, so it shows that the tool works, 
 
 | | |
 | --- | --- |
-| `WORK/project/` | the model: `choicegraph import activitysim` on the example's configs, with ActivitySim's coefficients, and the three folders of `estimations/` here |
+| `WORK/project/` | the model: `choicegraph import activitysim` on the example's configs, with ActivitySim's coefficients, and the five folders of `estimations/` here |
 | `WORK/survey/` | the survey: the example's five tables and `survey/` here |
 
 In `survey/`:
 
 - `project.yaml` names the survey's files and their links.
-- `adapters.py` adds the columns that a run works out as it goes: how long a tour lasts, how many people make it, how many
-  trips it has.
+- `adapters.py` adds the columns that a run works out as it goes: how long a tour lasts, how many people make it, its
+  number among the person's tours, how many trips it has.
 - `packages/activitysim/package.yaml` lists the one step the models need first, accessibility.
 
 For a survey of your own, start from these three files.
@@ -90,5 +92,21 @@ ones.
 
 105 tours and 158 trips are left out by both: they are on light or heavy rail where the example's travel times
 have none at that time of day.
+
+**A household's day and its stops**, at the coefficients the project starts with:
+
+| Log-likelihood | ActivitySim, published | choicegraph | Why they differ |
+| --- | --- | --- | --- |
+| Joint tour frequency | -434.09 | -434.09 | |
+| Non-mandatory tour frequency | -5,531.4 | -5,531.4 | |
+| Joint tour scheduling | -185.18 | -185.18 | |
+| At-work tour scheduling | -6,733.94 | -1,353.60 | the published one is not that of ActivitySim's own data, which give -1,353.60 |
+| Work, school and other tour scheduling | -8,343.74, -2,372.12, -9,330.03 | -8,375.34, -2,382.46, -9,325.66 | ActivitySim's data give a second tour the first one's *simulated* hours, and ours the hours people reported |
+| Day patterns | -2,414.06 | -2,378.42 | the tool looks for a pair of person types in one order, so it misses `2, 1` when the term says `1, 2`. A run of ActivitySim does not |
+| Joint tour participation | -83.97 | -58.31 | [the party chooses as one](../../docs/estimation.md#choices-made-together). Each candidate apart gives -83.97 |
+| Stop frequency | -6,184.42 | -6,185.63 | ActivitySim looks up the household's shopping and maintenance tours by the person's number. `build.py`'s import does not |
+| Trip destination | | | not comparable: ActivitySim fits samples of 30 zones, we take all 190. The distances and logsums are the same |
+
+With ActivitySim's way copied, the day patterns start at -2,414.0585, the published number.
 
 `docs/capture_estimation_example.py` draws the chart in [docs/estimation.md](../../docs/estimation.md).

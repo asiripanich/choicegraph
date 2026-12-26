@@ -433,7 +433,7 @@ class Bundle:
 
     def files(self) -> list[Path]:
         """The files of utilities/, each a chunk of choosers, in the order of `choosers`."""
-        size = "" if self.members is None else f"{self.members}_"
+        size = "" if self.members is None else f"{self.members:02d}_"
         return sorted((self.folder / "utilities").glob(f"{size}*.parquet"))
 
     def split(self) -> list[Bundle]:

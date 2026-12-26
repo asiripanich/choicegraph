@@ -1,0 +1,13 @@
+# What a household does in a day: its members' patterns, the tours they make together, and when each tour leaves and returns.
+survey: ../../../survey
+models:
+  cdap:
+  mandatory_tour_scheduling_work:
+  mandatory_tour_scheduling_school:
+  joint_tour_frequency:
+  joint_tour_composition:
+  joint_tour_participation:
+  joint_tour_scheduling:
+  non_mandatory_tour_frequency:
+  non_mandatory_tour_scheduling:
+  atwork_subtour_scheduling:

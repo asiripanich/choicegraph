@@ -93,11 +93,23 @@ class Turns:
             if isinstance(model, ChoiceModel) and model.sequence is not None and model.sequence.timetable:
                 ctx = StepContext(self.survey, self.survey.declarations.packages[package], step, "micro")
                 before = {s.model.name: s for s in self.before(package, step.label)}
+                for m in [*(s.model for s in before.values()), model]:
+                    self._whose(m)
                 rounds.rewind(ctx, model, [s.model for s in before.values()], lambda m: self._scheduled(before[m.name]))
             hook = find_kind(step.options["kind"]).on_survey if "kind" in step.options else None
             if hook is not None:
                 hook(StepContext(self.survey, self.survey.declarations.packages[package], step, "micro"), model)
             yield
+
+    def _whose(self, model: ChoiceModel) -> None:
+        """Raises when nothing says whose hours a model's rows take: every hour would look free."""
+        assert model.sequence is not None
+        link = self.survey.declarations.link(model.choosers, str(model.sequence.timetable))
+        if link is not None and link.many and not self.survey.world.snapshot().links(link.id).height:
+            raise DataError(
+                f"{model.name} reads the free hours of {link.id}, and the survey has none: give it the table whose rows "
+                f"hold them (joint_tour_participants, say)"
+            )
 
     def _empty(self, s: _Scheduler) -> None:
         """Empty what a model keeps on the rows that it chooses for."""

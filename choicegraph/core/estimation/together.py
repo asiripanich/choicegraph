@@ -87,7 +87,7 @@ def write(
             good = groups[why[groups] == ""]
             if not len(good):
                 continue
-            _rows(party, good, key, cells).write_parquet(folder / "utilities" / f"{size}_{k:05d}.parquet")
+            _rows(party, good, key, cells).write_parquet(folder / "utilities" / f"{size:02d}_{k:05d}.parquet")
             k += 1
         good = np.flatnonzero(why == "")
         written.append(
@@ -106,7 +106,7 @@ def write(
     if member is None:
         said = f", as {left[0]['reason'][0]}" if left else ""
         raise SpecError(f"{model.name}: the survey has no {table} to fit it to{said}")
-    choosers = pl.concat(written)
+    choosers = pl.concat(written).sort("members", maintain_order=True)  # as the files of utilities/ are
     households = households_of(step.world, table, choosers[key].to_numpy()) or {}
     choosers = choosers.with_columns(household=pl.Series([households.get(i) for i in choosers[key]], dtype=pl.Int64))
     choosers.select(key, "observed", "weight", "household", "members").write_parquet(folder / "choosers.parquet")

@@ -41,10 +41,22 @@ def test_no_school_is_a_blank_zone() -> None:
     assert df.rows() == [(None, 7), (12, None)]
 
 
-def test_tours_have_their_length_and_their_party(tmp_path) -> None:
+def test_tours_have_their_length_their_party_and_their_number(tmp_path) -> None:
     pl.DataFrame({"tour_id": [2, 2, 2], "person_id": [1, 2, 3]}).write_csv(tmp_path / "joint_tour_participants.csv")
-    df = _adapter("tours")(None, pl.DataFrame({"tour_id": [1, 2], "start": [8, 10], "end": [17, 10]}), tmp_path)
-    assert df.select("duration", "number_of_participants").rows() == [(9, 1), (0, 3)]
+    tours = {
+        "tour_id": [1, 2, 3, 4],
+        "person_id": [7, 1, 7, 7],
+        "parent_tour_id": [None, None, None, 1],
+        "tour_type": ["shopping", "eatout", "escort", "eat"],
+        "tour_category": ["non_mandatory", "joint", "non_mandatory", "atwork"],
+        "start": [8, 10, 18, 12],
+        "end": [17, 10, 19, 13],
+    }
+    df = _adapter("tours")(None, pl.DataFrame(tours), tmp_path)
+    assert df.select("duration", "number_of_participants").rows() == [(9, 1), (0, 3), (1, 1), (1, 1)]
+    # escorting is made before shopping, whatever the tours' own numbers
+    assert df["tour_num"].to_list() == [2, 1, 1, 1] and df["tour_count"].to_list() == [2, 1, 2, 1]
+    assert df["tour_type_num"].to_list() == [1, 1, 1, 1] and df["tour_type_count"].to_list() == [1, 1, 1, 1]
 
 
 def test_trips_are_counted_for_each_direction_of_a_tour() -> None:

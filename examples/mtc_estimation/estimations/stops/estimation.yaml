@@ -1,0 +1,5 @@
+# The stops on the way: how many a tour has and where they are.
+survey: ../../../survey
+models:
+  stop_frequency:
+  trip_destination:
