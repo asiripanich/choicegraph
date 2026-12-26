@@ -48,7 +48,7 @@ from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
-from .links import end_households
+from .links import end_households, household_links
 
 if TYPE_CHECKING:
     from .store import World
@@ -233,11 +233,12 @@ def load_inputs(
     the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
     project's config, a saved run's config/, and the projects it extends."""
     places = {"project": root, INPUTS_OPTION: inputs_folder(root, options), SKIMS_OPTION: skims_folder(root, options)}
-    # the households and the tables with python:, whose rows may be fewer than the file's: the keys the file has, and
-    # those kept. Rows that belong to a dropped one go with it; a row that names a key the file never had stays, for
-    # the input checks to report.
+    # the households, the tables with python: and those that link to them, whose rows may be fewer than the file's: the
+    # keys the file has, and those kept. Rows that belong to a dropped one go with it; a row that names a key the file
+    # never had stays, for the input checks to report.
     listed: dict[str, pl.Series] = {}
     kept: dict[str, pl.Series] = {}
+    elsewhere: dict[str, pl.Series] = {}  # where this process holds a share of the households: the rows of the others
     for table, d in entries.items():
         at = f"inputs.{table}"
         entity = world.decl.entities.get(table)
@@ -268,11 +269,13 @@ def load_inputs(
             if not isinstance(df, pl.DataFrame):
                 raise DataError(f"{at}: {d.python} returned {type(df).__name__}, not a table (a polars DataFrame)")
         assert df is not None
-        if entity.key in df.columns:
-            df = df.with_columns(_ids(df[entity.key], at))
+        if entity.key not in df.columns:
+            raise DataError(f"{at}: key column {entity.key!r} missing")
+        df = df.with_columns(_ids(df[entity.key], at))
         if table == HOUSEHOLDS:
-            df = world.sample(table, df, read_sample(options, root, entity.key))
+            df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
         links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}
+        before = df.height
         for link in links:
             target = world.decl.links[f"{table}.{link}"].target
             if target in kept:
@@ -281,9 +284,41 @@ def load_inputs(
                 if target in listed:
                     stays |= ~ids.is_in(listed[target].implode())
                 df, links = df.filter(stays), {name: ids.filter(stays) for name, ids in links.items()}
-        world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
-        if table == HOUSEHOLDS or d.python is not None:
+        if table == HOUSEHOLDS or d.python is not None or df.height < before:
             kept[table] = df[entity.key]
+        if world._slice is not None:
+            mine = _mine(world, table, df[entity.key], links, elsewhere, at)
+            df, links = df.filter(mine), {name: ids.filter(mine) for name, ids in links.items()}
+        world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
+
+
+def _mine(
+    world, table: str, keys: pl.Series, links: dict[str, pl.Series], elsewhere: dict[str, pl.Series], at: str
+) -> pl.Series:
+    """Which rows go with this process's share of the households, by the link through which a block takes its rows from a
+    save (`share.share_keys`). The keys of the others are kept in `elsewhere`, and a row that another of its links leads
+    to one of them is an error: it belongs in two processes."""
+
+    def away(link: str) -> pl.Series:
+        others = elsewhere.get(world.decl.links[f"{table}.{link}"].target, keys.clear())
+        return links[link].is_in(others.implode()).fill_null(False)
+
+    first = household_links(world.decl).get(table)
+    by = first.name if first is not None else None
+    if table == HOUSEHOLDS:
+        mine = pl.Series(world._in_slice(keys))
+    else:
+        mine = ~away(by) if by in links else pl.repeat(True, keys.len(), eager=True)
+    elsewhere[table] = keys.filter(~mine)
+    for link in (name for name in links if name != by):
+        lost = keys.filter(mine & away(link))
+        if lost.len():
+            raise DataError(
+                f"{at}: {link} leads to a household that another process holds, in {lost.len():,} rows, e.g. {keys.name} "
+                f"{', '.join(map(str, lost.head(5).to_list()))}. A row is in one process, with a whole household: run "
+                "it with --workers 1"
+            )
+    return mine
 
 
 def _ids(column: pl.Series, at: str) -> pl.Series:

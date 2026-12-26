@@ -6,7 +6,11 @@ import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.world.inputs import load_inputs
+from choicegraph.core.world.store import World
 from choicegraph.errors import DataError, SpecError
+from choicegraph.rng import RandomStreams
 from projects import rewrite
 
 ENTITIES = """
@@ -94,6 +98,76 @@ def test_a_sample_of_households_takes_its_persons_along(tmp_path):
     assert cg.sample_rate("persons") == 0.1
     again = choicegraph.open(tmp_path, sample=20)
     assert rows(again, "households")["household_id"].to_list() == hh["household_id"].to_list()
+
+
+def test_a_sample_follows_links_all_the_way_down(tmp_path):
+    """Bikes belong to a person, and tyres to a bike: neither says its household."""
+    project(tmp_path, INPUTS + "  bikes: {file: bikes.csv}\n  tyres: {file: tyres.csv}\n")
+    more = """  bikes: {key: bike_id, attrs: [age], links: {person: {to: persons}}}
+  tyres: {key: tyre_id, attrs: [age], links: {bike: {to: bikes}}}
+"""
+    (tmp_path / "packages" / "base" / "entities.yaml").write_text(ENTITIES + more)
+    ids = np.arange(1, 2 * N + 1)
+    pl.DataFrame({"bike_id": ids, "person": ids[::-1]}).write_csv(tmp_path / "inputs" / "bikes.csv")
+    pl.DataFrame({"tyre_id": ids, "bike": ids[::-1]}).write_csv(tmp_path / "inputs" / "tyres.csv")
+    cg = choicegraph.open(tmp_path, sample=20)
+    persons = set(rows(cg, "persons")["person_id"].to_list())
+    assert len(persons) == 40 and set(rows(cg, "bikes")["person"].to_list()) == persons
+    assert set(rows(cg, "tyres")["tyre_id"].to_list()) == persons  # twice the other way round
+    assert rows(choicegraph.open(tmp_path), "tyres").height == 2 * N
+    with (tmp_path / "inputs" / "tyres.csv").open("a") as f:
+        f.write("9999,7777\n")  # a bike that was never there
+    with pytest.raises(DataError, match=r"tyres.bike: 1 row points to bikes that don't exist \(7777\)"):
+        choicegraph.open(tmp_path, sample=20)
+
+
+def with_two_links(root, riders):
+    """The project with a table of lifts, driven by persons 1, 2, ..., and one of visits between the households of both."""
+    project(root, INPUTS + "  lifts: {file: lifts.csv}\n  visits: {file: visits.csv}\n")
+    more = """  lifts: {key: lift_id, links: {driver: {to: persons}, rider: {to: persons}}}
+  visits: {key: visit_id, links: {host: {to: households}, guest: {to: households}}}
+"""
+    (root / "packages" / "base" / "entities.yaml").write_text(ENTITIES + more)
+    lifts = pl.DataFrame({"lift_id": range(1, len(riders) + 1), "driver": range(1, len(riders) + 1), "rider": riders})
+    lifts.write_csv(root / "inputs" / "lifts.csv")
+    visits = lifts.rename({"lift_id": "visit_id", "driver": "host", "rider": "guest"})
+    visits.with_columns(guest=(pl.col("guest") - 1) % N + 1).write_csv(root / "inputs" / "visits.csv")
+
+
+def shares(root, sample=None):
+    """What each of three processes that share the households loads."""
+    decl = ProjectDecl.load(root)
+    for rank in range(3):
+        world = World(decl.declarations(None), streams=RandomStreams(decl.seed))
+        world._slice = rank, 3
+        load_inputs(world, decl.inputs, decl.root, {**decl.options, "sample": sample})
+        yield world
+
+
+@pytest.mark.parametrize("sample", [None, 40, [4, 9, 15]])
+def test_the_shares_of_the_households_are_the_tables_of_one_piece(tmp_path, sample):
+    """Also a table that links to two persons, when those are of one household or one of them is not in the sample."""
+    riders = [None, *(driver + N for driver in range(2, N + 1))]  # none, and another person of the household
+    if sample == [4, 9, 15]:
+        riders[3], riders[4] = 5, 4
+    with_two_links(tmp_path, riders)
+    one, parts = choicegraph.open(tmp_path, sample=sample), list(shares(tmp_path, sample))
+    for table in ("households", "persons", "lifts", "visits"):
+        found = [row for world in parts for row in world._rows[table].rows()]
+        assert len(found) > 0 and sorted(found) == sorted(rows(one, table).rows()), table
+    assert all(world._rows["zones"].height == 3 for world in parts)
+
+
+@pytest.mark.parametrize("table, link", [("lifts", "rider"), ("visits", "guest")])
+def test_a_row_of_two_households_that_two_processes_hold_is_an_error(tmp_path, table, link):
+    """Neither can hold it whole, and to leave it out would change the run."""
+    with_two_links(tmp_path, [2, 3, 4, 5, 6])
+    other = "visits" if table == "lifts" else "lifts"
+    settings = tmp_path / "project.yaml"
+    settings.write_text(settings.read_text().replace(f"  {other}: {{file: {other}.csv}}\n", ""))
+    assert rows(choicegraph.open(tmp_path), table).height == 5
+    with pytest.raises(DataError, match=f"inputs.{table}: {link} leads to a household that another .* --workers 1"):
+        list(shares(tmp_path))
 
 
 @pytest.mark.parametrize("sample", [None, 20])
