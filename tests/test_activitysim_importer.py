@@ -261,6 +261,27 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
     assert any(u.startswith("p.fixed_0_5[purpose]") for u in utilities)
 
 
+def _merged(**utilities: list[str]) -> tuple[list[str], dict[tuple[str, str], float]]:
+    """The merged terms of segments whose coefficients a, b, a_1 and a_2 are 1, 2, 3 and 4, and the merged values."""
+    table = pl.DataFrame({"name": ["a", "b", "a_1", "a_2"], "index": [""] * 4, "value": [1.0, 2.0, 3.0, 4.0]})
+    specs = {segment: {"utilities": terms} for segment, terms in utilities.items()}
+    got, values, _ = asim_segments.merge(specs, dict.fromkeys(specs, table), "chooser.purpose")
+    return got, {(name, index): value for name, index, value in values.select("name", "index", "value").rows()}
+
+
+def test_a_row_given_twice_in_one_segment_adds_twice_there():
+    terms, values = _merged(work=["p.a * x", "p.b * y", "p.a * x"], shop=["p.a * x"])
+    assert terms == ["p.a_1[purpose] * x", "p.b[purpose] * y", "p.a_2[purpose] * x"]
+    assert (values["a_1", "work"], values["a_2", "work"]) == (1.0, 1.0)
+    assert (values["a_1", "shop"], values["a_2", "shop"]) == (1.0, 0.0)
+
+
+def test_the_numbered_name_of_a_merged_term_is_no_other_terms():
+    terms, values = _merged(work=["p.a * x", "p.a_2 * z"], shop=["p.a * y", "p.a_1 * z"])
+    assert terms == ["p.a_3[purpose] * x", "p.a_2[purpose] * z", "p.a_4[purpose] * y", "p.a_1[purpose] * z"]
+    assert (values["a_2", "work"], values["a_3", "work"], values["a_4", "shop"]) == (4.0, 1.0, 1.0)
+
+
 @pytest.mark.parametrize("asim", ["@df.mode ==  'Walk  Local'", "mode == 'Walk  Local'", "mode ==\n 'Walk  Local'"])
 def test_a_text_keeps_its_spaces(asim):
     assert _t(asim) == "chooser.mode == 'Walk  Local'"

@@ -9,7 +9,7 @@ Each DIR holds the spec YAML and coefficient CSV that asim_spec.py wrote for one
 A term p.NAME * EXPR becomes p.NAME[BY] * EXPR, and p.NAME[alt] * EXPR becomes
 p.NAME[BY, alt] * EXPR, with NAME's values for each segment and 0 for segments that
 leave the term out. A NAME that two segments use with different expressions gets a
-numbered name per use, so no segment picks up another's term.
+numbered name per use, so no segment picks up another's term, and so does each of the same rows of one segment.
 An alternative's availability holds for the segments that set it, and only for them. One that only some segments have
 is available to those alone.
 """
@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import argparse
 import copy
+import itertools
 import re
+from collections import Counter
 from pathlib import Path
 
 import polars as pl
@@ -88,13 +90,14 @@ def merge(
     specs, tables = _named_numbers(specs, tables)
     segs = list(specs)
     rows_of = {seg: {r["name"]: r for r in tables[seg].iter_rows(named=True)} for seg in segs}
-    kinds: dict[str, list[tuple[bool, str | None]]] = {}  # NAME -> distinct uses
-    order: dict[tuple[str, bool, str | None], list[str]] = {}  # term -> segments that have it
+    order: dict[tuple[str, bool, str | None, int], list[str]] = {}  # term -> segments that have it
     for seg in segs:
-        for name, alt, expr in terms(specs[seg]["utilities"]):
-            if (alt, expr) not in kinds.setdefault(name, []):
-                kinds[name].append((alt, expr))
-            order.setdefault((name, alt, expr), []).append(seg)
+        times: Counter = Counter()
+        for term in terms(specs[seg]["utilities"]):
+            times[term] += 1  # a row given twice adds twice
+            order.setdefault((*term, times[term]), []).append(seg)
+    uses = Counter(name for name, *_ in order)
+    taken = set(uses)
     utilities: list = []
     rows: list[dict] = []
     columns: dict = {}
@@ -106,9 +109,11 @@ def merge(
         for seg in segs
     }
     merged_from: list[tuple] = []
-    for (name, alt, expr), have in order.items():
-        k = kinds[name]
-        merged = name if len(k) == 1 else f"{name}_{k.index((alt, expr)) + 1}"
+    for (name, alt, expr, _), have in order.items():
+        merged = name
+        if uses[name] > 1:
+            merged = next(m for n in itertools.count(1) if (m := f"{name}_{n}") not in taken)
+            taken.add(merged)
         key = f"{by.split('.')[-1]}, alt" if alt else by.split(".")[-1]
         utilities.append(f"p.{merged}[{key}]" + (f" * {expr}" if expr else ""))
         filled = dict.fromkeys(
