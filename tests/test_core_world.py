@@ -244,6 +244,29 @@ def test_rows_added_again_replace_the_earlier_ones_and_their_links(world):
     assert world.snapshot().links("firms.sites").height == 0
 
 
+def test_a_row_added_again_may_have_a_label_or_a_weight_the_table_has_not_had(tmp_path):
+    entities = """
+entities:
+  homes: {key: home_id, attrs: [kind]}
+  rooms: {key: room_id, attrs: [kind], links: {home: {to: homes}}}
+"""
+    decl = Declarations()
+    decl.add(load_package(_pkg(tmp_path, entities)))
+    world = World(decl)
+    world.add("homes", pl.DataFrame({"home_id": [1, 2], "kind": ["flat", "house"]}))
+    world.add_rows("rooms", pl.DataFrame({"room_id": [1, 2], "kind": ["bath", "bed"]}), {"home": [1, 2]})
+    for _ in range(2):  # and again, when every label and the weight are there
+        world.add("homes", pl.DataFrame({"home_id": [2], "kind": ["boat"], "weight": [2.0]}))
+        world.add_rows("rooms", pl.DataFrame({"room_id": [2, 3], "kind": ["hall", "bed"]}), {"home": [1, 2]})
+        now = world.snapshot()
+        assert now.table("homes").rows() == [(1, "flat", 1.0), (2, "boat", 2.0)]
+        assert now.table("rooms").select("room_id", "kind", "home").rows() == [
+            (1, "bath", 1),
+            (2, "hall", 1),
+            (3, "bed", 2),
+        ]
+
+
 def test_add_rows_takes_the_links_and_leaves_what_the_rows_lack_empty(world):
     links = {"building": pl.Series([3, None], dtype=pl.Int64)}
     world.add_rows("firms", pl.DataFrame({"firm_id": [7, 8]}), links)
