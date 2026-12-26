@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from ...errors import SpecError
 from ..packages.decl import Declarations
 from ..packages.depends import ALL
+from ..reporting.colour import mark
 from ..steps.step_checks import known
 from .graph import SystemGraph
 
@@ -81,13 +82,13 @@ def format_text(t: Trace) -> str:
     def rows(uses: list[Use]) -> list[str]:
         lines = []
         for u in uses:
-            how = " (the whole table)" if u.whole else ""
-            loop = f", in loop {u.loop}" if u.loop else ""
+            how = mark("quiet", " (the whole table)" if u.whole else "")
+            loop = mark("quiet", f", in loop {u.loop}" if u.loop else "")
             lines.append(f"  {u.step}{how}{loop}")
-        return lines or ["  no step"]
+        return lines or [f"  {mark('care', 'no step')}"]
 
-    lines = [t.target]
+    lines = [mark("strong", t.target)]
     if t.derived:
         lines.append(f"  worked out by the table as {t.derived}")
-    lines += ["written by:", *rows(t.written), "read by:", *rows(t.read)]
+    lines += [mark("strong", "written by:"), *rows(t.written), mark("strong", "read by:"), *rows(t.read)]
     return "\n".join(lines)

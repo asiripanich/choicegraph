@@ -58,6 +58,7 @@ from ..packages.runplan import Ref
 from ..packages.step_changes import Names
 from ..parallel import budget
 from ..project import Project
+from ..reporting.colour import bare, mark, show
 from ..saved import runs
 from ..settings import extends, local
 from ..settings.parameters import Parameter, Pattern, parse
@@ -841,13 +842,13 @@ class Done:
     scenario: Path | None = None  # the scenario of the new values
 
 
-def write_bundles(found: Survey, root: str | Path, say: Callable[[str], None] = print) -> tuple[Path, list[Any]]:
+def write_bundles(found: Survey, root: str | Path, say: Callable[[str], None] = show) -> tuple[Path, list[Any]]:
     """Write each model's bundle and fit nothing: (their folder, what each holds)."""
     done = run(found, root, say, fit=False)
     return done.folder, done.written
 
 
-def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit: bool = True) -> Done:
+def run(found: Survey, root: str | Path, say: Callable[[str], None] = show, fit: bool = True) -> Done:
     """Run the steps the survey project needs, then write each model's bundle to runs/<name>/estimation/<model>/ of the
     project at `root` and fit it, a lot of models after the other. The folder is replaced once everything is there."""
     est, decl = found.estimation, found.decl
@@ -921,7 +922,7 @@ def _fit_in_order(found: Survey, turns: Turns, folder: Path, done: Done, say: Ca
             after = [n for n in needs if n in moved]
             done.written += [_write(found, turns, listed[m], folder, after, say) for m in models]
             bundles = {m: bundle.Bundle(folder / m) for m in models}
-            steps = now_and_then(lambda text: say(f"  fit: {text}"))
+            steps = now_and_then(lambda text: say(mark("quiet", f"  fit: {text}")))
             lot = estimate.fit_lot(
                 bundles, plan.home, groups, est.min_choosers, steps, budget_gb, hold_unit=est.hold_size_unit
             )
@@ -966,7 +967,7 @@ def _write(
     held = _held(project, model) if in_turn(model) else None
     with turns.at(m.package, m.step, model):
         if m.members is not None:
-            say(f"{m.model}: writing the bundle")
+            say(f"{mark('strong', m.model)}: writing the bundle")
             step = StepContext(project, project.declarations.packages[m.package], m.step, "micro")
             took = _members_took(project, m)
             return _said(
@@ -974,17 +975,19 @@ def _write(
             )
         call = open_call(project, name, m.sample, None, survey=True)
         if m.sample is not None and m.sample >= (zones := len(call.alternatives)):  # draws would miss some of them
-            say(f"{m.model}: sample: {m.sample:,} is not under its {zones:,} zones, so every zone is used")
+            say(
+                f"{mark('strong', m.model)}: sample: {m.sample:,} is not under its {zones:,} zones, so every zone is used"
+            )
             call = open_call(project, name, None, None, survey=True)
         own = getattr(project._compiled(m.step)[0], "sample", None)  # whether the model has one to draw from
         if m.sample is None and own and (rows := call.choosers.height * len(call.alternatives)) > MANY_ROWS:
             say(
-                f"{m.model}: {call.choosers.height:,} choosers over {len(call.alternatives):,} zones are "
+                f"{mark('strong', m.model)}: {call.choosers.height:,} choosers over {len(call.alternatives):,} zones are "
                 f"{rows / 1e6:,.0f} million rows to write and to read at each step of the fit; sample: 200 under it "
                 f"fits it to a sample"
             )
         call.seen, call.rounds_seen = seen, held
-        say(f"{m.model}: writing the bundle")
+        say(f"{mark('strong', m.model)}: writing the bundle")
         written = bundle.write(folder / m.model, call, observed, m.flag, says)
     return _said(written, m, t0, say)
 
@@ -994,7 +997,7 @@ def _said(written: bundle.Written, m: Listed, t0: float, say: Callable[[str], No
     written = replace(written, model=m.model)
     for line in written.lines():
         say(line)
-    say(f"  {time.perf_counter() - t0:.1f} s")
+    say(mark("quiet", f"  {time.perf_counter() - t0:.1f} s"))
     return written
 
 
@@ -1081,7 +1084,7 @@ def _report(found: Survey, done: list[bundle.Written]) -> str:
     lines = [f"# Bundles of {est.name}", ""]
     if est.description:
         lines += [est.description, ""]
-    lines += ["```text", *found.lines(), "", *(line for w in done for line in w.lines()), "```", ""]
+    lines += ["```text", *found.lines(), "", *(bare(line) for w in done for line in w.lines()), "```", ""]
     lines += [
         "Each folder beside this file is one model's bundle; `left_out.parquet` in it names every chooser left out and why.",
         "",

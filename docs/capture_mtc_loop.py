@@ -31,9 +31,11 @@ from _coloured import coloured  # these two are beside this file
 from _look import FONT, token
 
 import choicegraph as cg
+from choicegraph.core.reporting.colour import plain
 
 UNTIL = 0.01  # the loop's `until:` in package.yaml
 ROOT = Path(__file__).resolve().parents[1]
+COLOURS = {**os.environ, "FORCE_COLOR": "1", "TERM": "xterm-256color"}  # the pages show a command's own colours
 LOOPS = 'cg.load("WORK/run").log.loops.select("iteration", "demand_change", "trips", "skim_change", "gap", "converged")'
 
 
@@ -45,7 +47,9 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
     with tempfile.TemporaryDirectory() as tmp:
 
         def shell(name: str, shown: str, argv: list[str], watch: bool = False) -> str:
-            proc = subprocess.Popen(argv, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
+            proc = subprocess.Popen(
+                argv, cwd=tmp, env=COLOURS, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8"
+            )
             stop = threading.Event()
             watcher = threading.Thread(target=_copy_passes, args=(Path(tmp), stop))
             if watch:  # the run: keep what each pass assigned
@@ -80,9 +84,8 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         def explain(name: str, *args: str) -> None:
             """An answer of `explain` in its colours, as the page shows it."""
             real = [sys.executable, "-m", "choicegraph", "explain", "run", "tour_mode_choice", *args]
-            env = {**os.environ, "FORCE_COLOR": "1", "TERM": "xterm-256color"}
             lines = subprocess.run(
-                real, cwd=tmp, env=env, stdout=subprocess.PIPE, encoding="utf-8", check=True
+                real, cwd=tmp, env=COLOURS, stdout=subprocess.PIPE, encoding="utf-8", check=True
             ).stdout.splitlines()
             if name == "explain-analytic":  # one tour type's modes are enough
                 lines = [*lines[:12], "  ...", *lines[-2:]]
@@ -95,8 +98,8 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         shown[0] = "$ choicegraph run WORK/project --out WORK/run"
         (out / "run.txt").write_text("\n".join(shown) + "\n", encoding="utf-8")
         lines = shown
-        first = next(i for i, line in enumerate(lines) if line.startswith("  pass 1 done")) + 1
-        last = max(i for i, line in enumerate(lines) if ", pass " in line)
+        first = next(i for i, line in enumerate(lines) if plain(line).startswith("  pass 1 done")) + 1
+        last = max(i for i, line in enumerate(lines) if ", pass " in plain(line))
         (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n", encoding="utf-8")
         (out / "run.txt").unlink()
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS.replace('WORK/run', 'run')})"])  # fmt: skip
@@ -124,7 +127,9 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
         changes = dict(zip(loops["iteration"], loops["demand_change"]))
         skims = dict(zip(loops["iteration"], loops["skim_change"]))
         (out / "convergence.html").write_text(_figure(_convergence(changes, skims, UNTIL)), encoding="utf-8")
-        seconds = float(re.search(r"^done in ([\d.]+) s", "\n".join(lines), re.M).group(1))  # as the run printed it
+        seconds = float(
+            re.search(r"^done in ([\d.]+) s", plain("\n".join(lines)), re.M).group(1)
+        )  # as the run printed it
         (out / "time.html").write_text(
             _figure(_time_chart(pl.read_csv(Path(tmp) / "run" / "steps.csv"), seconds)), encoding="utf-8"
         )

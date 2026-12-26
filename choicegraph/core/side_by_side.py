@@ -30,6 +30,7 @@ from ..machine.spawn import python
 from .launch import NotRun, base_folder, has_loop, option_pairs, package_list
 from .lint.graph import describe
 from .parallel import budget
+from .reporting.colour import mark, show
 from .saved import runs, seeds, warm
 from .saved.seeds import Record as SeedsRecord
 from .settings.project_decl import ProjectDecl
@@ -100,7 +101,7 @@ def start(argv: list[str], out: IO[str] | None) -> subprocess.Popen:
         python("-m", "choicegraph", *argv),
         stdout=out,
         stderr=None if out is None else subprocess.STDOUT,
-        env={**os.environ, "PYTHONUNBUFFERED": "1"},
+        env={**os.environ, "PYTHONUNBUFFERED": "1", **({} if out is None else {"NO_COLOR": "1"})},
     )
 
 
@@ -110,7 +111,7 @@ def run_all(
     *,
     began: Callable[[Run], None] = lambda run: None,
     ended: Callable[[Run], None] = lambda run: None,
-    say: Callable[[str], None] = lambda line: print(line, flush=True),
+    say: Callable[[str], None] = show,
     brief: bool = False,
 ) -> None:
     """Make every run, several at once when they fit, and fill in how each ended. began and ended are called as a
@@ -134,7 +135,7 @@ def run_all(
                 planned = many
                 run = waiting.pop(0)
                 if not brief:
-                    say(f"== run {todo.index(run) + 1} of {len(todo)}: {run.what}")
+                    say(mark("strong", f"== run {todo.index(run) + 1} of {len(todo)}: {run.what}"))
                 began(run)
                 apart = many > 1 or brief
                 # closed when it ends
@@ -174,10 +175,11 @@ def _tell(run: Run, console: IO[str], say: Callable[[str], None], brief: bool = 
     if run.code == 0 and brief:
         pass
     elif run.code == 0:
-        say(f"   {run.what}: finished in {run.seconds:.0f} s{peak}")
+        say(f"   {run.what}: {mark('good', 'finished')} in {run.seconds:.0f} s{peak}")
     else:
         console.seek(0)
-        say(f"   {run.what}: failed (exit code {run.code}) after {run.seconds:.0f} s; the end of its console:")
+        failed = mark("bad", f"failed (exit code {run.code})")
+        say(f"   {run.what}: {failed} after {run.seconds:.0f} s; the end of its console:")
         lines = console.read().splitlines()
         for line in lines[-LAST_LINES:]:
             say(f"     {line}")
@@ -225,10 +227,10 @@ def run_each(args) -> int:
         raise
     finally:
         _settle_seeds(several)
-    print(f"== {len(todo)} runs in {time.perf_counter() - t:.0f} s:")
+    show(mark("strong", f"== {len(todo)} runs in {time.perf_counter() - t:.0f} s:"))
     for run in todo:
-        ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"
-        print(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
+        ok = mark("good", "finished") if run.code == 0 else mark("bad", f"failed (exit code {run.code})")
+        show(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
     if args.seeds is not None and args.scenario:
         _say_base_seeds(several, base)
     return 0 if all(run.code == 0 for run in todo) else 1
@@ -301,7 +303,7 @@ def _set_aside(args, several: list[_Scenario]) -> None:
     for s, replaced in zip(several, runs.prepare_each([s.folder for s in several])):
         s.replaced = replaced
         if s.replaced is not None:
-            print(s.replaced.note, flush=True)
+            show(s.replaced.note)
 
 
 def _settle_seeds(several: list[_Scenario]) -> None:
@@ -312,11 +314,11 @@ def _settle_seeds(several: list[_Scenario]) -> None:
         ended = seeds.run_metas(old.folder).values()
         if all(m.get("no_step") for m in ended):
             old.put_back()
-            print(f"no step ran, so {old.folder} is left as it was")
+            show(f"no step ran, so {old.folder} is left as it was")
         elif seeds.read(old.folder)["status"] == "finished":
             old.delete()
         elif said := old.after_a_failure():
-            print(said)
+            show(said)
 
 
 def _say_base_seeds(several: list[_Scenario], base: Path | None) -> None:
@@ -326,7 +328,8 @@ def _say_base_seeds(several: list[_Scenario], base: Path | None) -> None:
     base = base or runs.run_folder(decl.root, warm.base_name(decl))
     have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
     if not {k for s in several for k in s.seeds} <= have:
-        print(f"{base} was not run with these seeds; choicegraph compare needs it: {how}")
+        lacks = mark("care", f"{base} was not run with these seeds")
+        show(f"{lacks}; choicegraph compare needs it: {how}")
 
 
 def machine_for(

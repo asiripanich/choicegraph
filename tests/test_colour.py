@@ -1,12 +1,11 @@
 """Marks for colour in the answers of choicegraph (core.reporting.colour)."""
 
 import io
-import sys
 
 import pytest
 
-from choicegraph.core.reporting.colour import STYLES, bare, mark, pieces, show
-from choicegraph.core.reporting.words import rows_of, signed, table
+from choicegraph.core.reporting.colour import STYLES, bare, mark, pieces, plain, show
+from choicegraph.core.reporting.words import note, problem, rows_of, signed, table
 
 
 def test_marks_leave_the_words_and_the_columns_as_they_were():
@@ -32,6 +31,8 @@ class _Terminal(io.StringIO):
     [
         (_Terminal, {}, True),
         (_Terminal, {"NO_COLOR": "1"}, False),
+        (_Terminal, {"NO_COLOR": "1", "FORCE_COLOR": "1"}, False),
+        (_Terminal, {"TERM": "dumb"}, False),
         (io.StringIO, {}, False),
         (io.StringIO, {"FORCE_COLOR": "1"}, True),
     ],
@@ -41,12 +42,18 @@ def test_colours_are_for_a_terminal(out, env, coloured, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     for name, value in {"TERM": "xterm-256color", **env}.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setattr(sys, "stdout", out())
-    long = " and more" * 40
-    show("".join(mark(style, style) for style in STYLES) + long)
-    printed = sys.stdout.getvalue()
-    assert ("\x1b[1;36mtaken\x1b[0m" in printed) == coloured
-    assert bare(printed) == printed and printed.endswith(f"{long}\n")  # on one line, however long
-    assert coloured or "takenothermorelesschancestrongquiet" in printed.replace("\x1b[1m", "").replace(
-        "\x1b[2m", ""
-    ).replace("\x1b[0m", "").replace("\x1b[22m", "")
+    to, long = out(), " and more" * 40
+    show("".join(mark(style, style) for style in STYLES) + long, to)
+    printed = to.getvalue()
+    assert ("\x1b[1;36mtaken\x1b[0m" in printed) == ("\x1b" in printed) == coloured
+    assert plain(printed) == "".join(STYLES) + long + "\n"  # on one line, however long
+
+
+def test_a_note_and_a_problem_say_what_to_look_at_and_what_to_type():
+    assert pieces(note("run `choicegraph lint`")) == [
+        ("care", "note:"),
+        (None, " run "),
+        ("next", "`choicegraph lint`"),
+    ]
+    said = problem("- a/b.yaml:12: no such name: DISTT; did you mean 'DIST'? (3 steps)")
+    assert [piece for piece in pieces(said) if piece[0]] == [("strong", "a/b.yaml:12"), ("next", "'DIST'")]

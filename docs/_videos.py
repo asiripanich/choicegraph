@@ -104,6 +104,15 @@ VIDEOS = (
         section="#check-that-it-chooses-the-same",
     ),
     Video(
+        "terminal-colours",
+        "What the colours in the terminal mean",
+        "1:11",
+        "cli",
+        "Green, red, yellow, light blue and dim mean the same in every command, and a file gets plain text.",
+        commit="a0b2e06b72f3e8a85461b3b1a3bd38a1dc0b937e",
+        section="#colours",
+    ),
+    Video(
         "choice-log",
         "The choice log",
         "1:55",
@@ -203,6 +212,17 @@ VIDEOS = (
         "ui",
         "Free transit beside the base, for everyone and for the poorer households.",
         section="#compare",
+        group="videos-app",
+    ),
+    Video(
+        "graph-tab",
+        "Your whole model on one page",
+        "1:02",
+        "ui",
+        "Every step by name: see what feeds it, what it feeds, and all that a change to it can reach.",
+        "Made with the development version, December 2026",
+        commit="a64a7f1884952fccba69c9d347997540befca77a",
+        section="#the-graph",
         group="videos-app",
     ),
 )

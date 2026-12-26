@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import argparse
 import atexit
-import functools
 import gc
 import json
 import os
@@ -36,7 +35,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import polars as pl
 
@@ -57,8 +56,9 @@ from .core.packages.phases import PHASES
 from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
-from .core.reporting import colour
+from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
+from .core.reporting.words import note, problem, said, signed, ticked
 from .core.saved import runs, seeds, study_runs, why, why_words
 from .core.saved.warm import base_name
 from .core.settings import calibration, extends
@@ -164,7 +164,8 @@ def cmd_graph(args) -> int:
     else:
         sys.stdout.write(text)
     if g.problems:
-        print(f"{len(g.problems)} lint problems; run choicegraph lint {args.project}", file=sys.stderr)
+        many = mark("bad", f"{len(g.problems)} lint problems")
+        show(f"{many}; run {mark('next', f'choicegraph lint {args.project}')}", sys.stderr)
     return 0
 
 
@@ -242,10 +243,9 @@ def cmd_compare(args) -> int:
     board = Board(root, {name: folder for folder, name in names.items()}, models)
     found = compare_many(board, names[base], [names[f] for f in folders], args.segment, args.anyway)
     write(found)
-    for line in lines(found):
-        print(line)
+    show("\n".join(lines(found)))
     if not models:
-        print("\nwhat every model chose too: add --models")
+        show(f"\n{mark('quiet', 'what every model chose too: add')} {mark('next', '--models')}")
     return 1 if found.view.said["refused"] or found.view.said["cannot"] else 0
 
 
@@ -295,8 +295,7 @@ def cmd_compare_activitysim(args) -> int:
     )
     folder = Path(args.out or report.FOLDER)
     report.write(found, folder)
-    for line in report.lines(found, folder):
-        print(line)
+    show("\n".join(report.lines(found, folder)))
     return int(found.unexplained)
 
 
@@ -324,9 +323,10 @@ def cmd_list(args) -> int:
         raise SpecError("no project.yaml in this folder or above: give the project folder")
     rows = runs.list_runs(root)
     if not rows:
-        print(f"{root}: no runs yet (choicegraph run {root} saves one to {runs.run_folder(root, None)})")
+        how = mark("next", f"choicegraph run {root}")
+        show(f"{root}: no runs yet ({how} saves one to {runs.run_folder(root, None)})")
         return 0
-    print(runs.format_runs(rows))
+    show(runs.format_runs(rows))
     return 0
 
 
@@ -361,7 +361,7 @@ def cmd_calibrate(args) -> int:
     name = args.name or cal.name
     if args.accept:
         for line in calibrate.accept(decl, cal, runs.run_folder(decl.root, name)):
-            print(line)
+            show(line)
         return 0
     options = option_pairs(args.option, "--option")
     # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
@@ -399,24 +399,28 @@ def cmd_calibrate(args) -> int:
         if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
             shutil.rmtree(work, ignore_errors=True)
         inside = int((abs(result.after - result.target) <= result.tolerance).sum())
-        print(
-            f"done in {time.perf_counter() - t:.1f} s after {len(result.passes)} passes: {inside} of "
-            f"{result.target.size} target rows inside ({reason_text(result.reason)})"
-        )
+        done = mark("good", f"done in {time.perf_counter() - t:.1f} s")
+        met = mark("good" if inside == result.target.size else "care", f"{inside} of {result.target.size}")
+        show(f"{done} after {len(result.passes)} passes: {met} target rows inside ({reason_text(result.reason)})")
         for shift, value in zip(result.plan.shifts, result.x):
-            at_limit = " (at its limit)" if value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9 else ""
-            print(f"  {shift.name}: {value:+.4f}{at_limit}")
-        print(f"saved the calibrated run to {saved.folder}; what the calibration did is in {out / 'report.html'}")
+            at_limit = value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9
+            show(
+                f"  {shift.name}: {signed(f'{value:+.4f}', value)}{mark('care', ' (at its limit)' if at_limit else '')}"
+            )
+        page = mark("next", str(out / "report.html"))
+        show(f"saved the calibrated run to {saved.folder}; what the calibration did is in {page}")
         drawn = targets.lines_of(saved.folder)
         if drawn:
-            print("as the saved run drew them (a drawn value differs from its expected one by drawing noise):")
+            show("as the saved run drew them (a drawn value differs from its expected one by drawing noise):")
         for text in drawn:
-            print(f"  targets: {text}")
+            show(f"  targets: {text}")
         if result.scenario is not None:
             where = result.scenario.relative_to(decl.root).as_posix()
-            print(
-                f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
-                f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
+            show(
+                ticked(
+                    f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
+                    f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
+                )
             )
         else:
             print("no coefficient moved, so no scenario was written")
@@ -453,13 +457,11 @@ def add_new(commands: argparse._SubParsersAction) -> None:
 
 def cmd_new(args) -> int:
     folder = new.make(args.name, args.source, args.copy)
-    print(f"made {folder}: {'a copy of' if args.copy else 'extends'} {args.source}")
-    print(
-        f"next: put the input files in {folder / 'inputs'} (see its README.md), then cd {folder} and run choicegraph lint"
-    )
-    print(
-        f"agent skills (for writing specs and projects): choicegraph skills install {folder} copies them to match this version"
-    )
+    show(f"{mark('good', f'made {folder}')}: {'a copy of' if args.copy else 'extends'} {args.source}")
+    go, lint = mark("next", f"cd {folder}"), mark("next", "choicegraph lint")
+    show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {lint}")
+    install = mark("next", f"choicegraph skills install {folder}")
+    show(f"agent skills (for writing specs and projects): {install} copies them to match this version")
     return 0
 
 
@@ -477,9 +479,11 @@ def cmd_copy(args) -> int:
         got = own_files.copy(args.project, name)
         for path in got.made:
             others = got.shared.get(path)
-            print(f"copied {path}" + (f" (also read by {_few(others)})" if others else ""))
+            show(
+                f"{mark('good', 'copied')} {path}" + mark("quiet", f" (also read by {_few(others)})" if others else "")
+            )
         for path in got.had:
-            print(f"already here: {path}")
+            show(mark("quiet", f"already here: {path}"))
     return 0
 
 
@@ -511,8 +515,9 @@ def cmd_skills(args) -> int:
     folder = agent_skills.target(args.project, args.user, args.dir)
     if args.action == "install":
         for name in agent_skills.install(folder):
-            print(f"installed {name} into {folder} (choicegraph {__version__})")
-        print("run choicegraph skills install again after each upgrade, so the skills match the commands")
+            show(f"{mark('good', 'installed')} {name} into {folder} (choicegraph {__version__})")
+        again = mark("next", "choicegraph skills install")
+        show(f"run {again} again after each upgrade, so the skills match the commands")
         return 0
     have = agent_skills.installed(folder)
     print(f"choicegraph {__version__} ships these skills; {folder}:")
@@ -520,12 +525,13 @@ def cmd_skills(args) -> int:
     width = max(map(len, names)) + 2
     for name in names:
         if name not in have:
-            state = "not installed"
+            state = mark("quiet", "not installed")
         elif have[name] == __version__:
-            state = f"installed, choicegraph {__version__}"
+            state = f"{mark('good', 'installed')}, choicegraph {__version__}"
         else:
-            state = f"installed from choicegraph {have[name] or 'an unknown version'}: run choicegraph skills install"
-        print(f"  {name:<{width}}{state}")
+            old = mark("care", f"installed from choicegraph {have[name] or 'an unknown version'}")
+            state = f"{old}: run {mark('next', 'choicegraph skills install')}"
+        show(f"  {name:<{width}}{state}")
     return 0
 
 
@@ -555,12 +561,13 @@ def cmd_import(args) -> int:
     out = Path(args.out)
     report = import_project([args.configs, *args.configs_dir], out, name=args.name)
     steps = sum(1 for m in report.models if m.step)
-    print(
-        f"made {out}: {steps} steps; {len(report.rows)} rows not converted, {len(report.not_imported)} models not imported; "
-        f"see {out / 'import_report.md'}"
-    )
+    left = [f"{len(report.rows)} rows not converted", f"{len(report.not_imported)} models not imported"]
+    rows, models = (mark("care", x) if not x.startswith("0 ") else x for x in left)
+    page = mark("next", str(out / "import_report.md"))
+    show(f"{mark('good', f'made {out}')}: {steps} steps; {rows}, {models}; see {page}")
     if report.unfinished:
-        print("choicegraph lint fails until you write what is left: the project names it under not_imported:")
+        lint = mark("next", "choicegraph lint")
+        show(f"{lint} fails until you write what is left: the project names it under not_imported:")
     return 0
 
 
@@ -580,7 +587,10 @@ def cmd_trace(args) -> int:
     t = trace.trace(
         describe(args.project, packages), args.column, ProjectDecl.load(args.project).declarations(packages)
     )
-    print(json.dumps(t.to_json(), indent=1) if args.json else trace.format_text(t))
+    if args.json:
+        print(json.dumps(t.to_json(), indent=1))
+    else:
+        show(trace.format_text(t))
     return 0
 
 
@@ -607,7 +617,7 @@ def cmd_status(args) -> int:
     if args.json:
         print(json.dumps(s.to_json(), indent=1))
     else:
-        print(status.format_text(s))
+        show(status.format_text(s))
     return 1 if s.stale or s.gone else 0
 
 
@@ -615,7 +625,7 @@ def _say_skills(project) -> None:
     """A warning line when the project's agent skills were installed by another choicegraph version."""
     line = agent_skills.warn(project)
     if line:
-        print(line, file=sys.stderr)
+        show(said(line), sys.stderr)
 
 
 def add_ui(commands: argparse._SubParsersAction) -> None:
@@ -693,19 +703,20 @@ def cmd_lint(args) -> int:
 
     def say(line: str) -> None:
         if args.verbose or line.startswith(("extends ", "note: ")):
-            print(line)
+            show(said(line) if line.startswith("note: ") else mark("quiet", line))
 
     say_extends(decl, say)
+    name = mark("strong", f"{g.name}:")
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if len(decl.flows) > 1:
-        print(f"{g.name}: flows {', '.join(decl.flows)}; this checks {decl.flow} (--flow NAME checks another)")
+        show(f"{name} flows {', '.join(decl.flows)}; this checks {decl.flow} (--flow NAME checks another)")
     if g.order_text:
-        print(f"{g.name}: runs {g.order_text}")
+        show(f"{name} runs {g.order_text}")
     notes = [*g.notes, *g.details] if args.verbose else g.notes
     if notes:
-        print(f"{g.name}: {len(notes)} note{'s' if len(notes) > 1 else ''}")
+        show(f"{name} {mark('care', _many(len(notes), 'note'))}")
         for n in notes:
-            print(f"  - {n}")
+            show(f"  - {problem(n)}")
     # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at lint, not when chosen
     others = (
         {}
@@ -725,48 +736,48 @@ def cmd_lint(args) -> int:
     if not g.problems and not any(others.values()) and args.calibration:
         g.problems += [Problem(p) for p in _lint_calibration(args, g)]
     if not g.problems and not any(others.values()):
-        print(
-            f"{g.name}: no problems in {len(g.packages)} package{'s' if len(g.packages) != 1 else ''} and "
-            f"{n_models} model{'s' if n_models != 1 else ''} "
-            f"(names and links checked; data is not loaded)"
+        show(
+            f"{name} {mark('good', 'no problems')} in {_many(len(g.packages), 'package')} and {_many(n_models, 'model')} "
+            + mark("quiet", "(names and links checked; data is not loaded)")
             + (f"; every flow checked: {', '.join(decl.flows)}" if others else "")
         )
         return _lint_blocks(args, g) if args.blocks else 0
-    for name, problems in others.items():
+    for flow, problems in others.items():
         for p in problems:
-            g.problems.append(p.of(f"flow {name}: {p}"))
-    print(f"{g.name}: {len(g.problems)} problem{'s' if len(g.problems) > 1 else ''}")
-    for p in g.problems:
-        print(f"  - {p}")
-    return 1
+            g.problems.append(p.of(f"flow {flow}: {p}"))
+    return _say_problems(g.name, g.problems)
+
+
+def _many(n: int, what: str) -> str:
+    return f"{n} {what}{'' if n == 1 else 's'}"
 
 
 def _lint_estimation(args) -> int:
     """Whether the estimation can write its bundles, from the survey project's files alone."""
     found = estimation.survey(args.project, args.estimation)
     for n in [*found.graph.notes, *found.graph.details] if args.verbose else found.missing:
-        print(f"  - {n}")
+        show(f"  - {problem(n)}")
     if found.plan is not None and not found.plan.missing:  # without parameters: it may still be for its bundles alone
         try:
             estimate.need_parameters(found)
         except SpecError as exc:
             found.problems.append(Problem(str(exc)))
     if found.problems:
-        return _say_problems(found)
+        return _say_problems(found.estimation.name, found.problems)
     for line in found.lines():
-        print(line)
-    print(
-        f"{args.estimation}: no problems (names, links and columns checked; data is not loaded). "
-        f"`choicegraph estimate {args.estimation}` checks each observed choice"
+        show(line)
+    checked = mark("quiet", "(names, links and columns checked; data is not loaded)")
+    how = mark("next", f"`choicegraph estimate {args.estimation}`")
+    show(
+        f"{mark('strong', f'{args.estimation}:')} {mark('good', 'no problems')} {checked}. {how} checks each observed choice"
     )
     return 0
 
 
-def _say_problems(found) -> int:
-    n = len(found.problems)
-    print(f"{found.estimation.name}: {n} problem{'s' if n > 1 else ''}")
-    for p in found.problems:
-        print(f"  - {p}")
+def _say_problems(name: str, problems: list[Problem]) -> int:
+    show(f"{mark('strong', f'{name}:')} {mark('bad', _many(len(problems), 'problem'))}")
+    for p in problems:
+        show(f"  - {problem(p)}")
     return 1
 
 
@@ -784,14 +795,15 @@ def _lint_calibration(args, g) -> list[str]:
     if found is None:
         return problems
     for line in calibrate.describe(light, found):
-        print(f"{cal.label}: {line}")
+        show(f"{mark('quiet', f'{cal.label}:')} {said(line)}")
     table = calibration.table(found.shifts, calibrate.file_of(light, found), found.linked, found.link_shown)
     for line in calibration.table_lines(found.shifts, found.linked, found.link_shown):
-        print(f"  {line}")
+        show(f"  {line}")
     out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_csv(out)
-    print(f"{cal.label}: the {table.height} cells that may move are listed in {out.relative_to(decl.root).as_posix()}")
+    file = mark("next", out.relative_to(decl.root).as_posix())
+    show(f"{mark('quiet', f'{cal.label}:')} the {table.height} cells that may move are listed in {file}")
     return []
 
 
@@ -801,13 +813,13 @@ def _lint_blocks(args, g) -> int:
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
     plan = make_plan(Project(decl, packages, options, build=False), g)
-    print("a run in blocks:")
+    show(mark("strong", "a run in blocks:"))
     for line in plan.lines():
-        print(f"  {line}")
+        show(f"  {line}")
     for s in plan.steps:
-        print(f"    {PHASES[s.phase]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
+        show(f"    {mark('quiet', f'{PHASES[s.phase]:18s}')} {s}" + mark("quiet", f"  ({s.why})" if s.why else ""))
     for p in plan.problems:
-        print(f"  - {p}")
+        show(f"  - {mark('bad', p)}")
     limit, households = budget.settle(None, decl), budget.count_households(decl, options)
     if limit is not None and households is not None:
         print("  " + "\n  ".join(budget.pick(households, limit, plan=plan).lines()))
@@ -838,37 +850,37 @@ def cmd_estimate(args) -> int:
     if args.accept:
         decl = ProjectDecl.load(args.project)
         for line in estimate.accept(decl, args.name, runs.run_folder(args.project, args.name) / estimation.OUT):
-            print(line)
+            show(line)
         return 0
     found = estimation.survey(args.project, args.name)
     if found.problems:
-        return _say_problems(found)
+        return _say_problems(found.estimation.name, found.problems)
     if not args.bundle_only:
         estimate.need_parameters(found)
         estimate.scenario(args.project, args.name).free()
     for line in found.lines():
-        print(line, flush=True)
+        show(line)
     try:
-        done = estimation.run(found, args.project, functools.partial(print, flush=True), fit=not args.bundle_only)
+        done = estimation.run(found, args.project, show, fit=not args.bundle_only)
     except DataError as exc:
-        print(f"choicegraph estimate: {exc}", file=sys.stderr)
+        _say_error("estimate", str(exc))
         return 1
-    print(f"wrote {done.folder if args.bundle_only else done.folder / 'report.md'}")
+    show(f"wrote {mark('next', str(done.folder if args.bundle_only else done.folder / 'report.md'))}")
     empty = [w.model for w in done.written if not w.written]
     if empty:
-        print(f"no chooser could be used for {', '.join(empty)}; the reasons are above and in left_out.parquet")
+        none = mark("care", f"no chooser could be used for {', '.join(empty)}")
+        show(f"{none}; the reasons are above and in left_out.parquet")
     settled = all(lot.converged for lot in done.lots)
     if done.scenario is not None:
         here = runs.find_project()  # the command finds the project by itself only from inside it
         inside = here is not None and here.resolve() == Path(args.project).resolve()
         quoted = subprocess.list2cmdline([args.project]) if sys.platform == "win32" else shlex.quote(args.project)
         given = "" if inside else f" {quoted}"
-        print(
-            f"wrote {done.scenario}: run the project with the new values by --scenario {done.scenario.stem}, or make "
-            f"them its own with `choicegraph estimate {args.name}{given} --accept`"
-        )
+        by = mark("next", f"--scenario {done.scenario.stem}")
+        accept = mark("next", f"`choicegraph estimate {args.name}{given} --accept`")
+        show(f"wrote {done.scenario}: run the project with the new values by {by}, or make them its own with {accept}")
     elif not args.bundle_only and settled:
-        print("no coefficient could be fitted, so there are no new values; report.md says why")
+        show(f"{mark('care', 'no coefficient could be fitted')}, so there are no new values; report.md says why")
     return 1 if empty or not settled else 0
 
 
@@ -893,13 +905,15 @@ def cmd_config(args) -> int:
     options = option_pairs(args.option, "--option")
     check_options(options, decl, "--option")
     rows = extends.config_rows(decl, options)
-    print(f"{decl.name}: {decl.root}" + (f" with {decl.scenario.label}" if decl.scenario else ""))
+    show(f"{mark('strong', f'{decl.name}:')} {decl.root}" + (f" with {decl.scenario.label}" if decl.scenario else ""))
     for layer in decl.chain[1:]:
-        print(f"extends {layer.label}: {layer.folder}")
+        show(mark("quiet", f"extends {layer.label}: {layer.folder}"))
     width = max([len(k) for k, _, _ in rows] + [4])
     value = max([len(v) for _, v, _ in rows] + [5])
-    for key, text, source in rows:
-        print(f"  {key:<{width}}  {text:<{value}}  {source}")
+    parents = {layer.label for layer in decl.chain[1:]}
+    for key, text, source in rows:  # what this project sets itself stands out from what it takes over
+        style = "quiet" if source == extends.BY_DEFAULT or source in parents else "strong"
+        show(f"  {mark(style, f'{key:<{width}}')}  {text:<{value}}  {mark(style, source)}")
     return 0
 
 
@@ -944,7 +958,7 @@ def cmd_compile(args) -> int:
     except (KeyError, ValueError) as exc:
         raise SpecError(str(exc)) from exc
     for model, reason in refused.items():
-        print(f"  {model}: no kernel plan, so NumPy computes its utilities: {reason}")
+        show(mark("quiet", f"  {model}: no kernel plan, so NumPy computes its utilities: {reason}"))
     if not kernels:
         print(f"{project.decl.name}: no model has a kernel to compile")
         return 0
@@ -968,20 +982,24 @@ def cmd_compile(args) -> int:
             " built for the types of the skims a run reads, and the store keeps them as codes: compile once it exists"
         )
     todo: list[Kernel | Helper] = [*kernels, *helpers(coding, project.world.skim_catalog.two_zones)]
-    print(f"{project.decl.name}: {len(kernels)} kernels and {len(todo) - len(kernels)} helpers to build", flush=True)
+    name = mark("strong", f"{project.decl.name}:")
+    show(f"{name} {len(kernels)} kernels and {len(todo) - len(kernels)} helpers to build")
     start, fresh, failed = time.perf_counter(), 0, 0
     try:
         for done in compile_all(todo, args.processes, coding):
             fresh += done.compiled
             how = (
-                f"compiled in {done.seconds:.1f} s" if done.compiled else f"in the cache already ({done.seconds:.1f} s)"
+                f"compiled in {done.seconds:.1f} s"
+                if done.compiled
+                else mark("quiet", f"in the cache already ({done.seconds:.1f} s)")
             )
-            print(f"  {names(done.kernel)}: {how}", flush=True)
+            show(f"  {names(done.kernel)}: {how}")
     except Exception as exc:  # a compile that fails says why; the run would stop at it as well
-        print(f"stopped: a kernel did not compile: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        show(f"{mark('bad', 'stopped:')} a kernel did not compile: {type(exc).__name__}: {exc}", sys.stderr)
         failed = 1
-    print(
-        f"{fresh} of {len(todo)} kernels compiled in {time.perf_counter() - start:.1f} s, kept in {cache.folder()}; "
+    show(
+        f"{mark('bad' if failed else 'good', f'{fresh} of {len(todo)} kernels compiled')} in "
+        f"{time.perf_counter() - start:.1f} s, kept in {cache.folder()}; "
         "a run on this machine now loads them (a new CPU model compiles them again)"
     )
     return failed
@@ -1196,7 +1214,7 @@ def cmd_study(args) -> int:
     from .core.study import format_studies, run_study
 
     if args.study is None:
-        print("\n".join(format_studies(args.project, args.flow)))
+        show("\n".join(format_studies(args.project, args.flow)))
         return 0
     if args.at_once is not None and args.at_once < 1:
         raise NotRun("--at-once is at least 1")
@@ -1257,15 +1275,15 @@ def cmd_explain(args) -> int:
             table = call.check(by=args.by)
         except (ChoicegraphError, KeyError) as exc:
             raise SpecError(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}") from exc
-        for note in call.warnings:
-            print(f"note: {note}", file=sys.stderr)
-        colour.show(why_words.against_the_model(table))
+        for warning in call.warnings:
+            show(note(warning), sys.stderr)
+        show(why_words.against_the_model(table))
         return 0
     if args.shares:
-        colour.show(why_words.shares(project.log._names(args.model), q.shares()))
+        show(why_words.shares(project.log._names(args.model), q.shares()))
         return 0
     where = {k: v for k, v in filters.items() if k != "model"}
-    colour.show(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where).marked)
+    show(why.explain(project, args.model, args.top, args.detail, change or bool(args.what_if), **where).marked)
     return 0
 
 
@@ -1380,7 +1398,9 @@ def cmd_schema(args) -> int:
     print(f"wrote {len(files)} schemas to {folder}")
     setting = schema.vscode_settings(project, files)
     if not args.vscode:
-        print("VS Code (YAML extension): add this to .vscode/settings.json, or run again with --vscode")
+        show(
+            f"VS Code (YAML extension): add this to .vscode/settings.json, or run again with {mark('next', '--vscode')}"
+        )
         print(json.dumps(setting, indent=2))
         return 0
     path = project / ".vscode" / "settings.json"
@@ -1417,6 +1437,11 @@ class _Parser(argparse.ArgumentParser):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**{"allow_abbrev": False, **kwargs})
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        show(f"{mark('bad', f'{self.prog}: error:')} {message}", sys.stderr)
+        sys.exit(2)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1469,6 +1494,10 @@ def _wanted_cores(args) -> int | None:
         return None  # the command reports it
 
 
+def _say_error(command: str, text: str) -> None:
+    show(f"{mark('bad', f'choicegraph {command}:')} " + "\n".join(map(problem, text.split("\n"))), sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (lint, status) found
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
@@ -1487,18 +1516,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         _find_project(args)
         if hasattr(args, "cores"):
-            code, note = cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
+            code, more = cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
             if code is not None:  # the command ran again, with every thread pool sized to --cores
                 return code
-            if note:
-                print(note, flush=True)
+            if more:
+                show(said(more))
         with interrupt.noted():
             return args.fn(args)
     except (ChoicegraphError, FileNotFoundError) as exc:
-        print(f"choicegraph {args.command}: {exc}{files.too_long(exc)}", file=sys.stderr, flush=True)
+        _say_error(args.command, f"{exc}{files.too_long(exc)}")
         return 2  # refused: nothing was done
     except KeyboardInterrupt:
-        print(f"choicegraph {args.command}: interrupted", file=sys.stderr)
+        _say_error(args.command, "interrupted")
         return 130  # as a shell says of a command stopped by Ctrl-C
 
 

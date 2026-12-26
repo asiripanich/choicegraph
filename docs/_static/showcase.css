@@ -83,6 +83,9 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 /* Wide console output: smaller letters, so that a table of 105 columns fits the page. */
 .cg-wide pre { font-size: 0.68rem; }
 
+/* Output of long lines: broken at the edge, as a terminal breaks them. */
+.cg-wrap pre { white-space: pre-wrap; }
+
 .cg-version { margin: -0.4rem 0 0.6rem; text-align: center; font-size: 0.85rem; color: var(--color-foreground-secondary); }
 
 .cg-versions select { width: 100%; margin: 0 0 0.5rem; padding: 0.2rem; }
@@ -107,20 +110,25 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 .cg-chart .cg-hollow { fill: var(--cg-paper); stroke: var(--cg-mid); stroke-width: 1.6; }
 .cg-chart .cg-truth { stroke: var(--cg-mid); stroke-width: 2; stroke-dasharray: 5 3; }
 
-/* A command's own colours (choicegraph explain): one meaning each, in the text and in the pictures beside it. */
+/* The colours of a command's output (core/reporting/colour.py), one meaning each, in the text and in the pictures beside it.
+   .-Cg-NAME is the class of the same style in a `console` block (docs/_highlight.py). */
 body { --cg-taken: #0f7f9c; --cg-other: #a86400; --cg-more: #1a7f37; --cg-less: #c93a3a; --cg-chance: #9a3fb0; }
 @media (prefers-color-scheme: dark) {
   body:not([data-theme="light"]) { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #56d364; --cg-less: #ff7b72; --cg-chance: #d58be6; }
 }
 body[data-theme="dark"] { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #56d364; --cg-less: #ff7b72; --cg-chance: #d58be6; }
-.cg-t-taken { color: var(--cg-taken); font-weight: 700; }
-.cg-t-other { color: var(--cg-other); font-weight: 600; }
-.cg-t-more { color: var(--cg-more); }
-.cg-t-less { color: var(--cg-less); }
-.cg-t-chance { color: var(--cg-chance); }
-.cg-t-strong { font-weight: 700; }
-.cg-t-quiet { color: var(--color-foreground-muted); }
-.cg-t-command { color: var(--color-foreground-secondary); }
+.cg-t-taken, .highlight .-Cg-Taken { color: var(--cg-taken); font-weight: 700; }
+.cg-t-other, .highlight .-Cg-Other { color: var(--cg-other); font-weight: 600; }
+.cg-t-more, .highlight .-Cg-More { color: var(--cg-more); }
+.cg-t-less, .highlight .-Cg-Less { color: var(--cg-less); }
+.cg-t-chance, .highlight .-Cg-Chance { color: var(--cg-chance); }
+.cg-t-good, .highlight .-Cg-Good { color: var(--cg-more); font-weight: 700; }
+.cg-t-bad, .highlight .-Cg-Bad { color: var(--cg-less); font-weight: 700; }
+.cg-t-care, .highlight .-Cg-Care { color: var(--cg-other); font-weight: 700; }
+.cg-t-next, .highlight .-Cg-Next { color: var(--cg-taken); }
+.cg-t-strong, .highlight .-Cg-Strong { font-weight: 700; }
+.cg-t-quiet, .highlight .-Cg-Quiet { color: var(--color-foreground-muted); }
+.cg-t-command, .highlight .-Cg-Command { color: var(--color-foreground-secondary); }
 
 /* The pictures of the explain page, in the same colours as its answers. */
 .cg-chart .cg-i-taken { fill: var(--cg-taken); font-weight: 600; }

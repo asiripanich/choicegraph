@@ -10,12 +10,19 @@ import pytest
 from rich.cells import cell_len
 
 from choicegraph.cli import main
+from choicegraph.core import study_results
+from choicegraph.core.reporting.colour import bare, mark
 from choicegraph.core.saved.study_ranges import Grid, beside, changes, numbers, ranges, runs_needed
-from choicegraph.core.study_results import lines, report, write
+from choicegraph.core.study_results import report, write
 from choicegraph.errors import SpecError
 from citydata import copy_city
 
 NAMES = np.array(["low", "middle", "high"])
+
+
+def lines(found) -> list[str]:
+    """What is printed, without its colours."""
+    return [bare(line) for line in study_results.lines(found)]
 
 
 def draws(n, inputs):
@@ -262,6 +269,11 @@ def study():
 def test_the_printed_lines_say_the_range_what_moves_it_and_the_change_beside_the_base(study):
     found, x = study
     out = [" ".join(line.split()) for line in lines(found)]
+    marked = "\n".join(study_results.lines(found))
+    assert (
+        mark("strong", "trips_by_mode (count)") in marked
+        and mark("strong", "free beside the base, same draws") in marked
+    )
     assert out[0] == "project 90 in 100 runs lie between moved most by"
     assert out[1] == "vehicle distance 50,000 48,200 and 51,700 cost 100%"
     assert out[2].startswith("transit boardings 1,000 9") and "fares 9" in out[2]

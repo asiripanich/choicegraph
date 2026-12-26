@@ -7,7 +7,7 @@ counties, work trips by transit. `choicegraph compare` puts runs beside each oth
 [Compare screen](ui.md#compare). It counts the rows that the saved runs have, so no run is made again.
 
 
-Free transit brings everyone's transit share up by 4.1 points, and that of poorer households in two counties by 7.2: the
+Free transit brings everyone's transit share up by 4.4 points, and that of poorer households in two counties by 7.3: the
 average hides who gains.
 
 ## Write one
@@ -60,34 +60,33 @@ Three scenarios beside their base, on 5,000 households of the Bay Area:
 $ choicegraph compare dearer_driving,fast_transit,free_transit --segment low_income_east_bay
 dearer_driving, fast_transit and free_transit beside base, for low_income_east_bay
   households: income < 50000 and home_zone_id.county_id in [4, 5]
-  keeps 832 of 5,000 households, 1,725 of 13,074 persons, 1,081 of 8,677 vehicles, 288 of 2,179
-    escort_bundles, 2,320 of 18,847 tours, 5,902 of 47,328 trips, 84 of 734 joint_tour_participants
+  keeps 832 of 5,000 households, 1,725 of 13,074 persons, 1,090 of 8,661 vehicles, 259 of 2,048
+    escort_bundles, 2,321 of 18,868 tours, 5,860 of 47,279 trips, 100 of 806 joint_tour_participants
 
                                               base  dearer_driving  fast_transit  free_transit
-vehicles                                     1,081           -0.1%         -0.8%         +0.1%
-escort_bundles                                 288           +0.3%         -1.0%         -0.7%
-tours                                        2,320          -0.04%         -0.2%         -0.4%
-trips                                        5,902           -0.5%         -0.5%         -1.2%
-person_tours                                 2,371          -0.04%         -0.2%         -0.4%
-person_trips                                 6,041           -0.4%         -0.4%         -1.1%
-total_vmt                                   22,153          -10.5%         -0.9%         -6.8%
-vmt_per_capita                                12.8          -10.5%         -0.9%         -6.8%
-tours_per_household_count                     2.85          -0.04%         -0.2%         -0.4%
-trips_per_household_count                     7.26           -0.4%         -0.4%         -1.1%
+escort_bundles                                 259           +0.8%             0         +2.3%
+tours                                        2,321           +0.1%        +0.04%         -0.6%
+trips                                        5,860           +0.1%         -0.2%         -1.1%
+person_tours                                 2,378           +0.1%        +0.04%         -0.6%
+person_trips                                 6,011           +0.2%         -0.2%         -1.0%
+total_vmt                                   24,120          -11.0%         +0.6%         -8.6%
+vmt_per_capita                                  14          -11.0%         +0.6%         -8.6%
+tours_per_household_count                     2.86           +0.1%        +0.04%         -0.6%
+trips_per_household_count                     7.22           +0.2%         -0.2%         -1.0%
 
-trip_mode_choice (share): 5,902 trips by trip_mode
-  AUTO                                       71.1%        -2.8 pts      -0.4 pts      -5.4 pts
-    DRIVEALONEFREE                           38.8%        -1.6 pts      -0.2 pts      -4.0 pts
-  NONMOTORIZED                               13.9%        +1.5 pts     +0.01 pts      -1.8 pts
-  TRANSIT                                     9.3%        +0.9 pts      +0.5 pts      +7.2 pts
-    DRIVE_HVY                                 1.3%        +0.1 pts     +0.04 pts      +1.5 pts
-    WALK_HVY                                  1.8%        +0.1 pts      +0.1 pts      +1.6 pts
-    WALK_LOC                                  4.7%        +0.4 pts      +0.3 pts      +2.2 pts
-  RIDEHAIL                                    5.8%        +0.4 pts      -0.2 pts      0.00 pts
-  and 13 alternatives that changed less
+trip_mode_choice (share): 5,860 trips by trip_mode
+  AUTO                                       71.4%        -2.2 pts      -0.1 pts      -5.5 pts
+    DRIVEALONEFREE                           38.8%        -0.8 pts      -0.2 pts      -3.6 pts
+  NONMOTORIZED                               14.6%        +1.1 pts      -0.2 pts      -1.6 pts
+  TRANSIT                                     9.1%        +0.9 pts      +0.3 pts      +7.3 pts
+    WALK_EXP                                  1.4%        +0.1 pts     -0.03 pts      +1.3 pts
+    WALK_HVY                                  1.8%        +0.1 pts      -0.1 pts      +2.1 pts
+    WALK_LOC                                  4.0%        +0.5 pts      +0.2 pts      +2.5 pts
+  RIDEHAIL                                    4.9%        +0.3 pts     +0.03 pts      -0.2 pts
+  and 15 alternatives that changed less
 ```
 
-Free transit brings these households' transit share from 9.3% to 16.4%. Of these 7.2 points 5.4 come from cars, and 1.8 from
+Free transit brings these households' transit share from 9.1% to 16.4%. Of these 7.3 points 5.5 come from cars, and 1.6 from
 walking and cycling.
 
 More tables follow. After the totals come the models and [summaries](https://cg.amarin.dev/stable/models/summaries.html) of which most rows changed. Of a model with nests,
@@ -98,16 +97,16 @@ With one run beside the base, the table has that run's own numbers too. Over [se
 it has the range of each change, and a `?` marks a change that may be chance. Of what
 `choicegraph compare dearer_seeds --base base_seeds --segment low_income_east_bay` prints:
 
-```text
-tour_mode_choice (share): 2,211 tours by tour_mode
-  AUTO                                  75.7%         73.2%            -2.6 pts   -2.9 to -2.3 pts
-    DRIVEALONEFREE                      30.4%         29.4%            -0.9 pts   -1.1 to -0.7 pts
-    SHARED2FREE                         21.7%         21.0%            -0.7 pts   -1.0 to -0.4 pts
-    SHARED3FREE                         23.5%         22.5%            -1.0 pts   -1.2 to -0.7 pts
-  NONMOTORIZED                          10.2%         11.4%            +1.2 pts   +0.7 to +1.7 pts
-    WALK                                 8.3%          9.3%            +1.0 pts   +0.4 to +1.5 pts
-  TRANSIT                               10.7%         11.8%            +1.1 pts   +0.8 to +1.4 pts
-  RIDEHAIL                               3.4%          3.7%            +0.3 pts   -0.1 to +0.7 pts ?
+```console
+tour_mode_choice (share): 2,186 tours by tour_mode
+  AUTO                                    75.7%         74.3%          -1.4 pts   -1.7 to -1.1 pts  
+    DRIVEALONEFREE                        30.5%         30.1%          -0.4 pts  -0.8 to -0.03 pts  
+    SHARED2FREE                           22.3%         21.6%          -0.7 pts   -1.6 to +0.2 pts ?
+  NONMOTORIZED                            10.1%         10.7%          +0.6 pts   +0.3 to +0.8 pts  
+    WALK                                   8.4%          8.9%          +0.5 pts   +0.3 to +0.8 pts  
+  TRANSIT                                 10.4%         11.2%          +0.8 pts   +0.3 to +1.3 pts  
+    WALK_LOC                               4.1%          4.5%          +0.3 pts   +0.2 to +0.5 pts  
+  RIDEHAIL                                 3.7%          3.8%          +0.1 pts   -0.2 to +0.4 pts ?
   and 14 alternatives that changed less
 ```
 
