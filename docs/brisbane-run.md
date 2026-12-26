@@ -15,8 +15,7 @@ nobody in it is.
 
 :::{warning}
 **Do not use this run for a decision, or to say anything about one suburb or one group of people.** It has no incomes, it places
-everybody in a household, also those in a nursing home or a college, and its models are not calibrated. It is good for trying the whole
-chain, for finding faults, and for learning how such a model is made.
+everybody in a household, also those in a nursing home or a college. It is good for trying the whole chain, for finding faults, and for learning how such a model is made.
 :::
 
 Every table of a run says so in its name: `synthetic_households`, `synthetic_persons`, `synthetic_tours` and `synthetic_trips`.
@@ -31,27 +30,31 @@ $ uv run choicegraph run examples/brisbane/project --name base                  
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/project/runs/base
 ```
 
-**Everyone took 7 minutes 21 seconds and 4.4 GB of memory** on a machine with 4 cores: 3,884,403 people, 3.94 million tours and 9.17 million
-trips. The last command compares the run with two things that no model was fitted on, and writes every number to `check.csv` in the run's folder.
+**Everyone took 7 minutes and 4.3 GB of memory** on a machine with 4 cores: 3,884,487 people, 3.94 million tours and 9.17 million
+trips. The last command compares the run with what no model was fitted on, and writes every number to `check.csv` in the run's folder.
 
 ## Is it any good?
 
-**The survey of 2025 and 2026** was kept aside for this. No model was fitted on it, and nothing has been adjusted to it. (Some of the synthetic
+This is the run of the models as they were estimated, before [the calibration](brisbane-calibration.md).
+
+**The survey of 2025 and 2026** was kept aside. No model was fitted on it, and the charts show a third of its households, which are not
+calibrated to either. (Some of the synthetic
 households do come from it, so it is a test of what people do, and not of who they are.)
 
 ![Share of tours by mode, and tours for each 100 people by what they are for, in the survey of 2025 and 2026 and in the run](_static/brisbane/first-run.svg)
 
 ![Share of trips that leave in each hour, in the survey and in the run](_static/brisbane/through-the-day.svg)
 
-The model has the number of tours right to about 3%, and most modes to within a point. It is not right yet in these, which is what a calibration
+The model has the number of tours right to about 4%, and most modes to within a point. It is not right yet in these, which is what a calibration
 is for:
 
 | | Survey | Model |
 | --- | ---: | ---: |
 | tours by car with two people | 27% | 24% |
-| workers who are at home all week | 7.9% | 9.9% |
-| trips that leave between 14:00 and 15:00, when schools end | 9.3% | 5.9% |
-| half of the tours to work go further than | 13.0 km | 15.5 km |
+| workers who are at home all week | 7.6% | 9.9% |
+| trips that leave between 8:00 and 9:00 | 15.2% | 12.9% |
+| trips that leave between 14:00 and 15:00, when schools end | 9.2% | 7.5% |
+| half of the tours to work go further than | 12.4 km | 15.5 km |
 
 **The census** counted where people live and work in 2021.
 
@@ -71,6 +74,10 @@ early, even on people who are not real.
   the survey's shares.
 - **Too few people worked in Ipswich and too many in the inner city.** The map knows places and not jobs. Now each area gets its share of
   workers from the census, by [shadow prices](models/shadow-pricing.md).
+
+- **Trips home came an hour late.** The survey says when somebody got home. In a run the hour that ends a tour is the one in which the last
+  trip *leaves*. So the trips of children leaving school at 14:45 came after 15:00. No fit can see this, because the survey agrees with itself.
+  The trips by the hour, beside the survey's, showed it.
 
 ## When the census is in
 

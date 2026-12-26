@@ -10,11 +10,12 @@ choice as a column that [`choicegraph estimate`](estimation.md) can read. It is 
 | --- | ---: | --- |
 | `households` | 31,864 | size, cars, home zone, the day of the diary |
 | `persons` | 74,513 | age, work and study, days a week worked from home, how the day went |
-| `tours` | 72,993 | purpose, place, mode, when it left and came back, stops on the way |
+| `tours` | 72,993 | purpose, place, mode, the hours it left home and left for home, stops on the way |
 | `trips` | 169,231 | each leg of a tour |
 | `joint_tour_participants` | 13,969 | who went on a tour together |
 
 The years 2025 and 2026 make the same tables, 5,132 households, in a folder of their own.
+They are the base year: two thirds of them are for [calibration](brisbane-calibration.md) and the rest for the test.
 
 ## Trips into tours
 
@@ -44,4 +45,5 @@ Every survey has traps like these. Count each thing in two ways before you trust
   them out by itself. The same goes for the 2,400 workers who were asked and gave no answer.
 - **A day that does not close.** Someone who did not start and end the day at home has no tours here, and their household is left out of
   the models that need the whole day.
+- **Which hour a tour ends in.** For the models it is the hour that the last trip home leaves, and not the one it gets there.
 - **A place that is only roughly known.** The tour counts for how often people travel, and not for where they go.

@@ -458,7 +458,8 @@ def assemble(home_based: pl.DataFrame, subs: pl.DataFrame) -> tuple[pl.DataFrame
     tours = legs.group_by(key, maintain_order=True).agg(
         pl.col("HHID", "tour_type", "tour_category", "loop").first(),
         destination=pl.col("main_zone").first(), vague=pl.col("main_vague").first(),
-        start=hour("leave").first(), end=hour("arrive").last(), left=pl.col("leave").first(), back=pl.col("arrive").last(),
+        # a run's last trip home leaves in the hour that the tour ends, so that is what `end` is, and not the hour of getting home
+        start=hour("leave").first(), end=hour("leave").last(), left=pl.col("leave").first(), back=pl.col("arrive").last(),
         tour_mode=first_mode(), out=pl.col("outbound").sum().cast(pl.Int64) - 1, into=(~pl.col("outbound")).sum().cast(pl.Int64) - 1,
         same=pl.format("{}@{}-{}", "DEST_sa1", "leave", "arrive").str.join("|"),
     )  # fmt: skip

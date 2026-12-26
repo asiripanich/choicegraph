@@ -19,15 +19,16 @@ ESTIMATIONS = sorted(p.name for p in (CITY / "project/estimations").iterdir())
 def scripts(monkeypatch):
     monkeypatch.syspath_prepend(str(CITY))
     yield
-    for name in ("survey", "sources", "population", "jobs"):
+    for name in ("survey", "sources", "population", "jobs", "targets"):
         sys.modules.pop(name, None)
 
 
 def _copy(folder: Path, *leave: str) -> Path:
     """The example without its data. The build makes two tables of shares that the specs name: here they are one row each."""
-    for name in ("project", "survey"):
+    for name in ("project", "survey", "calibrated"):
         shutil.copytree(CITY / name, folder / name, ignore=shutil.ignore_patterns("inputs", "runs", *leave))
-    (folder / "project/inputs").mkdir()
+    for name in ("project", "calibrated"):
+        (folder / name / "inputs").mkdir()
     hours = ",".join(str(h) for h in range(19))
     for name, head, row in (
         ("stop_purposes", "primary_purpose,outbound,early,child,escort,shopping", "work,true,true,false,0.5,0.5"),
@@ -53,8 +54,9 @@ def test_an_estimation_has_no_problems(name, unfitted, capsys):
 
 
 @pytest.mark.slow
-def test_the_fitted_values_belong_to_the_models_of_a_run(tmp_path, capsys):
-    assert main(["lint", str(_copy(tmp_path))]) == 0
+@pytest.mark.parametrize("name", ["project", "calibrated"])
+def test_the_fitted_values_belong_to_the_models_of_a_run(name, tmp_path, capsys):
+    assert main(["lint", str(_copy(tmp_path).parent / name)]) == 0
     assert "no problems" in capsys.readouterr().out
 
 
@@ -82,6 +84,9 @@ def test_a_synthetic_population_adds_up_to_what_is_known(scripts):
     assert (p["age"] >= 65).mean() == pytest.approx(0.1, abs=0.01)
     first = p.group_by("household_id").agg(pl.col("PNUM").min(), pl.col("PNUM").max().alias("last"), n=pl.len())
     assert first.filter((pl.col("PNUM") != 1) | (pl.col("last") != pl.col("n"))).is_empty()
+    # the survey's rows in another order make the same people
+    again = population.make(zones, area, homes.sample(fraction=1, shuffle=True, seed=1), people, share)
+    assert again[0].equals(h) and again[1].equals(p)
 
 
 def test_the_jobs_add_up_to_the_census_and_the_council(scripts):
@@ -97,6 +102,29 @@ def test_the_jobs_add_up_to_the_census_and_the_council(scripts):
     council = pl.DataFrame({"suburb": ["A", "B"], "known": [75.0, 25.0]})
     made = jobs.make(zones, to_work, council)["jobs"].to_list()
     assert made == [450, 150, 200, 100]  # of the 800 in area 301, three in four are in suburb A
+
+
+def test_a_target_says_how_many_records_stand_behind_it(scripts):
+    import targets
+
+    shares = pl.DataFrame(
+        {"kind": ["work"] * 2 + ["other"], "mode": ["car", "bus", "car"], "count": [30.0, 10.0, 20.0]}
+    )
+    shares = shares.with_columns(share=pl.Series([0.75, 0.25, 1.0]))
+    made = targets.target(shares, per_record=2.0)
+    assert made.columns == ["kind", "mode", "target", "n"]
+    assert made["n"].to_list() == [20, 20, 10]  # of the group, not of the row
+    rates = targets.target(pl.DataFrame({"ptype": [1, 2], "count": [200.0, 50.0], "mean": [0.5, 0.5]}), per_record=2.0)
+    assert rates["n"].to_list() == [100, 25]
+    assert rates["tolerance"].to_list() == pytest.approx([2 * (0.5 / 100) ** 0.5, 2 * (0.5 / 25) ** 0.5], abs=1e-4)
+
+
+def test_no_household_is_both_calibrated_to_and_tested_on(scripts):
+    import targets
+
+    ids = pl.DataFrame({"household_id": range(30)})
+    parts = [set(ids.filter(which)["household_id"]) for which in targets.PARTS.values()]
+    assert len(parts[0]) == 20 and parts[0].isdisjoint(parts[1]) and len(parts[0] | parts[1]) == 30
 
 
 def _tours(*rows: tuple[int, str, str, str]) -> pl.DataFrame:
@@ -128,6 +156,23 @@ def test_who_made_a_tour_together(scripts, first, second, joint):
     if joint:
         assert tours.select("tour_category", "party").row(0) == ("joint", 2)
         assert tours["tour_type"][0] != "escort"
+
+
+def test_a_tour_ends_in_the_hour_that_its_last_trip_leaves(scripts):
+    """As in a run. A pupil who leaves school at 14:45 and is home at 15:05 has a tour from 8 to 14."""
+    import survey
+
+    minutes = lambda hour, minute: (hour - 4) * 60 + minute  # the survey's day starts at four
+    legs = pl.DataFrame(
+        {"leave": [minutes(8, 20), minutes(14, 45)], "arrive": [minutes(8, 40), minutes(15, 5)], "n": [0, 1]}
+    ).with_columns(outbound=pl.col("n") == 0, to_home=pl.col("n") == 1, trip="n", stay="n")
+    legs = legs.with_columns(pl.lit(1).alias(c) for c in ("person_id", "tour", "DEST_zone", "ORIG_zone", "DEST_sa1"))
+    legs = legs.with_columns(pl.lit(1).alias(c) for c in ("main_zone", "main_sa1", "CUMDIST"))
+    legs = legs.with_columns(pl.lit("school").alias(c) for c in ("main_purpose", "purpose", "HHID", "DESTPLACE"))
+    legs = legs.with_columns(pl.lit(False).alias(c) for c in ("main_vague", "vague", "loop"))
+    legs = legs.with_columns(trip_mode=pl.lit("WALK"), sub=pl.lit(0, pl.Int64))
+    tours, trips = survey.assemble(legs, legs.head(0))
+    assert tours.select("start", "end").rows() == [(8, 14)] and len(trips) == 2
 
 
 def test_a_file_that_its_publisher_replaced_stops_the_build(scripts, tmp_path, monkeypatch):

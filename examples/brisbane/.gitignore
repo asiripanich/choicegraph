@@ -2,3 +2,7 @@
 /project/inputs/
 /survey/inputs/
 /project/scenarios/
+/calibrated/scenarios/
+/calibrated/calibrations/*/*.csv
+/survey/calibrate/
+/survey/test/

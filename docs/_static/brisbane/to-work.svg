@@ -6,15 +6,15 @@
 <rect x="184" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="201.0" y="48.0" text-anchor="start">Model</text>
 <path d="M16,250h688" stroke="var(--cg-edge, #c9c4d4)"/>
-<path d="M28.0,250.0V208.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
-<text x="43.0" y="201.7" text-anchor="middle" font-size="10.5">5%</text>
+<path d="M28.0,250.0V208.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="43.0" y="201.8" text-anchor="middle" font-size="10.5">5%</text>
 <path d="M60.0,250.0V210.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
 <text x="75.0" y="203.1" text-anchor="middle" font-size="10.5">5%</text>
 <text x="59.0" y="266.0" text-anchor="middle">under 2</text>
 <path d="M114.0,250.0V141.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="129.0" y="134.7" text-anchor="middle" font-size="10.5">13%</text>
-<path d="M146.0,250.0V140.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="161.0" y="133.0" text-anchor="middle" font-size="10.5">13%</text>
+<path d="M146.0,250.0V140.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="161.0" y="133.1" text-anchor="middle" font-size="10.5">13%</text>
 <text x="145.0" y="266.0" text-anchor="middle">2 to 5</text>
 <path d="M200.0,250.0V86.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="215.0" y="79.4" text-anchor="middle" font-size="10.5">19%</text>

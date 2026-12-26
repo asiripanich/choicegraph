@@ -2,8 +2,8 @@
 
     python docs/capture_brisbane.py [WORK]
 
-WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last three charts are of
-the project's run named `base`, once examples/brisbane/check.py has compared it. The docs build has none of
+WORK is the build's folder, examples/brisbane/work unless said, with its estimates (`build.py --estimate`). The last six charts are of
+the runs named `base` of `project` and `calibrated`, once examples/brisbane/check.py has compared them. The docs build has none of
 it, so the charts are kept in docs/_static/brisbane/ and drawn again with this script when the data or the estimates change.
 """
 
@@ -61,15 +61,17 @@ def legend(names: dict[str, str], y: float = 48) -> list[str]:
 
 
 def pairs(
-    x: float, width: float, top: float, base: float, rows: dict[str, tuple[float, float]], most: float, say, small=False
-) -> list[str]:
-    """For each name two bars side by side, the survey and the model, with their numbers."""
-    step = width / len(rows)
-    thick = min(30.0, step / 2 - 4)
+    x: float, width: float, top: float, base: float, rows: dict[str, tuple[float, ...]], most: float, say, small=False,
+    colours: tuple[str, ...] = (SEEN, MODEL),
+) -> list[str]:  # fmt: skip
+    """For each name a bar for each colour side by side, the survey and the model, with their numbers."""
+    step, n = width / len(rows), len(colours)
+    thick = min(60.0 / n, step / n - 4)
     out = [f'<path d="M{x:.0f},{base}h{width:.0f}" stroke="{token("edge")}"/>']
     for i, (name, values) in enumerate(rows.items()):
         middle = x + step * (i + 0.5)
-        for value, colour, at in zip(values, (SEEN, MODEL), (middle - thick - 1, middle + 1), strict=True):
+        for k, (value, colour) in enumerate(zip(values, colours, strict=True)):
+            at = middle + (k - n / 2) * (thick + 2) + 1
             y = base - (base - top) * value / most
             out += [
                 bar(at, y, thick, base, colour),
@@ -364,6 +366,107 @@ def through_the_day(check: pl.DataFrame) -> None:
     )
 
 
+MEASURES = {
+    "cars": "cars of a household",
+    "days_at_home": "days a week at home",
+    "km_to_work": "distance to work",
+    "km_to_school": "distance to school",
+    "kind_of_day": "work, other or home",
+    "mandatory": "tours to work and school",
+    "own_tours_for": "what other tours are for",
+    "tours_together": "tours made together",
+    "km_of_tours": "distance of other tours",
+    "starts": "hour a tour leaves",
+    "ends": "hour a tour ends",
+    "modes": "mode of a tour",
+    "stops": "stops on the way",
+    "trip_modes": "mode of a trip",
+    "trip_hours": "hour a trip leaves",
+}
+
+
+def nearer(before: pl.DataFrame, after: pl.DataFrame) -> None:
+    """How far the run is from the households that no model has seen, before and after the calibration, by what is counted."""
+    rows = before.join(after, on="summary", suffix="_after")
+    left, wide, top, line = 220, 470, 92, 23
+    most = max(rows["model"].max(), rows["model_after"].max(), 0.2)
+    px = lambda v: left + wide * v / most
+    out = legend({"As estimated": SEEN, "Calibrated": MODEL})
+    out += [
+        f'<path d="M254,38v14" stroke="{token("ink")}" stroke-width="2.5"/>',
+        text(263, 48, "The other survey households"),
+    ]
+    foot = top + line * len(MEASURES)
+    for k in range(0, int(most * 100) + 1, 10):
+        out.append(f'<path d="M{px(k / 100):.0f},{top - 10}V{foot}" stroke="{token("edge")}" stroke-dasharray="2 4"/>')
+        out.append(text(px(k / 100), foot + 16, f"{k}%", "middle", ' font-size="11"'))
+    for i, (name, said) in enumerate(MEASURES.items()):
+        row, y = rows.row(by_predicate=pl.col("summary") == name, named=True), top + line * (i + 0.5) - 4
+        a, b, own = px(row["model"]), px(row["model_after"]), px(row["survey"])
+        out.append(text(16, y + 4, said))
+        out.append(f'<path d="M{a:.1f},{y}L{b:.1f},{y}" stroke="{NEAR}" stroke-width="3"/>')
+        out += [f'<circle cx="{x:.1f}" cy="{y}" r="5" fill="{c}"/>' for x, c in ((a, SEEN), (b, MODEL))]
+        out.append(f'<path d="M{own:.1f},{y - 8}v16" stroke="{token("ink")}" stroke-width="2.5"/>')
+    picture(
+        "nearer",
+        foot + 32,
+        "How far from 1,500 households that no model has seen",
+        "For fifteen things that are counted, how much of the run differs from the households kept aside, before and after the calibration",
+        out,
+    )
+
+
+def hours(before: pl.DataFrame, after: pl.DataFrame) -> None:
+    """The share of trips that leave in each hour: the households kept aside, and the run before and after."""
+    rows = before.join(after.select("group", "measure", after="model"), on=["measure", "group"])
+    rows = rows.filter(pl.col("measure") == "hour a trip leaves").sort(pl.col("group").cast(pl.Int64))
+    left, wide, top, base, at = 40, 664, 70, 220, rows["group"].cast(pl.Int64).to_list()
+    most = max(rows["seen"].max(), rows["model"].max(), rows["after"].max())
+    px, py = lambda h: left + wide * (h - at[0]) / (at[-1] - at[0]), lambda v: base - (base - top) * v / most
+    colours = {"Survey, kept aside": token("ink"), "As estimated": SEEN, "Calibrated": MODEL}
+    out = legend(colours)
+    for share in (0.05, 0.10):
+        out.append(f'<path d="M{left},{py(share):.1f}h{wide}" stroke="{token("edge")}" stroke-dasharray="2 4"/>')
+        out.append(text(left - 6, py(share) + 4, f"{share:.0%}", "end", ' font-size="11"'))
+    out.append(f'<path d="M{left},{base}h{wide}" stroke="{token("edge")}"/>')
+    for side, colour, dash in zip(
+        ("model", "after", "seen"), (SEEN, MODEL, token("ink")), ("", "", "2 5"), strict=True
+    ):
+        line = "L".join(f"{px(h):.1f},{py(v):.1f}" for h, v in zip(at, rows[side], strict=True))
+        style = f'stroke="{colour}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"'
+        out.append(
+            f'<path d="M{line}" fill="none" {style}{f" stroke-dasharray={chr(34)}{dash}{chr(34)}" if dash else ""}/>'
+        )
+    for h in range(6, 24, 3):
+        out.append(text(px(h), base + 17, f"{h}:00", "middle", ' font-size="11"'))
+    said = (
+        "Share of trips by hour of departure, in the survey kept aside and in the run before and after the calibration"
+    )
+    picture("calibrated-hours", 254, "When trips leave, by the hour", said, out)
+
+
+def boardings(before: pl.DataFrame, after: pl.DataFrame) -> None:
+    """How often people board a line on a weekday, by the part of the day: the tickets, and the run before and after."""
+    rows = before.join(after.select("group", "measure", after="model"), on=["measure", "group"], maintain_order="left")
+    rows = rows.filter(pl.col("measure") == "boardings a weekday")
+    whole = rows.select(pl.col("seen", "model", "after").sum())
+    names = {
+        "to 8:30": "To 8:30",
+        "8:30 to 15:00": "8:30 to 15:00",
+        "15:00 to 19:00": "15:00 to 19:00",
+        "from 19:00": "From 19:00",
+    }
+    table = {
+        names[r["group"]]: (r["seen"] / 1e3, r["model"] / 1e3, r["after"] / 1e3) for r in rows.iter_rows(named=True)
+    }
+    table["The whole day"] = tuple(whole[c].item() / 1e3 for c in ("seen", "model", "after"))
+    colours = token("ink"), SEEN, MODEL
+    out = legend(dict(zip(("Tickets, October 2025", "As estimated", "Calibrated"), colours, strict=True)))
+    out += pairs(16, 688, 80, 240, table, max(max(r) for r in table.values()), lambda v: f"{v:.0f}", colours=colours)
+    said = "Boardings of buses, trains, trams and ferries on a weekday, in thousands, by tickets and in the run before and after"
+    picture("boardings", 274, "Boardings on a weekday, in thousands", said, out)
+
+
 def commutes(check: pl.DataFrame) -> None:
     """For each of the region's areas, how many of those who live there also work there, and in the inner city."""
     rows = check.filter(pl.col("measure") == "commutes").with_columns(
@@ -412,6 +515,10 @@ def main(work: Path) -> None:
     first_run(check)
     through_the_day(check)
     commutes(check)
+    after = pl.read_csv(CITY / "calibrated/runs/base/check.csv", schema_overrides={"group": pl.String})
+    nearer(*(pl.read_csv(CITY / f"{name}/runs/base/gaps.csv") for name in ("project", "calibrated")))
+    hours(check, after)
+    boardings(check, after)
 
 
 if __name__ == "__main__":

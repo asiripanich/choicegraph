@@ -51,6 +51,8 @@ entities:
       adults_at_work_or_school: count(members, adult and cdap_activity == 'M')
       children_at_school: count(members, not adult and cdap_activity == 'M')
       num_joint_tours: sum(members, num_joint_tours_led)
+      one_joint_tour: joint_tour_frequency in ['1_Shop', '1_Main', '1_Eat', '1_Visit', '1_Disc']
+      tours_together: where(isnull(joint_tour_frequency) or joint_tour_frequency == '0_tours', 'none', where(one_joint_tour, joint_tour_frequency, 'two'))
       point_person: sum(members, where(PNUM == 1, person_id, 0))   # joint tours belong to person 1
   persons:
     key: person_id
@@ -94,6 +96,8 @@ entities:
       distance_to_work: where(workplace_zone_id >= 0, skim('CAR_DIST', 'MD', home_zone_id, workplace_zone_id), 0)
       distance_to_school: where(school_zone_id >= 0, skim('CAR_DIST', 'MD', home_zone_id, school_zone_id), 0)
       travel_active: cdap_activity != 'H'
+      went_to_work: mandatory_tour_frequency == 'work1' or mandatory_tour_frequency == 'work2' or mandatory_tour_frequency == 'work_and_school'
+      went_to_school: mandatory_tour_frequency == 'school1' or mandatory_tour_frequency == 'school2' or mandatory_tour_frequency == 'work_and_school'
       num_mand: count(tours, tour_category == 'mandatory')
       num_work_tours: count(tours, tour_type == 'work')
       num_school_tours: count(tours, tour_type == 'school')
@@ -111,6 +115,10 @@ entities:
       is_joint: tour_category == 'joint'
       is_atwork: tour_category == 'atwork'
       tour_origin: where(is_atwork, person.workplace_zone_id, person.home_zone_id)
+      kind: >-
+        where(is_atwork, 'from work', where(is_joint, 'together', where(tour_type == 'work' or tour_type == 'school' or tour_type == 'escort',
+        tour_type, 'other')))
+      km: where(destination >= 0 and tour_origin >= 0, skim('CAR_DIST', 'MD', tour_origin, destination), 0)
       by_car: tour_mode == 'DRIVEALONE' or tour_mode == 'SHARED2' or tour_mode == 'SHARED3'
       by_transit: tour_mode == 'WALK_TRANSIT' or tour_mode == 'PARK_RIDE' or tour_mode == 'KISS_RIDE'
       on_foot_or_bike: tour_mode == 'WALK' or tour_mode == 'BIKE'

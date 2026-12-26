@@ -1,6 +1,6 @@
 """Make the example's data from the public files, and estimate its models again.
 
-    uv run --extra aequilibrae --with access-parser --with rdata --with fastexcel python examples/brisbane/build.py [--work FOLDER] [--estimate]
+    uv run --extra aequilibrae --with access-parser --with rdata --with fastexcel python examples/brisbane/build.py [--work FOLDER] [--estimate] [--calibrate]
 
 The first run downloads 420 MB into WORK/data and takes about 7 minutes. It makes, in this order: the zones, the network, the travel
 times, the synthetic people, and the survey's tables. They go to `project/inputs/` and `survey/inputs/`, which git does not keep. The
@@ -11,7 +11,8 @@ is another one, the build stops and names it; `--copies` says where the right on
 today's instead.
 
 `--estimate` fits every model from its starting values in the order they need each other, in a copy of the project under WORK, and
-says how far the result is from the values in `project/coefficients/`. About 6 minutes."""
+says how far the result is from the values in `project/coefficients/`. About 6 minutes. `--calibrate` does the same with the
+calibrations and `calibrated/coefficients/`, from the values in `project/`. About 17 minutes."""
 
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ import skims
 import sources
 import stops
 import survey
+import targets
 import zones
 
 HERE = Path(__file__).resolve().parent
@@ -47,6 +49,9 @@ ROUNDS = (
     (("modes",), ("days", "times", "stops")),
     (("destinations", "work_times"), ("trips",)),
 )
+# The calibrations, each from what the one before it found, and on how many households. `day` and `hours` try many numbers on models
+# that are slow to choose again, so they take fewer
+STAGES = {"homes": 100_000, "day": 20_000, "hours": 20_000, "tours": 100_000, "trips": 100_000}
 
 
 def outlines(rda: Path) -> gpd.GeoDataFrame:
@@ -130,26 +135,46 @@ def same_file(old: str, new: str) -> None:
         shutil.copy2(old, new)
 
 
+def copy_of(folders: tuple[str, ...], to: Path, start_over: str) -> None:
+    """Our projects under another folder, where the one that is to `start_over` has none of the values found for it."""
+    shutil.rmtree(to, ignore_errors=True)
+    leave = shutil.ignore_patterns("runs", "scenarios", "inputs", "skims")
+    for name in folders:
+        shutil.copytree(HERE / name, to / name, ignore=leave)
+        shutil.copytree(HERE / name / "inputs", to / name / "inputs", copy_function=same_file)
+    shutil.rmtree(to / start_over / "coefficients", ignore_errors=True)
+    settings = to / start_over / "project.yaml"
+    text = re.sub(r"^coefficients:\n(  .*\n)+", "", settings.read_text(encoding="utf-8"), flags=re.M)
+    settings.write_text(text, encoding="utf-8")
+
+
+def choicegraph(*words: str) -> None:
+    done = subprocess.run([sys.executable, "-m", "choicegraph", *words], capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f"{' '.join(words)}: {done.stdout[-2000:]}{done.stderr[-2000:]}")
+
+
+def compared(ours: Path, new: Path) -> None:
+    """How far the values of `new` are from ours, by model."""
+    print(f"\nThe largest difference from {ours.relative_to(HERE)}/, by model:")
+    for path in sorted(new.glob("*.csv")):
+        if not (ours / path.name).exists():
+            print(f"  {path.stem:32} new")
+            continue
+        old, now = (pl.read_csv(folder / path.name, schema_overrides={"index": pl.String}) for folder in (ours, new))
+        both = old.join(now, on=["name", "index"], how="full", coalesce=True, nulls_equal=True, suffix="_new")
+        off = both.select((pl.col("value") - pl.col("value_new")).abs().fill_null(float("inf")).max()).item()
+        print(f"  {path.stem:32} {len(both):4} coefficients  {off:.2g}")
+
+
 def estimate(work: Path, say) -> None:
     """Every estimation again from the starting values, and how far the result is from the project's, when it has one."""
     copy = work / "estimate"
-    shutil.rmtree(copy, ignore_errors=True)
-    leave = shutil.ignore_patterns("runs", "scenarios", "coefficients", "inputs", "skims")
-    for name in ("project", "survey"):
-        shutil.copytree(HERE / name, copy / name, ignore=leave)
-        shutil.copytree(HERE / name / "inputs", copy / name / "inputs", copy_function=same_file)
-    settings = copy / "project/project.yaml"
-    text = re.sub(
-        r"^coefficients:\n(  .*\n)+", "", settings.read_text(encoding="utf-8"), flags=re.M
-    )  # the fitted values
-    settings.write_text(text, encoding="utf-8")
+    copy_of(("project", "survey"), copy, start_over="project")
 
     def fit(names: tuple[str, ...], *last: str) -> None:
         for name in names:
-            command = [sys.executable, "-m", "choicegraph", "estimate", name, str(copy / "project"), *last]
-            done = subprocess.run(command, capture_output=True, text=True)
-            if done.returncode:
-                raise SystemExit(f"{name}: {done.stdout[-2000:]}{done.stderr[-2000:]}")
+            choicegraph("estimate", name, str(copy / "project"), *last)
             if not last:
                 say(f"estimated {name}")
 
@@ -157,21 +182,19 @@ def estimate(work: Path, say) -> None:
         with ThreadPoolExecutor(len(sides)) as pool:
             list(pool.map(fit, sides))
         fit(sum(sides, ()), "--accept")
-    far = []
-    for path in sorted((copy / "project/coefficients").glob("*.csv")):
-        if not (HERE / "project/coefficients" / path.name).exists():
-            continue
-        key = ["name", "index"]
-        ours, new = (
-            pl.read_csv(p, schema_overrides={"index": pl.String})
-            for p in (HERE / "project/coefficients" / path.name, path)
-        )
-        both = ours.join(new, on=key, how="full", coalesce=True, nulls_equal=True, suffix="_new")
-        off = both.select((pl.col("value") - pl.col("value_new")).abs().fill_null(float("inf")).max()).item()
-        far.append((path.stem, len(both), off))
-    print("\nThe largest difference from project/coefficients/, by model:")
-    for name, n, off in far:
-        print(f"  {name:32} {n:4} coefficients  {off:.2g}")
+    compared(HERE / "project/coefficients", copy / "project/coefficients")
+
+
+def calibrate(work: Path, say) -> None:
+    """Every calibration again from the estimated values, one after another, and how far the result is from ours."""
+    targets.write(work / "base_year", HERE)
+    copy = work / "calibrate"
+    copy_of(("project", "calibrated"), copy, start_over="calibrated")
+    for name, households in STAGES.items():
+        choicegraph("calibrate", name, str(copy / "calibrated"), "--sample", str(households))
+        choicegraph("calibrate", name, str(copy / "calibrated"), "--accept")
+        say(f"calibrated {name}")
+    compared(HERE / "calibrated/coefficients", copy / "calibrated/coefficients")
 
 
 def main() -> None:
@@ -182,14 +205,17 @@ def main() -> None:
     parser.add_argument("--copies", help="a folder or web address with copies of the files that publishers replace")
     parser.add_argument("--new", action="append", default=[], metavar="FILE", help="take this file as it is today")
     parser.add_argument("--estimate", action="store_true", help="estimate every model again as well")
-    parser.add_argument("--only-estimate", action="store_true", help="the data are there: only estimate")
+    parser.add_argument("--calibrate", action="store_true", help="calibrate the models again as well")
+    parser.add_argument("--no-data", action="store_true", help="the data are there: leave them as they are")
     args = parser.parse_args()
     began = time.time()
     say = lambda text: print(f"{time.time() - began:5.0f} s  {text}", flush=True)
-    if not args.only_estimate:
+    if not args.no_data:
         data(args.work, sources.get(args.work / "data", args.copies, tuple(args.new)), say)
-    if args.estimate or args.only_estimate:
+    if args.estimate:
         estimate(args.work, say)
+    if args.calibrate:
+        calibrate(args.work, say)
 
 
 if __name__ == "__main__":

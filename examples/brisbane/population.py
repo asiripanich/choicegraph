@@ -79,7 +79,9 @@ def fit(zone: pl.DataFrame, homes: pl.DataFrame, share: pl.DataFrame) -> pl.Data
     `homes`: the survey's households, with where they live (x, y), their weight and their members by age."""
     out = []
     for name, area in (
-        zone.filter(pl.col("residents") > 0).join(share, on="sa2").group_by("council", maintain_order=True)
+        zone.filter(pl.col("residents") > 0)
+        .join(share, on="sa2", maintain_order="left")
+        .group_by("council", maintain_order=True)
     ):
         near = homes.filter(pl.col("council") == name[0])
         who, w0 = near.select(BANDS).to_numpy().astype(float), near["weight"].to_numpy()
@@ -120,6 +122,7 @@ def make(
     kept = kept.filter(pl.sum_horizontal(BANDS) == pl.col("hhsize"))  # a few have members that the survey did not ask
     where = area.select("x", "y", home_sa1="sa1").join(area.select(home_sa1="sa1", zone_id="zone_id"), on="home_sa1")
     kept = kept.join(where.join(zone.select("zone_id", "council"), on="zone_id").drop("zone_id"), on="home_sa1")
+    kept = kept.sort("household_id")  # a join keeps no order, and of two that live as near the first one counts
     n = fit(zone, kept, share).join(kept.select("hhsize", *BANDS, like="household_id"), on="like")
     n = n.sort("home_zone_id", "hhsize", "older", "children", "like")  # so that each zone gets its share of each kind
     n = n.with_columns(count=whole(n["n"].to_numpy(), rng)).filter(pl.col("count") > 0)

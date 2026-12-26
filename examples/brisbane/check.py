@@ -1,32 +1,39 @@
-"""How a run compares with what is known of the region: the survey of 2025 and 2026, which no model was fitted on, and the census.
+"""How a run compares with what is known of the region and nothing was calibrated to.
 
-    uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/project/runs/NAME [--work FOLDER]
+    uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/calibrated/runs/NAME [--work FOLDER]
+
+- The survey: the third of the households of 2025 and 2026 that targets.py kept aside.
+- The census of 2021: the areas that people live and work in.
+- Translink's tickets of October 2025: how often people board a bus, train, tram or ferry on a weekday.
 
 Prints both sides, and writes them to `check.csv` in the run's folder: one row for each `measure` and `group`, with its number as
-`seen` and in the `model`. Of the survey, those count whose whole day is known, each by the survey's own weight.
-
-It only compares. The models are as the survey of 2017 to 2024 made them, and nothing here moves them to fit."""
+`seen` and in the `model`. It only compares, and nothing here moves a model to fit."""
 
 from __future__ import annotations
 
 import argparse
+import io
+import zipfile
 from pathlib import Path
 
 import jobs
 import numpy as np
 import openmatrix as omx
 import polars as pl
+import targets
 
 HERE = Path(__file__).resolve().parent
 TABLES = "households", "persons", "tours", "trips"
+WEEKDAYS = 22  # in October 2025, less the King's Birthday
 
 
 class Side:
     """The tables of one side, and its share or rate by group of anything. A household counts for its `weight`."""
 
     def __init__(self, tables: dict[str, pl.DataFrame], km):
-        h, p, t, r = (tables[name].rename({"destination_id": "destination"}, strict=False) for name in TABLES)
-        self.households = h.filter(pl.col("weight") > 0)
+        names = {"destination_id": "destination", "origin_id": "origin"}
+        self.households, *others = (tables[name].rename(names, strict=False) for name in TABLES)
+        p, t, r = (table.drop("weight", strict=False) for table in others)
         p = p.join(self.households.select("household_id", "home_zone_id", "weight"), on="household_id")
         self.persons = p.filter(pl.col("cdap_activity").is_not_null())
         who = self.persons.select("person_id", "home_zone_id", "workplace_zone_id", "weight")
@@ -81,6 +88,43 @@ def distances(project: Path):
     return km
 
 
+def boardings(project: Path, trips: pl.DataFrame, weight: float) -> pl.DataFrame:
+    """How often the trips of a run board a line, by the four parts of a weekday that the tickets tell apart."""
+    trips = trips.rename({"destination_id": "destination", "origin_id": "origin"}, strict=False)
+    trips = trips.filter(pl.col("trip_mode").cast(pl.String).is_in(["WALK_TRANSIT", "PARK_RIDE", "KISS_RIDE"]))
+    zone = pl.read_parquet(project / "inputs/zones.parquet")["zone_id"].to_numpy()
+    at = [np.searchsorted(zone, trips[c].to_numpy()) for c in ("origin", "destination")]
+    hour, out = trips["depart"].to_numpy(), trips["outbound"].to_numpy()
+    way = np.where(trips["trip_mode"] == "WALK_TRANSIT", "TRANSIT", np.where(out, "PARK_OUT", "PARK_BACK"))
+    period = np.array(["EA", "AM", "MD", "PM", "EV"])[np.searchsorted([6, 9, 15, 19], hour, side="right")]
+    boards = np.zeros(len(trips))
+    with omx.open_file(str(project / "inputs/skims.omx")) as f:
+        for w, p in {*zip(way.tolist(), period.tolist(), strict=True)}:
+            here = (way == w) & (period == p)
+            boards[here] = np.asarray(f[f"{w}_BOARDS__{p}"])[at[0][here], at[1][here]]
+    # an hour's trips leave evenly through it, so half of those from 8 to 9 come before 8:30
+    early = np.where(hour < 8, 1.0, np.where(hour == 8, 0.5, 0.0))
+    day = np.where(hour < 15, 1.0 - early, 0.0)
+    parts = {
+        "to 8:30": early,
+        "8:30 to 15:00": day,
+        "15:00 to 19:00": (hour >= 15) & (hour < 19),
+        "from 19:00": hour >= 19,
+    }
+    return pl.DataFrame({"group": list(parts), "model": [weight * float(boards @ part) for part in parts.values()]})
+
+
+def tickets(book: Path) -> pl.DataFrame:
+    """The boardings of a weekday that were paid for, by the part of the day."""
+    with zipfile.ZipFile(book) as z:
+        table = z.read(next(n for n in z.namelist() if n.endswith(".csv")))
+    rows = pl.read_csv(io.BytesIO(table), infer_schema=False, truncate_ragged_lines=True, ignore_errors=True)
+    parts = {"12:00am": "to 8:30", "8:30am": "8:30 to 15:00", "3:00pm": "15:00 to 19:00", "7:00pm": "from 19:00"}
+    group = pl.col("time").str.extract(r"Weekday \((.*?)-").replace_strict(parts, default=None)
+    rows = rows.select(group=group, seen=pl.col("quantity").cast(pl.Float64, strict=False) / WEEKDAYS)
+    return rows.drop_nulls("group").group_by("group").agg(pl.col("seen").sum())
+
+
 def commutes(project: Path, run: Path, work: Path) -> pl.DataFrame:
     """The share of the workers by the areas (SA4) they live and work in, on census day in 2021 and in the run."""
     area = dict(
@@ -103,9 +147,9 @@ def commutes(project: Path, run: Path, work: Path) -> pl.DataFrame:
 
 
 def compare(run: Path, work: Path) -> pl.DataFrame:
-    project = run.resolve().parent.parent
+    project = HERE / "project"
     km = distances(project)
-    seen = Side({n: pl.read_parquet(work / "base_year" / f"{n}.parquet") for n in TABLES}, km)
+    seen = Side({n: pl.read_parquet(HERE / "survey/test" / f"{n}.parquet") for n in TABLES}, km)
     ran = {n: made(run, n) for n in TABLES}
     model = Side(ran | {"households": ran["households"].with_columns(weight=pl.lit(1.0))}, km)
     measures = {
@@ -130,7 +174,43 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
         order = pl.col("group").cast(pl.Int64, strict=False)
         both = both.sort(order, "group").select(measure=pl.lit(name), group="group", seen="seen", model="model")
         tables.append(both.with_columns(pl.col("seen", "model").fill_null(0).cast(pl.Float64)))
+    everyone = pl.scan_parquet(project / "inputs/households.parquet").select(pl.len()).collect().item()
+    paid = tickets(work / "data/tickets-2025-10.zip")
+    paid = boardings(project, ran["trips"], everyone / len(ran["households"])).join(
+        paid, on="group", maintain_order="left"
+    )
+    tables.append(paid.select(measure=pl.lit("boardings a weekday"), group="group", seen="seen", model="model"))
     return pl.concat([*tables, commutes(project, run, work).with_columns(pl.col("seen", "model").cast(pl.Float64))])
+
+
+def apart(one: pl.DataFrame, other: pl.DataFrame) -> float:
+    """How much of `one` would have to be somewhere else for its shares to be those of `other`; over groups, by their size."""
+    keys = [c for c in one.columns if c not in ("count", "share")]
+    text = lambda t: t.with_columns(pl.col(keys).cast(pl.String).str.to_lowercase())
+    both = (
+        text(one)
+        .join(text(other), on=keys, how="full", coalesce=True, suffix="_other")
+        .with_columns(pl.col("count", "share", "share_other").fill_null(0))
+    )
+    groups = [k for k in (keys if "lo" in keys else keys[:-1]) if k not in ("lo", "hi")]
+    size = pl.col("count").sum()
+    off = (pl.col("share") - pl.col("share_other")).abs().sum() / 2
+    if not groups:
+        return both.select(off).item()
+    by = both.group_by(groups).agg(off=off, size=size).filter(pl.col("size") > 0)
+    return by.select((pl.col("off") * pl.col("size")).sum() / pl.col("size").sum()).item()
+
+
+def gaps(run: Path) -> pl.DataFrame:
+    """For every summary of shares, how far apart the run and the third kept aside are, and that third and the rest of the
+    survey: two samples of the same people are never the same, so no model can be expected to come nearer than that."""
+    test, rest = (targets.counted(HERE / "survey", part) for part in ("test", "calibrate"))
+    rows = []
+    for name, table in test.items():
+        if "share" in table.columns:
+            ran = pl.read_csv(run / "outputs/activitysim/summaries" / f"{name}.csv")
+            rows.append((name, apart(table, rest[name]), apart(table, ran)))
+    return pl.DataFrame(rows, schema=["summary", "survey", "model"], orient="row")
 
 
 def main() -> None:
@@ -141,9 +221,19 @@ def main() -> None:
     table = compare(args.run, args.work)
     table.write_csv(args.run / "check.csv", float_precision=5)
     for (name,), rows in table.filter(pl.col("measure") != "commutes").group_by("measure", maintain_order=True):
-        print(f"\n{name:32}{'survey':>8}{'model':>8}")
+        side = "tickets" if name.startswith("boardings") else "survey"
+        print(f"\n{name:32}{side:>10}{'model':>10}")
         for _, group, seen, model in rows.iter_rows():
-            print(f"  {group:30}{seen:8.3f}{model:8.3f}")
+            print(
+                f"  {group:30}{seen:10,.3f}{model:10,.3f}"
+                if seen < 1000
+                else f"  {group:30}{seen:10,.0f}{model:10,.0f}"
+            )
+    far = gaps(args.run)
+    far.write_csv(args.run / "gaps.csv", float_precision=5)
+    print(f"\n{'how far from the third kept aside':36}{'rest of the survey':>20}{'model':>10}")
+    for name, seen, model in far.iter_rows():
+        print(f"  {name:34}{seen:20.1%}{model:10.1%}")
     ways = table.filter(pl.col("measure") == "commutes")
     same = pl.min_horizontal("seen", "model").sum()
     print(f"\n{ways.select(same).item():.0%} of the workers go between the same two areas as on census day in 2021")

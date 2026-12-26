@@ -1,28 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 196" width="720" height="196" role="img" aria-label="Five steps: find the data, turn the survey into tables, build the network, estimate the models, and run them on synthetic people." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 196" width="720" height="196" role="img" aria-label="Six steps: find the data, turn the survey into tables, build the network, estimate the models, run them on synthetic people, and calibrate them to the newest survey." font-family="Inter, system-ui, sans-serif" font-size="12" fill="var(--cg-mid, #5e596b)">
   <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
   <rect width="720" height="196" rx="6" fill="var(--cg-paper, #ffffff)"/>
-  <rect x="12.0" y="16" width="126" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
-  <text x="75.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">1  Find</text>
-  <text x="75.0" y="66" text-anchor="middle">survey, map and</text><text x="75.0" y="84" text-anchor="middle">timetable, all open</text>
-  <text x="75.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-ink, #17141f)">12</text><text x="75.0" y="168" text-anchor="middle">files, each pinned</text>
-  <rect x="154.5" y="16" width="126" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
-  <path d="M138.0 59h15" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
-  <text x="217.5" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">2  Survey</text>
-  <text x="217.5" y="66" text-anchor="middle">answers to people,</text><text x="217.5" y="84" text-anchor="middle">tours and trips</text>
-  <text x="217.5" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-ink, #17141f)">73,000</text><text x="217.5" y="168" text-anchor="middle">tours</text>
-  <rect x="297.0" y="16" width="126" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
-  <path d="M280.5 59h15" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
-  <text x="360.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">3  Network</text>
-  <text x="360.0" y="66" text-anchor="middle">roads, walks and</text><text x="360.0" y="84" text-anchor="middle">transit lines</text>
-  <text x="360.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-ink, #17141f)">2,121</text><text x="360.0" y="168" text-anchor="middle">zones</text>
-  <rect x="439.5" y="16" width="126" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
-  <path d="M423.0 59h15" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
-  <text x="502.5" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">4  Estimate</text>
-  <text x="502.5" y="66" text-anchor="middle">fit the models</text><text x="502.5" y="84" text-anchor="middle">on 2017 to 2024</text>
-  <text x="502.5" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">25</text><text x="502.5" y="168" text-anchor="middle">models fitted</text>
-  <rect x="582.0" y="16" width="126" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
-  <path d="M565.5 59h15" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
-  <text x="645.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">5  Run</text>
-  <text x="645.0" y="66" text-anchor="middle">choose a day for</text><text x="645.0" y="84" text-anchor="middle">synthetic people</text>
-  <text x="645.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">3.88 m</text><text x="645.0" y="168" text-anchor="middle">people, not real ones</text>
+  <rect x="12.0" y="16" width="104" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="64.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">1  Find</text>
+  <text x="64.0" y="66" text-anchor="middle">survey, map,</text><text x="64.0" y="84" text-anchor="middle">timetable</text>
+  <text x="64.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-ink, #17141f)">13</text><text x="64.0" y="168" text-anchor="middle">files, all pinned</text>
+  <rect x="130.4" y="16" width="104" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <path d="M116.0 59h13.4" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
+  <text x="182.4" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">2  Survey</text>
+  <text x="182.4" y="66" text-anchor="middle">answers to</text><text x="182.4" y="84" text-anchor="middle">tours and trips</text>
+  <text x="182.4" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-ink, #17141f)">73,000</text><text x="182.4" y="168" text-anchor="middle">tours</text>
+  <rect x="248.8" y="16" width="104" height="86" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <path d="M234.4 59h13.4" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
+  <text x="300.8" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">3  Network</text>
+  <text x="300.8" y="66" text-anchor="middle">roads, walks,</text><text x="300.8" y="84" text-anchor="middle">transit lines</text>
+  <text x="300.8" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-ink, #17141f)">2,121</text><text x="300.8" y="168" text-anchor="middle">zones</text>
+  <rect x="367.2" y="16" width="104" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <path d="M352.8 59h13.4" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
+  <text x="419.2" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">4  Estimate</text>
+  <text x="419.2" y="66" text-anchor="middle">fit the models</text><text x="419.2" y="84" text-anchor="middle">on 2017 to 2024</text>
+  <text x="419.2" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">25</text><text x="419.2" y="168" text-anchor="middle">models fitted</text>
+  <rect x="485.6" y="16" width="104" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <path d="M471.2 59h13.4" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
+  <text x="537.6" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">5  Run</text>
+  <text x="537.6" y="66" text-anchor="middle">choose a day for</text><text x="537.6" y="84" text-anchor="middle">everybody</text>
+  <text x="537.6" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">3.88 m</text><text x="537.6" y="168" text-anchor="middle">synthetic people</text>
+  <rect x="604.0" y="16" width="104" height="86" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <path d="M589.6 59h13.4" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
+  <text x="656.0" y="42" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">6  Calibrate</text>
+  <text x="656.0" y="66" text-anchor="middle">match 2025–26,</text><text x="656.0" y="84" text-anchor="middle">then test</text>
+  <text x="656.0" y="146" text-anchor="middle" font-weight="700" font-size="21" fill="var(--cg-focus, #6d28e8)">5</text><text x="656.0" y="168" text-anchor="middle">stages</text>
 </svg>

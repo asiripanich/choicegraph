@@ -15,15 +15,17 @@ flowchart LR
   Z --> E
   K --> E
   E --> M["Fitted models"]
+  M --> C["choicegraph calibrate"]
+  T -->|"2025 and 2026"| C
   G2["People by zone,<br>ages, commutes"] --> H["Synthetic people<br>and jobs"]
   T --> H
-  M --> X["choicegraph run"]
+  C --> X["choicegraph run"]
   H --> X
 ```
 
 **The people are synthetic.** The census's tables of who lives and works where are not in yet. Until they are, a run is of households of
 the survey, repeated until they add up to the real number of residents in each zone and the real ages in each suburb. It has no incomes,
-it does not know how the zones of a suburb differ, and nothing is calibrated. So it shows how the chain works. **Do not use it for a
+and it does not know how the zones of a suburb differ. So it shows how the chain works. **Do not use it for a
 forecast, a decision, or to say anything about a suburb or a group of people.** [More](../../docs/brisbane-run.md)
 
 ## Make it
@@ -40,9 +42,9 @@ survey's tables. Then fit any part and look at its report, run the models, and l
 ```bash
 cd examples/brisbane
 uv run choicegraph estimate modes project          # writes project/runs/modes/estimation/report.md
-uv run choicegraph run project --name try --sample 100000                 # about a minute; all of them: leave --sample out
-uv run --extra aequilibrae python check.py project/runs/try               # beside the newest survey and the census
-uv run choicegraph ui project
+uv run choicegraph run calibrated --name try --sample 100000              # about a minute; all of them: leave --sample out
+uv run --extra aequilibrae python check.py calibrated/runs/try            # beside survey, tickets and census that it has not seen
+uv run choicegraph ui calibrated
 ```
 
 | Estimation | Models |
@@ -52,10 +54,14 @@ uv run choicegraph ui project
 | `modes` | mode of tours and trips |
 | `destinations` | school, workplace, and where other tours go |
 | `trips` | where the stops of a tour are |
-| `times`, `work_times` | when tours leave and get back |
+| `times`, `work_times` | when tours leave, and leave for home |
 | `stops` | stops on the way, tours from work |
 
 The fitted values are in `project/coefficients/`. Those in `project/packages/activitysim/models/` are where the fits start.
+
+The models are fitted on 2017 to 2024. `calibrated/` moves some of their constants until a run does what two thirds of the households of
+2025 and 2026 did, in five stages: `homes`, `day`, `hours`, `tours` and `trips`. The other third is for the test.
+[What moved, and how the test went](../../docs/brisbane-calibration.md)
 
 ## Get the same model again
 
@@ -66,7 +72,7 @@ The fitted values are in `project/coefficients/`. Those in `project/packages/act
   [our copies](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1). To take today's instead, name the file
   (`--new seq_gtfs.zip`), and expect other numbers.
 - **Every estimate can be checked.** `build.py --estimate` fits all the models again from their starting values, in the order they
-  need each other, and prints the largest difference from the values here.
+  need each other, and prints the largest difference from the values here. `--calibrate` does the same with the calibrations.
 
 ## What is in the folder
 
@@ -81,8 +87,10 @@ The fitted values are in `project/coefficients/`. Those in `project/packages/act
 | [stops.py](stops.py) | what the survey's stops are for and when their trips leave, which a run draws from |
 | [population.py](population.py) | the synthetic households and people |
 | [jobs.py](jobs.py) | the number of jobs in each zone |
-| [check.py](check.py) | a run beside the survey of 2025 and 2026 and the census |
+| [targets.py](targets.py) | what the survey of 2025 and 2026 says of the region, for the calibrations, and the households kept aside for the test |
+| [check.py](check.py) | a run beside the households kept aside, Translink's tickets and the census |
 | [project](project) | the models and their fitted values |
+| [calibrated](calibrated) | the same models with the constants that the calibrations moved |
 | [survey](survey) | the survey as a project, which the models are fitted on |
 
 ## Where the data come from
@@ -91,6 +99,7 @@ The fitted values are in `project/coefficients/`. Those in `project/packages/act
 | --- | --- | --- |
 | [Household travel survey](https://www.data.qld.gov.au/dataset/queensland-household-travel-survey-series) | Queensland Department of Transport and Main Roads | CC BY 4.0 |
 | [Timetable](https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink) | Translink | CC BY 4.0 |
+| [Tickets](https://www.data.qld.gov.au/dataset/translink-origin-destination-trips-2022-onwards), October 2025 | Translink | CC BY 4.0 |
 | Census areas (SA1, 2021) | Australian Bureau of Statistics, repackaged by [absmapsdata](https://github.com/wfmackey/absmapsdata) | CC BY 4.0 |
 | [People](https://www.qgso.qld.gov.au/statistics/theme/population/population-estimates/regions) by SA1 and ages by SA2, June 2025 | Australian Bureau of Statistics, from the Queensland Government Statistician's Office | CC BY 4.0 |
 | Journeys to work by SA4, census 2021 | Australian Bureau of Statistics, from the Queensland Government Statistician's Office | CC BY 4.0 |

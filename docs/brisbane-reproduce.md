@@ -1,17 +1,17 @@
 # Get the same model again
 
-**One command makes every table again, and one more makes every estimate again.** Nothing is typed in by hand on the way, so anyone can
+**One command makes every table, every estimate and every calibration again.** Nothing is typed in by hand on the way, so anyone can
 check these numbers, change a step, and see what moves.
 
 ![Each file is downloaded and its checksum compared with the list. If it is the same the build goes on, and if not it stops and names the file, and you give it a kept copy or say that you want the new one](_static/brisbane/reproduce.svg)
 
 ```console
 $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
-    python examples/brisbane/build.py --estimate
+    python examples/brisbane/build.py --estimate --calibrate
 ```
 
-It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (6 minutes more), and prints
-the largest difference from the values in the repository, model by model.
+It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (6 minutes more),
+calibrates them in five stages (17 minutes more), and prints the largest difference from the values in the repository, model by model.
 
 **We did this in a fresh copy of the repository**, with every file downloaded again: 13 minutes, and all 1,304 coefficients came out the same.
 On another kind of machine the last digits may differ.
@@ -27,6 +27,7 @@ SHA-256 checksum of each file. The build never goes on with other data without s
 | Census areas | a file in a public repository | the publisher |
 | People, ages and commutes | has a new address for each year | the publisher |
 | Jobs in Brisbane | one table, last changed in 2025 | the publisher |
+| Tickets | has a file for each month | the publisher |
 | **Timetable** | writes each new one **over the last** | [our copy](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1), then the publisher |
 | **Roads and places** | deletes a release after **about two months** | [our copy](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1), then the publisher |
 

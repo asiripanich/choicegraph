@@ -30,14 +30,14 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 
 | For a tour to work | feels like | likely between |
 | --- | ---: | ---: |
-| a minute walking to a stop or waiting there | 1.5 minutes on board | 1.1 and 1.9 |
+| a minute walking to a stop or waiting there | 1.6 minutes on board | 1.2 and 2.0 |
 | a minute walking the whole way | 2.3 minutes | 1.8 and 2.9 |
 | 10 km of driving, beside its time | 5 minutes | 4 and 7 |
 | transit since Covid, to someone who walks to the stop | 24 minutes **more** | 17 and 32 |
 | fares of 50 cents, since August 2024 | 14 minutes **less** | 4 and 25 |
 
 - **Some of these are uncertain.** The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
-  year will tell more.
+  year, which [the calibration](brisbane-calibration.md) uses, will tell more.
 - **Working from home** depends most on the industry: common in IT and finance, rare in transport, hotels and restaurants.
 
 ## How well each model fits
@@ -59,18 +59,18 @@ gets a high one easily, so compare it only between versions of the same model.
 | Adults, children or both | `days` | 6,415 | 24 | 0.60 |
 | Who comes along | `days` | 6,415 | 10 | 0.28 |
 | Other tours | `days` | 57,339 | 83 | 0.75 |
-| Mode of a tour, also from work | `modes` | 63,528 | 192 | 0.52 |
+| Mode of a tour, also from work | `modes` | 63,531 | 192 | 0.52 |
 | Mode of a trip | `modes` | 148,518 | 57 | 0.51 |
 | School | `destinations` | 12,269 | 24 | 0.56 |
 | Workplace | `destinations` | 17,248 | 16 | 0.30 |
 | Where other tours go, alone or together | `destinations` | 32,834 | 50 | 0.50 |
 | Where tours from work go | `destinations` | 884 | 16 | 0.57 |
 | Where stops are | `trips` | 22,665 | 41 | 0.42 |
-| Hours of school tours | `times` | 12,078 | 100 | 0.58 |
-| Hours of joint tours | `times` | 6,074 | 119 | 0.21 |
-| Hours of other tours | `times` | 29,617 | 155 | 0.25 |
+| Hours of school tours | `times` | 12,078 | 100 | 0.57 |
+| Hours of joint tours | `times` | 6,074 | 120 | 0.21 |
+| Hours of other tours | `times` | 29,617 | 154 | 0.26 |
 | Hours of tours from work | `times` | 1,030 | 15 | 0.26 |
-| Hours of work tours | `work_times` | 22,375 | 46 | 0.29 |
+| Hours of work tours | `work_times` | 22,375 | 46 | 0.30 |
 | Tours from work | `stops` | 22,267 | 35 | 0.89 |
 | Stops on the way | `stops` | 70,593 | 42 | 0.70 |
 

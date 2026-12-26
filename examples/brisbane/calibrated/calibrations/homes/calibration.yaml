@@ -1,0 +1,18 @@
+# The cars of a household, who works at home, and where people work and study. After ../../../targets.py:
+#   choicegraph calibrate homes examples/brisbane/calibrated --sample 100000
+# Every line under parameters: is one number that moves some constants of a model, or one for each group.
+description: cars, days at home, and the way to work and school, to the survey of 2025 and 2026
+targets:
+  cars: {file: cars.csv, tolerance: 0.01}
+  home_workers: {file: home_workers.csv, tolerance: 0.01}
+  days_at_home: {file: days_at_home.csv, tolerance: 0.01}
+  km_to_work: {file: km_to_work.csv, tolerance: 0.01}
+  km_to_school: {file: km_to_school.csv, tolerance: 0.02}
+parameters:
+  - {name: cars, rows: {auto_ownership: "asc"}, group: alt}
+  - {name: works at home, rows: {work_from_home: "asc"}}
+  - {name: days at home, rows: {telecommute_frequency: "asc"}, group: alt}
+  # a longer way never makes a place more attractive: these numbers stay at 0 or under
+  - {name: a km to work, rows: {workplace_location: "km_0_2|km_2_10|km_10_25|km_25_up"}, group: name, move: [-0.5, 0.5], bounds: [null, 0]}
+  - {name: a km to school, rows: {school_location: "km_0_2[0|1|2]"}, group: index, move: [-0.5, 0.5], bounds: [null, 0]}   # few students live so near a university
+  - {name: a km to school, rows: {school_location: "km_2_10|km_10_25[0|1|2|3]"}, group: [name, index], move: [-0.5, 0.5], bounds: [null, 0]}

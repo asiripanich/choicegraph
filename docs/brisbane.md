@@ -4,7 +4,7 @@
 Brisbane. We made one for the whole of South East Queensland, from a travel survey, a map and a timetable, and these pages say what we
 did at each step, so that you can do the same for your city.
 
-![Five steps: find the data, turn the survey into tables, build the network, estimate the models, and run them on synthetic people. Calibration comes after](_static/brisbane/steps.svg)
+![Six steps: find the data, turn the survey into tables, build the network, estimate the models, run them on synthetic people, and calibrate them to the newest survey](_static/brisbane/steps.svg)
 
 | Step | What happens | Read more |
 | --- | --- | --- |
@@ -12,9 +12,10 @@ did at each step, so that you can do the same for your city.
 | **2. Survey** | The survey's answers become households, people, tours and trips, with what each person chose. | [From survey to tables](brisbane-survey.md) |
 | **3. Network** | Roads, walks and transit lines give the time between any two zones. | [Network and travel times](brisbane-network.md) |
 | **4. Estimate** | `choicegraph estimate` fits every model to what the survey's people chose. | [The estimates](brisbane-estimates.md) |
-| **5. Run** | The models choose a day for 3.88 million **synthetic** people, and we compare it with a survey and a census that they have not seen. | [The first run](brisbane-run.md) |
+| **5. Run** | The models choose a day for 3.88 million **synthetic** people. A first run finds the faults that no fit shows. | [The first run](brisbane-run.md) |
+| **6. Calibrate** | `choicegraph calibrate` moves constants until a run does what the newest survey found. Then we test it on what it has not seen. | [Calibrate and test](brisbane-calibration.md) |
 
-**This model cannot forecast yet.** The people in it are synthetic until the census tables are in, and nothing is calibrated.
+**This model cannot forecast yet.** The people in it are synthetic until the census tables are in, and its roads are as busy as we guess, not as its own trips make them.
 
 ## Try it
 
@@ -50,7 +51,7 @@ These choices shaped everything after them. Each has the reason we made it.
 
 - **Which years to fit on.** Every year that a model can use. A question asked only since 2020, such as working from home, gives a model
   only those years.
-- **Which years to keep.** The newest, 2025 and 2026, are fitted on by nothing. A model that is tested on what it was fitted to always
-  looks good.
+- **Which years to keep.** The newest, 2025 and 2026, are fitted on by nothing. They are for the calibration, and a third of them
+  only for the test, because a model that is tested on what it was fitted to always looks good.
 - **What to leave out.** Children escorted to school by a parent, and the choice of a vehicle. Both can be added later.
 - **How many zones.** Small in a city centre and larger outside, about 2,100 in all, so that a walk to the shops still leaves the zone.

@@ -47,7 +47,7 @@ start_19_up,othdiscr,0
 end_to_8,shopping,0
 end_to_8,eatout,0
 end_to_8,othmaint,0
-end_to_8,social,-4.93
+end_to_8,social,-4.16
 end_to_8,othdiscr,0
 end_12_to_13,shopping,0
 end_12_to_13,eatout,0
@@ -115,7 +115,7 @@ hours_6_to_7,othmaint,0
 hours_6_to_7,social,0
 hours_6_to_7,othdiscr,0
 hours_8_up,shopping,0
-hours_8_up,eatout,-4.29
+hours_8_up,eatout,-5.3
 hours_8_up,othmaint,0
 hours_8_up,social,0
 hours_8_up,othdiscr,0
