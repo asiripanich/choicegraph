@@ -1,0 +1,16 @@
+# What people change most in a project that extends this one: `choicegraph new` writes these lines into its project.yaml,
+# as comments.
+
+inputs:                          # your files, where they have other names than these
+  zones: {file: land_use, rename: {MAZ: zone_id}}   # {your column: the model's}
+  households: {file: households}
+  persons: {file: persons}
+skims: {store: skims/large, small_zones: skims/small}
+
+steps:                           # one step: a setting of it, or null to take it out
+  workplace_location: {shadow_pricing: null}        # no shadow prices, for a run on a small sample
+  write_trip_matrices: null
+
+coefficients:                    # a few values, over those in the CSV of a model
+  tour_mode_choice:
+    coef_ivt[work]: -0.02

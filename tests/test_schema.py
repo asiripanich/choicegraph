@@ -18,16 +18,18 @@ from choicegraph.core.choices.capacity import EntityShadowPrice, Solve
 from choicegraph.core.choices.models import load_model
 from choicegraph.core.estimation import estimate, estimation
 from choicegraph.core.lint.graph import describe
-from choicegraph.core.settings import parameters
+from choicegraph.core.settings import calibration, local, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.errors import SpecError
 from choicegraph.schema import (
+    CALIBRATION,
     CHOICE_SPEC,
     ENTITY_SPEC,
     ESTIMATION,
     GLOBS,
     KINDS,
+    LOCAL,
     NOT_MODELS,
     PARAMETERS,
     check,
@@ -41,12 +43,15 @@ from citydata import CITY, PACKAGES, copy_city
 ROOT = Path(__file__).resolve().parents[1]
 NAMED = {
     "project.yaml": "project",
+    "region-project.yaml": "project",  # docs/mtc_loop_output/, which a run of the example writes
+    "region-local.yaml": "local",
     "package.yaml": "package",
     "entities.yaml": "entities",
     "models.yaml": "extension_models",
     "summaries.yaml": "summaries",
     "segments.yaml": "segments",
     "constants.yaml": "constants",
+    "calibration.yaml": "calibration",
     "estimation.yaml": "estimation",
 }
 
@@ -163,6 +168,54 @@ def test_a_misspelt_key_of_an_estimation_is_refused_by_its_schema_and_its_reader
     assert len(said) == 1 and f"estimation.yaml:{line}:" in said[0] and f"did you mean '{meant}'?" in said[0]
     with pytest.raises(SpecError, match=f"{bad[:-1]}|needs rows:"):
         estimation.read(chain, "modes")
+
+
+def _of(schema: dict, *path) -> dict:
+    """The mapping that a key takes: of the forms of a value, the one with keys."""
+    for key in path:
+        schema = schema["properties"][key]
+        schema = next((form for form in schema.get("anyOf", ()) if "properties" in form), schema)
+    return schema["properties"]
+
+
+def test_the_schemas_of_a_calibration_and_local_yaml_take_the_keys_their_readers_take():
+    assert set(LOCAL["properties"]) == set(local.KEYS)
+    assert set(CALIBRATION["properties"]) == set(calibration.KEYS)
+    assert set(_of(CALIBRATION, "run")) == set(calibration.RUN_KEYS)
+    assert set(_of(CALIBRATION, "survey")) == set(calibration.SURVEY_KEYS)
+    assert set(_of(CALIBRATION, "parameters")) == {*parameters.PARAMETER_KEYS, "link"}
+    link = _of(CALIBRATION, "parameters", "link")
+    assert set(link) == set(calibration.LINK_KEYS) and link["direction"]["enum"] == list(calibration.DIRECTIONS)
+    goal = CALIBRATION["properties"]["targets"]["anyOf"][1]["additionalProperties"]["anyOf"][0]["properties"]
+    assert set(goal) == set(calibration.TARGET_KEYS) and goal["loss"]["enum"] == list(calibration.LOSSES)
+    method = _of(CALIBRATION, "method")
+    assert method["use"]["enum"] == [m for m in method if m != "use"] and set(method) == {"use", *calibration.METHODS}
+    for name, options in calibration.METHODS.items():
+        assert set(_of(CALIBRATION, "method", name)) == set(options)
+
+
+@pytest.mark.parametrize(
+    ("file", "text", "said"),
+    [
+        ("local.yaml", "memroy: 16\n", r"local.yaml:1: memroy: .*; did you mean 'memory'\?"),
+        ("local.yaml", "cores: 2\nruns_dir: 3\n", "local.yaml:2: runs_dir: expected a string or empty, got an integer"),
+        ("local.yaml", "memory 16\n", "local.yaml: expected a mapping, got a string"),
+        ("calibration.yaml", "targets: [a]\nwacth: [b]\n", r"calibration.yaml:2: wacth: .*; did you mean 'watch'\?"),
+        ("calibration.yaml", "targets:\n  a:\n    weight: 0\n", "calibration.yaml:3: targets.a: weight: is a number"),
+        ("calibration.yaml", "targets: [a]\ndescription: 3\n", "calibration.yaml:2: description: is text"),
+        ("estimation.yaml", "models: {}\nsurvy: a\n", r"estimation.yaml:2: survy: .*; did you mean 'survey'\?"),
+    ],
+)
+def test_a_mistake_in_a_settings_file_names_its_line(tmp_path, monkeypatch, file, text, said):
+    root = copy_city(tmp_path / "city")
+    monkeypatch.chdir(root)
+    kind = file.removesuffix(".yaml")
+    path = root / (file if kind == "local" else f"{kind}s/mine/{file}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    with pytest.raises(SpecError, match=f"^{path.parent.relative_to(root).as_posix()}/".removeprefix("^./") + said):
+        chain = ProjectDecl.load(root).chain
+        {"calibration": calibration.read, "estimation": estimation.read}[kind](chain, "mine")
 
 
 def test_a_parameters_file_is_no_model_spec():

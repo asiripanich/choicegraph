@@ -24,7 +24,8 @@ inputs:
   persons:    {file: persons, rename: {PERID: person_id}}
 ```
 
-That is a whole project. The other keys are there when you need them:
+That is a whole project. The other keys are there when you need them, and
+[`choicegraph new`](https://cg.amarin.dev/stable/cli.html#new) writes the most common ones into a new `project.yaml` as comments:
 
 | you want | write |
 | --- | --- |
@@ -37,6 +38,9 @@ That is a whole project. The other keys are there when you need them:
 | to start from another project | [`extends:`](#extending-another-project) |
 | to keep the reasons as the run goes ([`explain`](explain.md) needs them only for a few models) | [`save: {reasons: 1%}`](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
 | to carry a long run on from a step | [`save: {checkpoints: all}`](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) |
+| to go on without a household that has no possible choice | [`skip_failed_households: 0.01%`](https://cg.amarin.dev/stable/models/spec.html#when-a-chooser-can-t-choose) |
+| to load more data with your own Python, after `inputs:` | `data: load.py:more`, a function `more(world, packages)` in a file of the project |
+| a value that your own Python reads | `options: {limit: 3}`, and `--option limit=5` for one run |
 | this machine's folders, memory and cores | [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not project.yaml |
 
 ### The order of the run
@@ -175,7 +179,7 @@ extends: activitysim/mtc
 steps:
   school_location: {shadow_pricing: null}          # null takes a setting out: no shadow prices
   trip_scheduling: {with: {max_iterations: 50}}    # the step's other settings stay
-  free_parking: null                               # take the step out of the run
+  write_trip_matrices: null                        # take the step out of the run
   cdap: {after: vehicle_type_choice}               # move it
   my_tour_purpose: {after: mandatory_tour_frequency}   # not in package.yaml: this adds it
 ```
@@ -191,8 +195,11 @@ rows at once. The step is then checked as if its file had said so. `shadow_prici
 the spec, a project changes in its own copy of the file, which [`choicegraph copy STEP`](https://cg.amarin.dev/stable/cli.html#copy) makes. `examples/mtc_small` takes shadow pricing out of the starter's two location
 models this way.
 
-- **Take a step out:** `null` instead of a mapping. A step that others read is then a `lint` problem
-  ("nothing writes ..."), not a refusal, so you can take it out and add your own.
+- **Take a step out:** `null` instead of a mapping. When other steps read a column that it made, `lint` names the
+  column and the first step that reads it, once your input files are there. Your region has no free parking model, say,
+  and mode choice reads `free_parking_at_work`: add that column to your persons file, or add a step of your own that
+  writes it. In a project with its own `entities.yaml` one value for everybody is enough: move the column from `attrs:`
+  to `derived:`, as `free_parking_at_work: 'False'`.
 - **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <stage>`.
   It runs in the stage of where it lands. A step moves only within its package; `run:` orders the packages
   and stages, and `stage:` stays `package.yaml`'s.

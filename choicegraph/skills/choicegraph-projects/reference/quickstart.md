@@ -19,7 +19,8 @@ $ cd myregion
 ```
 
 `myregion` is a project that extends the MTC starter and its 33 models. Its `project.yaml` has one setting,
-`extends: activitysim/mtc`, and from there on holds only [what you change](#5-make-it-yours).
+`extends: activitysim/mtc`, and from there on holds only [what you change](#5-make-it-yours). Below that line it lists,
+as comments, the settings that people change most.
 
 ## 2. Bring the data
 
@@ -73,7 +74,8 @@ A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
 ## 5. Make it yours
 
-Start small, and go down the table only when you need to:
+Start small, and go down the table only when you need to. The comments in `project.yaml` show how the first two are
+written: take the `# ` off a line to use it, and `choicegraph lint` checks it.
 
 | to change | do | your project then holds |
 | --- | --- | --- |

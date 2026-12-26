@@ -190,8 +190,8 @@ def test_the_projects_skill_settings_lint_on_the_starter(tmp_path):
     blocks = [yaml.safe_load(body) for info, body in BLOCK.findall(text) if info == "yaml"]
     steps = next(b["steps"] for b in blocks if "steps" in b)
     scenario = next(b for b in blocks if "constants" in b)
-    # free_parking is taken out to show how, though later steps read it; my_step has no file here
-    assert steps.pop("free_parking", "") is None and steps.pop("my_step") == {"after": "auto_ownership"}
+    assert steps.pop("my_step") == {"after": "auto_ownership"}  # it has no file here
+    assert None in steps.values()  # one that is taken out
     (tmp_path / "project.yaml").write_text(yaml.safe_dump({"extends": "activitysim/mtc", "steps": steps}))
     (tmp_path / "scenarios").mkdir()
     (tmp_path / "scenarios" / "dearer.yaml").write_text(yaml.safe_dump(scenario))

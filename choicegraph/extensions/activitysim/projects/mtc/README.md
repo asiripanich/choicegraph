@@ -6,6 +6,7 @@ order, and every spec, coefficients file and constant in it is this project's ow
 | File | What it holds |
 |---|---|
 | `project.yaml` | What runs, the skims, and under `inputs:` which of ActivitySim's land_use, households and persons files fills which table |
+| `new.yaml` | The settings that `choicegraph new` lists, as comments, in the `project.yaml` of a project that extends this one |
 | `constants.yaml` | The fixed numbers the mode choice specs read as `c.name`, with ActivitySim's names: cost per mile, the cost share of shared rides, the walk speed. Change one here (or in a project that `extends:` this one) and no kernel compiles again |
 | `packages/activitysim/entities.yaml` | MTC's columns, and ActivitySim's annotate steps as derived columns; it adds to the extension's tables (keys and links) |
 | `packages/activitysim/package.yaml` | The names of the models to run, in order |

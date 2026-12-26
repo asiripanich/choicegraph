@@ -10,6 +10,7 @@ models themselves come from the activitysim extension.
 | File | What it holds |
 |---|---|
 | `project.yaml` | What runs, the two skim stores, and under `inputs:` which of the land use, household and person CSV files fills which table |
+| `new.yaml` | The settings that `choicegraph new` lists, as comments, in the `project.yaml` of a project that extends this one |
 | `constants.yaml` | The taxi and ride-hail fares the mode choice specs read as `c.name` |
 | `adapters.py` | Writes the skims between large zones and between pairs of small zones, and makes the NAICS code |
 | `packages/activitysim/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns; it adds to the extension's tables (keys and links) |

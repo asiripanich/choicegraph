@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 from choicegraph._yaml import load_yaml
+from choicegraph.core.new import often_changed
 from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
@@ -281,11 +282,8 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
     if (skims := _skims(out, run)) is not None:
         project["skims"] = skims
     configs = ", ".join(str(d) for d in run.cfgs.dirs)
-    _write(
-        out / "project.yaml",
-        f"imported from ActivitySim configs {configs}; import_report.md says what is left",
-        project,
-    )
+    about = f"imported from ActivitySim configs {configs}; import_report.md says what is left"
+    _write(out / "project.yaml", about, project, often_changed(project))
     return entities
 
 
@@ -308,8 +306,8 @@ def _name_time_terms(package: Path) -> None:
         )
 
 
-def _write(path: Path, comment: str, body: dict) -> None:
-    path.write_text(f"# {comment}\n" + yaml.dump(body, sort_keys=False, width=110), encoding="utf-8")
+def _write(path: Path, comment: str, body: dict, end: str = "") -> None:
+    path.write_text(f"# {comment}\n" + yaml.dump(body, sort_keys=False, width=110) + end, encoding="utf-8")
 
 
 def _skims(out: Path, run: Import) -> str | dict | None:

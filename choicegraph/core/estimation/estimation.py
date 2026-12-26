@@ -46,7 +46,7 @@ from ...errors import DataError, SpecError
 from ...machine.files import discard, insist
 from ...spec import ChoiceModel
 from ...spec_tree import CONSTANT_PREFIX
-from ...yaml_lines import key_lines, shown
+from ...yaml_lines import at_file, key_lines, shown
 from ..choices.rounds import alternatives
 from ..lint import surveys
 from ..lint.graph import SystemGraph, describe
@@ -136,13 +136,17 @@ def read(chain: list[Layer], name: str) -> Estimation:
             f"the project has no {rel.as_posix()}"
             + near(name, have, f"; it has {', '.join(have)}" if have else "; write it: survey: and models:")
         )
-    where = rel.as_posix()
-    raw = read_yaml(path)
+    with at_file(path):
+        return _parse(read_yaml(path, kind="estimation"), name, path, rel.as_posix())
+
+
+def _parse(raw, name: str, path: Path, where: str) -> Estimation:
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: an estimation is a mapping of {', '.join(KEYS)}")
     for key in raw:
         if key not in KEYS:
-            raise SpecError(f"{where}: no key {key!r}" + near(key, KEYS, f"; an estimation holds {', '.join(KEYS)}"))
+            hint = near(key, KEYS, f"; an estimation holds {', '.join(KEYS)}")
+            raise SpecError(f"{where}: {key}: no key {key!r}{hint}")
     description, survey, models = raw.get("description"), raw.get("survey"), raw.get("models")
     if description is not None and not isinstance(description, str):
         raise SpecError(f"{where}: description: is text")

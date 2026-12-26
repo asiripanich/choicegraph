@@ -2,18 +2,25 @@
 
 import json
 import os
+import re
 import shutil
 import warnings
 from pathlib import Path
 
 import pytest
+import yaml
 
 import choicegraph
 from choicegraph.cli import main
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.extensions import starters
 from choicegraph.core.saved import runs, study_runs
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.machine.files import discard
-from citydata import dies_after
+from choicegraph.schema import schema
+from citydata import CITY, dies_after
 
+REPO = Path(__file__).resolve().parent.parent
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
 
@@ -405,7 +412,9 @@ def test_new_makes_a_project_that_extends_a_starter_or_copies_it(tmp_path, capsy
     mine = tmp_path / "mine"
     assert main(["new", str(mine), "--from", "mtc", "--copy"]) == 0
     assert "a copy of mtc" in capsys.readouterr().out
-    assert "\nextends:" not in (mine / "project.yaml").read_text()
+    copied = (mine / "project.yaml").read_text()
+    assert "\nextends:" not in copied and "a starter" not in copied
+    assert "\n# sample: 10% " in copied and "\n# steps:" not in copied  # its package.yaml lists the steps
     assert (mine / "packages" / "activitysim" / "package.yaml").exists()
     assert (mine / "packages" / "activitysim" / "models" / "auto_ownership.yaml").exists()
     assert (mine / "inputs" / "README.md").exists() and (mine / "runs").is_dir()
@@ -413,8 +422,7 @@ def test_new_makes_a_project_that_extends_a_starter_or_copies_it(tmp_path, capsy
     assert main(["new", str(mine)]) == 2 and "not empty" in capsys.readouterr().err
     thin = tmp_path / "thin"
     assert main(["new", str(thin), "--from", "mtc"]) == 0
-    comment, setting = (thin / "project.yaml").read_text().splitlines()
-    assert comment.startswith("# ") and setting == "extends: activitysim/mtc"
+    assert yaml.safe_load((thin / "project.yaml").read_text()) == {"extends": "activitysim/mtc"}
     assert not (thin / "packages").exists()
     capsys.readouterr()
     assert main(["config", str(thin)]) == 0  # reads the starter through extends:
@@ -425,6 +433,44 @@ def test_new_makes_a_project_that_extends_a_starter_or_copies_it(tmp_path, capsy
     kid = tmp_path / "kid"
     assert main(["new", str(kid), "--from", str(mine)]) == 0
     assert "extends: ../mine" in (kid / "project.yaml").read_text()
+
+
+def _without_hashes(text: str) -> str:
+    """A new project.yaml with every setting that it lists as a comment put to use."""
+    head, _, often = text.partition("concepts/packages.html\n")
+    return head + "\n" + re.sub(r"(?m)^# ", "", often)
+
+
+@pytest.mark.parametrize("starter", ["mtc", "sandag"])
+def test_the_settings_that_a_new_project_lists_as_comments_work(tmp_path, starter):
+    root = tmp_path / "mine"
+    assert main(["new", str(root), "--from", starter]) == 0
+    file = root / "project.yaml"
+    file.write_text(_without_hashes(file.read_text()))
+    listed = yaml.safe_load(file.read_text())
+    assert list(listed) == ["extends", "sample", "seed", "save", "inputs", "skims", "steps", "coefficients"]
+    data = {"inputs_dir": str(CITY.parent / "mtc")} if starter == "mtc" else {}  # lint reads the columns that are there
+    assert describe(root, options=data).problems == []
+    # the files and columns it shows are the starter's own
+    theirs = yaml.safe_load((starters()[f"activitysim/{starter}"] / "project.yaml").read_text())
+    assert listed["skims"] == theirs["skims"] and set(listed["inputs"]) == set(theirs["inputs"])
+    for table, entry in listed["inputs"].items():
+        assert entry["file"] == theirs["inputs"][table]["file"]
+        assert entry.get("rename", {}).items() <= theirs["inputs"][table]["rename"].items()
+
+
+def test_the_page_that_a_new_project_names_has_every_setting():
+    page = (REPO / "docs" / "concepts" / "packages.md").read_text(encoding="utf-8")
+    assert [key for key in schema("project")["properties"] if f"`{key}:" not in page] == []
+
+
+def test_a_copy_lists_the_settings_that_it_does_not_have(tmp_path):
+    assert main(["new", str(tmp_path / "mine"), "--from", str(CITY), "--copy"]) == 0
+    text = (tmp_path / "mine" / "project.yaml").read_text()  # the city's has seed: and save:
+    assert "\nseed: 42\n" in text and "\n# sample: 10% " in text and "\n# seed:" not in text and "\n# save:" not in text
+    file = tmp_path / "mine" / "project.yaml"
+    file.write_text(_without_hashes(text))
+    assert ProjectDecl.load(tmp_path / "mine").options["sample"] == "10%"
 
 
 def test_the_size_of_a_run_is_read_while_the_run_takes_files_away(tmp_path, monkeypatch):

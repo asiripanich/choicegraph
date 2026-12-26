@@ -1,5 +1,5 @@
 # SANDAG's ABM3 resident model, on the small sample in https://github.com/ActivitySim/sandag-abm3-example
-# (README.md says which version). Put the files of its data folder in inputs/.
+# (commit 68b23d4). The files of its data folder go in inputs/.
 run: [activitysim]
 method: monte_carlo              # draws as ActivitySim does, to compare with it; leave out for explicit error terms
 skims: {store: skims/large, small_zones: skims/small}   # between large zones (TAZs), and pairs of small ones (MAZs)

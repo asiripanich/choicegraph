@@ -154,6 +154,23 @@ def test_a_project_that_extends_gets_run_copied_until_it_says_the_same_again(cit
     assert project.read_text() == "name: child\nextends: ../city\n"
 
 
+def test_the_comments_that_end_a_new_project_stay_when_run_goes_again(city, tmp_path):
+    (tmp_path / "child").mkdir()
+    project = tmp_path / "child" / "project.yaml"
+    listed = "extends: ../city\n\n# seed: 1\n\n# coefficients:\n#   tour_mode:\n#     asc[walk]: 1\n"
+    project.write_text(listed)
+    ws = Workspace(project.parent)
+    put(ws, "max_iterations", "4")
+    assert project.read_text().startswith(listed + "\n") and boxes(ws) == ("4", "5", None)
+    ws.undo({"all": True})
+    assert project.read_text() == listed
+
+    put(ws, "max_iterations", "4")
+    project.write_text(project.read_text().replace("# seed: 1", "seed: 1"))  # by hand, beside it
+    ws.undo({"all": True})
+    assert project.read_text() == listed.replace("# seed: 1", "seed: 1")
+
+
 def test_a_number_changed_before_the_app_started_can_go_back_to_that_or_to_the_parents(city, tmp_path):
     (tmp_path / "child").mkdir()
     project = tmp_path / "child" / "project.yaml"

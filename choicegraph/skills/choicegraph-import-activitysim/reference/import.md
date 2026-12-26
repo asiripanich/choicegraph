@@ -54,7 +54,7 @@ A model written in a region's own Python in `extensions/` is not imported.
 | `summarize.csv` | not converted: write the summaries you need in `models/summaries.yaml` |
 
 The import also sets `method: monte_carlo` in `project.yaml`, so that the project draws its choices as
-ActivitySim does.
+ActivitySim does. The end of that file lists, as comments, a few settings that people often add, such as `sample: 10%`.
 
 ## Shadow prices
 

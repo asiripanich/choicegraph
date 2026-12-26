@@ -117,6 +117,9 @@ def test_project_yaml_steps_entries_are_added_replaced_and_taken_out():
     assert b == a + "  activitysim.free_parking:\n    with: {x: null}\n"
     assert set_step_change(b, "activitysim.cdap", {"with": {"workers": [2]}}) == b.replace("[1]", "[2]")
     assert set_step_change(set_step_change(b, "activitysim.cdap", None), "activitysim.free_parking", None) == top
+    listed = top + "\n# seed: 1   # other draws\n"  # as `choicegraph new` lists settings: they are not about steps:
+    c = set_step_change(listed, "cdap", TAKE_OUT)
+    assert c == listed + "\nsteps:\n  cdap: null\n" and set_step_change(c, "cdap", None) == listed
 
 
 @pytest.fixture

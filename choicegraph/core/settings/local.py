@@ -26,6 +26,7 @@ from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...machine import cores as _cores
 from ...machine.memory import parse_memory
+from ...yaml_lines import at_file
 from ..packages.decl import DEFAULT_CHUNK_MB, chunk_mb
 from ..reporting.progress import parse_heartbeat
 from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
@@ -52,38 +53,31 @@ class Local:
 def read(root: str | Path, known: Collection[str] | None = None) -> Local:
     """local.yaml of the project at `root` (nothing when there is none). With `known`, the project's
     own options, an option the project does not have is an error that names the closest one."""
-    root = Path(root)
-    path = root / FILE
+    path = Path(root) / FILE
     if not path.exists():
         return Local()
-    raw = read_yaml(path) or {}
-    if not isinstance(raw, dict) or set(raw) - set(KEYS):
-        extra = sorted(set(raw) - set(KEYS)) if isinstance(raw, dict) else [raw]
-        raise SpecError(
-            f"{path}: local.yaml takes {', '.join(f'{k}:' for k in KEYS)}, not {', '.join(map(str, extra))}"
-            " (seed, run and method change results, so they stay in project.yaml)"
-        )
-    options = raw.get("options") or {}
-    if not isinstance(options, dict):
-        raise SpecError(f"{path}: options: is a mapping of option names to values")
-    refuse_settings(options, f"{path}: options")
-    if known is not None:
+    with at_file(path):
+        raw = read_yaml(path, kind="local") or {}
+        for key in raw.keys():  # a file that is a text has none, and at_file then says what it should be
+            if key not in KEYS:
+                stay = " (seed, run and method change results, so they stay in project.yaml)"
+                takes = ", ".join(f"{k}:" for k in KEYS)
+                raise SpecError(f"{key}: {FILE} takes {takes}, not {key}{near(str(key), KEYS, stay)}")
+        options = raw.get("options") or {}
+        refuse_settings(options, "options")
         for key in options:
-            if key not in known:
-                raise SpecError(f"{path}: option {key!r} is not one of project.yaml's options{near(key, known)}")
-    for key in (INPUTS_OPTION, SKIMS_OPTION, "runs_dir"):
-        if raw.get(key) is not None and not isinstance(raw[key], str):
-            raise SpecError(f"{path}: {key}: is a folder, not {raw[key]!r}")
-    runs = raw.get("runs_dir")
-    return Local(
-        {**options, **{k: raw[k] for k in FLAGS if raw.get(k) is not None}},
-        (root / str(runs)).expanduser() if runs else None,
-        parse_memory(raw.get("memory"), str(path)),
-        _cores.parse(raw.get("cores"), str(path)),
-        chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), str(path)),
-        parse_heartbeat(raw.get("heartbeat"), str(path)),
-        {k: raw[k] for k in MACHINE if k in raw},
-    )
+            if known is not None and key not in known:
+                raise SpecError(f"options.{key}: {key!r} is not one of project.yaml's options{near(key, known)}")
+        runs = raw.get("runs_dir")
+        return Local(
+            {**options, **{k: raw[k] for k in FLAGS if raw.get(k) is not None}},
+            (path.parent / runs).expanduser() if runs else None,
+            parse_memory(raw.get("memory"), FILE),
+            _cores.parse(raw.get("cores"), FILE),
+            chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), FILE),
+            parse_heartbeat(raw.get("heartbeat"), FILE),
+            {k: raw[k] for k in MACHINE if k in raw},
+        )
 
 
 def runs_folder(root: str | Path) -> Path:

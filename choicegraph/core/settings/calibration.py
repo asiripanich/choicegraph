@@ -59,8 +59,9 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ..._yaml import load_yaml
+from ..._yaml import read_yaml
 from ...errors import SpecError
+from ...yaml_lines import at_file
 from . import extends, parameters, scenarios
 from .fitted import Held
 from .parameters import Cell, Group, Parameter
@@ -209,7 +210,8 @@ def read(chain: list[Layer], name: str) -> Calibration:
                 else "; write the file: targets: the summaries to meet, parameters: the coefficient rows that may move"
             )
         )
-    return parse(load_yaml(path.read_text(encoding="utf-8")), name, path)
+    with at_file(path):
+        return parse(read_yaml(path, kind="calibration"), name, path)
 
 
 def parse(raw, name: str, path: Path) -> Calibration:
@@ -220,7 +222,7 @@ def parse(raw, name: str, path: Path) -> Calibration:
         if key not in KEYS:
             close = difflib.get_close_matches(str(key), KEYS, n=1)
             raise SpecError(
-                f"{where}: no key {key!r}"
+                f"{where}: {key}: no key {key!r}"
                 + (f"; did you mean {close[0]!r}?" if close else f"; a calibration holds {', '.join(KEYS)}")
             )
     description = raw.get("description")

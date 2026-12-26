@@ -95,6 +95,8 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     assert "links" not in project["inputs"]["persons"]  # household_id fills the link household by its name
     assert project["inputs"]["zones"]["rename"] == {"TAZ": "zone_id"}
     assert project["skims"] == "skims.omx"
+    often = (out / "project.yaml").read_text().partition("concepts/packages.html\n")[2]  # comments, each a setting
+    assert list(yaml.safe_load(re.sub(r"(?m)^# ", "", often))) == ["sample", "seed", "save"]
     steps = yaml.safe_load((out / "packages/activitysim/package.yaml").read_text())["steps"]
     assert steps == {"models": ["auto_ownership", "free_parking"], "outputs": ["write_tables"]}
     auto = yaml.safe_load((out / "packages/activitysim/models/auto_ownership.yaml").read_text())

@@ -29,7 +29,8 @@ Read a reference page when you need its rules, not all of them first:
 
 1. **Make the project.** `choicegraph new NAME --from mtc` (or `sandag`, or the folder of another
    project). It extends the starter, holds only what you change and takes later fixes to the starter; `--copy`
-   gives it every file instead. The starter's `README.md` says where to get its data, and the command prints the
+   gives it every file instead. Its `project.yaml` lists the settings that people change most as comments: take the
+   `# ` off a line to use it. The starter's `README.md` says where to get its data, and the command prints the
    next step. Then change as little as will do ("Change a starter" below).
 2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs_dir: FOLDER` in `local.yaml`
    (`--inputs-dir FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
@@ -98,7 +99,7 @@ Take the first of these that does it, all in the project's own folder:
 steps:
   school_location: {shadow_pricing: null}         # null takes a setting out
   trip_scheduling: {with: {max_iterations: 50}}   # the step's other settings stay
-  free_parking: null                              # takes the step out; lint names the steps that read what it made
+  write_trip_matrices: null                       # takes the step out; lint names a column that others then miss
   cdap: {after: vehicle_type_choice}              # moves it; also before: STEP, first_in: STAGE
   my_step: {after: auto_ownership}                # adds a step that has a file in the package's models/
 ```

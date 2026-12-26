@@ -195,13 +195,28 @@ $ choicegraph new my_city --from mtc --copy
 
 Makes the folder `my_city`, a project that [extends](concepts/packages.md#extending-another-project) the starter: its
 project.yaml holds only `extends: activitysim/mtc` (a project folder is extended by path), so it keeps what you change
-and gets every fix to the starter. It also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
-`.gitignore` for `inputs/`, `runs/`, `local.yaml`. The folder must not exist or be empty. `new` also prints the line to run `choicegraph skills install` for the agents that write specs. `--from` is a
+and gets every fix to the starter. Below that line it lists the settings that people change most, as comments: a sample,
+the input files, one step, a few coefficients. Take the `# ` off a line to use it:
+
+```yaml
+extends: activitysim/mtc
+
+# sample: 10%                      # run on some of the households: a percent, or how many
+# steps:                           # one step: a setting of it, or null to take it out
+#   write_trip_matrices: null
+```
+
+The folder also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
+`.gitignore` for `inputs/`, `runs/`, `local.yaml`. It must not exist or be empty. `new` also prints the line to run `choicegraph skills install` for the agents that write specs. `--from` is a
 starter (`mtc`, `sandag`, or `extension/starter`) or a project folder.
 
 With `--copy` the folder gets every file of the starter instead, yours to edit: `project.yaml`, its adapters and its
 packages, with every spec and coefficients file under `packages/<name>/models/`, resolved as a run's `config/` is. Later
-fixes to the starter don't reach it.
+fixes to the starter don't reach it. The comments at the end of its project.yaml are the common settings that it does not
+have yet.
+
+A project that others start from can add its own lines to that list: write them in `new.yaml` beside its `project.yaml`, as
+a project that extends it would. The starters list their input files and a step this way.
 
 ## copy
 
@@ -760,14 +775,15 @@ that reads each first. Without `--out` the text goes to the terminal.
 
 ```console
 $ choicegraph schema examples/mtc_small --vscode
-wrote 12 schemas to examples/mtc_small/.choicegraph/schemas
+wrote 14 schemas to examples/mtc_small/.choicegraph/schemas
 set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
-`--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
-`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, an extension's `models.yaml`, and for
-[estimation](estimation.md) `estimation.yaml` and `<spec>.parameters.yaml`. With `--vscode` it also adds the files to VS Code's
+`--out FOLDER`): `project.yaml`, `local.yaml`, `package.yaml`, `entities.yaml`,
+`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, an extension's `models.yaml`,
+`calibration.yaml` for a [calibration](calibration.md), and for [estimation](estimation.md) `estimation.yaml` and
+`<spec>.parameters.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.

@@ -1,10 +1,11 @@
 """JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
 
-Twelve kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+Fourteen kinds of file have a schema: ``project.yaml``, ``local.yaml``, ``package.yaml``, ``entities.yaml``,
 ``summaries.yaml``, ``constants.yaml``, ``segments.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
 a model spec (any YAML a step names with ``model:`` or ``spec:``), an extension's
-``models.yaml``, an ``estimation.yaml`` and the ``<spec>.parameters.yaml`` beside a spec. Editors that read JSON Schema check and complete these files as you
-type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
+``models.yaml``, a ``calibration.yaml``, an ``estimation.yaml`` and the ``<spec>.parameters.yaml`` beside a spec. Editors
+that read JSON Schema check and complete these files as you type; ``choicegraph schema PROJECT`` writes the schemas and
+points VS Code at them.
 
 The schemas name every key the loaders read, so a key they don't know (a typo such as
 ``nestz:``) is a lint problem with its file and line (:func:`check`). A value of the wrong
@@ -35,6 +36,7 @@ NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
 KINDS = (
     "project",
+    "local",
     "package",
     "entities",
     "model",
@@ -44,6 +46,7 @@ KINDS = (
     "segments",
     "scenario",
     "study",
+    "calibration",
     "estimation",
     "parameters",
 )
@@ -914,8 +917,139 @@ ESTIMATION = obj(
     ("survey", "models"),
 )
 
+# ---------------------------------------------------------------- calibration.yaml
+# the keys of core.settings.calibration.parse and the options of its methods (a test holds them equal)
+_ABOVE_0 = {"type": "number", "exclusiveMinimum": 0}
+_TUNED = {"type": ["number", "null"], "exclusiveMinimum": 0}
+_ONE = {"type": ["string", "number", "boolean"]}
+_LINK = {
+    "anyOf": [
+        STR,
+        obj(
+            {
+                "target": described(STR, "a target of this file"),
+                "where": {
+                    "type": "object",
+                    "additionalProperties": {"anyOf": [_ONE, {"type": "array", "items": _ONE, "minItems": 1}]},
+                    "description": "only the rows with these values, {column: value} or {column: [values]}",
+                },
+                "direction": described(
+                    {"enum": ["up", "down"]},
+                    "up (the default): a higher coefficient raises the rows; down: it lowers them",
+                ),
+                "damping": described(_ABOVE_0, "in place of the method's, for this entry: above 0 and at most 1"),
+            },
+            ("target",),
+        ),
+    ],
+    "description": "the target that the entry moves, for method: log_ratio and for a target counted from each rerun: its "
+    "name, or {target:, where:, direction:, damping:}",
+}
+_MOVED = {**_ENTRY, "properties": {**_ENTRY["properties"], "link": _LINK}}
+_GOAL = obj(
+    {
+        "summary": described(SUMMARY, "the summary to meet, as summaries.yaml writes one, when it is not there"),
+        "file": described(STR, "a CSV beside calibration.yaml: the summary's group columns, then target"),
+        **{k: TARGET["properties"][k] for k in ("tolerance", "value", "source", "widen", "warn")},
+        "loss": described({"enum": ["squared", "absolute"]}, "how a gap counts (squared)"),
+        "objective": described(BOOL, "false: only reported against its target, before and after"),
+        "weight": described(_ABOVE_0, "how much its rows count beside those of the other targets (1)"),
+    }
+)
+_METHODS = {
+    "newton": {"max_calls": described(INT, "model calls that the moves of a solve may take (60)")},
+    "log_ratio": {
+        "damping": described(_ABOVE_0, "the share of ln(target / model) that a coefficient moves by, at most 1 (1)"),
+        "iterations": described(INT, "steps of a solve at most (20)"),
+    },
+    "spsa": {
+        "iterations": described(INT, "steps of a solve, two evaluations each (100)"),
+        "a": described(_TUNED, "the step gain; left out, the warm-up sets it"),
+        "c": described(_ABOVE_0, "the size of the nudge (0.1)"),
+        "A": described(_TUNED, "holds the first steps back (a tenth of iterations)"),
+        "alpha": described(_ABOVE_0, "how fast the step shrinks (0.602)"),
+        "gamma": described(_ABOVE_0, "how fast the nudge shrinks (0.101)"),
+        "warm_up": described(INT, "gradient estimates that the tuning of a averages (5)"),
+        "first_step": described(_ABOVE_0, "what the tuned first steps move a coefficient by (0.1)"),
+        "per_parameter": described(BOOL, "true: a coefficient that does less to the targets is moved by more"),
+        "seed": described(INT, "of the random directions (0)"),
+    },
+}
+CALIBRATION = obj(
+    {
+        "description": described(STR, "one line, kept in the scenario and the report"),
+        "run": obj(
+            {
+                "flow": described(STR, "the flow of project.yaml's run: that a pass runs, when it is not the first"),
+                "through": described(STR, "the model that a pass stops after"),
+            }
+        ),
+        "targets": {
+            "anyOf": [
+                {"type": "array", "items": STR},
+                {"type": "object", "additionalProperties": {"anyOf": [_GOAL, {"type": "null"}]}},
+            ],
+            "description": "what to meet: summaries that have a target in summaries.yaml, as a list of names, or a mapping of "
+            "names to settings (file:, tolerance:, summary:, weight:)",
+        },
+        "parameters": {
+            "anyOf": [{"type": "array", "items": _MOVED}, _MOVED, {"type": "null"}],
+            "description": "the coefficients that may move: a list of entries with rows:",
+        },
+        "survey": {
+            "anyOf": [
+                STR,
+                obj(
+                    {
+                        "project": described(STR, "the project folder of the survey's tables, from this file's folder"),
+                        "weights": described(
+                            {"type": "object", "additionalProperties": {"type": ["string", "number"]}},
+                            "a table and the column that holds its weights, as {tours: tour_weight}, or one number",
+                        ),
+                    },
+                    ("project",),
+                ),
+            ],
+            "description": "the survey that a target with tolerance: and no file: is worked out from: its project folder, or "
+            "{project:, weights:}",
+        },
+        "watch": described(NAMES, "summaries to report before and after, with no target"),
+        "passes": described({"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)"),
+        "method": {
+            "anyOf": [
+                {"enum": [*_METHODS]},
+                obj({"use": {"enum": [*_METHODS]}, **{name: obj(options) for name, options in _METHODS.items()}}),
+            ],
+            "description": "how the moves are found: newton (the default), log_ratio or spsa, or {use: spsa, spsa: {its options}}",
+        },
+    },
+    ("targets", "parameters"),
+)
+
+# ---------------------------------------------------------------- local.yaml
+# the keys of core.settings.local.read (a test holds them equal)
+LOCAL = obj(
+    {
+        "inputs_dir": described(or_null(STR), "the folder of the input files, in place of inputs/ in the project"),
+        "skims_dir": described(or_null(STR), "the folder of the skim stores, in place of the inputs folder"),
+        "runs_dir": described(or_null(STR), "the folder of the runs, in place of runs/ in the project"),
+        "memory": described(
+            {"type": ["number", "string", "null"]}, "the memory a run may use: 16 or 16GB, or 80% of the machine's"
+        ),
+        "cores": described({"type": ["integer", "null"], "minimum": 1}, "the cores a run may use (every one)"),
+        "chunk_mb": CHUNK_MB,
+        "heartbeat": described(
+            {"type": ["number", "null"], "minimum": 0},
+            "seconds between the lines in which a run in blocks says how far it is (120; 0 for none)",
+        ),
+        "sample": PROJECT["properties"]["sample"],
+        "options": PROJECT["properties"]["options"],
+    }
+)
+
 _BODIES = {
     "project": PROJECT,
+    "local": LOCAL,
     "package": PACKAGE,
     "entities": ENTITIES_FILE,
     "extension_models": EXTENSION_MODELS,
@@ -924,11 +1058,13 @@ _BODIES = {
     "segments": SEGMENTS,
     "scenario": SCENARIO,
     "study": STUDY,
+    "calibration": CALIBRATION,
     "estimation": ESTIMATION,
     "parameters": PARAMETERS,
 }
 TITLES = {
     "project": "choicegraph project.yaml",
+    "local": "choicegraph local.yaml: this machine's settings",
     "package": "choicegraph package.yaml",
     "entities": "choicegraph entities.yaml",
     "model": "choicegraph model file: a step's settings and its spec",
@@ -938,6 +1074,7 @@ TITLES = {
     "segments": "choicegraph segments.yaml",
     "scenario": "choicegraph scenario: scenarios/<name>.yaml",
     "study": "choicegraph study: studies/<name>.yaml",
+    "calibration": "choicegraph calibration: calibrations/<name>/calibration.yaml",
     "estimation": "choicegraph estimation.yaml",
     "parameters": "choicegraph parameters file: which coefficients of a spec an estimation fits",
 }
@@ -1124,6 +1261,7 @@ def check(path: str | Path, kind: str) -> list[str]:
 NOT_MODELS = ("summaries.yaml", "write_tables.yaml", "trip_matrices.yaml", "classes.yaml", "*.parameters.yaml")
 GLOBS = {
     "project": ["**/project.yaml"],
+    "local": ["**/local.yaml"],
     "package": ["**/package.yaml"],
     "entities": ["**/entities.yaml"],
     "model": ["**/models/**/*.yaml", *(f"!**/models/**/{name}" for name in NOT_MODELS)],
@@ -1133,6 +1271,7 @@ GLOBS = {
     "segments": ["**/segments.yaml"],
     "scenario": ["**/scenarios/*.yaml"],
     "study": ["**/studies/*.yaml"],
+    "calibration": ["**/calibrations/*/calibration.yaml"],
     "estimation": ["**/estimations/*/estimation.yaml"],
     "parameters": ["**/*.parameters.yaml"],
 }

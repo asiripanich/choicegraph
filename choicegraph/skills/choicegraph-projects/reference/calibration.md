@@ -719,7 +719,8 @@ the calibration's own runs; to have every run of the project report it, the loop
 
 ## The calibration file
 
-The file is in the project's folder. A project that `extends:` another can run its parent's.
+The file is in the project's folder. A project that `extends:` another can run its parent's. `choicegraph schema --vscode`
+makes VS Code check it as you type.
 
 | key | what it says |
 | --- | --- |

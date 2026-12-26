@@ -1,5 +1,4 @@
-# ActivitySim's prototype_mtc example: a starter to extend.
-# Put its data (land_use, households, persons and skims.omx) in inputs/; README.md has the command that fetches it.
+# ActivitySim's prototype_mtc example. Its data (land_use, households, persons and skims.omx) goes in inputs/.
 run: [activitysim]
 method: monte_carlo              # draws as ActivitySim does, to compare with it; leave out for explicit error terms
 skims: skims.omx

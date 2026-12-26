@@ -87,6 +87,11 @@ can change between releases, and no compatibility shims are kept.
   by key along `extends:` in the same way. **Coming from 0.2.0:** an entry used to replace the one below it whole, and a `python:` that it did not
   repeat was lost without a word. Look at each entry you wrote, with `choicegraph config PROJECT --scenario NAME`: a `rename:`, `links:` or
   `python:` that you left out on purpose now needs `null`.
+- **A new project shows what it can set.** Below `extends:`, the `project.yaml` that `choicegraph new` writes lists the settings that people
+  change most, as comments: a sample, a seed, checkpoints, the input files, one step, a few coefficients. Take the `# ` off a line to use it.
+  A project made with `--copy`, or by the import of ActivitySim configs, lists those that it does not have.
+- **A mistake in `local.yaml`, `calibration.yaml` or `estimation.yaml` names its line**, as one in the other settings files does, and
+  `choicegraph schema --vscode` makes VS Code check `local.yaml` and `calibration.yaml` too as you type.
 - **A `rename:` whose column the file lacks** no longer stops a run when the file has the table's own name for it.
 - **`1e-3` is a number** in every settings file. Before, only `1.0e-3` was, and `1e-3` was read as text.
 
