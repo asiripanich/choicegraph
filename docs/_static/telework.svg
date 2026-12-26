@@ -1,5 +1,5 @@
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 292" role="img" aria-label="How the two models split the workers of a run. Of 4,361 workers, telework_arrangement gives 1,374 some hours of work at home on the day, and 2,987 none. Of the 1,374, telework_duration gives 540 a short time of 4 hours and 834 a long one of 8 hours.">
-  <style>.cg-flow .cg-g { fill: var(--color-foreground-border); } .cg-flow .cg-n { fill: var(--color-foreground-border); fill-opacity: 0.25; }</style>
+  <style>.cg-flow .cg-g { fill: var(--cg-rest); } .cg-flow .cg-n { fill: var(--cg-rest); fill-opacity: 0.25; }</style>
   <rect class="cg-c1" x="20" y="70.0" width="12" height="200.0"/>
   <path class="cg-e1" d="M32,70.0 C181.0,70.0 181.0,64.0 330,64.0 L330,127.0 C181.0,127.0 181.0,133.0 32,133.0 z"/>
   <path class="cg-n" d="M32,133.0 C181.0,133.0 181.0,141.0 330,141.0 L330,278.0 C181.0,278.0 181.0,270.0 32,270.0 z"/>
