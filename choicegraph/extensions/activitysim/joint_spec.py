@@ -346,6 +346,6 @@ SCHEMA = obj(
         ),
         "coefficients": STR,
     },
-    ("model", "type", "group", "member", "member_alternatives", "member_model"),
+    ("type", "group", "member", "member_alternatives", "member_model"),
     "one alternative for every member of a group at once (type: activitysim.joint)",
 )

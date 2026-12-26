@@ -2,14 +2,12 @@
 # Kept as ABM3 runs it: the mode choice logsum takes the trip to school for a work tour, so it uses the student's
 # time factor for work and leaves the school bus out. Left out: the second set of calibration constants, the same
 # at every distance and so changing no choice (ABM3's location logsums are 0.12 to 0.25 higher for it).
-model: school_location
 unit: persons
 filter: chooser.is_student
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
-coefficients: school_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: school_location_sample.yaml, cap_at_available: true}
+sample: {size: 30, leave_out: [calib_*], cap_at_available: true}
 shadow_pricing:
   method: simulation
   max_iterations: 10
@@ -50,7 +48,6 @@ prepare:
     parent_tour_mode: "''"
     escortees: 0
 
-alternatives: [zone]
 keys:
   school_segment: {from: chooser.school_segment, values: [1, 2, 3, 4]}
 attributes:
@@ -81,8 +78,7 @@ utilities:
   - p.calib_miles_1_2[school_segment] * (od.DIST >= 1 and od.DIST < 2)
   - p.calib_miles_2_3[school_segment] * (od.DIST >= 2 and od.DIST < 3)
   - p.calib_miles_0_20[school_segment] * (od.DIST < 20) * od.DIST
-availability:
-  zone: >-
-    where(chooser.school_segment == 1, dest.pop + dest.emp_educ + dest.emp_gov + dest.emp_hlth + dest.emp_mil + dest.emp_oth,
-    where(chooser.school_segment == 2, dest.enrollgradekto8,
-    where(chooser.school_segment == 3, dest.enrollgrade9to12, dest.collegeenroll + dest.othercollegeenroll))) > 0
+availability: >-
+  where(chooser.school_segment == 1, dest.pop + dest.emp_educ + dest.emp_gov + dest.emp_hlth + dest.emp_mil + dest.emp_oth,
+  where(chooser.school_segment == 2, dest.enrollgradekto8,
+  where(chooser.school_segment == 3, dest.enrollgrade9to12, dest.collegeenroll + dest.othercollegeenroll))) > 0

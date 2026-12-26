@@ -1,4 +1,3 @@
-model: trip_destination_sample
 unit: trips
 alternatives_from: zones
 od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
@@ -23,7 +22,6 @@ attributes:
     where(chooser.purpose == 'othdiscr', dest.hh + dest.emp_accm + dest.emp_ent + dest.emp_food + dest.emp_oth + dest.emp_ret + dest.parkactive + dest.beachactive + dest.external_work,
     dest.collegeenroll)))))))
 
-alternatives: [zone]
 utilities:
   - log(1 + p.size_hh[purpose] * dest.hh
       + p.size_emp_accm[purpose] * dest.emp_accm
@@ -43,5 +41,4 @@ utilities:
   - p.sample_detour * (not by_foot) * miles
   - p.sample_too_far * (by_foot or by_bike) * ((od.DIST > reach) + (dp.DIST > reach))
   - p.sample_too_far * no_micromobility
-availability:
-  zone: attractions > 0 and not (by_bike and (od.BIKE_LOGSUM < -300 or dp.BIKE_LOGSUM < -300))
+availability: attractions > 0 and not (by_bike and (od.BIKE_LOGSUM < -300 or dp.BIKE_LOGSUM < -300))

@@ -1,11 +1,9 @@
 # Two of ABM3's terms never apply and are left out: the travel times to work are written `ptype==1 * time`, which
 # Python reads as ptype == time; and the university students' income term compares income in thousands of dollars
 # with 60000.
-model: mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M'
-coefficients: mandatory_tour_frequency.csv
 files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}
 alternatives: [work1, work2, school1, school2, work_and_school]
 keys:

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections import Counter
 from pathlib import Path
 
 import polars as pl
@@ -30,6 +31,7 @@ _SIZE = r"chooser\.size_term\b(?: \* chooser\.shadow_price_size_term_adjustment\
 SHADOW_PRICE = "chooser.shadow_price_utility_adjustment"
 CORRECTION = "log(chooser.pick_count / chooser.prob)"
 ENGINE = re.compile(r"\bchooser\.(?:size_term|shadow_price_\w+|pick_count|prob)\b")
+_P = re.compile(r"\bp\.(\w+)")  # a coefficient, as a utility reads it
 
 
 def size_terms(cfgs: Configs, selector: str) -> dict[str, dict[str, float]]:
@@ -247,6 +249,38 @@ def _rewrite(
     else:
         got.yaml.pop("availability", None)
     return corrected
+
+
+def left_out_of_the_sample(got: imp.Imported, sample: imp.Imported) -> list[str] | None:
+    """How the spec draws its sample by itself: the coefficients to leave out of it, besides its logsums, which is none
+    where the sample's own spec has the rest of its terms. None where that spec has a term, a value or a rule that this
+    one has not."""
+    if sample.skipped or got.yaml.get("availability") != sample.yaml.get("availability"):
+        return None
+    for block in ("keys", "attributes"):
+        have = got.yaml.get(block) or {}
+        if any(have.get(name) != text for name, text in (sample.yaml.get(block) or {}).items()):
+            return None
+    drawn = Counter(_with_values(sample))
+    kept: list[str] = []
+    out: list[str] = []
+    for term, values in zip(map(str, got.yaml["utilities"]), _with_values(got)):
+        if drawn[values]:
+            drawn[values] -= 1
+            kept.append(term)
+        elif "logsum." not in term:
+            out.append(term)
+    read = set(_P.findall(" ".join(kept)))
+    names = [next((name for name in _P.findall(term) if name not in read), None) for term in out]
+    return None if drawn.total() or None in names else [str(name) for name in names]
+
+
+def _with_values(got: imp.Imported) -> list[str]:
+    """The utilities with the values of each coefficient in place of its name."""
+    values: dict[str, list] = {}
+    for name, *cell in got.coefficients.select("name", "index", "value").sort("index").iter_rows():
+        values.setdefault(name, []).append(cell)
+    return [_P.sub(lambda m: str(values.get(m[1])), str(term)) for term in got.yaml["utilities"]]
 
 
 def _parts(term: str) -> tuple[str, str]:

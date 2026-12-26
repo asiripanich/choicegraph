@@ -1,6 +1,5 @@
 # Used by tour_mode_choice, atwork_subtour_mode_choice, and the location and scheduling models' mode choice
 # logsums, which supply the tour columns (purpose, periods, flags) in their own prepare: blocks.
-model: tour_mode_choice
 type: nested_logit
 unit: tours
 od:
@@ -8,7 +7,6 @@ od:
   dest: chooser.destination
   period: chooser.out_period
   back_period: chooser.in_period
-coefficients: tour_mode_choice.csv
 prepare:
   derived:
     tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))

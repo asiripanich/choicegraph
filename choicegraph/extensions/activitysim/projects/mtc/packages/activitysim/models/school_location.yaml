@@ -1,12 +1,10 @@
 # School segments: 1 grade school, 2 high school, 3 university.
-model: school_location
 unit: persons
 filter: chooser.is_student
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
-coefficients: school_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: school_location_sample.yaml, cap_at_available: true}
+sample: {size: 30, cap_at_available: true}
 shadow_pricing:
   method: simulation
   max_iterations: 10
@@ -37,7 +35,6 @@ prepare:
     escortees_in_car: 0
     free_parking_available: "False"
 
-alternatives: [zone]
 keys:
   school_segment: chooser.school_segment
 utilities:
@@ -56,7 +53,6 @@ labels:
   distance: [DIST]
   school places: [AGE0519, HSENROLL, COLLFTE, COLLPTE]
   ease of travel: [mode_logsum]
-availability:
-  zone: >
-    where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
-          where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519)) > 0
+availability: >
+  where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
+        where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519)) > 0

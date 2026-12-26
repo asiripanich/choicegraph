@@ -2,9 +2,7 @@ as: {av_ownership: owns_av}
 
 # ABM3 moves coef_av_target_share until the share of owners is AV_OWNERSHIP_TARGET_PERCENT (0 in 2022). A run does
 # not calibrate, so the coefficients file holds -999: nobody owns one. Calibrate it for another share.
-model: av_ownership
 unit: households
-coefficients: av_ownership.csv
 alternatives: [owns_av, does_not_own_av]
 utilities:
 - p.coef_low_income[alt] * (chooser.income < 50000)

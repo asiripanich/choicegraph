@@ -107,7 +107,8 @@ hold, and what each model's [compiled kernel](models/spec.md) is given from NumP
 see before a run that NumPy will compute its utilities.
 
 Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of `run:`
-runs is a problem, and a coefficient row that no term reads is a note.
+runs is a problem, and a coefficient row that no term reads is a note. So is a spec that no step reads in a project that
+`extends:` another, such as a copy with a misspelt name.
 
 A project that `extends:` another starts with the chain, and with `--verbose` the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
@@ -213,7 +214,7 @@ copied packages/activitysim/models/tour_mode_choice.csv (also read by school_loc
 Copies the files of a step into the project's own `packages/`, to edit them there: `models/<step>.yaml` and the CSV with
 its coefficients. The project then reads its own copy in place of its parent's, for every step that reads the file. The
 other files the spec names, such as the spec that draws its sample, stay the parent's; copy one of those by its own name
-(`choicegraph copy school_location_sample`). A file that is already there is left as it is. Delete the copies to go back
+(`choicegraph copy trip_destination_sample`). A file that is already there is left as it is. Delete the copies to go back
 to the parent's. It takes several steps at once, and `--project FOLDER` for a project elsewhere.
 
 Often less will do: `steps:` in project.yaml [changes a step's settings](concepts/packages.md#changing-one-step), and

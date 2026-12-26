@@ -228,7 +228,7 @@ def test_spec_examples_lint_clean(skill, tmp_path):
     for n, (spec, coefficients) in enumerate(pairs):
         root = copy_city(tmp_path / f"city{n}")
         models = root / "packages" / "travel" / "models"
-        assert yaml.safe_load(spec)["model"] == "tour_mode"
+        assert spec.startswith("# tour_mode.yaml, with its coefficients in tour_mode.csv\n")
         (models / "tour_mode.yaml").write_text(spec, encoding="utf-8")
         (models / "tour_mode.csv").write_text(coefficients, encoding="utf-8")
         assert describe(root).problems == []

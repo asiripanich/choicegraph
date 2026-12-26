@@ -1,13 +1,11 @@
 # Where a worker has the workplace, also one who works at home five days a week: some of them go there on the day. The map counts
 # businesses, not the people who work in them, until the census is in: `to_city` stands for the large offices of the centre.
-model: workplace_location
 unit: persons
 filter: chooser.is_worker
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
-coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
+sample: {size: 30, leave_out: [part_time_km, female_km, to_city], cap_at_available: true}
 prepare:
   derived:   # what the mode choice logsum reads
     purpose: "'work'"
@@ -25,7 +23,6 @@ prepare:
     destination: home_zone_id   # replaced by each zone in turn
     part_time: pemploy == 2
 
-alternatives: [zone]
 attributes:
   km: od.CAR_DIST
 utilities:
@@ -43,8 +40,7 @@ utilities:
 labels:
   distance: [CAR_DIST]
   ease of travel: [mode_logsum]
-availability:
-  zone: dest.any_place
+availability: dest.any_place
 # A run sends as many workers to each zone as it has of the region's jobs (../../../../jobs.py). Estimation leaves this out.
 shadow_pricing:
   method: expected

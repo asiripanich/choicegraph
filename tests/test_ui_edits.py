@@ -268,13 +268,13 @@ def test_edits_over_http_need_the_token_and_json_and_a_bad_edit_is_a_conflict(ap
 def test_a_term_added_to_a_starters_spec_leaves_the_specs_it_names_where_they_are(tmp_path):
     (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n")
     ws = Workspace(tmp_path)
-    step, sample = "activitysim.workplace_location", "workplace_location_sample.yaml"
+    step, sample = "activitysim.trip_destination", "trip_destination_sample.yaml"
     names = [f["file"] for f in ws.step(step)["files"]]
     got = ws.edit(step, None, "add_term", {"text": "p.b_new * od.DIST"})["step"]
     assert got["error"] is None and got["model"]["owned"] and [f["file"] for f in got["files"]] == names
     assert not any("cannot load" in p or "No such file" in p for p in got["problems"])
     models = tmp_path / "packages" / "activitysim" / "models"
-    assert [p.name for p in models.glob("*.yaml")] == ["workplace_location.yaml"]
+    assert [p.name for p in models.glob("*.yaml")] == ["trip_destination.yaml"]
     shown = ws.step(step, sample)
     assert shown["error"] is None and shown["model"]["terms"] and not shown["model"]["owned"]
     ws.edit(step, sample, "add_term", {"text": "p.b_new * od.DIST"})  # its own copy is the one the run reads

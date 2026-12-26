@@ -106,7 +106,7 @@ Switch it on (`- parking_location` in `models:`) and it is imported as a choice 
 | --- | --- |
 | a column of the spec for each segment (`mandatory_free`, `mandatory_pay`, `nonmandatory`) | one term, whose coefficient has a row for each segment: `p.Parking_Cost[parking_segment]` |
 | `CHOOSER_FILTER_COLUMN_NAME: is_park_eligible` | `filter: chooser.is_park_eligible` |
-| `ALTERNATIVE_FILTER_COLUMN_NAME: is_parking_zone` | `availability: {zone: alt.is_parking_zone}` |
+| `ALTERNATIVE_FILTER_COLUMN_NAME: is_parking_zone` | `availability: alt.is_parking_zone` |
 | `PROPFREE`, a column of both the trip and the zones | the parking zone's, `alt.PROPFREE`, as ActivitySim reads it |
 | -1 for a trip with no parking zone in reach | `allow_zero_probs: true`: the trip's `parking_zone` is empty |
 | `AUTO_MODES`, the drive modes | `modes:` of the step `parked_trip_ends` |
@@ -464,8 +464,11 @@ entry of `parameters:`. That takes the place of both models' files, so name ever
 A coefficient in a segment's own coefficients file is a coefficient of that file. The import checks that each
 pattern picks exactly its cells, and the report lists how many coefficients and cells each model has.
 
-A model that first draws a sample of zones has a second spec and CSV for that, `<model>_sample`, so a coefficient that both
-of ActivitySim's sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.
+A model that first draws a sample of zones draws it by [its own spec without the logsum](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives),
+as long as ActivitySim's `SAMPLE_SPEC` has the same terms with the same values; rows that the sample lacks are named under
+`leave_out:`. Where that sheet has a term or a value of its own, it becomes a second spec and CSV, `<model>_sample`, so a
+coefficient that both sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.
+The report's note on the model says which.
 
 For one spec on its own, `benchmarks/activitysim/scripts/asim_spec.py` does the same conversion.
 

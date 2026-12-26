@@ -1,19 +1,16 @@
 # Where each stop of a tour is, between where the trip starts and where this half of the tour ends.
-model: trip_destination
 unit: trips
 alternatives_from: zones
 # od: the trip's origin to each zone; dp.: each zone to the half tour's end
 od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
-coefficients: trip_destination.csv
 logsums: {mode_out: trip_mode_choice.yaml, mode_back: trip_mode_choice.yaml}
-sample: {size: 30, spec: trip_destination_sample.yaml}
+sample: {size: 30}
 prepare:
   derived:
     trip_period: depart_period
     on_foot_or_bike: tour.on_foot_or_bike
     by_transit: tour.by_transit
 
-alternatives: [zone]
 keys:
   tour_purpose: {from: chooser.primary_purpose, values: [work, school, univ, escort, shopping, eatout, othmaint, social, othdiscr, atwork]}
   purpose: {from: chooser.purpose, values: [work, school, escort, shopping, eatout, othmaint, social, othdiscr]}
@@ -34,9 +31,8 @@ utilities:
 labels:
   distance: [CAR_DIST]
   ease of travel: [mode_logsum]
-availability:
-  zone: >-
-    dest.in_use and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)
+availability: >-
+  dest.in_use and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)
 logsum_inputs:
   # the way to each zone, and from there to the half tour's end
   mode_back: {origin: alt.zone_id}

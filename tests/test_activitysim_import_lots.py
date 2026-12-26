@@ -139,7 +139,7 @@ def test_the_lot_choice_comes_over_with_no_row_left(tmp_path):
     spec = made["park_and_ride_lot_choice"]
     assert spec["od"]["via"] == "alt" and spec["alternatives_from"] == "zones" and spec["allow_zero_probs"]
     assert spec["filter"] == "dest.park_and_ride_access > 0 and chooser.auto_ownership > 0 and grown"
-    assert spec["availability"] == {"lot": "alt.spaces > 0 and not (vd.RAIL == 0) and not (alt.pnr_lot_full)"}
+    assert spec["availability"] == "alt.spaces > 0 and not (vd.RAIL == 0) and not (alt.pnr_lot_full)"
     assert spec["utilities"] == [
         "p.coef_time * (ov.TIME + vo.TIME)",
         "p.coef_time * (ov.DIST + min(vd.DIST, 3))",

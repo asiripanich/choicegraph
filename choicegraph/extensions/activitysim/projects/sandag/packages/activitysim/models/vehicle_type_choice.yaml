@@ -3,16 +3,12 @@
 # Left out, because they are 0 in ABM3's 2022 base year: the rebates for electric cars, the fading of charger
 # sensitivity, and the calibration constants for 2035 and 2050. The number of chargers per person is 0.00034592.
 # As in op4, i150p_age repeats the 100k-150k income range.
-model: vehicle_type_choice
 unit: vehicles
 alternatives_from: vehicle_types
 files: {vehicle_types: vehicle_type_data.csv}
-coefficients: vehicle_type_choice.csv
-alternatives: [vehicle_type]
-availability:
-  vehicle_type: >-
-    not (household.av_ownership and not alt.is_av and household.num_hh_veh_owned == 0)
-    and not (not household.av_ownership and alt.is_av)
+availability: >-
+  not (household.av_ownership and not alt.is_av and household.num_hh_veh_owned == 0)
+  and not (not household.av_ownership and alt.is_av)
 utilities:
   - p.coef_ln_nmods * (log(1 + alt.NumModels))
   - p.coef_ln_nmakes * (log(1 + alt.NumMakes))

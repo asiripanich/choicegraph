@@ -1,10 +1,8 @@
 # How many tours to work and to school a person makes whose day is mandatory. The base is one tour: to work for a
 # worker, to school for a pupil or student.
-model: mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M'
-coefficients: mandatory_tour_frequency.csv
 files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}
 alternatives: [work1, work2, school1, school2, work_and_school]
 utilities:

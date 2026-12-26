@@ -1,9 +1,7 @@
 # County codes: 1 San Francisco, 3 Santa Clara, 4 Alameda.
-model: free_parking
 type: mnl
 unit: persons
 filter: chooser.workplace_zone_id >= 0
-coefficients: free_parking.csv
 prepare:
   derived:
     workplace_county_id: workplace_zone_id.county_id

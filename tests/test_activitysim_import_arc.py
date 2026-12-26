@@ -114,7 +114,7 @@ def test_arcs_at_work_destination_keeps_its_size_terms(tmp_path):
     spec = yaml.safe_load((out / "packages/activitysim/models/atwork_subtour_destination.yaml").read_text())
     size = [u for u in spec["utilities"] if "p.size_N4445 * dest.N4445" in u]
     assert [u.split(" * ")[0] for u in size] == ["0.461", "0.6904", "0.6166"]
-    assert spec["availability"] == {"zone": "dest.N4445 + dest.N54 + dest.N62 + dest.N72 + dest.N81 > 0"}
+    assert spec["availability"] == "dest.N4445 + dest.N54 + dest.N62 + dest.N72 + dest.N81 > 0"
 
 
 def _by_coefficient(path: Path) -> list:

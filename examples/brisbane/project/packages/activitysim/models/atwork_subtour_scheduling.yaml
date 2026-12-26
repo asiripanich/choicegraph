@@ -1,16 +1,13 @@
 # When a tour from work leaves the workplace and gets back, within the hours of the work tour.
-model: atwork_subtour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'atwork'
 sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: atwork_subtour_scheduling.csv
 prepare:
   derived:
     km: min(skim('CAR_DIST', 'MD', parent_tour.destination, destination), 60)
-alternatives: [tdd]
 utilities:
   - p.start_to_9 * (alt.start <= 9)
   - p.start_10 * (alt.start == 10)
@@ -30,5 +27,4 @@ utilities:
 labels:
   time of day: [start]
   duration: [duration]
-availability:
-  tdd: tt.fits
+availability: tt.fits

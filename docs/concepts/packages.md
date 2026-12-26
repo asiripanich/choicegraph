@@ -397,7 +397,7 @@ steps:
 ```yaml
 # packages/activitysim/models/accessibility_peak.yaml
 use: accessibility                        # the extension's model, under a name of its own
-# and the spec: model: accessibility_peak, ...
+# and the spec: unit: zones, ...
 ```
 
 The step runs as a model step with the extension's `as:`, `link:`, `kind:` and

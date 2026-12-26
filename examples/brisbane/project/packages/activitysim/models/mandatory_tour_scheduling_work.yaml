@@ -1,7 +1,6 @@
 use: mandatory_tour_scheduling
 
 # When a work tour leaves home and gets back, in hours from 5 in the morning.
-model: mandatory_tour_scheduling_work
 type: mnl
 unit: tours
 filter: chooser.tour_type == 'work' and where(chooser.destination >= 0, True, False)   # a few of the survey's went round and back
@@ -9,7 +8,6 @@ logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: mandatory_tour_scheduling_work.csv
 prepare:
   derived:
     part_time: person.ptype != 1
@@ -34,7 +32,6 @@ prepare:
     few_cars: person.household.few_cars
     after_covid: person.household.after_covid
     cheap_fares: person.household.cheap_fares
-alternatives: [tdd]
 utilities:
   - p.start_5 * (alt.start == 5)
   - p.start_6 * (alt.start == 6)
@@ -87,7 +84,6 @@ labels:
   time of day: [start, end]
   duration: [duration]
   ease of travel: [mode_logsum]
-availability:
-  tdd: tt.fits
+availability: tt.fits
 logsum_inputs:
   tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period}

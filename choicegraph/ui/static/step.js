@@ -132,7 +132,7 @@ function Parts({ model, section, find, open, step }) {
       const title = section === "availability" ? null : p.under && p.under !== under ? html`<h3 class="mono under">${p.under}</h3>` : null;
       under = p.under;
       const at = `p${p.index}`;
-      return html`<div key=${p.index}>${title}<${PartRow} part=${p} name=${section === "availability" ? p.under || p.name : p.name} ask=${asked.ask(at)} on=${asked.on(at)} />${asked.answer(at)}</div>`;
+      return html`<div key=${p.index}>${title}<${PartRow} part=${p} name=${section === "availability" ? p.under || "every option" : p.name} ask=${asked.ask(at)} on=${asked.on(at)} />${asked.answer(at)}</div>`;
     })}
     ${rows.length ? null : html`<p class="mut none">Nothing matches.</p>`}
     <p class="mut sm help">Click a name to see what it is. To change this part, edit ${model.file}: the page follows.</p>

@@ -1,13 +1,11 @@
 # The work tour's first subtour is scheduled before its second. ABM3's separate calibration constants are added
 # to the constants they correct in the CSV.
-model: atwork_subtour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'atwork'
 sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: atwork_subtour_scheduling.csv
 prepare:
   derived:
     miles: skim('DIST', 'MD', person.workplace_zone_id, destination)
@@ -15,7 +13,6 @@ prepare:
     ptype: person.ptype
     income: person.household.income
 
-alternatives: [tdd]
 attributes:
   # period 19 starts at noon, where the estimated model measures departures from
   before_noon: max(19 - alt.start, 0)
@@ -63,5 +60,4 @@ utilities:
   - p.duration_4 * (alt.duration == 4)
   - p.duration_from_5 * (alt.duration >= 5)
   - p.sqrt_duration_after_5 * sqrt(clip(alt.duration - 5, 0, 13))
-availability:
-  tdd: tt.fits
+availability: tt.fits

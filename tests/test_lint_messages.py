@@ -98,7 +98,10 @@ def test_a_coefficients_file_that_is_not_there_names_the_spec_and_its_line(city,
     line = _edit(spec, "coefficients: tour_mode.csv", f"coefficients: {named}")
     problem = _only(city)
     assert f"tour_mode.yaml:{line}: " in problem
-    assert problem.endswith(f"tour_mode.coefficients: {(spec.parent / named).resolve()} not found")
+    assert (
+        f"tour_mode.coefficients: {(spec.parent / named).resolve()} not found; it holds the values of p.asc, "
+        in problem
+    )
 
 
 def test_a_misspelt_skim_is_one_problem_that_names_the_steps(city, tmp_path):

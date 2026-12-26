@@ -2,7 +2,6 @@ with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
 
 # Each household's members choose M (mandatory), N (non-mandatory) or H (home) together.
 # Members beyond max_members take cdap_extra.
-model: cdap
 type: activitysim.joint
 group: household
 member: person_id
@@ -22,7 +21,6 @@ interactions_min_group: 2         # one-person households: member utilities only
 #   terms:   # no adult goes out (ActivitySim's _pxprod row; true too when all members are children)
 #     - {when: "n('M', member.cdap_adult) + n('N', member.cdap_adult) == 0", coef: coef_joint_tour_all_adults_home}
 #   skip_all_members: true   # as ActivitySim: the all_members terms below go on MMM, not on MMMJ
-coefficients: cdap.csv
 interactions:
   - {alt: H, types: [1, 1], coef: coef_H_11}
   - {alt: H, types: [1, 2], coef: coef_H_12}

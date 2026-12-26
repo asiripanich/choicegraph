@@ -2,7 +2,6 @@ with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
 
 # Each household's members choose M (mandatory), N (non-mandatory) or H (home) together.
 # Members beyond max_members take cdap_extra. The pairs and threes that count are those of ActivitySim's MTC model.
-model: cdap
 type: activitysim.joint
 group: household
 member: person_id
@@ -14,7 +13,6 @@ max_cardinality: 3
 member_model: cdap_indiv.yaml
 overflow_model: cdap_extra.yaml
 interactions_min_group: 2         # one-person households: member utilities only
-coefficients: cdap.csv
 interactions:
   - {alt: H, types: [1, 1], coef: H_11}
   - {alt: H, types: [1, 2], coef: H_12}

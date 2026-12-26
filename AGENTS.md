@@ -253,8 +253,12 @@ These were decided by the project owner. Don't change them without being asked.
   goes in `core/`, `kernels/` or `machine/`. An `__init__.py` re-exports nothing.
 - A spec is read in three modules: `spec_tree.py` (expressions; its `LEGS` is the one table of skim legs), `spec.py` (the model and its blocks)
   and `spec_files.py` (finding, loading and keeping specs). `evaluator.py` gives the values of references and expressions without utilities.
+  Code that takes `model:` or `coefficients:` from a file itself reads it with `_yaml.model_file` or `read_spec_yaml`, or through
+  `_yaml.with_names`, which fill in the two names that a file leaves out. A starter, an example or an import leaves out what is the default:
+  those two names, the one alternative of an `alternatives_from:` table, and the spec of a sample that is the model's own without its logsums.
 - `kernels/plan.py` is what the plans of both kernels share and `kernels/runtime.py` compiles and runs them; `*_plan.py` and `*_numba.py` add
-  only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`.
+  only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`, and
+  `spec_files.load_sample_spec` the only way to get the model that draws it (`spec.own_sample` where `sample:` names no spec).
 - Read a YAML file with `_yaml.read_yaml(path, kind=...)` inside `yaml_lines.at_file`: it is checked against its schema there, so the reader needs no
   guards against wrong types. A new key gets its type in `schema.py`. `at_file` goes inside a cache of what is read, never around it.
 - A cache with no bound over the text of a project's files is made with `spec_files.until_forgotten`, so that `spec_files.forget` empties it.

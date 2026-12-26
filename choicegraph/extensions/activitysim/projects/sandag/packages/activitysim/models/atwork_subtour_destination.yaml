@@ -3,14 +3,12 @@
 # once in the choice (correction: false).
 # Not kept: in this logsum ABM3 takes the walk to a stop, the terminal time and the land use where the trip starts
 # from the home zone, though the subtour starts at work. The logsums differ by at most 0.0003 for it.
-model: atwork_subtour_destination
 unit: tours
 filter: chooser.tour_category == 'atwork'
 alternatives_from: zones
 od: {orig: chooser.origin, period: MD}
-coefficients: atwork_subtour_destination.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: atwork_subtour_destination_sample.yaml, cap_at_available: true, correction: false}
+sample: {size: 30, leave_out: [calib_*], cap_at_available: true, correction: false}
 
 prepare:
   python: waits.ride_hail_draws
@@ -42,7 +40,6 @@ prepare:
     parent_tour_mode: "''"
     escortees: 0
 
-alternatives: [zone]
 attributes:
   miles: min(od.DIST, 20)
 utilities:
@@ -61,7 +58,6 @@ utilities:
   - p.calib_3_4_miles * (miles >= 3 and miles < 4)
   - p.calib_4_5_miles * (miles >= 4 and miles < 5)
   - p.calib_dist_to_8 * miles * (miles < 8)
-availability:
-  zone: dest.emp_bus_svcs + dest.emp_food + dest.emp_ret > 0
+availability: dest.emp_bus_svcs + dest.emp_food + dest.emp_ret > 0
 logsum_inputs:
   tour_mode_choice: {tour_type: work, duration: 0}   # ABM3's default type

@@ -1,9 +1,7 @@
 # Who goes on a joint tour: adults, children, or both.
-model: joint_tour_composition
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'joint'
-coefficients: joint_tour_composition.csv
 prepare:
   python: windows.tour_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]

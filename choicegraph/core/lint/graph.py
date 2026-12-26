@@ -64,7 +64,7 @@ from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
 from ..world.model_files import model_files
 from .problems import Problem
 from .ready import ToGet, missing_skims, to_get
-from .unread import packages_never_run, unread_rows
+from .unread import packages_never_run, unread_rows, unread_specs
 
 
 @dataclass
@@ -303,6 +303,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         if rows := pdecl.coefficient_rows:
             g.said_by_run += [n for p in decl.packages.values() for n in new_keys(rows, pdecl.with_named(p))]
             g.notes += g.said_by_run
+        g.notes += unread_specs(pdecl.folders, decl.packages.values())
         g.notes += unread_rows((model for _, model in _models(decl)), pdecl.root)
         g.notes += [
             f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"

@@ -4,9 +4,9 @@ use which rows.
 A term is one item of `utilities:` (or `utility:` in a choice among entities). It runs from its `- ` line to the
 line before the next item (or the next key), so a long term written over several lines with `>-` is one term.
 Its text is split into tokens the page colours: coefficients (`p.name`), constants (`c.name`), data (`chooser.x`,
-`od.DIST`), functions, numbers, text and the rest. A coefficient row is one line of the CSV the spec names under
-`coefficients:`, found in the package's folders nearest first, as a run finds it. Everything else in the spec is in
-`parts` and `nests` (parts.py).
+`od.DIST`), functions, numbers, text and the rest. A coefficient row is one line of the spec's CSV, the one with its own
+name unless `coefficients:` names another, found in the package's folders nearest first, as a run finds it. Everything
+else in the spec is in `parts` and `nests` (parts.py).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import load_yaml, with_names
 from ..spec_tree import CONSTANT, PARAM
 from ..yaml_lines import key_lines
 from .files import header_at, plain, read
@@ -215,6 +215,7 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
         return ModelView(shown, str(spec), None, [], None, None, [], [], [], problem=str(exc))
     if not isinstance(raw, dict):
         return ModelView(shown, str(spec), None, [], None, None, [], [], [], problem="the spec is not a mapping")
+    raw = with_names(raw, spec)
     key = next((k for k in TERM_KEYS if isinstance(raw.get(k), list)), None)
     terms: list[Term] = []
     if key is not None:

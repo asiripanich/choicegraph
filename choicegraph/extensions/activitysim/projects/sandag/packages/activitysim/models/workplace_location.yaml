@@ -3,14 +3,12 @@ with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}   # cdap reads it
 # Kept as ABM3 runs it: income is in dollars, but the distance terms compare it with income groups 2 and 4. So
 # dist_sqrd_income, meant for high incomes, counts for everyone with $4 or more, and the low income terms, for $2
 # or less, are left out: they reach nobody.
-model: workplace_location
 unit: persons
 filter: chooser.is_internal_worker
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
-coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
+sample: {size: 30, leave_out: [calib_*], cap_at_available: true}
 shadow_pricing:         # one target for all occupations
   method: simulation
   max_iterations: 10
@@ -47,7 +45,6 @@ prepare:
     parent_tour_mode: "''"
     escortees: 0
 
-alternatives: [zone]
 keys:
   occupation: {from: chooser.occupation, values: [constr_maint, health, military, mngt_busi_scic_arts, prod_trans_move, sales_office, services]}
 utilities:
@@ -84,8 +81,7 @@ utilities:
   - p.calib_miles_10_20 * (od.DIST > 10 and od.DIST <= 20)
   - p.calib_miles_20_30 * (od.DIST > 20 and od.DIST <= 30)
   - p.calib_miles_30_up * (od.DIST > 30)
-availability:
-  zone: >-
-    where(chooser.occupation == 'military', dest.emp_mil,
-    dest.emp_accm + dest.emp_bus_svcs + dest.emp_con + dest.emp_educ + dest.emp_ent + dest.emp_fin_res_mgm + dest.emp_food + dest.emp_gov + dest.emp_hlth + dest.emp_mnf + dest.emp_oth + dest.emp_ret + dest.emp_utl + dest.emp_whl
-    + where(chooser.occupation == 'health', 0, dest.emp_ag_min + dest.emp_trn_wrh)) > 0
+availability: >-
+  where(chooser.occupation == 'military', dest.emp_mil,
+  dest.emp_accm + dest.emp_bus_svcs + dest.emp_con + dest.emp_educ + dest.emp_ent + dest.emp_fin_res_mgm + dest.emp_food + dest.emp_gov + dest.emp_hlth + dest.emp_mnf + dest.emp_oth + dest.emp_ret + dest.emp_utl + dest.emp_whl
+  + where(chooser.occupation == 'health', 0, dest.emp_ag_min + dest.emp_trn_wrh)) > 0

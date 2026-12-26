@@ -5,13 +5,11 @@ with:
 
 # ActivitySim's coefficient files per person type are one here, indexed by chooser.ptype (0 where a type leaves
 # a term out).
-model: non_mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
 alternatives_from: nmtf_alts
 files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}
-coefficients: non_mandatory_tour_frequency.csv
 prepare:
   python: windows.person_windows
   adds: [max_window]
@@ -33,10 +31,7 @@ prepare:
     auOpRetail: household.home_zone_id.auOpRetail
     trOpRetail: household.home_zone_id.trOpRetail
     nmRetail: household.home_zone_id.nmRetail
-alternatives:
-- alt
-availability:
-  alt: not (alt.tot_tours > 5) and not (alt.tot_tours == 0 and chooser.num_mand == 0 and chooser.num_hh_joint_tours == 0) and not (alt.tot_tours == 5 and chooser.ptype in [2, 3, 4, 6, 7, 8]) and not (alt.tot_tours == 4 and chooser.ptype in [6, 7]) and not (chooser.num_mand > 0 and alt.tot_tours == 4 and chooser.ptype in [3, 4, 5, 6, 7]) and not (chooser.num_mand > 0 and alt.tot_tours > 4 and chooser.ptype in [3, 4, 5, 6, 7]) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours == 3 and chooser.ptype == 7) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours == 4 and chooser.ptype in [3, 5, 6, 7]) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours > 4 and chooser.ptype in [2, 3, 5, 6, 7])
+availability: not (alt.tot_tours > 5) and not (alt.tot_tours == 0 and chooser.num_mand == 0 and chooser.num_hh_joint_tours == 0) and not (alt.tot_tours == 5 and chooser.ptype in [2, 3, 4, 6, 7, 8]) and not (alt.tot_tours == 4 and chooser.ptype in [6, 7]) and not (chooser.num_mand > 0 and alt.tot_tours == 4 and chooser.ptype in [3, 4, 5, 6, 7]) and not (chooser.num_mand > 0 and alt.tot_tours > 4 and chooser.ptype in [3, 4, 5, 6, 7]) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours == 3 and chooser.ptype == 7) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours == 4 and chooser.ptype in [3, 5, 6, 7]) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours > 4 and chooser.ptype in [2, 3, 5, 6, 7])
 keys:
   ptype: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
 utilities:

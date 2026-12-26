@@ -6,9 +6,7 @@ with: {target: 0.1, constant: coef_av_target_share, tolerance: 0.001}
 # configs/resident/av_ownership.yaml; ActivitySim 1.6.0 has neither). Low and high income raise or lower the chance of
 # owning one, and coef_av_target_share is the constant that the kind av.target_share moves until the share of
 # households that own one is the step's target.
-model: av_ownership
 unit: households
-coefficients: av_ownership.csv
 alternatives: [owns_av, does_not_own_av]
 utilities:
 - p.coef_low_income[alt] * (chooser.income < 50000)

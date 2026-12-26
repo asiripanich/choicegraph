@@ -198,15 +198,36 @@ def test_the_segments_of_a_location_model_are_those_with_an_id(tmp_path):
 
 def test_a_sample_keeps_its_own_coefficients(tmp_path):
     """A region may calibrate the sample's distance apart from the model's: the two were in one file, the model's."""
-    name = "non_mandatory_tour_destination_sample.csv"
-    head, first, *rows = theirs("prototype_mtc", name).splitlines()
+    name = "non_mandatory_tour_destination"
+    head, first, *rows = theirs("prototype_mtc", f"{name}_sample.csv").splitlines()
     first = first.replace("coef_eatout_dist_0_2", "-9")
-    text = "\n".join([head, first, *rows])
-    variant(tmp_path, MTC, ["non_mandatory_tour_destination"], {name: text})
-    files = [f"non_mandatory_tour_destination{part}" for part in ("", "_sample")]
-    assert [model(tmp_path, name)["coefficients"] for name in files] == [f"{name}.csv" for name in files]
-    texts = [(tmp_path / f"out/packages/activitysim/models/{name}.csv").read_text(encoding="utf-8") for name in files]
-    assert [",-9.0" in text for text in texts] == [False, True]
+    variant(tmp_path, MTC, [name], {f"{name}_sample.csv": "\n".join([head, first, *rows])})
+    assert model(tmp_path, name)["sample"]["spec"] == f"{name}_sample.yaml"
+    files = [tmp_path / f"out/packages/activitysim/models/{name}{part}.csv" for part in ("", "_sample")]
+    assert [",-9.0" in file.read_text(encoding="utf-8") for file in files] == [False, True]
+
+
+def test_a_sample_with_the_models_terms_and_values_is_no_file_of_its_own(tmp_path):
+    """The rows that it lacks are named under leave_out:, but for the logsum's. A row that could not be converted keeps
+    the file, whose lint names it."""
+    head, *rows = theirs("prototype_mtc", "school_location_sample.csv").rstrip("\n").splitlines()
+    less = [row for row in rows if not row.startswith("util_dist_2_5")]
+    variants = {
+        "same": rows,
+        "less": less,
+        "bad": [*rows, "left,,@df.age.rank(),1,1,1"],
+        "more": [*rows, "near,,@_DIST<1,1,1,1"],
+    }
+    found = {}
+    for name, those in variants.items():
+        (tmp_path / name).mkdir()
+        text = "\n".join([head, *those])
+        report = variant(tmp_path / name, MTC, ["school_location"], {"school_location_sample.csv": text})
+        found[name] = {k: v for k, v in model(tmp_path / name, "school_location")["sample"].items() if k != "size"}
+        assert ("own spec" in report.models[-1].note) == ("spec" not in found[name])
+    draws = {"cap_at_available": True}
+    assert found["same"] == draws and found["less"] == {**draws, "leave_out": ["dist_2_5"]}
+    assert found["bad"] == found["more"] == {**draws, "spec": "school_location_sample.yaml"}
 
 
 def test_a_row_is_reported_under_the_file_that_it_is_in(tmp_path):
@@ -326,10 +347,10 @@ def test_arcs_parking_model_is_a_choice_of_the_zone_to_park_in(tmp_path):
     ran = [step for stage in package["steps"].values() for step in stage]
     assert ran.index("parking_location_choice") < ran.index("parked_trip_ends") < ran.index("trip_matrices")
     got = model(tmp_path, PARKING)
-    assert got["alternatives_from"] == "zones" and got["alternatives"] == ["zone"]
+    assert got["alternatives_from"] == "zones"
     assert got["filter"] == "chooser.is_park_eligible" and got["allow_zero_probs"] is True
     assert got["od"] == {"orig": "chooser.origin", "dest": "chooser.destination", "via": "alt"}
-    assert got["availability"]["zone"].startswith("alt.is_parking_zone and ")
+    assert got["availability"].startswith("alt.is_parking_zone and ")
     assert got["keys"]["parking_segment"]["from"] == "chooser.parking_segment"
     said = "\n".join(got["utilities"])
     for part in (

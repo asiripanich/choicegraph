@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import functools
+import re
 from pathlib import Path
 from typing import Any
 
@@ -114,15 +115,41 @@ def split_step(raw: dict) -> tuple[dict, dict, dict]:
     return settings, spec, solve
 
 
+_COEFFICIENT = re.compile(r"\bp\.[A-Za-z_]")
+
+
+def with_names(raw: dict, path: Path) -> dict:
+    """A model's file with the two names that it may leave out, as they are the file's own: `model:`, and `coefficients:`,
+    the CSV of that name, where the spec reads a coefficient. A file that holds no spec comes back as it is."""
+    if not (isinstance(raw.get("unit") or raw.get("chooser"), str) or "." in str(raw.get("type", ""))):
+        return raw
+    out = {"model": path.stem, **raw}
+    if "coefficients" not in out and _reads_coefficients(split_step(raw)[1]):
+        out["coefficients"] = f"{path.stem}.csv"
+    return out
+
+
+def _reads_coefficients(value: Any, key: object = "") -> bool:
+    """Whether anything in a spec is a coefficient: p.x in an expression, the scale of a nest, or coef: of a term that an
+    extension's own kind of spec has."""
+    if isinstance(value, dict):
+        return any(k == "nests" or _reads_coefficients(v, k) for k, v in value.items())
+    if isinstance(value, list):
+        return any(_reads_coefficients(v) for v in value)
+    return isinstance(value, str) and (key == "coef" or _COEFFICIENT.search(value) is not None)
+
+
 def read_spec_yaml(path: str | Path) -> Any:
-    """The spec of a model's file, without the step's settings (which core.steps.package_files reads)."""
+    """The spec of a model's file, with its names (`with_names`) and without the step's settings (which
+    core.steps.package_files reads)."""
     raw = read_yaml(path, kind="model")
-    return split_step(raw)[1] if isinstance(raw, dict) else raw
+    return split_step(with_names(raw, Path(path)))[1] if isinstance(raw, dict) else raw
 
 
 def model_file(path: Path) -> tuple[dict, dict, dict]:
-    """A model's file in its three parts (`split_step`), parsed once for as long as its text stays the same. Everyone
-    who asks gets the same mappings: read them, never change them (`read_spec_yaml` gives a copy to change)."""
+    """A model's file in its three parts (`split_step`), with the spec's names (`with_names`), parsed once for as long as
+    its text stays the same. Everyone who asks gets the same mappings: read them, never change them (`read_spec_yaml`
+    gives a copy to change)."""
     return _parts(path, path.read_text(encoding="utf-8"))
 
 
@@ -133,7 +160,7 @@ def _parts(path: Path, text: str) -> tuple[dict, dict, dict]:
         from .yaml_lines import shown  # here, as it reads YAML too
 
         raise SpecError(f"{shown(path)}: is not a mapping")
-    return split_step(raw)
+    return split_step(with_names(raw, path))
 
 
 @functools.lru_cache(maxsize=512)

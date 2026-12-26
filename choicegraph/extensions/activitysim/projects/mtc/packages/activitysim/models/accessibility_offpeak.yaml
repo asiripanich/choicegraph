@@ -1,7 +1,6 @@
 use: accessibility
 
 # Each option is a zone column: log(1 + the sum over destination zones of its expression).
-model: accessibility_offpeak
 unit: zones
 od:
   orig: chooser.zone_id

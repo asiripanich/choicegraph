@@ -21,7 +21,7 @@ import copy
 import difflib
 import functools
 import itertools
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -205,9 +205,10 @@ def _not_numbers(df: pl.DataFrame, cells: list[str]) -> str:
     return f"{', '.join(bad[:3])}{more}; every value and alternative cell is a number or blank" if bad else ""
 
 
-def as_coef_table(coefficients, model: str) -> pl.DataFrame:
-    """The coefficients of a spec as a table: given as one, as {name: value}, or as the CSV that its `coefficients:` names.
-    model: the spec's name, for the error when there is no such file."""
+def as_coef_table(coefficients, model: str, reads: Iterable[str] = ()) -> pl.DataFrame:
+    """The coefficients of a spec as a table: given as one, as {name: value}, or as the CSV of its own name or the one
+    that `coefficients:` names. model: the spec's name, and reads: its coefficients, for the error when there is no such
+    file."""
     if isinstance(coefficients, pl.DataFrame):
         return _normalise_coefs(coefficients)
     if isinstance(coefficients, dict):
@@ -215,7 +216,10 @@ def as_coef_table(coefficients, model: str) -> pl.DataFrame:
             pl.DataFrame({"name": list(coefficients), "value": [float(v) for v in coefficients.values()]})
         )
     if not Path(coefficients).is_file():
-        raise SpecError(f"{model}.coefficients: {coefficients} not found")
+        names = [f"p.{n}" for n in sorted(reads)]
+        shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+        holds = f"; it holds the values of {shown}, in the columns name, index and value" if names else ""
+        raise SpecError(f"{model}.coefficients: {coefficients} not found{holds}")
     return load_coefficients(coefficients)
 
 
@@ -1013,7 +1017,7 @@ def _compile_model(
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
         coefficients = spec.coefficients
-    table = as_coef_table(coefficients, spec.name)
+    table = as_coef_table(coefficients, spec.name, needed)
     have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:

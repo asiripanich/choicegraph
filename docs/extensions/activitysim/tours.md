@@ -33,7 +33,7 @@ one column per `<start>_<end>`). The project's spec is that file, unchanged, as 
 duration.
 
 ```yaml
-model: tour_scheduling_probabilistic
+# models/tour_scheduling_probabilistic.yaml
 unit: tours
 probabilities: {table: tour_scheduling_probs.csv, match: [purpose_id]}   # PROBS_JOIN_COLS
 ```
@@ -48,13 +48,12 @@ declares the tours link `origin` (`tours: {links: {origin: {to: zones}}}`), whic
 household models leave out because they start every tour from home:
 
 ```yaml
-model: tour_od_choice
+# models/tour_od_choice.yaml
 unit: tours
 alternatives_from: zones
 od: {orig: chooser.origin, period: AM}
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: tour_od_choice_sample.yaml}   # SAMPLE_SIZE, SAMPLE_SPEC
-alternatives: [zone]
+sample: {size: 30}                          # SAMPLE_SIZE
 utilities:
   - log(1 + dest.size_term)
   - orig.colonia_pop_accessibility
@@ -137,8 +136,8 @@ ActivitySim; for each household size the mixed tours took the same number of peo
 `activitysim.joint_tour_destination` then picks each joint tour's destination zone and
 sets `tours.destination`. ActivitySim runs its non-mandatory destination spec here, one
 segment per tour type, so the MTC spec indexes the distance and size coefficients by
-`chooser.tour_type` (`non_mandatory_tour_destination.csv`) and draws 30 zones from
-`non_mandatory_tour_destination_sample.yaml`. ActivitySim's mode choice logsum sees only
+`chooser.tour_type` (`non_mandatory_tour_destination.csv`) and draws 30 zones with the
+same utility without its logsum. ActivitySim's mode choice logsum sees only
 the tour person's columns, not the tour, so it is worked out for a tour that is not
 joint, has one participant, leaves and returns in the midday period and lasts no time;
 the spec fixes the last two with `logsum_inputs`. Over 4 seeds the mean distance from
@@ -200,8 +199,8 @@ all |z| < 1.2).
 
 `activitysim.atwork_subtour_destination` then picks each subtour's zone from the
 person's workplace with `atwork_subtour_destination.yaml`: distance, the atwork size term
-(0.742 RETEMPN + 0.258 HEREMPN) and the tour mode logsum, among 30 zones drawn from the
-sample spec. As in ActivitySim, the logsum's choosers carry the person's columns and the
+(0.742 RETEMPN + 0.258 HEREMPN) and the tour mode logsum, among 30 zones drawn without
+the logsum. As in ActivitySim, the logsum's choosers carry the person's columns and the
 atwork purpose but no parent tour. Over 4 seeds the mean distance from the workplace was
 0.70 miles here and 0.71 in ActivitySim (1.4 se), with 11.9% and 11.2% in the workplace
 zone.

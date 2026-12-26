@@ -20,8 +20,8 @@ Read a reference page when you need its rules, not all of them first:
 ## Steps
 
 1. **Find the model.** A package lists its steps by name under `steps:` in `packages/NAME/package.yaml`,
-   and the spec of `tour_mode_choice` is `packages/NAME/models/tour_mode_choice.yaml`. Keys above `model:` in that
-   file (`with:`, `as:`, `kind:`, `link:`, `use:`) are the step's settings, not the spec's. A project that `extends:` another finds
+   and the spec of `tour_mode_choice` is `packages/NAME/models/tour_mode_choice.yaml`. The keys `with:`, `as:`, `kind:`,
+   `link:` and `use:` above the spec in that file are the step's settings, not the spec's. A project that `extends:` another finds
    each file in its own `packages/NAME/` first, then in each parent, then in the installed extension, so a new project
    holds no specs of its own. `choicegraph config PROJECT` prints the parent's folder on its `extends` line: read the
    spec there. To change it, run `choicegraph copy MODEL` in the project: it copies the `.yaml` and its `.csv` into the
@@ -80,7 +80,9 @@ Read a reference page when you need its rules, not all of them first:
   (`for alt in transit:` writes one block for each alternative of a set).
 - **Fixed numbers are constants, not coefficients.** Write `c.cost_per_mile` and give the number in
   `constants.yaml`. A coefficient is an estimated value; a constant is not.
-- **Values never go in the spec.** A `p.` name needs a `coefficients:` CSV with a row for it.
+- **Values never go in the spec.** A `p.` name needs a row in the CSV of the spec's own name (`tour_mode.csv` beside
+  `tour_mode.yaml`). The spec has a `coefficients:` line only to read another CSV, and a `model:` line only for another
+  name than its file's.
 - **Changing a few values of a parent's or a starter's CSV:** don't copy the CSV. Write `coefficients: {MODEL: rows.csv}`
   in `project.yaml`, a CSV (`name,index,value`) with only the changed rows; `index` ends in the alternative when the
   value differs by alternative (`work/WALK`). Every model that reads that CSV, for a logsum too, gets the new values. To
@@ -110,11 +112,9 @@ Add a parking cost term to a mode choice. The column `dest.parking_cost` is a zo
 coefficient row:
 
 ```yaml spec
-model: tour_mode
-type: mnl
+# tour_mode.yaml, with its coefficients in tour_mode.csv
 unit: tours
 od: {orig: chooser.home_zone, dest: chooser.dest_zone, period: chooser.period}
-coefficients: tour_mode.csv
 
 alternatives: [drive_alone, walk]
 attributes:

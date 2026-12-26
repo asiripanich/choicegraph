@@ -94,12 +94,6 @@ def _load_model(path: Path, filter: str | None, name: str | None, folders: tuple
         return find_spec_type(raw["type"]).load(path, folders)
     if "chooser" in raw and "utility" in raw:
         model = parse_entity_choice(raw, str(path))
-        if not model.spec.coefficients and model.spec.parameter_names():
-            names = ", ".join("p." + n for n in sorted(model.spec.parameter_names()))
-            raise SpecError(
-                f"{model.name}: the utility uses {names}; give their values in a coefficient CSV: "
-                f"coefficients: {model.name}.csv (columns name, index, value)"
-            )
         if model.spec.coefficients:
             found = named_file(path, model.spec.coefficients, folders)
             object.__setattr__(model.spec, "coefficients", str(found))
@@ -165,7 +159,8 @@ class Models:
 
     def compile(self, model: ChoiceModel | EntityChoice | ExtensionModel, step: ModelStep) -> Any:
         """The step's model compiled, or one made from it (a sample of another size)."""
-        return compile_any(model, _logsum_models(model, self.declarations.packages[step.package], self.decl.constants))
+        pkg = self.declarations.packages[step.package]
+        return compile_any(model, _logsum_models(model, step.target, pkg, self.decl.constants))
 
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
@@ -181,9 +176,9 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
             object.__setattr__(spec, "coefficients", str(found.resolve()))
 
 
-def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
+def _logsum_models(model, of: str, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
     """The compiled models whose logsums a spec reads (logsums: name: file.yaml), each
-    with its own logsum models and the project's coefficients overlay."""
+    with its own logsum models and the project's coefficients overlay. of: the spec's own file."""
     if isinstance(model, (EntityChoice, ExtensionModel)):
         return {}
     wanted = sorted({r.name for r in model.requires() if r.ns == "logsum"})
@@ -199,14 +194,14 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
         with at_file(path):  # an error names the sub-model's own file, not that of the model that reads it
             _overlay_coefficients(sub, pkg, path)
             overlay_constants(sub, constants)
-            out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
+            out[name] = compile_any(sub, _logsum_models(sub, path, pkg, constants, (*seen, model.name)))
 
     for name, path in model.logsums.items():
         if name in seen:
             raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
         add(name, load_logsum_spec(model, name), path)
     if model.sample:
-        add(SAMPLE_KEY, load_sample_spec(model), model.sample.spec)
+        add(SAMPLE_KEY, load_sample_spec(model), model.sample.spec or of)
     if model.logsum_via and seen:  # a model chosen from has its own via zone; one whose logsum is read draws it
         add(VIA_KEY, load_via_spec(model), model.logsum_via)
     return out

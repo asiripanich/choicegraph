@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from .._yaml import NOT_YAML, load_yaml
+from .._yaml import NOT_YAML, load_yaml, with_names
 from ..errors import SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
@@ -623,7 +623,7 @@ class Workspace:
                 raise EditError(f"{step_id} reads no spec {file}")
             spec = named_file(own, file, tuple(pkg.roots))
         raw = load_yaml(plain(read(spec))) or {}
-        name = raw.get("coefficients") if isinstance(raw, dict) else None
+        name = with_names(raw, spec).get("coefficients") if isinstance(raw, dict) else None
         return pkg, spec, (_coefficients(pkg, spec, name) if isinstance(name, str) else None)
 
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:

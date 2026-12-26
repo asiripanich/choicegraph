@@ -10,7 +10,7 @@ is a column, and its utility is the expression for one origin and destination, w
 columns. Columns at other periods go in a second spec:
 
 ```yaml
-model: accessibility_peak
+# models/accessibility_peak.yaml
 unit: zones
 od: {orig: chooser.zone_id, period: AM, back_period: PM}
 coefficients: accessibility.csv          # the constants: dispersion_auto, ...
@@ -301,7 +301,7 @@ chooses among zones from the origin in the chooser column its `od` block names
 (`od: {orig: chooser.origin}`); the kind runs it once for every zone where the zones
 column `origins` is true or above 0, with that zone in the column, and each tour draws
 one of all the (origin, destination) pairs from a single logit. With `sample:` the
-sample spec is run from every origin, each tour draws sample.size pairs from all of
+sample model is run from every origin, each tour draws sample.size pairs from all of
 them at once, and the spec computes utilities for the drawn pairs with the correction for sampling, as
 ActivitySim samples its od pairs. A tour that can go nowhere from one origin takes a pair of
 another; a tour with no pair at all stops the run. The choice sets the tours links `origin` and

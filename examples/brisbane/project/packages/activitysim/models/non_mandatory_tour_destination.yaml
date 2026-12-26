@@ -1,12 +1,10 @@
 # Where a tour goes that is not to work or school.
-model: non_mandatory_tour_destination
 unit: tours
 filter: chooser.tour_category == 'non_mandatory'
 alternatives_from: zones
 od: {orig: chooser.origin, period: MD}
-coefficients: non_mandatory_tour_destination.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: non_mandatory_tour_destination_sample.yaml, cap_at_available: true}
+sample: {size: 30, cap_at_available: true}
 prepare:
   derived:   # what the mode choice logsum reads
     purpose: tour_type
@@ -24,7 +22,6 @@ prepare:
     after_covid: person.household.after_covid
     cheap_fares: person.household.cheap_fares
 
-alternatives: [zone]
 keys:
   tour_type: {from: chooser.tour_type, values: [escort, shopping, eatout, othmaint, social, othdiscr]}
 attributes:
@@ -41,5 +38,4 @@ utilities:
 labels:
   distance: [CAR_DIST]
   ease of travel: [mode_logsum]
-availability:
-  zone: dest.in_use
+availability: dest.in_use

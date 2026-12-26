@@ -3,10 +3,8 @@
 # children in the car. A child's own school tour still draws stops, which activitysim.school_escort_trips then replaces.
 # Left out, because they never apply: the terms for driving alone, shared rides and transit, which look for mode
 # names ABM3 does not have (SOV, HOV2, WALK_TRANSIT), and the terms for 2016.
-model: stop_frequency
 type: mnl
 unit: tours
-coefficients: stop_frequency.csv
 files: {stop_alts: stop_frequency_alternatives.csv}
 prepare:
   derived:

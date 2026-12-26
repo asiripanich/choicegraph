@@ -43,9 +43,11 @@ import operator
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from ._near import near
 from .data import key_text
 from .errors import SpecError, not_imported
 from .labels import check_labels, parse_labels
@@ -65,6 +67,7 @@ from .spec_tree import (
     Ref,
     Term,
     attribute_tree,
+    is_constant_name,
     is_zero,
     own_destination,
     parse_expr,
@@ -230,11 +233,12 @@ class Sequence:
 
 @dataclass(frozen=True)
 class Sample:
-    """`sample: {size: 30, spec: x_sample.yaml}` on a destination model: each chooser
-    draws `size` alternatives, with replacement, from the probabilities of the simpler
-    sample model, and chooses among the ones drawn, as ActivitySim does. The utility
+    """`sample: {size: 30}` on a destination model: each chooser draws `size` alternatives, with replacement, from the
+    probabilities of a simpler model, and chooses among the ones drawn, as ActivitySim does. The utility
     gains min(log(pick_count / prob), 60) for each drawn alternative, the correction
     for sampling, and the model's logsums are worked out for drawn pairs only.
+    The simpler model is the model itself without the terms that read a logsum, or a coefficient that leave_out: names
+    (`own_sample`); or another one, spec: x_sample.yaml.
     cap_at_available: draw no more often than the alternatives the sample model
     makes available to the chooser. correction: false leaves the correction out.
 
@@ -246,10 +250,18 @@ class Sample:
     poisson in a project that runs with method: eet."""
 
     size: int
-    spec: str  # path, resolved relative to the spec file
+    spec: str | None = None  # path, resolved relative to the spec file; None: the model's own utility, less leave_out
+    leave_out: tuple[str, ...] = ()  # coefficients, or patterns of them (calib_*)
     cap_at_available: bool = False
     correction: bool = True
     method: str | None = None  # replacement, poisson, or None: the run's default
+
+    @property
+    def drawn_by(self) -> str:
+        """The model that draws it, for a message."""
+        if self.spec is not None:
+            return Path(self.spec).name
+        return " and ".join(["its own utility without its logsums", *self.leave_out])
 
 
 SAMPLE_METHODS = ("replacement", "poisson")
@@ -257,7 +269,7 @@ SAMPLE_METHODS = ("replacement", "poisson")
 GRID_KEYS = ("grid", "columns")
 PREPARE_KEYS = ("derived", "python", "adds")
 PROBABILITY_KEYS = ("table", "match", "between")
-SAMPLE_KEYS = ("size", "spec", "cap_at_available", "correction", "method")
+SAMPLE_KEYS = ("size", "leave_out", "spec", "cap_at_available", "correction", "method")
 SEQUENCE_KEYS = ("rounds", "timetable", "previous_by", "carry", "keep", "inside")
 SHADOW_KEYS = ("supply", "segment", "balance")
 
@@ -618,8 +630,10 @@ def model_name(raw: dict) -> str:
 
 
 def _parse_names(raw: dict, where: str) -> list[str]:
-    """alternatives: their names. [0, 1, 2] are named "0", "1", "2"."""
-    listed = raw.get("alternatives")
+    """alternatives: their names. [0, 1, 2] are named "0", "1", "2". With alternatives_from: zones one name stands for
+    every row of the table; left out, it is the table's."""
+    table = raw.get("alternatives_from")
+    listed = raw.get("alternatives", [table] if isinstance(table, str) else None)
     if not isinstance(listed, list) or not listed:
         raise SpecError(f"{where}: alternatives must be a list of names")
     alts = [str(a) for a in listed]
@@ -651,8 +665,11 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     assert isinstance(written, list)
     if "base" in raw:
         raise SpecError(f"{where}.base: not used; leave the base alternative's cells blank in the coefficients CSV")
-    if isinstance(raw.get("availability"), dict):
-        raw = {**raw, "availability": {str(a): v for a, v in raw["availability"].items()}}
+    rules = raw.get("availability")
+    if isinstance(rules, dict):
+        raw = {**raw, "availability": {str(a): v for a, v in rules.items()}}
+    elif rules is not None:  # one for every alternative
+        raw = {**raw, "availability": dict.fromkeys(alts, rules)}
 
     sets = {k: [str(m) for m in v] for k, v in (raw.get("sets") or {}).items()}
     for s, members in sets.items():
@@ -1107,13 +1124,20 @@ def _parse_logsum_via(raw, od: dict, where: str) -> str | None:
 def _parse_sample(raw, where: str) -> Sample | None:
     if raw is None:
         return None
-    if not isinstance(raw, dict) or not {"size", "spec"} <= set(raw) <= set(SAMPLE_KEYS):
-        raise SpecError(f"{where}: expected size: and spec:, e.g. sample: {{size: 30, spec: x_sample.yaml}}")
-    size, spec = raw["size"], str(raw["spec"])
+    if not isinstance(raw, dict) or not {"size"} <= set(raw) <= set(SAMPLE_KEYS):
+        raise SpecError(f"{where}: expected size:, e.g. sample: {{size: 30}}, and any of {', '.join(SAMPLE_KEYS[1:])}")
+    size, spec, left = raw["size"], raw.get("spec"), raw.get("leave_out")
     if isinstance(size, bool) or not isinstance(size, int) or size < 1:
         raise SpecError(f"{where}.size: expected a whole number of draws, at least 1; got {size!r}")
-    if not spec.endswith(".yaml"):
+    if spec is not None and not str(spec).endswith(".yaml"):
         raise SpecError(f"{where}.spec: expected a spec file (.yaml); got {spec!r}")
+    names = [left] if isinstance(left, str) else [] if left is None else left
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        raise SpecError(f"{where}.leave_out: expected names of coefficients, e.g. [calib_*]; got {left!r}")
+    if spec is not None and names:
+        raise SpecError(
+            f"{where}: leave_out: is for a sample by the model's own utility; {spec} has a utility of its own"
+        )
     flags = {"cap_at_available": raw.get("cap_at_available", False), "correction": raw.get("correction", True)}
     for name, flag in flags.items():
         if not isinstance(flag, bool):
@@ -1121,7 +1145,50 @@ def _parse_sample(raw, where: str) -> Sample | None:
     method = raw.get("method")
     if method is not None and method not in SAMPLE_METHODS:
         raise SpecError(f"{where}.method: expected {' or '.join(SAMPLE_METHODS)}; got {method!r}")
-    return Sample(size, spec, method=method, **flags)
+    return Sample(size, None if spec is None else str(spec), tuple(names), method=method, **flags)
+
+
+def own_sample(model: ChoiceModel) -> ChoiceModel:
+    """The model that draws the sample of one whose `sample:` names no spec: its own utility, less each term that reads
+    a logsum or a coefficient under `leave_out:`."""
+    assert model.sample is not None
+    (alt,), where = model.alternatives, f"{model.name}.sample"
+    way_out = f"give it a model of its own, e.g. sample: {{size: {model.sample.size}, spec: {model.name}_sample.yaml}}"
+    if alt.available is not None and (read := sorted(r.name for r in alt.available.refs if r.ns == "logsum")):
+        raise SpecError(f"{where}: availability: reads logsum.{read[0]}, and a sample is drawn without it; {way_out}")
+    items: list[tuple[ast.AST | None, tuple[Term, ...]]] = []
+    written, met = list[str](), set[str]()  # met: the names of leave_out: that a term reads
+    for text, tree, terms in zip(model.written, alt.items, alt.item_terms):
+        parts = [t.expr for t in terms] + [model.effective[t.coef] for t in terms if t.coef is not None]
+        names = {read.name for part in parts for read in part.param_reads if not is_constant_name(read.name)}
+        out = {left for left in model.sample.leave_out if any(fnmatchcase(name, left) for name in names)}
+        met |= out
+        if not out and not any(r.ns == "logsum" for part in parts for r in part.refs):
+            items.append((tree, terms))
+            written.append(text)
+    if unread := [left for left in model.sample.leave_out if left not in met]:
+        have = near(unread[0], model.parameter_names())
+        raise SpecError(f"{where}.leave_out: no term reads a coefficient {unread[0]!r}{have}")
+    if not items:
+        raise SpecError(f"{where}: no term is left to draw it with; {way_out}")
+    return replace(
+        model,
+        name=f"{model.name}_sample",
+        alternatives=(_alternative(alt.name, items, alt.available),),
+        effective={t.coef: model.effective[t.coef] for _, terms in items for t in terms if t.coef is not None},
+        written=tuple(written),
+        filter=None,  # it draws for the choosers that the model has filtered already
+        prepare=None,
+        sample=None,
+        shadow_pricing=None,  # the prices reach the draws from the model itself
+        sequence=None,
+        logsums={},
+        logsum_inputs={},
+        logsum_via=None,
+        labels={},
+        reasons=None,
+        notes=(),
+    )
 
 
 def _parse_logsums(raw, where: str) -> dict:

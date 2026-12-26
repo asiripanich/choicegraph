@@ -3,14 +3,12 @@ use: mandatory_tour_scheduling
 # Terms with coefficients of 0 are left out, the tour mode choice logsum's among them. Kept from ABM3 because its
 # coefficients were calibrated with it: the age groups' length terms look at when the tour starts, not at its
 # length, to tell short from long.
-model: mandatory_tour_scheduling_school
 type: mnl
 unit: tours
 filter: chooser.tour_type == 'school' and not person.is_university
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: mandatory_tour_scheduling_school.csv
 prepare:
   derived:
     age: person.age
@@ -20,7 +18,6 @@ attributes:
   returns_early: max(29 - alt.end, 0)
   returns_late: max(alt.end - 29, 0)
   from_8_hours: abs(alt.duration - 16)
-alternatives: [tdd]
 utilities:
 - p.age_0_to_5_leaves_early * (chooser.age <= 5) * leaves_early
 - p.age_13_to_15_leaves_early * (13 <= chooser.age <= 15) * leaves_early
@@ -56,5 +53,4 @@ utilities:
 - p.length_18 * (alt.duration == 18)
 - p.length_over_18 * (alt.duration > 18)
 - p.length_over_19_each * max(alt.duration - 19, 0)
-availability:
-  tdd: tt.fits
+availability: tt.fits

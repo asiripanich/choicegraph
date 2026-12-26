@@ -485,6 +485,8 @@ PACKAGE = obj(
 ENTITIES_FILE = obj({"entities": ENTITIES})
 
 # ---------------------------------------------------------------- model specs
+_MODEL_NAME = described(STR, "the model's name, where it is not the file's")
+_COEFFICIENTS = described(STR, "the coefficients CSV, where it is not the one with the file's name")
 _UTILITY = {
     "type": "array",
     "items": {"type": ["string", "number"], "description": "one term"},
@@ -494,10 +496,13 @@ _UTILITY = {
 _BALANCE = {"enum": list(BALANCES)}
 CHOICE_SPEC = obj(
     {
-        "model": described(STR, "the model's name"),
+        "model": _MODEL_NAME,
         "unit": described(STR, "the table of choosers"),
         "type": {"enum": ["mnl", "nested_logit"]},
-        "alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
+        "alternatives": described(
+            {"type": "array", "items": {"type": ["string", "integer"]}},
+            "their names; left out where alternatives_from: names a table, whose rows they are",
+        ),
         "allow_zero_probs": described(
             {"type": "boolean"},
             "choosers with no available alternative make no choice (no link is set) instead of stopping the run",
@@ -530,13 +535,17 @@ CHOICE_SPEC = obj(
             **_UTILITY,
             "description": "one list of terms for every alternative; p.name[alt] is a CSV column per alternative",
         },
-        "availability": EXPRS,
+        "availability": {
+            "anyOf": [STR, EXPRS],
+            "description": "when an alternative may be chosen: one condition for all of them, or one for each, by its "
+            "name or for x in set",
+        },
         "attributes": {
             "type": "object",
             "additionalProperties": {"anyOf": [EXPR, EXPRS]},
             "description": "data names: for every alternative, or under an alternative or for x in set",
         },
-        "coefficients": described(STR, "the coefficients CSV"),
+        "coefficients": _COEFFICIENTS,
         "filter": EXPR,
         "not_imported": NOT_IMPORTED,
         "nests": {
@@ -557,13 +566,17 @@ CHOICE_SPEC = obj(
         "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
         "sample": obj(
             {
-                "size": INT,
-                "spec": STR,
+                "size": described(INT, "how many alternatives each chooser draws"),
+                "leave_out": described(
+                    NAMES,
+                    "coefficients whose terms the draw leaves out besides those of a logsum; calib_* takes several",
+                ),
+                "spec": described(STR, "a spec of its own that draws the sample, in place of the model's own utility"),
                 "cap_at_available": BOOL,
                 "correction": BOOL,
                 "method": {"enum": list(SAMPLE_METHODS)},
             },
-            ("size", "spec"),
+            ("size",),
         ),
         "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": _BALANCE}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
@@ -577,12 +590,12 @@ CHOICE_SPEC = obj(
         ),
         "reasons": REASONS,
     },
-    ("model", "unit"),
+    ("unit",),
     "a choice model: alternatives and their utilities, or a probabilities table",
 )
 ENTITY_SPEC = obj(
     {
-        "model": STR,
+        "model": _MODEL_NAME,
         "chooser": described(STR, "the choosing entity, optionally with a filter"),
         "alternatives": STR,
         "utility": _UTILITY,
@@ -591,11 +604,11 @@ ENTITY_SPEC = obj(
             {"supply": STR, "demand": STR, "balance": _BALANCE},
             ("supply",),
         ),
-        "coefficients": STR,
+        "coefficients": _COEFFICIENTS,
         "description": STR,
         "reasons": REASONS,
     },
-    ("model", "chooser", "alternatives", "utility"),
+    ("chooser", "alternatives", "utility"),
     "a choice among another entity's rows (chooser: and utility:)",
 )
 _PLAIN_MODEL = {

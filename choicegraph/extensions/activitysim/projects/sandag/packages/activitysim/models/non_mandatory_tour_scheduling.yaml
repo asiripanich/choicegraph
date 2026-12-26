@@ -2,7 +2,6 @@
 # here they are one set with coefficients by tour type: what stretches or shortens a tour from its usual length,
 # then constants for the usual half hours, and for what comes before and after them a constant and a slope
 # (<name>_each). Terms with coefficients of 0 are left out.
-model: non_mandatory_tour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'non_mandatory'
@@ -10,7 +9,6 @@ logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: non_mandatory_tour_scheduling.csv
 prepare:
   python: waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
@@ -56,7 +54,6 @@ attributes:
   free_time: log(30 * tt.longest_free / chooser.tours_left) / log(10)
 keys:
   tour_type: {from: chooser.tour_type, values: [escort, shopping, othmaint, eatout, social, othdiscr]}
-alternatives: [tdd]
 utilities:
   - p.mode_choice_logsum[tour_type] * logsum.tour_mode_choice
   - p.shorter_miles[tour_type] * chooser.miles * shorter
@@ -153,7 +150,6 @@ utilities:
   - p.unlikely * (chooser.is_outbound_pure_escort and alt.start != chooser.start)
   - p.unlikely * (chooser.is_outbound_pure_escort and 0 < chooser.next_pure_escort_start < alt.end)
   - p.unlikely * (chooser.is_inbound_pure_escort and alt.end != chooser.end)
-availability:
-  tdd: tt.fits
+availability: tt.fits
 logsum_inputs:
   tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period, duration: alt.logsum_duration}

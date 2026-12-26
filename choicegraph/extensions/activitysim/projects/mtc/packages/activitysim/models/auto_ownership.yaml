@@ -1,9 +1,7 @@
-model: auto_ownership
 type: mnl
 unit: households
 od:
   orig: chooser.home_zone_id
-coefficients: auto_ownership.csv
 alternatives:
 - 0
 - 1

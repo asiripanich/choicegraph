@@ -1,10 +1,8 @@
 with: {force: true}
 
 # Parties that do not fit draw again.
-model: joint_tour_participation
 type: mnl
 unit: joint_tour_participants
-coefficients: joint_tour_participation.csv
 prepare:
   python: windows.participant_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]

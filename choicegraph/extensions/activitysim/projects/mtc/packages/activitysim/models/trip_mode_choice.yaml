@@ -1,6 +1,5 @@
 # Trip destination also uses it for its two mode choice logsums, with trip_period from its own prepare: block.
 # The taxi and TNC wait times are the clipped means of ActivitySim's lognormal draws.
-model: trip_mode_choice
 type: nested_logit
 unit: trips
 od:
@@ -8,7 +7,6 @@ od:
   dest: chooser.destination
   period: chooser.trip_period
   back_period: chooser.trip_period
-coefficients: trip_mode_choice.csv
 prepare:
   derived:
     trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))

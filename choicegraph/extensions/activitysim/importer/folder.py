@@ -16,6 +16,7 @@ from typing import Any
 import polars as pl
 import yaml
 
+from ...._yaml import with_names
 from .annotate import LINKS
 from .configs import extension_yaml
 from .lots import LINK
@@ -37,16 +38,32 @@ class _Yaml:
     folded: bool = False  # long strings run over several lines, not as | blocks
     settings: dict = field(default_factory=dict)  # the step's, above them all
 
-    def text(self) -> str:
+    def text(self, name: str) -> str:
+        """name: the file's, without .yaml."""
         head = _folded(self.settings) if self.settings else ""
         if not self.body:
             return head
         comment = f"# {self.comment}\n" if self.comment else ""
-        return (head and head + "\n") + comment + (_folded if self.folded else dump_yaml)(self.body)
+        return (head and head + "\n") + comment + (_folded if self.folded else dump_yaml)(_said_once(self.body, name))
 
 
 def _folded(body: dict) -> str:
     return yaml.dump(body, sort_keys=False, width=110)
+
+
+def _said_once(body: dict, name: str) -> dict:
+    """A spec without what its file's name says, its own name and that of its CSV, and without the one alternative that
+    stands for the rows of a table."""
+    out = dict(body)
+    if isinstance(out.get("alternatives_from"), str) and "alternatives" in out:
+        (row,) = out.pop("alternatives")
+        if "availability" in out:
+            out["availability"] = out["availability"][row]
+    for key in ("model", "coefficients"):
+        less = {k: v for k, v in out.items() if k != key}
+        if with_names(less, Path(f"{name}.yaml")).get(key) == out.get(key):
+            out = less
+    return out
 
 
 class ModelsFolder:
@@ -84,7 +101,7 @@ class ModelsFolder:
     def write(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         for name, spec in self._specs.items():
-            (folder / f"{name}.yaml").write_text(spec.text(), encoding="utf-8")
+            (folder / f"{name}.yaml").write_text(spec.text(name), encoding="utf-8")
         for name, content in self._others.items():
             if isinstance(content, bytes):
                 (folder / name).write_bytes(content)

@@ -305,7 +305,7 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
     from ...engine import load_coefficients
 
     if prefix:
-        yield (*_sub(model, prefix, pkg, where), changes)
+        yield (*_sub(model, target, prefix, pkg, where), changes)
         return
     if not isinstance(model, ExtensionModel):
         (spec,) = specs_of(model)
@@ -373,7 +373,7 @@ def cells(pkg: PackageDecl, model: str) -> list[Cell]:
                 load_sample_spec(loaded) if prefix == "sample" else load_logsum_spec(loaded, prefix[len("logsum.") :])
             )
             if spec.coefficients:
-                parts.append((f"{prefix}.", *_sub(loaded, prefix, pkg, model)))
+                parts.append((f"{prefix}.", *_sub(loaded, step.target, prefix, pkg, model)))
     out: list[Cell] = []
     of: dict[str, Path] = {}  # name -> the file a changed row of that name goes to: the first that has it (`_parts`)
     for prefix, spec, path in parts:
@@ -396,10 +396,10 @@ def cells(pkg: PackageDecl, model: str) -> list[Cell]:
     return list(dict.fromkeys(out))
 
 
-def _sub(model, prefix: str, pkg: PackageDecl, where: str) -> tuple[ChoiceModel, Path]:
-    """The spec `sample` or `logsum.<name>` names, and its coefficients file."""
+def _sub(model, target, prefix: str, pkg: PackageDecl, where: str) -> tuple[ChoiceModel, Path]:
+    """The spec `sample` or `logsum.<name>` names, and its coefficients file. target: the model's own file."""
     if isinstance(model, ChoiceModel) and prefix == "sample" and model.sample is not None:
-        spec, path = load_sample_spec(model), model.sample.spec
+        spec, path = load_sample_spec(model), model.sample.spec or target
     elif isinstance(model, ChoiceModel) and prefix.removeprefix("logsum.") in model.logsums:
         name = prefix.removeprefix("logsum.")
         path = model.logsums[name]

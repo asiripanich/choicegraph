@@ -217,10 +217,10 @@ def test_lint_checks_the_specs_a_spec_names(tmp_path):
 
 def test_the_specs_a_spec_names_are_its_sample_its_logsums_and_its_members_models():
     models = Path(str(files("choicegraph.extensions.activitysim"))) / "projects/mtc/packages/activitysim/models"
-    named = {n: {f.stem for f in with_named_specs(models / f"{n}.yaml")} - {n} for n in ("cdap", "school_location")}
+    named = {n: {f.stem for f in with_named_specs(models / f"{n}.yaml")} - {n} for n in ("cdap", "trip_destination")}
     assert named == {
         "cdap": {"cdap_indiv", "cdap_extra"},
-        "school_location": {"school_location_sample", "tour_mode_choice"},
+        "trip_destination": {"trip_destination_sample", "trip_mode_choice"},
     }
 
 

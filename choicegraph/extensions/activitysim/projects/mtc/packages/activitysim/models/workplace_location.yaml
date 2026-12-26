@@ -1,11 +1,9 @@
-model: workplace_location
 unit: persons
 filter: chooser.is_worker
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
-coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
+sample: {size: 30, cap_at_available: true}
 shadow_pricing:         # employment less 10% external workers
   method: simulation
   max_iterations: 10
@@ -36,7 +34,6 @@ prepare:
     escortees_in_car: 0
     free_parking_available: "False"
 
-alternatives: [zone]
 keys:
   income_segment: {from: chooser.income_segment, values: [1, 2, 3, 4]}
 utilities:
@@ -59,5 +56,4 @@ labels:
   distance: [DIST]
   jobs: [RETEMPN, FPSEMPN, HEREMPN, OTHEMPN, AGREMPN, MWTEMPN]
   ease of travel: [mode_logsum]
-availability:
-  zone: dest.RETEMPN + dest.FPSEMPN + dest.HEREMPN + dest.OTHEMPN + dest.AGREMPN + dest.MWTEMPN > 0
+availability: dest.RETEMPN + dest.FPSEMPN + dest.HEREMPN + dest.OTHEMPN + dest.AGREMPN + dest.MWTEMPN > 0

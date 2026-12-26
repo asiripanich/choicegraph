@@ -1,9 +1,7 @@
 # The tours a worker makes from the workplace during a work tour. They come back to it.
-model: atwork_subtour_frequency
 type: mnl
 unit: tours
 filter: chooser.tour_type == 'work'
-coefficients: atwork_subtour_frequency.csv
 files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}
 prepare:
   derived:

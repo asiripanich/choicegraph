@@ -1,11 +1,9 @@
-model: atwork_subtour_destination
 unit: tours
 filter: chooser.tour_category == 'atwork'
 alternatives_from: zones
 od: {orig: chooser.origin, period: MD}
-coefficients: atwork_subtour_destination.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: atwork_subtour_destination_sample.yaml, cap_at_available: true}
+sample: {size: 30, cap_at_available: true}
 
 prepare:
   derived:
@@ -27,7 +25,6 @@ prepare:
     is_escort: "False"
     free_parking_available: "False"
 
-alternatives: [zone]
 utilities:
   - p.dist_0_1 * clip(od.DIST, 0, 1)
   - p.dist_1_2 * clip(od.DIST - 1, 0, 1)
@@ -40,7 +37,6 @@ labels:
   distance: [DIST]
   places to go: [RETEMPN, HEREMPN]
   ease of travel: [mode_logsum]
-availability:
-  zone: dest.RETEMPN + dest.HEREMPN > 0
+availability: dest.RETEMPN + dest.HEREMPN > 0
 logsum_inputs:
   tour_mode_choice: {duration: 0, number_of_participants: 1}

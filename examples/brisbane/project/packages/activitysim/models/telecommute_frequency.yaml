@@ -1,10 +1,8 @@
 # How many days a week a worker who goes out to work stays at home for it. The survey asks since mid-2020. It knows a
 # workplace only for those who went there that day, who are the ones that stay at home less, so the way to work is not here.
-model: telecommute_frequency
 type: mnl
 unit: persons
 filter: chooser.is_worker and not chooser.home_worker
-coefficients: telecommute_frequency.csv
 prepare:
   derived:
     km_to_city: household.home_zone_id.km_to_city

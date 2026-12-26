@@ -2,7 +2,6 @@ use: mandatory_tour_scheduling
 
 # Half hours: the usual start is 11 (8:00 to 8:30), the usual length 8, up to a limit. ABM3's terms for a first
 # school tour with a work tour after it never apply (work comes first when a person makes both); left out.
-model: mandatory_tour_scheduling_univ
 type: mnl
 unit: tours
 filter: chooser.tour_type == 'school' and person.is_university
@@ -10,7 +9,6 @@ logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: mandatory_tour_scheduling_univ.csv
 prepare:
   python: waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
@@ -45,7 +43,6 @@ attributes:
   short: clip(8 - alt.duration, 0, 6)
   long: clip(alt.duration - 8, 0, 28)
   first_of_several: chooser.tour_count > 1 and chooser.tour_num == 1   # the next is a school tour too
-alternatives: [tdd]
 utilities:
 - p.mode_choice_logsum * logsum.tour_mode_choice
 - p.income_under_25k_leaves_early * person.is_income_less25K * leaves_early
@@ -82,7 +79,6 @@ utilities:
 - p.length_under_10 * (alt.duration < 10)
 - p.length_over_10 * (alt.duration > 10)
 - p.length_over_11_sqrt * sqrt(clip(alt.duration - 11, 0, 25))
-availability:
-  tdd: tt.fits
+availability: tt.fits
 logsum_inputs:
   tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period, duration: alt.logsum_duration}

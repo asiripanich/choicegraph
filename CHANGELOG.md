@@ -64,6 +64,15 @@ can change between releases, and no compatibility shims are kept.
 
 ### Settings files
 
+- **A model's file says less.** `tour_mode.yaml` is the model `tour_mode` with its coefficients in `tour_mode.csv`, so `model:` and
+  `coefficients:` are needed only for another name. A choice among the rows of a table (`alternatives_from: zones`) needs no `alternatives:`, and
+  `availability:` may be one condition for every alternative.
+- **A sample of zones needs no spec of its own.** `sample: {size: 30}` draws with the model's own utility without its logsums.
+  `leave_out: [calib_*]` takes more of its terms out of the draws, and `spec:` still names another spec for them
+  ([Sampling alternatives](docs/models/spec.md#sampling-alternatives)). Of the starters' 12 sample specs 10 are gone, and the import of
+  ActivitySim configs writes one only where its terms or values are not the model's. Models choose as before. **Coming from 0.2.0:** your
+  files read as they did, but a project that extends a starter no longer reads its own copy of a sample spec that is gone, and `lint` names such a
+  copy. To keep it, name it in a copy of the model: `sample: {size: 30, spec: school_location_sample.yaml}`.
 - **`choicegraph estimate NAME --accept` writes the fitted values into the CSV beside the model** when that file is the project's own, as
   `calibrate --accept` does. Before, they always went to `coefficients/<model>.csv`, and the CSV beside the model kept the numbers
   the fit had started from. A value of the project that yours `extends:`, or of an extension, still goes there. A value you changed by hand in the

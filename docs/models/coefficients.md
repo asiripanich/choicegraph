@@ -4,9 +4,9 @@
 template: a row for each parameter, a column for each alternative, and an `index` for segments such as
 purpose or income group.
 
-Estimated values live in a CSV beside each spec, named by the spec's
-`coefficients:` key. These are for a tour mode spec like the one on
-[the specs page](spec.md), where `drive_alone` is the base:
+Estimated values live in a CSV beside each spec, with the spec's file name: `tour_mode.csv` for
+`tour_mode.yaml`. A spec that shares the CSV of another names it with `coefficients:`. These are for
+a tour mode spec like the one on [the specs page](spec.md), where `drive_alone` is the base:
 
 ```{csv-table}
 :header-rows: 1

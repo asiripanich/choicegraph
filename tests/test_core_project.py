@@ -17,20 +17,23 @@ from citydata import CITY
 def test_entity_choice_values_come_from_a_coefficient_csv(tmp_path):
     from choicegraph.core.choices.models import compile_any, load_model
 
-    head = "model: firm_location\nchooser: firms\nalternatives: buildings\nutility:\n  - p.rent * price\n"
+    head = "chooser: firms\nalternatives: buildings\nutility:\n  - p.rent * price\n"
     spec = tmp_path / "firm_location.yaml"
     spec.write_text(head)
-    with pytest.raises(SpecError, match=r"p\.rent.*coefficients: firm_location\.csv"):
-        load_model(spec)
+    with pytest.raises(
+        SpecError, match=r"firm_location\.csv not found; it holds the values of p\.rent, in the columns"
+    ):
+        compile_any(load_model(spec))
     spec.write_text(head + "parameters: {rent: -0.01}\n")
     with pytest.raises(SpecError, match=r"unknown keys \['parameters'\]"):
         load_model(spec)
     spec.write_text(head + "coefficients: {rent: -0.01}\n")
     with pytest.raises(SpecError, match="name a coefficient CSV file"):
         load_model(spec)
-    spec.write_text(head + "coefficients: firm_location.csv\n")
     (tmp_path / "firm_location.csv").write_text("name,index,value\nrent,,-0.01\n")
-    assert compile_any(load_model(spec)).parameter("rent", ()) == -0.01
+    for text in (head, head + "coefficients: firm_location.csv\n"):
+        spec.write_text(text)
+        assert compile_any(load_model(spec)).parameter("rent", ()) == -0.01
 
 
 @pytest.mark.parametrize(

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from .errors import SpecError
-from .spec import _ALTERNATIVES, ChoiceModel, parse_spec
+from .spec import _ALTERNATIVES, ChoiceModel, own_sample, parse_spec
 from .spec_tree import ALT
 
 T = TypeVar("T")
@@ -79,7 +79,7 @@ def named_file(spec_path: Path, name: str, folders: tuple[Path, ...] = ()) -> Pa
 
 def with_named_specs(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path]:
     """The spec at path and the specs it names, and those that they name: its logsums, its sample, the models of its
-    members. Each is a value that ends in .yaml and a file with model: in it, so an extension's own keys count too."""
+    members. Each is a value that ends in .yaml and a file that holds a spec, so an extension's own keys count too."""
     from ._yaml import model_file
 
     out: list[Path] = []
@@ -157,7 +157,7 @@ def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
     if model.logsums:
         found = {n: str(named_file(path, f, folders)) for n, f in model.logsums.items()}
         object.__setattr__(model, "logsums", found)
-    if model.sample:
+    if model.sample and model.sample.spec:
         object.__setattr__(
             model, "sample", replace(model.sample, spec=str(named_file(path, model.sample.spec, folders)))
         )
@@ -169,10 +169,10 @@ def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
 
 
 def _of_content(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
-    """The spec parsed, or what a file with the same content gave: every saved run has its own copy of the project's
-    specs, and a process that compares runs reads them all."""
+    """The spec parsed, or what a file with the same name and content gave: every saved run has its own copy of the
+    project's specs, and a process that compares runs reads them all."""
     digest = file_digest(path)
-    same = (digest, filter, name)
+    same = (digest, path.stem, filter, name)
     model = _BY_CONTENT.get(same)
     if model is None:
         model = _load_spec(path, filter, name, folders)
@@ -182,7 +182,7 @@ def _of_content(path: Path, filter: str | None, name: str | None, folders: tuple
     return model
 
 
-# (a spec's digest, filter, name) -> the model, for as long as _KEPT has it for some file
+# (a spec's digest, its file's name, filter, name) -> the model, for as long as _KEPT has it for some file
 _BY_CONTENT: weakref.WeakValueDictionary[tuple, ChoiceModel] = weakref.WeakValueDictionary()
 _KEPT: dict[tuple, tuple] = {}  # key -> (the files it was built from with their digests, the value)
 _ANSWERS: list = []  # the caches `until_forgotten` made
@@ -305,10 +305,15 @@ def load_via_spec(model: ChoiceModel) -> ChoiceModel:
 
 
 def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
-    """The sample model a destination model names under sample:, checked to choose
-    among the same alternatives for the same choosers."""
+    """The model that a destination model draws its sample with: its own utility (`own_sample`), or the spec that sample:
+    names, checked to choose among the same alternatives for the same choosers."""
     if model.sample is None:
         raise SpecError(f"{model.name} has no sample: to load")
+    if model.sample.spec is None:
+        sub = own_sample(model)
+        if (parsed := getattr(model, "_parsed", None)) is not None:  # compiled once for its file's content (`kept`)
+            object.__setattr__(sub, "_parsed", ((*parsed[0], "sample"), parsed[1]))
+        return sub
     sub = load_spec(model.sample.spec, folders=model.folders)
     where = f"{model.name}: sample: {Path(model.sample.spec).name}"
     if sub.choosers != model.choosers or sub.alternatives_from != model.alternatives_from:

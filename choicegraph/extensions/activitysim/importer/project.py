@@ -297,10 +297,9 @@ def _name_time_terms(package: Path) -> None:
     terms: dict[str, str] = {}
     for path in sorted((package / "models").glob("*.yaml")):
         text = path.read_text(encoding="utf-8")
-        model = re.search(r"^model: (\w+)$", text, re.MULTILINE)
-        if model and re.search(r"\bp\.coef_cost\b", text):
+        if re.search(r"\bp\.coef_cost\b", text):
             for coef, n in re.findall(r"\bp\.(coef_ivt(?:_(\d+))?)\b", text):
-                terms[f"{model[1]}.{coef}"] = f"Travel time {n}".strip()
+                terms[f"{path.stem}.{coef}"] = f"Travel time {n}".strip()
     if terms:
         _write(
             package / "words.yaml",
