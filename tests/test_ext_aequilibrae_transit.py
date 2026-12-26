@@ -277,6 +277,24 @@ def test_riders_ride_a_line_between_getting_on_and_off():
 
 @needs_aequilibrae
 @pytest.mark.slow
+def test_the_zones_may_be_in_any_order():
+    def found(order: list[int]) -> tuple[np.ndarray, list, float]:
+        zones, at = ZONES[order], np.ix_(order, order)
+        near = walks(WALKS, zones, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+        g = transit_graph(segments(), "AM", near, zones, wait=0.5)
+        riders, stranded = assign_class(g, trips(t12=5, t13=100, t41=3)[at], g.usable(None), {}, cores=1)
+        rides = g.edges.with_columns(n=pl.Series(riders).round(6)).filter(pl.col("kind") == "ride")
+        total = transit_skims(g, Riding(), ["total"])[0]["total"]
+        back = np.argsort(order)
+        return total[np.ix_(back, back)], rides["n"].to_list(), stranded
+
+    by_number, others = found([0, 1, 2, 3]), found([2, 0, 3, 1])
+    assert np.array_equal(by_number[0], others[0]) and by_number[0][0, 2] == pytest.approx(43.75)
+    assert by_number[1:] == others[1:] and by_number[2] == 3
+
+
+@needs_aequilibrae
+@pytest.mark.slow
 def test_a_search_does_not_wait_for_aequilibraes_progress_thread_and_finds_the_same(monkeypatch):
     from aequilibrae.utils.cython import bridge
 

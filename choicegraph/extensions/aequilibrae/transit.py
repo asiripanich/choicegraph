@@ -283,6 +283,8 @@ def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.nd
     from aequilibrae.transit.transit_assignment import TransitAssignment
     from aequilibrae.transit.transit_class import TransitClass
 
+    order = np.argsort(zones)  # AequilibraE takes the zones in the order of their numbers
+    zones, dest, trips = zones[order], dest[order], trips[np.ix_(order, order)]
     network = pd.DataFrame(
         {
             "link_id": mine["link_id"].to_numpy(),
@@ -315,6 +317,9 @@ def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.nd
         with _at_once():
             a.execute(log_specification=False)
     skims = {k: np.asarray(cls.results.skims[k], np.float64) for k in fields}
+    if (np.diff(order) < 0).any():  # in the order they were given in
+        back = np.ix_(np.argsort(order), np.argsort(order))
+        skims = {k: m[back] for k, m in skims.items()}
     return cls.results.get_load_results()["volume"], skims
 
 
