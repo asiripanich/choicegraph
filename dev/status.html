@@ -342,7 +342,8 @@
           <section class="tex2jax_ignore mathjax_ignore" id="status">
 <h1>Status<a class="headerlink" href="#status" title="Link to this heading">¶</a></h1>
 <p><strong>Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does</strong>, but for faults of ActivitySim's own that we
-know of. This page lists what works in version 0.2, what is experimental and what is missing.</p>
+know of. This page lists what works in version 0.2, what is experimental and what is missing. What is marked
+<em>since 0.2</em> is on the main branch and not released yet.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -435,8 +436,9 @@ imported, SEMCOG's without its four university models, and with
 (<a class="reference internal" href="import-activitysim.html#which-activitysim-examples-import"><span class="std std-ref">which examples import</span></a>).</p></li>
 <li><p><strong>Telework.</strong> <a class="reference internal" href="extensions/activitysim/telework.html"><span class="std std-doc">Two models</span></a> of who works at home for some hours of the day and for
 how long, as in ActivitySim's main version after 1.6.0, also from an import.</p></li>
-<li><p><strong>Park and ride.</strong> <a class="reference internal" href="extensions/activitysim/park-and-ride.html"><span class="std std-doc">Lots</span></a> that tours choose, that fill up, and that destination choice sees,
-also from an import. Checked choice by choice with made-up lots, as no example of ActivitySim's has any.</p></li>
+<li><p><strong>Park and ride</strong> (<em>since 0.2</em>). <a class="reference internal" href="extensions/activitysim/park-and-ride.html"><span class="std std-doc">Lots</span></a> that tours choose, that fill up,
+and that destination choice sees, also from an import. Checked choice by choice with made-up lots, as no example of
+ActivitySim's has any.</p></li>
 <li><p><strong>Targets.</strong> The values a <a class="reference internal" href="models/summaries.html#targets"><span class="std std-ref">summary</span></a> should have. Every run says how many are
 inside their tolerance.</p></li>
 <li><p><strong>Calibration.</strong> <a class="reference internal" href="calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span></code></span></a> moves coefficients of several models together
@@ -453,7 +455,8 @@ It holds more memory there: 0.78 GB at its peak, against 0.37 GB on Linux.</p></
 <h2>Experimental<a class="headerlink" href="#experimental" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>Browser app.</strong> <a class="reference internal" href="ui.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code></span></a> reads and edits models, settings and the run order, starts and follows
-runs, and puts runs and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> side by side, for everyone or for one <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a>. Tests
+runs, and puts runs and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> side by side, for everyone or for one <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a>. It also
+reads the <a class="reference internal" href="ui.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a> (<em>since 0.2</em>). Tests
 click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.</p></li>
 <li><p><strong>Estimation (experimental).</strong> <a class="reference internal" href="estimation.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span></code></span></a> fits plain and nested logit models
 to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
@@ -464,7 +467,8 @@ run made; no real survey has been fitted.</p></li>
 <section id="not-yet">
 <h2>Not yet<a class="headerlink" href="#not-yet" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>A whole region on Windows.</strong> The largest run there had 5,000 households.</p></li>
+<li><p><strong>A whole region on Windows has not been tried.</strong> The largest run there had 5,000 households, so there is no run
+time or memory figure for a bigger one. No fault is known that would stop it.</p></li>
 <li><p><strong>The rest of the ActivitySim import.</strong></p>
 <ul>
 <li><p>production_semcog's four university models are left out on purpose.</p></li>
