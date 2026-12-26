@@ -35,7 +35,7 @@ def test_what_steps_attach_and_scheduling_fills_in_is_saved_and_comes_back(city,
     tt = Timetable.from_alternatives(alts, [10, 20])
     tt.windows[0, 2:4] = 7
     cg._held.timetables["persons", "tdd"] = tt
-    cg._held.chains["tours", "household", "tdd"] = Chain([1, 2], [5, 7])
+    cg._held.chains["tours", "household", "tdd"] = Chain([1, 2], [5, 7], [11, 21])
     cg.save(tmp_path / "ck")
     back = choicegraph.load(tmp_path / "ck")
     assert back.view("persons").equals(cg.view("persons")) and back.view("persons")["shoe"].max() == 4

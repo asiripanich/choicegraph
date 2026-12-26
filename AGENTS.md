@@ -330,7 +330,8 @@ Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends
 
 `make_plan` works from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what the combine phase
 adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared
-phase). Every kind says whether households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error). An
+phase, a step or `then:` hook that writes a whole table or a measure from divided tables or the choice log, a choice among divided rows).
+Every block holds the whole tables, so only block 0's part of what they choose or ship counts (`ChoiceLog._merge`, `MatricesStep.run`). Every kind says whether households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error). An
 extension's step may say it with `meets(options)`; without it the step runs once per block, on that block's households.
 
 A loop that reaches past the shared phase runs in passes (`passes.run_passes`): the steps before the loop in one child (`phase_work.shared`); each
@@ -339,7 +340,7 @@ once-step, and a child for the once-steps (`phase_work.OncePass`: adds the block
 version records). `LoopState.row` (`core/steps/loop.py`) decides whether the demand has settled. Carried between passes: skim versions
 (`SkimCatalog.set_versions`, children never delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a
 block), what steps keep (`step.keep`: the once-a-pass steps' only), skipped households. After the last pass the steps after the loop run in blocks again and `combine.finish(looped=)` writes `log.loops`,
-demand, the merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
+demand, the merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` and `tests/test_blocks_whole_tables.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in local.yaml or `--memory 16` (GB of own memory, skims not counted; default

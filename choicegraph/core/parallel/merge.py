@@ -6,7 +6,7 @@ saved run in the folder `choicegraph run --out` names, by what each holds:
 
     tables of households (households, persons, tours, trips, ...)   stacked, block after block
     tables every block holds whole (zones, alternatives, measures)  block 0's
-    choice log: a model's choices and reasons     stacked, one file for each model
+    choice log: a model's choices and reasons     stacked, one file for each model (block 0's where a whole table chooses)
     time windows, last choices of chains, columns python steps attached   stacked like tables
     shadow prices, skim versions, loops           block 0's (every block has the same)
     skipped households                            stacked
@@ -42,7 +42,8 @@ def merge(
     out.mkdir(parents=True, exist_ok=True)
     where = Layout(out)
     _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned)
-    ChoiceLog._merge([Layout(p, flat=True).log for p in [*(before or []), *saves]], where.log, where.record)
+    logs = [Layout(p, flat=True).log for p in [*(before or []), *saves]]
+    ChoiceLog._merge(logs, where.log, where.record, partitioned)
     metas = [runs.read(p) for p in saves]
     meta = metas[0]
     views: dict[tuple[str, str], dict] = {}
