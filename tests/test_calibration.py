@@ -1975,3 +1975,20 @@ def test_two_shifts_linked_to_one_counted_row_share_what_it_did():
     did = np.log(0.6 / 0.4) - np.log(0.4 / 0.6)
     assert r.slope[0].tolist() == pytest.approx([did / 0.4, did / 0.4, 0.0])
     assert r.slope[1].tolist() == [0.0, 0.0, 1.0]  # its own shift did not move
+
+
+def test_counted_shares_that_take_from_each_other_are_met():
+    """More trains leave fewer on the bus: what each shift does to the other's row is learned too, or the solve would
+    think that its own shift does too little there, or the opposite."""
+    e = lambda x: np.exp(np.array([0.0, -0.5, -0.5]) + np.append(0.0, x))
+    shares = lambda x: (e(x) / e(x).sum())[1:]
+    x, target, tolerance, five = np.zeros(2), shares([1.2, 0.4]), np.full(2, 0.01), np.full(2, 5.0)
+    at, first = _replies(target, np.eye(2), (False, False))
+    values, r = shares(x), first(shares(x))
+    for _ in range(4):
+        expected = lambda to, x=x, values=values: r.at(values, to - x)
+        x = solve(expected, x, -five, five, target, tolerance, table=r.table(values), at=values).x
+        values = shares(x)
+        assert r.learn(at, x, values, tolerance) == []
+    assert np.abs(values - target).max() < 0.1 * tolerance[0] and x.tolist() == pytest.approx([1.2, 0.4], abs=0.01)
+    assert (np.sign(r.slope) == [[1, -1], [-1, 1]]).all()

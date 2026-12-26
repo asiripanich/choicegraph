@@ -1950,10 +1950,11 @@ def _made_rows(project: "Project", table: str, call: Any, before: np.ndarray) ->
 # ---------------------------------------------------------------------------- targets counted from each rerun
 @dataclass
 class Replies:
-    """How the target rows that no probabilities give answer the shifts linked to them. No call can say it, so it starts
-    as a guess and each rerun corrects it. A share is taken to answer on the scale of ln(p / (1 - p)), where a constant
-    of one alternative moves it by the constant itself, and a value above 0 on the scale of its logarithm: a guess that
-    is right in kind makes the first step a good one and keeps shares between 0 and 1."""
+    """How the target rows that no probabilities give answer the shifts. No call can say it, so it starts as a guess for
+    the shifts linked to a row, and each rerun corrects it, for the other shifts too. A share is taken to answer on the
+    scale of ln(p / (1 - p)), where a constant of one alternative moves it by the constant itself, and a value above 0 on
+    the scale of its logarithm: a guess that is right in kind makes the first step a good one and keeps shares between 0
+    and 1."""
 
     rows: np.ndarray  # of all the calibrated rows, the ones counted from each rerun
     links: np.ndarray  # rows x shifts: whether the shift is linked to the row
@@ -2006,11 +2007,12 @@ class Replies:
         return self.slope * by[:, None]
 
     def learn(self, at: Plan, x: np.ndarray, values: np.ndarray, tolerance: np.ndarray) -> list[str]:
-        """Correct the slopes by what the pass at x gave, along the shifts linked to each row: against the pass before,
-        or, for a row that one shift moves, against the nearest pass on the other side of its target, so that the next
-        step goes between the two. A row that hardly moved, or went the other way, may show no more than drawing noise:
-        its slope falls to TRUST of what it was at the least, so that no step grows out of hand. Returns a line for each
-        that went the other way by more than its tolerance."""
+        """Correct the slopes by what the pass at x gave against the pass before, along the way all the shifts went (as
+        solve corrects its table): a shift may move a row it is not linked to too, as more trains leave fewer on the bus.
+        Where one shift moves a row and the others stood as they are, it is against the nearest pass on the other side
+        of its target, so that the next step goes between the two. A row that hardly moved, or went the other way, may
+        show no more than drawing noise: the slope of a shift linked to it falls to TRUST of what it was at the least, so
+        that no step grows out of hand. Returns a line for each that went the other way by more than its tolerance."""
         out = []
         now, goal = self._on(values), self._on(self.target)
         passes = [(point, self._on(was), was) for point, was in self.runs]
@@ -2018,25 +2020,27 @@ class Replies:
         labels = [f"{m.name}: {label}" if label != m.name else label for m in at.matched for label in m.labels]
         for i in np.flatnonzero(self.rows):
             point, was, drawn = passes[-1]
-            linked = np.flatnonzero(self.links[i])
-            if linked.size == 1:
-                k = linked[0]
-                over = [run for run in passes if (run[1][i] - goal[i]) * (now[i] - goal[i]) < 0 and run[0][k] != x[k]]
+            links, slope = self.links[i], self.slope[i]
+            if links.sum() == 1:
+                k = int(np.argmax(links))
+                alone = [run for run in passes if np.abs(run[0] - x)[~links].max(initial=0.0) < SMALL]
+                over = [run for run in alone if (run[1][i] - goal[i]) * (now[i] - goal[i]) < 0 and run[0][k] != x[k]]
                 if over:
                     point, was, drawn = min(over, key=lambda run: abs(run[0][k] - x[k]))
-            move = np.where(self.links[i], x - point, 0.0)
-            length, thought = float(move @ move), float(self.slope[i] @ move)
-            if length < 1e-12 or abs(thought) < 1e-12:
+            move = x - point
+            length, did = float(move @ move), float(now[i] - was[i])
+            if length < 1e-12:
                 continue
-            did = float(now[i] - was[i])
-            if did * thought < 0 and abs(values[i] - drawn[i]) > tolerance[i]:
-                names = and_([s.name for s, on in zip(at.shifts, move) if on])
+            thought, linked = float(slope @ move), float(slope[links] @ move[links])
+            if did * thought < 0 and did * linked < 0 and abs(values[i] - drawn[i]) > tolerance[i]:
+                names = and_([s.name for s, on in zip(at.shifts, links & (move != 0)) if on])
                 out.append(
                     f"{labels[i]} went from {drawn[i]:.4g} to {values[i]:.4g}, the other way than its link says: "
                     f"check direction: of {names}, or whether something else moves it"
                 )
-            seen = float(np.sign(thought) * max(did * np.sign(thought), TRUST * abs(thought)))
-            self.slope[i] += (seen - thought) / length * move
+            new = slope + (did - thought) / length * move
+            way = np.sign(slope)
+            self.slope[i] = np.where(links, way * np.maximum(way * new, TRUST * np.abs(slope)), new)
         return out
 
 

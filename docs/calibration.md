@@ -586,6 +586,8 @@ have the choice: they need fewer passes and have no drawing noise.
   given.
 - **One shift for one number works best.** With several shifts linked to a number, or several numbers to a shift, the
   passes have to tell their effects apart.
+- **Shifts that take from each other are fine.** More tours by train leave fewer by bus, so the shift of one moves the
+  number of the other too. `link:` need not say so: the passes show it.
 - **The link says which way.** If the number goes the other way than the link says, by more than its tolerance, the
   output names it. Check `direction:`, or whether something else moves the number.
 - **A model inside a loop** still cannot be calibrated: use a flow without the loop, `run: {flow: NAME}`.
