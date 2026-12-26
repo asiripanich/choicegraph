@@ -237,6 +237,7 @@ move past the starter's place, where it needs no line, has them again on its nex
 
 ## The limits of a loop
 
+
 ![The head of the loop demand_supply in the run order, with a box for its most passes and one for the share of demand it stops under; a badge counts one change](https://cg.amarin.dev/stable/_images/ui-loop.png)
 
 A [demand and supply loop](loops.md) ends at the first of its two limits, and both are boxes at its head in the run order.
