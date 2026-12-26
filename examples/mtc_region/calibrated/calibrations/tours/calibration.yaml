@@ -1,0 +1,69 @@
+# How people travel on a tour, calibrated to MTC's targets of 2015. After `places` and targets.py:
+#   choicegraph calibrate tours WORK/project
+# Every line under parameters: is one number that moves some constants of the model, or one for each kind of household.
+description: the ways to travel on a tour, and the kinds of transit, to MTC's targets of 2015
+run: {flow: demand}
+targets: [tour_modes, kinds_of_transit]  # summaries.yaml says what they count
+parameters:
+  # the mode of a tour; `group: name` moves the constants of households without a car (ASC_no_auto), with fewer cars than
+  # workers (ASC_auto_deficient) and with enough (ASC_auto_sufficient) apart
+  - {name: 'work, walk', rows: {tour_mode_choice: "ASC_*[work/WALK]"}, group: name}
+  - {name: 'work, bike', rows: {tour_mode_choice: "ASC_*[work/BIKE]"}}
+  - {name: 'work, shared ride 2', rows: {tour_mode_choice: "ASC_auto_*[work/SHARED2*]"}, group: name}
+  # commuters without a car are left out: none of the survey's 206 shares a ride with two others, so each calibration would push the
+  # constant to its limit. It stays where the first calibration left it, 5 below ActivitySim's
+  - {name: 'work, shared ride 3', rows: {tour_mode_choice: "ASC_auto_*[work/SHARED3*]"}, group: name}
+  - {name: 'work, walk to transit', rows: {tour_mode_choice: "ASC_*[work/WALK_*]"}, group: name}
+  - {name: 'work, drive to transit', rows: {tour_mode_choice: "ASC_auto_*[work/DRIVE_*]"}, group: name}
+  - {name: 'work, ride hail', rows: {tour_mode_choice: "ASC_*[work/TAXI|TNC_*]"}, group: name}
+  - {name: 'university, walk', rows: {tour_mode_choice: "ASC_*[univ/WALK]"}}
+  - {name: 'university, bike', rows: {tour_mode_choice: "ASC_*[univ/BIKE]"}}
+  - {name: 'university, shared ride 2', rows: {tour_mode_choice: "ASC_auto_*[univ/SHARED2*]"}}
+  - {name: 'university, shared ride 3', rows: {tour_mode_choice: "ASC_*[univ/SHARED3*]"}}
+  - {name: 'university, walk to transit', rows: {tour_mode_choice: "ASC_*[univ/WALK_*]"}}
+  - {name: 'university, drive to transit', rows: {tour_mode_choice: "ASC_auto_*[univ/DRIVE_*]"}}
+  - {name: 'university, ride hail', rows: {tour_mode_choice: "ASC_*[univ/TAXI|TNC_*]"}}
+  - {name: 'school, walk', rows: {tour_mode_choice: "ASC_*[school/WALK]"}}
+  - {name: 'school, bike', rows: {tour_mode_choice: "ASC_*[school/BIKE]"}}
+  - {name: 'school, shared ride', rows: {tour_mode_choice: ["ASC_auto_*[school/SHARED2*]", "ASC_*[school/SHARED3*]"]}}
+  - {name: 'school, transit', rows: {tour_mode_choice: ["ASC_*[school/WALK_*]", "ASC_auto_*[school/DRIVE_*]"]}}
+  - {name: 'school, ride hail', rows: {tour_mode_choice: "ASC_*[school/TAXI|TNC_*]"}}
+  - {name: 'maintenance, walk', rows: {tour_mode_choice: "ASC_*[escort|shopping|othmaint/WALK]"}, group: name}
+  - {name: 'maintenance, bike', rows: {tour_mode_choice: "ASC_*[escort|shopping|othmaint/BIKE]"}, group: name}
+  - {name: 'maintenance, shared ride 2', rows: {tour_mode_choice: "ASC_auto_*[escort|shopping|othmaint/SHARED2*]"}, group: name}
+  - {name: 'maintenance, shared ride 3', rows: {tour_mode_choice: "ASC_*[escort|shopping|othmaint/SHARED3*]"}, group: name}
+  - {name: 'maintenance, walk to transit', rows: {tour_mode_choice: "ASC_*[escort|shopping|othmaint/WALK_*]"}, group: name}
+  - {name: 'maintenance, drive to transit', rows: {tour_mode_choice: "ASC_auto_*[escort|shopping|othmaint/DRIVE_*]"}, group: name}
+  - {name: 'maintenance, ride hail', rows: {tour_mode_choice: "ASC_*[escort|shopping|othmaint/TAXI|TNC_*]"}, group: name}
+  - {name: 'discretionary, walk', rows: {tour_mode_choice: "ASC_*[eatout|social|othdiscr/WALK]"}, group: name}
+  - {name: 'discretionary, bike', rows: {tour_mode_choice: "ASC_*[eatout|social|othdiscr/BIKE]"}, group: name}
+  - {name: 'discretionary, shared ride 2', rows: {tour_mode_choice: "ASC_auto_*[eatout|social|othdiscr/SHARED2*]"}, group: name}
+  - {name: 'discretionary, shared ride 3', rows: {tour_mode_choice: "ASC_*[eatout|social|othdiscr/SHARED3*]"}, group: name}
+  - {name: 'discretionary, walk to transit', rows: {tour_mode_choice: "ASC_*[eatout|social|othdiscr/WALK_*]"}, group: name}
+  - {name: 'discretionary, drive to transit', rows: {tour_mode_choice: "ASC_auto_*[eatout|social|othdiscr/DRIVE_*]"}, group: name}
+  - {name: 'discretionary, ride hail', rows: {tour_mode_choice: "ASC_*[eatout|social|othdiscr/TAXI|TNC_*]"}, group: name}
+  - {name: 'at work, walk', rows: {tour_mode_choice: "ASC_*[atwork/WALK]"}}
+  # no line for cycling: only those who cycled to work can, and almost all of them do, whatever the constant
+  - {name: 'at work, shared ride 2', rows: {tour_mode_choice: "ASC_auto_*[atwork/SHARED2*]"}}
+  - {name: 'at work, shared ride 3', rows: {tour_mode_choice: "ASC_*[atwork/SHARED3*]"}}
+  - {name: 'at work, walk to transit', rows: {tour_mode_choice: "ASC_*[atwork/WALK_*]"}}
+  - {name: 'at work, ride hail', rows: {tour_mode_choice: "ASC_*[atwork/TAXI|TNC_*]"}}
+  - {name: 'joint, shared ride 3', rows: {tour_mode_choice: "joint_ASC_*[*/SHARED3*]"}}
+  - {name: 'joint, walk to transit', rows: {tour_mode_choice: "joint_ASC_*[*/WALK_*]"}}
+  # the kind of transit, beside the local bus
+  - {name: 'work, light rail and ferry', rows: {tour_mode_choice: ["walk_light_rail_ASC[work/*]", "walk_ferry_ASC[work/*]", "drive_light_rail_ASC[work/*]", "drive_ferry_ASC[work/*]"]}}
+  - {name: 'work, express bus', rows: {tour_mode_choice: "ASC[work/WALK_EXP|DRIVE_EXP]"}}
+  - {name: 'work, BART', rows: {tour_mode_choice: "ASC[work/WALK_HVY|DRIVE_HVY]"}}
+  - {name: 'work, commuter rail', rows: {tour_mode_choice: "ASC[work/WALK_COM|DRIVE_COM]"}}
+  - {name: 'school, light rail and ferry', rows: {tour_mode_choice: ["walk_light_rail_ASC[school/*]", "walk_ferry_ASC[school/*]", "drive_light_rail_ASC[school/*]", "drive_ferry_ASC[school/*]"]}}
+  - {name: 'school, express bus', rows: {tour_mode_choice: "ASC[school/WALK_EXP|DRIVE_EXP]"}}
+  - {name: 'school, BART', rows: {tour_mode_choice: "ASC[school/WALK_HVY|DRIVE_HVY]"}}
+  - {name: 'school, commuter rail', rows: {tour_mode_choice: "ASC[school/WALK_COM|DRIVE_COM]"}}
+  - {name: 'university, light rail and ferry', rows: {tour_mode_choice: ["walk_light_rail_ASC[univ/*]", "walk_ferry_ASC[univ/*]", "drive_light_rail_ASC[univ/*]", "drive_ferry_ASC[univ/*]"]}}
+  - {name: 'university, express bus', rows: {tour_mode_choice: "ASC[univ/WALK_EXP|DRIVE_EXP]"}}
+  - {name: 'university, BART', rows: {tour_mode_choice: "ASC[univ/WALK_HVY|DRIVE_HVY]"}}
+  - {name: 'university, commuter rail', rows: {tour_mode_choice: "ASC[univ/WALK_COM|DRIVE_COM]"}}
+  - {name: 'other, light rail and ferry', rows: {tour_mode_choice: ["walk_light_rail_ASC[escort|shopping|othmaint|eatout|social|othdiscr|atwork/*]", "walk_ferry_ASC[escort|shopping|othmaint|eatout|social|othdiscr|atwork/*]", "drive_light_rail_ASC[escort|shopping|othmaint|eatout|social|othdiscr|atwork/*]", "drive_ferry_ASC[escort|shopping|othmaint|eatout|social|othdiscr|atwork/*]"]}}
+  - {name: 'other, express bus', rows: {tour_mode_choice: "ASC[escort|shopping|othmaint|eatout|social|othdiscr|atwork/WALK_EXP|DRIVE_EXP]"}}
+  - {name: 'other, BART', rows: {tour_mode_choice: "ASC[escort|shopping|othmaint|eatout|social|othdiscr|atwork/WALK_HVY|DRIVE_HVY]"}}
+  - {name: 'other, commuter rail', rows: {tour_mode_choice: "ASC[escort|shopping|othmaint|eatout|social|othdiscr|atwork/WALK_COM|DRIVE_COM]"}}

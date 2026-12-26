@@ -29,7 +29,8 @@ run side by side on one machine when they fit in memory. The whole region with t
 - **Full region with the loop.** 2.9 million households until the car trips settle, in three passes, on a cloud machine with 4 cores
   and 16 GB ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region)).
 - **Beside real traffic.** Trucks, traffic from outside the region and ride hail join the roads, and
-  [the Bay Area page](bay-area-counts.md) puts the run beside 953 counted road links. The models are not fitted to the region yet.
+  [the docs' section on the Bay Area](bay-area.md) puts the run beside 953 counted road links, calibrates the models to 182 targets of the
+  region's surveys, and does it again.
 - **A run in a fixed amount of memory.** `--memory 16` runs households in blocks, and `--workers N` runs N at
   once ([workers, memory and chunks](workers-memory-chunks.md)).
 - **Skims shared across runs.** The [skim store](skims.md) keeps one copy in RAM for every run on a machine.

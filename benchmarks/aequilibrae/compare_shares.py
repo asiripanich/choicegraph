@@ -2,13 +2,15 @@
 
     uv run --with openpyxl python benchmarks/aequilibrae/compare_shares.py CACHE_DIR RUN [RUN ...] [--charts OUT_DIR]
 
-RUN is a run's folder. `--charts` also draws each table for the last run, as OUT_DIR/trips-by-mode.svg, boardings.svg and
-commuters.svg. The first table has its trips by mode (outputs/activitysim/final_trips.parquet) beside the targets that MTC
-calibrated Travel Model One to, made from the 2012 California Household Travel Survey and the operators' on-board surveys. The second,
-for a run that put riders on the lines (`examples/mtc_region/build.py --transit`), has the boardings of a weekday by operator beside
-the operators' own counts of 2015, as MTC gathered them to weigh its on-board surveys. The last has where people work beside the
-American Community Survey of 2011 to 2015, from MTC's workbook. The files are downloaded from fixed commits and checked. Those
-repositories state no licence, so nothing of them is copied into this one.
+RUN is a run's folder. `--charts` also draws each table, as OUT_DIR/trips-by-mode.svg, transit-trips.svg, boardings.svg and
+commuters.svg, with a bar for each run. The first table has the trips by mode (outputs/activitysim/final_trips.parquet) beside the
+targets that MTC calibrated Travel Model One to, made from the 2012 California Household Travel Survey and the operators' on-board
+surveys. The last has where people work beside the American Community Survey of 2011 to 2015, from MTC's workbook. For a run that
+put riders on the lines (`examples/mtc_region/build.py --transit`) there are two more: the transit trips of a weekday beside the
+on-board surveys, and the boardings by operator beside the operators' own counts of 2015, as MTC gathered them to weigh its surveys.
+The run's boardings leave out the riders who drive to a station, whom it doesn't put on the lines yet; the transit trips have them
+in a row of their own. The files are downloaded from fixed commits and checked. Those repositories state no licence, so nothing of
+them is copied into this one.
 """
 
 import argparse
@@ -16,7 +18,8 @@ import itertools
 from pathlib import Path
 
 import polars as pl
-from count_charts import pairs
+import yaml
+from count_charts import bars
 from network import fetch
 
 MTC = (
@@ -45,6 +48,15 @@ MODES = {
     "Commuter rail": (["Walk-CommR", "Drive-CommR"], ["WALK_COM", "DRIVE_COM"]),
     "Taxi and ride hail": (["Taxi", "TNC-Single", "TNC-Shared"], ["TAXI", "TNC_SINGLE", "TNC_SHARED"]),
 }
+# A kind of transit that a rider walks to: MTC's codes in the table of its on-board surveys, and the trip mode of the models
+WALK_TO = {
+    "Local bus": ({"LB"}, "WALK_LOC"),
+    "Light rail and ferry": ({"LR", "FR"}, "WALK_LRF"),
+    "Express bus": ({"EB"}, "WALK_EXP"),
+    "BART": ({"HR"}, "WALK_HVY"),
+    "Commuter rail": ({"CR"}, "WALK_COM"),
+}
+DRIVE_TO = "By car to a station"
 SMALL = "Smaller Operators"
 # MTC's numbers of the counties, by where people live and work, in either direction; a pair belongs to the first row that has it
 SAN_FRANCISCO, SAN_MATEO, SANTA_CLARA, EAST_BAY, NORTH = {1}, {2}, {3}, {4, 5}, {6, 7, 8, 9}
@@ -107,6 +119,34 @@ def shares(targets: dict[str, float], runs: dict[str, pl.DataFrame]) -> dict[str
         + [sum(m.get(mode, 0) for mode in ours) / sum(m.values()) for m in made.values()]
         for name, (_, ours) in MODES.items()
     }
+
+
+def surveyed_riders(rows: list[tuple]) -> tuple[dict[str, float], float]:
+    """Transit trips a weekday in the on-board surveys: of those who walk to it by kind, and of all who go by car to a station.
+    Then the boardings a trip of those who walk. The sheet has a table a kind, a row for each number of boardings."""
+    found, boarded, kind = dict.fromkeys([*WALK_TO, DRIVE_TO], 0.0), 0.0, None
+    for _, code, boardings, walk, _, parked, _, dropped, *_ in rows:
+        kind = next((name for name, (codes, _) in WALK_TO.items() if code in codes), None if code else kind)
+        if kind and isinstance(boardings, int):
+            found[kind] += walk
+            found[DRIVE_TO] += parked + dropped
+            boarded += boardings * walk
+    if not all(found.values()):
+        raise SystemExit("MTC's transit trips by boardings have another layout than this script expects")
+    return found, boarded / sum(found[kind] for kind in WALK_TO)
+
+
+def transit_trips(trips: pl.DataFrame, scale: float) -> dict[str, float]:
+    """The same trips in a run, `scale` for each of its own."""
+    made = dict(trips.group_by("trip_mode").agg(pl.col("number_of_participants").sum() * scale).iter_rows())
+    walked = {name: made.get(mode, 0) for name, (_, mode) in WALK_TO.items()}
+    return walked | {DRIVE_TO: sum(n for mode, n in made.items() if mode.startswith("DRIVE_"))}
+
+
+def scale_of(run: Path) -> float:
+    """How many of the region's trips one of the run's stands for, as the run put them on the transit lines."""
+    steps = yaml.safe_load((run / "config" / "project.yaml").read_text(encoding="utf-8"))["steps"]
+    return steps["aequilibrae.transit_assign"]["with"]["scale"]
 
 
 def riders(counted: dict[str, float], operators: pl.DataFrame, runs: dict[str, pl.DataFrame]) -> dict[str, list[float]]:
@@ -192,28 +232,48 @@ def main(cache: Path, folders: list[Path], charts: Path | None = None) -> None:
         counted = boardings_by_operator(read_sheet(surveys, "Summary"))
         boarded = riders(counted, pl.read_csv(operators, null_values="NA"), lines)
         cells = {n: [f"{seen / 1e3:,.0f}", *(f"{m / seen:.2f}" for m in made)] for n, (seen, *made) in boarded.items()}
-        table("Boardings by operator", ["Thousand boardings counted", *lines], cells)
+        table(
+            "Boardings by operator, in the runs without riders who go by car to a station",
+            ["Thousand counted", *lines],
+            cells,
+        )
+        surveyed, each = surveyed_riders(read_sheet(workbook, "OBS_Transfers"))
+        made = {f.name: transit_trips(trips[f.name], scale_of(f)) for f in folders if f.name in lines}
+        by_kind = {kind: [seen, *(m[kind] for m in made.values())] for kind, seen in surveyed.items()}
+        cells = {n: [f"{seen / 1e3:,.0f}", *(f"{m / seen:.2f}" for m in ms)] for n, (seen, *ms) in by_kind.items()}
+        table("Transit trips, by what a rider walks to", ["Thousand surveyed", *lines], cells)
+        ours = [lines[name]["boardings"].sum() / sum(m[kind] for kind in WALK_TO) for name, m in made.items()]
+        table(
+            "Boardings a trip",
+            ["Surveyed", *lines],
+            {"Riders who walk to transit": [f"{v:.2f}" for v in (each, *ours)]},
+        )
     commuters = commutes(workers_by_county(read_sheet(places, "CountyFlows")), {f.name: workers(f) for f in folders})
     table("Where people live and work", ["Observed", *names], percent(commuters))
     if charts:
         charts.mkdir(parents=True, exist_ok=True)
         share = lambda v: f"{v:.1%}"
-        (charts / "trips-by-mode.svg").write_text(pairs("Share of a weekday's trips", modes, share))
+        (charts / "trips-by-mode.svg").write_text(
+            bars("Share of a weekday's trips", names, modes, share), encoding="utf-8"
+        )
         between = {
             n: r for n, r in commuters.items() if n in COMMUTES
         }  # most work in their own county, which would hide the rest
         title = "Share of the region's workers who live in one place and work in the other"
-        (charts / "commuters.svg").write_text(pairs(title, between, share))
+        (charts / "commuters.svg").write_text(bars(title, names, between, share), encoding="utf-8")
         if lines:
             by_operator = {n: r for n, r in boarded.items() if not n.startswith("**")}
             said = lambda v: f"{v / 1e3:,.0f}"
-            (charts / "boardings.svg").write_text(pairs("Thousand boardings a weekday", by_operator, said))
+            title = "Thousand boardings a weekday; the model's are of riders who walk to transit"
+            (charts / "boardings.svg").write_text(bars(title, list(lines), by_operator, said), encoding="utf-8")
+            title = "Thousand transit trips a weekday, by what a rider walks to"
+            (charts / "transit-trips.svg").write_text(bars(title, list(lines), by_kind, said), encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cache", type=Path)
     parser.add_argument("runs", type=Path, nargs="+")
-    parser.add_argument("--charts", type=Path, metavar="OUT_DIR", help="also draw the last run's tables, as SVG files")
+    parser.add_argument("--charts", type=Path, metavar="OUT_DIR", help="also draw the tables, as SVG files")
     args = parser.parse_args()
     main(args.cache, args.runs, args.charts)

@@ -153,7 +153,7 @@ def _choose(
         sp = splits(int(count) - 1, int(hours))[:, 1:]  # the first part is the time before trip 2
         at = np.array(group["at"].to_list(), dtype=np.int64)  # legs x trips 2..count-1
         r = rows[at]
-        V = sum(U[r[:, t][:, None], sp[None, :, t]] for t in range(sp.shape[1]))
+        V = np.asarray(sum(U[r[:, t][:, None], sp[None, :, t]] for t in range(sp.shape[1])))
         with np.errstate(invalid="ignore", over="ignore"):
             top = V.max(axis=1, keepdims=True)
             e = np.exp(V - top)

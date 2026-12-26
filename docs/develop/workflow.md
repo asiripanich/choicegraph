@@ -39,14 +39,24 @@ looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari i
 command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
 in `tests/data/asim_estimation/`.
 
+The nightly job fits, when code changed, the 24 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
+compare with for cars, parking and four of the destination models. The log-likelihoods of all 24 must stay as recorded in
+`tests/test_example_mtc_estimation.py`: when a change moves them on purpose, change them there and in the example's README.
+
 </details>
 
 <details>
 <summary>CI</summary>
 
 GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
-The tests run on Linux, Windows and macOS each time (`ubuntu-latest`, `windows-latest` and `macos-latest`), side by side.
-The browser app has jobs of its own (`browser.yml`).
+The tests run on Linux and Windows each time (`ubuntu-latest` and `windows-latest`), side by side; `main` takes 3.11 and 3.14 on Windows.
+macOS (`macos-latest`) runs on `main` only, after a merge: GitHub is short of Macs, and a pull request would wait for one or fail without one.
+It is one job, on Python 3.14, that also clicks through the browser app in WebKit. So a fault that only macOS has shows after the merge.
+To test a branch on macOS first, start the run by hand (Actions > tests > Run workflow). A release needs a green macOS job on its exact commit.
+For a pull request, the tests on Linux and Windows are split over two and three machines, so each job runs a part of them. `uv run pytest --runslow --part 2/3` runs the same part on yours.
+The browser app has jobs of its own on Linux and Windows (`browser.yml`).
+`nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
+run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.

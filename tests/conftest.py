@@ -58,6 +58,14 @@ pytest.register_assert_rewrite("citydata", "kerneldata", "pnr_capacity_project")
 QUICK_LIMIT = 3.0  # CPU seconds, for the setup and call phases of an unmarked test
 
 
+def _part(text: str) -> tuple[int, int]:
+    """`2/3` as (2, 3)."""
+    part, parts = map(int, text.split("/"))
+    if not 1 <= part <= parts:
+        raise ValueError(text)
+    return part, parts
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--runslow",
@@ -70,6 +78,13 @@ def pytest_addoption(parser):
         action="store_true",
         default=False,
         help="also run tests marked benchmark (need external data)",
+    )
+    parser.addoption(
+        "--part",
+        metavar="I/N",
+        type=_part,
+        default=(1, 1),
+        help="run part I of N of the tests, such as 2/3, as CI does on several machines at once",
     )
     parser.addoption(
         "--browser",
@@ -99,6 +114,16 @@ def pytest_collection_modifyitems(config, items):
         for name, skip in skips.items():
             if skip is not None and name in item.keywords:
                 item.add_marker(skip)
+    # Slow tests first, so that no core starts a long one when the others are done. A part takes every N-th slow test and
+    # every N-th quick one, so that the parts take about as long; together they are all the tests, each once.
+    part, parts = config.getoption("--part")
+    slow = [item for item in items if "slow" in item.keywords]
+    quick = [item for item in items if "slow" not in item.keywords]
+    mine = slow[part - 1 :: parts] + quick[part - 1 :: parts]
+    if parts > 1:
+        kept = set(mine)
+        config.hook.pytest_deselected(items=[item for item in items if item not in kept])
+    items[:] = mine
 
 
 def _traced(config) -> bool:
@@ -108,13 +133,14 @@ def _traced(config) -> bool:
 
 def _quick_limit(config) -> float:
     """The quick-suite limit; tracing roughly doubles run time. A test that takes 1 s of CPU on GitHub's Linux machines
-    takes up to 4 s on its Windows ones, so the limit that keeps the suite quick is Linux's and Windows has twice that."""
-    return QUICK_LIMIT * (2 if _traced(config) or sys.platform == "win32" else 1)
+    takes up to 4 s on its Windows ones and 2 s on a busy Mac, so the limit that keeps the suite quick is Linux's and the
+    others have twice that."""
+    return QUICK_LIMIT * (2 if _traced(config) or sys.platform in ("win32", "darwin") else 1)
 
 
 @pytest.fixture
 def quick_limit(request) -> float:
-    """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles when a run is traced, and on Windows)."""
+    """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles when a run is traced, on Windows and on macOS)."""
     return _quick_limit(request.config)
 
 

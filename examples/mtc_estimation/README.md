@@ -101,12 +101,15 @@ have none at that time of day.
 | Non-mandatory tour frequency | -5,531.4 | -5,531.4 | |
 | Joint tour scheduling | -185.18 | -185.18 | |
 | At-work tour scheduling | -6,733.94 | -1,353.60 | the published one is not that of ActivitySim's own data, which give -1,353.60 |
-| Work, school and other tour scheduling | -8,343.74, -2,372.12, -9,330.03 | -8,375.34, -2,382.46, -9,325.66 | ActivitySim's data give a second tour the first one's *simulated* hours, and ours the hours people reported |
+| Work, school and other tour scheduling | -8,343.74, -2,372.12, -9,330.03 | -8,375.26, -2,382.51, -9,325.74 | ActivitySim's data give a second tour the first one's *simulated* hours, and ours the hours people reported |
 | Day patterns | -2,414.06 | -2,378.42 | the tool looks for a pair of person types in one order, so it misses `2, 1` when the term says `1, 2`. A run of ActivitySim does not |
-| Joint tour participation | -83.97 | -58.31 | [the party chooses as one](../../docs/estimation.md#choices-made-together). Each candidate apart gives -83.97 |
-| Stop frequency | -6,184.42 | -6,185.63 | ActivitySim looks up the household's shopping and maintenance tours by the person's number. `build.py`'s import does not |
+| Joint tour participation | -83.97 | -58.32 | [the party chooses as one](../../docs/estimation.md#choices-made-together). Each candidate apart gives -83.97 |
+| Stop frequency | -6,184.42 | -6,185.56 | ActivitySim looks up the household's shopping and maintenance tours by the person's number. `build.py`'s import does not |
 | Trip destination | | | not comparable: ActivitySim fits samples of 30 zones, we take all 190. The distances and logsums are the same |
 
 With ActivitySim's way copied, the day patterns start at -2,414.0585, the published number.
+
+A nightly job (`.github/workflows/nightly.yml`) fits the 24 models again when code changed. It fails when a log-likelihood moves by more than 0.02,
+or when one of the 39 destination coefficients is no longer within 1.1 standard errors of ActivitySim's.
 
 `docs/capture_estimation_example.py` draws the chart in [docs/estimation.md](../../docs/estimation.md).

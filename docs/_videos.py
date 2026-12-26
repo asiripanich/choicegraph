@@ -124,6 +124,15 @@ VIDEOS = (
         section="#in-a-loop",
     ),
     Video(
+        "bay-area",
+        "Calibrate a region to its surveys",
+        "1:37",
+        "bay-area",
+        "The Bay Area's models meet 182 survey targets, and the traffic counts test the result.",
+        "Made with the development version, December 2026",
+        commit="eff4d1e57cb28c0ba2abbf09c491660845f22439",
+    ),
+    Video(
         "estimate-day",
         "Fit a whole day to your survey",
         "1:40",
