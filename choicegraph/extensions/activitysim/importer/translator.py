@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import functools
 import math
 import re
 from collections.abc import Callable, Collection, Mapping
@@ -1011,56 +1012,30 @@ def isin(obj: ast.expr, elts: list[ast.expr]) -> ast.expr:
     return ast.BoolOp(ast.Or(), eqs) if len(eqs) > 1 else eqs[0] if eqs else ast.Constant(False)
 
 
-def _pandas_precedence(text: str) -> str:
-    """pandas.eval (a spec row without @) reads `a == 1 & b` as `(a == 1) & b`: & and | join whole comparisons,
-    where Python binds them tighter. Each piece between the top-level & and | is put in parentheses."""
-    pieces: list[str] = []
-    ops: list[str] = []
-    depth, start, quote = 0, 0, ""
-    for i, ch in enumerate(text):
-        if quote:
-            quote = "" if ch == quote else quote
-        elif ch in "'\"":
-            quote = ch
-        elif ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        elif ch in "&|" and depth == 0:
-            pieces.append(text[start:i])
-            ops.append(ch)
-            start = i + 1
-    pieces.append(text[start:])
-    if not ops:
-        if text.startswith("(") and text.endswith(")") and _closes_at_end(text):
-            return "(" + _pandas_precedence(text[1:-1].strip()) + ")"
-        return text
-    out = []
-    for piece in pieces:
-        piece = piece.strip()
-        inner = _pandas_precedence(piece)
-        out.append(inner if (piece.startswith("(") and _closes_at_end(piece)) else f"({inner})")
-    return " ".join(x for pair in zip(out, [*ops, ""], strict=True) for x in pair if x)
+_SIGNS = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|([&|])""")
 
 
-def _closes_at_end(text: str) -> bool:
-    """Does the parenthesis the text opens with close at its last character."""
-    depth = 0
-    for i, ch in enumerate(text):
-        depth += ch == "("
-        depth -= ch == ")"
-        if depth == 0:
-            return i == len(text) - 1
-    return False
+class _Signs(ast.NodeTransformer):
+    """and, or and not as the signs &, | and ~, which is how pandas.eval works them out."""
+
+    def visit_BoolOp(self, node):
+        self.generic_visit(node)
+        sign = ast.BitAnd() if isinstance(node.op, ast.And) else ast.BitOr()
+        return functools.reduce(lambda left, right: ast.BinOp(left, sign, right), node.values)
+
+    def visit_UnaryOp(self, node):
+        self.generic_visit(node)
+        return ast.UnaryOp(ast.Invert(), node.operand) if isinstance(node.op, ast.Not) else node
 
 
 def parse(text: str, *, python: bool = False) -> ast.expr:
     """The tree of an expression as pandas.eval reads it, or as Python does."""
     text = one_line(text)
-    if not python and ("&" in text or "|" in text):
-        text = _pandas_precedence(text)
-    text = re.sub(r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text))  # as in `a & not b`
-    tree = ast.parse(text, mode="eval").body
+    if python:
+        tree = ast.parse(text, mode="eval").body
+    else:
+        words = _SIGNS.sub(lambda m: m[1] or {"&": " and ", "|": " or "}[m[2]], text)
+        tree = _Signs().visit(ast.parse(words, mode="eval").body)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")

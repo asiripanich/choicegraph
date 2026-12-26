@@ -301,6 +301,29 @@ def test_pandas_eval_precedence_joins_whole_comparisons():
         _t("@df.ptype == 1 & df.work_from_home")
 
 
+@pytest.mark.parametrize(
+    "asim, ours",
+    [
+        ("~(adult & ptype == 1)", "not (chooser.adult and chooser.ptype == 1)"),
+        ("not (adult | ptype == 7)", "not (chooser.adult or chooser.ptype == 7)"),
+        ("(adult & ptype == 5) * 2", "(chooser.adult and chooser.ptype == 5) * 2"),
+        ("adult & (1 + (ptype == 1 & adult) > 1)", "chooser.adult and 1 + (chooser.ptype == 1 and chooser.adult) > 1"),
+        ("adult and ptype == 1 & student", "(chooser.adult and chooser.ptype == 1) and chooser.student"),
+        ("adult & not ptype == 1", "chooser.adult and (not chooser.ptype == 1)"),
+        ("mode == 'P&R (x' & adult", "chooser.mode == 'P&R (x' and chooser.adult"),
+    ],
+)
+def test_pandas_eval_joins_whole_comparisons_inside_brackets_too(asim, ours):
+    """DataFrame.eval reads & and | as the words `and` and `or`, wherever they stand."""
+    assert _t(asim) == ours
+
+
+@pytest.mark.parametrize("asim", ["ptype and 1", "~(ptype or 2)", "not (ptype + 1)"])
+def test_pandas_eval_works_out_the_words_on_the_bits_of_a_number(asim):
+    with pytest.raises(ImportError_, match="works? on (their|its) bits"):
+        _t(asim)
+
+
 def test_a_flag_and_a_count_of_free_hours_is_whether_the_count_is_odd():
     """PSRC writes `(df.tour_type_num > 1) & tt.adjacent_window_before(...)`: True & 2 is 0 in numpy."""
     asim = "@(df.tour_type_num > 1) & tt.adjacent_window_before(df.person_id, df.start)"
