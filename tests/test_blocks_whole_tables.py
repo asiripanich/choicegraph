@@ -12,6 +12,7 @@ from choicegraph.core.packages.phases import COMBINE, ONCE
 from choicegraph.core.parallel import blocks
 from choicegraph.core.project import load
 from choicegraph.core.world.layout import Layout
+from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
 from sequence_project import SCHEDULE
 
@@ -292,6 +293,94 @@ def test_a_step_of_a_loop_that_runs_once_a_pass_cannot_read_the_log(tmp_path, wr
     )
     problems = plan_of(project).problems
     assert any("travel.assign" in p and "reads log, which blocks divide between them" in p for p in problems), problems
+
+
+# ------------------------------------------------------------------ what one process gives for the whole run
+FILE = """
+
+def car_tours(step):
+    tours = step.table("tours")
+    step.attach("tours", tours.select("tour_id", late=pl.lit(True)))
+    tours.write_parquet(step.outputs / "tours.parquet")
+"""
+
+
+def test_a_step_that_writes_a_file_and_changes_the_households_rows_is_refused(tmp_path):
+    step = "  - python: steps.car_tours\n    reads: [tours]\n    writes: [tours.late]\n"
+    [problem] = plan_of(with_step(tmp_path, step, FILE)).problems
+    assert "travel.car_tours writes files (step.outputs) and changes tours, and every block runs it" in problem
+    assert "a python step of its own with `writes: []`, which runs once after the blocks" in problem
+
+
+def test_a_hook_that_writes_a_file_is_refused(tmp_path):
+    project = no_accessibility(copy_city(tmp_path / "city"))
+    travel = project / "packages" / "travel"
+    step = "  - model: models/tour_mode.yaml\n"
+    edit(travel / "package.yaml", (step, step + "    then: steps.list_them\n    reads: []\n    writes: []\n"))
+    edit(travel / "steps.py", more='\n\ndef list_them(step, result):\n    print(step.outputs / "x")\n')
+    [problem] = plan_of(project).problems
+    assert "travel.tour_mode has a then: hook that writes files (step.outputs), and every block runs it" in problem
+
+
+def test_a_step_that_reports_a_number_of_the_pass_from_a_block_is_refused(tmp_path):
+    project = copy_loop(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    step = "  - python: steps.car_tours\n    reads: [tours]\n    writes: [tours.late]\n"
+    edit(travel / "package.yaml", ("  - od_matrices:", step + "  - od_matrices:"))
+    edit(
+        travel / "steps.py",
+        more=FILE.replace('tours.write_parquet(step.outputs / "tours.parquet")', "step.report(n=1)"),
+    )
+    problems = plan_of(project).problems
+    said = "travel.car_tours gives numbers for the pass (step.report) and changes tours"
+    assert any(said in p for p in problems), problems
+
+
+HELPER = """
+
+def folder_of(step):
+    return step.outputs
+
+
+def car_tours(step):
+    step.attach("tours", step.table("tours").select("tour_id", late=pl.lit(True)))
+    folder_of(step)
+"""
+
+
+@pytest.mark.slow
+def test_a_file_that_the_plan_does_not_see_stops_the_block_that_writes_it(tmp_path):
+    step = "  - python: steps.car_tours\n    reads: [tours]\n    writes: [tours.late]\n"
+    with pytest.raises(SpecError, match="travel.car_tours writes files .step.outputs., and every block runs it"):
+        in_blocks(with_step(tmp_path, step, HELPER), tmp_path / "many", n=2)
+
+
+# ------------------------------------------------------------------ measures from pass to pass
+COUNT_PASSES = """
+
+def count(step):
+    before = step.world.measure("travel.passes")
+    n = 0.0 if before is None else before["value"][0]
+    step.publish("travel.passes", step.table("zones").select(key="zone_id", value=pl.lit(n + 1)))
+"""
+
+
+@pytest.mark.slow
+def test_a_measure_of_the_pass_before_stands_until_it_is_published_again(tmp_path):
+    project = copy_loop(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    count = "    python: steps.count\n    reads: [zones, travel.passes]\n    writes: [travel.passes]\n"
+    model = "model: models/tour_mode.yaml"
+    edit(
+        travel / "package.yaml",
+        ("steps:\n", "publishes:\n  passes: {key: zones}\nsteps:\n"),
+        (f"  - stage: demand_supply\n    {model}", f"  - stage: demand_supply\n{count}  - {model}"),
+    )
+    edit(travel / "steps.py", more=COUNT_PASSES)
+    one = whole_run(project, tmp_path / "one")
+    many, outcome = in_blocks(project, tmp_path / "many")
+    counted = [run.world.measure("travel.passes")["value"].unique().to_list() for run in (one, many)]
+    assert counted == [[outcome.loop_passes]] * 2
 
 
 def test_a_hook_that_writes_the_zones_from_the_choices_is_refused(tmp_path):

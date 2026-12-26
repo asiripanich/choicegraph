@@ -38,7 +38,7 @@ from .settings.project_decl import ProjectDecl
 from .settings.save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
 from .tables.targets import lines_of
-from .world.layout import Layout
+from .world.layout import WORKING, Layout
 
 
 def package_list(text: str | None) -> list[str] | None:
@@ -864,6 +864,9 @@ class Saved:
         elif offered:
             print(trace, file=sys.stderr, end="")
         self.end("failed", failure.summary(exc))
+        if self.folder is not None and (left := [p for name in WORKING if (p := self.folder / name).is_dir()]):
+            size = sum(runs.disk(p) for p in left) / 1e9
+            show(f"what its blocks saved ({size:.1f} GB) stays in {self.folder} until a run of that name finishes")
 
     def close(self) -> None:
         if self._logging is not None:

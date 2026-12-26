@@ -97,7 +97,7 @@ road assignment. It runs as a Python step:
 | `reads(options)` | what a Python step lists under `reads:`, from the settings |
 | `writes(options)` | what it lists under `writes:` |
 | `description` | one line for lint and the graph |
-| `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
+| `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's. A step that runs in the blocks and has no `join` is stopped when it asks for `step.outputs` |
 | `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
 | `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
 | `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one |

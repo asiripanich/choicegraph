@@ -15,15 +15,20 @@ can change between releases, and no compatibility shims are kept.
   written to the zones. Tours scheduled in the blocks forgot the person's tours scheduled before them. Choices made by zones were logged once
   for every block. A step or a `then:` hook that wrote a count of the choice log to the zones wrote one block's count: it is now refused, with the way out.
   A step that waits for every block also reads the whole log in a run with `--no-save`.
+- **A run in blocks keeps what it lost.** The rounds of the shadow prices of every pass are in the log after a loop (`shadow_rounds`), a measure
+  that a pass publishes stands in the next one, and `run.json` has the project's git commit. `steps.csv` lists the road assignment once a pass, with
+  the time that the last steps really took. A run that failed in its last steps stays failed when it is loaded and saved.
+- **What a block cannot do is refused before the run**, in place of a file or a number that went missing: a step that runs in every block and writes to
+  `step.outputs`, or gives a loop's pass a number with `step.report`. A column that is text in some blocks and numbers in others stops the run with its name.
+  A run in blocks that fails says what its blocks left on the disk.
 - **The log's `margin` column is empty unless a run asks for it** with `save: {margin: true}`, or `--option save.margin=true`: how far ahead of
   the runner-up each choice came, under `method: eet`. `explain` works without it. For a model that reads what a later step changed, `--what-if` can
   make fewer choices again than with it.
-
 - **A run says at once what is not on this machine.** When an input file, the skims or a Python package that a step needs is not there, `run` stops before
   its first step and names it with the command that brings it. `lint` lists the same and still passes, and the browser app shows it on the Run tab with the
   command to copy. Before, a run could go on for a while and then stop at the step that read the file. A misspelt step in `--until` stops it at once too.
 - **`fetch:` in `project.yaml`** holds the command that brings a project's data files, for these messages. choicegraph shows it and never runs it.
-  The MTC starter and `examples/mtc_small` have theirs ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). A step of an extension
+  The MTC starter, `examples/mtc_small` and `examples/brisbane` have theirs ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). A step of an extension
   names the packages it needs with [`libraries`](docs/develop/extensions.md).
 
 ### Calibration
