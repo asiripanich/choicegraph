@@ -293,7 +293,7 @@ def test_the_demo_answers_as_the_app_does(recorded, page, tmp_path):
     def same(question: str, body: dict | None = None, but: tuple[str, ...] = ()) -> dict:
         said = demo(question, body)
         now = real.get(question) if body is None else real.post(question, body)
-        text = json.dumps(now).replace(str(copy), record.SAID_AS).replace(str(record.ROOT), "/home/you/choicegraph")
+        text = record.without_folders(json.dumps(now, ensure_ascii=False), copy)
         assert record.differences(plain(json.loads(text), but), plain(said, but)) == [], question
         return said
 

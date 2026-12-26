@@ -103,6 +103,13 @@ def ask(route: str, **query: str) -> str:
     return route + ("?" + "&".join(f"{k}={quote(v, safe='')}" for k, v in sorted(query.items())) if query else "")
 
 
+def without_folders(text: str, project: Path) -> str:
+    """JSON with plain folders in place of this machine's; JSON writes each \\ of a Windows path twice."""
+    for folder, said in ((project, SAID_AS), (ROOT, "/home/you/choicegraph")):
+        text = text.replace(json.dumps(str(folder), ensure_ascii=False)[1:-1], said)
+    return text
+
+
 class Recording:
     def __init__(self, out: Path, app: Client, project: Path) -> None:
         self.out, self.app, self.project = out, app, project
@@ -111,8 +118,7 @@ class Recording:
 
     def put(self, name: str, value: object) -> str:
         """Write one answer, once if two questions have the same; the folders of this machine are not in it."""
-        text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
-        text = text.replace(str(self.project), SAID_AS).replace(str(ROOT), "/home/you/choicegraph")
+        text = without_folders(json.dumps(value, separators=(",", ":"), ensure_ascii=False), self.project)
         if text in self.files:
             return self.files[text]
         file = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-")[:60]

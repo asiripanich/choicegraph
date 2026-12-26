@@ -6,7 +6,7 @@ model computed beforehand.
 <p><a class="reference external" href="demo/index.html"><b>Open the demo</b></a></p>
 
 <a href="demo/index.html"><img src="_static/ui-demo.png" width="100%"
-  alt="The demo after a change was run: the Compare screen shows 2.8 points more tours by bike beside the project as it was, under a black bar that says this is a demo"></a>
+  alt="The demo after a change was run: the Compare screen shows 2.8 points more tours by bike than in the project as it was, under a black bar that says this is a demo"></a>
 
 ## A change, start to finish
 
@@ -14,7 +14,7 @@ The strip at the top of the demo leads you through these three steps, in about a
 
 1. **Change a number.** Make cycling more attractive in `tour_mode_choice`, for households with a car for every worker.
 2. **Run it.** The steps go by at the speed they had on the machine that ran them.
-3. **Compare.** The new run stands beside the project as it was: who cycles now, and what they did before.
+3. **Compare.** The new run stands beside the project as it was: how many more tours go by bike, and which modes lose them.
 
 Then look around: every step under **Models**, dearer driving and free transit as scenarios under **Run**, and people on a low
 income, without a car or going to work as segments under **Compare**.
