@@ -547,10 +547,13 @@ class World:
         self._put(name, df, "update")
         self._changed({(name, c) for c in df.columns if c != e.key})
 
-    def remove(self, name: str, keys, unlink: bool = True) -> None:
+    def remove(self, name: str, keys) -> None:
         """Remove entities (a death, a demolition) and every link that touches them: the links
-        to them from other rows become null, and pairs of links to many rows go. unlink: False for rows that another
-        process holds, where the links to them lead."""
+        to them from other rows become null, and pairs of links to many rows go."""
+        self._remove(name, keys)
+
+    def _remove(self, name: str, keys, unlink: bool = True) -> None:
+        """unlink: False for rows that another process holds, where the links to them lead."""
         e = self._entity(name)
         rows = self._rows.get(name)
         if rows is None:
@@ -562,14 +565,14 @@ class World:
         dead = rows.filter(gone)[e.key]
         self._rows[name] = rows.filter(~gone)
         if unlink:
-            self.unlink_from(name, dead)
+            self._unlink_from(name, dead)
         for lname, link in self.decl.links.items():
             pairs = self._links.get(lname) if link.many and link.source == name else None
             if pairs is not None and (drop := pairs["source"].is_in(dead.implode())).any():
                 self._links[lname] = pairs.filter(~drop)
         self._changed(self._rows_of(name))
 
-    def unlink_from(self, name: str, keys: pl.Series) -> None:
+    def _unlink_from(self, name: str, keys: pl.Series) -> None:
         """Take away every link to these rows of an entity, which need not be there: a one-target link becomes null, and
         pairs of a link to many rows go."""
         if not len(keys):

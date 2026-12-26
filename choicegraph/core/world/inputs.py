@@ -347,8 +347,8 @@ def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
     if world._slice is not None:
         world._crossing = crossings(world, held, others.__getitem__)
     for table, keys in ends.items():  # last, as the links say whose a row is
-        world.remove(table, keys, unlink=False)
-        world.unlink_from(table, dropped[table])
+        world._remove(table, keys, unlink=False)
+        world._unlink_from(table, dropped[table])
     return others
 
 
