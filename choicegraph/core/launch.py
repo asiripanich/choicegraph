@@ -5,6 +5,7 @@ everything around the steps (the run's folder, run.json, run.log, the kernels, t
 from __future__ import annotations
 
 import contextlib
+import re
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -45,8 +46,14 @@ def package_list(text: str | None) -> list[str] | None:
     return [p.strip() for p in text.split(",") if p.strip()] if text else None
 
 
-def option_value(text: str):
-    for cast in (int, float):
+# 007 and 2020_10, which Python reads as 7 and 202010: a zero in front, or a _ that does not part thousands (50_000)
+_NAME = re.compile(r"[+-]?(0[\d_]|\d{4,}_|.*_(?!\d{3}(?!\d)))")
+
+
+def option_value(text: str) -> int | float | bool | str:
+    """What name=value on the command line gives: a number, true or false, else the text as it is typed. A name that
+    only looks like a number is text, as it may be part of a file's name."""
+    for cast in () if _NAME.match(text) else (int, float):
         try:
             return cast(text)
         except ValueError:
