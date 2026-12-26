@@ -365,7 +365,7 @@ def cmd_calibrate(args) -> int:
         return 0
     options = option_pairs(args.option, "--option")
     # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
-    calibration.free_scenario(decl.root, cal.name)
+    calibration.scenario(decl.root, cal.name).free()
     graph = describe(args.project, None, options, flow=cal.flow)
     problems: list = graph.problems
     if not problems:
@@ -845,7 +845,7 @@ def cmd_estimate(args) -> int:
         return _say_problems(found)
     if not args.bundle_only:
         estimate.need_parameters(found)
-        estimate.check_scenario(args.project, args.name)
+        estimate.scenario(args.project, args.name).free()
     for line in found.lines():
         print(line, flush=True)
     try:

@@ -159,9 +159,9 @@ def places(rows: Rows, pkg: PackageDecl, file: Path) -> dict[Row, tuple[Path, st
     }
 
 
-def edited(text: str, values: dict[Row, float], more: list[tuple[str, str, float]]) -> str:
-    """The text of a CSV of changed rows with new values for some rows, by their names there, and more rows (name,
-    index, value) at its end. Every other line stays as it is."""
+def edited(text: str, values: dict[tuple[Row, str], float], more: list[tuple[str, str, float]]) -> str:
+    """The text of a CSV of coefficients with new values for some cells, by their row and the column they are in (`value`,
+    or an alternative), and more rows (name, index, value) at its end. Every other line stays as it is."""
 
     def line(cells: list) -> str:
         out = io.StringIO()
@@ -170,22 +170,27 @@ def edited(text: str, values: dict[Row, float], more: list[tuple[str, str, float
 
     end = "\r\n" if "\r\n" in text else "\n"
     lines = text.removesuffix(end).split(end)
-    head, *body = [i for i, x in enumerate(lines) if x.strip() and not x.startswith("#")]
-    columns = next(csv.reader([lines[head]]))
+    head, *body = [i for i, x in enumerate(lines) if x.strip() and not x.lstrip().startswith("#")]
+    columns = [c.strip() for c in next(csv.reader([lines[head]]))]
     if "index" not in columns and any(index for _, index, _ in more):
         columns.append("index")
         for i in (head, *body):
             lines[i] += ",index" if i == head else ","
+    of: dict[Row, dict[str, float]] = {}
+    for (at, column), value in values.items():
+        of.setdefault(at, {})[column] = value
     for i in body:
         cells = next(csv.reader([lines[i]]))
         have = dict(zip(columns, cells))
-        value = values.get(row(have["name"], have.get("index", "").strip()))
-        if value is not None:
-            cells[columns.index("value")] = str(value)
+        new = of.get(row(have["name"].strip(), have.get("index", "").strip()))
+        if new:
+            cells += [""] * (len(columns) - len(cells))
+            for column, value in new.items():
+                cells[columns.index(column)] = format(value, ".10g")
             lines[i] = line(cells)
     for name, index, value in more:
-        have = {"name": name, "index": index, "value": str(value)}
-        lines.append(line([have[c] for c in columns]))
+        have = {"name": name, "index": index, "value": format(value, ".10g")}
+        lines.append(line([have.get(c, "") for c in columns]))
     return end.join(lines) + end
 
 
@@ -300,6 +305,12 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
         if path is None:
             raise SpecError(f"{where}: no coefficient {name!r}{near(name, set().union(*names.values()))}")
         yield specs[path], path, changes.filter(pl.col("name") == name)
+
+
+def files(pkg: PackageDecl, model: str) -> set[Path]:
+    """The coefficients files, by their paths in the package, that its models of this name read themselves."""
+    named = [(s.target, spec) for s in pkg.models if s.label == model for spec in specs_of(s.load())]
+    return {_place(pkg, target, spec) for target, spec in named if getattr(spec, "coefficients", None)}
 
 
 def _files(model: ExtensionModel, target, pkg: PackageDecl) -> dict[Path, ChoiceModel]:
