@@ -97,6 +97,8 @@ run:
   - travel.measures
 ```
 
+[`choicegraph ui`](../ui.md#the-limits-of-a-loop) edits `max_iterations` and `demand_change` in the browser.
+
 `steps:` lists what the loop repeats: `package.stage` or a bare `package` (every stage that no
 other entry of `run:` names), in the order they run. A loop does not hold another loop, and
 each stage is in one place of the run. `choicegraph lint` prints the order this makes, and
@@ -182,6 +184,9 @@ A step can start from where it ended in the last pass: what it gives to `step.ke
 the next pass (`None` in the first). `step.goes_on` is true in the first pass of a loop that may run more: the next pass
 replaces what the step finds there, so a rougher answer will do. `keep` is for a step that one process runs in each pass, as
 a step that reads the loop's matrices is; a step that several processes share the households of is refused.
+
+`step.report` is for such a step too: in a run in blocks, each block would report its own households' number, so a step that
+runs in the blocks and reports is refused.
 
 ## Averaging
 

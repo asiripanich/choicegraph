@@ -16,7 +16,8 @@
 A step is named by its label, the name package.yaml lists it by and a saved run and `choicegraph graph` give
 it; where several packages have a step of that name, or none yet, it is `<package>.<step>`. A change is merged into the step's settings (models/<step>.yaml, or package.yaml
 where it writes the step out), key by key and mapping by mapping: a value replaces the step's, a mapping merges
-into the step's mapping, a list replaces the whole list, and null deletes the key (JSON merge patch, RFC 7396).
+into the step's mapping, a list replaces the whole list, and null deletes the key (JSON merge patch, RFC 7396), which
+the step must have. `chunk_mb: null` alone is a value: the step takes all its rows at once.
 The step is then read as if its own file had said so, with the same checks, and a file name means what it means
 there. `shadow_pricing:` changes how the spec's shadow prices are found (method:, max_iterations: and the rest);
 nothing else of a spec changes here (copy the file into the project for that).
@@ -39,14 +40,14 @@ opens.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..._near import closest
+from ..._near import closest, near
 from ...errors import SpecError
-from ...yaml_lines import key_lines, shown
+from ...yaml_lines import key_lines, placed, shown
 
 if TYPE_CHECKING:
     from .decl import StepDecl
@@ -105,12 +106,13 @@ class Names:
 
 @dataclass(frozen=True)
 class Place:
-    """Where settings of a step are written: the file, such as a project.yaml, the line of the step in it, and the
-    keys it gives."""
+    """Where settings of a step are written: the file, such as a project.yaml, the line of the step in it, the keys it
+    has there, and the settings it gives a value (`with`, `max_iterations`)."""
 
     file: str
     line: int | None
     keys: frozenset[str]
+    gives: frozenset[tuple] = frozenset()
 
     def __str__(self) -> str:
         return f"{shown(self.file)}:{self.line}" if self.line else shown(self.file)
@@ -123,7 +125,8 @@ def places(file: Path, raw: dict, full: dict, below: dict[str, list[Place]]) -> 
     out = dict(below)
     for written, (name, change) in zip(raw, full.items()):
         keys = frozenset(change) if isinstance(change, dict) else frozenset()
-        here = Place(str(file), lines.get((KEY, str(written))), keys)
+        gives = frozenset(_paths(change, null=False)) if isinstance(change, dict) else frozenset()
+        here = Place(str(file), lines.get((KEY, str(written))), keys, gives)
         out[name] = [here, *(below.get(name, []) if keys else [])]  # null drops what the parents change (combine)
     return out
 
@@ -133,6 +136,12 @@ def also(at: Sequence[Place]) -> str:
     others."""
     others = " and ".join(str(place) for place in at[1:])
     return f" ({others} give{'s' if len(at) == 2 else ''} it settings too)" if others else ""
+
+
+def _wrong(text: str, at: Sequence[Place], keys: Collection[str] = ()) -> SpecError:
+    """The error for a change of a step, at the nearest project.yaml that has one of these keys for it."""
+    here = next((place for place in at if place.keys & set(keys)), at[0] if at else None)
+    return SpecError(text) if here is None else placed(SpecError(text), here.file, here.line)
 
 
 def full_names(raw: dict, names: Callable[[], dict[str, Names]]) -> dict:
@@ -164,8 +173,11 @@ def full_names(raw: dict, names: Callable[[], dict[str, Names]]) -> dict:
     return out
 
 
-def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> dict[str, dict[str, dict | None]]:
-    """`steps:` of project.yaml, checked: {package: {label: change}}, a change None taking the step out."""
+def parse(
+    raw: object, packages: Iterable[str], where: str = "project.yaml", written: Mapping[str, list[Place]] | None = None
+) -> dict[str, dict[str, dict | None]]:
+    """`steps:` of project.yaml, checked: {package: {label: change}}, a change None taking the step out. written: the
+    places of each step's change (`places`), for the errors."""
     if raw is None:
         return {}
     packages = list(packages)
@@ -175,19 +187,28 @@ def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> 
         )
     out: dict[str, dict[str, dict | None]] = {}
     for name, change in raw.items():
-        package, _, label = str(name).partition(".")
-        here = f"{where}: steps: {name}"
-        if not package or not label:
-            raise SpecError(f"{here}: name the step as <package>.<step>, such as activitysim.school_location")
-        if package not in packages:
-            raise SpecError(
-                f"{here}: run: names no package {package!r}"
-                + closest(package, packages, f"; packages: {', '.join(packages)}")
-            )
-        if change is not None:
-            _check(change, package, here)
+        try:
+            package, label = _step_of(str(name), change, packages, f"{where}: steps: {name}")
+        except SpecError as exc:
+            keys = change if isinstance(change, dict) else ()
+            raise _wrong(str(exc), (written or {}).get(str(name), []), keys) from None
         out.setdefault(package, {})[label] = change
     return out
+
+
+def _step_of(name: str, change: object, packages: list[str], here: str) -> tuple[str, str]:
+    """The package and the label of a step that `steps:` names, once its change is checked."""
+    package, _, label = name.partition(".")
+    if not package or not label:
+        raise SpecError(f"{here}: name the step as <package>.<step>, such as activitysim.school_location")
+    if package not in packages:
+        raise SpecError(
+            f"{here}: run: names no package {package!r}"
+            + closest(package, packages, f"; packages: {', '.join(packages)}")
+        )
+    if change is not None:
+        _check(change, package, here)
+    return package, label
 
 
 def _check(change: object, package: str, here: str) -> None:
@@ -246,12 +267,14 @@ def arrange(
     items: list[Item],
     changes: dict[str, dict | None],
     named: Callable[[str], Item | None] = lambda label: None,
+    written: Mapping[str, list[Place]] | None = None,
 ) -> tuple[list[Item], dict[str, dict]]:
     """package.yaml's steps (`items`, in order) with steps: taking out, moving and adding steps, in the order
     steps: writes them. `named(label)` is the step of that name that the package has ready and does not list, or
     None. Returns the new list (the caller reads a step that steps: writes out, and checks it goes by its label)
-    and the settings still to merge into the other steps. Changes that name no step and add none raise `unknown`."""
-    items = list(items)
+    and the settings still to merge into the other steps. Changes that name no step and add none raise `unknown`.
+    written: the places of each step's change (`places`), for the errors."""
+    items, written = list(items), written or {}
     settings: dict[str, dict] = {}
     left: list[str] = []
     for label, change in changes.items():
@@ -265,16 +288,18 @@ def arrange(
             continue
         adds = set(change) & set(KINDS)
         if at is not None and adds:
-            raise SpecError(
+            raise _wrong(
                 f"{here}: package {package} has a step {label!r} already, and a change can't say which step it is "
-                f"({', '.join(sorted(adds))}); take it out with null and add yours under another label"
+                f"({', '.join(sorted(adds))}); take it out with null and add yours under another label",
+                written.get(label, []),
+                KINDS,
             )
         rest = {k: v for k, v in change.items() if k not in PLACES}
         place = next(((k, change[k]) for k in PLACES if k in change), None)
         if at is not None:
             item: Item | None = items.pop(at) if place else items[at]
         elif adds:  # the step as written, without its place
-            item = Item(label, "", merge({}, rest), here, added=True)
+            item = Item(label, "", _merged({}, rest), here, added=True)
         else:
             item = named(label) if place else None
         if item is None:
@@ -289,24 +314,28 @@ def arrange(
                 to = next((i for i, it in enumerate(items) if it.stage == target), None)
                 if to is None:
                     stages = list(dict.fromkeys(it.stage for it in items))
-                    raise SpecError(
+                    raise _wrong(
                         f"{here}: first_in: package {package} has no stage {target!r}"
-                        + closest(target, stages, f"; its stages: {', '.join(stages)}")
+                        + closest(target, stages, f"; its stages: {', '.join(stages)}"),
+                        written.get(label, []),
+                        PLACES,
                     )
                 item.stage = target
             else:
                 anchor = next((i for i, it in enumerate(items) if it.label == target), None)
                 if anchor is None:
-                    raise SpecError(
+                    raise _wrong(
                         f"{here}: {key}: package {package} has no step {target!r} here"
                         + closest(target, [it.label for it in items])
-                        + " (steps: moves and adds steps in the order it writes them)"
+                        + " (steps: moves and adds steps in the order it writes them)",
+                        written.get(label, []),
+                        PLACES,
                     )
                 item.stage = items[anchor].stage
                 to = anchor + 1 if key == "after" else anchor
             items.insert(to, item)
     if left:
-        raise unknown(package, left, [it.label for it in items])
+        raise unknown(package, left, [it.label for it in items], written)
     return items, settings
 
 
@@ -352,19 +381,59 @@ def kind_of(change: dict | None) -> str:
     return "changes"
 
 
-def apply(step: object, change: dict) -> object:
-    """A step of package.yaml, as written (a mapping, or the bare text of a use: step), with `change` merged in."""
-    if isinstance(step, str):
+def apply(step: object, change: dict, where: str = "", at: Sequence[Place] = ()) -> dict:
+    """A step of package.yaml, as written (a mapping, or the bare text of a use: step), with `change` merged in. A null
+    for a setting that neither the step nor a parent's change (at) has is refused: it is misspelt, or does nothing."""
+    if not isinstance(step, dict):
         step = {"use": step}
-    return merge(step, change)
+    out = _merged(step, change)
+    given = {path for place in at for path in place.gives}
+    for path in _paths(change, null=True):
+        held: object = step
+        for key in path:
+            names = held if isinstance(held, dict) else {}
+            held = names.get(key, _NOTHING)
+        if held is _NOTHING and path not in given and path not in _paths(out, null=True):
+            raise SpecError(
+                f"{where}{': '.join(map(str, path))}: null takes a setting out, and the step has no {path[-1]}:"
+                f"{near(str(path[-1]), names)}"
+            )
+    return out
 
 
-def unknown(package: str, left: Iterable[str], labels: list[str]) -> SpecError:
-    """The error for changes that named no step of the package."""
-    lines = []
-    for label in left:
-        lines.append(
+_NOTHING = object()
+
+
+def _merged(step: dict, change: dict) -> dict:
+    """merge, but that `chunk_mb: null` is a value, as in local.yaml: the step takes all its rows at once."""
+    whole = "chunk_mb" in change and change["chunk_mb"] is None
+    return {**merge(step, change), **({"chunk_mb": None} if whole else {})}  # type: ignore[dict-item]
+
+
+def _paths(change: dict, null: bool) -> Iterator[tuple]:
+    """The settings a change takes out (null), or those it gives: ("with", "max_iterations")."""
+    for key, value in change.items():
+        if isinstance(value, dict):
+            yield from ((key, *rest) for rest in _paths(value, null))
+        if (value is None) == null:
+            yield (key,)
+
+
+def unknown(
+    package: str, left: Iterable[str], labels: list[str], written: Mapping[str, list[Place]] | None = None
+) -> SpecError:
+    """The error for changes that named no step of the package, each at the project.yaml that has it."""
+    errors = [
+        _wrong(
             f"project.yaml: steps: {package}.{label}: package {package} has no step {label!r}"
-            + closest(label, labels, f"; its steps: {', '.join(labels)}")
+            + closest(label, labels, f"; its steps: {', '.join(labels)}"),
+            (written or {}).get(label, []),
         )
-    return SpecError("\n".join(lines))
+        for label in left
+    ]
+    if len(errors) == 1:
+        return errors[0]
+    out = SpecError("\n".join(map(str, errors)))
+    if (file := getattr(errors[0], "file", None)) is not None:  # each line has its own place in front
+        out.file, out.line = file, getattr(errors[0], "line", None)  # type: ignore[attr-defined]
+    return out

@@ -3,6 +3,8 @@ name: Publish to PyPI
 # Runs when a GitHub release is published. It builds the package from the
 # commit the release's tag points at and uploads it to PyPI with trusted
 # publishing (OIDC), so no API token is stored in the repository.
+# A release that only holds files, such as brisbane-data-1, starts nothing: a
+# version's tag begins with v, as v0.2.0 does.
 on:
   release:
     types: [published]
@@ -13,6 +15,7 @@ permissions:
 jobs:
   build:
     name: Build distributions
+    if: startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

@@ -15,10 +15,13 @@ The step writes each column on the trips and reads the skims its columns name.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import StepContext
+from choicegraph.extend import Declarations, StepContext
+from choicegraph.extensions.activitysim import settings  # not from .: a project loads this file by itself
 
 SAYS = "columns: (new trips column: {trip mode: skim, or [skim, what to multiply it by]})"  # trip_distances' with:
 
@@ -35,6 +38,17 @@ def skim_of(given: object) -> str | None:
 def skims_of(options: dict) -> list[str]:
     """The skims trip_distances reads, each once, in the order its columns name them."""
     return list(dict.fromkeys(str(skim_of(s)) for by_mode in options["columns"].values() for s in by_mode.values()))
+
+
+def check(options: dict, decl: Declarations, known: Callable[[str], set[str]] | None = None) -> list[str]:
+    """What lint says about the settings: whether the trips can have the modes the columns name."""
+    have = decl.labels_of("trips", "trip_mode") or []
+    return [
+        wrong
+        for column, by_mode in options["columns"].items()
+        for wrong in settings.not_among(f"columns: {column}:", by_mode, have, "a mode of the trips")
+        if have
+    ]
 
 
 def trip_distances(step: StepContext) -> None:

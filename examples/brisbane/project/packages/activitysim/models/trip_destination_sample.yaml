@@ -1,0 +1,27 @@
+# Draws the zones that trip_destination chooses among. It reads the columns trip_destination's prepare: makes.
+model: trip_destination_sample
+unit: trips
+alternatives_from: zones
+# od: the trip's origin to each zone; dp.: each zone to the half tour's end
+od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
+coefficients: trip_destination.csv
+
+alternatives: [zone]
+keys:
+  tour_purpose: {from: chooser.primary_purpose, values: [work, school, univ, escort, shopping, eatout, othmaint, social, othdiscr, atwork]}
+  purpose: {from: chooser.purpose, values: [work, school, escort, shopping, eatout, othmaint, social, othdiscr]}
+attributes:
+  detour: od.CAR_DIST + dp.CAR_DIST
+utilities:
+  - p.detour[tour_purpose] * detour
+  - p.detour_on_foot * (chooser.on_foot_or_bike * detour)
+  - p.detour_by_transit * (chooser.by_transit * detour)
+  - p.detour_joint * (chooser.is_joint * detour)
+  - p.log_detour * log(1 + detour)
+  - p.near_start * log(1 + od.CAR_DIST)
+  - p.near_end * log(1 + dp.CAR_DIST)
+  - >-
+    log(1 + p.size_shops[purpose] * dest.shops + p.size_food[purpose] * dest.food + p.size_errands[purpose] * dest.errands + p.size_leisure[purpose] * dest.leisure + p.size_schools[purpose] * dest.schools + p.size_offices[purpose] * dest.offices + p.size_residents[purpose] * dest.residents)
+availability:
+  zone: >-
+    dest.in_use and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)

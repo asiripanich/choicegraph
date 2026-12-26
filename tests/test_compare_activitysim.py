@@ -188,7 +188,7 @@ def test_a_run_of_other_households_is_refused(tmp_path):
     run = write_run(tmp_path / "run")
     for file in (run / "pipeline.parquetpipeline/households").glob("*.parquet"):
         rewrite(file, lambda df: df.with_columns(pl.col("household_id") + 1000))
-    with pytest.raises(DataError, match="inputs"):
+    with pytest.raises(DataError, match="the input has no household_id"):
         compare(run, make(tmp_path / "p"))
 
 

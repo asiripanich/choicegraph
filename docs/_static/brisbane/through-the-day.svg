@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 254" width="720" height="254" role="img" aria-label="Share of trips by hour of departure, in the survey and in the run" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="254" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">When trips leave, by the hour</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">Survey, 2025 and 2026</text>
+<rect x="191" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="207.6" y="48.0" text-anchor="start">Model, synthetic people</text>
+<path d="M40,170.7h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="34.0" y="174.7" text-anchor="end" font-size="11">5%</text>
+<path d="M40,121.4h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="34.0" y="125.4" text-anchor="end" font-size="11">10%</text>
+<path d="M40,220h664" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M40.0,188.8L76.9,173.8L113.8,112.0L150.7,70.0L187.6,167.3L224.4,179.5L261.3,185.7L298.2,184.5L335.1,191.6L372.0,129.3L408.9,87.1L445.8,122.9L482.7,152.0L519.6,188.3L556.4,205.2L593.3,207.2L630.2,213.5L667.1,217.1L704.0,217.8" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M40.0,186.3L76.9,172.6L113.8,123.2L150.7,92.9L187.6,170.8L224.4,177.8L261.3,178.5L298.2,182.4L335.1,180.3L372.0,145.7L408.9,99.6L445.8,132.9L482.7,138.5L519.6,176.5L556.4,198.7L593.3,200.4L630.2,212.2L667.1,212.2L704.0,212.3" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="76.9" y="237.0" text-anchor="middle" font-size="11">6:00</text>
+<text x="187.6" y="237.0" text-anchor="middle" font-size="11">9:00</text>
+<text x="298.2" y="237.0" text-anchor="middle" font-size="11">12:00</text>
+<text x="408.9" y="237.0" text-anchor="middle" font-size="11">15:00</text>
+<text x="519.6" y="237.0" text-anchor="middle" font-size="11">18:00</text>
+<text x="630.2" y="237.0" text-anchor="middle" font-size="11">21:00</text>
+</svg>

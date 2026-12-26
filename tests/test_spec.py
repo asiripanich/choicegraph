@@ -57,6 +57,9 @@ def test_draft_with_fixes_loads_and_expands():
         ("p.b * od.car_time[0]", "only parameters can be indexed"),
         ("p.b * p.x[p.y]", "a parameter index must be"),
         ("p.b * open(od.dist)", "unknown function"),
+        ("p.b * exp(od.dist, od.dist)", r"exp takes 1 value, not 2"),
+        ("p.b * where(od.dist > 1, 1)", r"where takes 3 values, not 2"),
+        ("p.b * min()", r"min takes 1 value or more, not 0"),
         ("p.b * od.dist.km", "not a data reference or parameter"),
     ],
 )
@@ -77,6 +80,9 @@ def test_grammar_errors(utility, message):
         ({"nests": {"n": ["a", "z"]}}, "lists unknown member 'z'"),
         ({"nests": {"n": ["a"], "m": ["a"]}}, "appears in more than one nest"),
         ({"nests": {"root": ["a"], "n": ["a", "b"]}}, "in no nest"),
+        ({"nests": {"n": ["a", "n"]}}, "nests go round in a circle: 'n' holds 'n'"),
+        ({"nests": {"n": ["a", "m"], "m": ["b", "n"]}}, "nests go round in a circle: 'm' holds 'n' holds 'm'"),
+        ({"nests": {"a": ["b"]}}, "nest 'a' has the name of an alternative"),
     ],
 )
 def test_structure_errors(extra, message):

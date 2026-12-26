@@ -1,0 +1,12 @@
+# When tours leave, and when they leave for home. After `day`:
+#   choicegraph calibrate hours examples/brisbane/calibrated --sample 20000
+description: the hours of tours, to the survey of 2025 and 2026
+targets:
+  starts: {file: starts.csv, tolerance: 0.01}
+  ends: {file: ends.csv, tolerance: 0.01}
+parameters:   # one number for each hour, or group of hours; for schools the same for all ages
+  - {name: work, rows: {mandatory_tour_scheduling_work: "start_*|end_*"}, group: name}
+  - {name: school, rows: {mandatory_tour_scheduling_school: "start_*|end_*"}, group: name}
+  - {name: escort, rows: {non_mandatory_tour_scheduling: "start_*|end_*[escort]"}, group: name}
+  - {name: other, rows: {non_mandatory_tour_scheduling: "start_*|end_*[shopping|eatout|othmaint|social|othdiscr]"}, group: name}
+  - {name: together, rows: {joint_tour_scheduling: "start_*|end_*"}, group: name}

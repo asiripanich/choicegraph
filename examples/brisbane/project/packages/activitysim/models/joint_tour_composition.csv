@@ -1,0 +1,14 @@
+name,index,value,adults,children,mixed
+asc,,,,0,0
+adults,,,,0,0
+children,,,,0,0
+young_children,,,,0,0
+children_without_school,,,,0,0
+adults_without_work,,,,0,0
+shopping,,,,-4.96,0
+eatout,,,,-2.85,0
+social,,,,0,0
+discr,,,,0,0
+adults_free,,,,0,0
+children_free,,,,0,0
+adult_and_child_free,,,,0,0

@@ -1,0 +1,215 @@
+"""examples/brisbane: its models read as they should, who counts as having travelled together, a synthetic population and jobs that add
+up to what is known, and a build that says so when a publisher has replaced a file. The data are downloads, so the build itself is not
+run here (docs/brisbane-reproduce.md)."""
+
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from choicegraph.cli import main
+
+CITY = Path(__file__).resolve().parents[1] / "examples" / "brisbane"
+ESTIMATIONS = sorted(p.name for p in (CITY / "project/estimations").iterdir())
+
+
+@pytest.fixture
+def scripts(monkeypatch):
+    """The example's scripts can be imported. Another example has a network.py too, so each name is set aside and put back."""
+    names = [p.stem for p in CITY.glob("*.py")]
+    others = {name: sys.modules.pop(name) for name in names if name in sys.modules}
+    monkeypatch.syspath_prepend(str(CITY))
+    yield
+    for name in names:
+        sys.modules.pop(name, None)
+    sys.modules.update(others)
+
+
+def _copy(folder: Path, *leave: str) -> Path:
+    """The example without its data. The build makes two tables of shares that the specs name: here they are one row each."""
+    for name in ("project", "survey", "calibrated"):
+        shutil.copytree(CITY / name, folder / name, ignore=shutil.ignore_patterns("inputs", "runs", *leave))
+    for name in ("project", "calibrated"):
+        (folder / name / "inputs").mkdir()
+    hours = ",".join(str(h) for h in range(19))
+    for name, head, row in (
+        ("stop_purposes", "primary_purpose,outbound,early,child,escort,shopping", "work,true,true,false,0.5,0.5"),
+        ("stop_hours", f"tour_kind,outbound,window,{hours}", "work,true,0,1" + ",0" * 18),
+    ):
+        (folder / "project/inputs" / f"{name}.csv").write_text(f"{head}\n{row}\n", encoding="utf-8")
+    return folder / "project"
+
+
+@pytest.fixture(scope="module")
+def unfitted(tmp_path_factory):
+    """The example at its starting values: without the fitted ones, which take longer to check."""
+    project = _copy(tmp_path_factory.mktemp("brisbane"), "coefficients")
+    settings = project / "project.yaml"
+    settings.write_text(settings.read_text(encoding="utf-8").split("\ncoefficients:")[0] + "\n", encoding="utf-8")
+    return project
+
+
+@pytest.mark.parametrize("name", ESTIMATIONS)
+def test_an_estimation_has_no_problems(name, unfitted, capsys):
+    assert main(["lint", str(unfitted), "--estimation", name]) == 0
+    assert f"{name}: no problems" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", ["project", "calibrated"])
+def test_the_fitted_values_belong_to_the_models_of_a_run(name, tmp_path, capsys):
+    assert main(["lint", str(_copy(tmp_path).parent / name)]) == 0
+    assert "no problems" in capsys.readouterr().out
+
+
+def test_a_synthetic_population_adds_up_to_what_is_known(scripts):
+    import population
+
+    at = {"zone_id": [1, 2], "x": [0.0, 5000.0], "y": [0.0, 0.0]}
+    zones = pl.DataFrame(at | {"sa2": [10, 10], "council": ["Here"] * 2, "residents": [900, 300]})
+    area = pl.DataFrame(at | {"sa1": [11, 21]})
+    # who lives in the six households that the survey asked, by age; the third has no first person
+    ages = {1: [70], 2: [40, 38], 3: [35, 33, 8, 4], 4: [30], 5: [50, 48, 20, 19], 6: [72, 70]}
+    homes = pl.DataFrame(
+        {"household_id": list(ages), "home_sa1": [11, 11, 21, 21, 11, 21], "hhsize": [1, 2, 4, 1, 4, 2]}
+    )
+    homes = homes.with_columns(num_workers=pl.lit(1), bikes=pl.lit(0), weight=pl.lit(10.0))
+    rows = [(h, n + (h == 3), age) for h, who in ages.items() for n, age in enumerate(who, 1)]
+    same = [pl.lit(1).alias(c) for c in ("sex", "licence", "pemploy", "ptype", "school_segment", "industry")]
+    people = pl.DataFrame(rows, schema=["household_id", "PNUM", "age"], orient="row").with_columns(same)
+    share = pl.DataFrame({"sa2": [10], "children": [0.2], "working_age": [0.7], "older": [0.1]})
+
+    h, p = population.make(zones, area, homes, people, share)
+    lives = p.join(h, on="household_id").group_by("home_zone_id").len().sort("home_zone_id")["len"].to_list()
+    assert lives == pytest.approx([900, 300], abs=5)
+    assert (p["age"] < 15).mean() == pytest.approx(0.2, abs=0.01)
+    assert (p["age"] >= 65).mean() == pytest.approx(0.1, abs=0.01)
+    first = p.group_by("household_id").agg(pl.col("PNUM").min(), pl.col("PNUM").max().alias("last"), n=pl.len())
+    assert first.filter((pl.col("PNUM") != 1) | (pl.col("last") != pl.col("n"))).is_empty()
+    # the survey's rows in another order make the same people
+    again = population.make(zones, area, homes.sample(fraction=1, shuffle=True, seed=1), people, share)
+    assert again[0].equals(h) and again[1].equals(p)
+
+
+def test_the_jobs_add_up_to_the_census_and_the_council(scripts):
+    import jobs
+
+    kinds = {kind: [0, 0, 0, 0] for kind in jobs.JOBS}
+    zones = pl.DataFrame(
+        {"zone_id": [1, 2, 3, 4], "sa2": [301000001, 301000001, 301000002, 309000001], "suburb": ["A", "A", "B", "C"]}
+        | kinds
+        | {"offices": [30, 10, 40, 5]}
+    )
+    to_work = pl.DataFrame({"home": [301, 309, 309], "work": [301, 301, 309], "workers": [600.0, 200.0, 100.0]})
+    council = pl.DataFrame({"suburb": ["A", "B"], "known": [75.0, 25.0]})
+    made = jobs.make(zones, to_work, council)["jobs"].to_list()
+    assert made == [450, 150, 200, 100]  # of the 800 in area 301, three in four are in suburb A
+
+
+def test_a_target_says_how_many_records_stand_behind_it(scripts):
+    import targets
+
+    shares = pl.DataFrame(
+        {"kind": ["work"] * 2 + ["other"], "mode": ["car", "bus", "car"], "count": [30.0, 10.0, 20.0]}
+    )
+    shares = shares.with_columns(share=pl.Series([0.75, 0.25, 1.0]))
+    made = targets.target(shares, per_record=2.0)
+    assert made.columns == ["kind", "mode", "target", "n"]
+    assert made["n"].to_list() == [20, 20, 10]  # of the group, not of the row
+    rates = targets.target(pl.DataFrame({"ptype": [1, 2], "count": [200.0, 50.0], "mean": [0.5, 0.5]}), per_record=2.0)
+    assert rates["n"].to_list() == [100, 25]
+    assert rates["tolerance"].to_list() == pytest.approx([2 * (0.5 / 100) ** 0.5, 2 * (0.5 / 25) ** 0.5], abs=1e-4)
+
+
+def test_no_household_is_both_calibrated_to_and_tested_on(scripts):
+    import targets
+
+    ids = pl.DataFrame({"household_id": range(30)})
+    parts = [set(ids.filter(which)["household_id"]) for which in targets.PARTS.values()]
+    assert len(parts[0]) == 20 and parts[0].isdisjoint(parts[1]) and len(parts[0] | parts[1]) == 30
+
+
+def _tours(*rows: tuple[int, str, str, str]) -> pl.DataFrame:
+    """Tours of one household from home: person, purpose, mode, and what `same` says of its trips' times and places."""
+    columns = ["person_id", "tour_type", "tour_mode", "same"]
+    tours = pl.DataFrame(rows, schema=columns, orient="row")
+    return tours.with_columns(
+        HHID=pl.lit("a"), tour=pl.int_range(1, pl.len() + 1), sub=pl.lit(0), tour_category=pl.lit("non_mandatory")
+    )
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "joint"),
+    [
+        (("shopping", "SHARED2", "17:36 A"), ("shopping", "SHARED2", "17:36 A"), True),
+        (("escort", "SHARED2", "17:36 A"), ("social", "SHARED2", "17:36 A"), True),  # one drives the other there
+        (("shopping", "SHARED2", "17:36 A"), ("shopping", "SHARED2", "17:40 A"), False),
+        (("shopping", "BIKE", "17:36 A"), ("shopping", "WALK", "17:36 A"), False),
+        (("shopping", "DRIVEALONE", "17:36 A"), ("shopping", "DRIVEALONE", "17:36 A"), False),
+        (("work", "SHARED2", "7:36 A"), ("work", "SHARED2", "7:36 A"), False),
+    ],
+)
+def test_who_made_a_tour_together(scripts, first, second, joint):
+    import survey
+
+    tours, who = survey.together(_tours((1, *first), (2, *second)))
+    assert len(tours) == (1 if joint else 2)
+    assert who["person_id"].to_list() == ([1, 2] if joint else [])
+    if joint:
+        assert tours.select("tour_category", "party").row(0) == ("joint", 2)
+        assert tours["tour_type"][0] != "escort"
+
+
+def test_a_tour_ends_in_the_hour_that_its_last_trip_leaves(scripts):
+    """As in a run. A pupil who leaves school at 14:45 and is home at 15:05 has a tour from 8 to 14."""
+    import survey
+
+    minutes = lambda hour, minute: (hour - 4) * 60 + minute  # the survey's day starts at four
+    legs = pl.DataFrame(
+        {"leave": [minutes(8, 20), minutes(14, 45)], "arrive": [minutes(8, 40), minutes(15, 5)], "n": [0, 1]}
+    ).with_columns(outbound=pl.col("n") == 0, to_home=pl.col("n") == 1, trip="n", stay="n")
+    legs = legs.with_columns(pl.lit(1).alias(c) for c in ("person_id", "tour", "DEST_zone", "ORIG_zone", "DEST_sa1"))
+    legs = legs.with_columns(pl.lit(1).alias(c) for c in ("main_zone", "main_sa1", "CUMDIST"))
+    legs = legs.with_columns(pl.lit("school").alias(c) for c in ("main_purpose", "purpose", "HHID", "DESTPLACE"))
+    legs = legs.with_columns(pl.lit(False).alias(c) for c in ("main_vague", "vague", "loop"))
+    legs = legs.with_columns(trip_mode=pl.lit("WALK"), sub=pl.lit(0, pl.Int64))
+    tours, trips = survey.assemble(legs, legs.head(0))
+    assert tours.select("start", "end").rows() == [(8, 14)] and len(trips) == 2
+
+
+def test_a_build_goes_on_with_a_newer_file_and_says_so(scripts, tmp_path, monkeypatch):
+    pytest.importorskip("pyarrow")
+    import sources
+
+    (tmp_path / "copies").mkdir()
+    (tmp_path / "copies/timetable.zip").write_text("last month")
+    pinned = sources.checksum(tmp_path / "copies/timetable.zip")
+    (tmp_path / "today.zip").write_text("this month")
+    listed = "what,file,address,licence,bytes,sha256\ntimetable,timetable.zip,{},,,{}\n"
+    (tmp_path / "list.csv").write_text(listed.format(tmp_path / "today.zip", pinned))
+    monkeypatch.setattr(sources, "LIST", tmp_path / "list.csv")
+    files, others = sources.get(tmp_path / "data")
+    assert files["timetable"][0].read_text() == "this month" and others == ["timetable.zip"]
+    assert "timetable.zip" in sources.warning(others)
+    kept, others = sources.get(tmp_path / "data", copies=str(tmp_path / "copies"))
+    assert kept["timetable"][0].read_text() == "last month" and others == []
+
+    (tmp_path / "list.csv").write_text(listed.format(tmp_path / "gone.zip", pinned))
+    with pytest.raises(SystemExit, match=r"could not be fetched:\n  timetable.zip"):
+        sources.get(tmp_path / "other")
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "day"),
+    [("20270101", "20270301", "20270203"), ("20270620", "20270820", "20270721"), ("20271205", "20280204", "20280202")],
+)
+def test_a_newer_timetable_is_read_for_a_day_of_school(scripts, tmp_path, first, last, day):
+    pytest.importorskip("geopandas")
+    import network
+
+    with zipfile.ZipFile(tmp_path / "gtfs.zip", "w") as z:
+        z.writestr("calendar.txt", f"service_id,start_date,end_date\nbus,{first},{last}\n")
+    assert network.school_day(tmp_path / "gtfs.zip", "20270203") == day

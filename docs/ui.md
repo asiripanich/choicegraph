@@ -251,6 +251,31 @@ In both files a step's comments are those on its lines and those right above it.
 the lines go, and back with **Put back**, **Undo** and **Bring my changes back**. The app remembers those of a line that went, for as long as it runs: a step that you
 move past the starter's place, where it needs no line, has them again on its next line. A comment that a blank line sets apart stays where it is, as does one right above a `- stage:` line.
 
+## The limits of a loop
+
+```{raw} html
+:file: _generated/showcase/video-loop-limits.html
+```
+
+![The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits](ui-loop.png)
+
+A [demand and supply loop](models/loops.md) has its own page. Click the loop in the run order to open it. The loop ends at the first of
+its two limits, and each has a box on that page. Type a number and press Enter.
+
+| box | in project.yaml | what it does |
+|---|---|---|
+| **At most … passes** | `max_iterations: 10` | the loop never runs more passes than this |
+| **Once demand moves under … %** | `until: {demand_change: 0.01}` | it ends sooner, when a pass moves less demand than this; `1` is `0.01` |
+
+Leave the second box empty to run every pass: the file then says `until: {}`, and a comment on that line stays. A change is listed
+with the others, under **Loop** and its name, with **Undo** and **Revert this loop**.
+
+Only the number changes where it stands in `run:`. A project that runs the loop of one it
+[extends](concepts/packages.md#extending-another-project) has no `run:` of its own, and a project's `run:` replaces its parent's whole. So the
+first change copies the parent's `run:` into your project.yaml, and later changes to the parent's run order no longer reach it. Undo the
+change, or type the parent's numbers again, while the app that copied it still runs, and the copy goes. The app edits no other part of a loop: its steps and new loops are written in
+project.yaml.
+
 ## Running
 
 ```{raw} html
@@ -268,6 +293,18 @@ the flow you choose.
 The name offered is a free one (`base`, then `run-2`, or the scenario's), so a run you have is never replaced by
 default. Type the name of a saved run to replace it: the button then asks once more, by name. The saved run is kept
 beside the new one as `NAME.before` until the new one finishes, and stays when the new one fails.
+
+### Before a run
+
+A run needs its data on this machine, and some steps a Python package. When one is not there, the Run tab says so before you
+start, with the command that brings it:
+
+![the Run screen of a new project: its data files are missing, with the command that downloads them and a Copy button, and Start the run is greyed out](ui-to-get.png)
+
+Copy the command and run it in a terminal. The note goes away by itself when the files are there, and the button works again.
+The command for the files is the project's own, under [`fetch:`](models/inputs.md#say-where-the-files-come-from) in `project.yaml`.
+
+### While it runs
 
 While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
 rows and peak memory, with the memory the run holds now. All of it comes from the run folder's

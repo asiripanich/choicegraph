@@ -59,6 +59,7 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
 | `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
 | `summed` | `True` when `run` adds up what the households meet over with `step.team` (a sum, a count for each zone), so that with `--workers N` the shared phase runs on N processes, each with a share of the households. Without it that phase stays one process |
+| `micro` | why the kind needs one choice for each chooser (`"each stop starts where the one before ended"`), or `(model, options)` to it, `""` when it doesn't. `run --mode fractional` then refuses the step before anything runs |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
 | `made(model, options)` | for a plain kind that makes new rows from its choice (tours from a tour frequency): the table the rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make (or `None`). With `remake`, a calibration works out a summary of those rows from the choice's probabilities (docs/calibration.md) |
 | `remake(step, model, choosers, options, labels)` | adds the rows the step makes for these chooser rows at these choices (as `run` logs them), random extras drawn as the run draws them, and returns their keys |
@@ -113,11 +114,13 @@ road assignment. It runs as a Python step:
 | `reads(options)` | what a Python step lists under `reads:`, from the settings |
 | `writes(options)` | what it lists under `writes:` |
 | `description` | one line for lint and the graph |
-| `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
+| `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's. A step that runs in the blocks and has no `join` is stopped when it asks for `step.outputs` |
 | `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
 | `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
 | `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: a run in blocks runs a step without it once in every block, on that block's households alone, and nothing says that the answer is another one |
+| `libraries` | the Python packages the step needs that choicegraph does not install, each a `Library(module, name, requirement)`, such as `Library("aequilibrae", "AequilibraE", "choicegraph[aequilibrae]")`: the module to import, its name in a message, and what `pip install` takes. When one is not installed, lint, a run and the browser app say so [before the first step](https://cg.amarin.dev/stable/cli.html#what-a-run-needs), with the command that installs it |
 | `summed` | as a kind's: `True` when `run` adds up its mean, share or total with `step.team.sum`, so that several processes can run it together |
+| `micro` | as a kind's, a text: why the step needs one choice for each chooser |
 | `rest` | the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: `write_tables.yaml` is its `tables` |
 
 `choicegraph/extensions/aequilibrae/steps.py`:
@@ -132,6 +135,7 @@ STEPS = {
         "assign the road trips the loop summed to the roads and write the congested times as skims "
         "(and, with transit:, the transit skims on those roads)",
         skims=_given_trips,
+        libraries=AEQUILIBRAE,
     ),
     "free_flow": ExtensionStep(
         roads.assign_roads,
@@ -139,6 +143,7 @@ STEPS = {
         _reads,
         _writes,
         "skims of the empty roads, so that every model reads skims of one network",
+        libraries=AEQUILIBRAE,
     ),
     "transit_assign": ExtensionStep(
         transit.assign_transit,
@@ -146,6 +151,7 @@ STEPS = {
         _transit_reads,
         lambda opts: [],
         "assign the transit trips to the lines and write each line's boardings and riders",
+        libraries=AEQUILIBRAE,
     ),
 }
 ```

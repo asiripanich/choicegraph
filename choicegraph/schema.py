@@ -161,6 +161,19 @@ _INPUT = obj(
         "args": described(ANY_MAP, "keyword arguments for the function; {option} is filled in"),
     },
 )
+_FETCH = obj(
+    {
+        "files": described(
+            {"type": "array", "items": STR, "minItems": 1}, "the files, as inputs: and skims: name them"
+        ),
+        "command": described(
+            STR,
+            "the command that brings them; {inputs} is the inputs folder, {here} the folder of this project.yaml, "
+            "{python} the Python that choicegraph runs on",
+        ),
+    },
+    ("files", "command"),
+)
 _STEP_CHANGE = {
     "type": ["object", "null"],
     "properties": {
@@ -176,7 +189,7 @@ PROJECT = obj(
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
-            "path to a project folder; options:, inputs:, steps: and coefficients: merge by key, every other key replaces the parent's",
+            "path to a project folder; options:, inputs:, fetch:, steps: and coefficients: merge by key, every other key replaces the parent's",
         ),
         "seed": INT,
         "data": described(
@@ -185,6 +198,11 @@ PROJECT = obj(
         ),
         "inputs": described(
             {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
+        ),
+        "fetch": described(
+            {"type": "object", "additionalProperties": {"anyOf": [_FETCH, {"type": "null"}]}},
+            "the commands that bring the data files, by what each brings (the example's data): shown when a file is not "
+            "there, and never run by choicegraph (null takes out one of the project it extends)",
         ),
         "sample": described(
             {"type": ["string", "integer", "array", "null"]},

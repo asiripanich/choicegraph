@@ -23,6 +23,7 @@ from .._yaml import load_yaml
 from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
 from ..spec_files import named_file
+from . import loops
 from .changes import (
     Difference,
     as_it_stood,
@@ -204,8 +205,27 @@ def changes(ws: "Workspace") -> list[Item]:
                 )
             )  # fmt: skip
     out += _step_items(ws, loaded)
-    order = {sid: k for k, sid in enumerate(loaded.ids)}
+    out += _loop_items(ws, loaded)
+    order: dict[str, float] = {sid: k for k, sid in enumerate(loaded.ids)}
+    order.update({f"{loops.GROUP}{lp.name}": lp.first - 0.5 for lp in loaded.graph.plan.loops})  # above its steps
     return sorted(out, key=lambda i: order.get(i.steps[0], len(order)))
+
+
+def _loop_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
+    """The limits of the loops of run: that differ (loops.py)."""
+    several = len(loaded.decl.flows) > 1
+    out = []
+    for c in loops.changed(ws, loaded):
+        was, now = loops.said(c.was, c.key), loops.said(c.now, c.key)
+        of = "\0".join((c.flow, c.loop, c.key))
+        out.append(
+            Item(
+                _id(PROJECT, "loop", of, now), [f"{loops.GROUP}{c.loop}"], "loop", loops.NAMES[c.key],
+                f"in {c.flow}" if several else "", was, now, PROJECT, c.here, c.older,
+                loops.said(c.held, c.key) if c.here and c.older else None, path=ws.root / PROJECT, of=of,
+            )
+        )  # fmt: skip
+    return out
 
 
 def _plain(text: str | None) -> str | None:
@@ -249,9 +269,7 @@ def listing(ws: "Workspace") -> dict:
     items = changes(ws)
     for i in items:
         sid = i.steps[0]
-        group = groups.setdefault(
-            sid, {"step": sid, "name": sid.partition(".")[2] or "Run order", "files": [], "items": []}
-        )
+        group = groups.setdefault(sid, {"step": sid, "name": _group_name(sid), "files": [], "items": []})
         if i.file not in group["files"]:
             group["files"].append(i.file)
         said = asdict(i)
@@ -268,6 +286,13 @@ def listing(ws: "Workspace") -> dict:
         "back": bool(ws.session.reverted) and not items,
         "can_bring_back": bool(ws.session.reverted),
     }
+
+
+def _group_name(sid: str) -> str:
+    """What the list of changes calls a group: a step's label, a loop, or the order of a package.yaml."""
+    if sid.startswith(loops.GROUP):
+        return f"Loop {sid.removeprefix(loops.GROUP)}"
+    return sid.partition(".")[2] or "Run order"
 
 
 # ---------------------------------------------------------------------- steps: of project.yaml
@@ -516,7 +541,9 @@ def take_back(
         if original is not None and as_it_was:
             left = original
         elif path == ws.root / PROJECT:
-            left = as_was(text, _project_without(ws, loaded, plain(text), mine, made_here, every))
+            body = _project_without(ws, loaded, plain(text), [i for i in mine if i.kind != "loop"], made_here, every)
+            limits = [i for i in mine if i.kind == "loop"]
+            left = as_was(text, loops.take_back(ws, loaded, body, limits, made_here) if limits else body)
         else:
             base, now, suffix = bases[path][0], plain(text), path.suffix
             before = plain(original) if original is not None else now
@@ -560,7 +587,7 @@ def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay
         return True
     parts = {sid: p for sid, p in _parts(ws, loaded, then).items() if not _adds(ws, loaded, sid, p)}
     had = {(sid, key, said[3]) for sid, p in parts.items() for key, said in p.items()}
-    return had == {(i.steps[0], i.of, i.now) for i in stay}
+    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind != "loop"}
 
 
 def _project_without(

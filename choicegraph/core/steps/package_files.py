@@ -39,8 +39,9 @@ and the file and line of whatever is wrong.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 from ..._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
 from ...errors import SpecError
@@ -49,7 +50,7 @@ from ...yaml_lines import at_file, key_lines, placed, shown
 from ..packages import step_changes
 from ..packages.decl import MeasureDecl, PackageDecl, StepDecl, chunk_mb
 from ..packages.entity_files import read_entities
-from ..packages.extensions import extension_model, find_step, installed, offers
+from ..packages.extensions import ask, extension_model, find_step, installed, offers
 from ..packages.runplan import STAGE_ID, check_labels
 from ..tables import matrices
 from ..tables.matrices import OD_MATRICES
@@ -162,14 +163,14 @@ def _steps(
     if estimated is not None:
         changes, more = step_changes.for_estimation(items, changes, estimated)
         items += [_inherited(pkg, label, stage) for label in more]
-    items, settings = step_changes.arrange(pkg.name, items, changes, ready)
+    items, settings = step_changes.arrange(pkg.name, items, changes, ready, places)
     if not runs:
         items = [item for item in items if item.label in (estimated or ())]
     steps = []
     for item in items:
         at = places.get(item.label, [])
         try:
-            st = _step(pkg, item, settings.get(item.label))
+            st = _step(pkg, item, settings.get(item.label), places.get(item.label, []))
         except SpecError as exc:  # the package's own steps have been read already, so a change is at fault
             at = [place for place in at if place.keys - {*step_changes.PLACES, "description"}] or at
             at = [place for place in at if any(f"{key}: " in str(exc) for key in place.keys)] or at
@@ -210,8 +211,8 @@ def _inherited(pkg: PackageDecl, label: str, stage: str) -> step_changes.Item:
     return _by_name(pkg, label, f"{pkg.name}.{label}", stage)
 
 
-def _step(pkg: PackageDecl, item: step_changes.Item, change: dict | None) -> StepDecl:
-    """The step of an item, read as project.yaml's steps: changes its settings."""
+def _step(pkg: PackageDecl, item: step_changes.Item, change: dict | None, at: Sequence[step_changes.Place]) -> StepDecl:
+    """The step of an item, read as project.yaml's steps: changes its settings. at: where they are written."""
     st = item.step or _read_step(pkg, item.raw, item.where, item.folder)
     if st.label != item.label:
         raise SpecError(f"{item.where}: the step it adds goes by {st.label!r}; name it {pkg.name}.{st.label}")
@@ -222,7 +223,7 @@ def _step(pkg: PackageDecl, item: step_changes.Item, change: dict | None) -> Ste
     where = item.where if item.added else f"{item.where} (with project.yaml steps: {pkg.name}.{item.label})"
     if isinstance(change.get("spec"), str):  # a file name, from the step's own folder as its with: has them
         change["spec"] = item.folder + change["spec"]
-    return _read_step(pkg, step_changes.apply(item.raw, change), where, item.folder, solve)
+    return _read_step(pkg, step_changes.apply(item.raw, change, f"{where}: ", at), where, item.folder, solve)
 
 
 def _by_name(pkg: PackageDecl, label: str, where: str, stage: str = "", *, added: bool = False) -> step_changes.Item:
@@ -423,7 +424,7 @@ def _solve(path: Path, change: object, where: str) -> dict:
                 f"{where}: shadow_pricing: project.yaml changes how the prices are found ({', '.join(SOLVE_KEYS)}), "
                 f"not {', '.join(unknown)}; for that, give the project its own copy of {MODELS}{path.name}"
             )
-        solve = step_changes.apply(solve, change)  # type: ignore[assignment]
+        solve = step_changes.merge(solve, change)  # type: ignore[assignment]
     if solve and "method" not in solve and "alternatives_from" in spec:
         raise SpecError(
             f"{where}: shadow_pricing: {', '.join(sorted(solve))} need method: (expected, or with the "
@@ -548,17 +549,26 @@ def _extension_step(s: dict, where: str, find, ext_step) -> dict:
     extra = s.get("with") or {}
     if not isinstance(extra, dict):
         raise SpecError(f"{where}: with: must be a mapping of the step's settings")
-    options = ext_step.options(extra, find, where)
+
+    def said(hook: str, *given: Any) -> Any:
+        try:
+            return ask(f"{hook}() of the step {s['use']}", getattr(ext_step, hook), *given)
+        except SpecError as exc:
+            if exc.__cause__ is None:  # one that the extension raised itself, for a wrong setting
+                raise
+            raise SpecError(f"{where}: {exc}") from exc.__cause__
+
+    options = said("options", extra, find, where)
     step = {
         "python": str(s["use"]),
         "use": str(s["use"]),
         "description": s.get("description") or ext_step.description,
-        "reads": ext_step.reads(options),
-        "writes": ext_step.writes(options),
+        "reads": said("reads", options),
+        "writes": said("writes", options),
         "with": options,
     }
     if ext_step.skims is not None:
-        step["skims"] = [str(x) for x in ext_step.skims(options)]
+        step["skims"] = [str(x) for x in said("skims", options)]
     return step
 
 

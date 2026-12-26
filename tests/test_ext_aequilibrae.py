@@ -147,6 +147,15 @@ def settings(**changes) -> dict:
         ({"bpr": {"alpha": 1}}, "bpr: is a mapping of"),
         ({"links": {"time": "t", "capacity": "c", "length": "d"}}, r"may have \['distance'\]"),
         ({"periods": []}, "periods: is a mapping"),
+        ({"periods": {"AM": 0}}, "periods: AM: is how many hours the period lasts"),
+        ({"periods": {"AM": "one"}}, "periods: AM: is how many hours the period lasts"),
+        ({"scale": 0}, "scale: is a number above 0"),
+        ({"gap": "small"}, "gap: is the relative gap to stop at"),
+        ({"gap": -0.1}, "gap: is the relative gap to stop at"),
+        ({"algorithm": "bwf"}, "algorithm: is one of .*; did you mean 'bfw'"),
+        ({"max_iterations": 0}, "max_iterations: is a whole number, 1 or more"),
+        ({"cores": "all"}, "cores: is a whole number"),
+        ({"classes": {"car": {"pce": 0, "skims": {"time": "T"}}}}, "class car: pce: is a number above 0"),
         ({"classes": {"car": {}}}, "class car needs skims:"),
         ({"classes": {"car": {"toll": 1, "skims": {"time": "T"}}}}, r"unknown keys \['toll'\]"),
         ({"classes": {"a": {"skims": {"time": "T"}}, "b": {"skims": {"time": "T"}}}}, r"two classes write the skims"),
@@ -155,7 +164,7 @@ def settings(**changes) -> dict:
     ],
 )
 def test_bad_settings_are_refused(changes, error):
-    check("p.assign", settings())
+    assert check("p.assign", settings())["gap"] == 1e-5  # which YAML reads as text
     with pytest.raises(SpecError, match=error):
         check("p.assign", settings(**changes))
 

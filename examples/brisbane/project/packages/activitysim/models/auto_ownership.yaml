@@ -1,0 +1,23 @@
+# How many cars a household owns: 4 stands for four or more.
+model: auto_ownership
+type: mnl
+unit: households
+od: {orig: chooser.home_zone_id}
+coefficients: auto_ownership.csv
+alternatives: [0, 1, 2, 3, 4]
+utilities:
+- p.asc[alt]
+- p.drivers_1[alt] * (chooser.num_drivers == 1)
+- p.drivers_3[alt] * (chooser.num_drivers == 3)
+- p.drivers_4_up[alt] * (chooser.num_drivers >= 4)
+- p.workers[alt] * min(chooser.num_workers, 3)
+- p.retired[alt] * min(chooser.num_retired, 2)
+- p.young_adults[alt] * min(chooser.num_young_adults, 2)
+- p.children[alt] * (chooser.num_children > 0)
+- p.reach_on_foot[alt] * orig.reach_on_foot
+- p.reach_by_transit[alt] * orig.reach_by_transit
+- p.reach_by_car[alt] * orig.reach_by_car
+labels:
+  drivers: [num_drivers]
+  workers: [num_workers]
+  places near home: [reach_on_foot, reach_by_transit, reach_by_car]

@@ -1,0 +1,6 @@
+# Where the stops of a tour are. It reads the logsum of trip mode choice, so accept `modes` first.
+survey: ../../../survey
+models:
+  trip_destination: {observed: trips.destination_seen, sample: 100}
+parameters:   # each coefficient by itself
+- {rows: {trip_destination: "*"}, group: each}

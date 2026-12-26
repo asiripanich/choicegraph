@@ -1,0 +1,36 @@
+# Who goes on a joint tour: adults, children, or both.
+model: joint_tour_composition
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'joint'
+coefficients: joint_tour_composition.csv
+prepare:
+  python: windows.tour_overlaps
+  adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
+  derived:
+    num_active_adults: person.household.num_active_adults
+    num_active_children: person.household.num_active_children
+    num_young_children: person.household.num_young_children
+    children_with_no_school_today: person.household.children_with_no_school_today
+    adults_with_no_work_today: person.household.adults_with_no_work_today
+alternatives: [adults, children, mixed]
+utilities:
+- p.asc[alt]
+- p.adults[alt] * (chooser.num_active_adults - 2)
+- p.children[alt] * (chooser.num_active_children - 1)
+- p.young_children[alt] * chooser.num_young_children
+- p.children_without_school[alt] * chooser.children_with_no_school_today
+- p.adults_without_work[alt] * chooser.adults_with_no_work_today
+- p.shopping[alt] * (chooser.tour_type == 'shopping')
+- p.eatout[alt] * (chooser.tour_type == 'eatout')
+- p.social[alt] * (chooser.tour_type == 'social')
+- p.discr[alt] * (chooser.tour_type == 'othdiscr')
+- p.adults_free[alt] * log(1 + chooser.time_window_overlap_adult)
+- p.children_free[alt] * log(1 + chooser.time_window_overlap_child)
+- p.adult_and_child_free[alt] * log(1 + chooser.time_window_overlap_adult_child)
+availability:
+  adults: chooser.num_active_adults >= 2
+  children: chooser.num_active_children >= 2
+  mixed: chooser.num_active_adults > 0 and chooser.num_active_children > 0
+labels:
+  free time together: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]

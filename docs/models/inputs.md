@@ -43,6 +43,26 @@ columns models choose).
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
 (see [the skims catalog](../skims.md)).
 
+### Say where the files come from
+
+Data files are not kept with a project. `fetch:` in `project.yaml` holds the command that brings them, so that whoever
+opens the project next is told what to run:
+
+```yaml
+fetch:
+  the example's data:                          # what the command brings, in your words
+    files: [land_use, households, persons, skims.omx]   # as inputs: and skims: name them
+    command: curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"
+```
+
+While one of the files is not there, `choicegraph lint`, a run and [the browser app](../ui.md#before-a-run) name it with this
+command. choicegraph only shows the command and never runs it.
+
+In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
+and `{python}` the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
+Every other brace stays as you wrote it. A project that extends another keeps its commands, also for the files that it reads from the
+other's `inputs/`, and `NAME: null` takes one out.
+
 ### What the models need from inputs
 
 You don't list the columns a project needs. The graph already knows what every step reads and
@@ -127,7 +147,9 @@ draw.
 
 The draw depends on the project's `seed` and each household's id, so runs with the same
 seed use the same households, whatever the file's order, and a bigger sample holds every
-household of a smaller one. `od_matrices` divides trips by the sampled share, so an
+household of a smaller one. It works the same in a project whose `data:` function makes the households: a function
+with an argument named `sample` gets the setting and draws by itself (`world.sample("households", hh, sample)`, which
+saves loading the others), and for any other the households are drawn once it has run. `od_matrices` divides trips by the sampled share, so an
 assignment gets everyone's demand
 ([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
 not scaled up.
@@ -185,7 +207,7 @@ A project that [extends](../concepts/packages.md) another uses every `constants.
 given twice the nearest project wins. A project that holds only `costPerMile: 25` is a variant of its parent.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
-`constants.yaml` in its `config/`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
+`constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
 nearest name, and a constant nothing reads. `choicegraph status` marks stale only the steps that read
 a constant whose value changed; a constant a table's formula reads marks every step. In Python,
 `m.with_constants({"costPerMile": 25})` gives the same call with another value, and works out

@@ -165,7 +165,8 @@ without loading any data:
 :language: console
 ```
 
-`lint` may also print notes, which are information and not problems, such as an input file that is not there yet.
+`lint` may also print notes, which are information and not problems, such as a skim store that is not there yet.
+Input files that are missing come last, each with [the command that brings it](cli.md#what-a-run-needs).
 `lint --verbose` adds what the project replaces and what the compiled kernels are given: `its kernel is given from
 NumPy: logsum.tour_mode_choice` means that one term of the model's utilities, here the logsum of another model, or a
 timetable term such as `tt.fits` in scheduling, is computed in NumPy a block of choosers at a time and handed to the

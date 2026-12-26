@@ -1,0 +1,23 @@
+# What every run counts of its synthetic people. ../../../../targets.py has the same counted of the survey, for the calibrations.
+summaries:
+  # who they are and where they work and study
+  cars: {from: households, share_of: auto_ownership}
+  home_workers: {from: persons, where: not isnull(work_from_home), share_of: work_from_home}
+  days_at_home: {from: persons, where: not isnull(telecommute_frequency), share_of: telecommute_frequency}
+  km_to_work: {from: persons, where: went_to_work and workplace_zone_id >= 0, value: distance_to_work, bins: [0, 2, 5, 10, 15, 25, 40, .inf]}
+  km_to_school: {from: persons, where: went_to_school and school_zone_id >= 0, value: distance_to_school, bins: [0, 2, 5, 10, 15, 25, 40, .inf], by: [school_segment]}
+  # their day
+  kind_of_day: {from: persons, share_of: cdap_activity, within: [ptype]}
+  mandatory: {from: persons, where: cdap_activity == 'M', share_of: mandatory_tour_frequency, within: [ptype]}
+  own_tours: {from: persons, value: num_non_mand, by: [ptype], stat: mean}
+  own_tours_for: {from: tours, where: tour_category == 'non_mandatory', share_of: tour_type}
+  tours_together: {from: households, share_of: tours_together}
+  # their tours
+  km_of_tours: {from: tours, where: (tour_category == 'non_mandatory' or tour_category == 'joint') and destination >= 0, value: km, bins: [0, 2, 5, 10, 25, .inf], by: [tour_type]}
+  starts: {from: tours, share_of: start, within: [kind]}
+  ends: {from: tours, share_of: end, within: [kind]}
+  modes: {from: tours, where: not isnull(tour_mode), share_of: tour_mode, within: [kind]}
+  # their trips
+  stops: {from: tours, where: not isnull(stop_frequency), share_of: stop_frequency}
+  trip_modes: {from: trips, where: not isnull(trip_mode) and not isnull(tour_mode), share_of: trip_mode, within: [tour_mode]}
+  trip_hours: {from: trips, share_of: depart}

@@ -8,6 +8,7 @@ import pytest
 from choicegraph import SpecError, zonesample
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.errors import DataError
+from choicegraph.no_alternative import NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_sample_spec, load_spec
@@ -465,3 +466,14 @@ def test_the_observed_zone_has_its_probability_when_the_sample_model_reads_a_log
     drawn = bound.picks > 0
     assert (bound.picks.sum(axis=1) == 5).all()
     assert np.allclose(bound.pick_prob[drawn], np.take_along_axis(Q, bound.drawn, axis=1)[drawn], rtol=1e-12, atol=0)
+
+
+def test_the_error_counts_every_chooser_with_nothing_to_draw_and_not_one_of_each_group(ctx):
+    raw = {"model": "place_sample", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones"}
+    raw |= {"alternatives": ["zone"], "utilities": PLACE, "availability": {"zone": "chooser.home_zone % 2 == 0"}}
+    for spec in (place_spec(PLACE, sample=3), place_spec(PLACE, sample=3, method="poisson")):
+        model = compile_model(spec, {"b_dist": -0.3}, {SAMPLE_KEY: compile_model(parse_spec(raw), {"b_dist": -0.3})})
+        with pytest.raises(NoAlternative) as e:
+            model.bind(ctx, draws=RandomStreams(5).step("s"))
+        tours = ctx.table("tours")
+        assert sorted(e.value.ids) == sorted(tours.filter(pl.col("home_zone") % 2 == 1)["tour_id"])

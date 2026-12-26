@@ -21,7 +21,7 @@ from typing import Any, Protocol
 
 from ._near import near
 from .errors import SpecError
-from .expressions import function_names
+from .expressions import FUNCTIONS as OPS, function_names
 
 # the namespaces read from the skims, the legs of a trip or tour: the ends and the period of the matrix, each a key
 # of the spec's od: block
@@ -395,6 +395,9 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
                 raise SpecError(f"{where}: unknown function {name} in {text!r}{hint}")
             if node.keywords:
                 raise SpecError(f"{where}: keyword arguments are not allowed: {text!r}")
+            called = OPS[node.func.id]
+            if not called.takes(len(node.args)):
+                raise SpecError(f"{where}: {called.mistake(len(node.args))}: {text!r}")
             allowed_names.add(id(node.func))
         elif isinstance(node, ast.Attribute):
             if not isinstance(node.value, ast.Name):
@@ -906,7 +909,11 @@ def unparse(body: ast.AST) -> str:
     """ast.unparse that prints a shared local by its name instead of expanding it."""
 
     def name(n):
-        return ast.Name(n._local_key[0], ast.Load()) if getattr(n, "_local_key", None) and n is not body else None
+        if getattr(n, "_local_key", None) and n is not body:
+            return ast.Name(n._local_key[0], ast.Load())
+        if isinstance(n, ast.Attribute) and is_param_leaf(n) and is_constant_name(n.attr):
+            return ast.Name(n.attr, ast.Load())  # inside, a constant is the parameter p.c.name; it is written c.name
+        return None
 
     # a utility of hundreds of terms is a left-nested sum as deep as it is long, and ast.unparse recurses
     depth, node = 0, body
@@ -915,9 +922,6 @@ def unparse(body: ast.AST) -> str:
     keep = sys.getrecursionlimit()
     sys.setrecursionlimit(max(keep, 8 * depth + 2000))
     try:
-        return _SHOWN.sub("c.", ast.unparse(_changed(body, name)))
+        return ast.unparse(_changed(body, name))
     finally:
         sys.setrecursionlimit(keep)
-
-
-_SHOWN = re.compile(r"\bp\.c\.(?=[A-Za-z_])")  # a constant is the parameter p.c.name inside; it is written c.name

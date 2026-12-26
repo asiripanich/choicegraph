@@ -146,6 +146,15 @@ VIDEOS = (
         "Made with the development version, December 2026",
     ),
     Video(
+        "brisbane",
+        "A model of Brisbane, from open data",
+        "2:50",
+        "brisbane",
+        "From a travel survey, a map and a timetable to a calibrated model of a whole region, tested on what it has not seen.",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="9efc6943a4102aa94d178cb557f5ba33ba64c475",
+    ),
+    Video(
         "how-sure-is-a-target",
         "How sure is a calibration target?",
         "1:41",
@@ -256,6 +265,16 @@ VIDEOS = (
         "ui",
         "Change a setting, drag a step to another place, and see at once when it does not fit there.",
         section="#settings-and-run-order",
+        group="videos-app",
+    ),
+    Video(
+        "loop-limits",
+        "How long a loop runs",
+        "0:45",
+        "ui",
+        "Set the most passes of a demand and supply loop, and when it stops early, on the loop's page.",
+        commit="9ddffa5216f01ea6d42580885ed95be1021dc56b",
+        section="#the-limits-of-a-loop",
         group="videos-app",
     ),
     Video(

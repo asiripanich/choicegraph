@@ -2,10 +2,13 @@
 
 import numpy as np
 import polars as pl
+import pytest
 
 import choicegraph
 from cdap_project import CDAP, make
 from choicegraph.core.lint.graph import describe
+from choicegraph.errors import SpecError
+from choicegraph.extensions.activitysim import cdap
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 
 
@@ -73,3 +76,9 @@ def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
         persons = cg.view("persons").sort("person_id")
         found.append(persons["cdap_activity"].to_list())
     assert found[0] == found[1] == found[2]
+
+
+@pytest.mark.parametrize("workers", [["1", "2"], 1, [1.0], [True]])
+def test_person_types_are_lists_of_whole_numbers(workers):
+    with pytest.raises(SpecError, match="with: workers: lists person types by their numbers"):
+        cdap.options(None, {"workers": workers, "children": [6]}, None)

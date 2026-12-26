@@ -66,18 +66,17 @@ def options(model, given, decl) -> dict:
         "a trip shares with the next one) and next (the next trip's link that starts at the stop)"
     )
     settings.takes(given, _KEYS, says, needs=_KEYS)
-    if decl.link(model.choosers, str(given["next"])) is None:
-        raise SpecError(f"{given['next']!r} is not a link of {model.choosers}")
-    leg = given["leg"] if isinstance(given["leg"], list) else [given["leg"]]
-    return {"round": str(given["round"]), "leg": [str(c) for c in leg], "next": str(given["next"])}
+    order, after = (settings.name(f"with: {key}:", given[key]) for key in ("round", "next"))
+    leg = settings.names("with: leg:", given["leg"])
+    if decl.link(model.choosers, after) is None:
+        raise SpecError(f"{after!r} is not a link of {model.choosers}")
+    return {"round": order, "leg": leg, "next": after}
 
 
 def plan(step, model, compiled) -> Plan:
     """Check the step's links; ready the compiled model for stops that find no zone."""
     where = f"{model.name} (kind activitysim.stops)"
     opts = step.options
-    if step.mode != "micro":
-        raise SpecError(f"{where}: each stop starts where the one before ended, so it runs in micro mode only")
     link_name = step.step.options.get("link")
     if not link_name:
         raise SpecError(f"{where}: names no link: for the chosen zone (e.g. destination)")
@@ -209,7 +208,15 @@ def reads(model, options) -> list[str]:
     return [f"{model.choosers}.{c}" for c in (options["round"], *options["leg"])]
 
 
-KIND = Kind(run=stops, options=options, writes=writes, reads=reads, on_survey=on_survey, meets=never)
+KIND = Kind(
+    run=stops,
+    options=options,
+    writes=writes,
+    reads=reads,
+    on_survey=on_survey,
+    meets=never,
+    micro="each stop starts where the one before ended",
+)
 
 
 def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:

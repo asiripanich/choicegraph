@@ -185,13 +185,13 @@ def roads(step):
 - A version is an ordinary store holding only the matrices the step wrote, under
   `<run folder>/state/skims/iter_01/`, `iter_02/` and so on. The run folder is
   `runs/<name>` in the project folder (`choicegraph run --name`), or `--out`'s folder; with `--no-save`, a temporary one.
-- Models after the step read the newest version laid over the store, or over the stores of a list: a
-  matrix the version holds comes from it, any other from the store. Both must
-  have the same zone ids.
+- Models after the step read, for each matrix, the newest version that holds it, and the store (or the stores of a list)
+  where none does. So when one step writes road times and another transit times, a model reads the newest of both,
+  whichever step ran last. They all must have the same zone ids.
 - Each store prefetches the matrices it serves, so the first model after a new
   version reads the new files.
 - The run keeps the newest two versions (the final one and the one
-  before it) and deletes older ones.
+  before it), and an older one while it holds a matrix that they do not. It deletes the others.
 - The choice log adds the version, its digest and its iteration to each model's
   record in `log.skims`.
 - `choicegraph lint` checks that a step writes only the skims it names.

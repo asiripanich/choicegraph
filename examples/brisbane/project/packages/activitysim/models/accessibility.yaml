@@ -1,0 +1,16 @@
+# How many places a home reaches, nearer ones counting more: each option is a zone column, log(1 + the sum over zones).
+model: accessibility
+unit: zones
+od: {orig: chooser.zone_id, period: MD, back_period: MD}
+coefficients: accessibility.csv
+attributes:
+  places: dest.shops + dest.food + dest.personal
+  transit_minutes: od.TRANSIT_RIDE + 2 * od.TRANSIT_WAIT + 2 * od.TRANSIT_WALK
+  reach_by_car: {by_car: places}
+  reach_by_transit: {by_transit: "where(od.TRANSIT_BOARDS > 0, places, 0)"}
+  reach_on_foot: {on_foot: places}
+alternatives: [reach_by_car, reach_by_transit, reach_on_foot]
+utilities:
+- by_car * exp(-od.CAR_TIME / p.car_minutes)
+- by_transit * exp(-transit_minutes / p.transit_minutes)
+- on_foot * exp(-od.WALK_DIST / p.walk_km)

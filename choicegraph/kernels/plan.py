@@ -222,7 +222,7 @@ class Planner:
         them pairwise, left to right, as the engine does; one the registry writes in
         others (clip) is written in them."""
         if not op.takes(len(args)):
-            self._refuse(node, f"{op.name} takes {op.args} values")
+            self._refuse(node, op.mistake(len(args)))
         if op.lower is not None:
             return op.lower(*args, make=lambda name, *a: (name, *a))
         if op.scalar is None:

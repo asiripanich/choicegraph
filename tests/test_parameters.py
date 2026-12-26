@@ -110,6 +110,22 @@ def test_bounds_and_keep_sign_cut_how_far_a_number_may_move():
     assert "cannot move" in notes[0]
 
 
+def test_a_cell_that_a_calibration_left_at_a_bound_can_be_calibrated_again():
+    """A shift is written to six places, so the coefficient that it takes to 0 may end a little over it."""
+
+    def found(value: float) -> parameters.Group:
+        table = pl.DataFrame({"name": ["km"], "index": [""], "value": [value], "alt": [""]})
+        entry = {"rows": {"m": "km"}, "bounds": [None, 0]}
+        return parameters.groups(parameters.parse([entry], "here"), {"m": table})[0][0]
+
+    first = found(-0.07291672234)
+    left = parameters.rows([first], [first.hi])["m"]["value"].item()
+    assert 0 < left < 1e-6
+    assert found(left).hi == 0  # it may only go down from here
+    with pytest.raises(SpecError, match="outside bounds"):
+        found(2e-6)
+
+
 def test_the_table_lists_a_row_for_each_cell_and_a_line_for_each_group():
     found, _ = _groups({**ASC, "move": [-2, 2], "bounds": [-3.5, 0.5]})
     table = parameters.table(found, lambda c: "models/tour_mode.csv")

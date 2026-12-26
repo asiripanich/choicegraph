@@ -198,7 +198,7 @@ kernel or by large zones, those of the first 1,000 that fail).
 
 A model that reads a logsum also stops when the logsum's own model has no available
 alternative or a blank utility: `allow_zero_probs` and `skip_failed_households` do not
-reach into it.
+reach into it, and the error says so.
 
 **Minus infinity.** `log(dest.size)` of a size of 0 is minus infinity, which closes that
 zone to the chooser and leaves the others: it works like an availability clause. When it
@@ -572,8 +572,8 @@ This holds for draws with replacement and for a Poisson sample, with shadow pric
 - A model with shadow prices, or one that samples by `method: poisson`, computes its
   sample model the same way.
 
-Results by zone (`attractions()`, `branch()`, `probabilities_frame()`) are spread back
-over every zone.
+To see the utilities and probabilities of every zone, not only of the zones drawn, call the model:
+[`cg.model(NAME).probabilities(keys=[...])`](https://cg.amarin.dev/stable/models/call.html#destination-models).
 
 </details>
 

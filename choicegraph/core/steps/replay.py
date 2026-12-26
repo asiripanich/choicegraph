@@ -21,11 +21,14 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
+import polars as pl
+
 from ...errors import DataError
 from ...spec import ChoiceModel
 from ..choices import rounds
 from ..choices.choice import Tap, choosing, tapping
 from ..choices.chunks import chunked
+from ..world.log import round_mark
 from .steps import ModelStep
 
 if TYPE_CHECKING:
@@ -44,6 +47,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
             f"before, and this project has none. Run it past the step, or open a finished run with "
             f"choicegraph.load(folder); a call on a project stopped before the step is not supported"
         )
+    _same_rounds(call, rows)
     ctx = StepContext(p, call.package, call.step, "micro")
     logged = p.log.choices(model.name, run=p.run_id, columns=["key", "option"])
     out: list = []
@@ -53,6 +57,24 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
         rounds.rewind(ctx, model, _before(call))
         rounds.choose(ctx, model, call.compiled, rows)
     return out
+
+
+def _same_rounds(call: ModelCall, rows: pl.DataFrame) -> None:
+    """Refuse a call whose choosers are no longer in the rounds they chose in: a later step numbered them again, and the
+    log does not say in which round each choice was made."""
+    p, model = call.project, call.spec
+    assert model.sequence is not None
+    by = model.sequence.rounds
+    if p._skip.ids or round_mark(rows[call._key], rows[by]) == p.log.models[model.name].rounds:
+        return  # a household skipped since has left the table, and the marks no longer say anything
+    later = call._written_later()
+    column = f"{model.choosers}.{by}"
+    steps = list(dict.fromkeys([*later.get(column, ()), *later.get(f"{model.choosers} rows", ())]))
+    raise DataError(
+        f"{model.name}: chose in rounds by {column}, which {' or '.join(steps) or 'a later step'} has changed since, so "
+        f"its rounds cannot be gone through again. Have that step write another column, or call the model on a project "
+        f"stopped before it (run_until)"
+    )
 
 
 def _before(call: ModelCall) -> Iterator[ChoiceModel]:

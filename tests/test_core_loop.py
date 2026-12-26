@@ -367,6 +367,11 @@ def test_a_step_reading_matrices_it_does_not_name_is_refused(tmp_path):
         ("destination: dest_zone", "destination: work_zone", "reads tours.work_zone, which tours does not declare"),
         ("mode: tour_mode", "mode: mode_choice", "mode: 'mode_choice' is not a model that runs before it"),
         ("from: tours\n", "from: legs\n", "from: 'legs' is not a declared table"),
+        (
+            "classes: supply.yaml#classes",
+            "classes: {car: {modes: [drive_alon]}}",
+            "class car: modes: 'drive_alon' is not a mode of tours; did you mean 'drive_alone'?",
+        ),
     ],
 )
 def test_lint_checks_the_od_matrices_step(tmp_path, old, new, problem):

@@ -1,0 +1,27 @@
+# The models of ../project with some of their constants moved, so that they do what the survey of 2025 and 2026 found.
+# calibrations/ says what was met and what could move. coefficients/ holds the moved constants and nothing else.
+extends: ../project
+skims: ../../project/inputs/skims.omx    # from calibrated/inputs/, which is there for these paths and stays empty
+inputs:
+  zones: {file: ../../project/inputs/zones}
+  households: {file: ../../project/inputs/households}
+  persons: {file: ../../project/inputs/persons, links: {household: household_id}}
+
+coefficients:
+  trip_mode_choice: coefficients/trip_mode_choice.csv
+  stop_frequency: coefficients/stop_frequency.csv
+  tour_mode_choice: coefficients/tour_mode_choice.csv
+  non_mandatory_tour_destination: coefficients/non_mandatory_tour_destination.csv
+  joint_tour_scheduling: coefficients/joint_tour_scheduling.csv
+  non_mandatory_tour_scheduling: coefficients/non_mandatory_tour_scheduling.csv
+  mandatory_tour_scheduling_school: coefficients/mandatory_tour_scheduling_school.csv
+  mandatory_tour_scheduling_work: coefficients/mandatory_tour_scheduling_work.csv
+  joint_tour_frequency: coefficients/joint_tour_frequency.csv
+  non_mandatory_tour_frequency: coefficients/non_mandatory_tour_frequency.csv
+  mandatory_tour_frequency: coefficients/mandatory_tour_frequency.csv
+  cdap: coefficients/cdap.csv
+  school_location: coefficients/school_location.csv
+  workplace_location: coefficients/workplace_location.csv
+  telecommute_frequency: coefficients/telecommute_frequency.csv
+  work_from_home: coefficients/work_from_home.csv
+  auto_ownership: coefficients/auto_ownership.csv

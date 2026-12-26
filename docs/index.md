@@ -27,6 +27,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
 | see how close a real region comes to its counts and surveys | [The Bay Area, step by step](bay-area.md) |
+| build a model of your own city from open data | [Brisbane, step by step](brisbane.md) |
 | change a model | [Writing a model](models/index.md) |
 | fit coefficients to a survey (experimental) | [Estimation](estimation.md) |
 | read, edit and run a project in the browser (experimental) | [The browser app](ui.md) |
@@ -37,6 +38,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | see whom it helps and whom it hurts | [Segments](segments.md) |
 | know how sure a forecast is | [Studies](studies.md) |
 | know what works today | [Status](status.md) |
+| know what comes next | [Roadmap](roadmap.md) |
 | see why it is faster | [Why choicegraph is faster](why-faster.md) |
 | change choicegraph's own code | [Developer guide](develop/index.md) |
 
@@ -158,24 +160,17 @@ agent-skills
 videos
 activitysim-users
 status
+roadmap
 ```
 
 ```{toctree}
 :hidden:
 :caption: Examples
 
-mtc-loop
-examples
-```
-
-```{toctree}
-:hidden:
-:caption: The Bay Area
-
-bay-area
-bay-area-counts
-bay-area-targets
-bay-area-calibration
+MTC loop <mtc-loop>
+All examples <examples>
+The Bay Area <bay-area>
+Build a model from open data (Brisbane) <brisbane>
 ```
 
 ```{toctree}

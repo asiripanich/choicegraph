@@ -1,0 +1,19 @@
+# What people do in a day: who goes to work or school, and the other tours that they and their households make. After `homes`:
+#   choicegraph calibrate day examples/brisbane/calibrated --sample 20000
+description: the kind of day and the number of tours, to the survey of 2025 and 2026
+targets:
+  kind_of_day: {file: kind_of_day.csv, tolerance: 0.01}
+  mandatory: {file: mandatory.csv, tolerance: 0.01}
+  own_tours: {file: own_tours.csv, tolerance: 5%}
+  own_tours_for: {file: own_tours_for.csv, tolerance: 0.01}
+  tours_together: {file: tours_together.csv, tolerance: 0.01}
+parameters:
+  - {name: work or school today, rows: {cdap: "asc[1|2|3|6|7|8/M]"}, group: index}
+  - {name: goes out otherwise, rows: {cdap: "asc[*/N]"}, group: index}
+  # few of the survey's people both worked and studied on one day, and the estimate rests on who reported both places
+  - {name: work and school, rows: {mandatory_tour_frequency: "asc[work2|school1|school2|work_and_school]"}, group: alt, move: [-8, 5]}
+  - {name: a student goes to school, rows: {mandatory_tour_frequency: "student[school1]"}}
+  # tours for each purpose, of those old enough to drive; for the other person types all purposes move together
+  - {name: tours of adults, rows: {non_mandatory_tour_frequency: "escort|shopping|maint|discr|eatout|social[1|2|4|5]"}, group: name}
+  - {name: tours of students, rows: {non_mandatory_tour_frequency: "escort|shopping|maint|discr|eatout|social[3|6|7|8]"}, group: index}
+  - {name: joint tours, rows: {joint_tour_frequency: "shopping|maint|eatout|social|discr|second"}, group: name}

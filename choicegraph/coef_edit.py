@@ -28,7 +28,7 @@ import polars as pl
 
 from ._near import near
 from .data import key_text
-from .engine import ALT_COLUMN, KEY_SEP, SAMPLE_KEY, CompiledModel, index_patterns
+from .engine import ALT_COLUMN, ANY, KEY_SEP, SAMPLE_KEY, CompiledModel, index_patterns
 from .errors import SpecError
 from .viazone import VIA_KEY
 
@@ -203,6 +203,30 @@ def changed_names(old: pl.DataFrame, new: pl.DataFrame) -> set[str]:
         pl.col("value").is_null() | pl.col("value_new").is_null() | (pl.col("value") != pl.col("value_new"))
     )
     return set(differ["name"].to_list())
+
+
+def new_keys(old: pl.DataFrame, new: pl.DataFrame) -> list[str]:
+    """What to say of each key that `new` adds to `old` and that may be misspelt: one of its values is in no row of the
+    coefficient, or of the whole table where every row of the coefficient is for any value (`*`)."""
+    was, now = (
+        [(name, keys) for name, index in table.select("name", "index").iter_rows() for keys in index_patterns(index)]
+        for table in (old, new)
+    )
+    known: dict[str, set[str]] = {}
+    for name, keys in was:
+        known.setdefault(name, set()).update(k for k in keys if k != ANY)
+    every = set().union(*known.values())
+    out = []
+    for name, keys in dict.fromkeys(now):
+        have = known.get(name) or every
+        strange = [k for k in keys if k != ANY and k not in have]
+        if strange and (name, keys) not in was:
+            rows = f"row of {name}" if known.get(name) else "row"
+            out.append(
+                f"{name}[{KEY_SEP.join(keys)}] is added as a new row: no {rows} has the key {strange[0]!r}"
+                f"{near(strange[0], have)}"
+            )
+    return out
 
 
 def csv_layout(table: pl.DataFrame, alternatives) -> pl.DataFrame:

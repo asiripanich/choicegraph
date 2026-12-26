@@ -147,8 +147,8 @@ folders named on the command line. Without a `name:`, a project is named like it
 ```
 
 
-- **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
-  and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
+- **project.yaml.** A key the child writes replaces the parent's whole, except `options:`,
+  `inputs:` and `fetch:`, which merge by key (the child's entry wins, and a new entry loads after the
   parent's), and `steps:` (below), where the child's change of a step applies after the parent's.
   `coefficients:` (below) adds up in the same way. There is no other deep merge, and a key no loader reads is
   still an error.
@@ -186,8 +186,9 @@ When two packages have a step of the same name, write the package too: `activity
 always right, and it is the one `choicegraph config` and error messages give.
 
 The change is merged into the step's settings, which its [file](#packages) holds: a mapping merges key by
-key, a list or a value replaces, and `null` deletes the key (JSON merge patch). The step is then checked
-as if its file had said so. `shadow_pricing:` changes how the spec's prices are found (`method:`,
+key, a list or a value replaces, and `null` deletes the key (JSON merge patch). A `null` for a setting the step does
+not have is refused, since it is misspelt or does nothing; `chunk_mb: null` is a value, and the step then takes all its
+rows at once. The step is then checked as if its file had said so. `shadow_pricing:` changes how the spec's prices are found (`method:`,
 `max_iterations:` and the [other settings](../models/shadow-pricing.md)); what they fit, and the rest of
 the spec, a project changes in its own copy of the file, which [`choicegraph copy STEP`](../cli.md#copy) makes. `examples/mtc_small` takes shadow pricing out of the starter's two location
 models this way.
@@ -230,7 +231,8 @@ coef_age010_trn_multiplier,eatout,0.1
   name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
   are an error; drop them with `null`.
 - **A row for several keys** (`work|school`) is one row, and takes those keys out of the rows that had them.
-- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name.
+- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name. A key that no row of
+  the coefficient has (`lwo` for `low`) is added as a new row, and `lint` and the run's first lines note it with the nearest key.
 - A saved run's `config/` holds the whole CSV with the changes in.
 
 A calibrated project is such a project. For a policy to compare with a base run, use a
@@ -426,6 +428,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and i
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
 | `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
 | `summed` | `True` when `run` adds up what they meet over with `step.team`, so that several processes can run the step together (default `False`: one process runs it) |
+| `micro` | why the kind needs one choice for each chooser, or `(model, options)` to it (`""` when it doesn't): `run --mode fractional` refuses the step before anything runs |
 
 ```python
 from choicegraph.extend import Kind, never

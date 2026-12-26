@@ -1,0 +1,12 @@
+# When tours leave and get back.
+survey: ../../../survey
+models:
+  mandatory_tour_scheduling_school:
+  joint_tour_scheduling:
+  non_mandatory_tour_scheduling:
+  atwork_subtour_scheduling:
+parameters:   # each coefficient by itself
+- {rows: {mandatory_tour_scheduling_school: "*"}, group: each}
+- {rows: {joint_tour_scheduling: "*"}, group: each}
+- {rows: {non_mandatory_tour_scheduling: "*"}, group: each}
+- {rows: {atwork_subtour_scheduling: "*"}, group: each}

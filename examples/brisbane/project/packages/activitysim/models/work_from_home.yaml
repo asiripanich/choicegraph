@@ -1,0 +1,20 @@
+# Whether a worker works at home all week. The survey asks since mid-2020.
+model: work_from_home
+type: mnl
+unit: persons
+filter: chooser.is_worker
+coefficients: work_from_home.csv
+alternatives: [work_at_home, work_away_from_home]
+keys:
+  industry: {from: chooser.industry, values: [health, construction, other, education, retail, transport, manufacturing, financial, admin, it,
+    professional, accom, publicAdmin, utilities, mining, arts, agriculture, wholesale, realEstate, none]}
+utilities:
+- p.asc[alt]
+- p.industry[industry, alt]
+- p.part_time[alt] * (chooser.pemploy == 2)
+- p.female[alt] * chooser.female
+- p.age_under_35[alt] * (chooser.age < 35)
+- p.age_55_to_64[alt] * (55 <= chooser.age < 65)
+- p.age_65_up[alt] * (chooser.age >= 65)
+- p.young_child[alt] * (household.num_young_children > 0)
+- p.school_child[alt] * (household.num_school_children > 0)

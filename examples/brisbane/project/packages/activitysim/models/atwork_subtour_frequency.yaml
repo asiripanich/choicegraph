@@ -1,0 +1,27 @@
+# The tours a worker makes from the workplace during a work tour. They come back to it.
+model: atwork_subtour_frequency
+type: mnl
+unit: tours
+filter: chooser.tour_type == 'work'
+coefficients: atwork_subtour_frequency.csv
+files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}
+prepare:
+  derived:
+    part_time: person.pemploy != 1
+    female: person.female
+    trade: person.industry == 'construction' or person.industry == 'manufacturing' or person.industry == 'transport'
+    office: person.industry in ['professional', 'financial', 'it', 'admin', 'publicAdmin', 'realEstate']
+    drove_alone: tour_mode == 'DRIVEALONE'
+    reach_on_foot: where(isnull(destination), 0, destination.reach_on_foot)
+    after_covid: person.household.after_covid
+alternatives: [no_subtours, eat, business1, maint, business2, eat_business]
+utilities:
+- p.asc[alt]
+- p.hours[alt] * log(chooser.duration + 0.5)
+- p.part_time[alt] * chooser.part_time
+- p.female[alt] * chooser.female
+- p.trade[alt] * chooser.trade
+- p.office[alt] * chooser.office
+- p.drove_alone[alt] * chooser.drove_alone
+- p.reach_on_foot[alt] * chooser.reach_on_foot
+- p.after_covid[alt] * chooser.after_covid

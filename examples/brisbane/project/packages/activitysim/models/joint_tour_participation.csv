@@ -1,0 +1,11 @@
+name,index,value,participate,not_participate
+adult_with_adults,,,0,
+adult_with_children,,,0,
+child_with_adults,,,0,
+young_child_with_adults,,,0,
+mandatory_day,,,0,
+retired,,,0,
+discretionary,,,0,
+eatout,,,0,
+others,,,0,
+free,,,0,

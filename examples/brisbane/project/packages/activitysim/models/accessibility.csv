@@ -1,0 +1,4 @@
+name,index,value
+car_minutes,,10
+transit_minutes,,30
+walk_km,,0.7

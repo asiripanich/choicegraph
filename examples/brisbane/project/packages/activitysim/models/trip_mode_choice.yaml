@@ -1,0 +1,62 @@
+# How each trip of a tour is made, given the tour's own mode. trip_destination uses it for how easy each stop is to reach,
+# with trip_period from its own prepare: block.
+model: trip_mode_choice
+type: mnl
+unit: trips
+od: {orig: chooser.origin, dest: chooser.destination, period: chooser.trip_period}
+coefficients: trip_mode_choice.csv
+prepare:
+  derived:
+    trip_period: depart_period
+keys:
+  tour_mode: {from: chooser.tour_mode, values: [DRIVEALONE, SHARED2, SHARED3, WALK, BIKE, WALK_TRANSIT, PARK_RIDE, KISS_RIDE, SCHOOL_BUS, RIDEHAIL]}
+alternatives: [DRIVEALONE, SHARED2, SHARED3, WALK, BIKE, WALK_TRANSIT, PARK_RIDE, KISS_RIDE, SCHOOL_BUS, RIDEHAIL]
+sets:
+  car: [DRIVEALONE, SHARED2, SHARED3]
+  to_station: [PARK_RIDE, KISS_RIDE]
+attributes:
+  only_trip: chooser.trip_count == 1
+  escorts: chooser.purpose == 'escort'
+  tour_by_car: chooser.tour_mode == 'DRIVEALONE' or chooser.tour_mode == 'SHARED2' or chooser.tour_mode == 'SHARED3'
+  tour_shared: chooser.tour_mode == 'SHARED2' or chooser.tour_mode == 'SHARED3'
+  tour_by_line: chooser.tour_mode == 'WALK_TRANSIT' or chooser.tour_mode == 'PARK_RIDE' or chooser.tour_mode == 'KISS_RIDE'
+  has_station: where(chooser.outbound, od.PARK_OUT_BOARDS, od.PARK_BACK_BOARDS) > 0
+  for alt in car: {ride: od.CAR_TIME}
+  WALK: {walk: od.WALK_DIST * 60 / c.walk_kmh}
+  BIKE: {bike: od.WALK_DIST * 60 / c.bike_kmh}
+  WALK_TRANSIT: {ride: od.TRANSIT_RIDE, outside: od.TRANSIT_WAIT + od.TRANSIT_WALK}
+  for alt in to_station:
+    ride: where(chooser.outbound, od.PARK_OUT_RIDE, od.PARK_BACK_RIDE)
+    outside: where(chooser.outbound, od.PARK_OUT_WAIT + od.PARK_OUT_WALK + od.PARK_OUT_DRIVE, od.PARK_BACK_WAIT + od.PARK_BACK_WALK + od.PARK_BACK_DRIVE)
+  SCHOOL_BUS: {ride: od.CAR_TIME}
+  RIDEHAIL: {ride: od.CAR_TIME}
+utilities:
+- p.asc[tour_mode, alt]
+- p.ride * ride
+- p.outside * outside
+- p.walk * walk
+- p.walk_on_transit_tour * (walk * tour_by_line)
+- p.bike * bike
+- p.escort[alt] * (tour_shared and escorts)
+- p.way_home[alt] * (tour_shared and not chooser.outbound)
+- p.no_stops[alt] * (tour_shared and only_trip)
+- p.child[alt] * (chooser.age < 16)
+- p.joint[alt] * chooser.is_joint
+labels:
+  travel time: [ride, walk, bike]
+  walking, waiting and driving to a station: [outside]
+  the tour's mode: [asc]
+availability:
+  DRIVEALONE: >-
+    chooser.age >= 16 and not chooser.is_joint and (tour_by_car or chooser.tour_mode == 'PARK_RIDE' or chooser.tour_mode == 'RIDEHAIL')
+  SHARED2: >-
+    chooser.tour_mode != 'DRIVEALONE' and chooser.tour_mode != 'WALK' and chooser.tour_mode != 'BIKE'
+    and not (chooser.is_joint and chooser.number_of_participants > 2)
+  SHARED3: chooser.tour_mode != 'DRIVEALONE' and chooser.tour_mode != 'SHARED2' and chooser.tour_mode != 'WALK' and chooser.tour_mode != 'BIKE'
+  WALK: od.WALK_DIST < 10
+  BIKE: chooser.tour_mode == 'BIKE'
+  WALK_TRANSIT: tour_by_line and od.TRANSIT_BOARDS > 0
+  PARK_RIDE: chooser.tour_mode == 'PARK_RIDE' and has_station
+  KISS_RIDE: chooser.tour_mode == 'KISS_RIDE' and has_station
+  SCHOOL_BUS: chooser.tour_mode == 'SCHOOL_BUS' or chooser.tour_mode == 'WALK_TRANSIT'
+  RIDEHAIL: chooser.tour_mode == 'RIDEHAIL' or chooser.tour_mode == 'WALK_TRANSIT' or chooser.tour_mode == 'KISS_RIDE'

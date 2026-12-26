@@ -27,7 +27,7 @@ from ..errors import SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
-from .launch import NotRun, base_folder, has_loop, option_pairs, package_list
+from .launch import NotRun, base_folder, has_loop, option_pairs, package_list, parse_workers, refuse_unready
 from .lint.graph import describe
 from .parallel import budget
 from .reporting.colour import mark, show
@@ -265,6 +265,12 @@ def _refuse(args, names: list[str | None]) -> None:
             f"{', '.join(given)} cannot go with {several}: each is saved to {where}, "
             f"so run them one by one to {'name them' if '--name' in given else 'do that'}"
         )
+    try:
+        parse_workers(args.workers)
+    except SpecError as exc:
+        raise NotRun(str(exc)) from None
+    if args.blocks is not None and args.blocks < 1:
+        raise NotRun("--blocks is at least 1")
     if args.at_once is not None and args.at_once < 1:
         raise NotRun("--at-once is at least 1")
     if args.seeds is not None and (args.seeds < 1 or args.no_save):
@@ -295,11 +301,10 @@ def _set_aside(args, several: list[_Scenario]) -> None:
     """Make room for the runs of the seeds, once lint has found no problem in any scenario."""
     for s in several:
         options = option_pairs(args.option, "--option")
-        problems = describe(
-            args.project, package_list(args.packages), options, flow=args.flow, scenario=s.name
-        ).problems
-        if problems:
-            raise NotRun("lint found problems, so nothing was run:", problems)
+        graph = describe(args.project, package_list(args.packages), options, flow=args.flow, scenario=s.name)
+        if graph.problems:
+            raise NotRun("lint found problems, so nothing was run:", graph.problems)
+        refuse_unready(graph)
     for s, replaced in zip(several, runs.prepare_each([s.folder for s in several])):
         s.replaced = replaced
         if s.replaced is not None:

@@ -2,7 +2,7 @@
 
 **Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does**, but for faults of ActivitySim's own that we
 know of. This page lists what works in version 0.2, what is experimental and what is missing. What is marked
-*since 0.2* is on the main branch and not released yet.
+*since 0.2* is on the main branch and not released yet. What comes next is on the [roadmap](roadmap.md).
 
 | How fast | Households | Machine | Time |
 | --- | --- | --- | --- |

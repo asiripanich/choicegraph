@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 228" width="720" height="228" role="img" aria-label="Three known totals and the households of the survey go into one step, which repeats households until they add up to the totals. Out come 3.88 million synthetic people." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="228" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text x="12" y="24" font-weight="600" fill="var(--cg-ink, #17141f)">What is known</text>
+  <rect x="12" y="36" width="196" height="52" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="110.0" y="58" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">People in each zone</text>
+  <text x="110.0" y="76" text-anchor="middle">June 2025</text>
+  <rect x="12" y="98" width="196" height="52" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="110.0" y="120" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Ages in each suburb</text>
+  <text x="110.0" y="138" text-anchor="middle">June 2025</text>
+  <rect x="12" y="160" width="196" height="52" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="110.0" y="182" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Sizes of households</text>
+  <text x="110.0" y="200" text-anchor="middle">by council, from the survey</text>
+  <rect x="262" y="36" width="190" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="357.0" y="63" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The survey</text>
+  <text x="357.0" y="81" text-anchor="middle">households that answered</text>
+  <rect x="262" y="130" width="190" height="82" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="357.0" y="158" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Repeat them</text>
+  <text x="357.0" y="176" text-anchor="middle">like the ones nearby, until</text>
+  <text x="357.0" y="194" text-anchor="middle">they add up to what is known</text>
+  <rect x="512" y="130" width="196" height="82" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="610.0" y="158" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Synthetic people</text>
+  <text x="610.0" y="176" text-anchor="middle">3.88 million</text>
+  <text x="610.0" y="194" text-anchor="middle">in 1.51 million households</text>
+  <path d="M208 62H234V171" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M208 124H234V171" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M208 186H234V171" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M234 171H260" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
+  <path d="M357 98V128" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
+  <path d="M452 171H510" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
+</svg>

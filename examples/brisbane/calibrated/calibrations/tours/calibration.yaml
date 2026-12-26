@@ -1,0 +1,17 @@
+# How far people go and by what. After `hours`:
+#   choicegraph calibrate tours examples/brisbane/calibrated --sample 100000
+description: how far tours go and how people travel, to the survey of 2025 and 2026
+targets:
+  km_of_tours: {file: km_of_tours.csv, tolerance: 0.02}
+  modes: {file: modes.csv, tolerance: 0.01}
+parameters:
+  - {name: a km, rows: {non_mandatory_tour_destination: "km_0_2|km_2_10|km_10_25"}, group: [name, index], move: [-0.5, 0.5], bounds: [null, 0]}
+  - {name: to work, rows: {tour_mode_choice: "asc[work/SHARED2|SHARED3|WALK|BIKE|WALK_TRANSIT|PARK_RIDE|KISS_RIDE|RIDEHAIL]"}, group: alt}
+  - {name: to school, rows: {tour_mode_choice: "asc[school|univ/SHARED2|SHARED3|WALK|BIKE|WALK_TRANSIT|KISS_RIDE]"}, group: alt}
+  - {name: to school by the school's bus, rows: {tour_mode_choice: "asc[school/SCHOOL_BUS]"}}
+  - {name: escort, rows: {tour_mode_choice: "asc[escort/SHARED2|SHARED3|WALK|BIKE|WALK_TRANSIT]"}, group: alt}
+  - name: other
+    rows: {tour_mode_choice: "asc[shopping|eatout|othmaint|social|othdiscr/SHARED2|SHARED3|WALK|BIKE|WALK_TRANSIT|RIDEHAIL]"}
+    group: alt
+  - {name: other, rows: {tour_mode_choice: "asc[shopping|othmaint|othdiscr/PARK_RIDE|KISS_RIDE]"}, group: alt}
+  - {name: together, rows: {tour_mode_choice: "joint[SHARED3|WALK|BIKE|WALK_TRANSIT|RIDEHAIL]"}, group: alt}

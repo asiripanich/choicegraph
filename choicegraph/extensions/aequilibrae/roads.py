@@ -71,12 +71,13 @@ from typing import Any, NamedTuple
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext
+from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext, near
 
 from .start import Load, Start, assignment, cheapest, spread, still_there
 from .transit import (
     Skimmed,
     check_skims,
+    is_number,
     lines_and_walks,
     needs_aequilibrae,
     skim_names,
@@ -88,6 +89,7 @@ from .transit import (
 MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
 _OPTIONAL = {"matrices", "scale", "transit"}
+ALGORITHMS = ("all-or-nothing", "msa", "frank-wolfe", "fw", "cfw", "bfw")  # AequilibraE's
 FIRST_PASS = 10  # times gap: is near enough in the first pass of a loop,
 FIRST_GAP = 0.01  # up to here: a wider gap leaves times that the second pass's trips should not be made on
 
@@ -515,6 +517,22 @@ def check(where: str, opts: dict) -> dict:
     for key in ("periods", "classes"):
         if not isinstance(opts[key], dict) or not opts[key]:
             raise SpecError(f"{where}: {key}: is a mapping with at least one entry")
+    for period, hours in opts["periods"].items():
+        if not is_number(hours) or hours <= 0:
+            raise SpecError(f"{where}: periods: {period}: is how many hours the period lasts, above 0, not {hours!r}")
+    if str(opts["algorithm"]).lower() not in ALGORITHMS:
+        raise SpecError(
+            f"{where}: algorithm: is one of {', '.join(ALGORITHMS)}, not {opts['algorithm']!r}"
+            f"{near(str(opts['algorithm']), ALGORITHMS)}"
+        )
+    opts = {**opts, "algorithm": str(opts["algorithm"]).lower(), "gap": _gap(opts["gap"], where)}
+    rounds, cores = opts["max_iterations"], opts["cores"]
+    if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 1:
+        raise SpecError(f"{where}: max_iterations: is a whole number, 1 or more, not {rounds!r}")
+    if isinstance(cores, bool) or not isinstance(cores, int):
+        raise SpecError(f"{where}: cores: is a whole number, not {cores!r}")
+    if "scale" in opts and not (is_number(opts["scale"]) and opts["scale"] > 0):
+        raise SpecError(f"{where}: scale: is a number above 0, not {opts['scale']!r}")
     if len(opts["classes"]) > len(MODES):
         raise SpecError(f"{where}: classes: has {len(opts['classes'])} entries; AequilibraE takes {len(MODES)} at most")
     written: set[str] = set()
@@ -525,6 +543,8 @@ def check(where: str, opts: dict) -> dict:
         extra = sorted(set(c) - {"cost", "closed", "pce", "skims", "trips", "modes", "occupancy", "from", "where"})
         if extra:
             raise SpecError(f"{where}: class {name} has unknown keys {extra}")
+        if not is_number(c.get("pce", 1)) or c.get("pce", 1) <= 0:
+            raise SpecError(f"{where}: class {name}: pce: is a number above 0, not {c['pce']!r}")
         trips = c.get("trips", [])
         trips = [trips] if isinstance(trips, str) else trips
         if not isinstance(trips, list) or not all(isinstance(t, str) for t in trips) or ("trips" in c and not trips):
@@ -541,6 +561,17 @@ def check(where: str, opts: dict) -> dict:
         if twice:
             raise SpecError(f"{where}: a road class and a transit class both write the skims {twice}")
     return {"scale": 1.0, **opts}
+
+
+def _gap(given, where: str) -> float:
+    """gap: as a number: YAML reads 1e-4, which has no decimal point, as text."""
+    try:
+        gap = float("nan" if isinstance(given, bool) else given)
+    except (TypeError, ValueError):
+        gap = float("nan")
+    if not gap >= 0:
+        raise SpecError(f"{where}: gap: is the relative gap to stop at, such as 0.0001, not {given!r}")
+    return gap
 
 
 def transit_skim_names(opts: dict) -> list[str]:

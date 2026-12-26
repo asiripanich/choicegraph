@@ -255,9 +255,24 @@ def unknown(rows: Rows, packages: dict[str, PackageDecl], others: Callable[[], l
     return out
 
 
+def new_keys(rows: Rows, pkg: PackageDecl) -> list[str]:
+    """A note for each changed row with a key that no row of its coefficient has, which may be misspelt: it is added,
+    and a row that nothing reads changes nothing."""
+    from ...coef_edit import new_keys as added
+    from ...engine import load_coefficients
+
+    out = []
+    for named, _, spec, path, part in _each(rows, pkg):
+        where = f"{named.at}: {KEY}.{named.model}"
+        base = load_coefficients(_found(pkg, path))
+        out += [f"{where}: {named.file.name}: {text}" for text in added(base, _changed(spec, base, part, where))]
+    return list(dict.fromkeys(out))
+
+
 def count(files: list[Path]) -> int:
-    """How many rows the files of one model change, a row that two of them give counted once."""
-    return pl.concat([_read(path, KEY) for path in files]).select("name", "index").n_unique()
+    """How many rows the files of one model change, a row that two of them give counted once, also when one of them
+    writes its key as 1 and the other as 1.0."""
+    return len({row(*r) for path in files for r in _read(path, KEY).select("name", "index").iter_rows()})
 
 
 def said(rows: Rows) -> list[str]:

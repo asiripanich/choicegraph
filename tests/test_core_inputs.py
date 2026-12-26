@@ -261,3 +261,9 @@ def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsy
     capsys.readouterr()
     assert main(["run", str(root), "-q", "--no-compile", "--name", "blank"]) != 0  # the check still reads that graph
     assert "households.income: no row has a value; use reads it" in capsys.readouterr().err
+
+
+def test_lint_names_a_renamed_column_that_the_file_does_not_have(tmp_path):
+    root = project(tmp_path, INPUTS.replace("INC: income", "INCO: income"))
+    (problem,) = [p for p in describe(root).problems if "rename" in p]
+    assert "inputs.households.rename: households.parquet has no 'INCO'; did you mean 'INC'?" in problem

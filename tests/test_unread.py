@@ -1,5 +1,5 @@
 """What `choicegraph lint` says of a project that holds something nothing uses, or that it could not check: a package
-no flow runs, a coefficient row no term reads, an input file that is not there (core.lint.unread)."""
+no flow runs, a coefficient row no term reads (core.lint.unread), a store of skims that is not there (core.lint.ready)."""
 
 import polars as pl
 import pytest
@@ -48,7 +48,7 @@ def test_a_missing_coefficient_is_told_with_the_row_it_may_be(tmp_path):
     )
 
 
-def test_input_files_and_a_skim_store_that_are_not_there_are_notes(tmp_path):
+def test_what_a_run_lacks_is_said_apart_from_the_problems(tmp_path):
     city = copy_city(tmp_path / "city")
     _edit(
         city / "project.yaml",
@@ -59,10 +59,11 @@ def test_input_files_and_a_skim_store_that_are_not_there_are_notes(tmp_path):
     (city / "inputs").mkdir()
     pl.DataFrame({"hh_id": [1]}).write_csv(city / "inputs" / "households.csv")
     g = describe(city)
-    assert "inputs: not there, so their columns were not checked: inputs/persons.csv (persons)" in g.notes
+    assert not g.problems
+    assert [str(t) for t in g.to_get] == ["missing: inputs/persons.csv"]
     assert "skims: there is no skim store at inputs/skims yet, so skim names were not checked" in g.notes
     elsewhere = describe(city, options={"inputs_dir": str(tmp_path)})  # the run's own options say where to look
-    assert any(f"{tmp_path / 'households.csv'} (households)" in n for n in elsewhere.notes)
+    assert f"{tmp_path / 'households'}.parquet or .csv" in str(elsewhere.to_get[0])
 
 
 def test_each_store_of_a_list_that_is_not_there_is_named_with_its_own_files(tmp_path):
@@ -72,8 +73,8 @@ def test_each_store_of_a_list_that_is_not_there_is_named_with_its_own_files(tmp_
     (city / "inputs").mkdir(exist_ok=True)
     (city / "inputs" / "am.omx").touch()
     first, second, third = [n for n in describe(city).notes if n.startswith("skims:")]
-    assert "neither the store inputs/skims nor inputs/skims.omx is there" in first
-    assert "neither the store inputs/tolls nor inputs/pm.omx is there" in second
+    assert "no skim store at inputs/skims, nor inputs/skims.omx to make it from" in first
+    assert "no skim store at inputs/tolls, nor inputs/pm.omx to make it from" in second
     assert "there is no skim store at inputs/counted yet" in third
 
 
@@ -83,8 +84,9 @@ def test_a_skim_file_that_is_not_there_is_named_with_where_it_was_looked_for(tmp
     _edit(city / "project.yaml", "data: data.py:build\n", f"data: data.py:build\nskims: {skims}\n")
     shown = "elsewhere/skims.omx" if "/" in skims else "inputs/skims.omx"
     (note,) = [n for n in describe(city).notes if n.startswith("skims:")]
-    assert note.startswith(f"skims: neither the store {shown.removesuffix('.omx')} nor {shown} is there")
-    assert note.endswith("a path in skims: counts from inputs/")
+    assert note.startswith(
+        f"skims: there is no skim store at {shown.removesuffix('.omx')}, nor {shown} to make it from"
+    )
     with pytest.raises(DataError, match="skims.omx: the skim file is not there"):
         build_catalog(parse_catalog(skims, "project.yaml"), city, {}).build_stores()
     (city / "elsewhere").mkdir(exist_ok=True)

@@ -1,0 +1,11 @@
+# The South East Queensland Travel Survey of 2017 to 2024: what 31,865 households did on one weekday. The newest year
+# is not in it: it is kept to calibrate and validate on. build.py makes inputs/.
+extends: ../project
+skims: ../../project/inputs/skims.omx    # from survey/inputs/
+inputs:
+  zones: {file: ../../project/inputs/zones}
+  households: {file: households}
+  persons: {file: persons, links: {household: household_id}}
+  tours: {file: tours, links: {person: person_id, parent_tour: parent_tour_id}}
+  trips: {file: trips, links: {tour: tour_id, person: person_id}}
+  joint_tour_participants: {file: joint_tour_participants, links: {tour: tour_id, person: person_id}}

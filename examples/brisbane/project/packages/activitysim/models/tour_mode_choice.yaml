@@ -1,0 +1,96 @@
+# How a tour is made. atwork_subtour_mode_choice uses it too, and the location and scheduling models for how easy each
+# zone or hour is to reach (the logsum); they supply the columns under derived: in their own prepare: blocks.
+# Minutes and kilometres are out and back. The survey has no fares or fuel costs, so distance stands for them.
+model: tour_mode_choice
+type: mnl
+unit: tours
+od: {orig: chooser.origin, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
+coefficients: tour_mode_choice.csv
+prepare:
+  derived:
+    purpose: primary_purpose
+    origin: tour_origin
+    out_period: where(start < 6, 'EA', where(start < 9, 'AM', where(start < 15, 'MD', where(start < 19, 'PM', 'EV'))))
+    in_period: where(end < 6, 'EA', where(end < 9, 'AM', where(end < 15, 'MD', where(end < 19, 'PM', 'EV'))))
+    joint: tour_category == 'joint'
+    party: number_of_participants
+    parent_mode: where(tour_category == 'atwork', parent_tour.tour_mode, '')
+    age: person.age
+    female: person.female
+    hhsize: person.household.hhsize
+    no_cars: person.household.no_cars
+    few_cars: person.household.few_cars
+    after_covid: person.household.after_covid
+    cheap_fares: person.household.cheap_fares
+keys:
+  purpose: {from: chooser.purpose, values: [work, school, univ, escort, shopping, eatout, othmaint, social, othdiscr, atwork]}
+alternatives: [DRIVEALONE, SHARED2, SHARED3, WALK, BIKE, WALK_TRANSIT, PARK_RIDE, KISS_RIDE, SCHOOL_BUS, RIDEHAIL]
+sets:
+  car: [DRIVEALONE, SHARED2, SHARED3]
+  to_station: [PARK_RIDE, KISS_RIDE]
+  by_line: [WALK_TRANSIT, PARK_RIDE, KISS_RIDE]
+attributes:
+  car_minutes: od.CAR_TIME + do.CAR_TIME
+  foot_km: od.WALK_DIST + do.WALK_DIST
+  for_work: chooser.purpose == 'work'
+  for_study: chooser.purpose == 'school' or chooser.purpose == 'univ'
+  for_other: chooser.purpose != 'work' and chooser.purpose != 'school' and chooser.purpose != 'univ'
+  regular: chooser.purpose != 'escort' and chooser.purpose != 'eatout' and chooser.purpose != 'social' and chooser.purpose != 'atwork'
+  round_trip: od.CAR_DIST + do.CAR_DIST
+  for alt in by_line: {line: 1, short_km: "max(10 - round_trip, 0)"}
+  parent_drove: chooser.parent_mode == 'DRIVEALONE' or chooser.parent_mode == 'SHARED2' or chooser.parent_mode == 'SHARED3'
+  for alt in car: {ride: car_minutes, driven_km: round_trip}
+  WALK: {walk: foot_km * 60 / c.walk_kmh}
+  BIKE: {bike: foot_km * 60 / c.bike_kmh}
+  WALK_TRANSIT:
+    ride: od.TRANSIT_RIDE + do.TRANSIT_RIDE
+    outside: od.TRANSIT_WAIT + do.TRANSIT_WAIT + od.TRANSIT_WALK + do.TRANSIT_WALK
+  for alt in to_station:
+    ride: od.PARK_OUT_RIDE + do.PARK_BACK_RIDE + od.PARK_OUT_DRIVE + do.PARK_BACK_DRIVE
+    outside: od.PARK_OUT_WAIT + do.PARK_BACK_WAIT + od.PARK_OUT_WALK + do.PARK_BACK_WALK
+  SCHOOL_BUS: {ride: car_minutes}
+  RIDEHAIL: {ride: car_minutes, hired_km: round_trip}
+utilities:
+- p.asc[purpose, alt]
+- p.ride_work * (ride * for_work)
+- p.ride_other * (ride * (not for_work))
+- p.outside_work * (outside * for_work)
+- p.outside_study * (outside * for_study)
+- p.outside_other * (outside * for_other)
+- p.short_line * short_km    # few take a bus for a trip under 5 km, however good it is
+- p.driven_km * driven_km
+- p.walk[purpose] * walk
+- p.bike_work * (bike * for_work)
+- p.bike_study * (bike * for_study)
+- p.bike_other * (bike * for_other)
+- p.hired_km * hired_km
+- p.no_cars[alt] * chooser.no_cars
+- p.few_cars[alt] * chooser.few_cars
+- p.few_cars_work[alt] * (chooser.few_cars and chooser.purpose == 'work')
+- p.lives_alone[alt] * (chooser.hhsize == 1)
+- p.lives_with_one[alt] * (chooser.hhsize == 2)
+- p.under_12[alt] * (chooser.age < 12)
+- p.age_12_to_17[alt] * (12 <= chooser.age < 18)
+- p.age_18_to_24[alt] * (18 <= chooser.age < 25)
+- p.age_65_up[alt] * (chooser.age >= 65)
+- p.female[alt] * (chooser.age >= 18 and chooser.female)
+- p.joint[alt] * chooser.joint
+- p.to_city[alt] * (dest.in_city or (chooser.purpose == 'atwork' and orig.in_city))
+- p.after_covid[alt] * chooser.after_covid
+- p.cheap_fares * (line * chooser.cheap_fares)   # 50 cents a trip since August 2024
+labels:
+  walking and waiting: [outside]
+  travel time: [ride, walk, bike]
+  distance: [driven_km, hired_km, short_km]
+  cars owned: [no_cars, few_cars]
+  age: [age]
+availability:   # a mode that fewer than ten of the survey's tours used for a purpose, or at an age, is left out for it
+  DRIVEALONE: chooser.age >= 16 and not chooser.joint and not (chooser.purpose == 'atwork' and not parent_drove)
+  SHARED2: not (chooser.joint and chooser.party > 2)
+  WALK: max(od.WALK_DIST, do.WALK_DIST) < 10
+  BIKE: max(od.WALK_DIST, do.WALK_DIST) < 40 and chooser.purpose != 'atwork'
+  WALK_TRANSIT: od.TRANSIT_BOARDS > 0 and do.TRANSIT_BOARDS > 0 and chooser.purpose != 'atwork'
+  PARK_RIDE: od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.age >= 18 and regular and not chooser.no_cars
+  KISS_RIDE: od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.age >= 12 and regular
+  SCHOOL_BUS: chooser.purpose == 'school' and chooser.age < 18
+  RIDEHAIL: chooser.age >= 12 and chooser.purpose != 'escort' and chooser.purpose != 'univ'

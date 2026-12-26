@@ -1,0 +1,64 @@
+# The tours that two or more of a household make together all the way, such as 1_Shop. Taking someone to school or a
+# train is not one. The free hours the members share read their work and school tours, so it runs after their scheduling.
+model: joint_tour_frequency
+type: mnl
+unit: households
+od: {orig: chooser.home_zone_id}
+filter: chooser.num_travel_active > 1
+coefficients: joint_tour_frequency.csv
+files: {jtf_alts: joint_tour_frequency_alternatives.csv}
+prepare:
+  python: windows.household_overlaps
+  adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
+  derived:
+    adults_free: log(1 + time_window_overlap_adult)
+    children_free: log(1 + time_window_overlap_child)
+    adult_and_child_free: log(1 + time_window_overlap_adult_child)
+alternatives: [0_tours, 1_Shop, 1_Main, 1_Eat, 1_Visit, 1_Disc, 2_SS, 2_SM, 2_SE, 2_SV, 2_SD, 2_MM, 2_ME, 2_MV, 2_MD, 2_EE,
+               2_EV, 2_ED, 2_VV, 2_VD, 2_DD]
+attributes:
+  1_Shop: {tours: 1, shopping: 1}
+  1_Main: {tours: 1, maint: 1}
+  1_Eat: {tours: 1, eatout: 1}
+  1_Visit: {tours: 1, social: 1}
+  1_Disc: {tours: 1, discr: 1}
+  2_SS: {tours: 2, second: 1, shopping: 2}
+  2_SM: {tours: 2, second: 1, shopping: 1, maint: 1}
+  2_SE: {tours: 2, second: 1, shopping: 1, eatout: 1}
+  2_SV: {tours: 2, second: 1, shopping: 1, social: 1}
+  2_SD: {tours: 2, second: 1, shopping: 1, discr: 1}
+  2_MM: {tours: 2, second: 1, maint: 2}
+  2_ME: {tours: 2, second: 1, maint: 1, eatout: 1}
+  2_MV: {tours: 2, second: 1, maint: 1, social: 1}
+  2_MD: {tours: 2, second: 1, maint: 1, discr: 1}
+  2_EE: {tours: 2, second: 1, eatout: 2}
+  2_EV: {tours: 2, second: 1, eatout: 1, social: 1}
+  2_ED: {tours: 2, second: 1, eatout: 1, discr: 1}
+  2_VV: {tours: 2, second: 1, social: 2}
+  2_VD: {tours: 2, second: 1, social: 1, discr: 1}
+  2_DD: {tours: 2, second: 1, discr: 2}
+utilities:
+- p.shopping * shopping
+- p.maint * maint
+- p.eatout * eatout
+- p.social * social
+- p.discr * discr
+- p.second * second
+- p.adults_without_work * (tours * min(chooser.adults_with_no_work_today, 3))
+- p.adults_at_work_or_school * (tours * min(chooser.adults_at_work_or_school, 3))
+- p.children_without_school_discr * ((discr + social) * min(chooser.children_with_no_school_today, 3))
+- p.children_without_school_other * ((shopping + maint + eatout) * min(chooser.children_with_no_school_today, 3))
+- p.children_at_school_discr * ((discr + social) * min(chooser.children_at_school, 3))
+- p.children_at_school_other * ((shopping + maint + eatout) * min(chooser.children_at_school, 3))
+- p.retired * (tours * (chooser.num_retired > 1))
+- p.adults_free * (tours * chooser.adults_free)
+- p.children_free * (tours * chooser.children_free)
+- p.adult_and_child_free * (tours * chooser.adult_and_child_free)
+- p.no_cars * (tours * chooser.no_cars)
+- p.few_cars * (tours * chooser.few_cars)
+- p.friday * (tours * (chooser.weekday == 5))
+- p.after_covid * (tours * chooser.after_covid)
+- p.reach_on_foot * (tours * orig.reach_on_foot)
+labels:
+  free time together: [adults_free, children_free, adult_and_child_free]
+  who is free of work and school: [adults_with_no_work_today, children_with_no_school_today]

@@ -64,6 +64,8 @@ import polars as pl
 
 from choicegraph.extend import KEY_ROWS, DataError, Kind, SpecError, never, positions
 
+from . import settings
+
 _KEYS = {
     "makes",
     "link",
@@ -157,20 +159,19 @@ def _make(step, model, opts, result, choosers) -> np.ndarray:
             per = _extend(step, model, opts, choosers, result, per, counts.max(axis=0))
         rows = make_rows(result, per, opts)
         del per, counts
-    if rows.height:
-        entity = step.declarations.entities[opts["makes"]]
-        keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
-        new = rows.drop("_parent", "_last", "_ordinal", "_type").with_columns(pl.Series(entity.key, keys))
-        at = _rows_at(step, model, choosers, rows)
-        new = new.with_columns(_by_type(model, opts, "last", choosers, rows, at))
-        name, column = _link(opts)
-        parents = rows["_parent"] if column is None else _chooser_values(model, choosers, at, column)
-        links = {name: parents}
-        for own in _by_type(model, opts, "links", choosers, rows, at):  # may set the same link for some types
-            links[own.name] = own.fill_null(links[own.name].cast(pl.Int64)) if own.name in links else own
-        step.world.add_rows(opts["makes"], new, links)
-        return keys
-    return np.empty(0, dtype=np.int64)
+    # also when there are none: the table's columns take their types here, for the steps after this one
+    entity = step.declarations.entities[opts["makes"]]
+    keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
+    new = rows.drop("_parent", "_last", "_ordinal", "_type").with_columns(pl.Series(entity.key, keys))
+    at = _rows_at(step, model, choosers, rows)
+    new = new.with_columns(_by_type(model, opts, "last", choosers, rows, at))
+    name, column = _link(opts)
+    parents = rows["_parent"] if column is None else _chooser_values(model, choosers, at, column)
+    links = {name: parents}
+    for own in _by_type(model, opts, "links", choosers, rows, at):  # may set the same link for some types
+        links[own.name] = own.fill_null(links[own.name].cast(pl.Int64)) if own.name in links else own
+    step.world.add_rows(opts["makes"], new, links)
+    return keys
 
 
 def _chooser_columns(opts) -> list[str]:
@@ -344,6 +345,7 @@ def options(model, given, decl) -> dict:
     cols = given["columns"]
     if not isinstance(cols, dict) or "type" not in cols or set(cols) - _COLUMNS:
         raise SpecError("columns: maps type (required), num, count, type_num, type_count to column names")
+    _check_forms(given)
     opts = {**given, "counts": _table(model, given)}
     if "slots" in opts:
         opts["types"] = _slot_types(opts)
@@ -352,10 +354,7 @@ def options(model, given, decl) -> dict:
         raise SpecError("types: lists the count columns, e.g. [work, school]")
     if len(set(types)) < len(types):
         raise SpecError(f"types: lists each count column once, not {types}")
-    if not isinstance(opts.get("set") or {}, dict):
-        raise SpecError("set: maps columns of the new rows to their values, e.g. {tour_category: mandatory}")
-    if not isinstance(opts.get("add", 0), int) or opts.get("add", 0) < 0:
-        raise SpecError("add: is a whole number of rows each type gets more than its count")
+    settings.whole(opts, "add")
     if "type_values" in opts and (
         "slots" in opts or not isinstance(opts["type_values"], dict) or set(opts["type_values"]) != set(types)
     ):
@@ -369,11 +368,40 @@ def options(model, given, decl) -> dict:
     ext = opts.get("extend")
     if ext and (not isinstance(ext, dict) or set(ext) != {"probs", "by"} or not isinstance(ext["by"], list)):
         raise SpecError("extend: needs probs: (a file in the package) and by: (a list of chooser columns)")
+    if ext:
+        settings.names("extend: by:", ext["by"])
     # beside the step's settings, which are in package.yaml or in models/<step>.yaml
     if ext and not any((f / at / str(ext["probs"])).is_file() for f in model.folders for at in ("", "models")):
         raise SpecError(f"extend: probs file {ext['probs']} is not in the package, beside the file that names it")
     _check_names(model, opts, decl)
     return opts
+
+
+def _check_forms(given: dict) -> None:
+    """Each setting that names a column, a table or a link gives one name, and each value is one value."""
+    settings.name("makes:", given["makes"])
+    for key in ("link", "counts"):
+        if given.get(key) is not None and not (key == "link" and isinstance(given[key], dict)):
+            settings.name(f"{key}:", given[key])
+    if isinstance(given["link"], dict):
+        for link, column in given["link"].items():
+            settings.name(f"link: {link}:", column)
+    for what, column in given["columns"].items():
+        settings.name(f"columns: {what}:", column)
+    if not isinstance(given.get("set") or {}, dict):
+        raise SpecError("set: maps columns of the new rows to their values, e.g. {tour_category: mandatory}")
+    for key in ("set", "type_values"):
+        for name, value in (given.get(key) or {}).items() if isinstance(given.get(key), dict) else ():
+            settings.one_value(f"{key}: {name}:", value)
+    for key in ("links", "last"):
+        by_name = given.get(key) or {}
+        if not isinstance(by_name, dict) or not all(isinstance(by_type, dict) for by_type in by_name.values()):
+            raise SpecError(
+                f"{key}: maps a column of the new rows to {{type: column of the choosers}}, not {by_name!r}"
+            )
+        for name, by_type in by_name.items():
+            for typ, column in by_type.items():
+                settings.name(f"{key}: {name}: {typ}:", column)
 
 
 def _check_names(model, opts, decl) -> None:
@@ -433,6 +461,9 @@ def _slot_types(opts) -> list[str]:
             or not (isinstance(slot["columns"], list) and isinstance(slot["values"], dict))
         ):
             raise SpecError(f"slots: {name}: needs columns: (one per slot) and values: (code: value)")
+        settings.names(f"slots: {name}: columns:", slot["columns"])
+        for code, value in slot["values"].items():
+            settings.one_value(f"slots: {name}: values: {code}:", value)
         if width is not None and len(slot["columns"]) != width:
             raise SpecError("slots: every entry lists the same number of columns")
         width = len(slot["columns"])
@@ -488,8 +519,6 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
     """ActivitySim's extend_tour_counts: more rows of a type whose count is at its most."""
     ext = opts["extend"]
     where = f"{model.name}: extend:"
-    if step.mode != "micro":
-        raise SpecError(f"{where} draws extra rows, so it runs in micro mode only")
     path = step.file(ext["probs"])  # of whichever folder holds it: a project may overlay only package.yaml
     if path is None:
         raise SpecError(f"{where} probs file {ext['probs']} is not in the package, beside the file that names it")
@@ -524,5 +553,13 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
 
 
 KIND = Kind(
-    run=generation, options=options, writes=writes, reads=reads, plain=True, meets=never, made=made, remake=remake
+    run=generation,
+    options=options,
+    writes=writes,
+    reads=reads,
+    plain=True,
+    meets=never,
+    made=made,
+    remake=remake,
+    micro=lambda model, options: "extend: draws extra rows" if options.get("extend") else "",
 )

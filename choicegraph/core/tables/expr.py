@@ -30,7 +30,7 @@ import polars as pl
 
 from ..._near import near
 from ...errors import SpecError
-from ...expressions import apply_polars, function_names
+from ...expressions import FUNCTIONS, apply_polars, function_names
 from ...narrow import wide_type
 from ...spec_files import until_forgotten
 from ...spec_tree import CONSTANT, child_nodes
@@ -80,6 +80,9 @@ def parse(source: str, where: str = "") -> ast.AST:
                     for c in _walk(a)
                 ):
                     raise SpecError(f"{where}: an aggregate cannot hold another aggregate: {text!r}")
+            op = FUNCTIONS.get(node.func.id)
+            if op is not None and not op.takes(len(node.args)):
+                raise SpecError(f"{where}: {op.mistake(len(node.args))}: {text!r}")
             if node.func.id == "skim" and (
                 len(node.args) != 4
                 or not all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in node.args[:2])
@@ -162,11 +165,9 @@ def _lookup_table(shown: str, table: dict):
     """A batch function: each key's value in `table`; a null key gives null, a key with no value is an error."""
 
     def look(keys: pl.Series) -> pl.Series:
-        if keys.dtype.is_float():
-            whole = keys.drop_nulls()
-            if (whole == whole.round()).all():
-                keys = keys.cast(pl.Int64)
         text = keys.cast(pl.String)
+        if keys.dtype.is_float():  # 1.0 is the key 1, also beside a 1.5
+            text = keys.round().cast(pl.Int64, strict=False).cast(pl.String).zip_with(keys == keys.round(), text)
         out = text.replace_strict(table, default=None, return_dtype=_table_type(table))
         gone = text.filter(out.is_null() & text.is_not_null()).unique()
         if gone.len():

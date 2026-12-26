@@ -144,7 +144,7 @@ def filter_tree(text: str, where: str) -> ast.AST:
                     raise SpecError(f"{where} in takes a written-out list, as in county_id in [4, 5]")
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in FUNCTIONS:
             if not FUNCTIONS[n.func.id].takes(len(n.args)):
-                raise SpecError(f"{where} {n.func.id} does not take {len(n.args)} values: {ast.unparse(n)}")
+                raise SpecError(f"{where} {FUNCTIONS[n.func.id].mistake(len(n.args))}: {ast.unparse(n)}")
     return tree
 
 

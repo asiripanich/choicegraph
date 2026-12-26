@@ -66,6 +66,9 @@ class ChoiceResult:
     shadow: pl.DataFrame | None = None  # shadow pricing: segment, zone, target, modelled, value, iterations, converged
     margin: np.ndarray | None = None  # method: eet: how far ahead of the runner-up each choice came
     kept: pl.DataFrame | None = None  # run_prepared(keep=...): the key and the named chooser columns, one row per key
+    rounds: int | None = (
+        None  # a model that chooses in rounds: which round each chooser was in (core.world.log.round_mark)
+    )
 
     @classmethod
     def empty(cls, model: str, chooser: str, kind: str = "micro", **fields: Any) -> ChoiceResult:
@@ -394,7 +397,7 @@ def _run_chunk(
     """run_prepared for one chunk of prepared choosers. bind: what the model is bound with (engine.CompiledModel.bind)."""
     id_column = ctx.id_column(compiled.spec.choosers)
     zero = compiled.spec.allow_zero_probs  # stranded choosers make no choice and are left out
-    skips = zero or (SKIPPER.get() is not None and not compiled.allow_stranded)  # skip_failed_households is on
+    skips = zero or SKIPPER.get() is not None  # skip_failed_households is on
 
     def bound_to(rows: pl.DataFrame) -> BoundModel:
         # a chunk none of whose choosers has reasons kept asks for no term values, so a model over an

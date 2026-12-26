@@ -268,8 +268,26 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     assert "combine: travel.note" in (project / "runs" / "base" / "run.log").read_text()  # the plan is a detail
     note = project / "runs" / "base" / "note.txt"
     assert note.exists() and len(note.read_text().split()) == 1
+    record, steps = json.loads((note.parent / "run.json").read_text()), pl.read_csv(note.parent / "steps.csv")
+    assert "git" in record and "not_run" not in record  # null outside a checkout
+    assert steps["name"].to_list() == ["make_tours", "tour_mode", "od_matrices.demand", "note"]  # each step once
     assert main(["run", str(project), "--blocks", "2", "--no-save", "-q", "--no-compile"]) == 0
     assert len(note.read_text().split()) == 1  # what is not saved is not written into the run that is there
+
+
+@pytest.mark.slow
+def test_a_run_that_stops_after_its_blocks_stays_failed_and_says_what_it_left(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    steps = project / "packages" / "travel" / "steps.py"
+    steps.write_text(steps.read_text().replace('demand = step.matrices("demand")', 'raise ValueError("no disk")'))
+    assert main(["run", str(project), "--blocks", "2", "--no-compile"]) == 1
+    run = project / "runs" / "base"
+    assert f"stays in {run} until a run of that name finishes" in capsys.readouterr().out
+    load(run).save(tmp_path / "again")  # its tables and choices are whole, and the file of the last step is missing
+    record = json.loads((tmp_path / "again" / "run.json").read_text())
+    assert record["status"] == "failed" and record["not_run"] == ["travel.note"]
 
 
 LATE_STEP = """  - python: steps.late
@@ -505,6 +523,31 @@ def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_pa
         stack_files([tmp_path / "a.parquet", tmp_path / "c.parquet"], tmp_path / "out" / "ac.parquet")
 
 
+@pytest.mark.parametrize(
+    "first, second, said",
+    [
+        (["late"], [True], "tours.late holds text and true/false: text in some blocks"),
+        ([1, 2], ["two"], "tours.late holds numbers and text: numbers in some blocks"),
+        ([True], [3], [1, 3]),  # numbers and true/false make numbers
+        ([None], [3], [None, 3]),  # a block with no value of the column says nothing of its sort
+        (pl.Series([None], dtype=pl.String), [3], [None, 3]),
+    ],
+)
+def test_a_column_has_one_sort_of_values_in_every_block(tmp_path, first, second, said):
+    from choicegraph.core.tables.stack import stack_files
+    from choicegraph.errors import DataError
+
+    files = [tmp_path / "0.parquet", tmp_path / "1.parquet"]
+    for file, values in zip(files, (first, second)):
+        pl.DataFrame({"late": values}).write_parquet(file)
+    if isinstance(said, list):
+        stack_files(files, tmp_path / "tours.parquet", fill=True)
+        assert pl.read_parquet(tmp_path / "tours.parquet")["late"].to_list() == said
+        return
+    with pytest.raises(DataError, match=said):
+        stack_files(files, tmp_path / "tours.parquet", fill=True)
+
+
 def test_a_table_that_only_some_blocks_made_is_stacked_from_those(tmp_path):
     from choicegraph.core.parallel.merge import _world
 
@@ -597,7 +640,8 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
     m = OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.array([0], dtype=np.int32), np.array([1.0]))})
     assert team.sum("od_matrices demand", m) is m  # its own share, and the share is on disk for the combine phase
     assert OdMatrices.load(tmp_path / "block" / "sums" / "demand.npz").total() == 1.0
-    assert team.once("step p.x", lambda: pytest.fail("a block runs nothing once")) is None
+    with pytest.raises(TeamError, match="'write it': a block cannot run what runs once for every household"):
+        team.once("write it", lambda: pytest.fail("a block runs nothing once"))
     assert team.add_skipped(2) == 7 and team.add_skipped(1) == 8
     with pytest.raises(TeamError, match="households meet in this step"):
         team.sum("shadow: modelled", 1)
@@ -828,6 +872,8 @@ def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
     ]
     for told in ("reads", "settings", "constants", "ran", "plan"):
         assert many[told] == one[told], told
+    ran = [pl.read_csv(tmp_path / k / "steps.csv").select("name", "loop", "iteration") for k in ("one", "many")]
+    assert_frame_equal(*ran)  # every step once in each pass, and the note after the loop once
     assert status(tmp_path / "many", project).stale == []
     for package in ("travel", "roads"):
         summaries = [
@@ -996,6 +1042,8 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     assert outcome.loop_passes == len(one.log.loops) >= 2 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert many.log.loops["before"].to_list() == list(range(outcome.loop_passes))
+    assert many.log.shadow_rounds["iteration"].unique().to_list() == list(range(1, outcome.loop_passes + 1))
+    assert_frame_equal(one.log.shadow_rounds, many.log.shadow_rounds)  # the rounds of every pass
     for model in ("work_location", "tour_mode"):
         a, b = one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option")
         assert a.height == b.height > 0, model

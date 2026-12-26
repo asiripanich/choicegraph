@@ -32,6 +32,8 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 import polars as pl
 
+from ..._near import near
+from ...data import key_text
 from ...errors import DataError, SpecError
 from ...narrow import WEIGHT
 from ...no_alternative import NoAlternative
@@ -51,18 +53,24 @@ from ..choices.skip import skipping
 from ..packages.contract import LOG, Contract, parse
 from ..packages.decl import Declarations, StepDecl
 from ..packages.depends import lacking, measure_id, table_id
-from ..packages.extensions import ExtensionStep, find_kind, find_step
+from ..packages.extensions import ExtensionStep, ask, find_kind, find_step
 from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..world.links import partitioned_entities
 from ..world.log import choice_column
-from .step_checks import BAD_SPEC, MODELS
+from .step_checks import BAD_SPEC, MODELS, read_code
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
 SUMMARY_HINT = (
     " A summary in the package's models/summaries.yaml with `python:` runs once on every household, "
     "in the combine phase (docs/models/summaries.md)."
+)
+
+# why a step that every block runs may not write a file or report a number of the pass
+ONE_FOR_ALL = (
+    "and every block runs it for its own households, so the run would keep one block's or none. Do that in a python "
+    "step of its own with `writes: []`, which runs once after the blocks"
 )
 
 if TYPE_CHECKING:
@@ -78,6 +86,19 @@ def _divided(c: Contract, partitioned: frozenset[str], given: Iterable[str] = ()
     it is handed besides those under reads:."""
     whole = [*(t for t in c.written() if t not in partitioned), *sorted(c.measures)]
     return ", ".join(sorted((c.reads | set(given)) & (partitioned | {LOG}))), ", ".join(whole)
+
+
+def _changed(c: Contract) -> str:
+    return ", ".join([*c.written(), *sorted(c.measures)])
+
+
+def _for_the_run(project: Project, step: StepDecl, python: str) -> str:
+    """What the step's Python gives the run as a whole, which one process of several cannot: files, or numbers for the
+    row of a pass; '' for neither."""
+    code = read_code(project.declarations.packages[step.package], python)
+    if code.writes_files:
+        return "writes files (step.outputs)"
+    return "gives numbers for the pass (step.report)" if code.reports else ""
 
 
 def _partial_answer(split: str, whole: str) -> str:
@@ -120,20 +141,20 @@ class ModelStep(StepDecl):
         pkg = models.declarations.packages[self.package]
         named = _resolved(files_of_spec(self.target, self.folders))
         changed = {_resolved([pkg.find(rel)])[0]: file for rel, file in pkg.changed.items()}  # with the project's rows
-        found: list[str | Path | None] = [changed.get(f, f) for f in named]
-        for s in specs_of(models.of(self)[0]):
-            prepare = getattr(s, "prepare", None)
-            if prepare is not None:
-                found.append(self.module(models, prepare.python))
-        return _resolved([*found, *super().files(models)])
+        return _resolved([*(changed.get(f, f) for f in named), *self.own_code(models), *super().files(models)])
 
     def constants(self, models: Models) -> dict[str, str]:
         """Those of its specs, of the models it reads (logsums:, sample:) and those read in turn, and of its formulas
-        (prepare:, filters)."""
+        (prepare:, filters), and of its Python."""
         model, compiled = models.of(self)
         names = {name for m in (model, *_submodels(compiled)) for name, _ in constants_of(m)}
         have = models.decl.constants
-        return {n: have.digest(n) for n in sorted(names) if n in have}
+        return {**super().constants(models), **{n: have.digest(n) for n in sorted(names) if n in have}}
+
+    def own_code(self, models: Models) -> list[Path]:
+        prepares = [getattr(s, "prepare", None) for s in specs_of(models.of(self)[0])]
+        found = [self.module(models, p.python) for p in prepares if p is not None]
+        return [*(f for f in found if f is not None), *super().own_code(models)]
 
     @property
     def title(self) -> str:
@@ -161,6 +182,19 @@ class ModelStep(StepDecl):
         reads, writes = (kind.touches(side, model, settings) for side in ("reads", "writes"))
         return parse(decl, self.package, label, reads, writes)
 
+    def micro_only(self, decl: Declarations) -> str:
+        model, column, link = self.load(), self.as_column, self.options.get("link")
+        if "kind" in self.options:
+            why = find_kind(self.options["kind"]).why_micro(model, self.own_options(decl))
+            if why:
+                return why
+        if (seq := getattr(model, "sequence", None)) is not None:
+            seen = "windows the one before filled" if seq.timetable else "choices the one before made"
+            return f"sequence: chooses round by round, each round seeing the {seen}"
+        if column is not None:
+            return f"as: {column[0]} is a column, with one choice for each row"
+        return f"link: {link} moves each row to the one zone or row it chose" if link else ""
+
     def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
         model, name = self.load(), self.options.get("kind")
         if name:
@@ -183,7 +217,10 @@ class ModelStep(StepDecl):
                 "would offer its own households' only; run the project without --blocks"
             )
         split, whole = self._hook_divided(project, partitioned)
-        return InBlocks(refused=f"has a then: hook that {_partial_answer(split, whole)}" if split and whole else "")
+        if split and whole:
+            return InBlocks(refused=f"has a then: hook that {_partial_answer(split, whole)}")
+        gives = _for_the_run(project, self, self.options["then"]) if "then" in self.options else ""
+        return InBlocks(refused=f"has a then: hook that {gives}, {ONE_FOR_ALL}" if gives else "")
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         chooser, alternatives = self._chooses(partitioned)
@@ -195,7 +232,8 @@ class ModelStep(StepDecl):
                 f"has a then: hook that reads {split} (a share in each process) and writes {whole} (which every process "
                 "holds whole)"
             )
-        return ""
+        gives = _for_the_run(project, self, self.options["then"]) if split else ""
+        return f"has a then: hook that {gives} and reads {split}, which each process holds a share of" if gives else ""
 
     def _chooses(self, partitioned: frozenset[str]) -> tuple[str, str]:
         """Its choosers, and the table of alternatives they choose from when blocks divide it, else ''."""
@@ -281,7 +319,9 @@ class ModelStep(StepDecl):
             if used in decl.entities:  # reading a table's rows
                 t.read(used, [decl.entities[used].key])
         if chooser not in decl.entities:
-            checks.report(f"{where} {spec.name}: chooser {chooser!r} is not a declared entity")
+            checks.report(
+                f"{where} {spec.name}: chooser {chooser!r} is not a declared entity{near(chooser, decl.entities)}"
+            )
 
         opts, column = self.options, self.as_column
         if "use" in opts:
@@ -292,6 +332,8 @@ class ModelStep(StepDecl):
                     f"but the spec has {chooser} choosing"
                 )
         if column is not None:
+            if taken := _not_for_as(decl, chooser, column[0]):
+                checks.report(f"{where} {spec.name}: as: {column[0]} is {taken}; give the choice a name of its own")
             t.write(chooser, [column[0]])
             detail.append("as: " + " = ".join(filter(None, column)))
         if "link" in opts:
@@ -353,7 +395,15 @@ class ModelStep(StepDecl):
         """A spec an extension reads, run through one of its kinds: the lines of its box, and what its specs name."""
         where, chooser, tables = checks.where, model.choosers, checks.decl.entities
         columns = checks.known(chooser) if chooser in tables else None
-        detail, found, wanted = model.check(columns, tables[chooser].key if chooser in tables else None)
+        try:
+            detail, found, wanted = ask(
+                f"check() of its type of spec, {type(model).__name__},",
+                model.check,
+                columns,
+                tables[chooser].key if chooser in tables else None,
+            )
+        except SpecError as exc:
+            detail, found, wanted = [], [str(exc)], set()
         checks.report(*[f"{where} {model.name}: {p}" for p in found])
         if "kind" not in self.options:
             checks.report(f"{where} {model.name}: this type of spec is run by a model kind; name one with kind:")
@@ -377,7 +427,9 @@ class ModelStep(StepDecl):
             detail.append(f"shadow_pricing: {c.supply}" + (f" for {c.demand}" if c.demand else "") + f", {c.balance}")
         reads = model.reads()
         if alts not in checks.decl.entities:
-            checks.report(f"{where} {spec.name}: alternatives {alts!r} is not a declared entity")
+            checks.report(
+                f"{where} {spec.name}: alternatives {alts!r} is not a declared entity{near(alts, checks.decl.entities)}"
+            )
         else:
             checks.check_attrs(spec.name, alts, reads["alternatives"], "alternatives")
         if chooser in checks.decl.entities:
@@ -475,9 +527,10 @@ class ModelStep(StepDecl):
                     self._keep(ctx, result)
                     if "then" in self.options:
                         hook = project._contract(self)
-                        ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
+                        given = ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
+                        _gives_nothing(given, hook.where, f"then: {self.options['then']}")
             except NoAlternative as exc:
-                raise project._explain_stop(exc) from None
+                raise project._explain_stop(exc, self._out_of_reach(project, exc)) from None
             except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
                 if hook is not None:
                     raise _not_under_reads(project, hook, exc) from exc
@@ -486,6 +539,20 @@ class ModelStep(StepDecl):
                 project._skip.flush()
             project._skip.remove()  # the households this step skipped leave every table
             return result
+
+    def _out_of_reach(self, project: Project, exc: NoAlternative) -> str | None:
+        """Why the run stops at choosers that skip_failed_households or allow_zero_probs would let it go on without:
+        neither reaches into a model whose logsum the step's reads."""
+        model, compiled = project._compiled(self)
+        behind = [m.name for m in _submodels(compiled)]
+        said = ["skip_failed_households"] if project._skip.limit.on else []
+        said += ["allow_zero_probs"] if getattr(model, "allow_zero_probs", False) else []
+        if exc.model == model.name or exc.model not in behind or not said:
+            return None
+        return (
+            f"{' and '.join(said)} {'do' if len(said) > 1 else 'does'} not reach into the model behind "
+            f"logsum.{exc.model}, which {model.name} reads, so the run stops"
+        )
 
     def _choose(self, ctx: StepContext) -> ChoiceResult | None:
         """What the model chose; None when its kind wrote columns and chose nothing."""
@@ -522,11 +589,6 @@ class ModelStep(StepDecl):
     def _keep_column(self, ctx: StepContext, result: ChoiceResult, column: str, label: str | None) -> None:
         """as: makes the choice a column of its choosers."""
         project = ctx.project
-        if ctx.mode != "micro":
-            raise SpecError(
-                f"{result.model}: 'as:' makes a column, which needs one choice per chooser "
-                f"(micro mode); read log.view() for fractional runs"
-            )
         if label is not None and label not in (result.labels or []):
             raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
         e = project.declarations.entities[result.chooser]
@@ -542,8 +604,6 @@ class ModelStep(StepDecl):
     def _move(self, ctx: StepContext, result: ChoiceResult) -> None:
         """link: moves each chooser to the entity it chose."""
         project = ctx.project
-        if ctx.mode != "micro":
-            raise SpecError(f"{result.model}: 'link:' moves each chooser to one entity, which needs micro mode")
         link = project.declarations.link(result.chooser, self.options["link"])
         if link is None:
             raise SpecError(f"{result.model}: link {self.options['link']!r} is not declared on {result.chooser}")
@@ -603,7 +663,11 @@ class PythonStep(StepDecl):
     writes_skims: ClassVar[bool] = True
 
     def files(self, models: Models) -> list[Path]:
-        return _resolved([self.module(models, self.target), *super().files(models)])
+        return _resolved([*self.own_code(models), *super().files(models)])
+
+    def own_code(self, models: Models) -> list[Path]:
+        own = self.module(models, self.target)
+        return [*([] if own is None else [own]), *super().own_code(models)]
 
     def adds(self, decl: Declarations) -> frozenset[str]:
         return self.contract(decl)[0].rows
@@ -670,7 +734,8 @@ class PythonStep(StepDecl):
             return InBlocks(COMBINE, "runs once, after every block")
         if whole and split:
             return InBlocks(refused=_partial_answer(split, whole))
-        return InBlocks()
+        gives = _for_the_run(project, self, self.target)
+        return InBlocks(refused=f"{gives} and changes {_changed(c)}, {ONE_FOR_ALL}" if gives else "")
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         c = project._contract(self)
@@ -681,7 +746,8 @@ class PythonStep(StepDecl):
             return f"changes nothing in the world and reads {split}, which each process holds a share of"
         if split and whole:
             return f"reads {split} (a share in each process) and writes {whole} (which every process holds whole)"
-        return ""
+        gives = _for_the_run(project, self, self.target) if split else ""
+        return f"{gives} and reads {split}, which each process holds a share of" if gives else ""
 
     def function(self, ctx: StepContext) -> Callable:
         return ctx.package.function(self.target)
@@ -690,20 +756,22 @@ class PythonStep(StepDecl):
         c = ctx.project._contract(self)
         ctx = replace(ctx, contract=c)
         try:
-            if ctx.team.alone or not self._after_every_block(c):
+            if ctx.team.alone or not self._runs_once(c):
                 self.call(ctx)
             else:
                 ctx.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
             raise _not_under_reads(ctx.project, c, exc) from exc
 
-    def _after_every_block(self, c: Contract) -> bool:
-        """Whether a block of a run in blocks puts the step off until every block has finished: one that writes skims
-        (a loop's road assignment, which takes the whole region's matrices), or that changes nothing in the world (it
-        writes a file, such as the trip matrices). Any other runs on the block's own households, and so does one
-        whose files the combine phase joins. core.parallel.block_plan.make_plan has refused every step a block cannot
-        run."""
+    def _runs_once(self, c: Contract) -> bool:
+        """Whether the step runs once for the whole region: one that writes skims (a loop's road assignment, which takes
+        the whole region's matrices), or that changes nothing in the world (it writes a file, such as the trip
+        matrices). Any other runs on the households of each process, and so does one whose files the combine phase
+        joins. core.parallel.block_plan.make_plan has refused every step a block cannot run."""
         return not self.joins() and (bool(c.skims) or not c.changes)
+
+    def waits(self, project: Project) -> bool:
+        return self._runs_once(project._contract(self))
 
     def call(self, ctx: StepContext) -> None:
         """Call the function, and write the columns a table step returns."""
@@ -712,7 +780,7 @@ class PythonStep(StepDecl):
         fn = self.function(ctx)
         params = list(inspect.signature(fn).parameters)
         if not params or params[0] not in tables or params[0] not in c.reads:
-            fn(ctx)
+            _gives_nothing(fn(ctx), c.where, f"{self.target}, which takes the step,")
             return
         wrong = [p for p in params if p not in tables or p not in c.reads]
         if wrong:
@@ -732,13 +800,14 @@ class PythonStep(StepDecl):
             self._write_table(ctx, c, table, df)
 
     def _write_table(self, ctx: StepContext, c: Contract, table: str, df: pl.DataFrame) -> None:
-        """A table step's columns: declared ones are stored, others last the run."""
+        """A table step's columns: declared ones are stored, others last the run. A link it names under writes: is set."""
         project = ctx.project
         ent = project.declarations.entities.get(table)
         if ent is None or table not in c.written():
             raise SpecError(f"{c.where}: returns columns of {table!r}, which is not under writes:")
         if ent.key not in df.columns:
             raise SpecError(f"{c.where}: returns {table} without its key column {ent.key!r}")
+        links = self._links_given(ctx, c, table, df)
         if table in c.rows:  # written whole: its stored columns, and the new ones
             if c.columns_read(table) is None:
                 have = set(ctx.table(table).columns)
@@ -746,8 +815,8 @@ class PythonStep(StepDecl):
                 have = _columns_now(project, table) | {ent.key, WEIGHT}
             keep = [col for col in df.columns if col in ent.attrs or col not in have]
         else:
-            wanted = c.columns[table]
-            missing = sorted(wanted - set(df.columns))
+            wanted = c.columns.get(table, frozenset())
+            missing = sorted((wanted | links.keys()) - set(df.columns))
             if missing:
                 raise SpecError(
                     f"{c.where}: writes {', '.join(f'{table}.{m}' for m in missing)} but does not return it"
@@ -759,6 +828,33 @@ class PythonStep(StepDecl):
             project.world.update(table, df.select(ent.key, *stored))
         if temporary:
             project.attach(table, df.select(ent.key, *temporary))
+        for name, link in links.items():
+            some = df[name].is_not_null()
+            project.world.link(link, df[ent.key].filter(some), df[name].filter(some))
+            project.world.unlink(link, df[ent.key].filter(~some))
+
+    def _links_given(self, ctx: StepContext, c: Contract, table: str, df: pl.DataFrame) -> dict[str, str]:
+        """The links of the table that writes: names, by the name of the column, with their ids. A link that is not
+        named keeps what it was, so one that the frame changes is refused."""
+        decl = ctx.project.declarations
+        named = {k.name: k.id for k in decl.links.values() if k.source == table and k.id in c.links}
+        if many := [link for link in named.values() if decl.links[link].many]:
+            raise SpecError(
+                f"{c.where}: writes {many[0]}, a link to many rows, which a table step cannot return; "
+                "take step as the argument and use step.world.link"
+            )
+        others = [k.name for k in decl.one_links(table) if k.name not in named and k.name in df.columns]
+        if others:
+            key = decl.entities[table].key
+            now = ctx.project.world.snapshot().columns(table, set()).select(key, *others)
+            was = df.select(pl.col(key).cast(pl.Int64)).join(now, on=key, how="left", maintain_order="left")
+            for name in others:
+                if not was[name].equals(df[name].cast(pl.Int64, strict=False)):
+                    raise SpecError(
+                        f"{c.where}: returns {table} with a changed link {name}; name {table}.{name} under "
+                        "writes: to set it"
+                    )
+        return named
 
 
 @dataclass
@@ -774,16 +870,31 @@ class ShippedStep(PythonStep):
     def before(self, checks: StepChecks) -> None:
         StepDecl.before(self, checks)  # what it reads and writes comes from its settings, not from its code
 
+    def contract(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
+        found, problems = super().contract(decl, where)
+        return found, [self.mistake(p) for p in problems]  # a name that does not fit is one of its settings
+
     def check_settings(self, checks: StepChecks) -> list[str]:
         check = self.shipped.check
-        return [] if check is None else check(self.options["with"], checks.decl, checks.known)
+        if check is None:
+            return []
+        try:
+            return ask(self._its("check"), check, self.options["with"], checks.decl, checks.known)
+        except SpecError as exc:
+            return [str(exc)]
+
+    def _its(self, hook: str) -> str:
+        return f"{hook}() of the step {self.options['use']}"
 
     def function(self, ctx: StepContext) -> Callable:
         return self.shipped.run
 
+    def micro_only(self, decl: Declarations) -> str:
+        return self.shipped.micro
+
     def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
         shipped = self.shipped
-        why = None if shipped.meets is None else shipped.meets(self.options["with"])
+        why = None if shipped.meets is None else ask(self._its("meets"), shipped.meets, self.options["with"])
         return Meets(why, shipped.summed) if why else Meets()
 
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
@@ -848,6 +959,24 @@ class MatricesStep(StepDecl):
         checks.check_columns(where, table, cols)
         if o.get("mode") and o["mode"] not in checks.made.get(MODELS, set()):
             checks.report(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
+        have = self._modes(decl)
+        for name, c in o["classes"].items():
+            for mode in [m for m in c["modes"] if have and m not in have]:  # its matrix would stay empty
+                checks.report(f"{where}: class {name}: modes: {mode!r} is not a mode of {table}{near(mode, have)}")
+
+    def _modes(self, decl: Declarations) -> list[str]:
+        """The modes its rows can have; empty when they are not known."""
+        o = self.options
+        if o.get("mode_column"):
+            return [key_text(m) for m in decl.labels_of(o["from"], o["mode_column"]) or ()]
+        for step in (s for p in decl.packages.values() for s in p.models if o.get("mode")):
+            try:
+                model = step.load()
+            except BAD_SPEC:
+                continue
+            if isinstance(model, ChoiceModel) and model.name == o["mode"] and not model.alternatives_from:
+                return [key_text(m) for m in model.alternative_names]
+        return []
 
     def run(self, ctx: StepContext) -> None:
         project, o = ctx.project, self.options
@@ -862,12 +991,15 @@ class MatricesStep(StepDecl):
         modes = None
         if o.get("mode"):
             model = o["mode"]
-            if model not in project.log.models:
+            if model in project.log.models:
+                df = project.log.choices(model, run=project.run_id, columns=["model", "key", "option", "weight"])
+                modes = project.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
+            elif project._team.alone:
                 raise DataError(f"{where}: mode model {model!r} has no choices in the log; run it before this step")
-            df = project.log.choices(model, run=project.run_id, columns=["model", "key", "option", "weight"])
-            if not df.height and project._team.alone:  # in a block, the others may have some
+            else:  # nobody in this block had it to make; the others may have some
+                modes = pl.DataFrame(schema={"key": pl.Int64, "mode": pl.String, "weight": pl.Float64})
+            if not modes.height and project._team.alone:
                 raise DataError(f"{where}: mode model {model!r} made no choices")
-            modes = project.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
         large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
         rows = ctx.table(table)
         if project._team.rank and table not in partitioned_entities(project.declarations):
@@ -884,6 +1016,30 @@ class MatricesStep(StepDecl):
         )
         raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
         self._keep(project, raw)
+
+
+def _gives_nothing(given: Any, where: str, what: str) -> None:
+    """Refuse a table returned by a function that nothing reads the answer of: it writes through the step."""
+    frames = given.values() if isinstance(given, dict) else [given]
+    if any(isinstance(v, (pl.DataFrame, pl.LazyFrame)) for v in frames):
+        raise SpecError(
+            f"{where}: {what} returns a table, which would be lost; write it with step.attach(name, table), or "
+            f"step.world.update(name, table) for columns that entities.yaml declares"
+        )
+
+
+def _not_for_as(decl: Declarations, table: str, column: str) -> str:
+    """What a column of the choosers is that as: cannot write, else ''."""
+    entity = decl.entities.get(table)
+    if entity is None:
+        return ""
+    if column == entity.key:
+        return f"the key of {table}"
+    if column == WEIGHT:
+        return f"the weight of a row of {table}"
+    if column in entity.derived:
+        return f"a derived column of {table}, which entities.yaml works out"
+    return f"a link of {table}, which link: sets" if decl.link(table, column) is not None else ""
 
 
 def _submodels(compiled: Any) -> Iterator[ChoiceModel]:

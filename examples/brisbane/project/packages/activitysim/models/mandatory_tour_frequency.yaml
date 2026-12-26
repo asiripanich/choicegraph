@@ -1,0 +1,29 @@
+# How many tours to work and to school a person makes whose day is mandatory. The base is one tour: to work for a
+# worker, to school for a pupil or student.
+model: mandatory_tour_frequency
+type: mnl
+unit: persons
+filter: chooser.cdap_activity == 'M'
+coefficients: mandatory_tour_frequency.csv
+files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}
+alternatives: [work1, work2, school1, school2, work_and_school]
+utilities:
+- p.asc[alt]
+- p.part_time[alt] * (chooser.ptype == 2)
+- p.student[alt] * (chooser.ptype == 3 or chooser.ptype == 6)   # who may work too
+- p.female[alt] * chooser.female
+- p.under_35[alt] * (chooser.is_worker and chooser.age < 35)
+- p.young_child[alt] * (chooser.is_worker and household.num_young_children > 0)
+- p.km_to_work[alt] * min(chooser.distance_to_work, 30)
+- p.work_within_5_km[alt] * (chooser.distance_to_work > 0 and chooser.distance_to_work < 5)
+- p.km_to_school[alt] * min(chooser.distance_to_school, 30)
+availability:
+  work1: chooser.ptype < 7 and where(chooser.workplace_zone_id >= 0, True, False)
+  work2: chooser.ptype < 7 and where(chooser.workplace_zone_id >= 0, True, False)
+  school1: where(chooser.school_zone_id >= 0, True, False)
+  school2: chooser.ptype > 2 and chooser.ptype != 8 and where(chooser.school_zone_id >= 0, True, False)
+  work_and_school: >-
+    chooser.ptype < 7 and where(chooser.workplace_zone_id >= 0, True, False)
+    and where(chooser.school_zone_id >= 0, True, False)
+labels:
+  distance: [distance_to_work, distance_to_school]

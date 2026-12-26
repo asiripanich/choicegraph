@@ -1,0 +1,8 @@
+# When work tours leave and get back. It reads the logsum of tour mode choice, so accept `modes` first.
+survey: ../../../survey
+models:
+  mandatory_tour_scheduling_work:
+parameters:   # each coefficient by itself
+- {rows: {mandatory_tour_scheduling_work: "*"}, group: each}
+fixed:
+  mandatory_tour_scheduling_work: ["mode_logsum"]   # fitted, it is 1.6 (0.2): more than 1 says that an easier hour repels

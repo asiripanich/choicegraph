@@ -1,0 +1,55 @@
+# The tables of a run, in runs/NAME/outputs/activitysim. Their names say that the people in them are not real.
+households:
+  file: synthetic_households
+  only: true
+  columns: [household_id, home_zone_id, hhsize, num_workers, auto_ownership, weekday, joint_tour_frequency]
+persons:
+  file: synthetic_persons
+  only: true
+  columns:
+    - person_id
+    - household
+    - home_zone_id
+    - {school_zone_id: "fill(school_zone_id, -1)"}
+    - {workplace_zone_id: "fill(workplace_zone_id, -1)"}
+    - age
+    - sex
+    - pemploy
+    - ptype
+    - industry
+    - work_from_home
+    - telecommute_frequency
+    - cdap_activity
+    - mandatory_tour_frequency
+    - non_mandatory_tour_frequency
+tours:
+  file: synthetic_tours
+  only: true
+  columns:
+    - tour_id
+    - person
+    - parent_tour
+    - tour_category
+    - tour_type
+    - number_of_participants
+    - tour_origin
+    - destination
+    - start
+    - end
+    - tour_mode
+    - stop_frequency
+trips:
+  file: synthetic_trips
+  only: true
+  columns:
+    - trip_id
+    - tour
+    - person
+    - outbound
+    - trip_num
+    - trip_count
+    - purpose
+    - origin
+    - destination
+    - depart
+    - trip_mode

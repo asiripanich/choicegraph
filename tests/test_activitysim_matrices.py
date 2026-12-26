@@ -77,6 +77,14 @@ def test_a_file_can_spell_the_period_its_own_way_and_leave_it_out_of_the_matrix_
             r"classes the od_matrices step lacks: \['bus'\]",
         ),
         ({"tables": {"cars_{period}.omx": {"SOV": "car"}}}, "either files: .* or tables:"),
+        (
+            {"files": {"AM": "trips.omx", "PM": "trips.omx"}},
+            "periods AM, PM all go to trips.omx, so it would hold only",
+        ),
+        (
+            {"periods": {"AM": "peak", "PM": "peak"}, "tables": {"cars_{period}.omx": {"SOV": "car"}}},
+            "periods AM, PM all go to cars_peak.omx",
+        ),
         ({"files": {"AM": "am.omx"}, "named": "{class}"}, "named: is a matrix's name"),
         (
             {"periods": ["PM"], "tables": {"cars_{period}.omx": {"SOV": "car"}}},

@@ -718,7 +718,7 @@ def check(where: str, opts: dict) -> dict:
         raise SpecError(f"{where}: periods: lists the periods of the matrices, such as [AM, MD]")
     if "buses" in opts and opts["buses"] != "assigned":
         raise SpecError(f"{where}: buses: is `assigned` (the road times the road assignment found), or left out")
-    if "scale" in opts and not (_number(opts["scale"]) and opts["scale"] > 0):
+    if "scale" in opts and not (is_number(opts["scale"]) and opts["scale"] > 0):
         raise SpecError(f"{where}: scale: is a number above 0")
     return {"scale": 1.0, **_check_common(where, opts, skims=False)}
 
@@ -735,9 +735,9 @@ def check_skims(where: str, opts) -> dict:
     missing, unknown = sorted(_SKIM_SETTINGS - set(opts)), sorted(set(opts) - _SKIM_SETTINGS - _SKIM_OPTIONAL)
     if missing or unknown:
         raise SpecError(f"{where}: transit: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
-    if "per_minute" in opts and not (_number(opts["per_minute"]) and opts["per_minute"] > 0):
+    if "per_minute" in opts and not (is_number(opts["per_minute"]) and opts["per_minute"] > 0):
         raise SpecError(f"{where}: transit: per_minute: is a number above 0 (100 for MTC's hundredths of a minute)")
-    if "skim_again" in opts and not (_number(opts["skim_again"]) and opts["skim_again"] >= 0):
+    if "skim_again" in opts and not (is_number(opts["skim_again"]) and opts["skim_again"] >= 0):
         raise SpecError(f"{where}: transit: skim_again: is minutes, 0 or more")
     return {"per_minute": 1.0, "skim_again": 0.0, **_check_common(f"{where} transit:", opts, skims=True)}
 
@@ -747,16 +747,16 @@ def _check_common(where: str, opts: dict, skims: bool) -> dict:
     shape = "{speed: 3, access: 0.75, transfer: 0.75}, each a number above 0"
     if not isinstance(walk, dict) or not _WALK <= set(walk) or set(walk) - _WALK - {"access_by_type"}:
         raise SpecError(f"{where}: walk: is {shape}, and may have access_by_type")
-    if not all(_number(walk[k]) and walk[k] > 0 for k in _WALK):
+    if not all(is_number(walk[k]) and walk[k] > 0 for k in _WALK):
         raise SpecError(f"{where}: walk: is {shape}")
     farther = walk.get("access_by_type", {})
-    if not isinstance(farther, dict) or not all(_number(v) and v > 0 for v in farther.values()):
+    if not isinstance(farther, dict) or not all(is_number(v) and v > 0 for v in farther.values()):
         raise SpecError(f"{where}: walk: access_by_type: maps line types to miles, such as {{heavy_rail: 1.1}}")
-    if "wait" in opts and not (_number(opts["wait"]) and opts["wait"] > 0):
+    if "wait" in opts and not (is_number(opts["wait"]) and opts["wait"] > 0):
         raise SpecError(f"{where}: wait: is a number above 0")
-    if "ride_share" in opts and not (_number(opts["ride_share"]) and 0 <= opts["ride_share"] <= 1):
+    if "ride_share" in opts and not (is_number(opts["ride_share"]) and 0 <= opts["ride_share"] <= 1):
         raise SpecError(f"{where}: ride_share: is a number from 0 to 1")
-    if "key_within" in opts and not (_number(opts["key_within"]) and opts["key_within"] >= 0):
+    if "key_within" in opts and not (is_number(opts["key_within"]) and opts["key_within"] >= 0):
         raise SpecError(f"{where}: key_within: is minutes, 0 or more")
     classes = opts["classes"]
     if not isinstance(classes, dict) or not classes:
@@ -804,12 +804,12 @@ def _check_perceived(where: str, p) -> None:
     if not isinstance(p, dict) or set(p) - {"walk", "wait", "transfer", "ride"}:
         raise SpecError(f"{where}: perceived: is a mapping such as {shape}")
     for key in ("walk", "wait"):
-        if key in p and not (_number(p[key]) and p[key] > 0):
+        if key in p and not (is_number(p[key]) and p[key] > 0):
             raise SpecError(f"{where}: perceived: {key}: is a number above 0")
-    if "transfer" in p and not (_number(p["transfer"]) and p["transfer"] >= 0):
+    if "transfer" in p and not (is_number(p["transfer"]) and p["transfer"] >= 0):
         raise SpecError(f"{where}: perceived: transfer: is minutes, 0 or more")
     ride = p.get("ride", {})
-    if not isinstance(ride, dict) or not all(_number(v) and v > 0 for v in ride.values()):
+    if not isinstance(ride, dict) or not all(is_number(v) and v > 0 for v in ride.values()):
         raise SpecError(f"{where}: perceived: ride: maps line types to factors above 0, such as {{local: 1.5}}")
 
 
@@ -822,5 +822,5 @@ def skim_names(names) -> list[str]:
     return []
 
 
-def _number(v) -> bool:
+def is_number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)

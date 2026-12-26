@@ -52,6 +52,7 @@ class Job:
     blocks: int = 1
     at_once: int = 1  # how many of the blocks run side by side
     out: Path | None = None  # the folder the run is saved in; None: it is not saved
+    key: str | None = None  # of the run in that folder (core.saved.runs.claim)
     warm: Warm = COLD  # where a scenario's loop and its shadow prices start
     # the segments whose tables the run works out as it ends (core.panels.kept); None: it keeps its state, or nothing
     segments: Mapping[str, Segment] | None = None

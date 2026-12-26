@@ -1,0 +1,20 @@
+# Draws the zones that workplace_location chooses among.
+model: workplace_location_sample
+unit: persons
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+coefficients: workplace_location.csv
+
+alternatives: [zone]
+attributes:
+  km: od.CAR_DIST
+utilities:
+  - p.km_0_2 * min(km, 2)
+  - p.km_2_10 * clip(km - 2, 0, 8)
+  - p.km_10_25 * clip(km - 10, 0, 15)
+  - p.km_25_up * max(km - 25, 0)
+  - p.same_zone * (chooser.home_zone_id == dest.zone_id)
+  - >-
+    log(1 + p.size_offices * dest.offices + p.size_shops * dest.shops + p.size_food * dest.food + p.size_health * dest.health + p.size_personal * dest.personal + p.size_leisure * dest.leisure + p.size_schools * dest.schools + p.size_colleges * dest.colleges)
+availability:
+  zone: dest.any_place

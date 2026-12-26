@@ -1,0 +1,12 @@
+# The stops on the way, and the way of each trip. After `tours`:
+#   choicegraph calibrate trips examples/brisbane/calibrated --sample 100000
+description: stops and the modes of trips, to the survey of 2025 and 2026
+targets:
+  stops: {file: stops.csv, tolerance: 0.01}
+  trip_modes: {file: trip_modes.csv, tolerance: 0.02}
+parameters:
+  - {name: a first stop, rows: {stop_frequency: "first_out|first_back"}, group: name}
+  - {name: more stops, rows: {stop_frequency: "second_out|second_back|both"}, group: name}
+  - {name: on a tour of two, rows: {trip_mode_choice: "asc[SHARED2/DRIVEALONE|SHARED2]"}, group: alt}
+  - {name: on a tour of three, rows: {trip_mode_choice: "asc[SHARED3/DRIVEALONE|SHARED2|SHARED3]"}, group: alt}
+  - {name: on a tour by transit, rows: {trip_mode_choice: "asc[WALK_TRANSIT/SHARED2|SHARED3|WALK|WALK_TRANSIT]"}, group: alt}

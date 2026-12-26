@@ -1,0 +1,13 @@
+with: {first_hour: 0, relative: true}
+
+# When the trips from and to the stops leave: the survey's shares of how many hours after the trip before, by the tour's kind, the
+# direction and how many hours the tour has left. The first trip out and the last one back leave when the tour does.
+model: trip_scheduling
+unit: trips
+prepare:
+  derived:
+    window: min(latest - earliest, 18)
+    tour_kind: where(primary_purpose == 'work' or primary_purpose == 'school' or primary_purpose == 'escort', primary_purpose, where(primary_purpose == 'univ', 'school', 'other'))
+probabilities:
+  table: ../../../inputs/stop_hours.csv   # ../../../../build.py makes it from the survey
+  match: [tour_kind, outbound, window]

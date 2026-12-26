@@ -1,0 +1,25 @@
+# Columns that only the survey has. `seen` ones are empty where the survey gives a suburb and no address: from 2017 to
+# 2021 it put such places in the suburb's middle, which is no place to learn from how far people go.
+entities:
+  households:
+    key: household_id
+    attrs:
+      survey: {description: "the file it came from, such as 2017-20"}
+  persons:
+    key: person_id
+    attrs:
+      workplace_seen: {description: the zone of the workplace where its address is known}
+      school_seen:    {description: the zone of the school where its address is known}
+  tours:
+    key: tour_id
+    attrs:
+      destination_seen: {description: the zone of the destination where its address is known}
+      mode_seen:        {description: the mode of a tour whose destination's address is known}
+    checks:
+      - {that: isnull(start) == 0, says: a tour has a start hour}
+      - {that: isnull(end) == 0, says: a tour has an end hour}
+  trips:
+    key: trip_id
+    attrs:
+      destination_seen: {description: the zone of the stop where its address is known}
+      mode_seen:        {description: the mode of a trip whose two ends' addresses are known}

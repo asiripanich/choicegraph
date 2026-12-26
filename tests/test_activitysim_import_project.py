@@ -287,13 +287,24 @@ def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
     assert "skims" not in yaml.safe_load((tmp_path / "out" / "project.yaml").read_text())
 
 
+def test_every_skim_file_that_the_configs_list_is_kept(tmp_path):
+    configs, data = make_configs(tmp_path / "configs"), tmp_path / "data"
+    data.mkdir()
+    for name in ("road.omx", "bus_am.omx", "bus_pm.omx"):
+        (data / name).write_bytes(b"")
+    (configs / "network_los.yaml").write_text("taz_skims:\n  - road.omx\n  - bus_*.omx\n")
+    import_project([configs], tmp_path / "out", name="small")
+    skims = yaml.safe_load((tmp_path / "out" / "project.yaml").read_text())["skims"]
+    assert skims == {"store": "skims", "omx": ["road.omx", "bus_am.omx", "bus_pm.omx"]}
+
+
 @pytest.mark.parametrize(
     "asim, files, why",
     [
         (
             "auto_ownership_simulate",
             {"auto_ownership_coefficients.csv": AUTO_COEFS + "coef_new,\n"},
-            "float() argument must be a string or a real number, not 'NoneType'",
+            "auto_ownership_coefficients.csv: coefficient coef_new has no value",
         ),
         (
             "trip_scheduling_choice",  # its alternatives are made of the longest tour, which this file gives

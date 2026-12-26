@@ -6,6 +6,7 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
+from choicegraph.no_alternative import BlankUtilities
 from stops_project import make
 
 
@@ -118,3 +119,34 @@ def test_a_derived_column_that_the_spec_does_not_read_is_left_alone(tmp_path):
     cg = choicegraph.open(root)
     cg.simulate()
     assert trips(cg)["origin"].to_list() == [1, 2, 3, 4, 5]
+
+
+LINK = """\
+    world.add("households", pl.DataFrame({"household_id": [1, 2]}))
+    world.link("trips.household", ids, [1, 1, 1, 2, 2])
+"""
+
+
+def test_a_household_whose_stop_has_blank_utilities_is_skipped(tmp_path):
+    """skip_failed_households reaches this step too, though a stop with no zone open is no failure here."""
+    root = make(tmp_path)
+    travel = root / "packages" / "travel"
+    changes = {
+        travel / "entities.yaml": ("links: {origin", "links: {household: {to: households}, origin"),
+        travel / "models" / "td.yaml": (
+            "== chooser.origin + 1)\n",
+            "== chooser.origin + 1)\n  - log(chooser.tour - 2)\n",
+        ),
+        root / "data.py": ('    world.link("trips.origin"', LINK + '    world.link("trips.origin"'),
+    }
+    for path, (old, new) in changes.items():
+        path.write_text(path.read_text().replace(old, new, 1))
+    entities = travel / "entities.yaml"
+    entities.write_text(entities.read_text() + "  households: {key: household_id}\n")
+    with pytest.raises(BlankUtilities):
+        choicegraph.open(root).simulate()
+    with (root / "project.yaml").open("a") as f:
+        f.write("skip_failed_households: 1\n")
+    cg = choicegraph.open(root)
+    cg.simulate()
+    assert cg._skip.summary()["households"] == 1 and set(cg.view("trips")["household"]) == {2}
