@@ -33,6 +33,15 @@ import polars as pl
 # ---------------------------------------------------------------- numpy forms
 
 
+def _blanks(v: Any) -> Any:
+    """A column of true and false with an empty cell comes as objects, None among them, and numpy has no arithmetic
+    of None: it is read as numbers here, NaN where it is empty, as a column of numbers with an empty cell is."""
+    a = np.asarray(v)
+    if a.dtype == object and all(x is None or isinstance(x, int | float) for x in a.flat):
+        return a.astype(float)
+    return v
+
+
 def _num(v: Any) -> Any:
     """Every number is a float64 in arithmetic, as in the compiled kernels. numpy would add booleans as "or"
     (True + True is True), so a sum of conditions would count only once; it takes a whole number // 0 to be 0, and
@@ -40,7 +49,7 @@ def _num(v: Any) -> Any:
     if isinstance(v, (bool, int)):
         return float(v)
     a = np.asarray(v)
-    return a.astype(float) if a.dtype.kind in "biu" else v
+    return a.astype(float) if a.dtype.kind in "biu" else _blanks(v)
 
 
 def _arith(op: Callable[..., Any]) -> Callable[[Any, Any], Any]:
@@ -78,6 +87,11 @@ def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
         return op(a, b)
 
     return compare
+
+
+def _order(op: np.ufunc) -> Callable[[Any, Any], Any]:
+    """<, <=, > and >=, which hold for no empty cell."""
+    return lambda a, b: op(_blanks(a), _blanks(b))
 
 
 def _boxcox(x: Any, lam: Any) -> Any:
@@ -181,7 +195,7 @@ class Op:
     `scalar` is None where the operation has no form for one number (it needs text, or a
     list), which a compiled kernel then refuses.
     `numbers` is False for a function that takes a value as it is; to the others a true or
-    false value is 1 or 0.
+    false value is 1 or 0, and an empty one no number.
     """
 
     name: str
@@ -290,10 +304,10 @@ BINARY: dict[type, Op] = {
 COMPARE: dict[type, Op] = {
     ast.Eq: Op("eq", (2, 2), _equality(np.equal), operator.eq, _t("np.float64({0} == {1})")),
     ast.NotEq: Op("ne", (2, 2), _equality(np.not_equal), operator.ne, _t("np.float64({0} != {1})")),
-    ast.Lt: Op("lt", (2, 2), np.less, operator.lt, _t("np.float64({0} < {1})")),
-    ast.LtE: Op("le", (2, 2), np.less_equal, operator.le, _t("np.float64({0} <= {1})")),
-    ast.Gt: Op("gt", (2, 2), np.greater, operator.gt, _t("np.float64({0} > {1})")),
-    ast.GtE: Op("ge", (2, 2), np.greater_equal, operator.ge, _t("np.float64({0} >= {1})")),
+    ast.Lt: Op("lt", (2, 2), _order(np.less), operator.lt, _t("np.float64({0} < {1})")),
+    ast.LtE: Op("le", (2, 2), _order(np.less_equal), operator.le, _t("np.float64({0} <= {1})")),
+    ast.Gt: Op("gt", (2, 2), _order(np.greater), operator.gt, _t("np.float64({0} > {1})")),
+    ast.GtE: Op("ge", (2, 2), _order(np.greater_equal), operator.ge, _t("np.float64({0} >= {1})")),
     # in and not in take a written-out list; a kernel reads them as == joined by or
     ast.In: Op("in", (2, 2), np.isin, _pl_in),
     ast.NotIn: Op("not in", (2, 2), functools.partial(np.isin, invert=True), lambda a, v: ~_pl_in(a, v)),
@@ -356,7 +370,8 @@ def apply_numpy(node: ast.AST, ev: Callable[[ast.AST], Any]) -> Any:
     if isinstance(node, ast.Compare):
         return _chain(node, ev, lambda op, a, b: op.numpy(a, b), np.logical_and)
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
-        return FUNCTIONS[node.func.id].numpy(*[ev(a) for a in node.args])
+        function = FUNCTIONS[node.func.id]
+        return function.numpy(*[_blanks(ev(a)) if function.numbers else ev(a) for a in node.args])
     raise TypeError(f"{type(node).__name__} is not an operator or a function")
 
 

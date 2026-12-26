@@ -59,6 +59,13 @@ def test_a_true_false_or_null_column_is_named_too():
     assert "k * chooser.flag (a) reads tours.flag, empty for 1" in str(e.value)
 
 
+@pytest.mark.parametrize("term", ["chooser.flag * chooser.tour_id", "-chooser.flag", "min(chooser.flag, 1)"])
+def test_a_blank_flag_in_arithmetic_is_named_too(term):
+    with pytest.raises(BlankUtilities) as e:
+        named([f"p.k * ({term})"]).bind(tours([1.0, None, 2.0]))
+    assert e.value.ids.tolist() == [2] and "reads tours.flag, empty for 1" in str(e.value)
+
+
 def test_blank_in_an_unavailable_alternative_is_not_blank():
     data = tours([1.0, None, 2.0])
     # b reads x, which is blank for tour 2, but b is not available there

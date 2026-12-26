@@ -274,6 +274,19 @@ def test_a_flag_counts_as_1_or_0_in_every_evaluator(ctx, plain_logsums, name):
         np.testing.assert_allclose(kernel, wanted, rtol=1e-3, equal_nan=True, err_msg=f"{name} {args}")
 
 
+@pytest.mark.parametrize("name", [name for name in OF_NUMBERS if name not in ("eq", "ne")])
+def test_a_blank_flag_is_a_blank_number_in_the_engine(name):
+    template, kinds = CASES[name]
+    values = list(itertools.product([True, False, None], repeat=len(kinds)))
+    df = pl.DataFrame(values, list(NAMES[: len(kinds)]), orient="row")
+    text = template.format(*[f"chooser.{c}" for c in df.columns])
+    got = bind(text, df).utilities()[:, 0]
+    same(got, bind(text, df.cast(pl.Float64)).utilities()[:, 0], name)
+    # flags, blanks and a number in one column
+    either = template.format(*[f"where(isnull(chooser.a), chooser.{c}, 0)" for c in df.columns])
+    same(bind(either, df).utilities()[:, 0], bind(either, df.cast(pl.Float64)).utilities()[:, 0], either)
+
+
 def test_flags_in_a_formula_are_whole_numbers():
     """Polars adds two flags in a type with no number below 0, and has no product, difference or minimum of them."""
     df = pl.DataFrame({"a": [True, False, False], "b": [True, True, False], "c": [False, True, True], "n": [3, -1, 0]})
