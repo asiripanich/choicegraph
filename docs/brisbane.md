@@ -28,7 +28,8 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --w
 $ uv run choicegraph estimate modes examples/brisbane/project
 ```
 
-[Getting the same model again](brisbane-reproduce.md) says how the files are pinned, and what to do when a publisher has replaced one.
+Two of the files change often, so your numbers will differ a little from the ones on these pages.
+[Make the model again](brisbane-reproduce.md) says which, and how much.
 
 ## Find the data
 

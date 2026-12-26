@@ -149,6 +149,23 @@ def _connect(zones: pl.DataFrame, doors: pd.DataFrame, how_many: int, speed: flo
     return pd.concat([out, out.rename(columns={"from_node": "to_node", "to_node": "from_node"})], ignore_index=True)
 
 
+# when Queensland's schools are open in any year, without the Wednesday of the Brisbane show in August
+TERMS = (("0201", "0325"), ("0426", "0620"), ("0715", "0807"), ("0819", "0914"), ("1010", "1207"))
+
+
+def school_day(path: Path, day: str) -> str:
+    """`day` when the timetable still has it, else the first Wednesday that it has on which the schools are open."""
+    with zipfile.ZipFile(path) as z:
+        calendar = pd.read_csv(z.open("calendar.txt"), dtype=str)
+    first, last = calendar["start_date"].min(), calendar["end_date"].max()
+    if first <= day <= last:
+        return day
+    for wednesday in pd.date_range(first, last, freq="W-WED").strftime("%Y%m%d"):
+        if any(a <= wednesday[4:] <= b for a, b in TERMS):
+            return wednesday
+    raise SystemExit(f"{path.name}: no Wednesday from {first} to {last} on which the schools are open")
+
+
 def timetable(path: Path, day: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     """`transit_segments` of the services of one day, and the stops they use. `day`: 20270203."""
     with zipfile.ZipFile(path) as z:

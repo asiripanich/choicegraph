@@ -1,9 +1,10 @@
 """examples/brisbane: its models read as they should, who counts as having travelled together, a synthetic population and jobs that add
-up to what is known, and a build that stops when a publisher has replaced a file. The data are downloads, so the build itself is not
+up to what is known, and a build that says so when a publisher has replaced a file. The data are downloads, so the build itself is not
 run here (docs/brisbane-reproduce.md)."""
 
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 import polars as pl
@@ -19,7 +20,7 @@ ESTIMATIONS = sorted(p.name for p in (CITY / "project/estimations").iterdir())
 def scripts(monkeypatch):
     monkeypatch.syspath_prepend(str(CITY))
     yield
-    for name in ("survey", "sources", "population", "jobs", "targets"):
+    for name in ("survey", "sources", "population", "jobs", "targets", "network"):
         sys.modules.pop(name, None)
 
 
@@ -175,7 +176,7 @@ def test_a_tour_ends_in_the_hour_that_its_last_trip_leaves(scripts):
     assert tours.select("start", "end").rows() == [(8, 14)] and len(trips) == 2
 
 
-def test_a_file_that_its_publisher_replaced_stops_the_build(scripts, tmp_path, monkeypatch):
+def test_a_build_goes_on_with_a_newer_file_and_says_so(scripts, tmp_path, monkeypatch):
     pytest.importorskip("pyarrow")
     import sources
 
@@ -183,13 +184,28 @@ def test_a_file_that_its_publisher_replaced_stops_the_build(scripts, tmp_path, m
     (tmp_path / "copies/timetable.zip").write_text("last month")
     pinned = sources.checksum(tmp_path / "copies/timetable.zip")
     (tmp_path / "today.zip").write_text("this month")
-    (tmp_path / "list.csv").write_text(
-        f"what,file,address,copy,licence,bytes,sha256\ntimetable,timetable.zip,{tmp_path / 'today.zip'},,,,{pinned}\n"
-    )
+    listed = "what,file,address,licence,bytes,sha256\ntimetable,timetable.zip,{},,,{}\n"
+    (tmp_path / "list.csv").write_text(listed.format(tmp_path / "today.zip", pinned))
     monkeypatch.setattr(sources, "LIST", tmp_path / "list.csv")
-    with pytest.raises(SystemExit, match=r"timetable.zip: it is not the file"):
-        sources.get(tmp_path / "data")
-    kept = sources.get(tmp_path / "data", copies=str(tmp_path / "copies"))
-    assert kept["timetable"][0].read_text() == "last month"
-    today = sources.get(tmp_path / "other", new=("timetable.zip",))
-    assert today["timetable"][0].read_text() == "this month"
+    files, others = sources.get(tmp_path / "data")
+    assert files["timetable"][0].read_text() == "this month" and others == ["timetable.zip"]
+    assert "timetable.zip" in sources.warning(others)
+    kept, others = sources.get(tmp_path / "data", copies=str(tmp_path / "copies"))
+    assert kept["timetable"][0].read_text() == "last month" and others == []
+
+    (tmp_path / "list.csv").write_text(listed.format(tmp_path / "gone.zip", pinned))
+    with pytest.raises(SystemExit, match=r"could not be fetched:\n  timetable.zip"):
+        sources.get(tmp_path / "other")
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "day"),
+    [("20270101", "20270301", "20270203"), ("20270620", "20270820", "20270721"), ("20271205", "20280204", "20280202")],
+)
+def test_a_newer_timetable_is_read_for_a_day_of_school(scripts, tmp_path, first, last, day):
+    pytest.importorskip("geopandas")
+    import network
+
+    with zipfile.ZipFile(tmp_path / "gtfs.zip", "w") as z:
+        z.writestr("calendar.txt", f"service_id,start_date,end_date\nbus,{first},{last}\n")
+    assert network.school_day(tmp_path / "gtfs.zip", "20270203") == day

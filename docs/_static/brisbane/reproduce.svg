@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" width="720" height="210" role="img" aria-label="Each file is downloaded and its checksum compared with the list. If it is the same, the build goes on to the tables and the estimates. If not, it stops and names the file." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" width="720" height="210" role="img" aria-label="Each file is downloaded and its checksum compared with the list. If it is the same, the build goes on to the tables and the estimates. If not, it warns, names the file, and goes on with the newest." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
   <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
   <rect width="720" height="210" rx="6" fill="var(--cg-paper, #ffffff)"/>
   <rect x="12" y="24" width="140" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
@@ -14,11 +14,11 @@
   <text x="638.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Estimate, calibrate</text>
   <text x="638.0" y="70" text-anchor="middle">and compare</text>
   <rect x="190" y="134" width="150" height="62" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-second, #e8641b)"/>
-  <text x="265.0" y="160" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Stop</text>
+  <text x="265.0" y="160" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Warn</text>
   <text x="265.0" y="180" text-anchor="middle">and name the file</text>
   <rect x="400" y="134" width="308" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
-  <text x="554.0" y="160" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">You choose</text>
-  <text x="554.0" y="180" text-anchor="middle">a kept copy (--copies), or the new file (--new)</text>
+  <text x="554.0" y="160" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Go on with the newest</text>
+  <text x="554.0" y="180" text-anchor="middle">the numbers will differ a little from ours</text>
   <path d="M152 55H188" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
   <path d="M340 55H398" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>
   <path d="M540 55H566" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#b)"/>

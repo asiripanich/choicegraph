@@ -6,9 +6,8 @@ The first run downloads 420 MB into WORK/data and takes about 7 minutes. It make
 times, the synthetic people, and the survey's tables. They go to `project/inputs/` and `survey/inputs/`, which git does not keep. The
 survey of 2025 and 2026 is the base year: it goes to WORK/base_year, and no model is estimated on it.
 
-`sources.csv` holds every file's address and checksum, and where our copy is of a file that its publisher will replace. When a file
-is another one, the build stops and names it; `--copies` says where the right ones are (a folder or a web address), `--new FILE` takes
-today's instead.
+`sources.csv` holds every file's address and checksum. When a publisher has replaced a file, the build warns and goes on with the newest,
+so the numbers differ a little from ours. `--copies` says where older files are that you kept: a folder or a web address.
 
 `--estimate` fits every model from its starting values in the order they need each other, in a copy of the project under WORK, and
 says how far the result is from the values in `project/coefficients/`. About 6 minutes. `--calibrate` does the same with the
@@ -42,7 +41,7 @@ import targets
 import zones
 
 HERE = Path(__file__).resolve().parent
-SCHOOL_DAY = "20270203"  # the Wednesday whose timetable is used
+SCHOOL_DAY = "20270203"  # the Wednesday whose timetable is used, or a like one when a newer timetable does not have it
 # Which estimations may run side by side. The second round reads how easy each place is to reach, which the fit of `modes` says
 ROUNDS = (
     (("long_term",),),  # alone, as the first to read the travel times packs them
@@ -94,12 +93,13 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     streets = network.segments(files["roads"][0])
     cut, nodes = network.pieces(streets)
     links = network.roads(streets, cut, nodes, zone)
-    rides, halts = network.timetable(files["timetable"][0], SCHOOL_DAY)
+    day = network.school_day(files["timetable"][0], SCHOOL_DAY)
+    rides, halts = network.timetable(files["timetable"][0], day)
     rides, walks = network.transit(cut, nodes, zone, rides, halts)
     tables = {"links": links, "transit_segments": rides, "walk_links": walks, "nodes": nodes}
     for name, table in tables.items():
         table.to_parquet(work / "network" / f"{name}.parquet")
-    say(f"{len(links):,} road links and {rides['line'].nunique():,} transit lines")
+    say(f"{len(links):,} road links and {rides['line'].nunique():,} transit lines on {day}")
 
     read = lambda name: pl.read_parquet(work / "network" / f"{name}.parquet")
     skims.make(zone, read("links"), read("transit_segments"), read("walk_links"), project / "skims.omx")
@@ -202,20 +202,25 @@ def main() -> None:
     parser.add_argument(
         "--work", type=Path, default=HERE / "work", help="where downloads and what is made on the way go"
     )
-    parser.add_argument("--copies", help="a folder or web address with copies of the files that publishers replace")
-    parser.add_argument("--new", action="append", default=[], metavar="FILE", help="take this file as it is today")
+    parser.add_argument("--copies", help="a folder or web address with files that you kept, to look in first")
     parser.add_argument("--estimate", action="store_true", help="estimate every model again as well")
     parser.add_argument("--calibrate", action="store_true", help="calibrate the models again as well")
     parser.add_argument("--no-data", action="store_true", help="the data are there: leave them as they are")
     args = parser.parse_args()
     began = time.time()
     say = lambda text: print(f"{time.time() - began:5.0f} s  {text}", flush=True)
+    others: list[str] = []
     if not args.no_data:
-        data(args.work, sources.get(args.work / "data", args.copies, tuple(args.new)), say)
+        files, others = sources.get(args.work / "data", args.copies)
+        if others:
+            print(sources.warning(others), flush=True)
+        data(args.work, files, say)
     if args.estimate:
         estimate(args.work, say)
     if args.calibrate:
         calibrate(args.work, say)
+    if others:
+        print(f"\n{sources.warning(others)}")
 
 
 if __name__ == "__main__":

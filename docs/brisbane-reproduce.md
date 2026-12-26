@@ -1,9 +1,9 @@
-# Get the same model again
+# Make the model again
 
 **One command makes every table, every estimate and every calibration again.** Nothing is typed in by hand on the way, so anyone can
 check these numbers, change a step, and see what moves.
 
-![Each file is downloaded and its checksum compared with the list. If it is the same the build goes on, and if not it stops and names the file, and you give it a kept copy or say that you want the new one](_static/brisbane/reproduce.svg)
+![Each file is downloaded and its checksum compared with the list. If it is the same the numbers are the same as ours. If it is a newer one, the build warns and goes on, and the numbers differ a little](_static/brisbane/reproduce.svg)
 
 ```console
 $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
@@ -13,31 +13,34 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --w
 It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (6 minutes more),
 calibrates them in five stages (17 minutes more), and prints the largest difference from the values in the repository, model by model.
 
-**We did this in a fresh copy of the repository**, with every file fetched again. All 1,304 estimated and all 501 calibrated coefficients
-came out the same.
-On another kind of machine the last digits may differ.
+## Will the numbers be the same?
 
-## When a file has changed
+| Files | Numbers |
+| --- | --- |
+| **The same as ours** | All the same. We did it in a fresh copy of the repository: all 1,304 estimated and all 501 calibrated coefficients came out the same. On another kind of machine the last digits may differ. |
+| **Others** | A little different. We tried it with a timetable of one day later and a map of one month earlier: 95% of the estimates moved by less than half their standard error. In a run, the share of every mode stayed within 0.3 points, and boardings of transit within 2%. |
 
+**Yours will most likely be newer.** Two publishers do not keep their old files, so the build takes what they have today, warns, and goes on.
 [sources.csv](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/sources.csv) has the address, the licence and the
-SHA-256 checksum of each file. The build never goes on with other data without saying so.
+SHA-256 checksum of each file that we used.
 
-| File | What its publisher does | Where the build gets it |
-| --- | --- | --- |
-| Travel survey | has kept its old releases so far | the publisher |
-| Census areas | a file in a public repository | the publisher |
-| People, ages and commutes | has a new address for each year | the publisher |
-| Jobs in Brisbane | one table, last changed in 2025 | the publisher |
-| Tickets | has a file for each month | the publisher |
-| **Timetable** | writes each new one **over the last** | [our copy](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1), then the publisher |
-| **Roads and places** | deletes a release after **about two months** | [our copy](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1), then the publisher |
+| File | What its publisher does |
+| --- | --- |
+| Travel survey | has kept its old releases so far |
+| Census areas | a file in a public repository |
+| People, ages and commutes | has a new address for each year |
+| Jobs in Brisbane | one table, last changed in 2025 |
+| Tickets | has a file for each month |
+| **Timetable** | writes a new one **over the last every day** |
+| **Roads and places** | deletes a release after **about two months** |
+
+The timetable is read for one Wednesday when schools are open: 3 February 2027, or the first such day in a newer timetable.
+
+To get your own numbers again next year, keep `examples/brisbane/work/data/` and point the build at it:
 
 ```console
-$ python examples/brisbane/build.py --new seq_gtfs.zip  # takes today's timetable
-$ python examples/brisbane/build.py --copies FOLDER     # has files that you kept yourself
+$ python examples/brisbane/build.py --copies FOLDER
 ```
-
-With today's file everything still runs, and the estimates come out a little different.
 
 ## Do the same in your project
 

@@ -63,14 +63,13 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 2025 and 2026 did, in five stages: `homes`, `day`, `hours`, `tours` and `trips`. The other third is for the test.
 [What moved, and how the test went](../../docs/brisbane-calibration.md)
 
-## Get the same model again
+## Make the same model again
 
-- **The files are pinned.** [sources.csv](sources.csv) has the address, licence and SHA-256 of each. If a publisher has replaced
-  one, the build stops and names it. It never goes on with other data without saying so.
-- **Two publishers do not keep old files.** Translink writes each new timetable over the last, and Overture Maps deletes a release
-  after about two months. So the build takes the timetable, the roads and the places from
-  [our copies](https://github.com/asiripanich/choicegraph/releases/tag/brisbane-data-1). To take today's instead, name the file
-  (`--new seq_gtfs.zip`), and expect other numbers.
+- **Your numbers will differ a little.** Every file comes from its publisher, and two of them do not keep old files: Translink writes a new
+  timetable over the last every day, and Overture Maps deletes a release of its roads and places after about two months. The build then
+  takes the newest, and warns. [How much it changes](../../docs/brisbane-reproduce.md)
+- **You can see which files are other ones.** [sources.csv](sources.csv) has the address, licence and SHA-256 of each that we used.
+  Keep `work/data/` to make your own numbers again later (`--copies FOLDER`).
 - **Every estimate can be checked.** `build.py --estimate` fits all the models again from their starting values, in the order they
   need each other, and prints the largest difference from the values here. `--calibrate` does the same with the calibrations.
 

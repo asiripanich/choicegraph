@@ -54,7 +54,7 @@ $ uv run choicegraph run examples/brisbane/calibrated --name base
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/calibrated/runs/base
 ```
 
-[Getting the same model again](brisbane-reproduce.md) has the one command that does all five. [Calibration](calibration.md) says how
+[Make the model again](brisbane-reproduce.md) has the one command that does all five. [Calibration](calibration.md) says how
 `choicegraph calibrate` works.
 
 ## What did not come right
