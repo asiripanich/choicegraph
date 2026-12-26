@@ -126,11 +126,11 @@ VIDEOS = (
     Video(
         "bay-area",
         "Calibrate a region to its surveys",
-        "1:35",
+        "1:37",
         "bay-area",
         "The Bay Area's models meet 182 survey targets, and the traffic counts test the result.",
         "Made with the development version, December 2026",
-        commit="c36c61026385f1ceb699706f718d9215e93e6edb",
+        commit="eff4d1e57cb28c0ba2abbf09c491660845f22439",
     ),
 )
 
