@@ -607,6 +607,17 @@ def test_a_run_is_not_carried_on_with_a_package_whose_inputs_it_did_not_read(tra
         choicegraph.resume(last)
 
 
+def test_a_checkpoint_is_looked_at_with_the_packages_it_was_saved_with(travel_alone):
+    proj, run = travel_alone
+    last = max((run / "state" / "checkpoints").iterdir())
+    before = choicegraph.load(last).view("zones")
+    _add_packages(proj, "landuse")
+    ent = proj / "packages" / "landuse" / "entities.yaml"
+    ent.write_text(ent.read_text().replace("zone: zone_id}", "zone: zone_id, crowded: jobs / dwellings}"))
+    now = choicegraph.load(last)
+    assert now.packages == ["travel"] and now.view("zones").equals(before)
+
+
 def test_a_run_of_named_packages_is_compared_with_those_alone(tmp_path):
     proj, run = copy_city(tmp_path / "city"), tmp_path / "run"
     _add_packages(proj, "landuse", "busy")

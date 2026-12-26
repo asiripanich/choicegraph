@@ -1418,7 +1418,7 @@ class Project:
                 scenario=scenario or (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
-            meta["packages"] if use else named,
+            meta["packages"] if use or log_to is None else named,  # today's are for the steps still to run
             {**meta["options"], **(saved or {}).get("given", {})},
             run_id=meta["run_id"],
             build=False,

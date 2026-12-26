@@ -278,8 +278,8 @@ $ choicegraph run --from runs/ck --out runs/rest
   so one checkpoint can be resumed again and again, for example with
   another coefficient file for the steps still to run. Without `into` the rest goes to a
   temporary folder.
-- **Only `resume` runs on.** `choicegraph.load` reads a checkpoint without the checks below, so what it
-  gives can be looked at and called, not run.
+- **Only `resume` runs on.** `choicegraph.load` reads a checkpoint without the checks below, with the packages that
+  the run had, so what it gives can be looked at and called, not run.
 - **What the saved steps read must be as it was.** A checkpoint records a hash of each
   file a step it holds the result of read: the spec, the coefficient CSV of the model and
   of every model it reads (`logsums:`, `sample:`) or runs (`step.sandbox()`, `step.other_step()`), and the Python modules
