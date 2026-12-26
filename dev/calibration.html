@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=f26931ef" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
     
     
 
@@ -478,7 +478,7 @@ models after it run once, at the end.</p></li>
 <span class="go">  solved in 1.9 s (14 model calls): expects the furthest gap at 0.19 tolerances</span>
 <span class="go">pass 2: 20 of 20 target rows inside, the furthest gap at 0.21 tolerances (8.0 s)</span>
 <span class="go">pass 2 is kept and run to the end, the run that is saved (9.9 s)</span>
-<span class="go">done in 32.9 s after 2 passes: 20 of 20 target rows inside (every calibrated target row is inside its tolerance)</span>
+<span class=" -Cg -Cg-Good">done in 32.9 s</span><span class="go"> after 2 passes: 20 of 20 target rows inside (every calibrated target row is inside its tolerance)</span>
 <span class="go">  shared ride: +0.4011</span>
 <span class="go">  active {WALK}: +0.6785</span>
 <span class="go">  active {BIKE}: -0.2649</span>
@@ -628,15 +628,15 @@ written, <code class="docutils literal notranslate"><span class="pre">--accept</
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">distance</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>pass 1: 15 of 26 target rows inside, the furthest gap at 9.64 tolerances (9.9 s)
-  solved in 9.2 s (39 model calls): expects the furthest gap at 0.46 tolerances
-pass 2: 26 of 26 target rows inside, the furthest gap at 0.64 tolerances (9.8 s)
-...
-  shared ride: +0.4176
-  ...
-  distance {dist_2_5}: -0.0753
-  distance {dist_5_15}: +0.0307
-  distance {dist_15_up}: +0.0209
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">pass 1: 15 of 26 target rows inside, the furthest gap at 9.64 tolerances (9.9 s)</span>
+<span class="go">  solved in 9.2 s (39 model calls): expects the furthest gap at 0.46 tolerances</span>
+<span class="go">pass 2: 26 of 26 target rows inside, the furthest gap at 0.64 tolerances (9.8 s)</span>
+<span class="go">...</span>
+<span class="go">  shared ride: +0.4176</span>
+<span class="go">  ...</span>
+<span class="go">  distance {dist_2_5}: -0.0753</span>
+<span class="go">  distance {dist_5_15}: +0.0307</span>
+<span class="go">  distance {dist_15_up}: +0.0209</span>
 </pre></div>
 </div>
 <p><strong>How they are balanced.</strong> A solve first measures what each shift does to every target row, in every model. A mode
@@ -716,16 +716,16 @@ no car,WALK_LOC,<span class="m">0.252</span>,<span class="m">0.03</span>,<span c
 <span class="nt">watch</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">trips_by_mode_count</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>pass 1: 12 of 24 target rows inside, the furthest gap at 10.77 tolerances (8.0 s)
-pass 2: 21 of 24 target rows inside, the furthest gap at 1.31 tolerances (9.6 s)
-...
-pass 4 is kept and run to the end, the run that is saved (19.8 s)
-done in 110.7 s after 6 passes: 22 of 24 target rows inside (two passes in a row got no nearer; the best one is kept)
-  shared ride {ASC_no_auto}: -2.0000 (at its limit)
-  shared ride {ASC_auto_deficient}: +0.4312
-  shared ride {ASC_auto_sufficient}: +0.4238
-  walk to transit {ASC_no_auto}: +0.3965
-  ...
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">pass 1: 12 of 24 target rows inside, the furthest gap at 10.77 tolerances (8.0 s)</span>
+<span class="go">pass 2: 21 of 24 target rows inside, the furthest gap at 1.31 tolerances (9.6 s)</span>
+<span class="go">...</span>
+<span class="go">pass 4 is kept and run to the end, the run that is saved (19.8 s)</span>
+<span class=" -Cg -Cg-Good">done in 110.7 s</span><span class="go"> after 6 passes: 22 of 24 target rows inside (two passes in a row got no nearer; the best one is kept)</span>
+<span class="go">  shared ride {ASC_no_auto}: -2.0000 (at its limit)</span>
+<span class="go">  shared ride {ASC_auto_deficient}: +0.4312</span>
+<span class="go">  shared ride {ASC_auto_sufficient}: +0.4238</span>
+<span class="go">  walk to transit {ASC_no_auto}: +0.3965</span>
+<span class="go">  ...</span>
 </pre></div>
 </div>
 <p>This one does not end clean, and the output says why. Two rows of the no-car group stay outside: its taxi and
@@ -1061,7 +1061,7 @@ with <code class="docutils literal notranslate"><span class="pre">objective:</sp
 <p>School escorting runs after tour mode choice and gives an escorted child the mode of the parent's tour. A
 target of school tour modes is about the modes the run ends with, not about the ones the model chose. So a
 pass runs on past such a step, and lint says so:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>note: school_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class=" -Cg -Cg-Care">note:</span><span class="go"> school_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift</span>
 </pre></div>
 </div>
 <p>The calibrated value is then the expected one of the model's probabilities, plus what the step changed in the pass.</p>

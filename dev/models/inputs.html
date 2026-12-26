@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=f26931ef" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=fd8cf619" />
     
     
 
@@ -494,10 +494,10 @@ not scaled up.</p>
 <p>A run checks its tables once they are loaded, before any model runs, against
 <a class="reference internal" href="../concepts/entities.html#what-a-column-holds"><span class="std std-ref">what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> says each column holds</span></a>.
 One report lists every problem:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>input checks found 3 problems:
-  persons.age: 2 rows above 120, e.g. person_id 4, 88
-  persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17
-  persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">input checks found </span><span class=" -Cg -Cg-Bad">3 problems</span><span class="go">:</span>
+<span class="go">  persons.age: 2 rows above 120, e.g. person_id 4, 88</span>
+<span class="go">  persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17</span>
+<span class="go">  persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5</span>
 </pre></div>
 </div>
 <p>It covers types, ranges, codes, missing values and the <code class="docutils literal notranslate"><span class="pre">checks:</span></code> formulas. Links need no

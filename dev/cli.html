@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=f26931ef" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
     
     
 
@@ -530,13 +530,72 @@ reads, such as <code class="docutils literal notranslate"><span class="pre">--fl
 with 50,000 households (<code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code>, which extends it). What needs no data
 (<code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">graph</span></code>, <code class="docutils literal notranslate"><span class="pre">coefficients</span></code>) the docs build runs itself; what needs a run is captured
 from one (<code class="docutils literal notranslate"><span class="pre">docs/capture_mtc_loop.py</span></code> makes it again).</p>
+<section id="colours">
+<h2>Colours<a class="headerlink" href="#colours" title="Link to this heading">¶</a></h2>
+<p>On a terminal, what a command prints is in colour, and a colour means the same in every command:</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/terminal-colours.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/a0b2e06b72f3e8a85461b3b1a3bd38a1dc0b937e/videos/terminal-colours.mp4" aria-label="Video: What the colours in the terminal mean, 1:11"></video>
+<figcaption><strong>Video, 1:11.</strong> Green, red, yellow, light blue and dim mean the same in every command, and a file gets plain text. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-good">done in 60.8 s</span>      it worked
+<span class="cg-t-bad">2 problems</span>          it did not
+<span class="cg-t-care">note:</span>               look at this
+<span class="cg-t-next">runs/base</span>           what to type or open next
+<span class="cg-t-more">+0.8 pts</span>            more of it, or what speaks for it
+<span class="cg-t-less">-0.7 pts</span>            less of it, or what speaks against it
+<span class="cg-t-taken">WALK</span>                the option that was chosen
+<span class="cg-t-other">BIKE</span>                an option that was not
+<span class="cg-t-chance">0.462</span>               the random draw
+<span class="cg-t-strong">tour_mode_choice</span>    a name, or a result to look at first
+<span class="cg-t-quiet">0.17 GB  numpy</span>      what you can skip at first
+</pre></div></div>
+<p>Green is good or more, red is bad or less, yellow asks you to look, light blue is what to type or open next, and dim text can wait.
+<code class="docutils literal notranslate"><span class="pre">lint</span></code> on a project with a misspelt constant:</p>
+<div class="cg-wrap highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span>
+<span class=" -Cg -Cg-Quiet">extends activitysim/mtc</span>
+<span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> runs activitysim</span>
+<span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> </span><span class=" -Cg -Cg-Care">2 notes</span>
+<span class="go">  - inputs: not there, so their columns were not checked: inputs/land_use.csv (zones), inputs/households.csv (households), inputs/persons.csv (persons)</span>
+<span class="go">  - skims: neither the store inputs/skims nor inputs/skims.omx is there, so skim names were not checked; a path in skims: counts from inputs/</span>
+<span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> </span><span class=" -Cg -Cg-Bad">2 problems</span>
+<span class="go">  - </span><span class=" -Cg -Cg-Strong">packages/activitysim/models/tour_mode_choice.yaml</span><span class="go">: activitysim.steps[27] tour_mode_choice: tour_mode_choice: reads c.costPerMle, which constants.yaml does not have; did you mean </span><span class=" -Cg -Cg-Next">c.costPerMile</span><span class="go">?</span>
+<span class="go">  - </span><span class=" -Cg -Cg-Strong">packages/activitysim/models/tour_mode_choice.yaml</span><span class="go">: activitysim.steps[32] atwork_subtour_mode_choice: atwork_subtour_mode_choice: reads c.costPerMle, which constants.yaml does not have; did you mean </span><span class=" -Cg -Cg-Next">c.costPerMile</span><span class="go">?</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Where the output goes</p></th>
+<th class="head"><p>What it gets</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a terminal</p></td>
+<td><p>colour</p></td>
+</tr>
+<tr class="row-odd"><td><p>a file, a pipe, a run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code></p></td>
+<td><p>plain text, the same words</p></td>
+</tr>
+<tr class="row-even"><td><p>a terminal, with <code class="docutils literal notranslate"><span class="pre">NO_COLOR=1</span></code> set</p></td>
+<td><p>plain text</p></td>
+</tr>
+<tr class="row-odd"><td><p>a file or a pipe, with <code class="docutils literal notranslate"><span class="pre">FORCE_COLOR=1</span></code> set</p></td>
+<td><p>colour, for a CI log that shows it</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The words and the signs say everything by themselves, so nothing is lost without the colours.</p>
+</section>
 <section id="lint">
 <h2>lint<a class="headerlink" href="#lint" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> WORK/project
-<span class="go">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
-<span class="go">extends examples/mtc_small -&gt; activitysim/mtc</span>
-<span class="go">mtc_region: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs</span>
-<span class="go">mtc_region: no problems in 2 packages and 33 models (names and links checked; data is not loaded)</span>
+<span class=" -Cg -Cg-Quiet">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
+<span class=" -Cg -Cg-Quiet">extends examples/mtc_small -&gt; activitysim/mtc</span>
+<span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs</span>
+<span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 2 packages and 33 models </span><span class=" -Cg -Cg-Quiet">(names and links checked; data is not loaded)</span>
 </pre></div>
 </div>
 <p>Checks each YAML file against its <a class="reference internal" href="#schema">schema</a> (a key that no loader reads,
@@ -559,8 +618,8 @@ The steps that <code class="docutils literal notranslate"><span class="pre">step
 <p>Each problem is one line, told once however many steps read the file it is in. It starts with the file and line it
 points at, so an editor or terminal can jump there, and names the nearest name for a misspelt one:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project
-<span class="go">my_project: 3 problems</span>
-<span class="go">  - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean 'has_transit_pass'?</span>
+<span class="go">my_project: </span><span class=" -Cg -Cg-Bad">3 problems</span>
+<span class="go">  - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean '</span><span class=" -Cg -Cg-Next">has_transit_pass</span><span class="go">'?</span>
 <span class="go">  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log</span>
 <span class="go">  - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set</span>
 </pre></div>
@@ -971,46 +1030,45 @@ compiles once, in the first of them, and the others wait for it and load it.</p>
 <section id="run">
 <h2>run<a class="headerlink" href="#run" title="Link to this heading">¶</a></h2>
 <p>On a terminal, a run draws one screen and keeps it up to date:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ choicegraph run mtc --workers 3
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> mtc <span class="na">--workers</span> <span class="m">3</span>
 
-activitysim_mtc  base, 3 blocks, 3 at once                                           44s
+<span class=" -Cg -Cg-Strong">activitysim_mtc</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">base, 3 blocks, 3 at once</span><span class="go">                                           </span><span class=" -Cg -Cg-Strong">44s</span>
 
-✓  shared   4 steps, on 3 processes                                                  14s
-⠋  blocks   0 of 3 done  ━━━━━━━━━━━━━━━━━━━━━╺━━                                    29s
-    b1  41/41  write_tables                                           0s   0.49 GB
-    b2  36/41  trip_mode_choice                  chunk 5 of 7         1s   0.48 GB
-    b3  36/41  trip_mode_choice                  chunk 4 of 7         1s   0.49 GB
-·  combine
+<span class=" -Cg -Cg-More">✓</span><span class="go">  shared   </span><span class=" -Cg -Cg-Quiet">4 steps, on 3 processes</span><span class="go">                                                  14s</span>
+<span class=" -Cg -Cg-Next">⠋</span><span class="go">  </span><span class=" -Cg -Cg-Strong">blocks</span><span class="go">   0 of 3 done  </span><span class=" -Cg -Cg-Next">━━━━━━━━━━━━━━━━━━━━━</span><span class=" -Cg -Cg-Quiet">╺━━</span><span class="go">                                    29s</span>
+<span class="go">    </span><span class=" -Cg -Cg-Next">b1</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">41/41</span><span class="go">  write_tables                                           0s   0.49 GB</span>
+<span class="go">    </span><span class=" -Cg -Cg-Next">b2</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">36/41</span><span class="go">  trip_mode_choice                  </span><span class=" -Cg -Cg-Quiet">chunk 5 of 7</span><span class="go">         1s   0.48 GB</span>
+<span class="go">    </span><span class=" -Cg -Cg-Next">b3</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">36/41</span><span class="go">  trip_mode_choice                  </span><span class=" -Cg -Cg-Quiet">chunk 4 of 7</span><span class="go">         1s   0.49 GB</span>
+<span class=" -Cg -Cg-Quiet">·  combine</span>
 
-memory 1.6 of 14.6 GB   slowest so far: trip_destination 5.7 s
+<span class=" -Cg -Cg-Quiet">memory 1.6 of 14.6 GB   slowest so far: trip_destination 5.7 s</span>
 </pre></div>
 </div>
 <p>The table of the steps goes to <code class="docutils literal notranslate"><span class="pre">run.log</span></code> in the run's folder. In a file or a pipe (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">PROJECT</span> <span class="pre">|</span> <span class="pre">tee</span> <span class="pre">out.txt</span></code>),
-and with <code class="docutils literal notranslate"><span class="pre">--verbose</span></code>, a run in one piece prints that table instead:</p>
-<div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> WORK/project
-<span class="go">memory: 13.6 GB (15.3 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 1.1 GB)</span>
-<span class="go">replacing the run in WORK/project/runs/base from 2026-12-22 00:24 (finished)</span>
-<span class="go">running activitysim_mtc (micro)</span>
-<span class="go">run order: activitysim</span>
-<span class="go">activitysim, 45 steps</span>
-<span class="go">    time      step                                   seconds       rows    memory      peak  engine  chunks</span>
-<span class="go">    00:26:14    1  accessibility_peak                    0.9              0.20 GB   0.20 GB  numpy        4</span>
-<span class="go">    00:26:15    2  accessibility_offpeak                 1.1              0.19 GB   0.51 GB  numpy        4</span>
-<span class="go">    00:26:18    3  school_location                       3.5     37,187   0.43 GB   0.51 GB  kernel       2</span>
-<span class="go">    00:26:22    4  workplace_location                    3.8     69,795   0.47 GB   0.54 GB  kernel       2</span>
-<span class="go">    00:26:22    5  auto_ownership                        0.3     50,000   0.53 GB   0.54 GB  numpy</span>
-<span class="go">    00:26:22    6  free_parking                          0.1     69,795   0.54 GB   0.54 GB  numpy</span>
-<span class="go">    00:26:23    7  initialize_vehicles                   0.1              0.54 GB   0.54 GB</span>
+and with <code class="docutils literal notranslate"><span class="pre">--verbose</span></code>, which keeps the colours, a run in one piece prints that table instead:</p>
+<div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--verbose</span>
+<span class=" -Cg -Cg-Quiet">memory: 10.1 GB (11.8 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 1.1 GB)</span>
+<span class=" -Cg -Cg-Strong">running bay_area</span><span class="go"> (micro)</span>
+<span class=" -Cg -Cg-Quiet">run order:</span><span class="go"> activitysim</span>
+<span class=" -Cg -Cg-Strong">activitysim</span><span class="go">, 45 steps</span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">time      step                                   seconds       rows    memory      peak  engine  chunks</span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:31:27</span><span class="go">    1  accessibility_peak                    1.0             </span><span class=" -Cg -Cg-Quiet"> 0.17 GB   0.17 GB  numpy        4</span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:31:28</span><span class="go">    2  accessibility_offpeak                 1.1             </span><span class=" -Cg -Cg-Quiet"> 0.17 GB   0.48 GB  numpy        4</span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:31:31</span><span class="go">    3  school_location                       2.7     37,187  </span><span class=" -Cg -Cg-Quiet"> 0.34 GB   0.48 GB  kernel       2</span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:31:34</span><span class="go">    4  workplace_location                    3.3     69,795  </span><span class=" -Cg -Cg-Quiet"> 0.35 GB   0.48 GB  kernel       2</span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:31:35</span><span class="go">    5  auto_ownership                        0.6     50,000  </span><span class=" -Cg -Cg-Quiet"> 0.41 GB   0.48 GB  numpy         </span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:31:35</span><span class="go">    6  free_parking                          0.1     69,795  </span><span class=" -Cg -Cg-Quiet"> 0.41 GB   0.48 GB  numpy         </span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:31:35</span><span class="go">    7  initialize_vehicles                   0.0             </span><span class=" -Cg -Cg-Quiet"> 0.41 GB   0.48 GB                </span>
 <span class="go">    ...</span>
-<span class="go">    00:27:02   40  trip_mode_choice                      3.6    474,888   0.72 GB   0.81 GB  kernel      20</span>
-<span class="go">    00:27:02   41  school_escort_trip_modes              0.0              0.72 GB   0.81 GB</span>
-<span class="go">    00:27:02   42  od_matrices.trip_matrices             0.2              0.73 GB   0.81 GB</span>
-<span class="go">    00:27:08   43  write_trip_matrices                   5.4              0.61 GB   0.81 GB</span>
-<span class="go">    00:27:08   44  trip_distances                        0.5              0.64 GB   0.81 GB</span>
-<span class="go">    00:27:11   45  write_tables                          2.6              0.92 GB   1.02 GB               2</span>
-<span class="go">done in 60.8 s: 3,026,068 choice rows, 1.02 GB peak</span>
-<span class="go">slowest: trip_destination 5.5 s, write_trip_matrices 5.4 s, mandatory_tour_scheduling_work 4.2 s</span>
-<span class="go">saved the world and the choice log and 9 tables, with steps.csv, to WORK/project/runs/base</span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:32:25</span><span class="go">   40  trip_mode_choice                      4.1    475,421  </span><span class=" -Cg -Cg-Quiet"> 0.57 GB   0.65 GB  kernel      20</span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:32:25</span><span class="go">   41  school_escort_trip_modes              0.0             </span><span class=" -Cg -Cg-Quiet"> 0.58 GB   0.65 GB                </span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:32:25</span><span class="go">   42  od_matrices.trip_matrices             0.3             </span><span class=" -Cg -Cg-Quiet"> 0.63 GB   0.65 GB                </span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:32:27</span><span class="go">   43  write_trip_matrices                   1.8             </span><span class=" -Cg -Cg-Quiet"> 0.51 GB   0.65 GB                </span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:32:27</span><span class="go">   44  trip_distances                        0.2             </span><span class=" -Cg -Cg-Quiet"> 0.55 GB   0.65 GB                </span>
+<span class="go">    </span><span class=" -Cg -Cg-Quiet">07:32:32</span><span class="go">   45  write_tables                          4.5             </span><span class=" -Cg -Cg-Quiet"> 0.72 GB   0.92 GB               2</span>
+<span class=" -Cg -Cg-Good">done in 67.4 s</span><span class="go">: 3,024,363 choice rows, 0.91 GB peak</span>
+<span class=" -Cg -Cg-Quiet">slowest:</span><span class="go"> mandatory_tour_scheduling_work 7.4 s, trip_destination 6.8 s, non_mandatory_tour_scheduling 4.8 s</span>
+<span class="go">saved the world and the choice log and 9 tables, with steps.csv, to </span><span class=" -Cg -Cg-Next">runs/base</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1152,11 +1210,11 @@ that was killed never says so. The project and the skim versions the run wrote a
 relative to the run's folder, so a run folder can be moved and opened from anywhere.</p>
 <p>A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python
 when there is one. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> has the same message, and the whole traceback is at the end of <code class="docutils literal notranslate"><span class="pre">run.log</span></code> (printed instead with <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>):</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>FAILED in block 1, step 28 of 46: activitysim.cost_per_mile
-  packages/activitysim/mine.py, line 2, in cost_per_mile
-    return households.select("household_id", cost_per_mile=households["no_such_column"])
-  ColumnNotFoundError: "no_such_column" not found
-full traceback: runs/base/run.log
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class=" -Cg -Cg-Bad">FAILED in block 1, step 28 of 46</span><span class="go">: activitysim.cost_per_mile</span>
+<span class="go">  packages/activitysim/mine.py, line 2, in cost_per_mile</span>
+<span class="go">    return households.select("household_id", cost_per_mile=households["no_such_column"])</span>
+<span class="go">  ColumnNotFoundError: "no_such_column" not found</span>
+<span class="go">full traceback: runs/base/run.log</span>
 </pre></div>
 </div>
 <p>Each step prints one row when it ends: the time of day, its number in the package, how long
@@ -1567,6 +1625,7 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Command line</a><ul>
+<li><a class="reference internal" href="#colours">Colours</a></li>
 <li><a class="reference internal" href="#lint">lint</a></li>
 <li><a class="reference internal" href="#config">config</a></li>
 <li><a class="reference internal" href="#new">new</a></li>
