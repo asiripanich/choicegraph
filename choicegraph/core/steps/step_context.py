@@ -13,6 +13,7 @@ import polars as pl
 from ...data import DataContext
 from ...engine import CompiledModel, compile_model
 from ...errors import DataError, SpecError
+from ...kept_logsums import KeptLogsums
 from ...narrow import WEIGHT, narrow_frame, weighted, widen
 from ...rng import RandomStreams
 from ...spec import ChoiceModel, Lookup
@@ -243,8 +244,10 @@ class PreparedRows:
         redraw=None,
         shadow=None,
         stream: str | None = None,
+        kept: KeptLogsums | None = None,
     ) -> ChoiceResult:
-        """StepContext.run() on these rows."""
+        """StepContext.run() on these rows. kept: the logsums a kind that runs the model on them round after round
+        hands from one round to the next (KeptLogsums)."""
         return run_prepared(
             compiled,
             self.ready,
@@ -257,6 +260,7 @@ class PreparedRows:
             together=together,
             shadow=shadow,
             stream=stream,
+            kept=kept,
         )
 
     def row_chunks(

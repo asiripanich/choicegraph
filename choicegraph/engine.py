@@ -693,6 +693,10 @@ class CompiledModel:
                 self._row_kernel = str(exc)
         return self._row_kernel
 
+    def many_pairs(self, n: int) -> bool:
+        """Whether so many pairs are worth a logsum kernel."""
+        return n >= KERNEL_MIN_PAIRS
+
     def pair_logsums(
         self,
         ctx: DataContext,
@@ -703,12 +707,14 @@ class CompiledModel:
         unit: str | None = None,
         varies: str = "dest",
         stop: Callable[[DataError], None] | None = None,
+        among: int | None = None,
     ) -> np.ndarray:
         """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]): the zone takes the place of the
         chooser's od.dest (with varies="orig": od.orig, for a logsum from the zone). A compiled kernel works them out,
         or NumPy a block at a time when there are few of them or the model or its data has no kernel. stop: called with
-        the error of choosers who have no logsum, in place of raising it."""
-        if len(row) >= KERNEL_MIN_PAIRS:
+        the error of choosers who have no logsum, in place of raising it. among: how many pairs these are some of, when
+        the others' logsums are known (KeptLogsums): it decides on the kernel, whose rounding is not quite NumPy's."""
+        if len(row) and self.many_pairs(among or len(row)):
             via = None
             if self.draws_via and not isinstance(self._logsum_kernel(varies), str):
                 via = self._pairs_via(ctx, choosers, row, zone_ids, zone, unit, varies, stop)
