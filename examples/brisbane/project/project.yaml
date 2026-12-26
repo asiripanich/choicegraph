@@ -1,5 +1,5 @@
 # South East Queensland, from open data: a model that ActivitySim has no example of (see README.md).
-# build.py makes inputs/. The people are synthetic: households of the survey, repeated to fit the counts of residents
+# build.py makes inputs/. The people are households of the survey, repeated until they add up to the census of each zone
 # (../population.py). The models are estimated on the survey itself, in ../survey.
 run: [activitysim]
 skims: skims.omx
@@ -8,7 +8,7 @@ inputs:
   households: {file: households}
   persons: {file: persons, links: {household: household_id}}
 fetch:                           # shown when a file is not there, in ../survey and ../calibrated too
-  the open data and all that is made of it:   # 420 MB
+  the open data and all that is made of it:   # 430 MB
     files: [zones, households, persons, skims.omx, tours, trips, joint_tour_participants]
     command: >
       uv run --project {here}/../../.. --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0

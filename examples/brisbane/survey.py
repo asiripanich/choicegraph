@@ -643,6 +643,9 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
     tours, party = together(tours)
     tours = number(tours)
     people = places(trips, people)
+    # one in 600 of those who drove alone that day answered that they have no licence: the day is believed
+    drove = trips.filter(pl.col("trip_mode") == "DRIVEALONE")["person_id"].unique()
+    people = people.with_columns(pl.col("licence").fill_null(False) | pl.col("person_id").is_in(drove.implode()))
     nmtf = pl.read_csv(alts, comment_prefix="#")
     people, homes = choices(tours, people, homes, party, days, nmtf)
     workers = people.group_by("household_id").agg(num_workers=(pl.col("pemploy") < 3).sum().cast(pl.Int64))

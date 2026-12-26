@@ -4,14 +4,14 @@
 
 ![Four releases in order. 0.3, the next release: Brisbane, a new city, and simpler settings files; runs in blocks choose the same as in one
 piece. 0.4, results you can trust: repairs and checks, with no new kinds of model; no known fault that gives no message. 0.5, a model that can
-forecast: Brisbane on census people and its own traffic; it meets counts it was not calibrated to. 1.0, safe to build on: file formats and names
+forecast: Brisbane on census jobs and its own traffic; it meets counts it was not calibrated to. 1.0, safe to build on: file formats and names
 stop changing; a model is built from these docs alone](_static/roadmap.svg)
 
 | Release | What it brings | What it means for you |
 | --- | --- | --- |
 | [0.3](https://github.com/asiripanich/choicegraph/milestone/2) | A model of Brisbane made only from open data, simpler settings files, more ways to [calibrate](calibration.md) with a new solver, and fixes across the code | A whole example to follow, from downloads to a calibrated run. The settings files change here for the last time before 1.0, so expect to edit your project once |
 | [0.4](https://github.com/asiripanich/choicegraph/milestone/3) | Repairs, with no new kinds of model. Speed and the match with ActivitySim are measured again, and a whole region is run on Windows | A known fault no longer gives a wrong result without a message, and the published speed and comparisons are up to date |
-| [0.5](https://github.com/asiripanich/choicegraph/milestone/4) | Brisbane gets its people and jobs from the census and its road times from its own trips, and is then tested on traffic counts it has not seen | A forecast comes with a range, and a map shows what a policy changes |
+| [0.5](https://github.com/asiripanich/choicegraph/milestone/4) | Brisbane gets its jobs from the census, as its people are already, and its road times from its own trips, and is then tested on traffic counts it has not seen | A forecast comes with a range, and a map shows what a policy changes |
 | [1.0](https://github.com/asiripanich/choicegraph/milestone/5) | File formats and names stop changing, and [estimation](estimation.md) and the [browser app](ui.md) are no longer experimental | A project you write keeps working in every later 1.x version |
 
 Work on 0.5 can start before 0.4 is out. [Status](status.md) says what works today.

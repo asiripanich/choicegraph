@@ -1,5 +1,5 @@
 # The columns of the Brisbane tables, beside the keys and links that the ActivitySim extension declares.
-# Distances are kilometres. There is no income: the survey's public files leave it out.
+# Distances are kilometres. There is no income: the survey asks only since 2021, and half of the people did not say.
 entities:
   zones:
     key: zone_id
@@ -58,8 +58,9 @@ entities:
     key: person_id
     attrs:
       PNUM:    {type: int, min: 1, description: the person's number in the household}
-      age:     {type: int, min: 0, max: 120, unit: years, description: the middle of the survey's five-year group}
+      age:     {type: int, min: 0, max: 120, unit: years, description: "the middle of the survey's five-year group; of 15 to 19, 16 for a pupil and 18 for others"}
       sex:     {codes: {1: male, 2: female}}
+      licence: {type: bool, description: may drive a car}
       pemploy: {codes: {1: full-time, 2: part-time, 3: not employed}}
       ptype:
         codes:
@@ -128,6 +129,7 @@ entities:
     derived:
       primary_purpose: tour.primary_purpose
       age: person.age
+      licence: person.licence
       tour_mode: tour.tour_mode
       is_joint: tour.is_joint
       number_of_participants: tour.number_of_participants

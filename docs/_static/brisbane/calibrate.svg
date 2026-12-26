@@ -17,6 +17,6 @@
   <g fill="none" stroke="var(--cg-mid, #5e596b)"><path d="M170 51h50" marker-end="url(#c)"/><path d="M170 169h50" marker-end="url(#c)"/><path d="M494 108h50" marker-end="url(#c)"/><path d="M170 219H620V198" marker-end="url(#c)"/></g>
   <rect x="546" y="20" width="160" height="176" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
   <text x="626" y="46" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Run and test</text>
-  <text x="626" y="74" text-anchor="middle">all 3.88 million people,</text><text x="626" y="92" text-anchor="middle">beside what no</text><text x="626" y="110" text-anchor="middle">calibration has seen:</text>
+  <text x="626" y="74" text-anchor="middle">all 3.78 million people,</text><text x="626" y="92" text-anchor="middle">beside what no</text><text x="626" y="110" text-anchor="middle">calibration has seen:</text>
   <text x="626" y="138" text-anchor="middle" fill="var(--cg-ink, #17141f)">the other households</text><text x="626" y="158" text-anchor="middle" fill="var(--cg-ink, #17141f)">Translink’s tickets</text><text x="626" y="178" text-anchor="middle" fill="var(--cg-ink, #17141f)">the census of 2021</text>
 </svg>

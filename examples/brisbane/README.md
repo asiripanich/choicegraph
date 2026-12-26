@@ -17,16 +17,16 @@ flowchart LR
   E --> M["Fitted models"]
   M --> C["choicegraph calibrate"]
   T -->|"2025 and 2026"| C
-  G2["People by zone,<br>ages, commutes"] --> H["Synthetic people<br>and jobs"]
+  G2["Census of 2021,<br>people in 2025"] --> H["People and jobs<br>of each zone"]
   T --> H
   C --> X["choicegraph run"]
   H --> X
 ```
 
-**The people are synthetic.** The census's tables of who lives and works where are not in yet. Until they are, a run is of households of
-the survey, repeated until they add up to the real number of residents in each zone and the real ages in each suburb. It has no incomes,
-and it does not know how the zones of a suburb differ. So it shows how the chain works. **Do not use it for a
-forecast, a decision, or to say anything about a suburb or a group of people.** [More](../../docs/brisbane-run.md)
+**The people add up to the census.** The census publishes counts and no answers. So a run is of households of the survey, repeated until
+each zone has its real number of people of each age, workers, students and households of each size. None of them is a real person at a
+real address, and they have no incomes. **Do not use it for a forecast or a decision yet:** the roads don't carry the model's own traffic, and
+jobs are known by suburb only in the City of Brisbane. [More](../../docs/brisbane-run.md)
 
 ## Make it
 
@@ -36,7 +36,7 @@ From the repository's folder:
 uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 python examples/brisbane/build.py
 ```
 
-This downloads 420 MB, checks every file, and makes the zones, the network, the travel times, the synthetic people and the
+This downloads 430 MB, checks every file, and makes the zones, the network, the travel times, the people and the
 survey's tables. Then fit any part and look at its report, run the models, and look at them:
 
 ```bash
@@ -84,7 +84,8 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 | [skims.py](skims.py) | travel times between zones, with AequilibraE |
 | [survey.py](survey.py) | the survey as households, people, tours and trips |
 | [stops.py](stops.py) | what the survey's stops are for and when their trips leave, which a run draws from |
-| [population.py](population.py) | the synthetic households and people |
+| [census.py](census.py) | what the census says of each zone, brought to the people of 2025 |
+| [population.py](population.py) | the households and people, who add up to it |
 | [jobs.py](jobs.py) | the number of jobs in each zone |
 | [targets.py](targets.py) | what the survey of 2025 and 2026 says of the region, for the calibrations, and the households kept aside for the test |
 | [check.py](check.py) | a run beside the households kept aside, Translink's tickets and the census |
@@ -101,6 +102,7 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 | [Tickets](https://www.data.qld.gov.au/dataset/translink-origin-destination-trips-2022-onwards), October 2025 | Translink | CC BY 4.0 |
 | Census areas (SA1, 2021) | Australian Bureau of Statistics, repackaged by [absmapsdata](https://github.com/wfmackey/absmapsdata) | CC BY 4.0 |
 | [People](https://www.qgso.qld.gov.au/statistics/theme/population/population-estimates/regions) by SA1 and ages by SA2, June 2025 | Australian Bureau of Statistics, from the Queensland Government Statistician's Office | CC BY 4.0 |
+| [Census of 2021](https://www.abs.gov.au/census/find-census-data/datapacks), General Community Profile by SA1: people, households, work, cars | Australian Bureau of Statistics, from [a copy](https://github.com/Zoe-juwubafff/UQ_DATA7001Code_G14) on GitHub while its own site is closed, until January 2027 | CC BY 4.0 |
 | Journeys to work by SA4, census 2021 | Australian Bureau of Statistics, from the Queensland Government Statistician's Office | CC BY 4.0 |
 | [Jobs by SA2 in the City of Brisbane](https://data.brisbane.qld.gov.au/explore/dataset/industry-employment-by-place-of-work/) | Brisbane City Council | CC BY 4.0 |
 | Roads and paths | © OpenStreetMap contributors, cut from [Overture Maps](https://overturemaps.org) | ODbL 1.0 |

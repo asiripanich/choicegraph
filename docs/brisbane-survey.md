@@ -46,4 +46,5 @@ Every survey has traps like these. Count each thing in two ways before you trust
 - **A day that does not close.** Someone who did not start and end the day at home has no tours here, and their household is left out of
   the models that need the whole day.
 - **Which hour a tour ends in.** For the models it is the hour that the last trip home leaves, and not the one it gets there.
+- **An answer that the day contradicts.** 55 of the 35,000 people who drove alone answered that they have no licence. We believe the day.
 - **A place that is only roughly known.** The tour counts for how often people travel, and not for where they go.
