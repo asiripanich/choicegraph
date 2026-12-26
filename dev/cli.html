@@ -877,15 +877,15 @@ column's table.</p>
 </div>
 <p>Without <code class="docutils literal notranslate"><span class="pre">-o</span></code> it prints Mermaid text. With it, the format follows the file's extension, or <code class="docutils literal notranslate"><span class="pre">--format</span></code>: <code class="docutils literal notranslate"><span class="pre">.html</span></code> is an
 interactive page to explore, <code class="docutils literal notranslate"><span class="pre">.svg</span></code> a picture, and <code class="docutils literal notranslate"><span class="pre">.dot</span></code>, <code class="docutils literal notranslate"><span class="pre">.json</span></code>, <code class="docutils literal notranslate"><span class="pre">.mmd</span></code> and <code class="docutils literal notranslate"><span class="pre">.md</span></code> work too. No format needs Graphviz or a
-network: the SVG layout is built in, and the HTML page carries the library that draws it
-(<a class="reference external" href="https://visjs.github.io/vis-network/">vis-network</a>).</p>
+network: the SVG layout is built in, and the HTML page carries all it needs.</p>
 <section id="the-interactive-page">
 <h3>The interactive page<a class="headerlink" href="#the-interactive-page" title="Link to this heading">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">page.html</span></code> writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>.</p>
-<p>An arrow says the second step reads what the first writes; hover over it for the
-columns. Steps are grouped into <a class="reference internal" href="models/steps.html#stages"><span class="std std-ref">stages</span></a>, and a project of more
-than 15 steps opens with one box per stage.</p>
+<p><code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">page.html</span></code> writes one file, about 240 KB, that opens in any browser.
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The <a class="reference internal" href="ui.html#the-graph"><span class="std std-ref">Graph tab</span></a> of
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the same drawing, always up to date, and opens a step to edit it.</p>
+<p><img alt="the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange" src="_images/ui-graph-table.png" /></p>
+<p>Every step stands on the page by name. Each card is a <a class="reference internal" href="models/steps.html#stages"><span class="std std-ref">stage</span></a>; read down the columns for the order they
+run in. The colour before a step is the table that it writes.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -894,28 +894,24 @@ than 15 steps opens with one box per stage.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>see the steps of a stage</p></td>
-<td><p>double-click it, or Open in the panel</p></td>
-</tr>
-<tr class="row-odd"><td><p>see what feeds a step and what it feeds</p></td>
+<tr class="row-even"><td><p>see what feeds a step (blue) and what it feeds (orange)</p></td>
 <td><p>click it; the panel names the columns, and each name there is a link</p></td>
 </tr>
-<tr class="row-even"><td><p>find a step or a table</p></td>
+<tr class="row-odd"><td><p>see everything it depends on and everything it changes</p></td>
+<td><p><strong>All the way</strong> adds the steps linked through others, with a dashed line around them</p></td>
+</tr>
+<tr class="row-even"><td><p>see which steps write a table and which only read it</p></td>
+<td><p>click the table above the drawing</p></td>
+</tr>
+<tr class="row-odd"><td><p>find a step or a table</p></td>
 <td><p>type its name in the search box</p></td>
-</tr>
-<tr class="row-odd"><td><p>see the tables, measures and skims a step touches</p></td>
-<td><p>Show tables, then click the step</p></td>
-</tr>
-<tr class="row-even"><td><p>see every arrow</p></td>
-<td><p>Show implied arrows: those left out because a longer path already joins the two steps</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Dashed orange arrows point back in the run order: a skim or measure read in the next
-iteration of a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a>. What a <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python:</span></code> function reads besides
-the columns it is given has no arrow.</p>
-<p>The graph runs left to right in a wide window and top to bottom in a narrow one.</p>
+<p>↻ marks the stages that a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> repeats, and a line above the drawing says what the next pass reads from the one
+before. A dashed wire is such a step back in the run order. What a <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python:</span></code> function reads besides the columns it is given
+has no wire.</p>
 </section>
 <section id="reading-the-svg">
 <h3>Reading the SVG<a class="headerlink" href="#reading-the-svg" title="Link to this heading">¶</a></h3>

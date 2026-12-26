@@ -527,6 +527,27 @@ say miles. Say yours in <code class="docutils literal notranslate"><span class="
 <p>Nothing in a run reads these words.</p>
 </section>
 </section>
+<section id="the-graph">
+<h2>The graph<a class="headerlink" href="#the-graph" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/graph-tab.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/a64a7f1884952fccba69c9d347997540befca77a/videos/graph-tab.mp4" aria-label="Video: Your whole model on one page, 1:02"></video>
+<figcaption><strong>Video, 1:02.</strong> Every step by name: see what feeds it, what it feeds, and all that a change to it can reach. Made with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="the Graph tab with tour_mode_choice picked: 16 steps that feed it in blue, 7 that it feeds in orange, and a wire from each" src="_images/ui-graph.png" /></p>
+<p>The <strong>Graph</strong> tab shows the whole model on one page: every step by name, a card for each stage, read down the columns in the order
+they run. The colour before a step is the table that it writes.</p>
+<ul class="simple">
+<li><p><strong>Click a step</strong>: what feeds it turns blue, what it feeds turns orange, and the panel names the columns that pass between them.
+<strong>Open the step</strong> goes to its page to edit it. The way back is <strong>Show in the graph</strong> in the step's <strong>⋯</strong> menu.</p></li>
+<li><p><strong>All the way</strong> adds the steps that are linked through others: everything a change to this step can reach.</p></li>
+<li><p><strong>Click a table</strong> above the drawing: blue steps write it, orange ones only read it.</p></li>
+<li><p><strong>!</strong> marks a step that does not fit.</p></li>
+</ul>
+<p>The drawing follows your files as the other screens do, and the address keeps what is picked.
+<a class="reference internal" href="cli.html#the-interactive-page"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">-o</span> <span class="pre">page.html</span></code></span></a> saves the same drawing as a page to send to someone.</p>
+</section>
 <section id="editing-a-model">
 <h2>Editing a model<a class="headerlink" href="#editing-a-model" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -865,6 +886,7 @@ there and forward the port over SSH:</p>
 <li><a class="reference internal" href="#plain-names">Plain names</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#the-graph">The graph</a></li>
 <li><a class="reference internal" href="#editing-a-model">Editing a model</a><ul>
 <li><a class="reference internal" href="#which-file-an-edit-goes-to">Which file an edit goes to</a></li>
 </ul>
