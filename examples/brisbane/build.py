@@ -2,7 +2,7 @@
 
     uv run --extra aequilibrae --with access-parser --with rdata python examples/brisbane/build.py [--work FOLDER] [--estimate]
 
-The first run downloads 420 MB into WORK/data and takes about 6 minutes. It makes, in this order: the zones, the network, the travel
+The first run downloads 420 MB into WORK/data and takes about 7 minutes. It makes, in this order: the zones, the network, the travel
 times, and the survey's tables. They go to `project/inputs/` and `survey/inputs/`, which git does not keep. The survey of 2025 and
 2026 is the base year: it goes to WORK/base_year, and no model is estimated on it.
 

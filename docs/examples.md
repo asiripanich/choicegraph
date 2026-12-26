@@ -132,7 +132,7 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \
 $ uv run choicegraph estimate modes examples/brisbane/project
 ```
 
-**Expected output.** The build downloads 420 MB and takes about 6 minutes on 4 cores, and the estimation about a minute and a half.
+**Expected output.** The build downloads 420 MB and takes about 7 minutes on 4 cores, and the estimation about a minute and a half.
 `examples/brisbane/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after.
 
 ## own_code

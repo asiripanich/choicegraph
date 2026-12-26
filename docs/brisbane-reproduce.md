@@ -10,7 +10,7 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \
     python examples/brisbane/build.py --estimate
 ```
 
-It downloads the files, makes the tables (6 minutes), fits all the models in order from their starting values (6 minutes more), and prints
+It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (6 minutes more), and prints
 the largest difference from the values in the repository, model by model.
 
 ## When a file has changed
@@ -26,8 +26,8 @@ SHA-256 checksum of each file. The build never goes on with other data without s
 | **Roads and places** | deletes a release after **about two months** | a kept copy, or today's |
 
 ```console
-$ python examples/brisbane/build.py --copies FOLDER          # a folder or web address that has the files
-$ python examples/brisbane/build.py --new seq_gtfs.zip       # take today's timetable instead
+$ python examples/brisbane/build.py --copies FOLDER     # has the kept files
+$ python examples/brisbane/build.py --new seq_gtfs.zip  # takes today's
 ```
 
 With today's file everything still runs, and the estimates come out a little different.

@@ -19,7 +19,7 @@ did at each step, so that you can do the same for your city.
 ## Try it
 
 You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 420 MB and makes all the tables in
-about 6 minutes. The second fits the mode choice models to 63,000 tours and 148,000 trips.
+about 7 minutes. The second fits the mode choice models to 63,000 tours and 148,000 trips.
 
 ```console
 $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 \

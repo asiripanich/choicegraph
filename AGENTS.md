@@ -156,6 +156,8 @@ choicegraph/ui/                                      # `choicegraph ui`: a local
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
 examples/brisbane/                                   # a new city from open data (South East Queensland), explained in docs/brisbane*.md: build.py downloads the pinned files of sources.csv, makes zones, network, skims and survey tables, and with --estimate fits every model again; docs/capture_brisbane.py draws its charts
+examples/brisbane/project/                           # the city's models, its eight estimations and the fitted coefficients (build.py makes inputs/; no population yet, so it cannot run)
+examples/brisbane/survey/                            # the travel survey as a project, which the estimations read
 examples/mtc_estimation/                             # `choicegraph estimate` on the survey of ActivitySim's estimation example: build.py downloads it, imports the configs and makes project/ and survey/ (docs/capture_estimation_example.py draws the docs' chart)
 examples/mtc_estimation/survey/                      # the survey's settings, and the adapters that make ActivitySim's survey files what the models read; build.py copies them beside project/
 examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
