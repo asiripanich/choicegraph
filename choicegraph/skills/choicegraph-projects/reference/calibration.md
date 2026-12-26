@@ -10,7 +10,7 @@ their targets, all of them together and across models. Nothing of the project ch
 You write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it. Then four commands:
 
 ```console
-$ choicegraph lint . --calibration work_modes    # what will move, and to fit what
+$ choicegraph lint . --calibration work_modes    # what will move, and for which targets
 $ choicegraph calibrate work_modes               # find the shifts, run them, report
 $ choicegraph compare work_modes                 # what else moved, beside the base run
 $ choicegraph calibrate work_modes --accept      # make the result the project's own
@@ -112,7 +112,7 @@ pass 1: 13 of 20 target rows inside, the furthest gap at 9.22 tolerances (8.5 s)
   solved in 1.9 s (14 model calls): expects the furthest gap at 0.19 tolerances
 pass 2: 20 of 20 target rows inside, the furthest gap at 0.21 tolerances (8.0 s)
 pass 2 is kept and run to the end, the run that is saved (9.9 s)
-done in 32.9 s after 2 passes: 20 of 20 target rows inside (every fitted target row is inside its tolerance)
+done in 32.9 s after 2 passes: 20 of 20 target rows inside (every calibrated target row is inside its tolerance)
   shared ride: +0.4011
   active {WALK}: +0.6785
   active {BIKE}: -0.2649
@@ -121,7 +121,7 @@ done in 32.9 s after 2 passes: 20 of 20 target rows inside (every fitted target 
 ```
 
 A gap is counted in tolerances: 1.00 is the edge of the tolerance, and under 1 is inside. To try a calibration quickly,
-run it on a sample with `--sample 10%`; fit the final one on the households the model is used with.
+run it on a sample with `--sample 10%`; run the final one on the households the model is used with.
 
 ### 4. Look at what it did
 
@@ -141,7 +141,7 @@ In `runs/work_modes/calibration/`:
 | `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves |
 | `cells.csv` | each cell: model, the CSV that gives its value, name, index, alternative, value before and after |
 | `parameters.csv` | the parameter table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
-| `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not, fitted or only reported, and the value the saved run drew |
+| `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the full runs drew it |
@@ -347,7 +347,7 @@ calibration took more passes than the others.
 </details>
 
 <details>
-<summary>A target that is reported and not fitted</summary>
+<summary>A target that is reported and not calibrated</summary>
 
 ```yaml
 targets:
@@ -356,11 +356,11 @@ targets:
     summary: {from: trips, share_of: trip_mode}
     file: trip_modes.csv
     tolerance: 0.02
-    objective: false           # compared with its target before and after, never fitted
+    objective: false           # only compared with its target, before and after
 ```
 
 `objective: false` is for a target you want to see and not chase: one the parameters should not be bent to,
-or one that cannot be fitted (trip modes follow trip mode choice, which runs after the pass stops, and no
+or one that cannot be calibrated (trip modes follow trip mode choice, which runs after the pass stops, and no
 parameter here is one of its own). The report has its rows with their gaps before and after, read from the
 full runs as they drew them. `watch:` is the same without a target.
 
@@ -369,12 +369,12 @@ full runs as they drew them. `watch:` is the same without a target.
 <details>
 <summary>A project with a demand and supply loop</summary>
 
-A model inside a [loop](loops.md) cannot be fitted, and lint says so:
+A model inside a [loop](loops.md) cannot be calibrated, and lint says so:
 
 ```text
 calibrations/work_modes/calibration.yaml: targets: work_tour_modes reads tours.tour_mode, which
 tour_mode_choice writes; tour_mode_choice is inside a loop, so its choices count as the run drew them. A
-fitted target needs a model whose probabilities it can be worked out from: give the calibration
+calibrated target needs a model whose probabilities it can be worked out from: give the calibration
 run: {flow: NAME}, a flow of project.yaml's run: without the loop
 ```
 
@@ -455,15 +455,15 @@ A target is a summary with the CSV of what it should be. A summary written here 
 | `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, `n` and `note` |
 | `tolerance:` | how far the model may be from the target: a number in the value's unit, or a share of the target (`5%`) |
 | `loss:` | `squared` unless given, or `absolute` (below) |
-| `objective:` | `true` unless given. `false`: reported against its target before and after, never fitted |
+| `objective:` | `true` unless given. `false`: only reported against its target, before and after |
 | `weight:` | how much its rows count beside the other targets' rows, 1 unless given |
 | `value:`, `source:` | as for a target of [summaries.yaml](https://cg.amarin.dev/stable/models/summaries.html#targets) |
 
-**A row no choice can give is left out of the fit.** Lint names a value of `share_of:` that the models writing the
+**A row no choice can give is left out.** Lint names a value of `share_of:` that the models writing the
 column cannot choose, with the nearest names (`'DRIVEALONE'`: did you mean `'DRIVEALONEPAY'` or
 `'DRIVEALONEFREE'`?), and a row of `bins:` that is not one of the summary's bins. A row for a group the data has
 none of (an income group no household is in) is found on the first pass. Either row is printed, kept in
-`targets.csv` with `objective` false, and the other rows are fitted without it, so one bad row cannot hold
+`targets.csv` with `objective` false, and the other rows are calibrated without it, so one bad row cannot hold
 every shift still.
 
 **A count or a sum on a sample is held to the sample's share.** With `--sample 50%`, a target of 2,500
@@ -528,7 +528,7 @@ parameters:
 
 | `link:` | what it says |
 | --- | --- |
-| `TARGET` | a fitted target of this file. The shift follows its rows that hold an alternative of the shift's cells |
+| `TARGET` | a calibrated target of this file. The shift follows its rows that hold an alternative of the shift's cells |
 | `target:` | the same, in the long form |
 | `where:` | `{column: value}` or `{column: [values]}`: only the rows with these values in the target's group columns |
 | `direction:` | `up` unless given: a higher parameter raises the linked rows. `down`: it lowers them |
@@ -573,7 +573,7 @@ also `atwork_subtour_mode_choice`).
 ### Where a pass stops
 
 A pass starts at the first step that reads a coefficients file the shifts change, and stops after the last step a
-fitted target needs. The pass that is kept runs on to the end, and that full run is the one saved.
+calibrated target needs. The pass that is kept runs on to the end, and that full run is the one saved.
 
 <details>
 <summary>Stop it later, and what makes the first pass run to the end</summary>
@@ -598,13 +598,13 @@ pass runs on past such a step, and lint says so:
 note: school_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
 ```
 
-The value fitted is then the expected one of the model's probabilities, plus what the step changed in the pass.
+The calibrated value is then the expected one of the model's probabilities, plus what the step changed in the pass.
 
 choicegraph finds these steps by the columns each step says it writes. When a step may change more of what the
 summary reads than the choice (it writes the whole table, or a column of the summary's `where:`), the rows it
-changed cannot be told apart. The target then follows the run: the drawn values are fitted, as they are for
+changed cannot be told apart. The target then follows the run: the drawn values are calibrated, as they are for
 [shadow pricing by simulation](#limitations). A Python step that changes a column it does not list under
-`writes:` is found at the end, when the saved run is further from the fitted values than drawing noise
+`writes:` is found at the end, when the saved run is further from the calibrated values than drawing noise
 explains: the calibration prints a warning that names the rows.
 
 </details>
@@ -680,7 +680,7 @@ point with the lowest loss it saw. A shift whose linked target or model sum is 0
 What it does not do is the reason `newton` is the default:
 
 - **A shift sees only its own rows.** It never learns what the other shifts do to them, or what it does to
-  rows it is not linked to. A row no shift is linked to is reported and not fitted; lint says how many.
+  rows it is not linked to. A row no shift is linked to is reported and not calibrated; lint says how many.
 - **It suits a constant against a share**, where the logarithm of the ratio is about the move the constant
   needs. A coefficient that multiplies a distance or a time moves its rows by far more for the same step:
   give its link a small `damping:`, or use `newton`.
@@ -743,7 +743,7 @@ $ choicegraph lint [PROJECT] --calibration NAME
 run that is saved. The project's own settings, in `project.yaml` and `local.yaml`, hold for a calibration too, `cores:` and [`save:`](packages.md#what-a-run-keeps)
 among them. `memory:` does not: a calibration runs in one piece.
 
-A calibration stops when every fitted target row is inside its tolerance. Otherwise it stops when the solve expects no
+A calibration stops when every calibrated target row is inside its tolerance. Otherwise it stops when the solve expects no
 real gain from another pass, when two passes in a row got no nearer, or at `passes:`. The best pass is kept, and the
 output says which reason it was.
 
@@ -776,8 +776,8 @@ tours' modes, took 116 s before and 122 s now. A calibration that needs more pas
 
 ## Is a gap real, or chance?
 
-A calibration fits **expected** values, worked out from the models' probabilities. The saved run is one set of random
-draws, so its values differ a little from the fitted ones. In the joint example above all 26 rows are inside, and in the
+A calibration works on **expected** values, worked out from the models' probabilities. The saved run is one set of random
+draws, so its values differ a little from the calibrated ones. In the joint example above all 26 rows are inside, and in the
 saved run 25 are: one drive alone share was drawn 1.1 points under its target. The smaller the
 sample, the larger this noise, and calibrating again does not remove it.
 
@@ -802,7 +802,7 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 2. **A pass.** The run from the checkpoint to the last model a target needs, with the shifts so far as a
    scenario. As it goes by each model a target follows, the pass keeps that model's [call](https://cg.amarin.dev/stable/models/call.html):
    its choosers and the values of its terms.
-3. **Summaries from probabilities.** A fitted target's summary is worked out with every alternative a chooser
+3. **Summaries from probabilities.** A calibrated target's summary is worked out with every alternative a chooser
    could have chosen in place of the one drawn, weighed by its probability. This is the expected summary: it
    has no drawing noise, and a new set of coefficients changes it in a fraction of a second, with no rerun.
 4. **The solve.** All shifts move together to bring all target rows as near as they get, counted in tolerances
@@ -817,11 +817,11 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 
 ## Limitations
 
-- **A fitted summary's table must be the model's chooser table.** Tour mode shares of `tours` can be fitted. Trips by the
-  mode of their tour cannot. Lint names a target that cannot be fitted; `objective: false` reports it without fitting.
+- **A calibrated summary's table must be the model's chooser table.** Tour mode shares of `tours` can be calibrated. Trips by the
+  mode of their tour cannot. Lint names a target that cannot be calibrated; `objective: false` only reports it.
 - **Road times are held.** There is no calibration to counts, vehicle distance or matrices yet.
-- **Not estimation.** The shifts are fitted to aggregate targets, with no standard errors. Many shifts against few target
-  rows fit noise: keep shifts fewer than target rows, and set limits.
+- **Not estimation.** The shifts are calibrated to aggregate targets, with no standard errors. Many shifts against few target
+  rows follow noise: keep shifts fewer than target rows, and set limits.
 
 <details>
 <summary>The other limitations</summary>
@@ -836,7 +836,7 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
   Tours that two frequencies make are each one's own.
 - **A target that reads a choice of other rows too** (persons whose household all stay home, from the members'
   day patterns) is not worked out from that model, whose choices then count as the run drew them; lint says so.
-- **Day pattern is fitted from each member's own probabilities.** A household's members choose their patterns
+- **Day pattern is calibrated from each member's own probabilities.** A household's members choose their patterns
   together; a summary of the members' own patterns (`share_of: cdap_activity`, by person type) is worked out
   from what the household's choice gives each member.
 - **Tours made from a frequency choice are made again for each alternative.** Tours per person
@@ -851,25 +851,25 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
   of the rows away or gives them new keys (school escorting puts its own trips in place of an escorted half
   tour's, and trip destination drops the stops that found no zone), those choosers' rows count as the run left
   them and answer no shift; lint says which steps can do it.
-- **Time of day is fitted round by round.** A summary of what a scheduling model keeps on its tours (`start`,
+- **Time of day is calibrated round by round.** A summary of what a scheduling model keeps on its tours (`start`,
   `end`) is worked out from each round's probabilities, each round on the hours the run drew for the rounds
   before it, so a later round answers a shift of an earlier one only through the next pass.
-- **Models a call cannot stand in for** count as the run drew them and cannot be fitted on their own:
+- **Models a call cannot stand in for** count as the run drew them and cannot be calibrated on their own:
   destination models over every zone without `sample:`, models run by an extension kind that is not a plain
   model step, models that choose in rounds but keep none of their alternatives' columns, and models inside a
   loop (use `run: {flow: NAME}`).
 - **Shadow pricing by simulation follows the run.** ActivitySim's `simulation` method sends choosers of full
   zones to choose again, so the run's result is not what the model's probabilities give. For a summary of such
-  a model the values the run drew are fitted, and the probabilities say only how they answer a shift. It
+  a model the values the run drew are calibrated, and the probabilities say only how they answer a shift. It
   needs more passes and ends less exactly: the joint example with it on took 6 passes and ended with 25 of 26
   rows inside (165 s). The other methods are computed with the prices the run settled on; they have not been
   measured.
 - **A choice that a later step changes** needs more passes, and may have rows no shift can reach: the rows the
   step changed keep the value it gave them. On 5,000 households, school tour modes with escorting took 5 passes.
-- **Python summaries, and `min` and `max`,** cannot be fitted (they can be watched, or reported with
+- **Python summaries, and `min` and `max`,** cannot be calibrated (they can be watched, or reported with
   `objective: false`).
 - **Only the methods here.** A target that no model's probabilities give (any formula of the final tables)
-  cannot be fitted by `newton`, `log_ratio` or this `spsa`, which all work on model calls. A method that
+  cannot be calibrated by `newton`, `log_ratio` or this `spsa`, which all work on model calls. A method that
   reruns the models for such targets is not built.
 - **Coefficients only.** [Constants](inputs.md) (`c.name`) are not calibrated; make a number a
   coefficient to calibrate it. Entity choices and rows read by extension kinds from their own files are not

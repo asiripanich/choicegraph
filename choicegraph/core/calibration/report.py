@@ -123,7 +123,7 @@ def page(
         "</details>",
         *(
             [
-                "<h2>Reported, not fitted</h2>",
+                "<h2>Reported, not calibrated</h2>",
                 '<p class="note">Targets with <code>objective: false</code>, as the full runs drew them: before, the '
                 "project as it was; after, the run saved.</p>",
                 _table(only, ("summary", "row")),

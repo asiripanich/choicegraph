@@ -240,8 +240,8 @@ Import a folder again to get the changes below: a project that an earlier versio
   `--accept` makes the result the project's own: cells of the project's CSV are written where they stand, and rows of a
   parent's or an extension's CSV go to `coefficients/<model>.csv`, named under `coefficients:` in project.yaml.
   `choicegraph lint --calibration NAME` says what it will do (docs/calibration.md). A target row no choice can give
-  (a misspelt name, a group the data has none of) is named and left out of the fit; a count or a sum on a `--sample`
-  run is held to the sample's share of its target. Models that choose in rounds (time of day) are fitted from each
+  (a misspelt name, a group the data has none of) is named and left out; a count or a sum on a `--sample`
+  run is held to the sample's share of its target. Models that choose in rounds (time of day) are calibrated from each
   round's probabilities, tours per person or by purpose from the frequency model that makes them, trips per tour
   from stop frequency (a tour whose trips school escorting replaced counts as the run left it), and the day
   pattern (CDAP) from each member's own probabilities. A target that reads what two models choose for the same rows
