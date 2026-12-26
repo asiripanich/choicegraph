@@ -877,7 +877,8 @@ also `atwork_subtour_mode_choice`).
 
 ### Where a pass stops
 
-A pass starts at the first step that reads a coefficients file the shifts change, and stops after the last step a
+A pass starts at the first step that reads a coefficients file the shifts change (a step whose code runs
+[the models of other steps](https://cg.amarin.dev/stable/models/steps.html#steps-that-use-other-models) reads theirs), and stops after the last step a
 calibrated target needs. The pass that is kept runs on to the end, and that full run is the one saved.
 
 <details>

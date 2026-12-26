@@ -86,7 +86,8 @@ is prepared at once. Pick the call by what the kind does:
 - **`step.model_chunks`.** `bound.choosers` is the chunk without the rows the spec's `filter:` leaves out, with
   integers as Int64 and labels as text. The tables of its data context, the ones the choosers reach through
   links, are in their stored narrow types, so read a value through `bound.ctx.related(...)`, which widens what
-  it gathers, and not a whole column. `keep` names columns of the whole chunk, `prepare:` ones too, which come
+  it gathers, and not a whole column. `ctx.table(...)` of the choosers' own table gives the chunk's rows, and
+  `ctx.every_row(...)` all of them. `keep` names columns of the whole chunk, `prepare:` ones too, which come
   back as `bound.kept`. `variants` binds each chunk once for each mapping of column to value, so a chunk is
   prepared once for a kind that runs the model several ways on it, such as occupancy levels.
 - **`prepared`.** `prepared.only(keys)` and `prepared.with_rows(rows)` run on some of the rows or on rows it

@@ -178,8 +178,9 @@ Some of ActivitySim's ways to write a row need care:
 - **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut`
   outside its bins, a person whose household has no row in a `groupby`. A comparison with a blank is false, as
   in pandas, and `!=` is true. The import does this for the columns that may be blank: those that a row of the configs
-  tests or fills (`.isna()`, `.fillna(0)`), and those with an empty cell in the data file, also in a -999 row. It looks
-  for the data files in the `data` folder next to the configs, and the notes of the report name those that are not there.
+  tests or fills (`.isna()`, `.fillna(0)`), those with an empty cell in the data file, and those that a row makes from one
+  of them, also in a -999 row. It looks for the data files in the `data` folder next to the configs, and the notes of the
+  report name those that are not there.
 - **A division of whole numbers by 0** (`df.cars // df.workers`, `%`) is infinite or a blank in a row that starts with
   `@` or makes a column, and 0 in the other rows of a spec, as in ActivitySim. A utility that comes out infinite or
   blank stops the run, here too.

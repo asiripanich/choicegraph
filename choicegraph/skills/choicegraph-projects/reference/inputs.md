@@ -116,7 +116,8 @@ The function gets the table as read and renamed, and returns the table to
 use, which is checked like any other. A function that reads files of its own takes an argument named `inputs_dir`, `skims_dir`
 or `project`, and gets that folder. With no `file:`, `table` is `None` and the function
 makes the table. The project's [`data:`](packages.md#projects) function, if it
-has one, runs after `inputs:`.
+has one, runs after `inputs:`. It may add rows for every household of a file: those of a household that
+the run's `sample:`, or a process of `--workers`, does not hold are left out, as the rows of a file are.
 
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
 household around its income group's median. A column says so where it is declared, in `entities.yaml`:
@@ -143,13 +144,13 @@ draw.
 | `5000` | 5,000 at random |
 | `10%` | a random tenth |
 | `"[12, 15]"` | these two |
-| `mine.csv` | those whose ids the file lists, in a column named like the households' key |
+| `mine.csv` | those whose ids the file lists, in a column named like the households' key (a blank row is left out) |
 
 The draw depends on the project's `seed` and each household's id, so runs with the same
 seed use the same households, whatever the file's order, and a bigger sample holds every
 household of a smaller one. It works the same in a project whose `data:` function makes the households: a function
-with an argument named `sample` gets the setting and draws by itself (`world.sample("households", hh, sample)`, which
-saves loading the others), and for any other the households are drawn once it has run. `od_matrices` divides trips by the sampled share, so an
+with an argument named `sample` gets the setting (for a file, the list of its ids) and draws by itself
+(`world.sample("households", hh, sample)`, which saves loading the others), and for any other the households are drawn once it has run. `od_matrices` divides trips by the sampled share, so an
 assignment gets everyone's demand
 ([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
 not scaled up.
