@@ -71,6 +71,7 @@ class Code:
     records_on_log: bool = False  # step.log.record, which there is not
     writes_files: bool = False  # step.outputs
     reports: bool = False  # step.report
+    runs_models: bool = False  # step.sandbox or step.other_step: the models of other steps
 
 
 def read_code(pkg: PackageDecl, dotted: str) -> Code:
@@ -119,6 +120,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     while found := {name for name, value in bound if in_sandbox(value)} - apart:
         apart |= found
     for node in ast.walk(func):
+        out.runs_models |= isinstance(node, ast.Attribute) and node.attr in ("sandbox", "other_step")
         if in_sandbox(node):
             continue
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
@@ -299,6 +301,7 @@ class StepChecks:
         self.report(*problems)
         # a step that reads the choice log reads the models its code or its with: options name
         s = self.code
+        self.touched.any_table |= s.runs_models
         self.touch(c, (self.named | s.strings) & self.made.get(MODELS, set()))
         for name in sorted(c.reads):
             if name in self.decl.entities:
@@ -532,6 +535,7 @@ class StepChecks:
                 self.report(
                     f"{self.where} {model.name}: probabilities match on {col!r}, which {chooser} does not declare"
                 )
+        self.touched.any_table |= bool(prep.python)  # it is given whole tables
         if prep.python and not read_code(self.pkg, prep.python).found:
             self.report(
                 f"{self.where} {model.name}: prepare python function {prep.python!r} not found in the package folder"

@@ -14,23 +14,28 @@ Recorded for every step that package.yaml lists by name: models/<step>.yaml. For
 one names (its logsums, its sample, the models of its members) and the files they name (coefficients, a table of
 probabilities or of alternatives), and the Python modules it names (prepare: python, then:). For a python step: its
 module. For every step: the files its settings name, and a hash of the settings, which project.yaml's steps: may change.
-Recorded apart: in state.project the settings of the whole run (seed, method, options, inputs:, skims:), and in
-state.declared each package's entities.yaml. Not recorded: what is in the input data. A skim store that is not the one
-the run read is warned about, and so are the skim versions a run wrote that are gone or differ (core.saved.state).
+Recorded apart: in state.project the settings of the whole run (seed, method, options, inputs:, skims:). Not recorded:
+what is in the input data. A skim store that is not the one the run read is warned about, and so are the skim versions
+a run wrote that are gone or differ (core.saved.state).
 
-Constants (constants.yaml, c.name) are recorded by value, not by file: for each step the constants its models read
-(a hash of each), and apart the constants the tables' formulas read (entities.yaml derived columns and checks),
-which every step may depend on. So an edit to a constant marks only the steps that read it.
+What the tables' declarations say (entities.yaml, or entities: of a package.yaml) is recorded for each step as it reads
+them, from what `describe` notes of the step (core.packages.depends): any package may declare a column that a step of
+another reads. The same goes for constants (constants.yaml, c.name), those that the step's models read and those in the
+formulas of the derived columns it reads: by value, so an edit to one marks only the steps that read it. A step whose
+code may read any table (a prepare: python: function, the models of other steps) is recorded with all of them. Of a run
+that carries on from a checkpoint, the steps before it keep what they were recorded with.
 
     run.json state.reads    {"<package>.<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
     run.json state.settings {"<package>.<step label>": "<sha256>"}
     run.json state.project  {"<setting>": "<value>", or null when the command gave it (--seed, --option)}
-    run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
     run.json state.constants {"steps": {"<package>.<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
+    run.json state.tables   {"<package>.<step label>": {"<table>": "<hash>"}}  (not checked on resume; read by status)
     run.json state.plan     the run plan: the step ids (package.label) in order, and each loop's first and last step
 
-Two more are read by `compare` and `study` alone, which put two runs side by side:
+More are read by `compare` and `study` alone, which put two runs side by side, with state.constants declared, the
+constants in the formulas of any table:
 
+    run.json state.declared   {"<table>": "<hash>"}: all that is declared of each table
     run.json state.changed    ["<package>/<coefficients file>"]: those whose rows the run's scenario changes
     run.json state.summaries  "<sha256>" of what the summaries say, and of the Python of those that are functions
 """
@@ -49,6 +54,7 @@ from ...spec_tree import CONSTANT_PREFIX
 from ..choices.skip import OPTION as SKIP_OPTION
 from ..packages import runplan
 from ..packages.decl import StepDecl
+from ..packages.depends import ALL, Touched, node_id, stored
 from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
 from ..tables import expr as cexpr
 from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
@@ -69,14 +75,42 @@ def sha256_of(path: Path) -> str:
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
-def declared_constants(models: Models) -> dict[str, str]:
-    """The constants the tables' formulas read (entities.yaml derived columns and checks), {name: hash}."""
+def declared(models: Models, step: Touched | None = None) -> tuple[dict[str, str], dict[str, str]]:
+    """What the project declares, in whichever file, of the columns that a step reads and of all that they are worked
+    out from: {table: a hash}, which another formula, link or draw changes and a comment, a unit or a check does not.
+    And the constants that the formulas read, {name: hash}. Of every table when no step is given, or nobody can say
+    what the step's code reads."""
+    decl, have = models.declarations, models.decl.constants
+    reads = {(table, ALL) for table in decl.entities} if step is None or step.any_table else step.reads
+    pairs = {(table, column) for table, column in reads if table in decl.entities}
+    for table in [table for table, column in pairs if column == ALL]:
+        links = [link.name for link in decl.links.values() if link.source == table]
+        pairs |= {(table, c) for c in (*decl.entities[table].attrs, *decl.entities[table].derived, *links)}
+    said: dict[str, list[str]] = {}
     names: set[str] = set()
-    for entity in models.declarations.entities.values():
-        for src in [*entity.derived.values(), *(c.that for c in entity.checks)]:
-            names |= cexpr.constants_read(cexpr.parse(src))
+    for table, column in sorted(stored(decl, pairs)):
+        entity = decl.entities.get(table)
+        if entity is None:  # a skim
+            continue
+        lines = said.setdefault(table, [f"{entity.key} {entity.weight}"])
+        link, own = decl.link(table, column), entity.attrs.get(column)
+        if column in entity.derived:
+            lines.append(f"{column}: {cexpr.one_line(entity.derived[column])}")
+            names |= cexpr.constants_read(cexpr.parse(entity.derived[column]))
+        elif link is not None:
+            lines.append(f"{column}: {link.target} {link.many}")
+        elif own is not None and own.draw is not None:
+            lines.append(f"{column}: {own.draw}")
+        elif (table, ALL) in pairs:  # one more column is one more that the step is given
+            lines.append(column)
+    hashes = {table: hashlib.sha256("\n".join(lines).encode()).hexdigest()[:12] for table, lines in said.items()}
+    return hashes, {n: have.digest(n) for n in sorted(names) if n in have}
+
+
+def constants_now(models: Models) -> dict[str, str]:
+    """Every constant of the project, {name: hash}."""
     have = models.decl.constants
-    return {n: have.digest(n) for n in sorted(names) if n in have}
+    return {n: have.digest(n) for n in have}
 
 
 def settings_of(decl: ProjectDecl, given: Collection[str] = ()) -> dict[str, str | None]:
@@ -125,6 +159,12 @@ def constants_changed(saved: dict[str, str], now: dict[str, str]) -> str:
     return ""
 
 
+def tables_changed(saved: dict[str, str] | None, now: dict[str, str]) -> list[str]:
+    """The tables of which something else is declared than what a step ran with (`declared`), or that it did not read.
+    saved: None for a run from before this was kept."""
+    return [] if saved is None else [t for t in sorted({*saved, *now}) if saved.get(t) != now.get(t)]
+
+
 def files_changed(saved: dict[str, str], now: dict[str, str]) -> tuple[str, str]:
     """The first file, as it is named now, that is not what a step ran with, and what happened to it: CHANGED, GONE or
     NEW; two empty strings when the files are the same. A file that is read from another folder now, as after
@@ -149,6 +189,7 @@ class Made(NamedTuple):
     reads: dict[str, str]  # its files
     settings: str
     constants: dict[str, str]
+    tables: dict[str, str] | None = None  # what is declared of the columns it reads: known when a run is saved
 
 
 def made_of(models: Models, step: StepDecl) -> Made:
@@ -168,16 +209,28 @@ def note(project: Project, step: StepDecl) -> None:
     project._made[key] = made
 
 
+def _complete(project: Project) -> None:
+    """Add to what `note` kept of each step what is declared of the columns it reads, with the constants of their
+    formulas. A step that ran before the checkpoint that this run carries on from has them already."""
+    packages = project.declarations.packages
+    keys = {node_id(name, i): runplan.step_id(s) for name, pkg in packages.items() for i, s in enumerate(pkg.steps)}
+    graph = project._described()
+    for touched in () if graph is None else graph.touched:
+        key = keys.get(touched.step, "")
+        made = project._made.get(key)
+        if made is not None and made.tables is None:
+            tables, constants = declared(project._models, touched)
+            project._made[key] = made._replace(constants={**made.constants, **constants}, tables=tables)
+
+
 def noted(saved: dict) -> dict[str, Made]:
-    """What `note` kept of the steps of a saved run."""
+    """What `note` and `_complete` kept of the steps of a saved run."""
     settings, constants = saved.get("settings", {}), saved.get("constants", {}).get("steps", {})
-    return {k: Made(files, settings.get(k, ""), constants.get(k, {})) for k, files in saved.get("reads", {}).items()}
-
-
-def declared_files(models: Models) -> dict[str, str]:
-    """Each package's entities.yaml files, {file: hash}."""
-    files = [Path(f) for pkg in models.declarations.packages.values() for f in pkg.entity_files()]
-    return {shown_as(models, f.resolve()): sha256_of(f) for f in files}
+    tables = saved.get("tables", {})
+    return {
+        k: Made(files, settings.get(k, ""), constants.get(k, {}), tables.get(k))
+        for k, files in saved.get("reads", {}).items()
+    }
 
 
 def _steps_run(project: Project) -> list[str]:
@@ -195,17 +248,17 @@ def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
     if project._upto is None and not any(name in project._ran for name in project.plan.packages):
         return {}  # nothing has run
+    _complete(project)
+    tables, constants = declared(project._models)
     made = {key: project._made[key] for key in _steps_run(project) if key in project._made}
     return {
         "reads": {key: m.reads for key, m in made.items()},
         "settings": {key: m.settings for key, m in made.items()},
         "project": project.settings,
-        "declared": project._declared,
-        "constants": {
-            "steps": {key: m.constants for key, m in made.items()},
-            "declared": declared_constants(project._models),
-        },
+        "constants": {"steps": {key: m.constants for key, m in made.items()}, "declared": constants},
+        "tables": {key: m.tables for key, m in made.items()},
         "plan": runplan.saved(project.declarations, project.plan),
+        "declared": tables,
         "changed": _changed_by_scenario(project),
         "summaries": summaries_digest(project.declarations.packages.values()),
     }
@@ -274,7 +327,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
                 problems.setdefault(shown, []).append((step_key, GONE))
             elif sha256_of(path) != digest:
                 problems.setdefault(shown, []).append((step_key, CHANGED))
-    constants = (saved.get("constants") or {}).get("steps", {})
+    constants, constants_as_now = (saved.get("constants") or {}).get("steps", {}), constants_now(models)
     for step_key, files in saved["reads"].items() if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
         package, _, label = step_key.partition(".")
@@ -287,7 +340,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         shown, what = files_changed(files, now.reads)
         if what:
             problems.setdefault(shown, []).append((step_key, what))
-        changed = constants_changed(constants.get(step_key, {}), now.constants)
+        changed = constants_changed(constants.get(step_key, {}), constants_as_now)
         if changed:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, CHANGED))
         if not what and saved.get("settings", {}).get(step_key, now.settings) != now.settings:

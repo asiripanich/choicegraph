@@ -8,6 +8,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import disaggregate
 from projects import write_project
@@ -188,6 +189,20 @@ def test_origin_sample_draws_size_zones_by_weight(tmp_path):
     drawn = dis._origins(ctx, zones, "zone_id", {"size": 1, "weight": "pop"}, "x")
     assert drawn.tolist() in ([12], [13])
     assert dis._origins(ctx, zones, "zone_id", {"size": 2}, "x").tolist() in ([11, 12], [11, 13], [12, 13])
+
+
+def test_an_edit_to_a_column_that_only_a_named_steps_model_reads_makes_the_step_stale(tmp_path):
+    proj = make(tmp_path / "proj")
+    entities, spec = (proj / "packages" / "activitysim" / f for f in ("entities.yaml", "models/work_place.yaml"))
+    entities.write_text(entities.read_text().replace("household.income}", "household.income, pull: 2 * income}"))
+    spec.write_text(spec.read_text().replace("chooser.income", "chooser.pull"))
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    cg.save(tmp_path / "run")
+    assert status(tmp_path / "run", proj).stale == []
+    entities.write_text(entities.read_text().replace("2 * income", "3 * income"))
+    why = {s.step: s.reason for s in status(tmp_path / "run", proj).stale}
+    assert why == dict.fromkeys(("disaggregate_accessibility", "work_place"), "declarations changed: persons")
 
 
 def test_destination_sample_draws_from_the_sample_model(tmp_path):

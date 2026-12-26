@@ -252,6 +252,7 @@ STEPS = {
         "destination choice logsums of made-up households in each zone, averaged onto the households",
         check=disaggregate.check,
         skims=_skims_of_nearest,
+        runs_models=True,
     ),
     "nearest_external_station": ExtensionStep(
         external.nearest_station,

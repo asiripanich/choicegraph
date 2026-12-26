@@ -275,13 +275,15 @@ $ choicegraph run --from runs/ck --out runs/rest
 - **What the saved steps read must be as it was.** A checkpoint records a hash of each
   file a step it holds the result of read: the spec, the coefficient CSV of the model and
   of every model it reads (`logsums:`, `sample:`), and the Python modules it names
-  (`prepare: python`, `then:`, a python step). It records the step's settings and the constants its
-  models read as well. A resume refuses when one changed or is
+  (`prepare: python`, `then:`, a python step). It records the step's settings and the constants it
+  reads as well, in its models and in the formulas of the derived columns they read (for a step with a `prepare: python`
+  function, which may read any column, those in the formulas of every table). A resume refuses when one changed or is
   gone, and names the file and the step. Files only steps still to run read may change:
   that is what a checkpoint is for. A run order or step list that changed before the
   checkpoint is refused too, and so is a setting of the whole run in `project.yaml`, such as `seed:`,
   `method:`, `options:`, `inputs:` or `skims:`, unless the command gave it.
-- **Not covered:** `entities.yaml`, and what is in the input data. A skim store that was changed or made again, and a
+- **Not covered:** what `entities.yaml` declares, and what is in the input data. After an edit to a derived column the
+  resume runs, and [`choicegraph status`](../cli.md#status) lists the saved steps that read the column as it was, or may have. A skim store that was changed or made again, and a
   skim version that the run wrote and that is gone or differs, are a warning, not a refusal.
 - **What the run keeps** is up to `project.yaml` as it is now ([`save:`](../concepts/packages.md#what-a-run-keeps)),
   where the command did not say. A checkpoint itself always has its tables and choices, also with

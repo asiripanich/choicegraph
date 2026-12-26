@@ -870,7 +870,7 @@ def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
         "roads.assign",
         "travel.note",
     ]
-    for told in ("reads", "settings", "constants", "ran", "plan"):
+    for told in ("reads", "settings", "constants", "tables", "ran", "plan"):
         assert many[told] == one[told], told
     ran = [pl.read_csv(tmp_path / k / "steps.csv").select("name", "loop", "iteration") for k in ("one", "many")]
     assert_frame_equal(*ran)  # every step once in each pass, and the note after the loop once

@@ -425,11 +425,12 @@ def test_a_saved_run_keeps_the_resolved_constants_and_what_each_step_read(saved)
     assert kept == yaml.safe_load(FILE.read_text())
     state = json.loads((run / "run.json").read_text())["state"]["constants"]
     mode = state["steps"]["travel.tour_mode"]
-    assert sorted(mode) == ["bike_limit", "walk_limit"] and mode["walk_limit"] == Constants({"walk_limit": 3}).digest(
-        "walk_limit"
-    )
-    assert state["steps"]["travel.make_tours"] == {}
-    assert sorted(state["declared"]) == ["driving_age", "senior_age", "youth_age"]  # read by the formulas of tables
+    ages = ["driving_age", "senior_age", "youth_age"]  # read by the formulas of persons
+    assert sorted(mode) == sorted(["bike_limit", *ages, "walk_limit"])
+    assert mode["walk_limit"] == Constants({"walk_limit": 3}).digest("walk_limit")
+    assert sorted(state["steps"]["travel.make_tours"]) == ages  # it reads persons, all of it
+    assert state["steps"]["travel.accessibility"] == {}
+    assert sorted(state["declared"]) == ages
 
 
 def test_a_changed_constant_makes_stale_only_the_step_that_reads_it(saved):
@@ -444,21 +445,25 @@ def test_a_changed_constant_makes_stale_only_the_step_that_reads_it(saved):
     (proj / "constants.yaml").write_text(base + "new: 5\n")
     assert status(run, proj).stale == []  # a constant nothing read changes nothing
     (proj / "constants.yaml").write_text(base.replace("driving_age: 17", "driving_age: 18"))
-    every = status(run, proj).stale  # a table's formula reads it, so any step may
-    assert {s.step for s in every if s.own} == {"make_tours", "tour_mode", "accessibility"} | {
-        s.step for s in every if s.own
-    }
-    assert all(s.reason == "constant changed: c.driving_age" for s in every if s.own) and any(s.own for s in every)
+    own = {s.step: s.reason for s in status(run, proj).stale if s.own}  # those that read the licensed adults
+    assert own == dict.fromkeys(("make_tours", "tour_mode"), "constant changed: c.driving_age")
 
 
-def test_a_resume_refuses_a_constant_a_step_already_run_read(tmp_path):
+@pytest.mark.parametrize(
+    "old, new, says",
+    [
+        ("walk_limit: 3", "walk_limit: 2", r"c.walk_limit changed, read by travel.tour_mode"),
+        # which the formula of persons.licensed_adult reads, and the model that
+        ("driving_age: 17", "driving_age: 18", r"c.driving_age changed, read by travel.make_tours, travel.tour_mode"),
+    ],
+)
+def test_a_resume_refuses_a_constant_a_step_already_run_read(tmp_path, old, new, says):
     proj = named_city(tmp_path / "city")
     cg = choicegraph.open(proj, options={"households": 40})
     cg.run_until("accessibility", save=tmp_path / "ck")
-    (proj / "constants.yaml").write_text(
-        (proj / "constants.yaml").read_text().replace("walk_limit: 3", "walk_limit: 2")
-    )
-    with pytest.raises(SpecError, match=r"constants.yaml c.walk_limit changed, read by travel.tour_mode"):
+    file = proj / "constants.yaml"
+    file.write_text(file.read_text().replace(old, new))
+    with pytest.raises(SpecError, match=f"constants.yaml {says}"):
         choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")
 
 

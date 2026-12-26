@@ -193,7 +193,8 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             step.join_blocks(saves, folder, partitioned_entities(declarations))
         if looped is not None or later:  # what no block ran
             told = resume.record(project)
-            meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
+            of_steps = ("reads", "settings", "constants", "tables")
+            meta["state"].update(ran=project._ran, **{k: told[k] for k in of_steps})
         # everything but the summaries is there: when one of them stops the run, it can be read back
         runs.write(folder, {**meta, "status": "running", "saved_run": save_state})
         summaries = project._write_results(folder, sums)

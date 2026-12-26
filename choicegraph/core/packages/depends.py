@@ -23,7 +23,8 @@ are feedback: the only dependencies that point back in the run order.
 A run asks the same notes, through StepReads, which columns of a table to hand a step and which derived columns to
 keep for the steps after it.
 
-Not known here: what a `prepare: python:` function reads besides the columns it is given.
+Not known here: what a `prepare: python:` function reads besides the columns it is given, and what the models read
+that a step's own code runs. `Touched.any_table` says which steps have such code.
 """
 
 from __future__ import annotations
@@ -80,6 +81,7 @@ class Touched:
     in_plan: bool = True  # False: a package that run: leaves out; the graph shows it, a run does not run it
     reads: Names = field(default_factory=set)
     writes: Names = field(default_factory=set)
+    any_table: bool = False  # its code may read other tables and columns than `reads` has
 
     def read(self, where: str, names: Iterable[str]) -> None:
         self.reads |= {(where, n) for n in names}

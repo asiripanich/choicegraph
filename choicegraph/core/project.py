@@ -195,7 +195,6 @@ class Project:
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.saved.resume)
-        self._declared = saved_resume.declared_files(self._models)
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
         self._loop: LoopState | None = None  # the loop running now
@@ -348,14 +347,18 @@ class Project:
             )
         return self._solo[package]
 
+    def _described(self) -> "SystemGraph | None":
+        """`graph`, or None when the project does not describe cleanly: a run goes on without it."""
+        try:
+            return self.graph
+        except (SpecError, DataError, OSError, KeyError, ValueError):
+            return None
+
     @property
     def _step_reads(self) -> StepReads:
         """What each step reads of the tables; every column when the project does not describe cleanly."""
         if self._step_reads_made is None:
-            try:
-                g = self.graph
-            except (SpecError, DataError, OSError, KeyError, ValueError):
-                g = None
+            g = self._described()
             self._step_reads_made = StepReads(self.declarations, () if g is None or g.problems else g.touched)
         return self._step_reads_made
 

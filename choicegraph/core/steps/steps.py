@@ -804,6 +804,7 @@ class ShippedStep(PythonStep):
 
     def before(self, checks: StepChecks) -> None:
         StepDecl.before(self, checks)  # what it reads and writes comes from its settings, not from its code
+        checks.code.runs_models = self.shipped.runs_models
 
     def check_settings(self, checks: StepChecks) -> list[str]:
         check = self.shipped.check

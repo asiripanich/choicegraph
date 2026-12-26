@@ -295,7 +295,8 @@ class ExtensionStep:
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
     `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a
     run in blocks runs any other step once in each block, on that block's households alone. `summed` is a Kind's too.
-    `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables)."""
+    `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables).
+    `runs_models`: it runs the models of other steps in a sandbox, which read columns that `reads` does not name."""
 
     run: Callable[[Any], None]
     options: Callable[[dict[str, Any], Callable[[str], Path | None], str], dict[str, Any]]
@@ -308,6 +309,7 @@ class ExtensionStep:
     rest: str = ""
     meets: Callable[[dict[str, Any]], str | None] | None = None
     summed: bool = False
+    runs_models: bool = False
 
 
 def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:

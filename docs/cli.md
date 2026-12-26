@@ -311,17 +311,22 @@ runs/base: 2 of 3 steps stale against /work/city
 ```
 
 Says which steps of a saved run an edit made stale (`choicegraph status base` does the same). A run records a hash of the files each step
-read and of its settings; status works them out again, loads no data, and lists a step when they changed or a step it
-depends on is stale (the arrows of [`graph`](#graph)):
+read, of its settings and of what is declared of the columns it read; status works them out again, loads no data, and
+lists a step when they changed or a step it depends on is stale (the arrows of [`graph`](#graph)):
 
 | An edit to | makes stale |
 |---|---|
 | a step's spec, a CSV or another spec that it names (coefficients, probabilities, alternatives, logsums, a sample), its Python, its settings | the step, and what depends on it |
-| a constant | the steps that read it |
-| a package's `entities.yaml` | the package's steps |
+| a constant | the steps that read it, by name or in the formula of a derived column |
+| what a table declares, in the `entities.yaml` or `package.yaml` of any package: a derived column's formula, a link, a `draw:` | the steps of any package that read it, and a step with a `prepare: python:` function, which counts as reading every table |
+| a column's unit, limits or description, a table's `checks:`, a comment in `entities.yaml` | nothing: they change no result |
 | project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:`, `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
 | the input data, the skims, `summaries.yaml` | nothing: status does not look at them |
 | choicegraph itself | nothing: status names the version that made the run when it is another |
+
+Nothing says which columns a [`prepare: python:`](models/prepare.md#the-prepare-block) function reads, so an edit to
+what any table declares, or to a constant in a formula there, makes its step stale. The same goes for a step whose code
+runs [the models of other steps](models/steps.md#steps-that-use-other-models) (`step.sandbox()`, `step.other_step()`).
 
 A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
 from the first difference stale.

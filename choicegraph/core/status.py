@@ -8,8 +8,10 @@ state.reads). Status hashes those files again, without loading any data, and mar
     - its settings changed (project.yaml's steps: may change them),
     - a setting of the whole run changed (seed, method, sample, an option, inputs:, the Python that reads the data in,
       skims:) and the command had not given another (--seed, --option),
-    - its package's entities.yaml changed,
-    - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value),
+    - what is declared of a column it reads changed: the formula of a derived column, a link, a random draw, in the
+      entities.yaml or the package.yaml of any package (of any column for a step whose code may read every table),
+    - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value), by itself or in
+      the formula of a derived column,
     - it is new, or
     - a step it depends on is stale (the columns that pass between steps, core.packages.depends).
 
@@ -30,7 +32,7 @@ from ..errors import SpecError
 from ..machine.memory import no_garbage_collection
 from .choices.models import Models
 from .packages.decl import StepDecl
-from .packages.depends import Dependency, node_id
+from .packages.depends import Dependency, Touched, node_id
 from .packages.runplan import RunPlan, first_change, make_run_plan, saved as saved_plan, step_id
 from .reporting.colour import mark
 from .saved import resume, runs
@@ -92,7 +94,7 @@ def status(
 
     declared = models.declarations.packages
     steps = {node_id(name, i): step for name in packages for i, step in enumerate(declared[name].steps)}
-    own = _own_changes(saved, models, steps)
+    own = _own_changes(saved, models, steps, {t.step: t for t in graph.touched})
     plan = make_run_plan(models.declarations, decl.run, packages, packages=decl.packages)
     was = saved.get("plan")
     parts_at = first_change(was, saved_plan(models.declarations, plan)) if was else None
@@ -112,36 +114,33 @@ def status(
     )
 
 
-def _own_changes(saved: dict, models: Models, steps: dict[str, StepDecl]) -> dict[str, str]:
+def _own_changes(
+    saved: dict, models: Models, steps: dict[str, StepDecl], touched: dict[str, Touched]
+) -> dict[str, str]:
     """{node id: why} of the steps that are no longer what they were when they ran. saved: what the run kept of them
     (core.saved.resume)."""
-    root = models.decl.root.resolve()
     whole = resume.settings_changed(saved.get("project"), models.decl)
-    edited = [root / f for f, digest in (saved.get("declared") or {}).items() if _digest(root / f) != digest]
-    kept = saved.get("constants") or {}  # the constants each step read, by value (a run from before this has none)
-    of_tables = resume.constants_changed(kept.get("declared") or {}, resume.declared_constants(models)) if kept else ""
+    # what each step read, by hash (a run from before these were kept has none)
+    constants, tables = (saved.get("constants") or {}).get("steps", {}), saved.get("tables") or {}
+    now = resume.constants_now(models)
 
-    def why(step: StepDecl) -> str:
+    def why(sid: str, step: StepDecl) -> str:
         key = step_id(step)
         if key not in saved["reads"]:
             return "new step"
         if whole:
             return f"changed for the whole run: {'; '.join(whole)}"
-        roots = [r.resolve() for r in models.declarations.packages[step.package].roots]
-        for path in edited:
-            if any(path.resolve().is_relative_to(r) for r in roots):
-                return f"declarations changed: {path.name}"
-        if of_tables:  # a formula of a table reads it, so any step may
-            return f"constant changed: {of_tables}"
         made = resume.made_of(models, step)
         if diff := _diff(saved["reads"][key], made.reads):
             return diff
-        if changed := resume.constants_changed(kept.get("steps", {}).get(key, {}), made.constants):
+        if changed := resume.constants_changed(constants.get(key, {}), now):
             return f"constant changed: {changed}"
-        settings = (saved.get("settings") or {}).get(key, made.settings)
-        return "settings changed" if settings != made.settings else ""
+        if (saved.get("settings") or {}).get(key, made.settings) != made.settings:
+            return "settings changed"
+        other = resume.tables_changed(tables.get(key), resume.declared(models, touched[sid])[0])
+        return f"declarations changed: {', '.join(other)}" if other else ""
 
-    return {sid: reason for sid, step in steps.items() if (reason := why(step))}
+    return {sid: reason for sid, step in steps.items() if (reason := why(sid, step))}
 
 
 def _spread(
@@ -169,10 +168,6 @@ def _spread(
             if d.src in stale and d.dst in steps:
                 stale.setdefault(d.dst, (f"after {steps[d.src].label}", False))
     return stale
-
-
-def _digest(path: Path) -> str | None:
-    return resume.sha256_of(path) if path.exists() else None
 
 
 def _diff(saved: dict[str, str], now: dict[str, str]) -> str:

@@ -123,7 +123,8 @@ def edited_between(a: Results, b: Results) -> list[str]:
         out += [f for f in files if f not in {Path(c).name for c in changed}]
         if was["settings"].get(step) != now["settings"].get(step):
             out.append(f"the settings of {step}")
-    out += ["/".join(Path(f).parts[-2:]) for f in unlike(was["declared"], now["declared"])]
+    tables = [side["declared"] for side in (was, now)]
+    out += [f"the declaration of {t}" for t in unlike(*tables) if all(t in declared for declared in tables)]
     mine = {name for s in own for name in s.constants}
     x, y = (_constants(side) for side in (was, now))
     out += [f"c.{n}" for n in unlike(x, y) if n in x and n in y and n not in mine]

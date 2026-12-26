@@ -13,7 +13,8 @@ from choicegraph.core.lint.trace import trace
 from choicegraph.core.packages.depends import ALL
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
-from citydata import CITY, copy_city
+from choicegraph.errors import SpecError
+from citydata import CITY, add_step, copy_city
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -58,8 +59,35 @@ def test_an_edited_coefficient_file_and_entities_are_seen(run):
     assert stale(proj, folder)["tour_mode"] == "coefficients changed: tour_mode.csv"
     csv.write_text(csv.read_text().replace("-1.6", "-1.5", 1))
     ent = proj / "packages" / "travel" / "entities.yaml"
-    ent.write_text(ent.read_text() + "\n# edited\n")
-    assert stale(proj, folder)["make_tours"].startswith("declarations changed")
+    was = ent.read_text()
+    ent.write_text(was.replace("attrs: [income, cars]", "attrs: {income: {unit: a year}, cars: }") + "\n# edited\n")
+    assert stale(proj, folder) == {}  # no step reads what a unit or a comment says
+    ent.write_text(was.replace("income_k < 60", "income_k < 100"))
+    got = stale(proj, folder)
+    assert "make_tours" not in got  # it reads persons, not the income group of a household
+    assert got["tour_mode"] == "declarations changed: households"
+
+
+@pytest.mark.parametrize("file", ["packages/population/entities.yaml", "packages/population/package.yaml"])
+def test_a_column_that_another_package_declares_is_seen(tmp_path, file):
+    """The population package has no step, only the income group that travel's tour_mode reads."""
+    proj = copy_city(tmp_path / "city")
+    travel, there = proj / "packages" / "travel" / "entities.yaml", proj / file
+    lines = travel.read_text().splitlines(keepends=True)
+    (group,) = [line for line in lines if "income_group: where(" in line]
+    travel.write_text("".join(line for line in lines if line != group))
+    there.parent.mkdir()
+    (there.parent / "package.yaml").write_text("package: population\n")
+    with there.open("a") as f:
+        f.write(f"entities:\n  households:\n    key: hh_id\n    attrs: [income]\n    derived:\n{group}")
+    config = proj / "project.yaml"
+    config.write_text(config.read_text().replace("run: [travel", "run: [population, travel"))
+    cg = choicegraph.open(proj, options={"households": 30})
+    cg.simulate()
+    cg.save(tmp_path / "run")
+    assert stale(proj, tmp_path / "run") == {}
+    there.write_text(there.read_text().replace("income_k < 60", "income_k < 100"))
+    assert stale(proj, tmp_path / "run")["tour_mode"] == "declarations changed: households"
 
 
 @pytest.mark.parametrize(
@@ -106,7 +134,7 @@ def test_a_changed_setting_of_one_step_makes_it_stale(run):
         # the module that the project read for its first step, and kept for the ones after it
         ("packages/travel/steps.py", "make_tours", "code changed: steps.py"),
         ("packages/travel/steps.py", "accessibility", "code changed: steps.py"),
-        ("packages/travel/entities.yaml", "accessibility", "declarations changed: entities.yaml"),
+        ("packages/travel/entities.yaml", "tour_mode", "declarations changed: households"),
     ],
 )
 def test_an_edit_made_while_the_run_goes_makes_the_step_that_ran_before_it_stale(tmp_path, file, step, why):
@@ -115,9 +143,92 @@ def test_an_edit_made_while_the_run_goes_makes_the_step_that_ran_before_it_stale
     cg.run_until("accessibility")
     edited = proj / file
     text = edited.read_text()
-    edited.write_text(text.replace("-1.5", "-1.6", 1) if file.endswith(".csv") else text + "\n# edited\n")
+    if file.endswith((".csv", "entities.yaml")):
+        edited.write_text(text.replace("-1.5", "-1.6", 1).replace("income_k < 60", "income_k < 100"))
+    else:
+        edited.write_text(text + "\n# edited\n")
     cg.finish().save(tmp_path / "run")
     assert stale(proj, tmp_path / "run")[step] == why
+
+
+def test_a_run_carried_on_after_an_edit_keeps_what_its_first_steps_ran_with(tmp_path):
+    """An edit to entities.yaml is no reason to refuse the checkpoint; the run says which steps ran before it."""
+    proj = copy_city(tmp_path / "city")
+    choicegraph.open(proj, options={"households": 30}).run_until("accessibility", save=tmp_path / "ck")
+    ent = proj / "packages" / "travel" / "entities.yaml"
+    ent.write_text(ent.read_text().replace("income_k < 60", "income_k < 100"))
+    choicegraph.resume(tmp_path / "ck").finish().save(tmp_path / "run")
+    got = {"tour_mode": "declarations changed: households", "accessibility": "after tour_mode"}
+    assert stale(proj, tmp_path / "run") == got
+
+
+# ------------------------------------------------------------------ code that nobody can say what it reads of
+NEAR_DEAR = '''
+
+def near_dear(step, tours):
+    """Whether the tour goes to a dear zone."""
+    dear = step.table("zones").select(pl.col("zone_id").alias("dest_zone"), pl.col("dear").cast(pl.Float64))
+    return tours.join(dear, on="dest_zone", how="left").select("tour_id", pl.col("dear").fill_null(0.0).alias("near"))
+'''
+
+
+@pytest.fixture()
+def dear(tmp_path):
+    """The city, and its checkpoint before accessibility. tour_mode's prepare: python: reads zones.dear, which no spec
+    names."""
+    proj = copy_city(tmp_path / "city")
+    travel = proj / "packages" / "travel"
+    (proj / "constants.yaml").write_text("dear: 5\n")
+    zones, formula = "attrs: [parking_cost, is_cbd]", "derived: {dear: parking_cost > c.dear}"
+    ent, spec = travel / "entities.yaml", travel / "models" / "tour_mode.yaml"
+    ent.write_text(ent.read_text().replace(zones, f"{zones}, {formula}"))
+    text = spec.read_text().replace("\nkeys:\n", "\nprepare: {python: steps.near_dear, adds: [near]}\nkeys:\n")
+    spec.write_text(text.replace("\nutilities:\n", "\nutilities:\n  - p.b_walk_dist[alt] * chooser.near\n"))
+    with (travel / "steps.py").open("a") as f:
+        f.write(NEAR_DEAR)
+    choicegraph.open(proj, options={"households": 30}).run_until("accessibility", save=tmp_path / "ck")
+    return proj, tmp_path / "ck"
+
+
+@pytest.mark.parametrize(
+    "file, old, new, why",
+    [
+        (
+            "packages/travel/entities.yaml",
+            "parking_cost > c.dear",
+            "parking_cost < c.dear",
+            "declarations changed: zones",
+        ),
+        ("constants.yaml", "dear: 5", "dear: 9", "constant changed: c.dear"),
+    ],
+)
+def test_a_step_with_a_prepare_function_counts_as_reading_every_table(tmp_path, dear, file, old, new, why):
+    proj, ck = dear
+    choicegraph.resume(ck).finish().save(tmp_path / "run")
+    assert stale(proj, tmp_path / "run") == {}
+    (proj / file).write_text((proj / file).read_text().replace(old, new))
+    got = stale(proj, tmp_path / "run")
+    assert got["tour_mode"] == why
+    assert "make_tours" not in got  # a python step is given only what it names
+
+
+def test_a_resume_refuses_a_constant_that_a_prepare_function_may_have_read(dear):
+    proj, ck = dear
+    (proj / "constants.yaml").write_text("dear: 9\n")
+    with pytest.raises(SpecError, match="constants.yaml c.dear changed, read by travel.tour_mode"):
+        choicegraph.resume(ck)
+
+
+def test_a_step_that_calls_models_in_a_sandbox_counts_as_reading_every_table(tmp_path):
+    code = "\n\ndef what_if(step):\n    assert not step.sandbox().view('tours').height\n"
+    step = "  - python: steps.what_if\n    reads: [zones]\n    writes: []\n"
+    proj = add_step(copy_city(tmp_path / "city"), step, code)
+    cg = choicegraph.open(proj, options={"households": 30})
+    cg.simulate()
+    cg.save(tmp_path / "run")
+    ent = proj / "packages" / "travel" / "entities.yaml"
+    ent.write_text(ent.read_text().replace("income_k < 60", "income_k < 100"))
+    assert stale(proj, tmp_path / "run")["what_if"] == "declarations changed: households"
 
 
 def test_a_run_of_another_version_says_so_and_is_not_stale_for_it(run, capsys):

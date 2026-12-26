@@ -286,10 +286,6 @@ class PackageDecl:
                 return p
         return None
 
-    def entity_files(self) -> list[Path]:
-        """Every entities.yaml of the package, nearest folder first: each adds to the one below it."""
-        return [r / "entities.yaml" for r in self.roots if (r / "entities.yaml").exists()]
-
     def relative(self, path: str | Path) -> Path:
         """`path` relative to whichever of the package's folders holds it."""
         path = Path(path).resolve()
