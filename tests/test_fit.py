@@ -140,6 +140,20 @@ def test_the_likelihood_and_its_derivatives(monkeypatch, nests, n, chunk):
     np.testing.assert_allclose(np.linalg.eigvalsh(middle) > 0, True)
 
 
+def test_a_nest_of_every_alternative_may_list_them_in_any_order():
+    b, x = bundle(300, []), np.array([0.1, 0.2, -0.3, 0.1, 0.5, -0.5, 12.0, 0.6])
+
+    def at(members: list):
+        b.about["nests"] = [{"name": "every", "scale": "mu_motor", "members": members}]
+        return fit.Data(b, takes(8), 8).evaluate(x, second=True)
+
+    want, got = at(ALTS), at(["walk", "bus", "car", "train"])
+    assert got.value == pytest.approx(want.value, rel=1e-12)
+    for name in ("gradient", "information", "curvature"):
+        np.testing.assert_allclose(getattr(got, name), getattr(want, name), rtol=1e-9, atol=1e-9)
+    np.testing.assert_allclose(got.shares[0], want.shares[0], rtol=1e-9)
+
+
 @pytest.mark.parametrize("n", [FREE, ALL])
 def test_the_expected_information_is_the_mean_of_the_squared_scores(n):
     """Over the choices each chooser might have made, by their probabilities."""

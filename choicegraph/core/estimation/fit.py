@@ -385,7 +385,7 @@ class Data(Choosers):
             value: list[np.ndarray] = [np.empty(0)] * len(self.nests)
             mu = [np.ones(last - first) if s is None else s for s in scales]
             for q, nest in enumerate(self.nests):  # from the innermost nests up
-                whole = len(nest.members) == self.J and not nest.nests
+                whole = not nest.nests and np.array_equal(nest.members, np.arange(self.J))  # V as it is, in its order
                 value[q] = V if whole else np.column_stack([V[:, nest.members], *[iv[c] for c in nest.nests]])
                 d = dV if whole else np.concatenate([dV[:, nest.members], *[slope[c][:, None] for c in nest.nests]], 1)
                 A = value[q] / mu[q][:, None]
