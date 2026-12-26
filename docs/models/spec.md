@@ -303,8 +303,8 @@ A name the utilities do not read is an error.
 
 Functions: `log`, `exp`, `log1p`, `isnull` (a missing value), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
 `clip`, `where` and `boxcox`; `min` and `max` take any number of values. Of a text code, `left(x, 2)` is the
-first two letters and `to_number(x)` the number it is (missing when it is none); a compiled kernel reads neither,
-so make them columns in `prepare:` or `derived:`. The same functions work in entity
+first two letters and `to_number(x)` the number it is (missing when it is none). Both are missing for an empty
+cell. A compiled kernel reads neither, so make them columns in `prepare:` or `derived:`. The same functions work in entity
 expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
 are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
 Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as

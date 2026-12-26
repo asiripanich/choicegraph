@@ -105,8 +105,18 @@ def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
 
 
 def _order(op: np.ufunc) -> Callable[[Any, Any], Any]:
-    """<, <=, > and >=, which hold for no empty cell."""
-    return lambda a, b: op(_blanks(a), _blanks(b))
+    """<, <=, > and >=, which hold for no empty cell. Of text an empty cell is a None, which Python cannot order."""
+
+    def compare(a: Any, b: Any) -> Any:
+        x, y = np.asarray(_blanks(a)), np.asarray(_blanks(b))
+        if not {x.dtype.kind, y.dtype.kind} & {"O", "U"}:
+            return op(x, y)
+        no_x, no_y = isnull(x), isnull(y)
+        x = np.where(no_x, "", x) if x.dtype.kind == "O" or no_x.all() else x  # numbers stay, and are an error
+        y = np.where(no_y, "", y) if y.dtype.kind == "O" or no_y.all() else y
+        return op(x, y) & ~(no_x | no_y)
+
+    return compare
 
 
 def _boxcox(x: Any, lam: Any) -> Any:
@@ -117,9 +127,10 @@ def _boxcox(x: Any, lam: Any) -> Any:
 
 
 def _left(text: Any, n: Any) -> Any:
-    """The first n letters of a text. A missing one reads as '', as every text does in an array."""
-    letters = pl.Series(np.atleast_1d(np.asarray(text))).cast(pl.String).fill_null("").str.head(int(np.max(n)))
-    return letters.to_numpy().astype(str).reshape(np.shape(text))
+    """The first n letters of a text, and None of a missing one, as a column of text has it."""
+    letters = pl.Series(np.atleast_1d(np.asarray(text)), nan_to_null=True).cast(pl.String).str.head(int(np.max(n)))
+    out = letters.to_numpy()
+    return (out if letters.null_count() else out.astype(str)).reshape(np.shape(text))
 
 
 def _to_number(text: Any) -> Any:

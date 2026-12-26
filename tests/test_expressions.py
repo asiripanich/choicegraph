@@ -299,6 +299,23 @@ def test_two_blanks_of_text_are_not_equal_as_two_blank_numbers_are_not():
         assert bind(text, df).utilities()[:, 0].tolist() == want, text
 
 
+@pytest.mark.parametrize("rows", [slice(None), slice(3, None)])  # the last two have no text in a
+def test_the_first_letters_of_a_blank_are_a_blank(rows):
+    codes = [("56", "561"), ("57", "561"), ("56", None), (None, "561"), (None, None)]
+    df = pl.DataFrame(codes, {"a": pl.String, "b": pl.String}, orient="row")[rows]
+    for text, want in (
+        ("left({a}, 2) == left({b}, 2)", [1, 0, 0, 0, 0]),
+        ("left({a}, 2) != left({b}, 2)", [0, 1, 1, 1, 1]),
+        ("left({a}, 2) == ''", [0, 0, 0, 0, 0]),
+        ("isnull(left({a}, 2))", [0, 0, 0, 1, 1]),
+        ("left({a}, 2) < '57'", [1, 0, 1, 0, 0]),
+        ("'57' <= {a}", [0, 1, 0, 0, 0]),  # text has an order, and a blank has none
+    ):
+        assert bind(text.format(a="chooser.a", b="chooser.b"), df).utilities()[:, 0].tolist() == want[rows], text
+        polars = expr.to_polars(expr.parse(text.format(a="a", b="b"), "t")).fill_null("!=" in text)
+        assert df.select(polars.cast(pl.Int64).alias("v"))["v"].to_list() == want[rows], text
+
+
 def test_flags_in_a_formula_are_whole_numbers():
     """Polars adds two flags in a type with no number below 0, and has no product, difference or minimum of them."""
     df = pl.DataFrame({"a": [True, False, False], "b": [True, True, False], "c": [False, True, True], "n": [3, -1, 0]})
