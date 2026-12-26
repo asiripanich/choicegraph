@@ -11,7 +11,7 @@ says them, from its settings (core.packages.extensions, "Extension steps"). Lint
 | initialize_vehicles, scale_operating_cost | initialize_vehicles, adjust_auto_operating_cost (ABM3) | vehicles |
 | school_escort_participants, school_escort_tours, renumber_tours, school_escort_trips, school_escort_tour_modes, school_escort_trip_modes | school_escorting and what it does to later models | escorting |
 | trip_purpose_and_destination | trip_purpose_and_destination | trips |
-| write_trip_matrices | write_trip_matrices | matrices |
+| parked_trip_ends, write_trip_matrices | write_trip_matrices | matrices |
 | trip_distances | summarize's trip distances | summaries |
 | disaggregate_accessibility | disaggregate accessibility | disaggregate |
 | nearest_external_station | ABM3's external station lookup | external |
@@ -209,6 +209,13 @@ STEPS = {
         lambda options: ["trips", "log"],
         "another try for the legs whose stops found no zone; what still fails is dropped",
         check=trips.check,
+    ),
+    "parked_trip_ends": ExtensionStep(
+        matrices.parked_trip_ends,
+        matrices.ends_options,
+        lambda options: [f"trips.{c}" for c in matrices.ENDS_READS],
+        lambda options: [f"trips.{c}" for c in matrices.ENDS],
+        "the zones the matrices count each trip between: a trip that parks ends at its parking zone",
     ),
     "write_trip_matrices": ExtensionStep(
         matrices.write_trip_matrices,

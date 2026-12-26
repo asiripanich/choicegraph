@@ -61,7 +61,7 @@ with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_p
 | `initialize_vehicles`, `scale_operating_cost` | [vehicles](https://cg.amarin.dev/stable/extensions/activitysim/vehicles.html) for each car a household owns; ABM3's cost per mile |
 | `school_escort_participants`, `school_escort_tours`, `renumber_tours`, `school_escort_trips`, `school_escort_tour_modes`, `school_escort_trip_modes` | [school escorting](https://cg.amarin.dev/stable/extensions/activitysim/school-escorting.html) around its three choices |
 | `trip_purpose_and_destination` | [another try](https://cg.amarin.dev/stable/extensions/activitysim/stops-and-trips.html) for the stops that found no zone |
-| `write_trip_matrices`, `trip_distances`, `write_tables` | the trip matrices as OMX files, each trip's distance, ActivitySim's final tables |
+| `parked_trip_ends`, `write_trip_matrices`, `trip_distances`, `write_tables` | the trip matrices with parked cars at their parking zones, and as OMX files, each trip's distance, ActivitySim's final tables |
 | `disaggregate_accessibility`, `nearest_external_station` | [disaggregate accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html); ABM3's nearest external station |
 
 A project that extends a starter changes one of them, or any step, with `steps:` in its `project.yaml`

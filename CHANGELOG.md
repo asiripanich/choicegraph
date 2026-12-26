@@ -31,6 +31,9 @@ can change between releases, and no compatibility shims are kept.
 - **Parking location is imported rightly.** With `parking_location` switched on, as ARC's configs allow, the import took the spec's segments for
   the alternatives, and `lint` refused the model. It is now a [choice among the parking zones](docs/import-activitysim.md#where-a-trip-parks). In
   ActivitySim 1.6.0 and here, all 4,207 trips of an ARC run park in the same zone.
+- **The trip matrices count a car to its parking zone** where `parking_location` runs, and from there on the way back, as ActivitySim's do. The new step
+  [`parked_trip_ends`](docs/extensions/activitysim/location-models.md#cars-that-park-in-the-trip-matrices) does so in any project. On ARC's example
+  the matrices are the same as ActivitySim's, but for its evening ones, which hold the trips of the whole day there. Import again to get the step.
 - `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
   a trip with no parking zone in reach.
 

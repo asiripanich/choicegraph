@@ -109,9 +109,13 @@ Switch it on (`- parking_location` in `models:`) and it is imported as a choice 
 | `ALTERNATIVE_FILTER_COLUMN_NAME: is_parking_zone` | `availability: {zone: alt.is_parking_zone}` |
 | `PROPFREE`, a column of both the trip and the zones | the parking zone's, `alt.PROPFREE`, as ActivitySim reads it |
 | -1 for a trip with no parking zone in reach | `allow_zero_probs: true`: the trip's `parking_zone` is empty |
+| `AUTO_MODES`, the drive modes | `modes:` of the step `parked_trip_ends` |
 
-ActivitySim 1.6 does not start with ARC's own file: add `AUTO_MODES:` to it, the list of its drive modes. ActivitySim's trip matrices
-then send a drive trip to its parking zone. The project's send it to its destination, and the report says so.
+The trip matrices then count the car to and from its [parking zone](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html#cars-that-park-in-the-trip-matrices),
+as ActivitySim's do.
+
+ActivitySim 1.6 does not start with ARC's own file: add `AUTO_MODES:` to it, the list of its drive modes. The import takes the file without it,
+but then the matrices send a drive trip to its destination, and the report says so.
 
 ## 1. Import
 
@@ -394,7 +398,9 @@ The examples were imported and compared with ActivitySim 1.6.0 on 2,000 househol
 | the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`; the same 5 of 192 columns; and no fault of ActivitySim's, one logsum of 15,174 in `non_mandatory_tour_destination` that is 0.007 off, as a random number of its sample lies on the edge between two zones |
 
 prototype_arc was compared once more with `parking_location` switched on, for 1,000 households and with made-up parking zones, as the
-example has none: all 4,207 trips that park do so in the same zone, and the 172 that ActivitySim gives no zone get none here.
+example has none: all 4,207 trips that park do so in the same zone, and the 172 that ActivitySim gives no zone get none here. On the same
+trips its 70 trip matrices are the same too, but for the evening's: ARC's preprocessor tests the hours with `|` where the evening
+does not run over midnight, so in ActivitySim they hold the trips of the whole day. The project's hold the evening's.
 
 The six destination models of placeholder_psrc and production_semcog are sampled among two-zone small zones and not
 compared. ActivitySim ran production_semcog without its four university models. `trip_purpose_and_destination` was compared

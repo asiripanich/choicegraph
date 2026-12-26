@@ -20,6 +20,14 @@ named <table>_<period>, from the class named. A class in no table is not written
 periods: {AM: am, PM: pm} says how the file names spell each period.
 
 named: "{table}" names the matrices without the period (default "{table}_{period}").
+
+parked_trip_ends says between which zones the matrices count a trip where parking_location_choice chose a parking zone: a
+trip that parks ends there, and the next trip of the tour starts there if it is a drive trip too.
+
+    # models/parked_trip_ends.yaml
+    with: {modes: [DRIVEALONE, SHARED2, SHARED3]}   # the drive modes: AUTO_MODES in ActivitySim's parking_location_choice.yaml
+    # models/trip_matrices.yaml
+    od_matrices: {from: trips, origin: matrix_origin, destination: matrix_destination, ...}
 """
 
 from __future__ import annotations
@@ -27,6 +35,7 @@ from __future__ import annotations
 import re
 
 import numpy as np
+import polars as pl
 
 from choicegraph.extend import DataError, SpecError, StepContext, write_omx
 
@@ -71,6 +80,27 @@ def check(opts: dict, decl, known) -> list[str]:
         for file, tables in (opts.get("tables") or {}).items()
         if (missing := sorted({str(c) for c in tables.values()} - set(classes)))
     ]
+
+
+ENDS = ("matrix_origin", "matrix_destination")  # the trips columns that parked_trip_ends writes
+ENDS_READS = ("tour", "outbound", "trip_num", "origin", "destination", "trip_mode", "parking_zone")
+
+
+def ends_options(given: dict, find, where: str) -> dict:
+    """parked_trip_ends' with:, checked: modes:, the trip modes whose trips start where the car was left."""
+    modes = given.get("modes")
+    if set(given) != {"modes"} or not isinstance(modes, list) or not modes:
+        raise SpecError(f"{where}: activitysim.parked_trip_ends: with: takes modes:, a list of the drive modes")
+    return {"modes": [str(m) for m in modes]}
+
+
+def parked_trip_ends(step: StepContext) -> None:
+    """The zones between which the matrices count each trip: its own, or the parking zone where the car is left."""
+    trips = step.table("trips").sort("tour", ~pl.col("outbound"), "trip_num")
+    drives = pl.col("trip_mode").cast(pl.String).is_in(step.options["modes"])
+    left_at = pl.when(drives).then(pl.col("parking_zone").shift(1).over("tour"))
+    ends = (pl.coalesce(left_at, "origin"), pl.coalesce("parking_zone", "destination"))
+    step.attach("trips", trips.select(step.key("trips"), **dict(zip(ENDS, ends, strict=True))))
 
 
 def write_trip_matrices(step: StepContext) -> None:
