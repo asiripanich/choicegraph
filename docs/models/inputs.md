@@ -43,6 +43,25 @@ columns models choose).
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
 (see [the skims catalog](../skims.md)).
 
+### Say where the files come from
+
+Data files are not kept with a project. `fetch:` in `project.yaml` holds the command that brings them, so that whoever
+opens the project next is told what to run:
+
+```yaml
+fetch:
+  the example's data:                          # what the command brings, in your words
+    files: [land_use, households, persons, skims.omx]   # as inputs: and skims: name them
+    command: curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"
+```
+
+While one of the files is not there, `choicegraph lint`, a run and [the browser app](../ui.md#before-a-run) name it with this
+command. choicegraph only shows the command and never runs it.
+
+In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
+and `{python}` the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
+Every other brace stays as you wrote it. A project that extends another keeps its commands, and `NAME: null` takes one out.
+
 ### What the models need from inputs
 
 You don't list the columns a project needs. The graph already knows what every step reads and

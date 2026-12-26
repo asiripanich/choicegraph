@@ -62,7 +62,6 @@ def needy(monkeypatch):
     library = Library("no_such_module_", "NoSuch", "nosuch>=1", mac_first="brew install such")
     step = ExtensionStep(lambda s: None, lambda w, f, at: w, lambda o: [], lambda o: [], libraries=(library,))
     monkeypatch.setitem(activitysim.STEPS, "needy", step)
-    monkeypatch.setattr(sys, "platform", "linux")
     return library
 
 
@@ -129,11 +128,12 @@ def test_a_package_that_is_not_installed_is_named_with_the_steps_that_need_it(tm
     (one,) = lacks(tmp_path)
     assert one.text == "NoSuch is not installed, and travel.needy needs it"
     assert one.command.endswith('"nosuch>=1"') and ("pip install" in one.command)
-    monkeypatch.setattr(sys, "platform", "darwin")
-    assert lacks(tmp_path)[0].command.startswith("brew install such && ")
+    with monkeypatch.context() as on_a_mac:
+        on_a_mac.setattr(sys, "platform", "darwin")
+        assert lacks(tmp_path)[0].command.startswith("brew install such && ")
     with pytest.raises(NotRun, match="NoSuch is not installed"):
         execute(RunRequest(tmp_path, compile=False))
-    done = execute(RunRequest(tmp_path, compile=False, until="first"))  # which stops before the step that needs it
+    done = execute(RunRequest(tmp_path, compile=False, until="nothing"))  # which stops before the step that needs it
     assert done.status == "checkpoint"
     monkeypatch.setitem(sys.modules, needy.module, ready)
     assert lacks(tmp_path) == []
