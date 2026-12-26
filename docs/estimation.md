@@ -30,8 +30,8 @@ dashed line the two agree:
 :file: estimation_output/activitysim.html
 ```
 
-You can run it: [`examples/mtc_estimation`](examples.md#mtc_estimation) fetches the survey and fits 12 models in about half
-a minute.
+You can run it: [`examples/mtc_estimation`](examples.md#mtc_estimation) fetches the survey and fits 24 models in about a minute
+and a half.
 
 <details>
 <summary>What was compared, and what is left out of the chart</summary>
@@ -240,6 +240,72 @@ models:
 - A step that runs before the models, such as disaggregate accessibility, has the project's old values. Lint and the
   report name it.
 
+### Tours in rounds
+
+```{raw} html
+:file: _generated/showcase/video-estimate-day.html
+```
+
+Tours are scheduled one after the other, and each takes the hours that are still free. A survey has the whole day at once.
+So each model is fitted as its turn in your project's run finds the day:
+
+```{raw} html
+:file: _generated/showcase/estimation-turns.html
+```
+
+```yaml
+models:
+  mandatory_tour_scheduling_work:   # observed: tours.start and end
+  joint_tour_scheduling:
+  non_mandatory_tour_frequency:     # reads the longest free time
+```
+
+- **The survey needs the number of each tour** that `rounds:` names (`tour_num`): the order in which a person's tours are
+  scheduled. `examples/mtc_estimation/survey/adapters.py` makes it from the tours' types.
+- **The hours of a joint tour are those of everyone on it.** They come from the survey's `joint_tour_participants`, a row
+  for each person on each joint tour. Lint asks for the table when a model needs it.
+- **A stop is chosen on the way to the end of its leg**, so trip destination reads the time from there to where the leg ends.
+  Give the trips their own start (`trips.origin`) and `trips.school_escort`, true or false, when the project has escorting.
+- A model that chooses in rounds with no `timetable:`, such as a household's vehicles one by one, cannot be fitted yet.
+
+### Choices made together
+
+Two models choose for several people at once: the household's day patterns (`activitysim.cdap`) and who goes on a joint tour
+(`activitysim.participation`). They are fitted as they choose: the household, or the party, is one chooser, and its
+alternatives are the combinations.
+
+```{raw} html
+:file: _generated/showcase/estimation-together.html
+```
+
+```yaml
+models:
+  cdap:                          # observed: persons.cdap_activity
+  joint_tour_participation:      # the rows of joint_tour_participants
+    weight: tours.survey_weight  # of the tour, not the person
+```
+
+- **One missing answer leaves the whole household out**, as nobody can say which combination it chose. The report counts them.
+- **Members beyond `max_members:`** (five in ActivitySim's day patterns) choose by a model of their own, `overflow_model:`,
+  which keeps its values.
+- **A party is one of those that fit the tour**: two adults or more, two children or more, or at least one of each. A run
+  draws until the party fits, which gives the same chances. A tour with more than 12 candidates is left out.
+- The report's shares are of the members: how many took M, N and H.
+
+<details>
+<summary>Why not each person apart, as ActivitySim's tool fits who goes</summary>
+
+ActivitySim's tool takes each candidate as a choice of their own between going and not going. But a run never keeps a party that
+does not fit, such as one person alone, so more people go than each alone would, and the fit takes that for a wish to go. We
+made up 30,000 tours of two to five candidates who had no such wish (a constant of 0) and a taste of 1:
+
+| Fitted | Constant | Taste |
+| --- | --- | --- |
+| Each person apart | 0.89 | 0.85 |
+| The party together, as here | 0.01 | 0.99 |
+
+</details>
+
 ### Destinations
 
 A destination model is fitted over every zone, whatever its `sample:` says. The
@@ -416,6 +482,7 @@ your own. It replaces the last fit's report, so `--accept` then needs a new fit:
 | `utilities/*.parquet` | chooser and alternative it can choose | `chosen`, `fixed`, and a column per coefficient: what it multiplies. With a sample of zones, `sample_correction` too, which `fixed` includes |
 | `choosers.parquet` | chooser | `observed`, `weight`, `household` and the columns the model reads |
 | `coefficients.csv` | value | the model's coefficients and constants, as they are now |
+| `patterns.parquet` | combination | for a [choice made together](#choices-made-together): how many of its members take each alternative. The files of `utilities/` then have the number of members first in their names |
 | `parameters.parquet` | chooser | which row of `coefficients.csv` each coefficient reads (they may differ by purpose or income) |
 | `alternatives.parquet` | alternative | for a model with size terms: what each weight multiplies, and the rest of the size |
 | `bundle.json` | | the alternatives, the nests, the size terms, each coefficient's formula, what is held, and counts |
@@ -439,10 +506,10 @@ of `logsums_with_fitted`, which were fitted before.
 
 ## What it cannot do yet
 
-- **Models in rounds** (tour scheduling), CDAP, stops, trip destination, participation and vehicle allocation have no
-  bundle: they cannot be [called on their own](models/call.md) as a plain choice.
-- **Free hours.** Joint tour frequency and composition and non-mandatory tour frequency read the hours left free by the tours
-  scheduled so far. The survey has every tour of the day, so these hours can come out shorter than in a run. Lint says so.
+- **Vehicle type choice and vehicle allocation.** The first chooses in rounds with no `timetable:`, and the second cannot be
+  [called on its own](models/call.md) as a plain choice.
+- **A Python function of `prepare:`** reads the survey's tables whole. The hours that later models choose are empty for
+  it, as in a run, but the tours they make are there. Lint names the models that have one.
 - **Escorted schoolchildren.** In a project with ActivitySim's school escorting, a step after tour mode choice gives a child who is
   driven to school the driver's mode. So give those tours an empty weight: otherwise the fit takes the ride for the child's
   own choice, and the school coefficients come out wrong.

@@ -52,6 +52,7 @@ from choicegraph.extend import (
     DataContext,
     DataError,
     ExtensionModel,
+    Party,
     RandomStreams,
     SpecError,
     StepStream,
@@ -97,6 +98,10 @@ class JointModel(ExtensionModel):
     @property
     def choosers(self) -> str:  # type: ignore[override]  # likewise
         return self.member.choosers
+
+    @property
+    def coefficients(self) -> str | None:  # type: ignore[override]  # likewise
+        return self.member.coefficients  # whose file holds the interactions too
 
     @classmethod
     def load(cls, path: Path, folders: tuple[Path, ...] = ()) -> JointModel:
@@ -227,9 +232,11 @@ class CompiledJoint:
     overflow: CompiledModel | None = None
     option: CompiledModel | None = None
 
-    def bind(self, ctx: DataContext, members: pl.DataFrame) -> "BoundJoint":
+    def bind(self, ctx: DataContext, members: pl.DataFrame, survey: bool = False) -> "BoundJoint":
+        """survey: for a fit, which reads the members' terms and leaves out the groups that would stop a run: those
+        with a blank utility or with no combination open to them."""
         check_bind(self.spec.name)
-        return BoundJoint(self, ctx, members)
+        return BoundJoint(self, ctx, members, survey)
 
     # what a calibration reads and changes (core.calibration.calibrate, core.project.with_rows)
     @property
@@ -323,8 +330,9 @@ class BoundJoint:
     alternative set.
     """
 
-    def __init__(self, compiled: CompiledJoint, ctx: DataContext, members: pl.DataFrame):
+    def __init__(self, compiled: CompiledJoint, ctx: DataContext, members: pl.DataFrame, survey: bool = False):
         sp = compiled.spec
+        self.survey = survey
         self.compiled, self.spec, self.ctx = compiled, sp, ctx
         keys = [sp.group] + ([sp.order] if sp.order else []) + [sp.member]
         m = members.sort(keys)
@@ -343,14 +351,18 @@ class BoundJoint:
         mctx = ctx.with_table(
             compiled.member.spec.choosers, self.modelled, ids.get(compiled.member.spec.choosers, sp.member)
         )
-        self._member_bound = compiled.member.bind(mctx, self.modelled, apply_filter=False)
+        self._member_bound = compiled.member.bind(
+            mctx, self.modelled, apply_filter=False, skip_stranded=survey, past_blanks=survey
+        )
         self.member_utilities = self._member_bound.utilities()
         self.option_utilities = None  # (n_modelled x A): the group option's member terms
         if compiled.option is not None:
             octx = ctx.with_table(
                 compiled.option.spec.choosers, self.modelled, ids.get(compiled.option.spec.choosers, sp.member)
             )
-            self.option_utilities = compiled.option.bind(octx, self.modelled, apply_filter=False).utilities()
+            self.option_utilities = compiled.option.bind(
+                octx, self.modelled, apply_filter=False, skip_stranded=survey, past_blanks=survey
+            ).utilities()
         # groups by size class
         g = self.modelled[sp.group].to_numpy()
         starts = np.flatnonzero(np.r_[True, g[1:] != g[:-1]])
@@ -451,6 +463,9 @@ class BoundJoint:
                     U += np.where(hit, beta, 0.0)
             if op.requires:
                 avail &= ~opt[None, :] | self._holds(s, op.requires)
+        if self.survey:
+            self._U[s] = np.where(avail & ~np.isposinf(U), U, -np.inf)
+            return self._U[s]
         if np.isnan(U.sum()) and (blank := avail & np.isnan(U)).any():  # (-inf and +inf also sum to NaN)
             raise DataError(
                 f"{self.spec.name}: {int(blank.any(axis=1).sum())} groups have blank utilities (NaN), "
@@ -465,6 +480,41 @@ class BoundJoint:
             )
         self._U[s] = U
         return U
+
+    def terms(self, s: int) -> tuple[dict[str, np.ndarray], np.ndarray]:
+        """What the utilities of size class s have beside the members' own, (groups, combinations): what each
+        coefficient of the member model's file multiplies, by its name, and the sum of the rest."""
+        c, rules = self.classes[s], self.spec.interactions
+        shape = (len(c["groups"]), len(c["alts"]))
+        found: dict[str, np.ndarray] = {}
+        fixed = np.zeros(shape)
+        files = [Path(p).resolve() for p in (self.spec.coefficients, self.compiled.member.spec.coefficients) if p]
+        mine = len(files) == 2 and files[0] == files[1]
+        for _S, rule, takes in self._interaction_terms(s):
+            for a in range(self.A):
+                for i in np.unique(rule[:, a][rule[:, a] >= 0]).tolist():
+                    where = np.outer(rule[:, a] == i, takes[a])
+                    if mine:
+                        found.setdefault(rules[i].coef, np.zeros(shape))[where] += 1
+                    else:
+                        fixed[where] += self.compiled.coefficients[rules[i].coef]
+        op = self.spec.option
+        if op is not None:
+            opt = c["option"]
+            if self.option_utilities is not None:
+                fixed[:, opt] += self._member_part(s, self.option_utilities)[:, opt]
+            for when, coef in op.terms:
+                fixed += np.where(self._holds(s, when) & opt[None, :], self.compiled.coefficients[coef], 0.0)
+        return found, fixed
+
+    def party(self, s: int, chosen: np.ndarray) -> Party:
+        """Size class s for a fit. chosen: the combination each of its groups took, -1 for none of them."""
+        c = self.classes[s]
+        terms, fixed = self.terms(s)
+        return Party(
+            c["groups"], c["rows"], self._member_bound, c["alts"], self.alternative_labels(s), self.utilities(s), chosen,
+            terms, fixed,
+        )  # fmt: skip
 
     def _holds(self, s: int, rule: CountExpression) -> np.ndarray:
         """Where a count expression of the spec holds: (groups, alternatives)."""

@@ -1,6 +1,6 @@
 name: nightly
 
-# Fits the 12 models of examples/mtc_estimation to ActivitySim's example survey and compares the estimates with the ones
+# Fits the 24 models of examples/mtc_estimation to ActivitySim's example survey and compares the estimates with the ones
 # ActivitySim publishes and with those in the example's README. It downloads 97 MB, so it is not part of tests.yml.
 # A night is skipped when nothing but documentation changed on main since the last run that passed, so a failed night is
 # run again until it passes. GitHub emails the last person who changed the schedule when a night fails.
@@ -76,7 +76,7 @@ jobs:
       - name: Build the example
         run: uv run python examples/mtc_estimation/build.py work
 
-      - name: Fit its 12 models and compare
+      - name: Fit its 24 models and compare
         run: uv run pytest -q -n 0 --runbenchmark -m benchmark tests/test_example_mtc_estimation.py
         env:
           CHOICEGRAPH_ESTIMATION_WORK: work

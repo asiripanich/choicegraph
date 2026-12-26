@@ -19,16 +19,20 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
   names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
 - Find rows by key: `positions`, and `key_text` and `key_texts` (a value and a column as the text that codes are compared by).
+- Be fitted to a survey where the members of a group choose together: `Party`, `LeftOut`, `NOT_OBSERVED`, `TOO_LARGE`,
+  `MOST`, and `blank_keys` (the members a model has no utilities for).
 - Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`.
 - Write files: the module `outputs`, and `write_omx`.
 """
 
 from ._yaml import read_spec_yaml, read_yaml
+from .blank_keys import blank_keys
 from .core.choices import expected
 from .core.choices.capacity import Solve
 from .core.choices.choice import METHOD, TAP, ChoiceResult, combine
 from .core.choices.chunks import WORKING_COPIES, row_chunks
 from .core.choices.models import ExtensionModel
+from .core.choices.party import MOST, NOT_OBSERVED, TOO_LARGE, LeftOut, Party
 from .core.choices.shadow_targets import ShadowTargets
 from .core.packages.decl import Declarations
 from .core.packages.extensions import ExtensionStep, Kind, extension_model, never
@@ -77,7 +81,11 @@ __all__ = [
     "ExtensionStep",
     "Kind",
     "Layout",
+    "LeftOut",
+    "MOST",
+    "NOT_OBSERVED",
     "OdMatrices",
+    "Party",
     "RandomStreams",
     "ShadowPrices",
     "ShadowTargets",
@@ -86,8 +94,10 @@ __all__ = [
     "StepContext",
     "StepStream",
     "TAP",
+    "TOO_LARGE",
     "alt_keys",
     "apply_numpy",
+    "blank_keys",
     "as_coef_table",
     "check_bind",
     "combine",

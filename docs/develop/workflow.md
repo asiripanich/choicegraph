@@ -39,8 +39,8 @@ looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari i
 command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
 in `tests/data/asim_estimation/`.
 
-The nightly job fits, when code changed, the 12 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
-compare with for cars, parking and four of the destination models. The log-likelihoods of all 12 must stay as recorded in
+The nightly job fits, when code changed, the 24 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
+compare with for cars, parking and four of the destination models. The log-likelihoods of all 24 must stay as recorded in
 `tests/test_example_mtc_estimation.py`: when a change moves them on purpose, change them there and in the example's README.
 
 </details>

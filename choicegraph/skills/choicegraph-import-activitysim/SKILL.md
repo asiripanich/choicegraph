@@ -42,10 +42,12 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    - *Notes*: settings the import changed (`households_sample_size` is left out: `--sample N` says it for a run;
      `recode_columns` is not applied, so zone ids stay as in the file), and settings it does not read
      (`the import does not read ...`). Go through the second kind one by one: each is a rule of the ActivitySim model
-     that the project does not have yet. `use_shadow_pricing: True` is one: add a `shadow_pricing:` block to the specs of the
-     location models. A third kind names a row that converts but may not do what it seems to: it holds the number of a zone
+     that the project does not have yet. A third kind names a row that converts but may not do what it seems to: it holds the number of a zone
      (`home_zone_id < 10`) where ActivitySim numbers the zones itself, or a number that overflows in ActivitySim. Tell the
      user of these, as ActivitySim's result is probably not what the author of the row meant.
+   - *Shadow prices*: with `use_shadow_pricing: True` the import writes a `shadow_pricing:` block in the specs of the location
+     models, from `shadow_pricing.yaml`. A note says where the project differs (`ctramp` and `daysim` scale the size terms to the
+     choosers, saved prices are not read), or why a model has no block: then write it with the `choicegraph-specs` skill.
    - *Unavailable (-999)*: rows that became `availability:` rules. Information, not work, unless a
      -999 was a calibrated value (then put the term back as a coefficient).
    - *Constants*: names made into `c.name` in `constants.yaml`.
@@ -53,7 +55,6 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    `choicegraph-specs` skill, delete `not_imported:` when its list is done, and run `choicegraph lint OUT`. Known cases:
    - A model from a region's own Python in `extensions/` (SEMCOG's university models) is not imported,
      and the importer reads only ActivitySim 1.6. Tell the user; do not write those models.
-   - 3-zone transit (TVPB) is not supported. Tell the user.
    - A `rename_columns` entry whose column the input file lacks: ActivitySim skips it, choicegraph
      stops the run. The import leaves the entry out if the file is in the `data` folder beside the configs.
      Else delete that line under `inputs.TABLE.rename`.

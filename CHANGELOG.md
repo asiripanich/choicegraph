@@ -138,6 +138,11 @@ did in 0.1.0, except where a fix below says otherwise. The first run after the u
   projects run every step on the data that ActivitySim ships. The import now writes the vehicle type and allocation models, school
   escorting with its steps, and the disaggregate accessibilities with their templates. SEMCOG's four university models are left out on
   purpose, and the report says what each of them does and which column stays blank without it.
+- Shadow prices come over too: with `use_shadow_pricing: True` the import writes `shadow_pricing.yaml` as a `shadow_pricing:` block in the
+  specs of the location models, for all three of ActivitySim's methods. It left them out and said so in a note.
+- Two new models of work at home during the day, `telework_arrangement` (who) and `telework_duration` (for how long), as in ActivitySim's
+  main version after 1.6.0. The import writes them, with the hours as the column `telework_duration_hours`. On ActivitySim's 5,000 example
+  households all 5,735 choices were the same ([Telework](docs/extensions/activitysim/telework.md)).
 - `left(x, 2)` and `to_number(x)` in expressions: the first letters of a text code, and the number that it is.
 - `activitysim.school_escort_participants` takes the cut-off ages and the weights of ActivitySim's `school_escorting.yaml` under `with:`,
   and the import writes them. The other settings of that file that differ from ActivitySim's own numbers are in the report.
@@ -256,7 +261,9 @@ Import a folder again to get the changes below: a project that an earlier versio
   writes the data and fits nothing. `choicegraph lint --estimation NAME` checks the files without data. Models are fitted
   in the order listed, a destination with the logsum of the tour mode values fitted before it. Destinations are fitted over
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
-  corrected for the draws, for regions with tens of thousands of zones. `examples/mtc_estimation` fits 12 models to the
+  corrected for the draws, for regions with tens of thousands of zones. Models that choose in rounds (tour scheduling,
+  trip destination) see the hours that were free at their turn, and a household's day patterns and the party of a joint tour are fitted
+  as one choice. `examples/mtc_estimation` fits 24 models to the
   survey of ActivitySim's estimation example and compares the answers with ActivitySim's.
 - `--accept` is the same code for `calibrate` and `estimate`: both write to the same files in the same way, say which rows of each
   file changed, and put every file back when the project does not read as it should with them.

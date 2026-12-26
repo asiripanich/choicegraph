@@ -34,14 +34,23 @@ from .bundle import CORRECTION, Bundle
 from .fit import ROUNDING, Choosers, Data, Point, Support
 
 BLOCK = 1 << 17  # rows worked on at a time, so that they stay near the processor
+MANY = 15  # coefficients, above which a table of alternatives is held in memory where it fits
+HELD_GB = 2.0
 COPIES = 2.5  # what a thread holds, in sizes of the columns of its file
 
 
 def open_data(bundle: Bundle, takes: np.ndarray, n_parameters: int, budget_gb: float | None = None) -> Choosers:
-    """The bundle for the likelihood, the way that fits it. budget_gb: the memory it may use, None: no limit."""
+    """The bundle for the likelihood, the way that fits it. budget_gb: the memory it may use, None: no limit.
+
+    A model with many coefficients over a short table (the hours of a tour) goes in memory like one with named
+    alternatives: `Zones` adds up each two of its columns, one after the other."""
     listed = isinstance(bundle.about["alternatives"], list)
     if listed or bundle.about["nests"]:
         return Data(bundle, takes, n_parameters)
+    if bundle.about.get("sample") is None and not bundle.sizes and len(bundle.about["coefficients"]) > MANY:
+        rows = pl.scan_parquet(bundle.files()).select(pl.len()).collect().item() if bundle.files() else 0
+        if 24 * rows * len(bundle.about["coefficients"]) / 1e9 <= min(HELD_GB, budget_gb or HELD_GB):
+            return Data(bundle, takes, n_parameters)
     return Zones(bundle, takes, n_parameters, budget_gb)
 
 
