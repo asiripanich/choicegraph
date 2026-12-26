@@ -10,6 +10,10 @@ model computed beforehand.
 
 ## A change, start to finish
 
+```{raw} html
+:file: _generated/showcase/video-try-the-app.html
+```
+
 The strip at the top of the demo leads you through these three steps, in about a minute:
 
 1. **Change a number.** Make cycling more attractive in `tour_mode_choice`, for households with a car for every worker.

@@ -159,6 +159,14 @@ VIDEOS = (
         commit="49711aa85b725f5dfd39e37161324eb21106607d",
         section="#tours-in-rounds",
     ),
+    Video(
+        "try-the-app",
+        "Try the app in your browser",
+        "0:53",
+        "demo",
+        "Change a number, run it and compare, in a demo with nothing to install.",
+        commit="9e46f19ea9871625ce310b5bd124bc2128ba1bb7",
+    ),
 )
 
 
