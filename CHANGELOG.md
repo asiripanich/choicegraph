@@ -154,6 +154,8 @@ can change between releases, and no compatibility shims are kept.
 - School and workplace location with `ctramp` or `daysim` shadow prices read the mode choice logsum of a zone that a person draws again from the
   round before. Over 10 rounds for 500,000 MTC households the two steps took 132 s in place of 190 s, and 141 s in place of 160 s with
   `method: monte_carlo`. The choices are the same. An extension's kind that runs its model in rounds can do so too, with `KeptLogsums`.
+- A project that changes thousands of coefficient rows, as an accepted estimation can, loads and lints at once: with 12,000 changed rows `lint`
+  took 18 seconds, now 2. The time went with the square of the rows.
 
 ## 0.2.0 (2026-12-26)
 

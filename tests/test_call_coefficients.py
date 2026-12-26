@@ -149,6 +149,17 @@ def test_a_change_of_several_keys_is_one_row_over_the_rows_that_had_them():
         coef_edit.override_table("m", table, {}, [], both)
 
 
+def test_a_change_of_every_row_of_a_large_csv_is_quick():
+    """As an accepted estimation gives: the time goes with the rows, not with their square (this test has a time limit)."""
+    n = 10_000
+    rows = {"name": ["a"] * n + ["b"], "index": [str(i) for i in range(n)] + ["*"], "value": [1.0] * (n + 1)}
+    changes = pl.DataFrame(rows).head(n).with_columns(value=pl.lit(2.0))
+    table = _normalise_coefs(pl.DataFrame(rows))
+    new = coef_edit.override_table("m", table, {"a": (False, {1}), "b": (False, {1})}, [], changes)
+    assert new.select("name", "index").equals(table.select("name", "index"))
+    assert new["value"].to_list() == [2.0] * n + [1.0]
+
+
 def test_a_lone_star_row_is_changed_as_the_file_has_it():
     """It matches an index of any number of keys, also where the coefficient is read with two of them."""
     table = _normalise_coefs(

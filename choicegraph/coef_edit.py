@@ -116,29 +116,44 @@ def override(compiled: CompiledModel, changes) -> pl.DataFrame:
 def override_table(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str], changes) -> pl.DataFrame:
     """A coefficient table with the changes applied: `model` is its name for messages, `reads` how the spec reads
     each coefficient."""
-    rows = [(row, _keys(row["index"], row["alt"])) for row in table.iter_rows(named=True)]
-    for new in _parse(model, table, reads, alternatives, changes).iter_rows(named=True):
-        change = _keys(new["index"], new["alt"])
-        out, done = [], False
-        for row, keys in rows:
-            if row["name"] != new["name"] or not set(keys) & set(change):
-                out.append((row, keys))
-                continue
-            if not done:
-                as_written = set(keys) == set(change)  # the row keeps its place and its layout
-                out.append(({**(row if as_written else new), "value": new["value"]}, change))
-                done = True
-            # a row for several keys keeps the others, each as a row of its own
-            for k in keys:
-                if k not in change:
-                    out.append(({**row, "index": KEY_SEP.join(k[:-1] if row["alt"] else k)}, [k]))
-        if not done:
-            same = [i for i, (r, _) in enumerate(out) if r["name"] == new["name"]]
-            wild = [i for i in same if "*" in out[i][0]["index"].split(KEY_SEP)]
-            at = wild[0] if wild else (same[-1] + 1 if same else len(out))  # above the wildcard rows
-            out.insert(at, (new, change))
-        rows = out
-    return pl.DataFrame([row for row, _ in rows], schema=_COLUMNS, orient="row")
+    changed = _parse(model, table, reads, alternatives, changes)
+    names = set(changed["name"])
+    places: list[list[tuple[dict, list[tuple]]]] = []  # for each row of the table, what stands there now, with its keys
+    mine: dict[str, list[int]] = {}  # the places of a changed coefficient
+    holds: dict[tuple, list[int]] = {}  # and of each of its keys: a change looks at these alone
+    for i, row in enumerate(table.iter_rows(named=True)):
+        keys = _keys(row["index"], row["alt"]) if row["name"] in names else []
+        places.append([(row, keys)])
+        mine.setdefault(row["name"], []).append(i)
+        for key in keys:
+            holds.setdefault((row["name"], key), []).append(i)
+    for new in changed.iter_rows(named=True):
+        name, change = new["name"], _keys(new["index"], new["alt"])
+        found = sorted({i for key in change for i in holds.get((name, key), ())})
+        done = False
+        for i in found:
+            out = []
+            for row, keys in places[i]:
+                if not set(keys) & set(change):
+                    out.append((row, keys))
+                    continue
+                if not done:
+                    as_written = set(keys) == set(change)  # the row keeps its place and its layout
+                    out.append(({**(row if as_written else new), "value": new["value"]}, change))
+                    done = True
+                # a row for several keys keeps the others, each as a row of its own
+                for k in keys:
+                    if k not in change:
+                        out.append(({**row, "index": KEY_SEP.join(k[:-1] if row["alt"] else k)}, [k]))
+            places[i] = out
+        if not done:  # a key that it does not have goes above its wildcard rows, or else to its end
+            there = [(i, j, row) for i in mine[name] for j, (row, _) in enumerate(places[i])]
+            wild = next(((i, j) for i, j, row in there if ANY in row["index"].split(KEY_SEP)), None)
+            i, j = wild or (there[-1][0], there[-1][1] + 1)
+            places[i].insert(j, (new, change))
+            found = [i]
+        holds |= {(name, key): found[:1] for key in change}
+    return pl.DataFrame([row for place in places for row, _ in place], schema=_COLUMNS, orient="row")
 
 
 def _route(compiled: CompiledModel, changes) -> tuple[object, dict[str, object]]:
