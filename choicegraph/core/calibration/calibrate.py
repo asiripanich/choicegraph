@@ -32,12 +32,9 @@ summary in the pass is added to the expected values; the rows it changed answer 
 from __future__ import annotations
 
 import ast
-import codecs
-import csv
 import difflib
 import functools
 import gc
-import io
 import shutil
 import time
 from collections.abc import Callable, Collection
@@ -49,7 +46,7 @@ import numpy as np
 import polars as pl
 
 from ... import coef_edit
-from ...engine import ALT_COLUMN, KEY_SEP, CompiledModel, index_patterns
+from ...engine import KEY_SEP, index_patterns
 from ...errors import DataError, SpecError
 from ...machine.files import insist
 from ...spec import ChoiceModel
@@ -59,10 +56,11 @@ from ..packages.extensions import find_kind
 from ..project import Project, with_rows
 from ..reporting.progress import within
 from ..saved import runs
-from ..settings import calibration, coefficient_rows, parameters
+from ..settings import calibration, coefficient_rows, fitted, parameters, scenarios
 from ..settings.calibration import Calibration, link_of
 from ..settings.options import STATE_OPTION
 from ..settings.parameters import Cell, Group
+from ..settings.project_decl import ProjectDecl
 from ..steps.call import ModelCall
 from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep
@@ -1142,18 +1140,6 @@ def _weighs(s: Summary, found: list[Driver]) -> list[str]:
     ]
 
 
-def _coefficients(project: Any, compiled: Any) -> tuple[pl.DataFrame, Path] | None:
-    """(the coefficients a model reads, the file they are in): a plain model's, or those of a kind's own model that
-    says which cells it reads (CompiledJoint); None for a model with none."""
-    if isinstance(compiled, CompiledModel):
-        if not compiled.spec.coefficients:
-            return None
-        return compiled.coefficients, project._own_file(compiled.spec.coefficients)
-    if getattr(compiled, "coefficients_path", None):
-        return compiled.coefficient_table, project._own_file(compiled.coefficients_path)
-    return None
-
-
 def plan(project: Any, cal: Calibration) -> Plan:
     """Check a calibration against the project and say what it will do. Raises SpecError on what cannot run."""
     steps = {step.label: (position, pkg, step) for position, pkg, step in _model_steps(project)}
@@ -1163,7 +1149,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         if model not in steps:
             continue  # parameters.groups names the closest
         compiled = project._compiled(steps[model][2])[1]
-        own = _coefficients(project, compiled)
+        own = fitted.table_of(project, compiled)
         if own is not None:
             tables[model], files[model] = own
         elif "kind" in steps[model][2].options:
@@ -1831,7 +1817,7 @@ def run(
     keep_state = Project(decl, packages, options, build=False)._save_state  # as the user set it, not as a pass runs
     project = Project(decl, packages, {**options, STATE_OPTION: True}, run_id=run_name, run_dir=work / "pass1")
     at = plan(project, cal)
-    calibration.clear_scenario(root, cal.name)  # the file is checked: this calibration takes the place of the last
+    calibration.scenario(root, cal.name).clear()  # the file is checked: this calibration takes the place of the last
     k = len(at.shifts)
     target = np.concatenate([m.rows["target"].to_numpy() for m in at.matched])
     tolerance = np.concatenate([m.rows["tolerance"].to_numpy() for m in at.matched])
@@ -2212,7 +2198,7 @@ def file_of(project: "Project", at: Plan) -> Callable[[Cell], str]:
     def shown(cell: Cell) -> str:
         path = at.files[cell.model]
         row = given.get(path, {}).get((cell.name, _joined(cell.index, cell.alt)))
-        return _shown(path if row is None else row.source, project.decl)
+        return fitted.Edits(project.decl).shown(path if row is None else row.source)
 
     return shown
 
@@ -2231,12 +2217,6 @@ def _given(project: "Project") -> dict[Path, dict[tuple[str, str], coefficient_r
 def _joined(index: str, alt: str) -> str:
     """A cell's place as a CSV of changed rows writes it: the index, with the alternative last."""
     return KEY_SEP.join(k for k in (index, alt) if k)
-
-
-def _shown(path: Path, decl) -> str:
-    """A file from the project's folder when it is inside it."""
-    root = decl.config.resolve()
-    return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
 
 # ---------------------------------------------------------------------------- accept
@@ -2277,13 +2257,13 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
         cells_file = before / FOLDER / "cells.csv"  # a run of the scenario that stopped: the calibration waits there
     if not cells_file.is_file():
         raise SpecError(f"{said}: {run_folder} has no {FOLDER}/cells.csv; run `choicegraph calibrate {cal.name}` first")
-    scenario = calibration.scenario_file(decl.root, cal.name)
-    if not calibration.ours(scenario):
+    held = calibration.scenario(decl.root, cal.name)
+    if not held.there:
         raise SpecError(
             f"{said}: the project has no scenarios/{cal.name}.yaml written by the "
             f"calibration: its shifts were accepted already, or it moved nothing"
         )
-    made_by, run_name = calibration.run_of(scenario), Path(run_folder).name
+    made_by, run_name = calibration.run_of(held.path), Path(run_folder).name
     if made_by != run_name:
         again = "" if made_by == cal.name else f" --name {made_by}"
         raise SpecError(
@@ -2293,67 +2273,43 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     cells = pl.read_csv(
         cells_file, schema_overrides={"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
     ).with_columns(pl.col("index").fill_null(""), pl.col("alt").fill_null(""))
-    cells, lines = _as_in_scenario(cells, scenario, said)
+    cells, lines = _as_in_scenario(cells, held, said)
     light = Project(decl, None, build=False)
-    steps = {step.label: step for _, _, step in _model_steps(light)}
+    steps = {step.label: (pkg, step) for _, pkg, step in _model_steps(light)}
+    for name in cells["model"].unique(maintain_order=True):
+        if name not in steps:
+            raise SpecError(f"{said}: the run has no model {name} any more")
+    packages = {name: pkg.name for name, (pkg, _) in steps.items()}
+    unlike = (
+        f"{said}: {{cell}} is {{now}} now, not the {{value}} the calibration started from; run the calibration again"
+    )
+    fitted.check(light, packages, cells, "before", unlike)
     own, given = decl.config.resolve(), _given(light)
-    top = own / "project.yaml"
-    texts: dict[Path, bytes] = {}  # every file's new text, made before any is written
+    edits = fitted.Edits(decl, lines=lines)
     for (name,), part in cells.group_by(["model"], maintain_order=True):
-        model = str(name)
-        if model not in steps:
-            raise SpecError(f"{said}: the run has no model {model} any more")
-        own_rows = _coefficients(light, light._compiled(steps[model])[1])
-        if own_rows is None:
-            raise SpecError(f"{said}: {model} reads no coefficients file any more")
-        table, path = own_rows
-        now = {(r["name"], r["index"] or "", r[ALT_COLUMN] or ""): r["value"] for r in table.iter_rows(named=True)}
-        in_file: list[dict] = []
-        in_rows: list[dict] = []
+        pkg, step = steps[str(name)]
+        _, path = fitted.table_of(light, light._compiled(step)[1])  # type: ignore[misc]  # it has the cells
+        in_file: dict = {}
+        in_rows = []
         for r in part.filter((pl.col("after") - pl.col("before")).abs() > 0).iter_rows(named=True):
-            have, at = now.get((r["name"], r["index"], r["alt"])), _joined(r["index"], r["alt"])
-            if have is None or abs(have - r["before"]) > 1e-9 * max(1.0, abs(r["before"])):
-                raise SpecError(
-                    f"{said}: {path.name}: {r['name']}[{at}] is {have} now, not the "
-                    f"{r['before']} the calibration started from; run the calibration again"
-                )
-            changed = (r["name"], at) in given.get(path, {})
-            (in_file if path.is_relative_to(own) and not changed else in_rows).append(r)
+            at = _joined(r["index"], r["alt"])
+            if path.is_relative_to(own) and (r["name"], at) not in given.get(path, {}):
+                in_file[coefficient_rows.row(r["name"], r["index"]), r["alt"] or "value"] = r["after"]
+            else:
+                in_rows.append((r["name"], at, r["after"]))
         if in_file:
-            texts[path] = _edited(path.read_bytes(), path.name, pl.DataFrame(in_file))
-            lines.append(f"{_shown(path, decl)}: {len(in_file)} cells written")
-        if not in_rows:
-            continue
-        mine = {k: g for k, g in given.get(path, {}).items() if g.layer == own}  # this project's own rows of the file
-        there = [r for r in in_rows if (r["name"], _joined(r["index"], r["alt"])) in mine]
-        for source in dict.fromkeys(mine[r["name"], _joined(r["index"], r["alt"])].source for r in there):
-            rows = [
-                {**r, "name": mine[k].written, "index": k[1], "alt": ""}
-                for r in there
-                if mine[k := (r["name"], _joined(r["index"], r["alt"]))].source == source
-            ]
-            texts[source] = _edited(texts.get(source) or source.read_bytes(), source.name, pl.DataFrame(rows))
-            lines.append(f"{_shown(source, decl)}: {len(rows)} rows written")
-        new = [(r["name"], _joined(r["index"], r["alt"]), r["after"]) for r in in_rows if r not in there]
-        if not new:
-            continue
-        named = [n.file for n in decl.changed_rows if n.model == model and Path(n.by).parent.resolve() == own]
-        if named:
-            source, head = named[-1], texts.get(named[-1]) or named[-1].read_bytes()
-        else:
-            source, head = _free(own / coefficient_rows.KEY, model), b"name,index,value\n"
-            texts[top] = coefficient_rows.named(
-                (texts.get(top) or top.read_bytes()).decode("utf-8"), model, source.relative_to(own).as_posix()
-            ).encode("utf-8")
-            lines.append(f"project.yaml: {coefficient_rows.KEY}: names {_shown(source, decl)} for {model}")
-        texts[source] = _added(head, new)
-        lines.append(f"{_shown(source, decl)}: {len(new)} rows added")
-    for path, data in texts.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
-    calibration.clear_scenario(decl.root, cal.name)
-    lines.append(f"scenarios/{cal.name}.yaml taken away: the project itself is calibrated now")
-    return lines
+            edits.csv(path, in_file)
+            edits.lines.append(f"{edits.shown(path)}: {len(in_file)} cells written")
+        if in_rows:
+            edits.rows(decl.with_named(pkg), pkg.relative(path), str(name), in_rows)
+
+    def right() -> None:
+        now = Project(ProjectDecl.load(decl.root, flow=decl.flow), build=False)
+        fitted.check(now, packages, cells, "after", f"{said}: {fitted.NOT_THERE}")
+
+    edits.write(right)
+    held.clear()
+    return [*lines, f"scenarios/{cal.name}.yaml taken away: the project itself is calibrated now"]
 
 
 class Previous:
@@ -2381,30 +2337,28 @@ class Previous:
     @classmethod
     def keep(cls, root: Path, name: str, saved) -> "Previous":
         """Take over the run that `saved` (a launch.Saved that has begun) set aside, and keep the scenario."""
-        import yaml
-
         out = cls(root, name, saved.replaced)
         saved.replaced = None  # the calibration settles it, not the run
-        aside, scenario = out._aside, calibration.scenario_file(root, name)
+        aside, held = out._aside, calibration.scenario(root, name)
         if aside is not None and aside.is_dir():  # left by a calibration that was killed: its scenario is the last
             out.recovered = True
             out._put_scenario_back({f.name: f.read_bytes() for f in aside.iterdir()})
             shutil.rmtree(aside)
-        if not calibration.ours(scenario):
+        if not held.there:
             return out
-        named = ((yaml.safe_load(scenario.read_text(encoding="utf-8")) or {}).get("coefficients") or {}).values()
-        files = [scenario.name, *(str(f) for f in named if (scenario.parent / str(f)).is_file())]
+        there = held.path.parent
+        files = [held.path.name, *(str(f) for f in held.files().values() if (there / str(f)).is_file())]
         if aside is None:
-            out.files = {f: (scenario.parent / f).read_bytes() for f in files}
+            out.files = {f: (there / f).read_bytes() for f in files}
             return out
         aside.mkdir(parents=True)
         for file in files:
-            shutil.copy2(scenario.parent / file, aside / file)
+            shutil.copy2(there / file, aside / file)
         return out
 
     def _put_scenario_back(self, files: dict[str, bytes]) -> None:
-        calibration.clear_scenario(self.root, self.name)
-        there = calibration.scenario_file(self.root, self.name).parent
+        calibration.scenario(self.root, self.name).clear()
+        there = calibration.scenario(self.root, self.name).path.parent
         for file, body in files.items():
             there.mkdir(parents=True, exist_ok=True)
             (there / file).write_bytes(body)
@@ -2428,20 +2382,16 @@ class Previous:
         self.replaced = None
 
 
-def _as_in_scenario(cells: pl.DataFrame, scenario: Path, said: str) -> tuple[pl.DataFrame, list[str]]:
+def _as_in_scenario(cells: pl.DataFrame, held: fitted.Held, said: str) -> tuple[pl.DataFrame, list[str]]:
     """The cells with the values the scenario holds now: what `run --scenario` runs is what is accepted, a row changed
     or taken out of the scenario's CSVs by hand included. A row the calibration did not move is refused. Returns the
     cells and a line for each value that is not the calibration's."""
-    import yaml
-
-    files = (yaml.safe_load(scenario.read_text(encoding="utf-8")) or {}).get("coefficients") or {}
     have: dict[tuple[str, str, str], float] = {}
-    for model, file in files.items():
-        path = scenario.parent / str(file)
+    for model, file in held.files().items():
+        path = held.path.parent / str(file)
         if not path.is_file():
-            raise SpecError(f"{said}: scenarios/{scenario.name} names {file}, which is not there")
-        table = pl.read_csv(path, schema_overrides={"name": pl.String, "index": pl.String, "value": pl.Float64})
-        for name, index, value in table.select("name", pl.col("index").fill_null(""), "value").iter_rows():
+            raise SpecError(f"{said}: scenarios/{held.path.name} names {file}, which is not there")
+        for name, index, value in scenarios.read_coefficients(path, held.path.name).iter_rows():
             have[(str(model), str(name), str(index))] = float(value)
     lines: list[str] = []
     after: list[float] = []
@@ -2468,64 +2418,3 @@ def _as_in_scenario(cells: pl.DataFrame, scenario: Path, said: str) -> tuple[pl.
             f"calibration moved: take them out of the scenario, or change the coefficients file itself"
         )
     return cells.with_columns(pl.Series("after", after, dtype=pl.Float64)), lines
-
-
-def _free(folder: Path, model: str) -> Path:
-    """A CSV for the changed rows of a model, that is not there yet."""
-    out, k = folder / f"{model}.csv", 2
-    while out.exists():
-        out, k = folder / f"{model}_{k}.csv", k + 1
-    return out
-
-
-def _added(data: bytes, rows: list[tuple[str, str, float]]) -> bytes:
-    """A CSV of changed rows with these rows at its end, and every line it has as it is."""
-    text = data.decode("utf-8")
-    end = "\r\n" if "\r\n" in text else "\n"
-    lines = text.splitlines()
-    first = next(n for n, line in enumerate(lines) if line.strip() and not line.lstrip().startswith("#"))
-    header = [c.strip().lstrip("\ufeff") for c in next(csv.reader([lines[first]]))]
-    if "index" not in header:  # its rows had no index: give them an empty one
-        header.append("index")
-        for n, line in enumerate(lines[first:], first):
-            if line.strip() and not line.lstrip().startswith("#"):
-                lines[n] = line + (",index" if n == first else ",")
-    for name, index, value in rows:
-        given = {"name": name, "index": index, "value": format(value, ".10g")}
-        buffer = io.StringIO()
-        csv.writer(buffer, lineterminator="").writerow([given.get(c, "") for c in header])
-        lines.append(buffer.getvalue())
-    return (end.join(lines) + end).encode("utf-8")
-
-
-def _edited(data: bytes, file: str, moved: pl.DataFrame) -> bytes:
-    """A coefficients CSV with these cells set and every other byte as it is: its line ends, a byte order mark, and
-    the comment lines (also those above the header)."""
-    mark = codecs.BOM_UTF8 if data.startswith(codecs.BOM_UTF8) else b""
-    lines = data[len(mark) :].decode("utf-8").splitlines(keepends=True)
-    written = [n for n, line in enumerate(lines) if line.strip() and not line.lstrip().startswith("#")]
-    header = [c.strip() for c in next(csv.reader([lines[written[0]]]))]
-    wanted: dict[tuple[str, str], list[tuple[str, float]]] = {}
-    for r in moved.iter_rows(named=True):
-        wanted.setdefault((r["name"], r["index"]), []).append((r["alt"] or "value", r["after"]))
-    name_at, index_at = header.index("name"), header.index("index") if "index" in header else None
-    done = set()
-    for n in written[1:]:
-        fields = next(csv.reader([lines[n]]))
-        index = fields[index_at].strip() if index_at is not None and index_at < len(fields) else ""
-        key = (fields[name_at].strip(), index)
-        if key not in wanted or key in done:
-            continue
-        done.add(key)
-        for column, value in wanted[key]:
-            at = header.index(column)
-            fields += [""] * (at + 1 - len(fields))
-            fields[at] = format(value, ".10g")
-        buffer = io.StringIO()
-        csv.writer(buffer, lineterminator="").writerow(fields)
-        lines[n] = buffer.getvalue() + lines[n][len(lines[n].rstrip("\r\n")) :]
-    missing = set(wanted) - done
-    if missing:
-        name, index = sorted(missing)[0]
-        raise SpecError(f"{file}: no row {name},{index} to write a calibrated cell to")
-    return mark + "".join(lines).encode("utf-8")

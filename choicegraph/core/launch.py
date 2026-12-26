@@ -30,7 +30,7 @@ from .reporting.board import Board
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
 from .saved import checkpoints, runs, seeds, state, warm
-from .settings import calibration, coefficient_rows, extends, local, segments
+from .settings import calibration, coefficient_rows, extends, fitted, local, segments
 from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
 from .settings.save import Checkpoint, parse_checkpoints
@@ -228,7 +228,7 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     for problem in aside:
         runlog.say(f"note: {problem}; the run goes on, as it does not read that file")
     decl = request.decl() if request.scenario and not request.resume_from else None
-    if decl is not None and decl.scenario is not None and calibration.ours(decl.scenario.file):
+    if decl is not None and decl.scenario is not None and fitted.written_by(decl.scenario.file, calibration.MARK):
         # a calibration's scenario that a killed pass left as its trial
         name = decl.scenario.name
         said = killed_trial(decl.root, name, runs.run_folder(decl.root, calibration.run_of(decl.scenario.file) or name))
