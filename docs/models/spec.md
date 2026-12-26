@@ -303,7 +303,9 @@ so make them columns in `prepare:` or `derived:`. The same functions work in ent
 expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
 are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
 Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as
-`hh.cars == 1` counts as 1 or 0 in a utility. `x in [6, 7, 8]` and `x not in [...]`
+`hh.cars == 1` counts as 1 or 0 in a utility. So does a column of true and false in arithmetic,
+in `min`, `max`, `clip` and `abs`, and beside a number: `person.worker + person.student - person.retired`
+goes from -1 to 2. `x in [6, 7, 8]` and `x not in [...]`
 test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
 
 ## `for alt in`

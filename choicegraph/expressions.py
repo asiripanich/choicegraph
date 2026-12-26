@@ -173,6 +173,8 @@ class Op:
     own for it (clip is min and max); it takes the arguments and `make(name, *args)`.
     `scalar` is None where the operation has no form for one number (it needs text, or a
     list), which a compiled kernel then refuses.
+    `numbers` is False for a function that takes a value as it is; to the others a true or
+    false value is 1 or 0.
     """
 
     name: str
@@ -181,6 +183,7 @@ class Op:
     polars: Callable[..., pl.Expr]
     scalar: Callable[[Sequence[str]], str] | None = None
     lower: Callable[..., Any] | None = None
+    numbers: bool = True
 
     def takes(self, n: int) -> bool:
         low, high = self.args
@@ -220,10 +223,11 @@ FUNCTIONS: dict[str, Op] = {
             lambda x: np.isnan(np.asarray(x, dtype=float)),
             _pl_isnull,
             _t("np.float64({0} != {0})"),
+            numbers=False,
         ),
         # of text codes ('5617'): the first letters, and the number a text is (missing when it is none)
-        Op("left", (2, 2), _left, lambda x, n: x.cast(pl.String).str.head(n)),
-        Op("to_number", (1, 1), _to_number, lambda x: x.cast(pl.Float64, strict=False)),
+        Op("left", (2, 2), _left, lambda x, n: x.cast(pl.String).str.head(n), numbers=False),
+        Op("to_number", (1, 1), _to_number, lambda x: x.cast(pl.Float64, strict=False), numbers=False),
         # numpy's minimum and maximum: a NaN on either side gives NaN
         Op(
             "min",
@@ -252,6 +256,7 @@ FUNCTIONS: dict[str, Op] = {
             np.where,
             lambda c, a, b: pl.when(c.cast(pl.Boolean)).then(a).otherwise(b),
             _t("({1} if {0} != 0.0 else {2})"),
+            numbers=False,
         ),
         Op(
             "boxcox",
@@ -348,17 +353,47 @@ def apply_numpy(node: ast.AST, ev: Callable[[ast.AST], Any]) -> Any:
     raise TypeError(f"{type(node).__name__} is not an operator or a function")
 
 
-def apply_polars(node: ast.AST, ev: Callable[[ast.AST], pl.Expr], literal: Callable[[ast.AST], Any]) -> pl.Expr:
-    """apply_numpy for Polars expressions. `literal` reads the list after in and not in."""
+def _is_flag(node: ast.AST, column: Callable[[ast.AST], bool]) -> bool:
+    """Whether an expression is true or false in Polars. `column` says it of one that is no operator or function."""
+    if isinstance(node, ast.Compare | ast.BoolOp):
+        return True
+    if isinstance(node, ast.UnaryOp):
+        return isinstance(node.op, ast.Not) or (isinstance(node.op, ast.UAdd) and _is_flag(node.operand, column))
+    if isinstance(node, ast.BinOp):
+        return False
+    if isinstance(node, ast.Constant):
+        return node.value is None or isinstance(node.value, bool)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
+        if node.func.id == "where":
+            return all(_is_flag(value, column) for value in node.args[1:])
+        return node.func.id == "isnull"
+    return column(node)
+
+
+def apply_polars(
+    node: ast.AST,
+    ev: Callable[[ast.AST], pl.Expr],
+    literal: Callable[[ast.AST], Any],
+    flag: Callable[[ast.AST], bool] = lambda leaf: False,
+) -> pl.Expr:
+    """apply_numpy for Polars expressions. `literal` reads the list after in and not in, and `flag` says whether a
+    column holds true and false."""
+
+    def number(n: ast.AST, dtype: type[pl.DataType] = pl.Int64) -> pl.Expr:
+        """n with 1 for true and 0 for false. Polars has no product, difference or minimum of two flags, and it adds
+        them in a type with no number below 0."""
+        return ev(n).cast(dtype) if _is_flag(n, flag) else ev(n)
+
     if isinstance(node, ast.BinOp):
 
-        def number(n: ast.AST) -> pl.Expr:  # a comparison is a flag; Polars does not multiply or add two flags
-            e = ev(n)
-            return e.cast(pl.Float64) if isinstance(n, (ast.Compare, ast.BoolOp)) else e
+        def operand(n: ast.AST) -> pl.Expr:  # Polars has no negative power of a whole number
+            real = isinstance(node.op, ast.Pow) or isinstance(n, ast.Compare | ast.BoolOp)
+            return number(n, pl.Float64 if real else pl.Int64)
 
-        return BINARY[type(node.op)].polars(number(node.left), number(node.right))
+        return BINARY[type(node.op)].polars(operand(node.left), operand(node.right))
     if isinstance(node, ast.UnaryOp):
-        return UNARY[type(node.op)].polars(ev(node.operand))
+        value = number(node.operand) if isinstance(node.op, ast.USub) else ev(node.operand)
+        return UNARY[type(node.op)].polars(value)
     if isinstance(node, ast.BoolOp):
         return BOOLEAN[type(node.op)].polars(*[ev(v) for v in node.values])
     if isinstance(node, ast.Compare):
@@ -371,5 +406,6 @@ def apply_polars(node: ast.AST, ev: Callable[[ast.AST], pl.Expr], literal: Calla
 
         return _chain(node, child, hold, operator.and_)
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
-        return FUNCTIONS[node.func.id].polars(*[ev(a) for a in node.args])
+        function = FUNCTIONS[node.func.id]
+        return function.polars(*[number(a) if function.numbers else ev(a) for a in node.args])
     raise TypeError(f"{type(node).__name__} is not an operator or a function")

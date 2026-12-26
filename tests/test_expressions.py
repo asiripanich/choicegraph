@@ -248,6 +248,58 @@ def test_a_product_of_whole_numbers_does_not_wrap_at_32_bits():
         assert got == eval(text, {"a": 1, "c": SimpleNamespace(feet=5280)})  # our own text
 
 
+OF_NUMBERS = [name for name, (_, kinds) in CASES.items() if set(kinds) == {"n"}]  # which count a flag as 1 or 0
+
+
+@pytest.mark.parametrize("name", OF_NUMBERS)
+def test_a_flag_counts_as_1_or_0_in_every_evaluator(ctx, plain_logsums, name):
+    template, kinds = CASES[name]
+    df = rows("f" * len(kinds))
+    if name in POLARS_FINITE_OPS:  # whole numbers divided by 0 are missing in Polars, not infinite
+        df = df.filter(pl.col("b"))
+    want = reference(OPERATIONS[name], df.cast(pl.Float64))
+    tree = expr.parse(expression(template, len(kinds)), name)
+    got = df.select(expr.to_polars(tree, None, df.schema).alias("v"))["v"]
+    same(got.cast(pl.Float64).to_numpy(), want, name)
+    text = template.format(*[f"chooser.{c}" for c in df.columns])
+    same(bind(text, df).utilities()[:, 0], want, name, rtol=1e-3)  # numpy's log of a flag has 16 bits
+
+    tours = ctx.table("tours")
+    zone_ids, row, zone = every_pair(ctx, tours.height)
+    for args in kernel_arguments("f" * len(kinds)):
+        m = named_model([f"is_a * p.b * ({template.format(*args)})", "is_z * p.b * do.dist"], **A_Z)
+        with np.errstate(all="ignore"):
+            wanted = numpy_logsums(m, ctx, tours, zone_ids, row, zone)
+            kernel = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+        np.testing.assert_allclose(kernel, wanted, rtol=1e-3, equal_nan=True, err_msg=f"{name} {args}")
+
+
+def test_flags_in_a_formula_are_whole_numbers():
+    """Polars adds two flags in a type with no number below 0, and has no product, difference or minimum of them."""
+    df = pl.DataFrame({"a": [True, False, False], "b": [True, True, False], "c": [False, True, True], "n": [3, -1, 0]})
+    df = df.with_columns(pl.col("a").alias("home.open"), pl.col("b").alias("any(members, worker)"))
+    for text, want in (
+        ("a + b - c", [2, 0, -1]),
+        ("a + b - c < 0", [False, False, True]),
+        ("-(a + b)", [-2, -1, 0]),
+        ("a * b", [1, 0, 0]),
+        ("a * (not b)", [0, 0, 0]),
+        ("isnull(n) + isnull(a) - b", [-1, -1, 0]),
+        ("where(a, b, c) - c", [1, 0, 0]),
+        ("where(b, c, None) * b", [0, 1, None]),
+        ("home.open * any(members, worker) - c", [1, -1, -1]),
+        ("a - True", [0, -1, -1]),
+        ("min(max(n > 0, 0), 1)", [1, 0, 0]),
+        ("-(n > 0)", [-1, 0, 0]),
+        ("abs(+a)", [1, 0, 0]),
+        ("a ** n", [1, INF, 1]),
+    ):
+        got = df.select(expr.to_polars(expr.parse(text, "t"), None, df.schema).alias("v"))["v"]
+        assert got.to_list() == want, text
+    tree = expr.parse("a + b - c", "t")
+    assert df.select(expr.to_polars(tree, None, df.schema).alias("v")).schema["v"] == pl.Int64
+
+
 def test_polars_reads_the_list_after_in():
     df = pl.DataFrame({"a": [1.0, 2.5, 0.0, -1.0]})
     for name, template in LIST_CASES.items():

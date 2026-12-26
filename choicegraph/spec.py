@@ -1307,7 +1307,7 @@ def build_grid(raw: dict, id_name: str, where: str):
             raise SpecError(f"{where}.columns.{col}: {sorted(missing)} are not grid columns")
         if cexpr.constants_read(tree):
             raise SpecError(f"{where}.columns.{col}: a grid column cannot read constants (c.name); write the number")
-        table = table.with_columns(cexpr.to_polars(tree).alias(str(col)))
+        table = table.with_columns(cexpr.to_polars(tree, schema=table.schema).alias(str(col)))
     return table
 
 

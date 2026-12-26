@@ -301,7 +301,8 @@ def to_polars(
     constants: "Constants | None" = None,
 ) -> pl.Expr:
     """The expression as a Polars expression. schema: the dtype of each column of the frame it will run on;
-    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type.
+    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type, and
+    a true/false column counts as 1 and 0 in arithmetic.
     constants: the project's, which c.name reads (`Declarations.constants`). They are always handed in, never kept in
     this module: two projects open at once, a base and its scenario, each have their own."""
 
@@ -309,6 +310,10 @@ def to_polars(
         c = pl.col(name)
         wide = None if schema is None or name not in schema else wide_type(schema[name])
         return c if wide is None else c.cast(wide)
+
+    def flag(n: ast.AST) -> bool:
+        """Whether a column, a link path or an aggregate holds true and false."""
+        return schema is not None and schema.get(ast.unparse(n)) == pl.Boolean
 
     def go(n):
         called = n.func.id if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) else None
@@ -331,11 +336,11 @@ def to_polars(
         if isinstance(n, ast.Attribute):
             return column(ast.unparse(n))  # link path, materialised by the store
         if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):
-            return apply_polars(n, go, ast.literal_eval)
+            return apply_polars(n, go, ast.literal_eval, flag)
         if called in AGGREGATES:
             return column(ast.unparse(n))  # aggregate, materialised by the store
         if isinstance(n, ast.Call):
-            return apply_polars(n, go, ast.literal_eval)
+            return apply_polars(n, go, ast.literal_eval, flag)
         raise SpecError(f"unsupported expression {ast.unparse(n)!r}")
 
     return go(tree)
