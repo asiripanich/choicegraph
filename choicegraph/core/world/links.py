@@ -79,12 +79,12 @@ def household_links(decl: Declarations) -> dict[str, list[LinkDecl]]:
     return out
 
 
-def of_households(links: list[LinkDecl], held: Mapping[str, pl.Series]) -> pl.Expr:
+def of_households(links: list[LinkDecl], held: Mapping[str, pl.Series], no_link: bool = False) -> pl.Expr:
     """Whether a row of a table belongs to some households. links: the table's (`household_links`); held: the keys of
-    those households and of the rows found to belong to them, by table."""
+    those households and of the rows found to belong to them, by table; no_link: what to say of a row with no link."""
     none = pl.Series([], dtype=pl.Int64)
     of_link = [pl.col(link.name).is_in(held.get(link.target, none).implode()) for link in links]
-    return pl.coalesce(of_link).fill_null(False)
+    return pl.coalesce(of_link).fill_null(no_link)
 
 
 def check_whole(world: World, held: Mapping[str, pl.Series], others: Callable[[str], pl.Series], part: str) -> None:
@@ -130,9 +130,10 @@ def end_households(world: World, households) -> None:
 
 def end_others(world: World, before: Mapping[str, pl.Series]) -> None:
     """Of the rows added since, which every process of a run in blocks made alike, end those of the other shares: this one
-    keeps the households of its share and what belongs to a household it holds, the first also the rows of no household.
+    keeps the households of its share and what links to a row it holds, the first also the rows that link to nothing.
     before: the keys of the rows there were, by table."""
     assert world._slice is not None
+    first = world._slice[0] == 0
     held: dict[str, pl.Series] = {}
     ends: dict[str, pl.Series] = {}
     for table, links in {HOUSEHOLDS: [], **household_links(world.decl)}.items():
@@ -141,10 +142,8 @@ def end_others(world: World, before: Mapping[str, pl.Series]) -> None:
         rows, keys = world._rows[table], world._rows[table][world.decl.entities[table].key]
         if table == HOUSEHOLDS:
             mine = pl.Series(world._in_slice(keys))
-        elif world._slice[0] == 0:
-            mine = ~rows.select(of_households(links, ends)).to_series()
         else:
-            mine = rows.select(of_households(links, held)).to_series()
+            mine = rows.select(of_households(links, held, no_link=first)).to_series()
         if table in before:
             mine |= keys.is_in(before[table].implode())
         held[table], ends[table] = keys.filter(mine), keys.filter(~mine)

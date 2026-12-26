@@ -8,7 +8,7 @@ import pytest
 
 from choicegraph.core.packages.decl import Declarations
 from choicegraph.core.steps.package_files import load_package
-from choicegraph.core.world.links import end_households, household_links, households_of, linked_keys
+from choicegraph.core.world.links import end_households, end_others, household_links, households_of, linked_keys
 from choicegraph.core.world.store import World, child_keys
 from choicegraph.errors import DataError, SpecError
 
@@ -262,6 +262,27 @@ def _in_shares(w: World, folder: Path) -> list[dict[str, set[int]]]:
     for name, rows in w._rows.items():
         assert sorted(k for share in held for k in share[name]) == rows[key[name]].to_list(), name
     return held
+
+
+def test_rows_that_every_process_adds_to_known_rows_are_in_the_share_of_those(tmp_path):
+    """Tours that a survey file lists by person: each process adds them all, and keeps those of the persons it holds, and
+    the first those of no one. A trip of a tour is where its tour is."""
+    w = _people(tmp_path)
+    w.save(tmp_path / "all")
+    of = [*range(1, 31), None]  # persons 21 to 30 have no household
+    keys = [1000 + i for i in range(31)]
+    held = {}
+    for r in range(3):
+        part = World.load(tmp_path / "all", w.decl, slice=(r, 3))
+        before = {t: rows[w.decl.entities[t].key] for t, rows in part._rows.items()}
+        part.add_rows("tours", pl.DataFrame({"tour_id": keys}), {"person": of})
+        part.add_rows("trips", pl.DataFrame({"trip_id": keys}), {"tour": keys})
+        end_others(part, before)
+        persons = set(part._rows["persons"]["person_id"])
+        held[r] = [t for t in part._rows["tours"]["tour_id"] if t >= 1000]
+        assert held[r] == [k for k, p in zip(keys, of, strict=True) if p in persons or (p is None and r == 0)]
+        assert [t for t in part._rows["trips"]["trip_id"] if t >= 1000] == held[r]
+    assert sorted(sum(held.values(), [])) == keys
 
 
 def test_a_row_of_a_saved_world_is_in_its_households_share_or_the_first(tmp_path):

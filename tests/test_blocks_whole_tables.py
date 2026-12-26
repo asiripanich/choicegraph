@@ -495,6 +495,33 @@ def test_tours_that_a_step_makes_from_the_zones_are_in_the_run_once(tmp_path, bl
     assert_same_choices(one, many)
 
 
+SURVEY_TOURS = """
+
+def survey_tours(step):
+    persons = pl.Series(range(10, 1001, 10))
+    tours = pl.DataFrame({"tour_id": 10**9 + persons, "period": "AM"})
+    step.world.add_rows("tours", tours, {"person": persons})
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "late", [False, True]
+)  # before the shadow pricing, which two processes share, or in the blocks
+def test_tours_that_a_step_adds_for_known_persons_are_where_the_persons_are(tmp_path, late):
+    """The step reads no table that the blocks divide: it takes the persons from a list of its own."""
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    after = "  - model: models/commute_mode.yaml\n" if late else ""
+    step = "  - python: steps.survey_tours\n    reads: [zones]\n    writes: [tours]\n"
+    edit(project / "packages/work/package.yaml", (after or "steps:\n", step + after if late else "steps:\n" + step))
+    edit(project / "packages/work/steps.py", more=SURVEY_TOURS)
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", 4, 2)
+    for run in (one, many):
+        assert run.view("tours").height == 1100 and run.view("tours")["person"].null_count() == 0
+    assert_same_choices(one, many)
+
+
 # ------------------------------------------------------------------ keys of new rows
 MOVE_OUT = """
 
