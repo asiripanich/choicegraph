@@ -48,7 +48,7 @@ from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
-from .links import end_households, end_rows_of_none, household_links, of_households
+from .links import check_whole, end_households, household_links, of_households
 
 if TYPE_CHECKING:
     from .store import World
@@ -298,7 +298,7 @@ def load_inputs(
             had = pl.concat([had, listed.get(table, had.clear())])
             left.dropped[table] = had.filter(~had.is_in(kept[table].implode()))
         if world._slice is not None:
-            mine = _mine(world, table, df[entity.key], links, left.elsewhere, at)
+            mine = _mine(world, table, df[entity.key], links, left.elsewhere)
             df, links = df.filter(mine), {name: ids.filter(mine) for name, ids in links.items()}
         world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
     return left
@@ -310,29 +310,31 @@ def keep_share(world: World, left: LeftOut) -> None:
     (`load_inputs`). The rows of no household are left to the first process."""
     if HOUSEHOLDS not in world._rows or (world._slice is None and not any(k.len() for k in left.dropped.values())):
         return
-    decl, elsewhere, dropped = world.decl, dict(left.elsewhere), {}
-    for table, keys in left.dropped.items():  # less those that the function made again
-        dropped[table] = keys.filter(~keys.is_in(world._rows[table][keys.name].implode()))
-    ends = {}  # found first: ending a row ends the links to it
+    decl, first = world.decl, world._slice is None or world._slice[0] == 0
+    held: dict[str, pl.Series] = {}  # the keys that stay, by table
+    others: dict[str, pl.Series] = {}  # those in other processes
+    ends: dict[str, pl.Series] = {}
+    dropped = {  # those of the files that are not in the run, less those that the function made again
+        table: keys.filter(~keys.is_in(world._rows[table][keys.name].implode())) for table, keys in left.dropped.items()
+    }
     for table, whose in {HOUSEHOLDS: [], **household_links(decl)}.items():
         if table not in world._rows:
             continue
-        key, links = decl.entities[table].key, [link.name for link in decl.one_links(table)]
-        rows, gone = world._rows[table].select(key, *links), []
-        for link in whose:
-            if link.target in dropped:
-                out = rows[link.name].is_in(dropped[link.target].implode()).fill_null(False)
-                gone.append(rows.filter(out)[key])
-                rows = rows.filter(~out)
-        dropped[table] = pl.concat([dropped.get(table, rows[key].clear()), *gone])
-        if world._slice is not None:
-            mine = _mine(world, table, rows[key], {link: rows[link] for link in links}, elsewhere, table)
-            gone.append(rows.filter(~mine)[key])
-        ends[table] = pl.concat([rows[key].clear(), *gone])
-    for table, keys in ends.items():
+        rows, keys = world._rows[table], world._rows[table][decl.entities[table].key]
+        out = [pl.col(link.name).is_in(dropped[link.target].implode()) for link in whose if link.target in dropped]
+        gone = rows.with_columns(gone=pl.any_horizontal(pl.lit(False), *out).fill_null(False))["gone"]
+        if table == HOUSEHOLDS:
+            mine = pl.Series(world._in_slice(keys))
+        else:  # the first process: all but the rows of the others' households
+            belongs = rows.select(of_households(whose, others if first else held)).to_series()
+            mine = ~belongs if first else belongs
+        dropped[table] = pl.concat([dropped.get(table, keys.clear()), keys.filter(gone)])
+        others[table] = pl.concat([left.elsewhere.get(table, keys.clear()), keys.filter(~gone & ~mine)])
+        held[table], ends[table] = keys.filter(~gone & mine), keys.filter(gone | ~mine)
+    if world._slice is not None:
+        check_whole(world, held, others.__getitem__, "process")
+    for table, keys in ends.items():  # last: ending a row ends the links to it
         world.remove(table, keys)
-    if world._slice is not None and world._slice[0]:
-        end_rows_of_none(world)
 
 
 def _mine(
@@ -341,12 +343,10 @@ def _mine(
     keys: pl.Series,
     links: dict[str, pl.Series],
     elsewhere: dict[str, pl.Series],
-    at: str,
 ) -> pl.Series:
     """Which rows go with this process's share of the households, by the links through which a block takes its rows from
-    a save (`share.share_keys`). The keys of the others are kept in `elsewhere`, and a row that another of its links
-    leads to one of them is an error: it belongs in two processes. (A row of no household is in every process here:
-    `keep_share` leaves it to the first.)"""
+    a save (`share.share_keys`). The keys of the others are kept in `elsewhere`. (A row of no household is in every
+    process here: `keep_share` leaves it to the first.)"""
     whose = [link for link in household_links(world.decl).get(table, ()) if link.name in links]
     if table == HOUSEHOLDS:
         mine = pl.Series(world._in_slice(keys))
@@ -355,15 +355,6 @@ def _mine(
     else:
         mine = pl.repeat(True, keys.len(), eager=True)
     elsewhere[table] = pl.concat([elsewhere.get(table, keys.clear()), keys.filter(~mine)])
-    for link, ids in links.items():
-        others = elsewhere.get(world.decl.links[f"{table}.{link}"].target, keys.clear())
-        lost = keys.filter(mine & ids.is_in(others.implode()).fill_null(False))
-        if lost.len():
-            raise DataError(
-                f"{at}: {link} leads to a household that another process holds, in {lost.len():,} rows, e.g. {keys.name} "
-                f"{', '.join(map(str, lost.head(5).to_list()))}. A row is in one process, with a whole household: run "
-                "it with --workers 1"
-            )
     return mine
 
 

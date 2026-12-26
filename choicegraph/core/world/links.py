@@ -3,12 +3,13 @@ belong to a household."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
+from ...errors import DataError
 from ...spec_tree import NAMESPACES, PARAM
 from ..packages.decl import HOUSEHOLDS, Declarations, LinkDecl
 
@@ -86,6 +87,27 @@ def of_households(links: list[LinkDecl], held: Mapping[str, pl.Series]) -> pl.Ex
     return pl.coalesce(of_link).fill_null(False)
 
 
+def check_whole(world: World, held: Mapping[str, pl.Series], others: Callable[[str], pl.Series], part: str) -> None:
+    """Raise DataError when a row of this share of the households links to a row of another share: what is read through
+    the link would be missing here, and is there in one piece. held: the keys of the share's rows, by table; others: those
+    of the rows of a table that the other shares hold; part: what has a share each, process or block."""
+    snap = world.snapshot()
+    for link in world.decl.links.values():
+        if link.source not in held or link.target not in held:
+            continue
+        away = snap.links(link.id).filter(
+            pl.col("source").is_in(held[link.source].implode()), ~pl.col("target").is_in(held[link.target].implode())
+        )
+        if away.height:  # to a row of another share, or to no row, as a step may leave a link
+            away = away.filter(pl.col("target").is_in(others(link.target).implode()))
+        if away.height:
+            raise DataError(
+                f"{link.id} leads to a household that another {part} holds, in {away.height:,} rows, e.g. "
+                f"{world.decl.entities[link.source].key} {', '.join(map(str, away['source'].head(5)))}. A row is in one "
+                f"{part}, with a whole household: run the project in one piece, with --blocks 1"
+            )
+
+
 def partitioned_entities(decl: Declarations) -> frozenset[str]:
     """The tables a run in blocks divides between them: households and every table linked
     to them (persons, tours, trips, vehicles). The others (zones, alternatives) are whole in every block."""
@@ -103,19 +125,6 @@ def end_households(world: World, households) -> None:
         rows = snap.columns(entity, set())
         found[entity] = rows.filter(of_households(links, found))[world.decl.entities[entity].key]
     for entity, keys in found.items():
-        world.remove(entity, keys)
-
-
-def end_rows_of_none(world: World) -> None:
-    """End the rows that belong to no household, of the tables linked to households (a person with no household, and that
-    person's tours)."""
-    snap, key = world.snapshot(), world.decl.entities[HOUSEHOLDS].key
-    held, gone = {HOUSEHOLDS: snap.columns(HOUSEHOLDS, set())[key]}, {}
-    for entity, links in household_links(world.decl).items():
-        rows, key = snap.columns(entity, set()), world.decl.entities[entity].key
-        mine = of_households(links, held)
-        held[entity], gone[entity] = rows.filter(mine)[key], rows.filter(~mine)[key]
-    for entity, keys in gone.items():
         world.remove(entity, keys)
 
 

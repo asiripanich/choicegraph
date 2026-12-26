@@ -176,18 +176,6 @@ def test_a_row_without_its_first_link_is_in_the_share_that_its_other_link_leads_
         assert set(world._rows["lifts"]["rider"]) <= set(world._rows["persons"]["person_id"])
 
 
-@pytest.mark.parametrize("table, link", [("lifts", "rider"), ("visits", "guest")])
-def test_a_row_of_two_households_that_two_processes_hold_is_an_error(tmp_path, table, link):
-    """Neither can hold it whole, and to leave it out would change the run."""
-    with_two_links(tmp_path, [2, 3, 4, 5, 6])
-    other = "visits" if table == "lifts" else "lifts"
-    settings = tmp_path / "project.yaml"
-    settings.write_text(settings.read_text().replace(f"  {other}: {{file: {other}.csv}}\n", ""))
-    assert rows(choicegraph.open(tmp_path), table).height == 5
-    with pytest.raises(DataError, match=f"inputs.{table}: {link} leads to a household that another .* --workers 1"):
-        list(shares(tmp_path))
-
-
 class OneOf(Team):
     """One of the processes that share the households, which hears nothing of the others."""
 
@@ -198,6 +186,36 @@ class OneOf(Team):
 def each_process(root, **options):
     """The project as each of three processes that share the households opens it."""
     return [Project(ProjectDecl.load(root), None, options, team=OneOf(rank, 3)) for rank in range(3)]
+
+
+@pytest.mark.parametrize("table, link", [("lifts", "rider"), ("visits", "guest")])
+def test_a_row_of_two_households_that_two_processes_hold_is_an_error(tmp_path, table, link):
+    """Neither can hold it whole, and to leave it out would change the run."""
+    with_two_links(tmp_path, [2, 3, 4, 5, 6])
+    other = "visits" if table == "lifts" else "lifts"
+    settings = tmp_path / "project.yaml"
+    settings.write_text(settings.read_text().replace(f"  {other}: {{file: {other}.csv}}\n", ""))
+    assert rows(choicegraph.open(tmp_path), table).height == 5
+    with pytest.raises(DataError, match=f"{table}.{link} leads to a household that another process .* --blocks 1"):
+        each_process(tmp_path)
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_row_of_two_households_that_a_data_function_makes_is_an_error_too(tmp_path, own):
+    """Also by a link from a table to itself, which it may not lose without a word either."""
+    project(tmp_path, more="data: data.py:build\n")
+    link = "bikes.same_as" if own else "bikes.lender"
+    more = "  bikes: {key: bike_id, links: {person: {to: persons}, lender: {to: persons}, same_as: {to: bikes}}}\n"
+    (tmp_path / "packages" / "base" / "entities.yaml").write_text(ENTITIES + more)
+    (tmp_path / "data.py").write_text(
+        "import polars as pl\n\n\ndef build(world, **_):\n"
+        f"    ids = pl.Series('bike_id', range(1, {N}))\n"
+        f"    links = {{'person': ids, '{link[6:]}': ids + 1 - ids // {N - 1}}}\n"
+        "    world.add_rows('bikes', pl.DataFrame([ids]), links)\n"
+    )
+    assert rows(choicegraph.open(tmp_path), "bikes").height == N - 1
+    with pytest.raises(DataError, match=f"^{link} leads to a household that another process holds"):
+        each_process(tmp_path)
 
 
 BIKES = """import polars as pl

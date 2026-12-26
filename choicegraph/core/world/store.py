@@ -718,6 +718,7 @@ class World:
         world = cls(decl, skims, streams=streams)
         keep: dict[str, np.ndarray] = {}
         if slice is not None:
+            from .links import check_whole
             from .share import share_keys
 
             world._slice = slice
@@ -739,6 +740,9 @@ class World:
                     lazy = lazy.select([c for c in have if c in wanted])
                 tables[name] = lazy.collect()
         world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_bytes()).items()}
+        if slice is not None and only is None:
+            keys = lambda k: pl.read_parquet(folder / "entity" / f"{k}.parquet", columns=[decl.entities[k].key])
+            check_whole(world, {k: pl.Series(v) for k, v in keep.items()}, lambda k: keys(k).to_series(), "block")
         return world
 
     def memory(self) -> dict[str, int]:

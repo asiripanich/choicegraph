@@ -19,7 +19,7 @@ would set something else.
 
 Only as many blocks as fit the memory budget are alive at once, so the peak follows the size of a block, not of the region.
 A run that fits the memory budget has one block and no shared or combine phase of its own: it is one process, one piece.
-The choices are the same whichever way a run is split.
+The choices are the same whichever way a run is split, and a run that cannot be split so stops and says why.
 
 ## Which option when
 
@@ -96,8 +96,6 @@ What runs where:
   counts of every shadow price round (the choices and prices are those of one process) and the costs behind the mean;
   with `shadow_pricing:` on a choice among entities or for choosers of no household (firms), or `with: pnr`, it stays one
   process and the plan says so. The blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
-  An input table that links to two persons or two households, such as lifts, goes by its first link. When two processes
-  hold the two households of a row, the run stops and asks for `--workers 1`.
 - **Blocks:** each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
   that belongs to no household too: what these choose, and the trips `od_matrices` counts of them, count once in the run.
   A person whose household is empty is in the first block, with that person's tours and trips.
@@ -106,6 +104,10 @@ What runs where:
 
 Some steps can't run in blocks, such as one that counts the choices of every household into the zones. `choicegraph lint --blocks`
 names each of them, and why ([what a step of your own may do](models/write-your-own-step.md#5-blocks-and-chunks)).
+
+A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
+such as a lift with a driver and a rider or a person with a friend, may be in one block and what it links to in another.
+Such a run stops and names the link. `--blocks 1` runs the project in one piece, whatever the memory.
 
 A [demand and supply loop](models/loops.md) repeats the shared and blocks phases in every pass. Blocks do not go with `--from`,
 `--until` or `--checkpoint`.

@@ -273,6 +273,23 @@ def test_a_row_of_a_saved_world_is_in_its_households_share_or_the_first(tmp_path
         assert share["trips"] == {t for t in homes if t <= 10} | of_none | (set() if i else set(range(11, 21)))
 
 
+@pytest.mark.parametrize("link", ["trips.tour", "tours.parent", "households.head"])
+def test_a_row_that_leads_to_another_household_has_no_share(tmp_path, link):
+    """By a second link, by one to its own table and by one to a table further down: what it leads to would be missing."""
+    w, own = _people(tmp_path), np.arange(1, 21)
+    w.link("trips.person", own, own)
+    w.link(link, own, own)
+    w.link(link, [5], [999])  # leads nowhere in one piece too
+    _in_shares(w, tmp_path / "saved")
+    w.link(link, own, np.roll(own, 1))
+    w.save(tmp_path / "crossed")
+    with pytest.raises(DataError, match=f"^{link} leads to a household that another block holds, in .* --blocks 1$"):
+        for i in range(3):
+            World.load(tmp_path / "crossed", w.decl, slice=(i, 3))
+    whole = World.load(tmp_path / "crossed", w.decl, slice=(0, 1))
+    assert all(whole._rows[name].equals(rows) for name, rows in w._rows.items())
+
+
 def test_the_rows_of_a_table_whose_owners_have_no_table_yet_are_in_the_first_share(tmp_path):
     w = _people(tmp_path)
     del w._rows["persons"]
