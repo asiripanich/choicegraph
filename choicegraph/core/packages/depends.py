@@ -83,9 +83,10 @@ class Touched:
     reads: Names = field(default_factory=set)
     writes: Names = field(default_factory=set)
     any_table: bool = False  # its code may read other tables and columns than `reads` has
-    # the links it goes by to other rows, as far as its spec, its settings and its Python name them; None: not worked out,
-    # as the system has problems
+    # the links it goes by to other rows, as far as its spec, its settings and its Python say; None: not worked out, as the
+    # system has problems
     links: Names | None = None
+    named: Names = field(default_factory=set)  # those that its Python names besides, and does not visibly go by
 
     def read(self, where: str, names: Iterable[str]) -> None:
         self.reads |= {(where, n) for n in names}

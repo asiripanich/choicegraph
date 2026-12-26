@@ -69,6 +69,7 @@ class Code:
     world_skims: bool = False  # touches world.skims, current_skims or skim_catalog
     strings: set[str] = field(default_factory=set)  # its texts, and those of what it names at the top of its file
     words: set[str] = field(default_factory=set)  # the names in those texts, docstrings aside, and of its attributes
+    ways: set[str] = field(default_factory=set)  # those that a path in its texts goes through, friend of "friend.age"
     doc: str = ""
     params: list[str] = field(default_factory=list)  # the function's arguments
     log_reads: bool = False  # step.log
@@ -107,6 +108,12 @@ def _with_named(tree: ast.Module, func: ast.FunctionDef) -> list[ast.AST]:
 def _words(values: Iterable[object]) -> set[str]:
     """The names in the texts among these values: friend and age of "friend.age > 30"."""
     return {word for v in values if isinstance(v, str) for word in re.findall(r"[^\W\d]\w*", v)}
+
+
+def _ways(values: Iterable[object]) -> set[str]:
+    """The names that the link paths in the texts among these values go through, friend of "friend.age > 30"."""
+    texts = [v for v in values if isinstance(v, str)]
+    return {word for v in texts for word in re.findall(r"([^\W\d]\w*)\.(?=[^\W\d])", v)}
 
 
 Values = dict[str, list[ast.AST]]  # a name in a step's code -> what it may hold
@@ -348,8 +355,9 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     out.strings |= {name for text in out.strings if _QUERY.search(text) for name in _QUOTED.findall(text)}
     values = _values(code, tree)
     docs = {id(n.value) for n in code if isinstance(n, ast.Expr)}  # a text that is a line of its own is a docstring
-    out.words = _words(n.value for n in code if isinstance(n, ast.Constant) and id(n) not in docs)
-    out.words |= {n.attr for n in code if isinstance(n, ast.Attribute)}
+    texts = [n.value for n in code if isinstance(n, ast.Constant) and id(n) not in docs]
+    out.words = _words(texts) | {n.attr for n in code if isinstance(n, ast.Attribute)}
+    out.ways = _ways(texts)
     out.runs_models = any(isinstance(n, ast.Attribute) and n.attr in ("sandbox", "other_step") for n in code)
     out.model_names = _model_names(code, values)
     writers = {  # names bound by `with step.write_skims() as w`
@@ -510,9 +518,10 @@ class StepChecks:
     made: dict[str, set[str]]  # columns that steps make, by table ("*": any table), shared by the project's steps
     own: dict[str, set[str]] = field(default_factory=dict)  # columns the step has while it runs, for itself alone
     code: Code = field(default_factory=lambda: Code())  # its function, or its then: hook
-    words: set[str] = field(default_factory=set)  # the names in its Python and in its settings
+    words: set[str] = field(default_factory=set)  # the names in its Python
+    ways: set[str] = field(default_factory=set)  # those that a path in its Python goes through
     formulas: set[tuple[str, str]] = field(default_factory=set)  # what its spec reads: (table, household.income)
-    named_columns: Names = field(default_factory=set)  # the columns that its kind says it reads, and that reads: names
+    unseen: Names = field(default_factory=set)  # the columns that code which is not read here says it reads
     says: Contract | None = None  # what its model kind reads and writes
 
     @property
@@ -557,6 +566,7 @@ class StepChecks:
             return
         self._note_code(function)
         self.words |= self.code.words
+        self.ways |= self.code.ways
         if not self.code.found:
             self.report(f"{self.where}: python function {function!r} not found in the package folder")
         for table, verb in self.code.writes:
@@ -659,7 +669,8 @@ class StepChecks:
     def touch(self, c: Contract, models: set[str] | None = None) -> None:
         """Note what a step says it reads and writes. models: those whose choices it reads from the log (none: every
         one)."""
-        self.named_columns |= {(table, column) for table, columns in c.read_columns.items() for column in columns}
+        if c is self.says or not self.code.found:  # a kind, or a step of an extension
+            self.unseen |= {(table, column) for table, columns in c.read_columns.items() for column in columns}
         for name in c.reads:
             head, _, rest = name.partition(".")
             if name in self.decl.entities:
@@ -865,6 +876,7 @@ class StepChecks:
             self._note_code(prep.python)
             code = read_code(self.pkg, prep.python)
             self.words |= code.words
+            self.ways |= code.ways
             if not code.found:
                 self.report(
                     f"{self.where} {model.name}: prepare python function {prep.python!r} not found in the package folder"
@@ -931,28 +943,39 @@ class StepChecks:
                     if line not in self.g.problems:
                         self.report(line)
 
-    def links_read(self) -> Names:
-        """The links a step goes by to other rows, once it is described: those in its spec, in the formulas and the derived
-        columns it reads, and in what its Python and its settings name of the tables they are given. A step of an
-        extension may read every derived column of a table that it reads whole."""
+    def links_read(self) -> tuple[Names, Names]:
+        """The links a step goes by to other rows, once it is described, and those that its Python only names, whose ids it
+        may carry or look a row up by. It goes by those of its spec, of the formulas and the derived columns it reads, and
+        of the paths in the texts of its Python (friend.age). The code of a kind or of an extension is not read here: it may
+        go by any link that it says it reads or its settings name, and read every derived column of a table that it reads
+        whole."""
         t, tables, formulas, columns = self.touched, self.decl.entities, set(self.formulas), set[tuple[str, str]]()
-        links = {(table, name) for table, name in self.named_columns if self.decl.link(table, name)}
-        self.words |= _words(leaves(self.step.options.get("with")))
+        settings, unseen = leaves(self.step.options.get("with")), self.says is not None or not self.code.found
+        told = _words(settings)
+        words, ways = self.words | told, self.ways | _ways(settings) | (told if unseen else set())
+        links = {(table, name) for table, name in self.unseen if self.decl.link(table, name)}
+        named: Names = set()
         given = {table: {name for at, name in t.reads if at == table} for table, _ in t.reads if table in tables}
-        for table in tables if t.any_table else given:
+        among = tables if t.any_table else given
+        for table in among:
             names = given.get(table, set())
             for path in (name for name in names if "." in name):
                 with suppress(SpecError):  # not one
                     cexpr.parse(path)
                     formulas.add((table, path))
             derived = tables[table].derived.keys()
-            if ALL in names and (self.says is not None or not self.code.found):
+            if ALL in names and unseen:
                 names = names | derived
             if ALL in names or t.any_table:
-                names = names | (derived & self.words)
+                names = names | (derived & words)
             columns |= {(table, name) for name in names}
-            links |= {(table, name) for name in self.words if self.decl.link(table, name)}
-        return links | followed(self.decl, formulas, columns)
+            for link in (link for link in self.decl.links.values() if link.source == table):
+                if link.name in ways:
+                    links.add((table, link.name))
+                elif link.name in words and link.target in among:
+                    named.add((table, link.name))
+        links |= followed(self.decl, formulas, columns)
+        return links, named - links
 
     def check_refs(self, where: str, model: ChoiceModel, refs) -> None:
         tables = self._tables_of(model, refs)

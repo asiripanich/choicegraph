@@ -448,10 +448,11 @@ def _describe_steps(
 
 def _note_links(checks: dict[str, StepChecks]) -> None:
     """The links each step goes by to other rows: one whose code runs the models of other steps, by those of any step."""
-    links = {sid: c.links_read() for sid, c in checks.items()}
-    every = set().union(*links.values())
+    found = {sid: c.links_read() for sid, c in checks.items()}
+    every = set().union(*(links for links, _ in found.values()))
     for sid, c in checks.items():
-        c.touched.links = every if c.code.runs_models else links[sid]
+        links, named = found[sid]
+        c.touched.links, c.touched.named = every if c.code.runs_models else links, named
 
 
 def _put_in_order(g: SystemGraph, checks: dict[str, StepChecks]) -> list[Touched]:

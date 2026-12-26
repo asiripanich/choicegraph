@@ -79,6 +79,11 @@ def links_of(decl: Declarations, step: Touched) -> set[str]:
     return set(decl.links) if step.links is None else {f"{table}.{name}" for table, name in step.links}
 
 
+def links_named(step: Touched) -> set[str]:
+    """The links that a step's Python names and does not visibly go by, by their ids."""
+    return {f"{table}.{name}" for table, name in step.named}
+
+
 def read_across(world: World, table: str, formulas: Iterable[str]) -> list[str]:
     """The links that lead out of the world's share, among those these formulas on a table read through."""
     if not world._crossing:
@@ -87,11 +92,24 @@ def read_across(world: World, table: str, formulas: Iterable[str]) -> list[str]:
     return sorted(world._crossing.keys() & {f"{at}.{name}" for at, name in read})
 
 
-def refused(decl: Declarations, link: str, found: Crossing, step: str, part: str) -> DataError:
-    """What to say of a step that reads through such a link. part: what has a share each, process or block."""
+def _leads(decl: Declarations, link: str, found: Crossing, part: str) -> str:
+    """part: what has a share each, process or block."""
     key = decl.entities[decl.links[link].source].key
+    some = ", ".join(map(str, found.some))
+    return f"{link}, which leads to a row that another {part} holds, in {found.rows:,} rows, e.g. {key} {some}"
+
+
+def refused(decl: Declarations, link: str, found: Crossing, step: str, part: str) -> DataError:
+    """What to say of a step that reads through such a link."""
     return DataError(
-        f"{step} reads through {link}, which leads to a row that another {part} holds, in {found.rows:,} rows, e.g. "
-        f"{key} {', '.join(map(str, found.some))}. A row is in one {part}, with a whole household: run the project in one "
-        "piece, with --blocks 1, which holds every household in memory at once"
+        f"{step} reads through {_leads(decl, link, found, part)}. A row is in one {part}, with a whole household: run the "
+        "project in one piece, with --blocks 1, which holds every household in memory at once"
+    )
+
+
+def noted(decl: Declarations, link: str, found: Crossing, step: str, part: str) -> str:
+    """What to say of a step whose Python names such a link, and may only carry or test its ids."""
+    return (
+        f"the code of {step} names {_leads(decl, link, found, part)}. The {part} does not have that row: if the code looks "
+        "it up, run the project in one piece, with --blocks 1"
     )

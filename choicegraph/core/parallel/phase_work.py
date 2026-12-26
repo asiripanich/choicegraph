@@ -13,6 +13,7 @@ the hub (core.parallel.hub) a `PhaseResult` back.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -25,10 +26,12 @@ from ..packages.depends import ALL, node_id
 from ..packages.phases import BLOCKS, ONCE
 from ..panels import kept
 from ..project import Project
+from ..reporting import runlog
+from ..reporting.words import note
 from ..saved import runs
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
-from ..world.crossing import crossings_of_blocks, links_of
+from ..world.crossing import Crossing, crossings_of_blocks, links_named, links_of, noted
 from ..world.layout import Layout, block_saves, shared_saves
 from ..world.links import household_links, partitioned_entities
 from .block_plan import Plan
@@ -107,15 +110,17 @@ def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
     _watched(project, job).warm = job.warm
     project.log._stream_to(where / "log")
     project._skip.total()  # worked out before any household is skipped, for the phases after this one
-    _refuse_crossing(project, plan, job.blocks)
-    project._run_to(plan.split.position if plan.loop is None else plan.loop.first, job.mode)
+    stop, show = plan.split.position if plan.loop is None else plan.loop.first, not job.request.quiet
+    _refuse_crossing(project, plan, job.blocks, show)
+    _note_crossing(project, project.world._crossing, range(stop), "process", show)
+    project._run_to(stop, job.mode)
     project.save(where, final=False)
     if plan.loop is not None:
         project._start_loop(plan.loop)
     return _result(project)
 
 
-def _refuse_crossing(project: Project, plan: Plan, blocks: int) -> None:
+def _refuse_crossing(project: Project, plan: Plan, blocks: int, show: bool = True) -> None:
     """Stop before the first step, and not once the shared phase is done, when a step of the blocks reads through a link of
     the inputs that leads from one block to another. What a step of the shared phase changes on the way, the blocks see
     for themselves (`Project._run_to`)."""
@@ -128,12 +133,27 @@ def _refuse_crossing(project: Project, plan: Plan, blocks: int) -> None:
         return  # persons move
     first = {links[0].id for links in whose.values()}  # they say whose a row is, so they lead to no other block
     links = []
-    for link in (decl.links[name] for name in set().union(*(links_of(decl, steps[k]) for k in places)) - first):
+    read = set().union(*(links_of(decl, steps[k]) | links_named(steps[k]) for k in places)) - first
+    for link in (decl.links[name] for name in read):
         ends = {link.source, link.target}
         if ends <= {HOUSEHOLDS, *whose} and before.isdisjoint({(link.source, link.name), *((e, ALL) for e in ends)}):
             links.append(link.id)
-    found = {name: some for name, some in world._crossing.items() if name in links}
-    project._refuse_crossing(crossings_of_blocks(world, links, blocks) | found, places, blocks=True)
+    found = crossings_of_blocks(world, links, blocks)
+    found |= {name: some for name, some in world._crossing.items() if name in links}
+    project._refuse_crossing(found, places, blocks=True)
+    _note_crossing(project, found, places, "block", show)
+
+
+def _note_crossing(
+    project: Project, found: Mapping[str, Crossing], places: Iterable[int], part: str, show: bool
+) -> None:
+    """Say, once for the phase, which steps at these places of the plan have code that names such a link, and does not
+    visibly go by it. show: False only logs it."""
+    decl, named = project.declarations, {t.step: links_named(t) for t in project.graph.touched}
+    for package, i in (project.plan.steps[k] for k in places) if project._team.rank == 0 else ():
+        for link in sorted(found.keys() & named[node_id(package, i)]):
+            step = f"{package}.{decl.packages[package].steps[i].label}"
+            runlog.say(note(noted(decl, link, found[link], step, part)), show)
 
 
 # --------------------------------------------------------------------------- a loop in passes
