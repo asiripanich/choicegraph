@@ -331,6 +331,26 @@ def test_two_rows_that_processes_gave_one_key_are_both_kept(tmp_path):
     assert [3001 in s._rows["tours"]["tour_id"] for s in shares] == [True, True]
 
 
+@pytest.mark.parametrize("table, link", [("persons", "household"), ("trips", "tour")])
+def test_a_row_that_two_processes_made_and_linked_rows_of_their_own_to_is_an_error(tmp_path, table, link):
+    """A care home that persons of both move to: one save would keep it, and the persons of the other would be in none."""
+    w = _people(tmp_path)
+    w.link("trips.person", np.arange(1, 21), np.arange(1, 21))
+    w.save(tmp_path / "all")
+    folders = [tmp_path / "0", tmp_path / "1"]
+    for r, folder in enumerate(folders):
+        part = World.load(tmp_path / "all", w.decl, slice=(r, 2))
+        part.add(f"{link}s", pl.DataFrame({f"{link}_id": [3000, 3001]}))
+        rows = part._rows[table].drop_nulls("household" if table == "persons" else "person")[f"{table[:-1]}_id"][:2]
+        part.add(table, pl.DataFrame({f"{table[:-1]}_id": rows}))  # with none of the links they had
+        part.link(f"{table}.{link}", rows, [3000, 3000])
+        part.save(folder)
+    says = rf"^{link}s 3000: two processes of the run made this row, and each linked {table} of its own to it, e\.g\. "
+    with pytest.raises(DataError, match=says + rf"{table[:-1]}_id \d+, \d+\..* --blocks 1$"):
+        for r in range(2):
+            World.load(folders[r], w.decl, slice=(r, 2), saves=folders)
+
+
 def test_a_copy_is_a_copy_whatever_each_save_stores_its_columns_as(tmp_path):
     """The other rows of a process give a column its type, and the table its weights; NumPy's blank is NaN."""
     decl = Declarations()

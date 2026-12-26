@@ -15,8 +15,9 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from ...errors import DataError
 from ...narrow import stacked, weighted, widen
-from ..packages.decl import HOUSEHOLDS, Declarations
+from ..packages.decl import HOUSEHOLDS, Declarations, LinkDecl
 from ..tables.stack import is_empty, mixes
 from .links import household_links, of_households
 
@@ -34,7 +35,7 @@ def share_keys(
     households (that of a process of the shared phase, or of a block). The first block of each takes its rows of no
     household too, and the households that a step made there, whatever share their keys fall in. What a step made alike
     in several saves (the trips of trucks, by a step that also reads persons) is in one: the one whose share a household
-    falls in, or the first."""
+    falls in, or the first. DataError when rows of another belong to it that are not in this one."""
     if HOUSEHOLDS not in decl.entities:
         return {}
     size = max(len(saves), 1)
@@ -44,11 +45,14 @@ def share_keys(
     files = Path(folder) / "entity"
     households = pl.read_parquet(files / f"{HOUSEHOLDS}.parquet", columns=[key])[key].cast(pl.Int64)
     mine = pl.Series(in_slice(households.to_numpy(), share))
+    copies: dict[int, dict[str, pl.Series]] = {}  # save -> table -> the rows left to that save, which has them too
     if first:
         made = households.filter(~pl.Series(in_slice(households.to_numpy(), (at, size))))
         falls = lambda keys, other: keys.filter(pl.Series(in_slice(keys.to_numpy(), (other, size))))
-        twins = _twins(saves, at, HOUSEHOLDS, key, made, falls)
-        mine |= households.is_in(made.implode()) & ~households.is_in(twins.implode())
+        mine |= households.is_in(made.implode())
+        for other, twins in _twins(saves, at, HOUSEHOLDS, key, made, falls).items():
+            mine &= ~households.is_in(twins.implode())
+            copies.setdefault(other, {})[HOUSEHOLDS] = twins
     keep = {HOUSEHOLDS: households.filter(mine)}
     others = {HOUSEHOLDS: households.filter(~mine)}
     for entity, links in household_links(decl).items():
@@ -57,14 +61,38 @@ def share_keys(
             continue
         key = decl.entities[entity].key
         ours, theirs = of_households(links, keep), of_households(links, others) if first else pl.lit(False)
-        table = pl.scan_parquet(file).select(key=pl.col(key).cast(pl.Int64), ours=ours, theirs=theirs).collect()
+        left = {f"left{other}": of_households(links, rows) for other, rows in copies.items()}
+        columns = {"key": pl.col(key).cast(pl.Int64), "ours": ours, "theirs": theirs, **left}
+        table = pl.scan_parquet(file).select(**columns).collect()
         keep[entity], others[entity] = table["key"].filter(table["ours"]), table["key"].filter(table["theirs"])
+        for other, rows in copies.items():  # what belongs to a row left to another save has to be there as well
+            rows[entity] = table["key"].filter(table[f"left{other}"])
+            lost = rows[entity].filter(
+                ~rows[entity].is_in(_there(saves, at, other, entity, key, rows[entity]).implode())
+            )
+            if lost.len():
+                raise _of_two(file, entity, key, links, lost)
         if first:  # and those of no household
             none = table["key"].filter(~table["ours"] & ~table["theirs"])
-            twins = _twins(saves, at, entity, key, none)
-            keep[entity] = keep[entity].append(none.filter(~none.is_in(twins.implode())))
-            others[entity] = others[entity].append(twins)
+            for other, twins in _twins(saves, at, entity, key, none).items():
+                none = none.filter(~none.is_in(twins.implode()))
+                others[entity] = others[entity].append(twins)
+                rows = copies.setdefault(other, {})
+                rows[entity] = twins.append(rows[entity]) if entity in rows else twins
+            keep[entity] = keep[entity].append(none)
     return {entity: np.sort(keys.to_numpy()) for entity, keys in keep.items()}
+
+
+def _of_two(file: Path, entity: str, key: str, links: list[LinkDecl], lost: pl.Series) -> DataError:
+    """What to say of rows that belong to a row left to another save, which does not have them."""
+    rows = pl.scan_parquet(file).filter(pl.col(key).is_in(lost.implode())).collect()
+    link = next(link for link in links if rows[link.name][0] is not None)
+    of = rows[link.name][0]
+    some = ", ".join(map(str, rows.filter(pl.col(link.name) == of)[key].head(5)))
+    return DataError(
+        f"{link.target} {of}: two processes of the run made this row, and each linked {entity} of its own to it, e.g. "
+        f"{key} {some}. A row is in one block, with all that belongs to it: run the project in one piece, with --blocks 1"
+    )
 
 
 def _twins(
@@ -74,24 +102,32 @@ def _twins(
     key: str,
     keys: pl.Series,
     falls: Callable[[pl.Series, int], pl.Series] | None = None,
-) -> pl.Series:
-    """Of these rows of the save at `at`, those that an earlier save has too, the same in every column, and those of a
-    later one in whose share they fall (falls). Two rows with one key that differ are no twins: the run stops at them
-    when the blocks are put together (core.parallel.merge)."""
-    file, out = f"entity/{table}.parquet", keys.clear()
-    for other, save in enumerate(saves):
-        ask = keys if other < at else keys.clear() if other == at or falls is None else falls(keys, other)
-        if not ask.len() or not (save / file).exists():
-            continue
-        there = pl.read_parquet(save / file, columns=[key])[key].cast(pl.Int64)
-        both = ask.filter(ask.is_in(there.implode()))
-        if both.len():
-            rows = [
-                pl.scan_parquet(s / file).filter(pl.col(key).is_in(both.implode())).sort(key).collect()
-                for s in (saves[at], save)
-            ]
-            out = out.append(both.sort().filter(_alike(*rows)))
-    return out.unique()
+) -> dict[int, pl.Series]:
+    """Of these rows of the save at `at`, those that another save has too, the same in every column, by the save that
+    keeps them: the one in whose share they fall (falls), or the first. Two rows with one key that differ are no twins:
+    the run stops at them when the blocks are put together (core.parallel.merge)."""
+    out: dict[int, pl.Series] = {}
+    asked = [(other, falls(keys, other)) for other in range(len(saves))] if falls else []
+    for other, ask in [*asked, *((other, keys) for other in range(at))]:
+        ask = ask.filter(~ask.is_in(pl.concat([keys.clear(), *out.values()]).implode()))
+        found = _there(saves, at, other, table, key, ask)
+        if other != at and found.len():
+            out[other] = out[other].append(found) if other in out else found
+    return out
+
+
+def _there(saves: Sequence[Path], at: int, other: int, table: str, key: str, keys: pl.Series) -> pl.Series:
+    """Of these rows of the save at `at`, those that the other save has too, the same in every column."""
+    file = f"entity/{table}.parquet"
+    if not keys.len() or other == at or not (saves[other] / file).exists():
+        return keys.clear()
+    there = pl.read_parquet(saves[other] / file, columns=[key])[key].cast(pl.Int64)
+    both = keys.filter(keys.is_in(there.implode())).sort()
+    if not both.len():
+        return both
+    rows = pl.col(key).is_in(both.implode())
+    one, two = (pl.scan_parquet(save / file).filter(rows).sort(key).collect() for save in (saves[at], saves[other]))
+    return both.filter(_alike(one, two))
 
 
 def _alike(one: pl.DataFrame, other: pl.DataFrame) -> pl.Series:
