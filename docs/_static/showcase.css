@@ -33,6 +33,7 @@
 .cg-chart .cg-grid { stroke: var(--cg-line); stroke-width: 1; }
 .cg-chart .cg-leader { stroke: var(--cg-edge); stroke-width: 1; }
 .cg-chart .cg-halo { paint-order: stroke; stroke: var(--cg-paper); stroke-width: 4px; }
+.cg-chart .cg-within { fill: var(--cg-rest-soft); fill-opacity: 0.7; }
 .cg-chart .cg-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .cg-chart .cg-dot { stroke: none; }
 .cg-chart .cg-hit { fill-opacity: 0; stroke: none; }

@@ -185,7 +185,10 @@ A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and i
 `targets:` holds each target: a `summary:` written there with `file:` (a CSV beside it with the
 summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
 `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
-When the targets come from a survey, give the CSV an `n` column: all the observations of the row's group (every work
+With a survey project (the one an estimation reads), write `survey: ../../../survey` at the top and leave `file:` out: each target
+with a `tolerance:` is then worked out from the survey, `n` included (`survey: {project: ..., weights: {tours: COLUMN}}` with
+expansion weights, which a count or a sum needs).
+When you have only numbers from a survey, give the CSV an `n` column: all the observations of the row's group (every work
 tour of the car group, not the ones by bike). The row is then held no tighter than twice its sampling error, and lint
 warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them,
 leave a row out with `no` in a `use` column, or take small groups together.

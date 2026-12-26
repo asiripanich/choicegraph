@@ -73,7 +73,7 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
-from ..tables.targets import Target, against, few, one_target, scaled, used
+from ..tables.targets import COUNT, Target, against, few, one_target, scaled, used
 from ..world.log import choice_column
 from .report import page
 from .solve import SMALL, Solved, SpsaState, log_ratio, loss, reason_text, solve, spsa
@@ -1001,6 +1001,8 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
     dropped = {name: why for names in project.decl.dropped.values() for name, why in names.items()}
     out: dict[str, str] = {}
     for goal in cal.targets:
+        if goal.surveyed and goal.file is None:
+            raise SpecError(f"{goal.where}: is worked out from the survey first (core.calibration.observed.worked_out)")
         if goal.file is None and goal.name in dropped:
             raise SpecError(
                 f"{goal.where}: the summary of that name, from the project this one extends, is left out of the run, "
@@ -1038,7 +1040,7 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
             if pkg.targets.get(goal.name, target) != target:
                 raise SpecError(
                     f"{goal.where}: {goal.name} has a target in {pkg.name}/models/summaries.yaml already; leave "
-                    f"file: out to calibrate to that one"
+                    f"{'tolerance' if goal.surveyed else 'file'}: out to calibrate to that one"
                 )
         else:
             s = summaries._parse(goal.name, goal.summary, f"{goal.where}.summary")
@@ -1362,7 +1364,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         start,
         [r for _, r in readers],
         notes,
-        _few(wanted),
+        _few(wanted, cal),
         reported,
         homes,
         stop,
@@ -1402,7 +1404,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
     return at
 
 
-def _few(wanted: list[Matched]) -> list[str]:
+def _few(wanted: list[Matched], cal: Calibration) -> list[str]:
     """A line for each target with rows whose sampling error is large, the ones to warn of strongly apart. The rows
     are still calibrated to: which to leave out is the modeler's choice."""
     out = []
@@ -1415,14 +1417,26 @@ def _few(wanted: list[Matched]) -> list[str]:
         ):
             at = np.flatnonzero(rows)
             if at.size:
-                n, error = m.rows["n"].to_list(), m.rows["error"].to_list()
-                shown = "; ".join(f"{m.labels[i]} (n {n[i]:,.0f}, error {100 * error[i]:.0f}%)" for i in at[:5])
+                count, error = _counted(m).to_list(), m.rows["error"].to_list()
+                shown = "; ".join(
+                    f"{m.labels[i]} ({count[i]:,.0f} observation{'' if round(count[i]) == 1 else 's'}, "
+                    f"error {100 * error[i]:.0f}%)"
+                    for i in at[:5]
+                )
                 out.append(
                     f"{m.name}: {at.size} of {m.rows.height} rows have {why}: {shown}"
                     + (f"; and {at.size - 5} more" if at.size > 5 else "")
-                    + f". Still used: to leave a row out, write no under a use column of {m.target.file.name}"
+                    + f". Still used: to leave a row out, {_leave_out(m, cal)}"
                 )
     return out
+
+
+def _leave_out(m: Matched, cal: Calibration) -> str:
+    """How the modeler takes a row out of the target's CSV: of one a survey gives, out of a copy of it."""
+    if not any(g.surveyed and g.name == m.name for g in cal.targets):
+        return f"write no under a use column of {m.target.file.name}"
+    made = f"{calibration.FOLDER}/{cal.name}/{m.target.file.parent.name}/{m.target.file.name}"
+    return f"copy {made} beside {calibration.FILE}, write no under a use column of the copy and name it with file:"
 
 
 def _held_by_few(at: Plan, table: np.ndarray | None, left_out: np.ndarray) -> list[str]:
@@ -2446,6 +2460,7 @@ def write(result: Result, folder: Path) -> Path:
             "loss": [m.loss if isinstance(m, Matched) else "" for m in every for _ in m.labels],
             "target": target,
             "tolerance": tolerance,
+            "count": pl.concat([_counted(m) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "n": pl.concat([_sample(m.rows) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "before": before,
             "after": after,
@@ -2517,6 +2532,13 @@ def _sample(rows: pl.DataFrame) -> pl.Series:
     if "n" not in rows.columns:
         return pl.Series([None] * rows.height, dtype=pl.Float64)
     return rows["n"].cast(pl.Float64, strict=False)
+
+
+def _counted(m: Matched | Reported) -> pl.Series:
+    """The observations of each target row itself: of a share, those of its `n` that are in the row; else all of `n`."""
+    if "n" in m.rows.columns and COUNT in m.rows.columns and COUNT not in m.target.groups(m.summary, m.rows.columns):
+        return m.rows[COUNT].cast(pl.Float64, strict=False)
+    return _sample(m.rows)
 
 
 def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
