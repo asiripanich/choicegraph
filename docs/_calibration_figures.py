@@ -1,6 +1,6 @@
-"""The pictures of docs/calibration.md on targets from few observations and on targets counted from each rerun, drawn from
-what the calibrations gave (docs/calibration_output/, made with docs/capture_calibration.py). docs/_showcase.py calls
-`draw`."""
+"""The pictures of docs/calibration.md on targets from few observations, from a survey and counted from each rerun, and
+on a calibration that was stopped, drawn from what the calibrations gave (docs/calibration_output/, made with docs/capture_calibration.py and
+docs/capture_calibration_survey.py). docs/_showcase.py calls `draw`."""
 
 from __future__ import annotations
 
@@ -11,6 +11,17 @@ from pathlib import Path
 from _svg import WIDE, bar, figure, rule, svg, text  # beside this file
 
 LEVELS = (0.25, 0.5)  # the errors calibrate warns of, and warns of strongly
+MODES = {
+    "DRIVEALONEFREE": "drive alone",
+    "SHARED2FREE": "shared ride, 2",
+    "SHARED3FREE": "shared ride, 3 or more",
+    "WALK": "walk",
+    "BIKE": "bike",
+    "WALK_LOC": "walk to local bus",
+    "WALK_LRF": "walk to light rail or ferry",
+    "WALK_HVY": "walk to BART",
+    "TNC_SINGLE": "ride hail",
+}
 
 
 def draw(kept: Path, out: Path) -> None:
@@ -19,7 +30,11 @@ def draw(kept: Path, out: Path) -> None:
         figure(out, "calibration-sure", _sure(list(csv.DictReader(f))))
     with (kept / "shifts.csv").open(encoding="utf-8", newline="") as f:
         figure(out, "calibration-surveys", _surveys(list(csv.DictReader(f))))
+    with (kept / "from_survey.csv").open(encoding="utf-8", newline="") as f:
+        figure(out, "calibration-from-survey", _from_survey(list(csv.DictReader(f))))
     figure(out, "calibration-counted", _counted((kept / "counted.txt").read_text(encoding="utf-8")))
+    whole, resumed = ((kept / f"{name}.txt").read_text(encoding="utf-8") for name in ("from_survey", "resumed"))
+    figure(out, "calibration-resume", _resumed(whole, *resumed.split("$ choicegraph calibrate work_modes --resume\n")))
 
 
 def _sure(rows: list[dict[str, str]]) -> str:
@@ -99,6 +114,45 @@ def _surveys(rows: list[dict[str, str]]) -> str:
     return svg(bottom + 6, f"The distance of the shifts from the right ones, with n used and without. {label}", body)
 
 
+def _from_survey(rows: list[dict[str, str]]) -> str:
+    """The share of each mode in the survey, with the band a row is inside of, and what the model says before and after."""
+    rows = sorted((r for r in rows if float(r["target"]) >= 0.01), key=lambda r: -float(r["target"]))
+    left, right, top, line = 190, WIDE - 30, 84, 30
+    most = max(float(r[c]) for r in rows for c in ("target", "before", "after")) * 1.08
+    x = lambda v: left + (right - left) * v / most
+    bottom = top + line * len(rows)
+    body = [
+        text(0, 16, "Work tours by mode: the survey, and the model before and after", "cg-title"),
+        bar(0, 26, 32, "cg-within", 14),
+        text(34, 43, "the survey, give or take the tolerance"),
+        '<circle class="cg-hollow" cx="312" cy="39" r="5"/>',
+        text(323, 43, "before"),
+        '<circle class="cg-s1" cx="396" cy="39" r="5.5"/>',
+        text(407, 43, "after"),
+    ]
+    for tick in range(0, int(100 * most) + 1, 10):
+        body += [
+            rule(x(tick / 100), top - 6, x(tick / 100), bottom),
+            text(x(tick / 100), top - 12, f"{tick}%", "cg-tick", "middle"),
+        ]
+    for i, r in enumerate(rows):
+        y = top + line * i + 14
+        target, tolerance, before, after = (float(r[c]) for c in ("target", "tolerance", "before", "after"))
+        body += [
+            text(0, y + 4, MODES.get(r["row"], r["row"])),
+            bar(x(max(target - tolerance, 0)), x(target + tolerance), y - 9, "cg-within", 18),
+            rule(x(before), y, x(after), y, "cg-leader"),
+            f'<circle class="cg-hollow" cx="{x(before):.1f}" cy="{y}" r="5"/>',
+            f'<circle class="cg-s1" cx="{x(after):.1f}" cy="{y}" r="5.5"/>',
+        ]
+    said = "; ".join(
+        f"{MODES.get(r['row'], r['row'])}: {100 * float(r['target']):.1f}% in the survey, "
+        f"{100 * float(r['before']):.1f}% before, {100 * float(r['after']):.1f}% after"
+        for r in rows
+    )
+    return svg(bottom + 6, said, body)
+
+
 def _counted(printed: str) -> str:
     """The share of households at home in each pass, one line for each of the calibrations printed, with its target."""
     ends: dict[float, list[float]] = {}
@@ -130,3 +184,43 @@ def _counted(printed: str) -> str:
         shown = ", ".join(f"{100 * v:.1f}%" for v in values)
         said.append(f"for a target of {100 * target:.0f}%: {shown}")
     return svg(bottom + 26, f"The share in each pass, {'; '.join(said)}", body)
+
+
+def _resumed(whole: str, stopped: str, resumed: str) -> str:
+    """The passes of a calibration that never stopped, above those of one that was stopped and then carried on."""
+    lanes = [("never stopped", whole), ("stopped in pass 3", stopped), ("then --resume", resumed)]
+    done = [re.findall(r"^pass (\d+): (\d+ of \d+) target rows inside", printed, re.M) for _, printed in lanes]
+    left, wide, tall, gap, top = 150, 112, 40, 10, 62
+    x = lambda n: left + (wide + gap) * (n - 1)
+    body = [text(0, 16, "Stopped after two passes, and carried on: the same end", "cg-title")]
+    last = max(int(n) for n, _ in done[0])
+    body += [text(x(n) + wide / 2, top - 14, f"pass {n}", "cg-tick", "middle") for n in range(1, last + 1)]
+    for k, ((name, _), passes) in enumerate(zip(lanes, done)):
+        y = top + k * (tall + 18)
+        body.append(text(0, y + tall / 2 + 4, name))
+        for n, inside in passes:
+            again = k == 2 and (n, inside) in done[1]
+            body += [
+                f'<rect class="{"cg-again" if again else "cg-f-soft" if k == 2 else "cg-within"}" x="{x(int(n))}" y="{y}" width="{wide}" '
+                f'height="{tall}" rx="6"/>',
+                text(
+                    x(int(n)) + wide / 2,
+                    y + tall / 2 + 4,
+                    "once more" if again else f"{inside} inside",
+                    "cg-label",
+                    "middle",
+                ),
+            ]
+        if k == 1:
+            at = x(int(passes[-1][0]) + 1)
+            body += [
+                f'<rect class="cg-cut" x="{at}" y="{y}" width="{wide / 2}" height="{tall}" rx="6"/>',
+                text(at + wide / 2 + 10, y + tall / 2 + 4, "Ctrl-C"),
+            ]
+        else:
+            body.append(text(x(last) + wide + 14, y + tall / 2 + 4, "done", "cg-value"))
+    said = (
+        f"A calibration that never stopped takes {last} passes. The same one stopped in pass 3 and carried on runs pass 2 "
+        f"once more, then passes 3 and 4, and gives the same numbers"
+    )
+    return svg(top + 3 * (tall + 18), said, body)

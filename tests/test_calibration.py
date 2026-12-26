@@ -132,7 +132,7 @@ def test_a_row_with_few_observations_is_warned_of_and_one_not_used_is_only_shown
     lint = ["lint", str(city), "--calibration", "modes"]
     assert main(lint) == 0
     out = capsys.readouterr().out
-    assert "warning: mode_shares: 1 of" in out and "bike (n 9,000, error 33%)" in out
+    assert "warning: mode_shares: 1 of" in out and "bike (9 observations, error 33%)" in out
     assert "write no under a use column of mode_shares.csv" in out and "rows (n 9,000" in out
     pl.read_csv(file).with_columns(
         use=pl.when(pl.col("tour_mode") == "bike").then(pl.lit("no")).otherwise(pl.lit("yes"))
@@ -1854,43 +1854,9 @@ def test_a_summarys_link_path_from_its_own_row_is_not_read_of_other_rows():
 
 
 # ------------------------------------------------------------------ targets counted from each rerun
-def _counted_city(city, target, link="low_train"):
-    """The city with a Python summary (the share of low-income tours by train) as a target, moved by a constant of its
-    own, beside the high incomes' shares, which two other constants move."""
-    cg = choicegraph.open(city, options={"households": 600})
-    cg.run_until("tour_mode")
-    call = cg.model("tour_mode").with_coefficients({"asc[*/bike]": -3.3, "asc[*/walk]": 1.3})
-    income = cg.view("tours").select(pl.col(call._key).alias("key"), "income_group")
-    high = call.probabilities().join(income, on="key").filter(pl.col("income_group") == "high")
-    tours = high["key"].n_unique()
-    high = high.group_by("income_group", tour_mode="alternative").agg(target=pl.col("prob").sum() / tours)
-    travel = city / "packages" / "travel"
-    (travel / "counts.py").write_text(
-        "import polars as pl\n\n\n"
-        "def low_train(tours):\n"
-        "    low = tours.filter(pl.col('income_group') == 'low')\n"
-        "    return low.select(share=(pl.col('tour_mode') == 'train').mean())\n"
-    )
-    file = travel / "models" / "summaries.yaml"
-    line = "  low_train: {python: counts.low_train, reads: [tours.tour_mode, tours.income_group]}\n"
-    file.write_text(file.read_text().replace("targets:\n", line + "targets:\n"))
-    (city / "calibrations" / "modes" / "low.csv").write_text(f"target\n{target}\n")
-    (city / "calibrations" / "modes" / "calibration.yaml").write_text(
-        "targets:\n"
-        "  low_train: {file: low.csv, value: share, tolerance: 0.02}\n"
-        "  modes_by_income: {tolerance: 0.005, file: high.csv}\n"
-        "parameters:\n"
-        f"  - {{rows: {{tour_mode: 'asc[low/train]'}}, name: low train, move: [-3, 3]{link and f', link: {link}'}}}\n"
-        "  - {rows: {tour_mode: 'asc[*/bike|walk]'}, group: alt, name: asc, move: [-2, 2]}\n"
-        "passes: 8\n"
-    )
-    high.filter(pl.col("tour_mode").is_in(["bike", "walk"])).write_csv(city / "calibrations" / "modes" / "high.csv")
-    return city
-
-
 def test_a_python_summary_is_calibrated_by_counting_it_again_in_each_pass(city, capsys):
     """Beside a target worked out from probabilities, which a rerun's own learning leaves alone."""
-    _counted_city(city, 0.3)
+    calibration_city.counted(city, 0.3)
     assert main(["lint", str(city), "--calibration", "modes"]) == 0
     out = capsys.readouterr().out
     assert "target low_train: 1 row, counted from each rerun" in out and "stops after tour_mode" in out
@@ -1909,7 +1875,7 @@ def test_a_python_summary_is_calibrated_by_counting_it_again_in_each_pass(city, 
 
 
 def test_a_target_no_probabilities_give_says_to_link_a_shift_to_it(city):
-    decl = ProjectDecl.load(_counted_city(city, 0.3, link=""))
+    decl = ProjectDecl.load(calibration_city.counted(city, 0.3, link=""))
     file = city / "calibrations" / "modes" / "calibration.yaml"
 
     def problem(raw):

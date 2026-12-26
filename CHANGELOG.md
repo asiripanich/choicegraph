@@ -17,17 +17,25 @@ can change between releases, and no compatibility shims are kept.
 ### Calibration
 
 - **How sure a target is.** With an `n` column in a target's CSV, the observations behind each row, choicegraph works out the row's sampling
-  error, holds the row no tighter than twice that error, and shows `n` in the report. So a target from few observations pulls less.
+  error, holds the row no tighter than twice that error, and shows `n` and the row's own `count` in the report. So a target from few observations pulls less.
   A row with a `tolerance` of its own keeps it, and `widen: false` turns this off. **A calibration whose CSV has an `n` already may
   give other shifts than in 0.2.**
 - `choicegraph lint --calibration` and `calibrate` warn of rows with an error of 25% of the target or more, and more strongly over 50% (`warn:` sets
   other levels), and of a shift that rests on such rows. They stay in use: `no` in a `use` column leaves a row out, and the results still show it.
+- **Targets from a survey.** With `survey:` in calibration.yaml, the survey project that `choicegraph estimate` reads, a target with no `file:` is
+  worked out from the survey's own tables with the same summary as the run's, with weights if it has them, and comes with its `n` and `count`.
 - **Any number a run gives can be a target**: a Python summary, a `min` or a `max`, or a choice whose probabilities a calibration cannot
   work with. Name the shift that moves it, with `link:`, and each pass runs the models again, counts the number and learns how strongly the shift
   pulls. These were refused before.
+- **Carry on a calibration that stopped**: `choicegraph calibrate NAME --resume` goes on from the last pass, after Ctrl-C, a failure or a killed
+  process, and ends in the same coefficients as one that never stopped. With `--passes` it gives more passes to one that used them up. When a target
+  has changed since, it starts from the best shifts so far.
 
 ### The browser app
 
+- **Start a calibration** in `choicegraph ui`: **Calibrate it** on the Run tab shows what a calibration will move, which steps it runs again and
+  which targets it aims at, before it starts. Each pass then shows how many target rows it met. One that stopped, or used up
+  its passes, has a button that carries it on.
 - **The report of a calibration** in `choicegraph ui`: open its run on the Results tab. It says how many target rows are met and which are still
   off, draws every row before and after beside its target, and shows what the calibration changed. Click a row to see which changes moved it, and
   by how much. The sample behind each target is beside it, marked where it is small.

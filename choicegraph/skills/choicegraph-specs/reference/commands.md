@@ -254,7 +254,7 @@ options:
 
 ```text
 usage: choicegraph calibrate [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
-                             [--skims-dir FOLDER] [--passes N] [--name NAME] [--accept]
+                             [--skims-dir FOLDER] [--passes N] [--resume] [--name NAME] [--accept]
                              [--cores N]
                              NAME [project]
 
@@ -274,6 +274,9 @@ options:
   --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
                         local.yaml keeps another)
   --passes N            runs from the checkpoint at most (default: the file's)
+  --resume              carry on from the last pass of this calibration, when it was stopped,
+                        failed or used up its passes; --passes counts the ones done too, and the
+                        run's options (--sample) are the ones it had
   --name NAME           the run's name: saved to runs/NAME (default: the calibration's name)
   --accept              run nothing: make the coefficients the calibration found the project's
                         own, cell by cell, and take its scenario away

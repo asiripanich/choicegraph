@@ -111,6 +111,7 @@ def build(docs: Path, root: Path) -> None:
         "park-and-ride-full",
         "asim-compare",
         "asim-compare-examples",
+        "calibration-survey",
         "estimation-flow",
         "estimation-groups",
         "estimation-order",

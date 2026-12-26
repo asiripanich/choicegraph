@@ -31,6 +31,9 @@ summary in the pass is added to the expected values; the rows it changed answer 
 A target that no probabilities give (a Python summary, a min or a max, a table no model chooses on) is counted from each
 pass's own tables, when a link: names the shift that moves it. The solve then goes by what the shift is thought to do to
 it, which each pass corrects (Replies).
+
+What each pass gave is kept (core.calibration.progress), so a calibration that was stopped, or that used up its passes,
+carries on from its last pass: `choicegraph calibrate NAME --resume`.
 """
 
 from __future__ import annotations
@@ -43,7 +46,7 @@ import json
 import shutil
 import time
 from collections.abc import Callable, Collection, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -61,7 +64,7 @@ from ..packages.extensions import find_kind
 from ..project import Project, with_rows
 from ..reporting.colour import mark, show
 from ..reporting.progress import within
-from ..reporting.words import note as noted, said
+from ..reporting.words import and_, note as noted, said
 from ..saved import runs
 from ..settings import calibration, coefficient_rows, fitted, parameters, scenarios
 from ..settings.calibration import Calibration, link_of
@@ -73,8 +76,11 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
-from ..tables.targets import Target, against, few, one_target, scaled, used
+from ..tables.targets import COUNT, Target, against, few, one_target, scaled, used
 from ..world.log import choice_column
+from . import progress
+from .observed import as_last
+from .progress import Progress
 from .report import page
 from .solve import SMALL, Solved, SpsaState, log_ratio, loss, reason_text, solve, spsa
 
@@ -148,11 +154,6 @@ def _through_others(decl, s: Summary) -> set[tuple[str, str]]:
                 seen.add(n)
                 sources.append(entity.derived[n])
     return depends.stored(decl, out)
-
-
-def _and(names: list[str]) -> str:
-    """a, b and c"""
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def _reads_made(decl, s: Summary, reads: set[tuple[str, str]], choosers: str, made: tuple) -> bool:
@@ -305,7 +306,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
     notes = [
         f"{name} reads {column}, which {labels[0]} writes; {labels[0]} {why}, so its choices count as the run drew them"
         if len(labels) == 1
-        else f"{name} reads {column}, which {_and(labels)} write; each {why}, so their choices count as the run drew "
+        else f"{name} reads {column}, which {and_(labels)} write; each {why}, so their choices count as the run drew "
         f"them"
         for (name, column, why), labels in shut.items()
     ]
@@ -1001,6 +1002,8 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
     dropped = {name: why for names in project.decl.dropped.values() for name, why in names.items()}
     out: dict[str, str] = {}
     for goal in cal.targets:
+        if goal.surveyed and goal.file is None:
+            raise SpecError(f"{goal.where}: is worked out from the survey first (core.calibration.observed.worked_out)")
         if goal.file is None and goal.name in dropped:
             raise SpecError(
                 f"{goal.where}: the summary of that name, from the project this one extends, is left out of the run, "
@@ -1038,7 +1041,7 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
             if pkg.targets.get(goal.name, target) != target:
                 raise SpecError(
                     f"{goal.where}: {goal.name} has a target in {pkg.name}/models/summaries.yaml already; leave "
-                    f"file: out to calibrate to that one"
+                    f"{'tolerance' if goal.surveyed else 'file'}: out to calibrate to that one"
                 )
         else:
             s = summaries._parse(goal.name, goal.summary, f"{goal.where}.summary")
@@ -1315,7 +1318,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         weighs = _weighs(m.summary, found_drivers[m.name])
         if weighs:
             notes.append(
-                f"{m.name}: {_and(weighs)} {'chooses' if len(weighs) == 1 else 'choose'} before a later model on the "
+                f"{m.name}: {and_(weighs)} {'chooses' if len(weighs) == 1 else 'choose'} before a later model on the "
                 f"same rows, so each row counts {'its' if len(weighs) == 1 else 'their'} choice as the run drew it, "
                 f"weighted by its chance at the shifts tried: {'its' if len(weighs) == 1 else 'their'} shifts answer "
                 f"with the drawing noise of those choices"
@@ -1325,7 +1328,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         whole = [lp.settings.name for lp in project.plan.loops if start <= lp.first <= step.position]
         notes.append(
             f"{name} is counted from each rerun, up to {step.label}, the last step that changes what it reads"
-            + (f"; each pass runs the loop {_and(whole)} whole" if whole else "")
+            + (f"; each pass runs the loop {and_(whole)} whole" if whole else "")
             + ". It has drawing noise, and what a shift does to it is learned from pass to pass. Expect more passes"
         )
     for m in wanted:  # rows a model makes are made again for each alternative: a later step must leave them be
@@ -1337,7 +1340,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
             ]
             if d.makes is not None and whole:
                 notes.append(
-                    f"{m.name}: {d.name} makes the {d.makes} rows the target reads, and {_and(whole)} "
+                    f"{m.name}: {d.name} makes the {d.makes} rows the target reads, and {and_(whole)} "
                     f"{'writes' if len(whole) == 1 else 'write'} {d.makes} whole after it: where "
                     f"{'it takes' if len(whole) == 1 else 'they take'} some of those rows away or "
                     f"{'gives' if len(whole) == 1 else 'give'} them new keys, the {d.makes} of that "
@@ -1362,7 +1365,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         start,
         [r for _, r in readers],
         notes,
-        _few(wanted),
+        _few(wanted, cal),
         reported,
         homes,
         stop,
@@ -1393,16 +1396,16 @@ def plan(project: Any, cal: Calibration) -> Plan:
     for name, after in later.items():
         adds = [s for s in after if s.adds]
         if adds:
-            labels = _and([s.label for s in adds])
+            labels = and_([s.label for s in adds])
             notes.append(
-                f"{name}: {labels} {'makes' if len(adds) == 1 else 'make'} more {_and(sorted({s.changes for s in adds}))}"
+                f"{name}: {labels} {'makes' if len(adds) == 1 else 'make'} more {and_(sorted({s.changes for s in adds}))}"
                 f" rows after {_first(at, name)}; a pass runs past {'it' if len(adds) == 1 else 'them'}, and those rows "
                 f"count as the run drew them"
             )
     return at
 
 
-def _few(wanted: list[Matched]) -> list[str]:
+def _few(wanted: list[Matched], cal: Calibration) -> list[str]:
     """A line for each target with rows whose sampling error is large, the ones to warn of strongly apart. The rows
     are still calibrated to: which to leave out is the modeler's choice."""
     out = []
@@ -1415,14 +1418,26 @@ def _few(wanted: list[Matched]) -> list[str]:
         ):
             at = np.flatnonzero(rows)
             if at.size:
-                n, error = m.rows["n"].to_list(), m.rows["error"].to_list()
-                shown = "; ".join(f"{m.labels[i]} (n {n[i]:,.0f}, error {100 * error[i]:.0f}%)" for i in at[:5])
+                count, error = own_count(m).to_list(), m.rows["error"].to_list()
+                shown = "; ".join(
+                    f"{m.labels[i]} ({count[i]:,.0f} observation{'' if round(count[i]) == 1 else 's'}, "
+                    f"error {100 * error[i]:.0f}%)"
+                    for i in at[:5]
+                )
                 out.append(
                     f"{m.name}: {at.size} of {m.rows.height} rows have {why}: {shown}"
                     + (f"; and {at.size - 5} more" if at.size > 5 else "")
-                    + f". Still used: to leave a row out, write no under a use column of {m.target.file.name}"
+                    + f". Still used: to leave a row out, {_leave_out(m, cal)}"
                 )
     return out
+
+
+def _leave_out(m: Matched, cal: Calibration) -> str:
+    """How the modeler takes a row out of the target's CSV: of one a survey gives, out of a copy of it."""
+    if not any(g.surveyed and g.name == m.name for g in cal.targets):
+        return f"write no under a use column of {m.target.file.name}"
+    made = f"{calibration.FOLDER}/{cal.name}/{m.target.file.parent.name}/{m.target.file.name}"
+    return f"copy {made} beside {calibration.FILE}, write no under a use column of the copy and name it with file:"
 
 
 def _held_by_few(at: Plan, table: np.ndarray | None, left_out: np.ndarray) -> list[str]:
@@ -2015,7 +2030,7 @@ class Replies:
                 continue
             did = float(now[i] - was[i])
             if did * thought < 0 and abs(values[i] - drawn[i]) > tolerance[i]:
-                names = _and([s.name for s, on in zip(at.shifts, move) if on])
+                names = and_([s.name for s, on in zip(at.shifts, move) if on])
                 out.append(
                     f"{labels[i]} went from {drawn[i]:.4g} to {values[i]:.4g}, the other way than its link says: "
                     f"check direction: of {names}, or whether something else moves it"
@@ -2077,11 +2092,15 @@ def run(
     passes: int | None = None,
     run_id: str | None = None,
     into: Path | None = None,
+    keep: Path | None = None,
+    done: Progress | None = None,
     **options,
 ) -> Result:
     """Calibrate: see the module's note. decl: the project (ProjectDecl, no scenario); work: a folder for the
     checkpoint and each pass's files, cleared at the end; into: the folder the full run at the end writes to, the
-    one it is then saved in (left out: a folder of work); options: the run's options (sample=...)."""
+    one it is then saved in (left out: a folder of work); keep: the folder that what each pass gave is kept in, for a
+    calibration that carries on; done: what one that stopped has done, to carry on from; options: the run's options
+    (sample=...)."""
 
     run_name = run_id or cal.name  # the scenario says which run it came from, for --accept
     root = decl.root
@@ -2092,6 +2111,10 @@ def run(
     keep_state = Project(decl, packages, options, build=False)._save_state  # as the user set it, not as a pass runs
     project = Project(decl, packages, {**options, STATE_OPTION: True}, run_id=run_name, run_dir=work / "pass1")
     at = plan(project, cal)
+    limit = passes or cal.passes
+    if done is not None:
+        done = done.check(at, options, limit)
+    asked = progress.asked(at, options)
     calibration.scenario(root, cal.name).clear()  # the file is checked: this calibration takes the place of the last
     k = len(at.shifts)
     target = np.concatenate([m.rows["target"].to_numpy() for m in at.matched])
@@ -2128,55 +2151,51 @@ def run(
             )
     target = np.concatenate([m.rows["target"].to_numpy() for m in at.matched])
     tolerance = np.concatenate([m.rows["tolerance"].to_numpy() for m in at.matched])
-    limit = passes or cal.passes
     x = np.zeros(k)
-    current = Pass(project, at, x)
     follows = at.follows
+    start = None if done is None else done.start  # shifts to try at once, after the pass at 0
+    if done is not None:
+        for line in _carried(done):
+            say(f"  {line}")
+        if done.changed:
+            done = None
+    if done is not None and done.x[-1].any():  # the last pass once more, from the checkpoint made anew
+        x = done.x[-1]
+        del project
+        gc.collect()
+        project = again(x, work / f"pass{done.passes}", f"pass {done.passes}")
+    current = Pass(project, at, x, 1 if done is None else done.passes)
     current.follow(follows)
     values = current.values(x)
-    # a target row no choice can give stays where it is: leave it out, and say so, so that it does not
-    # hold the other rows back (its gap would swamp theirs)
-    left_out = np.concatenate(
-        [np.zeros(m.rows.height, bool) if m.rerun else ~reachable(current.views[m.name], m) for m in at.matched]
-    )
-    for m in at.matched:
-        out = np.flatnonzero(left_out[m.places])
-        if out.size:
-            shown = "; ".join(m.labels[i] for i in out[:5]) + (f" and {out.size - 5} more" if out.size > 5 else "")
-            say(
-                f"  target {m.name}: {out.size} of {m.rows.height} rows {'is' if out.size == 1 else 'are'} left out, "
-                f"as no chooser of {', '.join(d.name for d in at.drivers[m.name])} could give "
-                f"{'it' if out.size == 1 else 'them'} (a misspelt name, or a group the data has none of): {shown}"
-            )
-    if left_out.all():
-        raise DataError(
-            f"{cal.label}: no target row can be given by a choice of the models the targets follow; check the names in "
-            f"the target CSVs"
+    if done is not None and not np.allclose(values, done.values[-1], rtol=1e-9, atol=1e-12, equal_nan=True):
+        say(
+            f"  pass {done.passes} gives other values than it did, so the project or its data has changed since: what the "
+            f"passes showed is dropped, and the calibration starts over, from the shifts of pass {done.best}"
         )
-    left_out |= ~np.concatenate([used(m.rows) for m in at.matched])
-    replies = Replies.first(at, target, values)
-    if replies is not None:
-        alone = replies.rows & ~replies.links.any(axis=1) & ~left_out
-        for m in at.matched:
-            free = int(alone[m.places].sum())
-            if free:
-                say(
-                    f"  target {m.name}: {free} of {m.rows.height} rows are linked to no shift, so they are only reported"
-                )
-        left_out |= alone
-    if left_out.all():
-        raise DataError(f"{cal.label}: the target rows that are used are ones no choice can give")
+        done, x = None, np.zeros(k)
+        del project, current
+        gc.collect()
+        project = again(x, work / "pass1again", "pass 1")
+        current = Pass(project, at, x)
+        current.follow(follows)
+        values = current.values(x)
+    elif done is not None:
+        start, values = None, done.values[-1]
+    before = values if done is None else done.values[0]
+    replies = Replies.first(at, target, before)
+    left_out = _left_out(at, current, replies, say) if done is None else done.left_out
     weight = np.where(left_out, 0.0, weight)
     fitted = ~left_out
     far_all = far
     far = lambda v: np.where(fitted, far_all(v), 0.0)
-    before, drawn_before = values, {}
+    drawn_before: dict[str, pl.DataFrame] = {}
     best_x, best_values, best_number = x, values, 1
     table: np.ndarray | None = None
     learned = np.zeros((target.size, k))  # what reruns showed of the shifts' effect upstream of the calls
     since_best = 0
     options = dict(cal.method.options)
     spsa_state = SpsaState.start(int(options.pop("seed"))) if cal.method.use == "spsa" else None
+    past = [(x, values)]  # each pass's shifts, and what it gave
 
     def row_of(number: int, v: np.ndarray, seconds: float) -> Row:
         return Row(number, float(far(v).max()), int((far_all(v)[fitted] <= 1).sum()), int(fitted.sum()), seconds)
@@ -2189,18 +2208,55 @@ def run(
             say(f"  counted: {'; '.join(shown)}" + (f"; and {len(most) - 3} more" if len(most) > 3 else ""))
 
     labels = [f"{m.name}: {label}" if label != m.name else label for m in at.matched for label in m.labels]
-    rows = [row_of(1, values, current.seconds)]
+    if done is not None:  # as the solve stood after that pass
+        rows, past = done.lines(Row), list(zip(done.x, done.values))
+        rows[-1].note = "; ".join(n for n in (rows[-1].note, f"carried on from: {current.seconds:.1f} s again") if n)
+        best_number, since_best = done.best, done.since_best
+        best_x, best_values = past[best_number - 1]
+        table, learned, drawn_before = done.table, done.learned, done.drawn_before
+        spsa_state = done.random()
+        if replies is not None and done.slope is not None:
+            replies.slope, replies.runs = done.slope, list(past)
+    else:
+        rows = [row_of(1, values, current.seconds)]
+    if into is not None:
+        _write_passes(rows, Path(into) / FOLDER)
     say(_said(rows[-1]))
     counted(values)
-    if not at.whole and (cal.watch or at.reported):
+    if done is None and not at.whole and (cal.watch or at.reported):
         # what is watched, and a target that is only reported, are read from a full run: before, this one
         seconds = current.finish()
         rows[-1].note = f"run on to the end for the values before: {seconds:.1f} s"
         say(f"  pass 1 ran on to the end of the run, for what is watched or reported before ({seconds:.1f} s)")
-    if current.whole:
+    if done is None and current.whole:
         drawn_before = current.drawn()
+
+    def remember(why: str | None = None) -> None:
+        """Keep what the passes gave, for a calibration that carries on."""
+        if keep is not None:
+            Progress(
+                asked,
+                [asdict(r) for r in rows],
+                [point for point, _ in past],
+                [given for _, given in past],
+                best_number,
+                since_best,
+                left_out,
+                learned,
+                table,
+                None if replies is None else replies.slope,
+                progress.spsa_kept(spsa_state),
+                runs.now(),
+                why,
+                drawn_before,
+            ).write(keep)
+
     reason = "passes"
     while True:
+        remember()
+        if since_best >= 2:
+            reason = "worse"
+            break
         if far(values).max() <= 1:
             reason = "inside"
             break
@@ -2215,10 +2271,13 @@ def run(
             out = pass_now.values(point) + learned @ (point - here)
             return out if replies is None else replies.at(out, point - here)
 
-        if cal.method.use == "log_ratio":
+        solved: Solved
+        if start is not None:  # the shifts of an earlier calibration's best pass, in place of a solve
+            solved = Solved(start, expected(start), None, 1, "")
+        elif cal.method.use == "log_ratio":
             assert at.links is not None and at.damping is not None
             given = {**options, "damping": np.where(np.isnan(at.damping), options["damping"], at.damping)}
-            solved: Solved = log_ratio(
+            solved = log_ratio(
                 expected,
                 x,
                 lo,
@@ -2254,13 +2313,17 @@ def run(
         rows[-1].solve_seconds = time.perf_counter() - t
         move = solved.x - x
         gain = cost(values) - cost(solved.values)  # what the solve expects a rerun at its shifts to win
-        if np.abs(move).max(initial=0.0) < SMALL or gain < GAIN * cost(values):
+        gap = f"the furthest gap at {float(far(solved.values).max()):.2f} tolerances"
+        if start is not None:
+            start = None
+            if not np.any(move):
+                continue
+            say(f"  goes to the shifts there were: expects {gap}")
+        elif np.abs(move).max(initial=0.0) < SMALL or gain < GAIN * cost(values):
             reason = "settled" if solved.reason == "inside" else solved.reason
             break
-        say(
-            f"  solved in {rows[-1].solve_seconds:.1f} s ({rows[-1].solve_calls} model calls): expects the furthest "
-            f"gap at {float(far(solved.values).max()):.2f} tolerances"
-        )
+        else:
+            say(f"  solved in {rows[-1].solve_seconds:.1f} s ({rows[-1].solve_calls} model calls): expects {gap}")
         # one pass in memory at a time: this one's tables and calls go before the next is made, also when it is the
         # best so far (its shifts are kept, and the checkpoint gives its run again)
         del project, current, pass_now, expected
@@ -2282,7 +2345,10 @@ def run(
                 table[replies.rows] = replies.table(measured)[replies.rows]
         learned = learned + seen
         x, values = solved.x, measured
+        past.append((x, values))
         rows.append(row_of(len(rows) + 1, values, current.seconds))
+        if into is not None:
+            _write_passes(rows, Path(into) / FOLDER)
         say(_said(rows[-1]))
         counted(values)
         told = fitted if replies is None else fitted & ~replies.rows  # by probabilities
@@ -2302,9 +2368,6 @@ def run(
             best_x, best_values, best_number, since_best = x, values, len(rows), 0
         else:
             since_best += 1
-            if since_best >= 2:
-                reason = "worse"
-                break
     kept = calibration.write_scenario(root, cal, parameters.rows(at.shifts, best_x), reason_text(reason), run_name)
     t = time.perf_counter()
     if best_number == len(rows):  # the last pass ran under these very shifts: it runs on from where it stopped
@@ -2338,6 +2401,7 @@ def run(
     thin = _held_by_few(at, table, left_out)
     for line in thin:
         say(said(f"warning: {line}"))
+    remember(reason)
     return Result(
         at,
         best_x,
@@ -2356,6 +2420,51 @@ def run(
         left_out,
         thin,
     )
+
+
+def _carried(done: Progress) -> list[str]:
+    """What a calibration that carries on goes on from."""
+    if not done.changed:
+        return [f"carries on after pass {done.passes}, which is run once more"]
+    return [
+        f"changed since: {'; '.join(done.changed)}",
+        f"so it starts over, and tries the shifts of pass {done.best} of the calibration before in its second pass",
+    ]
+
+
+def _left_out(at: Plan, current: Pass, replies: Replies | None, say: Callable[[str], None]) -> np.ndarray:
+    """The target rows that hold no other back: not used, linked to no shift, or ones no choice can give, which stay
+    where they are (their gap would swamp the others'). Those are said."""
+    out = np.concatenate(
+        [np.zeros(m.rows.height, bool) if m.rerun else ~reachable(current.views[m.name], m) for m in at.matched]
+    )
+    for m in at.matched:
+        rows = np.flatnonzero(out[m.places])
+        if rows.size:
+            shown = "; ".join(m.labels[i] for i in rows[:5]) + (f" and {rows.size - 5} more" if rows.size > 5 else "")
+            say(
+                f"  target {m.name}: {rows.size} of {m.rows.height} rows {'is' if rows.size == 1 else 'are'} left out, "
+                f"as no chooser of {', '.join(d.name for d in at.drivers[m.name])} could give "
+                f"{'it' if rows.size == 1 else 'them'} (a misspelt name, or a group the data has none of): {shown}"
+            )
+    if out.all():
+        raise DataError(
+            f"{at.cal.label}: no target row can be given by a choice of the models the targets follow; check the names "
+            f"in the target CSVs"
+        )
+    out |= ~np.concatenate([used(m.rows) for m in at.matched])
+    if replies is not None:
+        alone = replies.rows & ~replies.links.any(axis=1) & ~out
+        for m in at.matched:
+            free = int(alone[m.places].sum())
+            if free:
+                say(
+                    f"  target {m.name}: {free} of {m.rows.height} rows are linked to no shift, so they are only reported"
+                )
+        out |= alone
+    if out.all():
+        raise DataError(f"{at.cal.label}: the target rows that are used are ones no choice can give")
+    return out
 
 
 def _apart(
@@ -2446,6 +2555,7 @@ def write(result: Result, folder: Path) -> Path:
             "loss": [m.loss if isinstance(m, Matched) else "" for m in every for _ in m.labels],
             "target": target,
             "tolerance": tolerance,
+            "count": pl.concat([own_count(m) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "n": pl.concat([_sample(m.rows) for m in every]) if every else pl.Series(dtype=pl.Float64),
             "before": before,
             "after": after,
@@ -2461,19 +2571,7 @@ def write(result: Result, folder: Path) -> Path:
     targets = targets.with_columns(pl.concat(extra)) if extra else targets
     targets.write_csv(out / "targets.csv")
     (out / ABOUT).write_text(json.dumps(_about(result, every), indent=1), encoding="utf-8")
-    passes = pl.DataFrame(
-        {
-            "pass": [r.number for r in result.passes],
-            "rows_inside": [r.inside for r in result.passes],
-            "target_rows": [r.rows for r in result.passes],
-            "furthest_gap_in_tolerances": [r.furthest for r in result.passes],
-            "run_seconds": [round(r.seconds, 1) for r in result.passes],
-            "solve_model_calls": [r.solve_calls for r in result.passes],
-            "solve_seconds": [round(r.solve_seconds, 1) for r in result.passes],
-            "note": [r.note for r in result.passes],
-        }
-    )
-    passes.write_csv(out / "passes.csv")
+    passes = _write_passes(result.passes, out)
     if result.table is not None:
         sensitivity = (
             targets.head(result.target.size)  # every calibrated target's row, a row left out too
@@ -2512,6 +2610,25 @@ def write(result: Result, folder: Path) -> Path:
     return out
 
 
+def _write_passes(rows: Sequence[Row], out: Path) -> pl.DataFrame:
+    """passes.csv in a calibration's folder. It is written again after each pass, for a program that follows the run."""
+    table = pl.DataFrame(
+        {
+            "pass": [r.number for r in rows],
+            "rows_inside": [r.inside for r in rows],
+            "target_rows": [r.rows for r in rows],
+            "furthest_gap_in_tolerances": [r.furthest for r in rows],
+            "run_seconds": [round(r.seconds, 1) for r in rows],
+            "solve_model_calls": [r.solve_calls for r in rows],
+            "solve_seconds": [round(r.solve_seconds, 1) for r in rows],
+            "note": [r.note for r in rows],
+        }
+    )
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "passes.csv").write_bytes(table.write_csv().encode())  # whole, as another program may be reading it
+    return table
+
+
 def _sample(rows: pl.DataFrame) -> pl.Series:
     """The observations behind each target row, from its CSV's `n` column; none where it gives no number."""
     if "n" not in rows.columns:
@@ -2519,9 +2636,16 @@ def _sample(rows: pl.DataFrame) -> pl.Series:
     return rows["n"].cast(pl.Float64, strict=False)
 
 
+def own_count(m: Matched | Reported) -> pl.Series:
+    """The observations of each target row itself: of a share, those of its `n` that are in the row; else all of `n`."""
+    if "n" in m.rows.columns and COUNT in m.rows.columns and COUNT not in m.target.groups(m.summary, m.rows.columns):
+        return m.rows[COUNT].cast(pl.Float64, strict=False)
+    return _sample(m.rows)
+
+
 def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
     """What no CSV of the folder says, for a program that shows the calibration (`choicegraph ui`): how it ended, and
-    what each target counts. The keys of a target are those of its rows, in the order of targets.csv."""
+    what each target counts (`counts`), its keys in the order of targets.csv."""
     cal = result.plan.cal
     return {
         "name": cal.name,
@@ -2533,20 +2657,22 @@ def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
         "notes": result.plan.notes,
         "apart": result.apart,
         "few": result.few,
-        "targets": [
-            {
-                "name": m.name,
-                "package": m.package,
-                "from": m.summary.table,
-                "by": (by := m.target.groups(m.summary, m.rows.columns)),
-                "bins": m.summary.value if m.summary.kind == "bins" else None,
-                "value": m.target.column(m.summary),
-                "source": m.target.source,
-                "warn": m.target.warn,
-                "keys": [[_key(v) for v in r] for r in m.rows.select(by).iter_rows()] if by else [[]],
-            }
-            for m in targets
-        ],
+        "targets": [counts(m) for m in targets],
+    }
+
+
+def counts(m: "Matched | Reported") -> dict:
+    """What a target counts: its summary's table and groups, and the key of each of its rows."""
+    return {
+        "name": m.name,
+        "package": m.package,
+        "from": m.summary.table,
+        "by": (by := m.target.groups(m.summary, m.rows.columns)),
+        "bins": m.summary.value if m.summary.kind == "bins" else None,
+        "value": m.target.column(m.summary),
+        "source": m.target.source,
+        "warn": m.target.warn,
+        "keys": [[_key(v) for v in r] for r in m.rows.select(by).iter_rows()] if by else [[]],
     }
 
 
@@ -2771,6 +2897,7 @@ class Previous:
         else:
             self._put_scenario_back(self.files)
         if self.replaced is not None and self.replaced.kept.is_dir():
+            progress.carry_over(self.replaced.folder, self.replaced.kept)
             self.replaced.put_back()
         self.replaced = None
 
@@ -2779,6 +2906,36 @@ class Previous:
         if self.replaced is not None and self.replaced.kept.is_dir():
             self.replaced.delete()
         self.replaced = None
+
+
+@dataclass
+class Stopped:
+    """What `calibrate NAME --resume` would carry on, for a program that offers it."""
+
+    passes: int  # done
+    limit: int  # allowed, those included
+    when: str  # of its last pass
+    reason: str | None  # why it ended (solve.reason_text); None: it was stopped
+    best: Row
+    refused: str | None = None  # why it cannot be carried on
+    changed: list[str] = field(default_factory=list)  # since: it then starts over, from the best pass's shifts
+
+
+def stopped(decl, name: str, run_folder: Path) -> Stopped | None:
+    """How far the calibration of a run's folder came, when it was stopped or can go on, and whether --resume would
+    take it; None: there is none, or it is done. No data is read: a survey's targets are the ones it gave last."""
+    done = Progress.read(run_folder)
+    if done is None or done.reason not in progress.GOES_ON:
+        return None
+    cal = calibration.read(decl.chain, name)
+    out = Stopped(done.passes, cal.passes, done.when, done.reason, done.lines(Row)[done.best - 1])
+    try:
+        options = done.asked["options"]
+        at = plan(Project(decl, None, options, build=False), as_last(decl, cal))
+        out.changed = done.check(at, options, max(cal.passes, done.passes + 1)).changed
+    except (SpecError, DataError, KeyError, ValueError) as exc:
+        out.refused = str(exc.args[0] if exc.args else exc)
+    return out
 
 
 def _as_in_scenario(cells: pl.DataFrame, held: fitted.Held, said: str) -> tuple[pl.DataFrame, list[str]]:

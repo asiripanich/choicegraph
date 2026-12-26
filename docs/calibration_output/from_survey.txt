@@ -1,0 +1,27 @@
+work_modes: its target is from 2,124 tours of the survey project survey
+calibrating work_modes
+  6 shifts on 36 cells of tour_mode_choice.csv
+  a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more
+  target work_modes: 14 rows (n 2,124; 7 held to twice their sampling error, wider than the tolerance), worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice
+  warning: work_modes: 3 of 14 rows have far too few observations: an error over 50% of the target: DRIVE_COM (1 observation, error 100%); DRIVE_HVY (1 observation, error 100%); TNC_SHARED (1 observation, error 100%). Still used: to leave a row out, copy calibrations/work_modes/survey/work_modes.csv beside calibration.yaml, write no under a use column of the copy and name it with file:
+  warning: work_modes: 2 of 14 rows have few observations: an error of 25% to 50% of the target: DRIVE_LOC (7 observations, error 38%); TAXI (7 observations, error 38%). Still used: to leave a row out, copy calibrations/work_modes/survey/work_modes.csv beside calibration.yaml, write no under a use column of the copy and name it with file:
+  note: work_modes: atwork_subtour_frequency makes more tours rows after tour_mode_choice; a pass runs past it, and those rows count as the run drew them
+pass 1: 7 of 14 target rows inside, the furthest gap at 5.40 tolerances (3.3 s)
+  solved in 2.0 s (14 model calls): expects the furthest gap at 1.18 tolerances
+pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)
+  solved in 0.7 s (5 model calls): expects the furthest gap at 1.01 tolerances
+pass 3: 13 of 14 target rows inside, the furthest gap at 1.03 tolerances (3.0 s)
+  solved in 1.4 s (9 model calls): expects the furthest gap at 1.05 tolerances
+pass 4: 13 of 14 target rows inside, the furthest gap at 1.05 tolerances (3.1 s)
+pass 4 is kept and run to the end, the run that is saved (1.4 s)
+done in 20.3 s after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)
+  walk: -1.5717
+  bike: -0.9116
+  shared ride, 2: -0.0616
+  shared ride, 3: -0.1331
+  walk to transit: -0.8399
+  ride hail: -0.4046
+saved the calibrated run to WORK/project/runs/work_modes; what the calibration did is in WORK/project/runs/work_modes/calibration/report.html
+as the saved run drew them (a drawn value differs from its expected one by drawing noise):
+  targets: work_modes: 13 of 14 target rows inside; furthest: SHARED3FREE is 0.05102 against 0.06262 (tolerance 0.0105)
+the shifts are the scenario work_modes (scenarios/work_modes.yaml): `choicegraph run --scenario work_modes` runs them, `choicegraph calibrate work_modes --accept` makes them the project's own

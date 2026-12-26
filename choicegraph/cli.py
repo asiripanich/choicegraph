@@ -42,7 +42,8 @@ import polars as pl
 from . import __version__, schema
 from ._near import near
 from .core import agent_skills, new, own_files, status
-from .core.calibration import calibrate
+from .core.calibration import calibrate, observed
+from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
 from .core.choices.models import overlay_constants
 from .core.estimation import estimate, estimation
@@ -341,6 +342,12 @@ def add_calibrate(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     _data_flags(p)
     p.add_argument("--passes", type=int, metavar="N", help="runs from the checkpoint at most (default: the file's)")
+    p.add_argument(
+        "--resume",
+        action="store_true",
+        help="carry on from the last pass of this calibration, when it was stopped, failed or used up its passes; --passes "
+        "counts the ones done too, and the run's options (--sample) are the ones it had",
+    )
     p.add_argument("--name", help="the run's name: saved to runs/NAME (default: the calibration's name)")
     p.add_argument(
         "--accept",
@@ -364,14 +371,23 @@ def cmd_calibrate(args) -> int:
             show(line)
         return 0
     options = option_pairs(args.option, "--option")
+    folder = runs.run_folder(decl.root, name)
+    done = Progress.read(folder) if args.resume else None
+    if args.resume and done is None:
+        raise SpecError(f"calibrate {cal.name} --resume: {folder} holds no pass of a calibration to carry on from")
+    if done is not None:
+        options = {**done.asked["options"], **options}
     # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
     calibration.scenario(decl.root, cal.name).free()
     graph = describe(args.project, None, options, flow=cal.flow)
     problems: list = graph.problems
     if not problems:
+        cal = observed.worked_out(decl, cal)
         light = Project(decl, None, options, build=False)
         light.graph = graph
-        problems = calibrate.problems(light, cal)[1]
+        at, problems = calibrate.problems(light, cal)
+        if done is not None and at is not None:
+            done.check(at, options, args.passes or cal.passes)
     if problems:
         raise NotRun("lint found problems, so nothing was run:", problems)
     saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
@@ -385,12 +401,17 @@ def cmd_calibrate(args) -> int:
     if previous.recovered:
         print(f"the scenario of calibration {cal.name}, left aside by a run that was killed, was put back first")
     assert saved.folder is not None
-    shutil.rmtree(saved.folder / calibrate.FOLDER, ignore_errors=True)  # an earlier calibration's, now replaced
-    work = saved.folder / calibrate.FOLDER / "work"
-    t = time.perf_counter()
+    own = saved.folder / calibrate.FOLDER
+    shutil.rmtree(own, ignore_errors=True)  # an earlier calibration's, now replaced
+    work = own / "work"
+    if done is not None:  # what it did stays there also when this run is stopped before its first pass ends
+        done.write(own)
+    began, t = runs.now(), time.perf_counter()
     try:
         with working(None, events=saved.folder / EVENTS):  # its passes' steps, for programs that follow the run
-            result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
+            result = calibrate.run(
+                decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, keep=own, done=done, **options
+            )
         project = result.project
         project.name = saved.name
         shutil.rmtree(saved.folder / runs.CONFIG, ignore_errors=True)  # save writes the calibrated project's own
@@ -399,9 +420,9 @@ def cmd_calibrate(args) -> int:
         if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
             shutil.rmtree(work, ignore_errors=True)
         inside = int((abs(result.after - result.target) <= result.tolerance).sum())
-        done = mark("good", f"done in {time.perf_counter() - t:.1f} s")
+        took = mark("good", f"done in {time.perf_counter() - t:.1f} s")
         met = mark("good" if inside == result.target.size else "care", f"{inside} of {result.target.size}")
-        show(f"{done} after {len(result.passes)} passes: {met} target rows inside ({reason_text(result.reason)})")
+        show(f"{took} after {len(result.passes)} passes: {met} target rows inside ({reason_text(result.reason)})")
         for shift, value in zip(result.plan.shifts, result.x):
             at_limit = value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9
             show(
@@ -435,10 +456,23 @@ def cmd_calibrate(args) -> int:
             previous.restore()
             if kept:
                 print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
+            _say_resume(folder, cal.name, name, began)
         return 1
     finally:
         saved.close()
     return 0
+
+
+def _say_resume(folder: Path, name: str, run: str, began: str) -> None:
+    """After a calibration that began then has stopped: how to carry on, when a pass of it was done."""
+    try:
+        done = Progress.read(folder)
+    except SpecError:
+        return
+    if done is not None and done.reason in GOES_ON and done.when >= began:
+        how = f"choicegraph calibrate {name} --resume" + (f" --name {run}" if run != name else "")
+        passes = "1 pass is" if done.passes == 1 else f"{done.passes} passes are"
+        show(f"its {passes} kept: {mark('next', how)} carries on from there")
 
 
 def add_new(commands: argparse._SubParsersAction) -> None:
@@ -787,7 +821,8 @@ def _lint_calibration(args, g) -> list[str]:
         cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
         decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
         light = Project(decl, package_list(args.packages), option_pairs(args.option, "--option"), build=False)
-    except SpecError as exc:
+        cal = observed.worked_out(decl, cal)
+    except (SpecError, DataError) as exc:
         return [str(exc)]
     if cal.flow == args.flow or cal.flow is None:
         light.graph = g

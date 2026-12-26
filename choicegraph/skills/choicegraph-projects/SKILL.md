@@ -185,7 +185,10 @@ A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and i
 `targets:` holds each target: a `summary:` written there with `file:` (a CSV beside it with the
 summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
 `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
-When the targets come from a survey, give the CSV an `n` column: all the observations of the row's group (every work
+With a survey project (the one an estimation reads), write `survey: ../../../survey` at the top and leave `file:` out: each target
+with a `tolerance:` is then worked out from the survey, `n` included (`survey: {project: ..., weights: {tours: COLUMN}}` with
+expansion weights, which a count or a sum needs).
+When you have only numbers from a survey, give the CSV an `n` column: all the observations of the row's group (every work
 tour of the car group, not the ones by bike). The row is then held no tighter than twice its sampling error, and lint
 warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them,
 leave a row out with `no` in a `use` column, or take small groups together.
@@ -203,7 +206,8 @@ with its file, value, limits and linked targets), run `choicegraph calibrate NAM
 until `choicegraph calibrate NAME --accept`, which writes the project's own coefficients CSV, or, for a
 parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in
 project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's
-are held to its share. Lint names a target value no model can choose; fix it, as the row is left out.
+are held to its share. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume`
+(`--passes N` counts the ones done too), also after a target was changed. Lint names a target value no model can choose; fix it, as the row is left out.
 Day pattern (`cdap`) is calibrated from each member's own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models' choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour cannot be calibrated yet. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table,
 and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
 (`reference/calibration.md`).
