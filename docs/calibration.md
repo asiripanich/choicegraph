@@ -360,6 +360,10 @@ So a rare choice needs a far larger survey than a common one:
 
 ## Targets from a survey
 
+```{raw} html
+:file: _generated/showcase/video-calibrate-to-your-survey.html
+```
+
 If you have the survey itself, you need no target CSV. Name the survey, and choicegraph works out each target from it, with
 the same summary that it uses for the run:
 

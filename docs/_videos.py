@@ -146,6 +146,15 @@ VIDEOS = (
         section="#how-sure-is-a-target",
     ),
     Video(
+        "calibrate-to-your-survey",
+        "Calibrate to your survey",
+        "1:29",
+        "calibration",
+        "Name the survey, and choicegraph works out the targets from it, counted the way the run is.",
+        commit="a3b220ce4643a8cfee9a8adf17f4d472570eff4d",
+        section="#targets-from-a-survey",
+    ),
+    Video(
         "calibrate-to-any-number",
         "Calibrate to any number a run gives",
         "1:40",
