@@ -35,9 +35,10 @@ import ast
 import difflib
 import functools
 import gc
+import json
 import shutil
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -74,6 +75,7 @@ from .report import page
 from .solve import SMALL, Solved, SpsaState, log_ratio, loss, reason_text, solve, spsa
 
 FOLDER = runs.CALIBRATION  # runs/<name>/calibration/: what the calibration did
+ABOUT = "about.json"  # in it: how it ended and what its targets count, for a program that shows it
 GAIN = 0.01  # a rerun is worth it when the solve expects this share less of the squared gaps
 CHANCE = 4  # standard errors a drawn value may be off its expected one by before something else must have changed it
 HELD = 0.75  # a shift rests on few observations when rows with a large error are this share of what holds it
@@ -2161,8 +2163,8 @@ def _said(row: Row) -> str:
 
 # ---------------------------------------------------------------------------- what is written
 def write(result: Result, folder: Path) -> Path:
-    """runs/<name>/calibration/: shifts.csv, cells.csv, targets.csv, passes.csv, sensitivity.csv, watch/ and
-    report.html."""
+    """runs/<name>/calibration/: shifts.csv, cells.csv, targets.csv, passes.csv, sensitivity.csv, watch/, about.json
+    and report.html."""
     at = result.plan
     shown = file_of(result.project, at)
     out = Path(folder) / FOLDER
@@ -2232,6 +2234,7 @@ def write(result: Result, folder: Path) -> Path:
     extra = [_row_extra(m.rows) for m in every]
     targets = targets.with_columns(pl.concat(extra)) if extra else targets
     targets.write_csv(out / "targets.csv")
+    (out / ABOUT).write_text(json.dumps(_about(result, every), indent=1), encoding="utf-8")
     passes = pl.DataFrame(
         {
             "pass": [r.number for r in result.passes],
@@ -2288,6 +2291,41 @@ def _sample(rows: pl.DataFrame) -> pl.Series:
     if "n" not in rows.columns:
         return pl.Series([None] * rows.height, dtype=pl.Float64)
     return rows["n"].cast(pl.Float64, strict=False)
+
+
+def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
+    """What no CSV of the folder says, for a program that shows the calibration (`choicegraph ui`): how it ended, and
+    what each target counts. The keys of a target are those of its rows, in the order of targets.csv."""
+    cal = result.plan.cal
+    return {
+        "name": cal.name,
+        "description": cal.description,
+        "method": cal.method.shown,
+        "reason": reason_text(result.reason),
+        "kept": result.kept,
+        "scenario": result.scenario is not None,
+        "notes": result.plan.notes,
+        "apart": result.apart,
+        "few": result.few,
+        "targets": [
+            {
+                "name": m.name,
+                "package": m.package,
+                "from": m.summary.table,
+                "by": (by := m.target.groups(m.summary, m.rows.columns)),
+                "bins": m.summary.value if m.summary.kind == "bins" else None,
+                "value": m.target.column(m.summary),
+                "source": m.target.source,
+                "warn": m.target.warn,
+                "keys": [[_key(v) for v in r] for r in m.rows.select(by).iter_rows()] if by else [[]],
+            }
+            for m in targets
+        ],
+    }
+
+
+def _key(value: Any) -> str:
+    return f"{value:g}" if isinstance(value, float) and not value.is_integer() else str(value).removesuffix(".0")
 
 
 def _row_extra(rows: pl.DataFrame) -> pl.DataFrame:
@@ -2350,6 +2388,12 @@ def killed_trial(root: Path, name: str, run_folder: Path) -> str:
     )
 
 
+def _read_cells(path: Path) -> pl.DataFrame:
+    """cells.csv of a calibration, with "" for no index and no alternative."""
+    text = {"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
+    return pl.read_csv(path, schema_overrides=text).with_columns(pl.col("index", "alt").fill_null(""))
+
+
 def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     """Make the cells a calibration moved the project's own, and take its scenario away. A cell of a CSV in the
     project's folder is written there. A cell of an installed extension's CSV, or of a project this one extends, goes
@@ -2380,9 +2424,7 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
             f"{said}: scenarios/{cal.name}.yaml holds the shifts of the run {made_by}, not of "
             f"{run_name}; accept that one (`choicegraph calibrate {cal.name} --accept{again}`), or calibrate again"
         )
-    cells = pl.read_csv(
-        cells_file, schema_overrides={"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
-    ).with_columns(pl.col("index").fill_null(""), pl.col("alt").fill_null(""))
+    cells = _read_cells(cells_file)
     cells, lines = _as_in_scenario(cells, held, said)
     light = Project(decl, None, build=False)
     steps = {step.label: (pkg, step) for _, pkg, step in _model_steps(light)}
@@ -2420,6 +2462,27 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     edits.write(right)
     held.clear()
     return [*lines, f"scenarios/{cal.name}.yaml taken away: the project itself is calibrated now"]
+
+
+def standing(decl, name: str, run_folder: Path) -> tuple[str, str]:
+    """Where the shifts of calibration `name`, saved in run_folder, stand now, and the run that says so. "kept": they are
+    the project's scenario, which --accept takes. "replaced": the scenario holds those of another run. "accepted": the
+    project's coefficients have the calibrated values. "dropped": neither the scenario nor the project has them."""
+    held = calibration.scenario(decl.root, name)
+    run = Path(run_folder).name
+    if held.there:
+        made_by = calibration.run_of(held.path) or ""
+        return ("kept" if made_by == run else "replaced"), made_by
+    cells = _read_cells(Path(run_folder) / FOLDER / "cells.csv")
+    light = Project(decl, None, build=False)
+    packages = {step.label: pkg.name for _, pkg, step in _model_steps(light)}
+    if not set(cells["model"]) <= set(packages):
+        return "dropped", run
+    try:
+        fitted.check(light, packages, cells, "after", "{cell} is {now}, not {value}")
+    except SpecError:
+        return "dropped", run
+    return "accepted", run
 
 
 class Previous:

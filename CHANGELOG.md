@@ -14,6 +14,12 @@ can change between releases, and no compatibility shims are kept.
 - `choicegraph lint --calibration` and `calibrate` warn of rows with an error of 25% of the target or more, and more strongly over 50% (`warn:` sets
   other levels), and of a shift that rests on such rows. They stay in use: `no` in a `use` column leaves a row out, and the results still show it.
 
+### The browser app
+
+- **The report of a calibration** in `choicegraph ui`: open its run on the Results tab. It says how many target rows are met and which are still
+  off, draws every row before and after beside its target, and shows what the calibration changed. Click a row to see which changes moved it, and
+  by how much. The sample behind each target is beside it, marked where it is small.
+
 ## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
