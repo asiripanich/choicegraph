@@ -202,6 +202,7 @@
 <div id="searchbox"></div><div class="sidebar-tree">
   <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../demo.html">Try the app</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
@@ -483,6 +484,9 @@ in the same session; never compare numbers across machines.</p></li>
 <p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--group</span> <span class="pre">docs</span></code>, then
 <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">sphinx-build</span> <span class="pre">-W</span> <span class="pre">--keep-going</span> <span class="pre">-b</span> <span class="pre">html</span> <span class="pre">docs</span> <span class="pre">docs/_build/html</span></code>. Pages lead with a
 picture or a two-sentence summary and keep the detail in collapsed blocks like this one.</p>
+<p>The <a class="reference internal" href="../demo.html"><span class="std std-doc">demo of the browser app</span></a> is recorded by <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">python</span> <span class="pre">scripts/ui_demo/record.py</span></code> into <code class="docutils literal notranslate"><span class="pre">docs/_generated/demo</span></code>, which the site
+serves at <code class="docutils literal notranslate"><span class="pre">demo/</span></code>. <code class="docutils literal notranslate"><span class="pre">docs.yml</span></code> does that before it builds the site; a build without it is complete but for the demo, whose links then lead nowhere.
+It takes about three minutes and downloads ActivitySim's example data (18 MB). <code class="docutils literal notranslate"><span class="pre">tests/test_browser.py</span></code> holds the demo to the app.</p>
 </details>
 <section id="figures">
 <h2>Figures<a class="headerlink" href="#figures" title="Link to this heading">¶</a></h2>
