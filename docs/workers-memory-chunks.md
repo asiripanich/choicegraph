@@ -31,7 +31,7 @@ The choices are the same whichever way a run is split.
 | exactly B blocks | `--blocks B` | overrides the number the budget picks |
 | a step to use less working memory | `chunk_mb:` | smaller chunks inside a step |
 
-With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. The run prints the figure and how it was worked out.
+With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. In a container both are of its limit. Files that the system only keeps in memory to read them again count as available. The run prints the figure and how it was worked out.
 
 ## Memory: `--memory`
 

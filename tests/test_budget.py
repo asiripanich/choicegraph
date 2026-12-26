@@ -57,6 +57,47 @@ def test_available_memory_is_read_from_the_os():
     assert free is None or 0 <= free <= memory.machine_gb() + 1e-6
 
 
+V1, V2 = "/sys/fs/cgroup/memory/", "/sys/fs/cgroup/"
+CONTAINERS = {  # 8 GB, 7 of them used: 5 by files' cache, half of one by shared memory, which counts as cache and stays
+    "v2": {
+        V2 + "memory.max": "8000000000\n",
+        V2 + "memory.current": "7000000000\n",
+        V2 + "memory.stat": "anon 1500000000\nfile 5500000000\nshmem 500000000\n"
+        "inactive_anon 1900000000\ninactive_file 3000000000\nactive_file 2000000000\n",
+    },
+    "v1": {  # of the container's own processes, then of those in groups below it too
+        V1 + "memory.limit_in_bytes": "8000000000\n",
+        V1 + "memory.usage_in_bytes": "7000000000\n",
+        V1 + "memory.stat": "cache 100\ninactive_file 60\nactive_file 40\ntotal_cache 5500000000\n"
+        "total_shmem 500000000\ntotal_inactive_file 3000000000\ntotal_active_file 2000000000\n",
+    },
+}
+
+
+@pytest.mark.skipif(memory.sys.platform != "linux", reason="Linux's files")
+@pytest.mark.parametrize("version", CONTAINERS)
+@pytest.mark.parametrize(
+    "machine, stat, free",
+    [
+        ("64000000", True, 6.0),
+        ("4000000", True, 4.096),  # the machine has less than the container may use
+        ("64000000", False, 1.0),  # a system that does not say how much is cache: all that is used is
+    ],
+)
+def test_in_a_container_the_cache_of_files_is_free_and_the_rest_of_what_is_used_is_not(
+    monkeypatch, version, machine, stat, free
+):
+    files = {"/proc/meminfo": f"MemTotal: 99 kB\nMemAvailable: {machine} kB\n", **CONTAINERS[version]}
+
+    def read_text(self, *a, **k):
+        if str(self) not in files or (self.name == "memory.stat" and not stat):
+            raise FileNotFoundError(str(self))
+        return files[str(self)]
+
+    monkeypatch.setattr(memory.Path, "read_text", read_text)
+    assert memory.available_gb() == pytest.approx(free)
+
+
 # ------------------------------------------------------------------ the pick
 def test_one_piece_is_preferred_when_it_fits(tmp_path):
     plan = plan_of(city_project(tmp_path))
