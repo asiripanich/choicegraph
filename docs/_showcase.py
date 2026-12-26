@@ -106,6 +106,8 @@ def build(docs: Path, root: Path) -> None:
         "asim-shadow",
         "asim-parking",
         "telework",
+        "park-and-ride",
+        "park-and-ride-full",
         "asim-compare",
         "asim-compare-examples",
         "estimation-flow",

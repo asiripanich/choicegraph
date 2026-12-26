@@ -66,6 +66,7 @@ from .spec_tree import (
     Term,
     attribute_tree,
     is_zero,
+    own_destination,
     parse_expr,
     reads_coefficients,
     terms_at,
@@ -293,6 +294,8 @@ class ChoiceModel:
     files: dict = field(default_factory=dict)
     # the tree of each attribute, {name: {alternative: tree}}; None where it is 0
     attribute_trees: dict = field(default_factory=dict, compare=False, repr=False)
+    # the model that draws od.via (a park and ride lot) where another model reads this one's logsum: its spec file
+    logsum_via: str | None = None
     # the project's constants (core.tables.constants.Constants) c.name reads; set by the project, None for a spec on its
     # own
     constants: Constants | None = field(default=None, compare=False, repr=False)
@@ -406,6 +409,7 @@ _NOT_WITH_PROBABILITIES = (
     "sequence",
     "logsums",
     "logsum_inputs",
+    "logsum_via",
     "shadow_pricing",
     "alternatives_from",
     "od",
@@ -557,7 +561,7 @@ def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
             if len(set(values)) != len(values):
                 raise SpecError(f"{at}.values: a value is listed twice")
         ref = _parse_ref(body, at)
-        if ref.ns in ("dest", "orig", "od", "do", "logsum", "alt"):
+        if ref.ns in ("dest", "orig", "via", "od", "do", "logsum", "alt"):
             raise SpecError(f"{at}: a key indexes a coefficient per chooser, so it reads the chooser, not {ref}")
         twice = [n for n, k in out.items() if k.ref == ref and values and k.values]
         if twice:
@@ -713,6 +717,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         labels=parse_labels(raw.get("labels"), f"{where}.labels"),
         reasons=_parse_model_reasons(raw.get("reasons"), where),
         files=_parse_files(raw.get("files"), f"{where}.files"),
+        logsum_via=_parse_logsum_via(raw.get("logsum_via"), od, f"{where}.logsum_via"),
     )
     _check_via(model, where)
     check_labels(model, attributes.names)
@@ -1068,6 +1073,11 @@ def _check_via(model: "ChoiceModel", where: str) -> None:
             f"{where}: {legs[0]}. reads a skim through the via zone; give od.via "
             f"(a chooser column, or alt for each alternative zone)"
         )
+    if "via" in used and not isinstance(via, Ref):
+        raise SpecError(
+            f"{where}: via. reads the zone of a chooser's od.via (a chooser column)"
+            + ("; with od.via: alt read the zone's columns as alt." if via == ALT else "")
+        )
     if via is None or isinstance(via, Ref):
         return
     if via != ALT:
@@ -1075,11 +1085,23 @@ def _check_via(model: "ChoiceModel", where: str) -> None:
     if not model.alternatives_from:
         raise SpecError(f"{where}.od.via: alt needs alternatives_from (the zones to choose among)")
     clash = sorted(used & {"od", "do", "od_back", "do_out", "dp", "dest"})
-    if clash:
+    if clash and not own_destination(model.od):
         raise SpecError(
-            f"{where}: with od.via: alt each alternative is the via zone, so {clash[0]}. has no "
-            f"alternative to read; use ov. vd. dv. vo. for the legs and alt. for the zone's columns"
+            f"{where}: with od.via: alt each alternative is the via zone, so {clash[0]}. has no destination "
+            f"to read; give od.dest (a chooser column), or use ov. vo. for the legs and alt. for the zone's columns"
         )
+
+
+def _parse_logsum_via(raw, od: dict, where: str) -> str | None:
+    """logsum_via: the spec that draws od.via for each row the model's logsum is worked out for."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or not raw.endswith(".yaml"):
+        raise SpecError(f"{where}: name the spec file that chooses od.via, e.g. lot_choice.yaml; got {raw!r}")
+    via = od.get("via")
+    if not (isinstance(via, Ref) and via.ns == "chooser"):
+        raise SpecError(f"{where}: fills the column od.via names, so give od.via (chooser.<name>)")
+    return raw
 
 
 def _parse_sample(raw, where: str) -> Sample | None:

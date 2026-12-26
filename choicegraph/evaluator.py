@@ -35,6 +35,7 @@ from .spec_tree import (
     attribute_key,
     is_param_leaf,
     leg_by_alternative,
+    own_destination,
     param_read,
 )
 
@@ -265,10 +266,12 @@ class Evaluator:
         elif ref.ns == "orig":
             out = col(ctx.zone_values(ref.name, self.od("orig")))
         elif ref.ns == "dest":
-            if template:
+            if template and not own_destination(self.spec.od):
                 out = self._per_row(ctx.zone_values(ref.name, self.alt_ids))
             else:
-                out = ctx.zone_values(ref.name, self.od("dest"))
+                out = col(ctx.zone_values(ref.name, self.od("dest")))
+        elif ref.ns == "via":
+            out = col(self._via_values(ref.name))
         elif ref.ns in LEGS:
             out = self._leg(ref, template)
         elif ref.ns == "alt":  # a column of the alternatives table
@@ -289,6 +292,17 @@ class Evaluator:
         else:
             raise DataError(f"cannot resolve {ref}")
         self._cache[key] = out
+        return out
+
+    def _via_values(self, column: str) -> np.ndarray:
+        """A column of the zone each chooser goes through, blank for one who has none (a tour without a lot)."""
+        zones = np.asarray(self.od("via"))
+        there = has_zone(zones)
+        if there.all():
+            return self.ctx.zone_values(column, zones)
+        values = self.ctx.zone_values(column, zones[there].astype(np.int64))
+        out = np.full(self.n, np.nan) if values.dtype.kind in "biuf" else np.full(self.n, None, dtype=object)
+        out[there] = values
         return out
 
     def _table_rows(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:

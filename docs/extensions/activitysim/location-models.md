@@ -54,55 +54,9 @@ as in both prototype examples.
 [Shadow pricing](../../models/shadow-pricing.md) explains each method, and the core's
 expected method.
 
-Park and ride lot choice is a location model too, with the lot as the zone the tour
-passes through. `via: alt` makes each zone the via zone, and the `ov.` `vd.` `dv.`
-`vo.` legs go from the origin to the lot and on to the destination, and back
-(ActivitySim's `olt_skims`, `ldt_skims`, `dlt_skims` and `lot_skims`):
+[Park and ride](park-and-ride.md) lot choice is a location model too, with the lot as the zone the tour passes through.
 
-```yaml
-model: park_and_ride_lot_choice
-unit: tours
-filter: chooser.pnr_eligible            # CHOOSER_FILTER_EXPR, or as here the destination's
-prepare:                                # LANDUSE_COL_FOR_PNR_ELIGIBLE_DEST column
-  derived:
-    pnr_eligible: destination.pnr_eligible
-alternatives_from: zones
-od: {orig: chooser.origin, dest: chooser.destination, via: alt,
-     period: chooser.out_period, back_period: chooser.in_period}
-alternatives: [zone]
-utilities:
-  - p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
-  - p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
-availability:
-  zone: alt.pnr_spaces > 0              # LANDUSE_PNR_SPACES_COLUMN
-```
-
-The choice sets the tour's `pnr_zone` link. A tour mode spec reads the same legs
-through the chosen lot with `via: chooser.pnr_zone` in its `od` block, and makes the
-park and ride modes unavailable to a tour with no lot (`chooser.pnr_zone > 0`).
-
-Lots have capacity when the tour mode step says so (ActivitySim's
-ITERATE_WITH_TOUR_MODE_CHOICE). The tours choose a mode; each lot counts the tours
-that chose a park and ride mode through it, and a lot is full once that count reaches
-`tolerance` of its spaces (times the share of households the run sampled, rounded up; `sample_rate` sets another share). At each lot over its
-spaces, as many tours as it is over give up the lot, latest start first
-(`resample: latest`), or each with chance (count - spaces) / count
-(`resample: random`). They choose a lot again with the zones column `full` set to 1 at
-full lots, then a mode again, up to `max_iterations` mode choices in all. When every
-lot is full they get no lot. The lot reruns are logged as
-`park_and_ride_lot_choice_1`, `_2` and so on.
-
-```yaml
-# models/tour_mode_choice.yaml, at its top
-with:
-  pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full,
-        resample: latest, max_iterations: 5, tolerance: 0.95}
-```
-
-The project gives `full` as a zones column that is 0 (a formula, `pnr_lot_full: 0`),
-and the lot spec makes a full lot unavailable (`alt.pnr_lot_full == 0`) or costly.
-
-Parking location choice is another location model through a via zone: each drive trip
+Parking location choice is another one: each drive trip
 picks the zone it parks in, between its origin and its destination. ActivitySim's
 segments become coefficients keyed by the segment column, and its `op_skims` and
 `pd_skims` become the `ov.` and `vd.` legs (prototype_arc's spec, in full, is

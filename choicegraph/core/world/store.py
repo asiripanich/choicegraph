@@ -190,7 +190,7 @@ class World:
         if problems:
             raise DataError("declarations do not fit together:\n  " + "\n  ".join(problems))
         self.decl = decl
-        self._streams = streams or RandomStreams(0)
+        self.streams = streams or RandomStreams(0)
         self.skim_catalog = SkimCatalog()  # the run's skims; project.yaml's skims: fills it
         if skims is not None:
             self.use_skims(skims, zones)
@@ -235,7 +235,7 @@ class World:
         """Keyed uniform draws for an input adapter (a random input, like a value of
         time drawn per household). Each key's draw depends only on the project's seed,
         the name and the key, so dropping or adding rows changes no one else's draw."""
-        return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
+        return self.streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
     def normal(self, name: str, keys) -> np.ndarray:
         """Keyed standard normal draws, from two uniform ones (Box-Muller)."""

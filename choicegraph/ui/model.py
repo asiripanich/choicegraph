@@ -236,6 +236,8 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
         related.append(sample["spec"])
     if isinstance(raw.get("logsums"), dict):
         related += [v for v in raw["logsums"].values() if isinstance(v, str)]
+    if isinstance(raw.get("logsum_via"), str):
+        related.append(raw["logsum_via"])
     columns: list[str] = []
     rows: list[Row] = []
     csv_name = raw.get("coefficients") if isinstance(raw.get("coefficients"), str) else None

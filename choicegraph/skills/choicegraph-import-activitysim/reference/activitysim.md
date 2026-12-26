@@ -23,6 +23,7 @@ The MTC starter runs them in stages, from long-term choices down to single trips
 | [Location models and accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
 | [Vehicles](https://cg.amarin.dev/stable/extensions/activitysim/vehicles.html) | vehicle type choice and vehicle allocation |
 | [Telework](telework.md) | who works at home for some hours of the day, and for how long |
+| [Park and ride](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html) | which lot a tour drives to, full lots, and the lots in destination choice |
 | [School escorting](https://cg.amarin.dev/stable/extensions/activitysim/school-escorting.html) | the three escorting choices and the tours and trips they make |
 | [Tours](https://cg.amarin.dev/stable/extensions/activitysim/tours.html) | mandatory tour scheduling, cross-border tours and joint tours |
 | [Stops and trips](https://cg.amarin.dev/stable/extensions/activitysim/stops-and-trips.html) | stop frequency, trip purpose, destination, scheduling and mode |
@@ -116,10 +117,9 @@ checked against ActivitySim.
 - Trip destination: done on MTC (stops kind), with trip purpose and destination's further tries (step
   `activitysim.trip_purpose_and_destination`).
 - Tour origin and destination: done (od kind, from SANDAG's cross-border model, tested on a small project).
-- Park and ride lot: done, as a plain location model through the lot (`od: via: alt` with the `ov.` `vd.` `dv.`
-  `vo.` legs). No example uses it, so it is checked against ActivitySim's own test data. Lot capacity is done:
-  the mode kind's `pnr:` option reruns lot and tour mode choice for tours at full lots, checked on a small
-  project. Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives.
+- [Park and ride](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html) lot: done, as a plain location model through the lot, with lots that fill up, lots for tours
+  from work, and a lot drawn for each destination in the logsums. ActivitySim's settings for it all
+  [import](import.md).
 - Parking location: done, as a plain location model through the parking zone (`od: via: alt`). prototype_arc's
   spec, which its example leaves switched off, is in tests/data/parking_location, and the import
   [converts it](import.md#where-a-trip-parks). On that example with parking switched on and

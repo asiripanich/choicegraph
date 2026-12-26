@@ -24,11 +24,21 @@ can change between releases, and no compatibility shims are kept.
 
 ### Coming from ActivitySim
 
+- **Park and ride.** The import of ActivitySim configs now takes `park_and_ride_lot_choice.yaml` and all of its settings: who can use a lot, full
+  lots, lots for tours from work, and lots in the logsums. On ActivitySim's example with made-up lots all 5,000 households choose
+  what they choose in ActivitySim, and `choicegraph compare activitysim` compares these models too
+  ([Park and ride](docs/extensions/activitysim/park-and-ride.md)).
 - **Parking location is imported rightly.** With `parking_location` switched on, as ARC's configs allow, the import took the spec's segments for
   the alternatives, and `lint` refused the model. It is now a [choice among the parking zones](docs/import-activitysim.md#where-a-trip-parks). In
   ActivitySim 1.6.0 and here, all 4,207 trips of an ARC run park in the same zone.
 - `choicegraph compare activitysim` no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
   a trip with no parking zone in reach.
+
+### Model specs
+
+- `logsum_via: lots.yaml` in a mode choice spec: where another model reads its logsum, a lot is drawn for each destination with that spec, and
+  the logsum goes through it. So destination choice sees how near a lot makes a place. `via.X` reads a column of the lot.
+- In a spec with `od: {via: alt}`, `od.`, `do.` and `dest.` now read the chooser's own trip. Before, lint refused them.
 
 ### Speed
 

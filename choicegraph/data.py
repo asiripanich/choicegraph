@@ -19,7 +19,8 @@ import polars as pl
 
 from .errors import DataError as DataError
 from .narrow import is_narrow, wide_numpy, widen_series
-from .spec_tree import SKIM_NS, Ref
+from .rng import RandomStreams
+from .spec_tree import SKIM_NS, ZONE_NS, Ref
 
 
 class RowIndex:
@@ -317,6 +318,8 @@ class DataContext:
     timetables: dict = field(default_factory=dict)
     # the columns that link a row to one row of another table (persons.workplace_zone_id): empty means it has none
     links: frozenset[str] = frozenset()
+    # the run's random numbers, for the zones a logsum draws (viazone.py)
+    streams: RandomStreams = field(default_factory=lambda: RandomStreams(0))
 
     def with_table(self, name: str, df: pl.DataFrame, id_column: str | None = None) -> "DataContext":
         """New context with one table replaced; the original is untouched."""
@@ -332,6 +335,7 @@ class DataContext:
             _pos_cache=self._pos_cache,  # the chunks of a step share the positions they find
             timetables=self.timetables,
             links=self.links,
+            streams=self.streams,
         )
 
     def table(self, name: str) -> pl.DataFrame:
@@ -376,7 +380,7 @@ class DataContext:
                     table, _ = rel
                     if r.name not in self.table(table).columns:
                         problems.append(f"{r}: no column {r.name!r} on {table}")
-            elif r.ns in ("orig", "dest") and r.name not in zone_cols:
+            elif r.ns in ZONE_NS and r.name not in zone_cols:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
             elif r.ns in SKIM_NS and r.skim not in skims:
                 problems.append(f"{r}: no skim named {r.skim!r}")
@@ -398,7 +402,7 @@ class DataContext:
                     problems.append(f"{r}: no owner column {owner!r} on the chooser table")
             elif r.ns == "logsum" and r.name not in submodels:
                 problems.append(f"{r}: no sub-model {r.name!r} was passed to compile()")
-            elif r.ns not in ("chooser", "orig", "dest", "logsum", "alt", *SKIM_NS) and r.ns not in self.relations:
+            elif r.ns not in ("chooser", *ZONE_NS, "logsum", "alt", *SKIM_NS) and r.ns not in self.relations:
                 problems.append(f"{r}: namespace {r.ns!r} has no relation in the data context")
         return problems
 
