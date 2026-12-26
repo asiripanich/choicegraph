@@ -10,7 +10,9 @@ from pathlib import Path
 
 import polars as pl
 
+from ..._yaml import model_file
 from ...errors import ChoicegraphError
+from ...spec_files import named_file
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..panels.levels import Level, above
 from ..panels.meaning import way
@@ -37,12 +39,15 @@ class About:
     def of(cls, decl: Declarations) -> About:
         ends, lists = list[object](), set[str]()
         for step in (s for p in decl.packages.values() for s in p.steps if isinstance(s, ModelStep)):
-            model = step.load()
-            files, name = getattr(model, "files", None) or {}, getattr(model, "alternatives_from", None)
-            lists |= {*files, *([name] if getattr(model, "alternatives_table", None) is not None else ())}
-            table = getattr(model, "alternatives_table", None)
-            if table is None and name in files:
-                table = _read(Path(files[name]))
+            raw = model_file(Path(step.target))[1]  # not step.load(), which reads all of a spec and those it names
+            files, name, table = raw.get("files") or {}, raw.get("alternatives_from"), None
+            if isinstance(name, dict):  # a grid: the spec lists them itself
+                model = step.load()
+                name, table = model.alternatives_from, model.alternatives_table
+                lists.add(name)
+            elif name in files:
+                table = _read(named_file(Path(step.target), files[name], step.folders))
+            lists |= {*files}
             if table is not None and {"start", "end"} <= set(table.columns):
                 ends += [table[c].max() for c in ("start", "end")]
         clock = bool(ends) and all(isinstance(e, int | float) and e <= DAY for e in ends)
