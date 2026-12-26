@@ -269,6 +269,7 @@
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="telework.html">Telework</a></li>
 <li class="toctree-l2"><a class="reference internal" href="school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="stops-and-trips.html">Stops and trips</a></li>
@@ -382,87 +383,91 @@ one logsum was 0.007 off.</p>
 <td><p>plain model</p></td>
 <td><p>MWCOG's data with SANDAG ABM3's spec, 3 seeds</p></td>
 </tr>
-<tr class="row-odd"><td><p>auto_ownership_simulate, free_parking</p></td>
+<tr class="row-odd"><td><p>telework_arrangement, telework_duration (in ActivitySim's main version, not in 1.6.0)</p></td>
+<td><p>plain models (<a class="reference internal" href="telework.html"><span class="std std-doc">telework</span></a>)</p></td>
+<td><p>choice by choice on MTC with made-up coefficients, all the same</p></td>
+</tr>
+<tr class="row-even"><td><p>auto_ownership_simulate, free_parking</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">auto_ownership</span></code>, <code class="docutils literal notranslate"><span class="pre">free_parking</span></code></p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>vehicle_type_choice, vehicle_allocation</p></td>
+<tr class="row-odd"><td><p>vehicle_type_choice, vehicle_allocation</p></td>
 <td><p>plain and allocation kind</p></td>
 <td><p>40 seeds (allocation through tour mode)</p></td>
 </tr>
-<tr class="row-odd"><td><p>cdap_simulate</p></td>
+<tr class="row-even"><td><p>cdap_simulate</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">cdap</span></code> (cdap kind)</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>mandatory_tour_frequency, mandatory_tour_scheduling</p></td>
+<tr class="row-odd"><td><p>mandatory_tour_frequency, mandatory_tour_scheduling</p></td>
 <td><p>generation kind, round runner</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-odd"><td><p>school_escorting</p></td>
+<tr class="row-even"><td><p>school_escorting</p></td>
 <td><p>three plain models and the <code class="docutils literal notranslate"><span class="pre">activitysim.school_escort_*</span></code> and <code class="docutils literal notranslate"><span class="pre">activitysim.renumber_tours</span></code> steps</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>joint_tour_frequency, joint_tour_composition, joint_tour_participation</p></td>
+<tr class="row-odd"><td><p>joint_tour_frequency, joint_tour_composition, joint_tour_participation</p></td>
 <td><p>generation, plain, participation kind</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-odd"><td><p>joint_tour_frequency_composition</p></td>
+<tr class="row-even"><td><p>joint_tour_frequency_composition</p></td>
 <td><p>generation kind with <code class="docutils literal notranslate"><span class="pre">slots:</span></code></p></td>
 <td><p>utilities to 1e-12 and same tours on MTC with SANDAG ABM3's spec, 3 seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>joint_tour_destination, joint_tour_scheduling</p></td>
+<tr class="row-odd"><td><p>joint_tour_destination, joint_tour_scheduling</p></td>
 <td><p>plain models</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-odd"><td><p>non_mandatory_tour_frequency, non_mandatory_tour_destination, non_mandatory_tour_scheduling</p></td>
+<tr class="row-even"><td><p>non_mandatory_tour_frequency, non_mandatory_tour_destination, non_mandatory_tour_scheduling</p></td>
 <td><p>generation kind, plain models</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>tour_mode_choice_simulate</p></td>
+<tr class="row-odd"><td><p>tour_mode_choice_simulate</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tour_mode_choice</span></code> (mode kind)</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-odd"><td><p>park_and_ride_lot_choice</p></td>
+<tr class="row-even"><td><p>park_and_ride_lot_choice</p></td>
 <td><p>plain model through the lot; lot capacity in the mode kind</p></td>
 <td><p>ActivitySim's unit test data only</p></td>
 </tr>
-<tr class="row-even"><td><p>atwork_subtour_frequency, _destination, _scheduling, _mode_choice</p></td>
+<tr class="row-odd"><td><p>atwork_subtour_frequency, _destination, _scheduling, _mode_choice</p></td>
 <td><p>generation kind, plain models</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-odd"><td><p>stop_frequency</p></td>
+<tr class="row-even"><td><p>stop_frequency</p></td>
 <td><p>generation kind</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>trip_purpose, trip_destination, trip_purpose_and_destination</p></td>
+<tr class="row-odd"><td><p>trip_purpose, trip_destination, trip_purpose_and_destination</p></td>
 <td><p>plain, stops kind, step <code class="docutils literal notranslate"><span class="pre">activitysim.trip_purpose_and_destination</span></code></p></td>
 <td><p>40 seeds (no trip fails on MTC, so the retries ran only in tests)</p></td>
 </tr>
-<tr class="row-odd"><td><p>trip_scheduling</p></td>
+<tr class="row-even"><td><p>trip_scheduling</p></td>
 <td><p>departures kind</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>trip_scheduling_choice, trip_departure_choice</p></td>
+<tr class="row-odd"><td><p>trip_scheduling_choice, trip_departure_choice</p></td>
 <td><p>plain, leg_departures kind</p></td>
 <td><p>same utilities to 3e-14 on MTC with ARC's specs</p></td>
 </tr>
-<tr class="row-odd"><td><p>trip_mode_choice</p></td>
+<tr class="row-even"><td><p>trip_mode_choice</p></td>
 <td><p>plain model</p></td>
 <td><p>40 seeds</p></td>
 </tr>
-<tr class="row-even"><td><p>parking_location</p></td>
+<tr class="row-odd"><td><p>parking_location</p></td>
 <td><p>plain model through the parking zone</p></td>
 <td><p>choice by choice on prototype_arc with parking switched on: all 1,703 the same</p></td>
 </tr>
-<tr class="row-odd"><td><p>tour_od_choice, tour_scheduling_probabilistic, initialize_tours</p></td>
+<tr class="row-even"><td><p>tour_od_choice, tour_scheduling_probabilistic, initialize_tours</p></td>
 <td><p>od and start_end kinds; the project makes the tours</p></td>
 <td><p>small project only</p></td>
 </tr>
-<tr class="row-even"><td><p>summarize</p></td>
+<tr class="row-odd"><td><p>summarize</p></td>
 <td><p>the core's <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>, and <code class="docutils literal notranslate"><span class="pre">summaries.*</span></code> python for distances, ratios and quantiles</p></td>
 <td><p>ActivitySim's own expressions on the same MTC trips: all 24 outputs identical</p></td>
 </tr>
-<tr class="row-odd"><td><p>write_trip_matrices</p></td>
+<tr class="row-even"><td><p>write_trip_matrices</p></td>
 <td><p>the core's <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step and step <code class="docutils literal notranslate"><span class="pre">activitysim.write_trip_matrices</span></code></p></td>
 <td><p>ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with <code class="docutils literal notranslate"><span class="pre">tables:</span></code> naming them as ABM3 does, equal ABM3's expressions on the same trips</p></td>
 </tr>
