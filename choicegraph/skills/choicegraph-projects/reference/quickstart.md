@@ -32,6 +32,8 @@ $ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/ac
 $ cd ..
 ```
 
+In Windows PowerShell 5.1, write `curl.exe` in place of `curl`.
+
 These are ActivitySim's files, under ActivitySim's licence. `choicegraph lint .` checks the
 project without loading data, and says which columns are missing.
 
@@ -44,7 +46,7 @@ $ choicegraph run . --sample 1000
 The terminal shows which step the run is in, and its memory ([more](https://cg.amarin.dev/stable/cli.html#run)). The time and
 memory of every step are in `run.log`. The first run takes longer: it makes a
 float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
-later runs ([more](https://cg.amarin.dev/stable/install.html#compiled-kernels)). Leave `--sample 1000` out
+later runs ([more](https://cg.amarin.dev/stable/performance.html#compiled-kernels)). Leave `--sample 1000` out
 to run all 5,000.
 
 ## 4. Read the results

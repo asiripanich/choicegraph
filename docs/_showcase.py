@@ -85,7 +85,6 @@ def build(docs: Path, root: Path) -> None:
         "telework",
         "asim-compare",
         "asim-compare-examples",
-        "windows",
         "estimation-flow",
         "estimation-groups",
         "estimation-order",

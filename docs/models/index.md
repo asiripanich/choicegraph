@@ -28,8 +28,15 @@ there. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}
-Two more folders of a project: `scenarios/` holds [scenarios](../scenarios.md), only what differs from the base, and
-`calibrations/` holds [calibrations](../calibration.md), the targets and the coefficients that may move to meet them.
+A project may hold more, each for one command:
+
+| | |
+| --- | --- |
+| `scenarios/` | [scenarios](../scenarios.md): only what differs from the base |
+| `studies/` | [studies](../studies.md): which numbers are uncertain, and by how much |
+| `calibrations/` | [calibrations](../calibration.md): the targets, and the coefficients that may move to meet them |
+| `estimations/` | [estimations](../estimation.md): the survey, and the coefficients to fit to it |
+| `segments.yaml` | [segments](../segments.md): named parts of the population |
 :::
 
 ## Where Python is allowed

@@ -338,7 +338,7 @@ The app keeps nothing of its own: every edit is a change to a file you could mak
 one changes, so an edit made by hand or by an agent shows within a few seconds. A file that does not read, halfway
 through an edit by hand, is named with its line, and the page goes on once it reads again. When the app itself stops, the
 page says so and its numbers can only be read, until you start it again and open the new address. Everything it shows is also on the
-command line: `lint`, `graph`, `spec show`, `coefficients`.
+command line: `lint`, `graph`, `spec show`, `coefficients`, `run`, `status` and `compare`.
 
 ## Safety
 
