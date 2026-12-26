@@ -3,7 +3,7 @@
 found = compare(asim_output, project)
 found.differs, found.unexplained                      # whether anything does, apart from rounding; and whether that
                                                       # leaves something to look into, or only ActivitySim's own faults
-print(*report.lines(found, folder), sep="\\n")
+show("\\n".join(report.lines(found, folder)))
 """
 
 from __future__ import annotations

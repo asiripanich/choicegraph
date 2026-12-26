@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...errors import DataError, SpecError, TeamError
+from .colour import mark as mark_text  # `mark` here is of an error
 
 if TYPE_CHECKING:
     from .progress import At
@@ -97,16 +98,18 @@ def died(what: str, exitcode: int | None, place: str | None, at: At | None) -> B
 
 
 def report(exc: BaseException, root: str | Path | None = None) -> str:
-    """What `choicegraph run` prints of an error. root: the project's folder, for a short file name."""
+    """What `choicegraph run` prints of an error, with marks (core.reporting.colour). root: the project's folder, for a
+    short file name."""
     found = of(exc)
     if found.plain:
-        return f"stopped: {found.error}"
-    lines = ["FAILED" + (f" in {found.where}" if found.where else "") + (f": {found.step}" if found.step else "")]
+        return f"{mark_text('bad', 'stopped:')} {found.error}"
+    said = "FAILED" + (f" in {found.where}" if found.where else "") + (":" if found.step else "")
+    lines = [mark_text("bad", said) + (f" {mark_text('strong', found.step)}" if found.step else "")]
     if found.code is not None:
         file, line, name, source = found.code
-        lines.append(f"  {_short(file, root)}, line {line}, in {name}")
+        lines.append(f"  {mark_text('strong', f'{_short(file, root)}, line {line}')}, in {name}")
         if source:
-            lines.append(f"    {source}")
+            lines.append(f"    {mark_text('quiet', source)}")
     return "\n".join([*lines, *(f"  {text}" for text in found.error.splitlines())])
 
 

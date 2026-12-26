@@ -27,8 +27,10 @@ from .parallel.block_plan import Plan, make_plan
 from .project import Project
 from .reporting import failure, runlog
 from .reporting.board import Board
+from .reporting.colour import mark, show
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
+from .reporting.words import note, said
 from .saved import checkpoints, runs, seeds, state, warm
 from .settings import calibration, coefficient_rows, extends, fitted, local, segments
 from .settings.options import STATE_OPTION, given as given_options
@@ -226,7 +228,7 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     if len(aside) < len(graph.problems):
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
     for problem in aside:
-        runlog.say(f"note: {problem}; the run goes on, as it does not read that file")
+        runlog.say(note(f"{problem}; the run goes on, as it does not read that file"))
     decl = request.decl() if request.scenario and not request.resume_from else None
     if decl is not None and decl.scenario is not None and fitted.written_by(decl.scenario.file, calibration.MARK):
         # a calibration's scenario that a killed pass left as its trial
@@ -236,7 +238,9 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
             raise NotRun(f"--scenario {request.scenario}: {said}")
     for package, names in graph.dropped.items():
         for name, why in names.items():
-            runlog.say(f"summaries: {package}.{name}, from the project this one extends, is left out: it {why}")
+            runlog.say(
+                mark("quiet", f"summaries: {package}.{name}, from the project this one extends, is left out: it {why}")
+            )
     return replace(request, dropped=graph.dropped), graph
 
 
@@ -304,9 +308,9 @@ def _carry_out(
     def kernels_ready() -> None:
         nonlocal background
         if background is not None:
-            said, background = background.wait(), None
-            if said:
-                print(f"kernels: {said}", flush=True)
+            compiled, background = background.wait(), None
+            if compiled:
+                show(mark("quiet", f"kernels: {compiled}"))
 
     try:
         done = body(request, decl, saved, kernels_ready)
@@ -341,9 +345,9 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
         else:
             project.log._stream_to(folder / "log")
         kernels_ready()
-        print(f"running {decl.name} ({mode})", flush=True)
+        show(f"{mark('strong', f'running {decl.name}')} ({mode})")
         flows = f"flow {decl.flow} of {', '.join(decl.flows)}: " if len(decl.flows) > 1 else ""
-        print(f"run order: {flows}{project.plan.order(project.declarations)}", flush=True)
+        show(f"{mark('quiet', 'run order:')} {flows}{project.plan.order(project.declarations)}")
         project.warm = warm.find(project, mode, cold=request.cold, base=request.base, into=saved.folder)
         _say_start(project.warm)
         if request.until:
@@ -355,7 +359,7 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
     """The rest of a run, from a checkpoint of it."""
     project = Project._resume(checkpoint, saved.folder, cold=request.cold)
     try:
-        print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
+        show(f"{mark('strong', f'resuming {project.decl.name}')} from {checkpoint}")
         _say_start(project.warm)
         return _walk(request, project, saved, project.finish)
     finally:
@@ -371,10 +375,10 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
         if saved.folder is not None:
             project.checkpoint_to(Layout(saved.folder).checkpoints, every.steps, every.keep)
         else:
-            print("project.yaml asks for checkpoints, which a run with --no-save does not make")
+            show(note("project.yaml asks for checkpoints, which a run with --no-save does not make"))
     board = saved.board()
     with (
-        contextlib.nullcontext() if request.quiet or board.live else rows_to(runlog.terminal()),
+        contextlib.nullcontext() if request.quiet or board.live else rows_to(runlog.terminal(), coloured=True),
         contextlib.nullcontext() if saved.log is None else rows_to(saved.log),  # -q too
         board if board.live else contextlib.nullcontext(),
         working(
@@ -387,23 +391,23 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
         go()
     peak = memory().peak
     held = "" if peak is None else f", {peak / 1e9:.2f} GB peak"
-    print(f"done in {saved.seconds():.1f} s: {project.log.count():,} choice rows{held}")
+    show(f"{mark('good', f'done in {saved.seconds():.1f} s')}: {project.log.count():,} choice rows{held}")
     if project._skip.skipped:
         _say_skipped(project._skip.summary(), saved)
     if not request.quiet:
-        print(f"slowest: {project.progress.slowest()}")
+        show(f"{mark('quiet', 'slowest:')} {project.progress.slowest()}")
     if saved.folder is not None:
         project.save(saved.folder)
         if request.until:
-            print(f"stopped before {request.until}; checkpoint saved to {saved.folder}")
-            print(f"carry on with: choicegraph run --from {saved.folder} --name NAME")
+            show(f"stopped before {mark('strong', str(request.until))}; checkpoint saved to {saved.folder}")
+            show(f"carry on with: {mark('next', f'choicegraph run --from {saved.folder} --name NAME')}")
         else:
             if not project._save_state:
                 state.drop(saved.folder)  # nobody calls a model of this project any more
             kept = ["the world and the choice log"] if project._save_state else []
             written = len(list(Layout(saved.folder).tables()))
             kept += [f"{written} tables"] if written else []
-            print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {saved.folder}")
+            show(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {mark('next', str(saved.folder))}")
             _say_targets(saved.folder)
     return _Done("checkpoint" if request.until else "finished", None if peak is None else peak / 1e9)
 
@@ -411,12 +415,13 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
 def _say_targets(folder: Path) -> None:
     """How the run's summaries stand against their targets, a line each (core.tables.targets)."""
     for text in lines_of(folder):
-        print(f"targets: {text}")
+        show(f"{mark('quiet', 'targets:')} {text}")
 
 
 def _say_skipped(n: dict, saved: Saved) -> None:
     where = f": {Layout(saved.folder).skipped}" if saved.folder else " (--no-save keeps no list of them)"
-    print(f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}")
+    skipped = mark("care", f"skipped {n['households']:,} households")
+    show(f"{skipped} ({n['share']:.4%}) with no available alternative{where}")
 
 
 def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
@@ -451,9 +456,9 @@ def _before_stale(run: Path) -> Path | None:
     """The checkpoint to carry on from after an edit: the latest before the first stale step. None when nothing is
     stale. Says which steps are."""
     st = status(run)
-    print(format_text(st))
+    show(format_text(st))
     if not st.stale:
-        print("nothing to rerun")
+        show(mark("good", "nothing to rerun"))
         return None
     found = checkpoint_before_stale(run, st)
     first = st.stale[0]
@@ -462,7 +467,7 @@ def _before_stale(run: Path) -> Path | None:
             f"no checkpoint of {run} is before {first.step}, the first stale step. Run the project again "
             f"from its start, with --checkpoint all (or save: {{checkpoints: all}} in project.yaml) so a later edit has one to start from"
         )
-    print(f"carrying on from {found.name}, the latest checkpoint before {first.step}")
+    show(f"carrying on from {mark('strong', found.name)}, the latest checkpoint before {first.step}")
     return found
 
 
@@ -487,16 +492,19 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
         raise NotRun(str(exc)) from None
     if _cores.capped() and isinstance(workers, int) and workers > _cores.available():
         cores = _cores.available()
-        print(
-            f"--workers {workers}: the run has {cores} core{'s' if cores > 1 else ''} (--cores), so {cores} at once",
-            flush=True,
+        show(
+            note(
+                f"--workers {workers}: the run has {cores} core{'s' if cores > 1 else ''} (--cores), so {cores} at once"
+            )
         )
         workers = cores if cores > 1 else None  # one core: one process
     if isinstance(workers, int) and workers > most_processes():
         most = most_processes()
-        print(
-            f"--workers {workers}: Python before 3.13 can wait for no more than {most} processes on Windows, so {most} at once",
-            flush=True,
+        show(
+            note(
+                f"--workers {workers}: Python before 3.13 can wait for no more than {most} processes on Windows, so "
+                f"{most} at once"
+            )
         )
         workers = most
     asked = {"--workers": workers, "--blocks": request.blocks, "--memory": memory}
@@ -530,25 +538,22 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None,
     if request.given(*ONE_PIECE):  # these run in one piece; still say the memory the run has
         if limit is not None:
             count = f"; {households:,} households" if households is not None else ""
-            runlog.say(f"memory: {limit.gb:.1f} GB ({limit.how}){count}; this run goes in one piece")
+            runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}){count}; this run goes in one piece"))
         return None
     if request.blocks is None and workers is None:
         if limit is None:
             return None
         if households is None:
             if limit.asked:
-                print(
+                show(
                     "memory: the households cannot be counted before the run (inputs: has no households file), so the "
-                    "run is in one piece; give --blocks B to run in blocks",
-                    flush=True,
+                    "run is in one piece; give --blocks B to run in blocks"
                 )
             return None
         one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
         if one_piece <= limit.gb:
-            runlog.say(
-                f"memory: {limit.gb:.1f} GB ({limit.how}); {households:,} households fit in one piece "
-                f"(about {one_piece:.1f} GB)"
-            )
+            fit = f"{households:,} households fit in one piece (about {one_piece:.1f} GB)"
+            runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}); {fit}"))
             return None
     return _divide(request, decl, workers, households, limit, graph)
 
@@ -601,10 +606,11 @@ def _by_workers(
     many as the cores when one piece fits."""
     if plan.split is None:
         _say_plan(request, plan)
-        print(
-            f"--workers {workers}: every step of this project has households meet, so blocks cannot split it; "
-            "the run goes in one piece",
-            flush=True,
+        show(
+            note(
+                f"--workers {workers}: every step of this project has households meet, so blocks cannot split it; "
+                "the run goes in one piece"
+            )
         )
         return None
     picked = None
@@ -634,22 +640,23 @@ def _say_plan(request: RunRequest, plan: Plan) -> None:
 
 def _say_pick(request: RunRequest, picked: budget.Pick) -> None:
     for line in picked.lines():  # what each phase should take is a detail
-        runlog.say(line, request.verbose or not line.startswith(picked.ESTIMATE))
+        shown = line if line.strip() in picked.notes or line.endswith("over the budget") else mark("quiet", line)
+        runlog.say(shown, request.verbose or not line.startswith(picked.ESTIMATE))
 
 
 def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
     """The project in three phases (core.parallel.blocks), each in processes of its own."""
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
     mode = request.mode or "micro"
-    print(f"running {decl.name} ({mode}) in {split.blocks} blocks, {split.at_once} at once", flush=True)
+    show(f"{mark('strong', f'running {decl.name}')} ({mode}) in {split.blocks} blocks, {split.at_once} at once")
     if saved.folder:
-        print(f"every step of every block: {saved.folder / runlog.FILE}", flush=True)
+        show(f"{mark('quiet', 'every step of every block:')} {mark('next', str(saved.folder / runlog.FILE))}")
     probe = Project(decl, request.packages, request.options, build=False)
     probe.world.skim_catalog.build_stores()  # here, once, and not by the first block that needs it
     start = warm.find(probe, mode, cold=request.cold, base=request.base, into=saved.folder)
     _say_start(start)
     if decl.save.checkpoints.on:
-        print("project.yaml asks for checkpoints, which a run in blocks does not make")
+        show(note("project.yaml asks for checkpoints, which a run in blocks does not make"))
     board = saved.board(
         f"{split.blocks} blocks, {split.at_once} at once",
         budget=None if split.picked is None else split.picked.budget.gb,
@@ -666,14 +673,14 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
             warm=start,
             board=board,
         )
-    print(f"done in {saved.seconds():.1f} s: {blocks.describe(outcome)}")
+    show(f"{mark('good', f'done in {saved.seconds():.1f} s')}: {blocks.describe(outcome)}")
     report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)
     for k, line in enumerate(report):  # the first line has each phase's peak
         runlog.say(line, request.verbose or k == 0)
     if outcome.skipped["households"]:
         _say_skipped(outcome.skipped, saved)
     if saved.folder:
-        print(f"saved the run to {saved.folder}")
+        show(f"saved the run to {mark('next', str(saved.folder))}")
         _say_targets(saved.folder)
     return _Done("finished", max((v for v in outcome.phase_peaks_gb.values() if v is not None), default=None))
 
@@ -682,7 +689,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 def _say_start(start: warm.Warm) -> None:
     """Where a scenario's loop and its shadow prices start, on the run's first lines."""
     for line in start.lines:
-        print(line, flush=True)
+        show(line)
 
 
 def parse_workers(value) -> int | str | None:
@@ -710,7 +717,7 @@ def compile_ahead(request: RunRequest):
     try:
         return start(Project(request.decl(), request.packages, request.options, build=False))
     except Exception as exc:  # a run that will stop will say why itself
-        print(f"kernels: not compiled ahead of the run ({type(exc).__name__}: {exc})", flush=True)
+        show(note(f"kernels: not compiled ahead of the run ({type(exc).__name__}: {exc})"))
         return None
 
 
@@ -756,10 +763,10 @@ class Saved:
         if self.folder is None:
             return
         say_local(self.root)
-        say_extends(self.decl, lambda line: runlog.say(line, self.verbose))
+        say_extends(self.decl, lambda line: runlog.say(said(line), self.verbose))
         self.replaced = runs.prepare(self.folder, protect=self.protect)
         if self.replaced is not None:
-            print(self.replaced.note, flush=True)
+            show(self.replaced.note)
         about = {"flow": self.decl.flow, **runs.scenario_record(self.decl)}
         self.record = runs.Record.start(self.folder, self.root, self.name, self.seed, **about)
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
@@ -801,11 +808,11 @@ class Saved:
         if not failed:
             replaced.delete()
         elif self.began:
-            said = replaced.after_a_failure()
-            if said:
-                print(said, flush=True)
+            kept = replaced.after_a_failure()
+            if kept:
+                show(kept)
         else:
-            print(f"no step ran, so {replaced.folder} is left as it was", flush=True)
+            show(f"no step ran, so {replaced.folder} is left as it was")
             self.close()  # run.log goes with the folder
             replaced.put_back()
             self.folder = None  # it holds another run
@@ -823,12 +830,12 @@ class Saved:
         """Say where the run stopped and why (core.reporting.failure), mark it failed, and keep the traceback in
         run.log. A run that is not saved prints it, unless the error's text says all."""
         sys.stdout.flush()
-        print(failure.report(exc, self.root), file=sys.stderr, flush=True)
+        show(failure.report(exc, self.root), sys.stderr)
         trace, offered = failure.trace(exc), not failure.of(exc).expected
         kept = self.replaced is None or self.began  # run.log, which `end` deletes when it puts the replaced run back
         if self.log is not None and self.folder is not None and kept:
             if offered:
-                print(f"full traceback: {self.folder / runlog.FILE}", file=sys.stderr, flush=True)
+                show(f"full traceback: {mark('next', str(self.folder / runlog.FILE))}", sys.stderr)
             self.log.write(trace)
         elif offered:
             print(trace, file=sys.stderr, end="")
@@ -904,9 +911,9 @@ def say_local(root) -> None:
     """The first line of a run or lint: what this machine's local.yaml sets."""
     here = local.read(root)
     if sets := {**here.options, **here.given}:
-        print(f"local.yaml sets {', '.join(f'{k}={v}' for k, v in sets.items())}")
+        show(mark("quiet", f"local.yaml sets {', '.join(f'{k}={v}' for k, v in sets.items())}"))
     if here.runs:
-        print(f"local.yaml puts the runs in {here.runs}")
+        show(mark("quiet", f"local.yaml puts the runs in {here.runs}"))
 
 
 def say_extends(decl, say: Callable[[str], None] = print) -> None:

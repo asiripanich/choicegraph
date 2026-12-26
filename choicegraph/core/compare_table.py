@@ -20,8 +20,10 @@ from ..yaml_lines import shown
 from .compare_many import Compared
 from .dashboard.board import SEEDS, STUDY, counts_a_level
 from .dashboard.rows import BASE_SIDE, FEW
+from .reporting.colour import bare, mark
+from .reporting.words import left, right, said as said_line, signed
 from .saved import seeds
-from .saved.results import MANY, SKIPPED
+from .saved.results import MANY, MEMORY, SECONDS, SKIPPED
 
 WIDTH = 100  # of a line
 ACROSS = 4  # runs in one table; more have a table for every four
@@ -39,20 +41,22 @@ class _Line:
 
 
 def lines(found: Compared) -> list[str]:
-    """The header, the tables, and what is not in them."""
+    """The header, the tables, and what is not in them, with marks (core.reporting.colour): green for more of it and red for
+    less, and dim for a change that may be chance."""
     said = found.view.said
     columns = [c["name"] for c in said["columns"]]
     chosen, rest = _choose(found)
     body = [*_totals(found), *(line for panel in chosen for line in _panel(panel, _like(found)))]
     out = _head(found)
     if not any(line.row for line in body):
-        return [*out, "", "nothing changed: every table is the same in all of them", *_foot(found, chosen, rest)]
+        same = f"{mark('good', 'nothing changed')}: every table is the same in all of them"
+        return [*out, "", same, *_foot(found, chosen, rest)]
     for first in range(0, len(columns), ACROSS):
         some = columns[first : first + ACROSS]
         out.append("")
         if len(columns) > ACROSS:
             last = f"s {first + 1} to {first + len(some)}" if len(some) > 1 else f" {first + 1}"
-            out.append(f"run{last} of {len(columns)}")
+            out.append(mark("strong", f"run{last} of {len(columns)}"))
         own = {c["name"]: f"{c['name']}: the project as it is" for c in said["columns"] if _as_it_is(c)}
         alone = len(columns) == 1 and not own
         out += _one(body, said["base"], some[0]) if alone else _several(body, said["base"], some, own)
@@ -205,8 +209,8 @@ def _several(body: Sequence[_Line], base: str, runs: Sequence[str], own: Mapping
 
     def cells(line: _Line, name: str) -> list[str]:
         if name in own:
-            return [_range(line, name), line.row["changes"].get(name, {}).get("moved_by") or "-"]
-        return [_change(line, name) + (_mark(line, name) if marks else "")]
+            return [_range(line, name), line.row["changes"].get(name, {}).get("moved_by") or mark("quiet", "-")]
+        return [_toned(line, name, _change(line, name) + (_mark(line, name) if marks else ""))]
 
     names = [_folded(base, most)]
     for name in runs:
@@ -233,8 +237,9 @@ def _one(body: Sequence[_Line], base: str, name: str) -> list[str]:
             by = line.row["changes"].get(name, {}).get("change")
             if not line.share and by and change.endswith("%"):
                 change = f"{'+' if by > 0 else ''}{_number(by)} ({change})"
-            cells = [_value(values[BASE_SIDE], line.share), _value(values.get(name), line.share), change]
-            table.append([*cells, _range(line, name) + _mark(line, name)] if ranged else cells)
+            cells = [_value(values[BASE_SIDE], line.share), _value(values.get(name), line.share)]
+            cells.append(_toned(line, name, change))
+            table.append([*cells, mark("quiet", _range(line, name) + _mark(line, name))] if ranged else cells)
     names = [_folded(base, NAMES[1]), _folded(name, NAMES[1]), ["change"], *([["range  "]] if ranged else [])]
     return _laid_out(body, names, table)
 
@@ -243,21 +248,23 @@ def _laid_out(body: Sequence[_Line], names: Sequence[list[str]], table: list[lis
     """The lines of a table: the labels, and the cells under the names of their columns, each a line or more."""
     deep = max(map(len, names))
     names = [[*[""] * (deep - len(name)), *name] for name in names]
-    wide = [max(len(x) for x in (*names[i], *(cells[i] for cells in table))) for i in range(len(names))]
+    wide = [max(len(bare(x)) for x in (*names[i], *(cells[i] for cells in table))) for i in range(len(names))]
     room = min(LABEL, WIDTH - sum(w + 2 for w in wide))
     label = max((min(len(line.label), room) for line in body if line.row), default=0)
     out = [
-        "  ".join([" " * label, *(name[k].rjust(w) for name, w in zip(names, wide, strict=True))]).rstrip()
+        mark(
+            "quiet", "  ".join([" " * label, *(name[k].rjust(w) for name, w in zip(names, wide, strict=True))]).rstrip()
+        )
         for k in range(deep)
     ]
     cells = iter(table)
     for line in body:
         if not line.row:
-            out.append(line.label)
+            out.append(mark("quiet" if line.label.startswith("  ") else "strong", line.label))
             continue
         text = line.label if len(line.label) <= label else line.label[: label - 1] + "…"
         out.append(
-            "  ".join([text.ljust(label), *(c.rjust(w) for c, w in zip(next(cells), wide, strict=True))]).rstrip()
+            "  ".join([left(text, label), *(right(c, w) for c, w in zip(next(cells), wide, strict=True))]).rstrip()
         )
     return out
 
@@ -308,6 +315,16 @@ def _change(line: _Line, name: str) -> str:
     return _relative(change / was) if was else f"{'+' if change > 0 else ''}{_number(change)}"
 
 
+def _toned(line: _Line, name: str, shown: str) -> str:
+    """The change as more or less of it; dim when it may be chance, or is none to speak of. What a run cost has no colour:
+    less of it is good."""
+    if line.label in (SECONDS, MEMORY):
+        return shown
+    change = line.row["changes"].get(name, {}).get("change")
+    small = not change or not re.search("[1-9]", shown.partition("(")[2] or shown) or _mark(line, name) == " ?"
+    return mark("quiet", shown) if small else signed(shown, change)
+
+
 def _was(line: _Line, name: str) -> float:
     """What a change is from: the base's number in the seeds that the run has too, or that of the study's own project."""
     was = line.row["values"][name] - line.row["changes"][name]["change"]
@@ -338,9 +355,10 @@ def _range(line: _Line, name: str) -> str:
 def _head(found: Compared) -> list[str]:
     said, segment = found.view.said, found.segment
     names = list(found.view.beside)
-    out = [f"{_and(names)} beside {said['base']}"]
+    first = f"{_and(names)} beside {said['base']}"
+    out = []
     if segment is not None:
-        out[0] += f", for {segment.name}{f' ({segment.description})' if segment.description else ''}"
+        first += f", for {segment.name}{f' ({segment.description})' if segment.description else ''}"
         out += [f"  {table}: {text}" for table, text in segment.filters.items()]
         kept = [f"{v['kept']:,} of {v['rows']:,} {v['table']}" for v in said["levels"] if _reached(v)]
         if kept:
@@ -351,7 +369,8 @@ def _head(found: Compared) -> list[str]:
     if said["refused"]:
         out.append("(--anyway shows runs of other people; much of the change is then the sample or the random draws)")
     out += [f"note: {name}: {note}" for name, notes in found.view.notes.items() for note in notes]
-    return [line for text in out for line in _wrapped(text)]
+    rest = [said_line(line) if line.startswith("note: ") else line for text in out for line in _wrapped(text)]
+    return [*(mark("strong", line) for line in _wrapped(first)), *rest]
 
 
 def _foot(found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequence[str]]) -> list[str]:
@@ -391,7 +410,7 @@ def _foot(found: Compared, chosen: Sequence[Mapping], rest: Mapping[str, Sequenc
         out.append(f"a segment does not reach these, so they are not here: {', '.join(whole)}")
     if found.folders:
         out.append(f"every table is in {_places(found)}")
-    return [line for text in out for line in _wrapped(text)]
+    return [mark("quiet", line) for text in out for line in _wrapped(text)]
 
 
 def _studies(columns: Sequence[Mapping]) -> dict[str, list[str]]:
