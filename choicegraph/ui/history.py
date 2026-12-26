@@ -559,7 +559,22 @@ def take_back(
         gone = starter and same(bases[path][0], plain(left), path.suffix)
         if gone or left != text:
             made.append(Change(path, text, None if gone else left))
+    if wanted is None:
+        out = [path for path, steps in ws.session.steps_of.items() if path not in bases and (every or step in steps)]
+        made += [c for path in out for c in _out_of_the_run(ws, loaded, path)]
     return made
+
+
+def _out_of_the_run(ws: "Workspace", loaded: "_Loaded", path: Path) -> list[Change]:
+    """What puts back the file of a step that was taken out, whose changes are in no list: as it was before the app wrote
+    it, and not when someone else changed it on or beside the same lines."""
+    original = ws.session.original(path)
+    if original is None or not path.exists() or ws.session.mine(path) != read(path):
+        return []
+    package = loaded.declarations.packages.get(ws.session.steps_of[path][0].partition(".")[0])
+    starter = None if package is None else starter_of(ws, package, path)
+    gone = starter is not None and same(plain(read(starter)), plain(original), path.suffix)
+    return [Change(path, read(path), None if gone else original)] if gone or original != read(path) else []
 
 
 def _all_since(ws: "Workspace", loaded: "_Loaded", path: Path, items: list[Item]) -> bool:

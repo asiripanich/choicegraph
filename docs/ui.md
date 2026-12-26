@@ -186,7 +186,8 @@ that runs keeps its settings, and a step you added by hand stays. A step taken o
 package.yaml again as it was before you changed it in the app; **Put back** keeps what you set in it. When you put a step in another stage by
 hand on or beside the lines that the app moved, or anywhere in a list by stage once the app has written it, the stages and the order are listed as one change, and go back together. The order of the terms does not change the utility, so a
 term deleted and typed again elsewhere is no change. **Revert this model** and **Revert all** put what the list leaves out back as well:
-the term where it stood, with the comment that names it. **Revert this model** leaves the lines of other steps in project.yaml as they are.
+the term where it stood, with the comment that names it, and what you had changed in a step before you took it out. **Revert this model**
+leaves the lines of other steps in project.yaml as they are.
 
 A revert asks before it takes back what was changed by hand or before the app started. **Revert only what changed since** leaves those, and a
 number that was changed before and again since goes back to what it was when the app started. A step taken out that had changed settings

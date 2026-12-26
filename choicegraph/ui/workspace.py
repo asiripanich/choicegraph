@@ -64,6 +64,7 @@ class _Loaded:
             from .history import files_of
 
             self._files = files_of(ws, self)
+            ws.session.steps_of.update(self._files)
         return self._files
 
     def writers(self) -> dict[str, list[str]]:

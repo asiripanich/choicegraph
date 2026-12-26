@@ -718,6 +718,33 @@ def test_a_revert_of_everything_puts_back_what_is_in_no_list_too(tmp_path, ws, o
     assert files_in(ws.root) == edited
 
 
+@pytest.mark.parametrize(
+    "own, what", [(own, w) for own in (False, True) for w in ({"all": True}, {"all": True, "made_here": True})]
+    + [(False, {"step": MODE})]
+)  # fmt: skip
+def test_a_revert_puts_back_the_numbers_of_a_step_that_was_taken_out_too(tmp_path, ws, own, what):
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    before = files_in(ws.root)
+    set_number(ws, "b_cost", "-9")
+    ws.edit(MODE, None, "take_out_step", {})
+    assert [c["kind"] for c in items_of(ws)] == ["place"]  # the list is of the steps in the run
+    edited = files_in(ws.root)
+    ws.undo(what)
+    assert items_of(ws) == [] and files_in(ws.root) == before
+    ws.undo({"bring_back": True})
+    assert files_in(ws.root) == edited
+
+
+def test_a_revert_leaves_what_a_step_that_was_taken_out_said_before_the_app_started(ws):
+    set_number(ws, "b_pass", "3")
+    again = Workspace(ws.root)
+    set_number(again, "b_cost", "-9")
+    again.edit(MODE, None, "take_out_step", {})
+    again.undo({"all": True})
+    assert listed(again) == {MODE: ["b_pass"]}
+
+
 def test_a_revert_of_everything_keeps_what_was_put_back_as_the_starter_has_it(ws):
     set_number(ws, "b_pass", "3")
     again = Workspace(ws.root)

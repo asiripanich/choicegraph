@@ -86,6 +86,7 @@ class Session:
     nulled: dict[str, Change] = field(default_factory=dict)  # a step -> the edit of project.yaml that took it out
     # a step whose entry in steps: lost a comment -> (the entry's key, project.yaml with the comment, and without)
     lost: dict[str, tuple[str, str, str]] = field(default_factory=dict)
+    steps_of: dict[Path, list[str]] = field(default_factory=dict)  # a model's file -> its steps, last seen in the run
 
     def original(self, path: Path) -> str | None:
         """The file as it was before the app's edits, with the changes made outside the app since; None for a file
