@@ -89,8 +89,9 @@ which we corrected for all years, and then did everything again. No number was m
 
 ## Do the same in your project
 
-- **Keep some aside before you start**, and choose it by a rule: here, every third household by its number. We tried keeping one year
-  and adjusting to the other. The two years differ by more than the models did, so it would have tested the survey and not the model.
+- **Keep some aside before you start**, and choose it by a rule: here, every third household by its number. We thought of adjusting
+  to one year and testing on the other. But the survey's two years differ from each other (44% and 39% of the households have one car), so
+  that would have tested the survey and not the model.
 - **Give each number the tolerance it deserves.** One that rests on 70 people moves by chance, and a model that follows it learns noise.
 - **Do not let a shift turn a sign around.** Without a bound, some of ours made a longer way to school attractive.
 - **Look at what moved a lot.** A big shift is a message from a model. In our model one in four students
