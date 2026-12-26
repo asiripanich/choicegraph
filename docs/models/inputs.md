@@ -63,6 +63,24 @@ and `{python}` the Python that choicegraph runs on. They are filled in as whole 
 Every other brace stays as you wrote it. A project that extends another keeps its commands, also for the files that it reads from the
 other's `inputs/`, and `NAME: null` takes one out.
 
+(over-another-project)=
+### Over another project's inputs
+
+A [scenario](../scenarios.md), and a project that [extends](../concepts/packages.md#extending-another-project) another, write
+only what differs from the entry below. The keys they do not name stay:
+
+```yaml
+inputs:
+  land_use: land_use_2030                  # another file; its rename:, links: and python: stay
+  persons: {args: {above: 21}}             # one argument of the adapter
+  households: {python: null}               # null takes a key out: no adapter here
+  links: null                              # or the whole entry
+```
+
+The other file may have other column names. A `rename:` for a column that it does not have is left out when the file has the
+table's own name for it, or when another `rename:` gives it. Otherwise it is an error, which lists the columns of the file.
+`choicegraph config PROJECT` shows each entry as the run reads it, and which file gave which part.
+
 ### What the models need from inputs
 
 You don't list the columns a project needs. The graph already knows what every step reads and
@@ -204,7 +222,8 @@ name of a number to calibrate. A constant is read at run time from the same arra
 model with a new value does not compile its kernels again.
 
 A project that [extends](../concepts/packages.md) another uses every `constants.yaml` of the chain, and for a name
-given twice the nearest project wins. A project that holds only `costPerMile: 25` is a variant of its parent.
+given twice the nearest project wins; of a table, for a key. A project that holds only `costPerMile: 25` is a variant of
+its parent.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
 `constants.yaml` in its `config/`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
@@ -222,7 +241,7 @@ A scenario is `scenarios/<name>.yaml`: only what differs from the base.
 description: Bus fares removed
 constants:
   fare_factor: {bus: 0.0}   # a table may give only the keys it changes
-# also: coefficients (a CSV of the changed rows), inputs (an entry replaced whole), skims, options
+# also: coefficients (a CSV of the changed rows), inputs (another file, or the keys that change), skims, options
 ```
 
 ```console

@@ -22,6 +22,15 @@ Files are looked up in the project's inputs/ folder, or in the one that `inputs_
                 the skim stores
     args        its other keyword arguments; {option} is filled from the project's options:
 
+An entry that is only a file may be its name alone, `households: households`. A project that extends another, and a
+scenario, write only what changes (`changed`): the keys of an entry that they leave out stay, and null takes a key out, or
+a whole table.
+
+    inputs:
+      zones: land_use_2030              # another file, renamed as before
+      persons: {rename: {AGE: age}}     # one more column
+      vehicles: null                    # no file for this table
+
 Tables load in the order written, so list the tables others link to first. The households are those `sample:`
 picks (all of them without it), and a table that links to households, or to a table with `python:`, keeps only
 the rows that point to a row that was kept.
@@ -35,7 +44,7 @@ import difflib
 import inspect
 import re
 import string
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -46,6 +55,7 @@ from ..._near import near
 from ...errors import DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.own_code import load_file
+from ..packages.step_changes import merge
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 from .links import end_households
 
@@ -78,17 +88,25 @@ class InputDecl:
     args: dict[str, Any] = field(default_factory=dict)
 
 
-def parse_inputs(raw: object, where: str) -> dict[str, InputDecl]:
-    """The inputs: block of project.yaml."""
+def changed(below: object, change: dict) -> dict:
+    """`inputs:` with those of a project that extends it, or of a scenario, over them: merged key by key, as steps: is
+    (core.packages.step_changes.merge). A text is the table's file."""
+    entries = {table: {"file": entry} if isinstance(entry, str) else entry for table, entry in change.items()}
+    return dict(merge(below, entries))  # type: ignore[call-overload]  # a mapping over anything is a mapping
+
+
+def parse_inputs(raw: object, where: str, places: Mapping[str, str] | None = None) -> dict[str, InputDecl]:
+    """The inputs: block of project.yaml. places: the file that messages name for a table's entry, where it is not
+    `where`."""
     if raw is None:
         return {}
     if not isinstance(raw, dict):
         raise SpecError(f"{where}: inputs: maps each table to its entry, as households: {{file: households}}")
     out: dict[str, InputDecl] = {}
     for table, entry in raw.items():
-        at = f"{where}: inputs.{table}"
+        at = f"{(places or {}).get(str(table), where)}: inputs.{table}"
         if not isinstance(entry, dict):
-            raise SpecError(f"{at}: is a mapping with {', '.join(KEYS[:3])}, ..., not {entry!r}")
+            raise SpecError(f"{at}: is a file, or a mapping with {', '.join(KEYS[:3])}, ..., not {entry!r}")
         unknown = sorted(set(entry) - set(KEYS))
         if unknown and unknown[0] in MOVED:
             raise SpecError(f"{at}: no {unknown[0]}: here; {MOVED[unknown[0]]}")
@@ -97,7 +115,10 @@ def parse_inputs(raw: object, where: str) -> dict[str, InputDecl]:
                 f"{at}: no key {unknown[0]!r}" + near(unknown[0], KEYS, f"; the keys are {', '.join(KEYS)}")
             )
         if "file" not in entry and "python" not in entry:
-            raise SpecError(f"{at}: needs a file: (or a python: function that makes the table)")
+            others = [str(t) for t in raw if t != table]
+            raise SpecError(
+                f"{at}: needs a file: (or a python: function that makes the table){near(str(table), others)}"
+            )
         for key in ("file", "comment", "python"):
             if key in entry and not isinstance(entry[key], str):
                 raise SpecError(f"{at}.{key}: is text, not {entry[key]!r}")
@@ -249,10 +270,8 @@ def load_inputs(
             path = table_file(d, root, options)
             df = read_input(path, d.comment)
         if df is not None and d.rename:
-            missing = [c for c in d.rename if c not in df.columns]
-            if missing:
-                raise DataError(f"{at}: {path} has no columns {missing} to rename; it has {', '.join(df.columns)}")
-            df = df.rename(d.rename)
+            one = {link.name for link in world.decl.one_links(table)}
+            df = df.rename(renames(d, df.columns, one, f"{at}: {path}"))
         if df is not None and d.number_rows and entity.key not in df.columns:
             df = df.with_row_index(entity.key)
         if df is not None and entity.key in df.columns:
@@ -282,6 +301,35 @@ def load_inputs(
             kept[table] = df[entity.key]
 
 
+def renames(d: InputDecl, columns: Collection[str], links: Collection[str], where: str) -> dict[str, str]:
+    """Those of an entry's renames that a file with these columns takes. One for a column that the file does not have is
+    left out when the file fills the table's column (or its link, one of `links`) otherwise: a project that extends
+    another, or a scenario, may name a file with other names than the one the rename was written for."""
+    takes = {a: b for a, b in d.rename.items() if a in columns}
+    names = [takes.get(c, c) for c in columns]
+
+    def filled(column: str) -> bool:  # as link_column has it
+        link = column.removesuffix("_id")
+        return column in names or (link in links and (link in names or f"{link}_id" in names))
+
+    missing = [a for a, b in d.rename.items() if a not in columns and not filled(b)]
+    if missing:
+        has = ", ".join([*list(columns)[:12], *(["..."] if len(columns) > 12 else [])])
+        raise DataError(
+            f"{where} has no columns {missing} to rename; it has {has}. Name the column that is "
+            f"{d.rename[missing[0]]} under rename:, or take that rename out ({missing[0]}: null, when another "
+            f"project.yaml gives it)"
+        )
+    for a, b in takes.items():
+        if names.count(b) > 1:
+            other = next(c for c in columns if c != a and takes.get(c, c) == b)
+            raise DataError(
+                f"{where} has two columns for {b}, {a} and {other}; take one rename out ({a}: null, when another "
+                f"project.yaml gives it), or that column out of the file"
+            )
+    return takes
+
+
 def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[str, str]:
     """link name -> the column that fills it, for the links this table's rows set."""
     one = {link.name for link in world.decl.one_links(table)}
@@ -306,11 +354,14 @@ def link_column(d: InputDecl, link: str, columns: Collection[str]) -> str:
     return d.links.get(link) or (f"{link}_id" if link not in columns and f"{link}_id" in columns else link)
 
 
-def input_problems(entries: dict[str, InputDecl], decl, folders: Sequence[Path], options: dict) -> list[str]:
-    """What lint can say of inputs: without reading any file, the names that cannot be right."""
+def input_problems(
+    entries: dict[str, InputDecl], decl, folders: Sequence[Path], options: dict, places: Mapping[str, str]
+) -> list[str]:
+    """What lint can say of inputs: without reading any file, the names that cannot be right. places: as in
+    `parse_inputs`."""
     out = []
     for table, d in entries.items():
-        at = f"project.yaml: inputs.{table}"
+        at = f"{places.get(table, 'project.yaml')}: inputs.{table}"
         entity = decl.entities.get(table)
         if entity is None:
             out.append(f"{at}: {table} is not a table that the packages declare")
@@ -370,14 +421,15 @@ def need_problems(
     root: Path,
     options: dict,
     data: bool,
+    places: Mapping[str, str] | None = None,
 ) -> list[str]:
     """Columns the steps read that no `inputs:` entry can fill: a table with no entry, and, for an entry whose
-    file is there and that has no adapter, the columns the file lacks once renamed."""
+    file is there and that has no adapter, the columns the file lacks once renamed. places: as in `parse_inputs`."""
     if not entries or data:  # no entries, or a data: function that fills the rest, says nothing here
         return []
     out = []
     for table, found in needs_by_table(needs).items():
-        at = f"project.yaml: inputs.{table}"
+        at = f"{(places or {}).get(table, 'project.yaml')}: inputs.{table}"
         d = entries.get(table)
         if d is None:
             names = ", ".join(n.column for n in found[:5])

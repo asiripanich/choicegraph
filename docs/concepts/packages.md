@@ -147,11 +147,11 @@ folders named on the command line. Without a `name:`, a project is named like it
 ```
 
 
-- **project.yaml.** A key the child writes replaces the parent's whole, except `options:`,
-  `inputs:` and `fetch:`, which merge by key (the child's entry wins, and a new entry loads after the
-  parent's), and `steps:` (below), where the child's change of a step applies after the parent's.
-  `coefficients:` (below) adds up in the same way. There is no other deep merge, and a key no loader reads is
-  still an error.
+- **project.yaml.** Five keys hold only what the child changes, and the rest of the parent's stays: `options:`,
+  [`inputs:`](../models/inputs.md#over-another-project), [`fetch:`](../models/inputs.md#say-where-the-files-come-from), and
+  `steps:` and `coefficients:` (below). In `inputs:` and `steps:` that goes for the keys inside an entry too, and `null` takes
+  a key or a whole entry out. Any other key the child writes replaces the parent's whole, and a key no loader reads is still an
+  error.
 - **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
   parent's, then in the installed extension, and the first match is used. A child that writes
   `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
@@ -163,8 +163,8 @@ folders named on the command line. Without a `name:`, a project is named like it
   tables of the extension's `entities.yaml` (as the starters do in `packages/activitysim/entities.yaml`)
   without copying the extension's file. `lint` lists the columns a file adds.
 - **constants.yaml.** Every project's file in the chain is used, and a name the child writes
-  replaces the parent's value for that name (the nearest project wins, name by name). A child
-  changes `c.costPerMile` by writing that one line, and a scenario is a child that does so.
+  replaces the parent's value for that name. Of a table it writes only the keys that change:
+  `fare_factor: {bus: 0.0}`. A child changes `c.costPerMile` by writing that one line, and a scenario does the same.
 
 (changing-one-step)=
 #### Changing one step

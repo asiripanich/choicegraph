@@ -11,7 +11,7 @@ checks, and `inputs:` expressions, and indexed as `p.name[...]` is.
 
 A project that `extends:` another uses every constants.yaml of the chain; for a name given twice the nearest
 project wins, as entities.yaml adds to the one below it. So a child that holds only `costPerMile: 25` is
-a scenario of its parent.
+a scenario of its parent. Of a table it gives only the keys that change, as a scenario does.
 
 A constant is never calibrated: calibration writes coefficients. A number to calibrate is a `p.` row.
 A spec reads a constant from the parameter path (the coefficients array a compiled kernel reads), so
@@ -181,13 +181,14 @@ def read(folder: Path) -> dict[str, Value]:
 
 
 def load(chain: "list[Layer]") -> Constants:
-    """The constants of a project and the projects it extends: the nearest project's value wins for a name
-    (a table is replaced whole, not merged). `chain` is nearest first."""
+    """The constants of a project and the projects it extends: the nearest project's value wins for a name, and for a
+    key of a table. `chain` is nearest first."""
     values: dict[str, Value] = {}
     origins: dict[str, str] = {}
     for layer in reversed(chain):
         for name, value in read(layer.folder).items():
-            values[name] = value
+            old = values.get(name)
+            values[name] = {**old, **value} if isinstance(old, dict) and isinstance(value, dict) else value
             origins[name] = layer.label
     return Constants(values, origins)
 

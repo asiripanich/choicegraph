@@ -7,7 +7,7 @@
     coefficients:
       tour_mode_choice: dearer_driving.csv  # only the changed rows (name, index, value), beside this file
     inputs:
-      land_use: {file: land_use_2030.csv}   # an inputs: entry, replaced whole
+      land_use: land_use_2030.csv           # another file; its rename:, links: and python: stay the project's
     skims: skims_2030.omx                   # the skims:, replaced whole; or a list, each file laid over the ones before it:
     # skims: [skims.omx, new_line.omx]      # here the base's, and a few new matrices over them; or, of the project's own,
     # skims: {times: {"*_FAR": 1.2}}        # some of them read times a number (core.world.catalog.Scaling)
@@ -81,7 +81,7 @@ class Scenario:
     description: str | None = None
     constants: dict = field(default_factory=dict)
     coefficients: dict[str, Path] = field(default_factory=dict)  # model -> the CSV of its changed rows
-    inputs: dict = field(default_factory=dict)  # table -> an inputs: entry, replacing the base's whole
+    inputs: dict = field(default_factory=dict)  # table -> what changes in its entry (core.world.inputs.changed)
     skims: object = None  # the skims: block but its times:, replacing the base's whole (None: the base's)
     scaling: Scaling | None = None  # times: of skims:, which goes with its store, or alone with the base's
     options: dict = field(default_factory=dict)

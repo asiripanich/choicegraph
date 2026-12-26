@@ -85,6 +85,12 @@ def described(schema: dict, text: str) -> dict:
     return {**schema, "description": text}
 
 
+def or_null(schema: dict) -> dict:
+    """The schema of a value that may also be null, which takes out what a project that this one extends gives."""
+    types = schema["type"]
+    return {**schema, "type": [*([types] if isinstance(types, str) else types), "null"]}
+
+
 REASONS = {
     "anyOf": [
         {"enum": ["all", "none", True, False]},
@@ -148,19 +154,27 @@ _LOOP = {
 
 _RUN_FLOW = {"type": "array", "items": {"anyOf": [STR, _LOOP]}}
 
-_INPUT = obj(
-    {
-        "file": described(STR, "the table's file in the inputs folder; without .parquet or .csv, whichever there is"),
-        "rename": described({"type": "object", "additionalProperties": STR}, "{name in the file: name in the table}"),
-        "comment": described(STR, "a CSV's comment prefix, such as #"),
-        "number_rows": described(BOOL, "a file with no key column gets its row numbers from 0"),
-        "links": described(
-            {"type": "object", "additionalProperties": STR}, "{link: the column holding its target's key}"
-        ),
-        "python": described(STR, "file.py:function, called as function(world, table, **args) for the table to use"),
-        "args": described(ANY_MAP, "keyword arguments for the function; {option} is filled in"),
-    },
-)
+_COLUMNS = or_null({"type": "object", "additionalProperties": or_null(STR)})
+_INPUT = {
+    **obj(
+        {
+            "file": described(
+                or_null(STR), "the table's file in the inputs folder; without .parquet or .csv, whichever there is"
+            ),
+            "rename": described(_COLUMNS, "{name in the file: name in the table}"),
+            "comment": described(or_null(STR), "a CSV's comment prefix, such as #"),
+            "number_rows": described(or_null(BOOL), "a file with no key column gets its row numbers from 0"),
+            "links": described(_COLUMNS, "{link: the column holding its target's key}"),
+            "python": described(
+                or_null(STR), "file.py:function, called as function(world, table, **args) for the table to use"
+            ),
+            "args": described(or_null(ANY_MAP), "keyword arguments for the function; {option} is filled in"),
+        }
+    ),
+    "type": ["string", "object", "null"],
+    "description": "the table's file, or a mapping of file:, rename:, links:, python: and the rest; over a project that this "
+    "one extends, only the keys that change, and null takes one out",
+}
 _FETCH = obj(
     {
         "files": described(
@@ -189,7 +203,8 @@ PROJECT = obj(
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
-            "path to a project folder; options:, inputs:, fetch:, steps: and coefficients: merge by key, every other key replaces the parent's",
+            "path to a project folder; options:, inputs:, fetch:, steps: and coefficients: hold only what changes, every "
+            "other key replaces the parent's",
         ),
         "seed": INT,
         "data": described(
@@ -728,7 +743,8 @@ SCENARIO = obj(
             "coefficient rows it changes, by model: a CSV (name, index, value) beside this file with only the changed rows",
         ),
         "inputs": described(
-            {"type": "object", "additionalProperties": _INPUT}, "entries of inputs:, each replacing the project's whole"
+            {"type": "object", "additionalProperties": _INPUT},
+            "what changes in inputs:, by table: another file, or only the keys that change",
         ),
         "skims": {
             "anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS), _SKIM_LIST],

@@ -295,7 +295,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
             )
     g.report(*_skim_problems(g, all_options, pdecl, checks.values()))
     if whole:
-        g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options))
+        g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options, pdecl.input_places))
         g.report(*segments.lint(pdecl.chain, decl, made))
         g.constants_read |= segments.constants_read(pdecl.chain)
         g.report(*packages_never_run(pdecl.config, names))
@@ -473,7 +473,7 @@ def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options
     if entries:  # the files the specs name (files:) fill their tables too
         g.make_details.append(lambda: need_notes(g.needs))
         entries.update(_spec_files(g, decl))
-    at = (entries, decl, pdecl.root, options, bool(pdecl.data))
+    at = (entries, decl, pdecl.root, options, bool(pdecl.data), pdecl.input_places)
     needs = g.needs
     if pdecl.estimated is not None and not g.not_loaded:
         g.lacking += [(n, p) for n in needs if n.entity in entries for p in need_problems([n], *at)]

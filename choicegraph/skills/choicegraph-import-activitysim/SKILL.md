@@ -58,8 +58,8 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
      and the importer reads ActivitySim 1.6 and the two telework models of its newer versions
      (`reference/telework.md`). Tell the user; do not write those models.
    - A `rename_columns` entry whose column the input file lacks: ActivitySim skips it, choicegraph
-     stops the run. The import leaves the entry out if the file is in the `data` folder beside the configs.
-     Else delete that line under `inputs.TABLE.rename`.
+     stops the run unless the file has the new name already. The import leaves the entry out if the file is in the `data`
+     folder beside the configs. Else delete that line under `inputs.TABLE.rename`.
    - `choicegraph lint` notes "read by nothing" (a constant the import kept that no spec reads) and "no term
      reads" (a coefficient row) are not errors; delete them if you like.
    - A lint note "coefficients X and Y are at or below -999 in N rows" names coefficients that still act as "unavailable".

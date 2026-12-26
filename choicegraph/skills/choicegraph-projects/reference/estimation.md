@@ -52,12 +52,13 @@ survey's own tables, with the choices as columns:
 extends: ../my_project
 skims: ../../my_project/inputs/skims.omx    # from the survey's inputs/ folder
 inputs:
-  zones: {file: land_use, rename: {TAZ: zone_id, COUNTY: county_id}}    # an entry replaces your project's whole
-  households: {file: households}
-  persons: {file: persons, links: {household: household_id}}
-  tours: {file: tours, links: {person: person_id, parent_tour: parent_tour_id}}
-  trips: {file: trips, links: {tour: tour_id, person: person_id}}
+  tours: tours               # a run makes these two tables; the survey observed them
+  trips: trips
+  persons: survey_persons    # a file that has another name than your project's
 ```
+
+The files are in the survey's own `inputs/` folder. `inputs:` holds [only what differs](inputs.md#over-another-project) from your
+project's, so households and zones are read as your project reads them, from files of the same names.
 
 A column that your project does not declare, such as an observed choice under another name or a weight, goes in an
 entities.yaml of the survey's own:

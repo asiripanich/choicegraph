@@ -474,11 +474,6 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         out.input_columns[table] = set(out.columns[table])
         if not entry.get("keep_columns"):
             out.open.add(table)  # no keep_columns: every column of the file is there
-            if rename and have is None:
-                report.notes.append(
-                    f"{table}: ActivitySim skips a rename_columns entry whose column the file lacks; choicegraph's "
-                    f"run stops on it, so delete the line under inputs.{table}.rename if the file has the new name already"
-                )
         renamed = {b: a for a, b in used.items()}  # new name -> the file's
         if dropped := sorted(set(entry.get("drop_columns") or []) & set(renamed)):
             report.notes.append(

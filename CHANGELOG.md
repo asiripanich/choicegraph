@@ -68,6 +68,12 @@ can change between releases, and no compatibility shims are kept.
   `calibrate --accept` does. Before, they always went to `coefficients/<model>.csv`, and the CSV beside the model kept the numbers
   the fit had started from. A value of the project that yours `extends:`, or of an extension, still goes there. A value you changed by hand in the
   scenario `NAME_estimated` is the one that is written; before, `--accept` refused it.
+- **`inputs:` of a scenario, and of a project that extends another, holds only what changes.** `land_use: land_use_2030.csv` gives the table
+  another file and keeps its `rename:`, `links:` and `python:`; `null` takes a key or a table out. A table of `constants.yaml` merges
+  by key along `extends:` in the same way. **Coming from 0.2.0:** an entry used to replace the one below it whole, and a `python:` that it did not
+  repeat was lost without a word. Look at each entry you wrote, with `choicegraph config PROJECT --scenario NAME`: a `rename:`, `links:` or
+  `python:` that you left out on purpose now needs `null`.
+- **A `rename:` whose column the file lacks** no longer stops a run when the file has the table's own name for it.
 
 ### The browser app
 

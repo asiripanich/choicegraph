@@ -101,7 +101,7 @@ def test_trips_are_counted_for_each_direction_of_a_tour() -> None:
 
 def test_the_survey_names_every_adapter_it_has() -> None:
     inputs = yaml.safe_load((SURVEY / "project.yaml").read_text())["inputs"]
-    named = {entry["python"] for entry in inputs.values() if "python" in entry}
+    named = {entry["python"] for entry in inputs.values() if isinstance(entry, dict) and "python" in entry}
     assert named == {f"adapters.py:{name}" for name in ("households", "persons", "tours", "trips")}
 
 
@@ -119,7 +119,8 @@ def test_the_estimates_are_those_that_activitysim_publishes(tmp_path, capsys) ->
     shutil.copytree(SURVEY, survey, ignore=shutil.ignore_patterns("__pycache__", "packages"))
     settings = yaml.safe_load((survey / "project.yaml").read_text(encoding="utf-8"))
     del settings["skims"]
-    settings["inputs"] = {t: settings["inputs"][t] for t in ("zones", "households", "persons")}  # they read no tour
+    settings["inputs"] = {t: settings["inputs"][t] for t in ("households", "persons")}  # they read no tour
+    settings["inputs"]["zones"] = {"rename": {"ZONE": "zone_id"}}  # TAZ in the files of these configs
     (survey / "project.yaml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
     (survey / "packages" / "activitysim").mkdir(parents=True)
     (survey / "packages" / "activitysim" / "entities.yaml").write_text(SHOPS, encoding="utf-8")

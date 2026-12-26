@@ -6,10 +6,10 @@
 The parent may extend another; the chain runs from the project up to the root parent and a
 cycle is an error. Three things are looked up through the chain, nothing else:
 
-- project.yaml. A key the child sets replaces the parent's whole, except `options:`,
-  `inputs:` and `fetch:`, which merge by key (the child's entry wins; a new key comes after the parent's
-  keys, which is the order tables load in), and `steps:`, the changes to single steps of the packages
-  (core.packages.step_changes), where the child's change of a step applies after the parent's.
+- project.yaml. A key the child sets replaces the parent's whole, except four, of which it writes only what changes:
+  `options:` and `fetch:`, which merge by name, and `inputs:` (core.world.inputs.changed) and `steps:`, the changes to
+  single steps of the packages (core.packages.step_changes), which merge key by key inside an entry too, and where null
+  takes a key or a whole entry out. A new table comes after the parent's, which is the order tables load in.
 - `coefficients:`, the coefficient rows a project changes (core.settings.coefficient_rows), of which a parent's apply first.
 - Package files. `package_roots` (core.packages.extensions) looks a file up in the project's
   `packages/<name>/`, then each parent's, then the installed extension, first match wins. The
@@ -37,11 +37,13 @@ from ..packages.decl import DEFAULT_CHUNK_MB
 from ..packages.runplan import packages_of, parse_flows
 from ..steps.package_files import step_names
 from ..tables import constants
+from ..world.inputs import changed
 from . import coefficient_rows, fetch, local
 from .options import FLAGS
 
 KEY = "extends"
-MERGED = ("options", "inputs", fetch.KEY)  # the project.yaml keys that merge by key; every other key replaces whole
+INPUTS = "inputs"
+MERGED = ("options", fetch.KEY)  # the keys that merge by name; every other but inputs: and steps: replaces whole
 OWN = "project.yaml"  # how a project's own project.yaml is named in messages
 
 
@@ -132,6 +134,9 @@ def resolve(folder: str | Path) -> Resolved:
                 origins.update({f"{key}.{model}": layer.label for model in value})
             elif key == step_changes.KEY and isinstance(value, dict):
                 changes.append((layer, value))
+            elif key == INPUTS and isinstance(value, dict):
+                merged[key] = changed(merged.get(key), value)
+                origins.update({f"{key}.{table}": layer.label for table in value})
             elif key in MERGED and isinstance(value, dict) and isinstance(merged.get(key), dict):
                 merged[key] = {**merged[key], **value}
                 origins.update({f"{key}.{k}": layer.label for k in value})
@@ -285,6 +290,11 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     each option, each inputs: entry and each step change (steps:) on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
     local.yaml, or --option (`overrides`)."""
     resolved = resolve(decl.config)
+    scenario = decl.scenario
+    given = [(layer.label, raw.get(INPUTS)) for layer, raw in zip(*chain_of(decl.config))]
+    if scenario is not None and scenario.inputs:
+        given.insert(0, (scenario.label, scenario.inputs))
+        resolved.raw[INPUTS] = changed(resolved.raw.get(INPUTS), scenario.inputs)
     rows: list[tuple[str, str, str]] = []
     for key, value in resolved.raw.items():
         if key == "options" and isinstance(value, dict):
@@ -296,7 +306,11 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
                         _origin(decl, overrides, name),
                     )
                 )
-        elif key in ("inputs", fetch.KEY, step_changes.KEY) and isinstance(value, dict):
+        elif key == INPUTS and isinstance(value, dict):
+            rows += [
+                (f"{key}.{table}", _value(entry), _input_from(given, table, entry)) for table, entry in value.items()
+            ]
+        elif key in (fetch.KEY, step_changes.KEY) and isinstance(value, dict):
             rows += [
                 (f"{key}.{name}", _value(entry), resolved.origins.get(f"{key}.{name}", OWN))
                 for name, entry in value.items()
@@ -323,13 +337,11 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     for name, value in (overrides or {}).items():
         if name not in decl.options and name not in FLAGS:
             rows.append((f"options.{name}", _value(value), "--option"))
-    scenario = decl.scenario
-    if scenario is not None:  # what the scenario replaces, and the coefficient rows it changes
-        changed = {f"inputs.{t}": e for t, e in scenario.inputs.items()}
-        changed |= {"skims": scenario.skims} if scenario.skims is not None else {}
-        changed |= {"skims.times": str(scenario.scaling)} if scenario.scaling is not None else {}
-        rows = [(k, _value(changed[k]), scenario.label) if k in changed else (k, v, o) for k, v, o in rows]
-        rows += [(k, _value(v), scenario.label) for k, v in changed.items() if k not in {r[0] for r in rows}]
+    if scenario is not None:  # the skims it replaces, and the coefficient rows it changes
+        skims = {"skims": scenario.skims} if scenario.skims is not None else {}
+        skims |= {"skims.times": str(scenario.scaling)} if scenario.scaling is not None else {}
+        rows = [(k, _value(skims[k]), scenario.label) if k in skims else (k, v, o) for k, v, o in rows]
+        rows += [(k, _value(v), scenario.label) for k, v in skims.items() if k not in {r[0] for r in rows}]
         rows += [
             (
                 f"coefficients.{model}",
@@ -342,6 +354,19 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     present = {r[0] for r in rows}
     rows += [(k, _value(v), BY_DEFAULT) for k, v in _DEFAULTS.items() if k not in present]
     return rows
+
+
+def _input_from(given: list[tuple[str, dict | None]], table: str, entry: dict) -> str:
+    """The file that changed a table's entry last, and those that gave the keys it left as they were. given: `inputs:` of
+    each, the nearest first."""
+    gave = [(label, own[table]) for label, own in given if own and own.get(table) is not None]
+    last = gave[0][0]
+    others: dict[str, list[str]] = {}
+    for key in entry:
+        by = next(label for label, own in gave if key in (own if isinstance(own, dict) else ("file",)))
+        if by != last:
+            others.setdefault(by, []).append(f"{key}:")
+    return "; ".join([last, *(f"{', '.join(keys)} {label}" for label, keys in others.items())])
 
 
 def _origin(decl, overrides: dict | None, name: str) -> str:
