@@ -13,7 +13,8 @@ $ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --w
 It downloads the files, makes the tables (7 minutes), fits all the models in order from their starting values (6 minutes more),
 calibrates them in five stages (17 minutes more), and prints the largest difference from the values in the repository, model by model.
 
-**We did this in a fresh copy of the repository**, with every file downloaded again: 13 minutes, and all 1,304 coefficients came out the same.
+**We did this in a fresh copy of the repository**, with every file fetched again. All 1,304 estimated and all 501 calibrated coefficients
+came out the same.
 On another kind of machine the last digits may differ.
 
 ## When a file has changed
