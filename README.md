@@ -14,12 +14,7 @@
 
 Choice simulation for strategic transport models, built to be faster than ActivitySim and to use
 less memory. The demand models are YAML specs and CSV coefficients, with a road assignment that
-repeats until trips settle. In the v0.1.0 benchmark it ran 100,000 MTC households 6.7 times faster than
-ActivitySim with sharrow (65 s against 437 s on one core) and the whole MTC region (2.9 million
-households) in 31 min on one core and 6.3 min on eight. On the whole region without shadow pricing it took
-6.3 min on eight cores against ActivitySim's 2 hours
-([details](https://cg.amarin.dev/stable/performance.html#v0-1-0-benchmark)). These figures were measured on
-23 and 24 December 2026 (ActivitySim's on 17 and 18 December).
+repeats until trips settle.
 
 > **Early release.** Names and file formats may still change, with no backward compatibility.
 > [What works today](https://cg.amarin.dev/stable/status.html).
@@ -28,11 +23,31 @@ households) in 31 min on one core and 6.3 min on eight. On the whole region with
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
 > against a model you trust before relying on them.
 
+## Faster than ActivitySim, in less memory
+
+On the MTC region, choicegraph ran 100,000 households **about 7 times faster** than ActivitySim with sharrow, in
+**a third to a half of the memory**. The whole region, 2.9 million households, took **6.3 minutes** on 8 cores
+against 2 hours.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/v010-readme-dark.svg">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/v010-readme-light.svg" alt="MTC, 100,000 households. Run time on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. Peak memory on 1 core: 5.1 GB and 13.6 GB. On 4 cores: 7.1 GB and 14.3 GB. The whole region on 8 cores: choicegraph 6.3 minutes in one run, ActivitySim 2 hours in ten runs of a tenth of the households." width="760">
+  </picture>
+</p>
+
+ActivitySim could not run the whole region in one go on this laptop, so it ran a tenth of the households at a time.
+Each of those runs peaked at 18 to 19 GB; choicegraph held all the households at once in 23 to 24 GB. Shadow pricing
+was off in both.
+
+Measured in December 2026 with choicegraph 0.1.0 and ActivitySim 1.6.0, on an Apple M3 Pro with 36 GB.
+[All the numbers and how they were measured](https://cg.amarin.dev/stable/performance.html#v0-1-0-benchmark).
+
 ## Try it in five minutes
 
 <p align="center">
-  <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
-  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all the videos</a>
+  <a href="https://cg.amarin.dev/stable/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 3 minutes" width="560"></a><br>
+  <a href="https://cg.amarin.dev/stable/quickstart.html">Watch it first (3 minutes)</a> or see <a href="https://cg.amarin.dev/stable/videos.html">all the videos</a>
 </p>
 
 You need Python 3.11 or newer, on Linux, macOS or Windows. This runs ActivitySim's prototype_mtc example (25 zones of
@@ -66,13 +81,14 @@ choicegraph graph . -o model.html
 | You want to | Start at |
 | --- | --- |
 | a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/stable/quickstart.html) |
+| let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/stable/agent-skills.html): `choicegraph skills install` |
 | install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/stable/install.html) |
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/stable/mtc-loop.html) |
 | run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
 | change a setting, a coefficient or a model of the starter | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/stable/models/) |
-| make a model match what was observed | [Calibration](https://cg.amarin.dev/dev/calibration.html), [Estimation](https://cg.amarin.dev/dev/estimation.html) (experimental) |
-| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
+| make a model match what was observed | [Calibration](https://cg.amarin.dev/stable/calibration.html), [Estimation](https://cg.amarin.dev/stable/estimation.html) (experimental) |
+| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/stable/ui.html): `choicegraph ui` |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/stable/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package

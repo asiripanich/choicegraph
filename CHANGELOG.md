@@ -14,7 +14,7 @@ can change between releases, and no compatibility shims are kept.
 - `choicegraph lint --calibration` and `calibrate` warn of rows with an error of 25% of the target or more, and more strongly over 50% (`warn:` sets
   other levels), and of a shift that rests on such rows. They stay in use: `no` in a `use` column leaves a row out, and the results still show it.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-26)
 
 Calibration, estimation, uncertainty studies, a browser app (experimental), `explain` in plain sentences, a comparison with
 ActivitySim choice by choice, Windows, a faster demand and supply loop, and a review of the whole code: bugs put right, faster
@@ -40,6 +40,13 @@ they refuse, as a setting of its school escorting changed. Import ActivitySim co
   **Match by** strip says where the keys of a table of shares come from. Undo one change, revert a model or all of them. It
   also changes settings and the run order, starts and follows runs, and compares them. An extension's `words.yaml`
   gives its names in plain words.
+- **The Graph tab** of `choicegraph ui`: the whole model on one page, a card for each stage and every step by name. Click a step to see what
+  feeds it and what it feeds, **All the way** for all that a change to it can reach, or a table to see which steps write and read it. A step opens
+  from there to edit it, and **Show in the graph** in its menu leads back.
+- The page of `choicegraph graph -o page.html`, also the `graph.html` of a run, has the same drawing. It opens on a phone too, and is a third of the
+  size (240 KB, was 700 KB), as it no longer carries vis-network.
+- **Try the app** in the documentation: a demo of the browser app to click through with nothing installed. Change a number, run it and compare. Its
+  results are prepared: the docs site records them from the app at every build.
 - A saved run's folder has `progress.jsonl`: a line as each step starts and ends, also in each pass of a calibration, for a
   program that follows the run.
 - `choicegraph study NAME` runs `studies/NAME.yaml`: which constants, skims, coefficients and options are uncertain, and by how much. It
@@ -281,7 +288,10 @@ Import a folder again to get the changes below: a project that an earlier versio
   every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
   corrected for the draws, for regions with tens of thousands of zones. Models that choose in rounds (tour scheduling,
   trip destination) see the hours that were free at their turn, and a household's day patterns and the party of a joint tour are fitted
-  as one choice. `examples/mtc_estimation` fits 24 models to the
+  as one choice. Each vehicle of a household sees only those before it, as in a run, and needs only what says its type: its range and
+  cost come from the table of types. The vehicle a tour used is fitted at the number of people who were in it. An extension's kind that
+  runs its model several times for each row says how a survey holds those choices: `Kind.seen` and `Kind.seen_in`.
+  `examples/mtc_estimation` fits 24 models to the
   survey of ActivitySim's estimation example and compares the answers with ActivitySim's.
 - `--accept` is the same code for `calibrate` and `estimate`: both write to the same files in the same way, say which rows of each
   file changed, and put every file back when the project does not read as it should with them.
@@ -329,6 +339,8 @@ Import a folder again to get the changes below: a project that an earlier versio
 
 ### Fixed
 
+- A project's own Python file (`steps.py`, an adapter of `data:`) that two threads load at once reaches both whole. The second
+  could get half a module, and say that it had no such function.
 - Ctrl-C is no longer lost in a run after a step used AequilibraE: a library that comes with it answers Ctrl-C in its own way.
 - Where two models read one coefficients CSV, a scenario's changed rows could be overridden without a word by the project's
   rows under the other model, and a child's by its parent's. The nearest now wins.

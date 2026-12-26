@@ -53,6 +53,7 @@ if TYPE_CHECKING:
 
     from ..project import Project
 
+CHOICE = "choice_id"  # numbers the choices of a model that chooses several times for one row (Kind.seen)
 MAX_CELLS = 20_000_000  # chooser x zone cells utilities() or probabilities() will return in one table
 
 
@@ -77,6 +78,8 @@ class ModelCall:
         self.spec, self.compiled, self.entity, self.shadow = model, compiled, entity, shadow
         self.survey = survey  # the tables hold what every chooser chose, not a run's
         self.only: pl.Series | None = None  # the keys of the choosers to read, of a finished run (None: all it logged)
+        self.seen: pl.DataFrame | None = None  # of a survey: what the kind's `seen` says, with a CHOICE for each row
+        self.rounds_seen: pl.DataFrame | None = None  # what the rounds of a survey keep on the rows, once each is over
         self.warnings: list[str] = []  # what a finished run's tables cannot say exactly
 
     @functools.cached_property
@@ -209,6 +212,10 @@ class ModelCall:
             if problems:
                 raise DataError(f"{model.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
             rows = rows.filter(pl.Series(self.compiled.keeps(data, rows)))
+            if self.seen is not None:
+                own = rows.drop([c for c in self.seen.columns if c != self._key], strict=False)
+                rows = self.seen.drop("observed").join(own, on=self._key, how="inner", maintain_order="left")
+                data = data.with_table(model.choosers, rows)
             return data, rows, None
 
     @functools.cached_property
@@ -306,12 +313,15 @@ class ModelCall:
 
     def _rounds(self, observed: np.ndarray, todo: np.ndarray) -> Iterator[tuple[np.ndarray, pl.DataFrame, Any]]:
         """(places, their rows, the data context) of the choosers `todo`: all at once, or a round at a time for a model
-        that chooses in rounds, each with the windows and the last choices that the rounds before left. Every chooser
-        whose choice is known fills them, also one that is not of `todo`."""
+        that chooses in rounds, each with the windows and the last choices that the rounds before left, or the table as
+        they left it. Every chooser whose choice is known fills them, also one that is not of `todo`."""
         data, rows, _ = self._prepared
         seq = self.spec.sequence
         if seq is None:
             yield todo, rows[todo], data
+            return
+        if seq.timetable is None:
+            yield from self._rounds_on_the_table(rows, todo)
             return
         from .step_context import StepContext
 
@@ -326,6 +336,32 @@ class ModelCall:
             known = np.flatnonzero(mine & (observed >= 0))
             if len(known):
                 w.fill(rows[known], observed[known], survey=True)
+
+    def _rounds_on_the_table(self, rows: pl.DataFrame, todo: np.ndarray) -> Iterator[tuple[np.ndarray, Any, Any]]:
+        """`_rounds` without a timetable: each prepares its choosers from the table, which has what the survey says of
+        the rounds before (`rounds_seen`) and nothing yet of this one and those after it."""
+        from .step_context import StepContext
+
+        assert self.spec.sequence is not None and self.rounds_seen is not None
+        by, table = self.spec.sequence.rounds, self.spec.choosers
+        ctx = StepContext(self.project, self.package, self.step, "micro")
+        wanted = np.zeros(rows.height, bool)
+        wanted[todo] = True
+        for r in sorted(ctx.table(table)[by].drop_nulls().unique().to_list()):
+            mine = ctx.table(table).filter(pl.col(by) == r)
+            with self._skims_as_read():
+                part, data = ctx.prepare(self.spec, mine, table=ctx.table).ready()
+                part = part.filter(pl.Series(self.compiled.keeps(data, part)))
+            places = np.flatnonzero((rows[by] == r).fill_null(False).to_numpy())
+            if not part[self._key].equals(rows[self._key].gather(places)):
+                raise SpecError(
+                    f"{self.spec.name}: its filter: reads what the rounds before chose, so who chooses is known only as "
+                    f"they do, which an estimation cannot follow"
+                )
+            if (here := wanted[places]).any():
+                yield places[here], part.filter(pl.Series(here)), data
+            over = self.rounds_seen.filter(pl.col(self._key).is_in(mine[self._key].implode()))
+            self.project.world.update(table, over)
 
     def _parts(self, keys=None):
         """The BoundModels that hold the choosers whose utilities are computed (those with these keys): one for a model
@@ -704,7 +740,9 @@ def open_call(
     assert isinstance(step, ModelStep)  # the steps it looks among
     model, compiled = project._compiled(step)
     kind = step.options.get("kind")
-    plain_kind = kind is None or find_kind(kind).plain or (survey and find_kind(kind).on_survey is not None)
+    plain_kind = kind is None or find_kind(kind).plain
+    if survey and kind is not None:
+        plain_kind = plain_kind or find_kind(kind).on_survey is not None or find_kind(kind).seen is not None
     entity = None
     if isinstance(model, EntityChoice):
         entity, model = model, model.spec

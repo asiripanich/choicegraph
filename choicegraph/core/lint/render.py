@@ -12,22 +12,30 @@ from pathlib import Path
 from .graph import Edge, Node, SystemGraph
 
 _STEPS = ("model", "python")  # the kinds of node that are steps
+GRAPH_PAGE = Path(__file__).parent / "graph_page"  # the interactive drawing, which `choicegraph ui` serves too
 
 
 # ===================================================================== text formats
+def as_dict(g: SystemGraph) -> dict:
+    """The graph as plain values: what `-o graph.json` writes and what graph_page/graph.js draws."""
+    return {
+        "name": g.name,
+        "run_order": g.run_order,
+        "packages": g.packages_in_order,
+        "planned": len(g.plan),  # the steps at positions below this are those a run runs
+        "loops": [
+            {"name": lp.name, "first": lp.first, "last": lp.last, "max_iterations": lp.max_iterations}
+            for lp in g.plan.loops
+        ],
+        "nodes": [asdict(n) for n in g.nodes.values()],
+        "edges": [asdict(e) for e in g.edges],
+        "depends": [asdict(d) for d in g.depends],
+        "problems": [str(p) for p in g.problems],
+    }
+
+
 def to_json(g: SystemGraph) -> str:
-    return json.dumps(
-        {
-            "name": g.name,
-            "run_order": g.run_order,
-            "packages": g.packages_in_order,
-            "nodes": [asdict(n) for n in g.nodes.values()],
-            "edges": [asdict(e) for e in g.edges],
-            "depends": [asdict(d) for d in g.depends],
-            "problems": g.problems,
-        },
-        indent=1,
-    )
+    return json.dumps(as_dict(g), indent=1)
 
 
 def _mid(node_id: str) -> str:
@@ -489,16 +497,14 @@ def _legend(at: _Layout, io: bool) -> Iterator[str]:
 
 
 # ===================================================================== the page to explore
-_PAGE = Path(__file__).parent / "graph_page"
-
-
 def to_html(g: SystemGraph) -> str:
-    """One self-contained page to explore: stages that open into steps, what each step
-    reads from and feeds, the problems lint found and the Mermaid text (GitHub renders
-    it in a ```mermaid block)."""
+    """One self-contained page to explore: the steps in run order, what each reads from and feeds, the problems lint
+    found and the Mermaid text (GitHub renders it in a ```mermaid block)."""
     kinds = [("entity", "table"), ("model", "model"), ("python", "python step"), ("measure", "published measure")]
     found = [(sum(n.kind == kind for n in g.nodes.values()), name) for kind, name in kinds]
-    read = {name: (_PAGE / name).read_text(encoding="utf-8") for name in ("page.html", "page.js", "vis-network.min.js")}
+    page, drawing, style = (
+        (GRAPH_PAGE / name).read_text(encoding="utf-8") for name in ("page.html", "graph.js", "graph.css")
+    )
     slots = {
         "name": html.escape(g.name),
         "counts": ", ".join(f"{n} {name}{'' if n == 1 else 's'}" for n, name in found if n),
@@ -507,10 +513,10 @@ def to_html(g: SystemGraph) -> str:
         "problems": "".join(f"<li>{html.escape(p)}</li>" for p in g.problems) or "<li>none</li>",
         "mermaid": html.escape(to_mermaid(g)),
         "data": to_json(g).replace("<", "\\u003c"),  # so no text in it can end the script
-        "vis": read["vis-network.min.js"].replace("//# sourceMappingURL=vis-network.min.js.map", ""),
-        "page": read["page.js"],
+        "drawing": drawing,
+        "style": style,
     }
-    return re.sub(r"\{\{(\w+)\}\}", lambda m: slots[m[1]], read["page.html"])
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: slots[m[1]], page)
 
 
 FORMATS = {"mermaid": to_mermaid, "dot": to_dot, "json": to_json, "svg": to_svg, "html": to_html}

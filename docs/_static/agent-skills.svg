@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 388" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+  <text class="cg-title" x="0" y="16">You ask</text>
+  <text class="cg-title" x="236" y="16">The agent reads the skill</text>
+  <text class="cg-title" x="540" y="16">What comes back</text>
+  <rect x="0.5" y="32" width="190" height="76" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="16" y="65.5">“What if driving cost</text>
+  <text x="16" y="83.5">25 cents a mile?”</text>
+  <path d="M196 70H223" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M230 70l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="236" y="32" width="258" height="76" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="252" y="57">choicegraph-projects</text>
+  <text x="252" y="77">set up, run, compare,</text>
+  <text x="252" y="95">calibrate, estimate</text>
+  <path d="M500 70H527" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M534 70l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="540" y="56.5">A scenario, run five times</text>
+  <text x="540" y="74.5">beside the base: vehicle</text>
+  <text x="540" y="92.5">miles fall by 1.7%</text>
+  <rect x="0.5" y="124" width="190" height="76" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="16" y="157.5">“People over 65</text>
+  <text x="16" y="175.5">should hardly cycle.”</text>
+  <path d="M196 162H223" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M230 162l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="236" y="124" width="258" height="76" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="252" y="149">choicegraph-specs</text>
+  <text x="252" y="169">write or change a model</text>
+  <path d="M500 162H527" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M534 162l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="540" y="148.5">A new term, checked by a run:</text>
+  <text x="540" y="166.5">their bike tours go from</text>
+  <text x="540" y="184.5">63 to 7, the others' stay</text>
+  <rect x="0.5" y="216" width="190" height="76" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="16" y="249.5">“Give each household</text>
+  <text x="16" y="267.5">its cars per worker.”</text>
+  <path d="M196 254H223" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M230 254l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="236" y="216" width="258" height="76" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="252" y="241">choicegraph-own-step</text>
+  <text x="252" y="261">add your own Python</text>
+  <path d="M500 254H527" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M534 254l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="540" y="240.5">A step of your own, and the</text>
+  <text x="540" y="258.5">column in the final</text>
+  <text x="540" y="276.5">households table</text>
+  <rect x="0.5" y="308" width="190" height="76" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <text x="16" y="341.5">“Bring our ActivitySim</text>
+  <text x="16" y="359.5">model over.”</text>
+  <path d="M196 346H223" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M230 346l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="236" y="308" width="258" height="76" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-name" x="252" y="333">choicegraph-import-activitysim</text>
+  <text x="252" y="353">convert the configs,</text>
+  <text x="252" y="371">check the choices</text>
+  <path d="M500 346H527" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M534 346l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="540" y="332.5">A project that lints clean:</text>
+  <text x="540" y="350.5">24 of 25 models choose what</text>
+  <text x="540" y="368.5">ActivitySim chose</text>
+</svg>

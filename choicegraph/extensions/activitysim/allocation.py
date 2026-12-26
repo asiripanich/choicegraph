@@ -19,6 +19,9 @@ a mile costs in it. Each level writes them to `<prefix>_<level>_<column>`, null 
 vehicle from outside the household:
 
     with: {levels: [1, 2, 3.5], keep: [auto_operating_cost]}
+
+`choicegraph estimate` reads the same columns from a survey, which knows the vehicle at one level only: that of the
+number of people who were in it. Each filled cell is a choice, made at its column's level (`seen`).
 """
 
 from __future__ import annotations
@@ -110,7 +113,41 @@ def reads(model, options) -> list[str]:
     return [*(f"vehicles.{c}" for c in vehicles), f"{model.choosers}.person", "persons.household"]
 
 
-KIND = Kind(run=allocation, options=options, writes=writes, reads=reads, meets=never)
+def seen_in(model, options) -> list[str]:
+    """The tours columns that hold the vehicle at each level."""
+    return [f"{options['prefix']}_{_suffix(level)}" for level in options["levels"]]
+
+
+def seen(step, model) -> pl.DataFrame:
+    """The vehicle each tour of a survey took, a row for each level it is known at: `key`, `observed` (veh_num1, ...) and
+    the level. A tour with none has one row, with nothing observed. A cell holds the vehicle's number, its type as a run
+    writes it, or non_hh_veh. Of two vehicles of one type the first is taken: they have the same utility."""
+    opts, key = step.options, step.key(model.choosers)
+    tours = step.table(model.choosers, small=True)
+    homes, vehicles = _homes(step, model, tours), _vehicles(step, len(model.alternative_names) - 1)
+    first = vehicles.group_by("household", "type").agg(pl.col("vehicle_num").min())
+    parts = [
+        tours.select(pl.col(key).cast(pl.Int64), type=pl.col(column).cast(pl.String).str.strip_chars())
+        .join(homes, on=key, how="left", maintain_order="left")
+        .join(first, on=["household", "type"], how="left", maintain_order="left")
+        .select(
+            pl.col(key).alias("key"),
+            observed=pl.coalesce(
+                pl.format("veh_num{}", pl.col("vehicle_num")),
+                pl.format("veh_num{}", pl.col("type").str.extract(r"^(\d+)$")),
+                "type",
+            ),
+            **{opts["column"]: pl.lit(float(level))},
+        )
+        for level, column in zip(opts["levels"], seen_in(model, opts))
+        if column in tours.columns
+    ]
+    known = pl.concat(parts).filter(pl.col("observed").is_not_null() & (pl.col("observed") != ""))
+    none = parts[0].join(known, on="key", how="anti").with_columns(observed=pl.lit(None, dtype=pl.String))
+    return pl.concat([known, none]).sort("key", maintain_order=True)
+
+
+KIND = Kind(run=allocation, options=options, writes=writes, reads=reads, meets=never, seen=seen, seen_in=seen_in)
 
 
 def _homes(step, model, tours: pl.DataFrame) -> pl.DataFrame:

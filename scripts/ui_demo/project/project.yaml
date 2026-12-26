@@ -1,0 +1,2 @@
+# Everything this file does not say comes from the project it extends. `choicegraph config` shows it all.
+extends: activitysim/mtc

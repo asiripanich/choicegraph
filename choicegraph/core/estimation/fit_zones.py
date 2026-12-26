@@ -163,7 +163,7 @@ class Zones(Choosers):
         return out
 
     # ------------------------------------------------------------ reading
-    def _rows(self, file: _File) -> Iterator[_Rows]:
+    def _rows(self, file: _File, block: int = BLOCK) -> Iterator[_Rows]:
         """The choosers of a file, a block at a time."""
         ids = ["alternative"] if self.sizes else []
         table = pl.read_parquet(file.path, columns=["fixed", *ids, *(self.names[k] for k in self.columns)])
@@ -172,7 +172,7 @@ class Zones(Choosers):
         x = {k: table[self.names[k]].to_numpy() for k in self.columns}
         n, a = len(file.starts) - 1, 0
         while a < n:
-            b = max(a + 1, int(np.searchsorted(file.starts, file.starts[a] + BLOCK, side="right")) - 1)
+            b = max(a + 1, int(np.searchsorted(file.starts, file.starts[a] + block, side="right")) - 1)
             i, j = file.starts[a], file.starts[b]
             who = slice(file.first + a, file.first + b)
             starts, count, pattern = file.starts[a:b] - i, np.diff(file.starts[a : b + 1]), self.pattern[who]
@@ -223,11 +223,43 @@ class Zones(Choosers):
                 logp[me], g[me], H[me], bent = _logit(rows, beta, fitted, sizes, bends is not None)
                 if bends is not None:
                     bends[me] = bent
-            return self._by_parameter(file.first, logp, g, H, bends, reads)
+            some, of = np.unique(self.pattern[file.first : file.first + m], return_inverse=True)
+            w = self.weight[file.first : file.first + m]
+
+            def alike(H: np.ndarray) -> np.ndarray:  # the choosers of a pattern move the same parameters
+                out = np.zeros((len(some), K, K))
+                for i in range(K):
+                    for j in range(K):
+                        out[:, i, j] = np.bincount(of, w * H[:, i, j], len(some))
+                return out
+
+            return self._by_parameter(file.first, logp, g, alike(H), None if bends is None else alike(bends), reads)
+
+        def many(file: _File):
+            """`one` where the coefficients are many: every two of them at once, a block of rows and a pattern at a
+            time, and nothing by chooser that is a table of them."""
+            m, K = len(file.starts) - 1, len(fitted)
+            logp, g = np.empty(m), np.empty((m, K))
+            some = np.unique(self.pattern[file.first : file.first + m])
+            H = np.zeros((len(some), K, K))
+            for rows in self._rows(file, BLOCK * MANY // K):
+                me = slice(rows.who.start - file.first, rows.who.stop - file.first)
+                logp[me], P, columns = _parts(rows, beta, fitted, sizes)
+                table = np.stack(columns, axis=1)
+                table -= np.repeat(np.add.reduceat(table * P[:, None], rows.starts, axis=0), rows.count, axis=0)
+                g[me] = table[rows.chosen]
+                table *= np.sqrt(P * np.repeat(self.weight[rows.who], rows.count))[:, None]
+                here = np.repeat(rows.pattern, rows.count)
+                for s in np.unique(rows.pattern):
+                    those = table if (rows.pattern == s).all() else table[here == s]
+                    H[np.searchsorted(some, s)] += those.T @ those
+            return self._by_parameter(file.first, logp, g, H, None, reads)
 
         out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [], [np.empty(0)])
         residual = np.zeros((len(self.names), len(self.patterns)))
-        for value, gradient, information, bends, by_pattern, scores in self._over(one):
+        for value, gradient, information, bends, by_pattern, scores in self._over(
+            many if len(fitted) > MANY and not (second and self.sizes) else one
+        ):
             out.value += value
             out.gradient += gradient
             out.information += information
@@ -245,7 +277,8 @@ class Zones(Choosers):
         self, first: int, logp: np.ndarray, g: np.ndarray, H: np.ndarray, bends: np.ndarray | None, reads: list
     ):
         """What a file adds: the log-likelihood, its gradient, the expected information and `bends` by the parameters,
-        the derivative by each coefficient a pattern at a time, and the scores."""
+        the derivative by each coefficient a pattern at a time, and the scores. H and bends: the sums over the choosers
+        of each pattern of the file, in the order of the patterns."""
         N, who = self.n_parameters, slice(first, first + len(logp))
         w, pattern = self.weight[who], self.pattern[who]
         here = np.unique(np.concatenate([which[pattern] for _, which, _ in reads] or [np.empty(0, np.int64)]))
@@ -256,21 +289,20 @@ class Zones(Choosers):
             score[r, np.searchsorted(here, which[pattern[r]])] += (slope[pattern[r]] * w[r]) * g[r, k]
         gradient = np.zeros(N)
         gradient[here] = score.sum(axis=0)
-        some, of = np.unique(pattern, return_inverse=True)
-        K = g.shape[1]
+        some, K = np.unique(pattern), g.shape[1]
+        # of each pattern here and each of `reads`: the parameter, whether there is one, and the slope by it
+        of = np.array([k for k, _, _ in reads], np.int64)
+        moves = np.empty((len(some), len(reads)), np.int64)
+        by = np.empty(moves.shape)
+        for i, (_, which, slope) in enumerate(reads):
+            moves[:, i], by[:, i] = which[some], slope[some]
+        taken = moves >= 0
 
         def by_parameter(H: np.ndarray) -> np.ndarray:
-            out = np.zeros((N, N))
-            alike = np.zeros((K, K, len(some)))  # the choosers of a pattern move the same parameters
-            for i in range(K):
-                for j in range(K):
-                    alike[i, j] = np.bincount(of, w * H[:, i, j], len(some))
-            for i, a, by_a in reads:
-                for j, b, by_b in reads:
-                    ok = (a[some] >= 0) & (b[some] >= 0)
-                    p = some[ok]
-                    np.add.at(out, (a[p], b[p]), alike[i, j][ok] * by_a[p] * by_b[p])
-            return out
+            pair = H[:, of[:, None], of] * by[:, :, None] * by[:, None, :]
+            there = np.broadcast_to(taken[:, :, None] & taken[:, None, :], pair.shape)
+            cells = (moves[:, :, None] * N + moves[:, None, :])[there]
+            return np.bincount(cells, pair[there], N * N).reshape(N, N)
 
         residual = np.zeros((K, len(self.patterns)))
         for k in range(K):
@@ -334,11 +366,10 @@ class Zones(Choosers):
         return sum(found[1:], found[0])
 
 
-def _logit(
-    rows: _Rows, beta: np.ndarray, fitted: list[int], sizes: _Sizes, bend: bool
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
-    """Of each chooser: log P(chosen), its derivative by each of the coefficients `fitted`, their expected information
-    and, with bend, what minus the second derivatives by them have beside it."""
+def _parts(
+    rows: _Rows, beta: np.ndarray, fitted: list[int], sizes: _Sizes
+) -> tuple[np.ndarray, np.ndarray, list[np.ndarray]]:
+    """Each chooser's log P(chosen), and each row's P and what each of the coefficients `fitted` multiplies in it."""
     V = rows.fixed.copy()
     for k, column in rows.x.items():
         V += column * rows.spread(beta[k, rows.pattern])
@@ -350,7 +381,15 @@ def _logit(
     total = rows.add(P)
     logp -= np.log(total)
     P /= np.repeat(total, rows.count)
-    columns = [sizes.column(rows, beta, k) if sizes.logs else rows.x[k] for k in fitted]
+    return logp, P, [sizes.column(rows, beta, k) if sizes.logs else rows.x[k] for k in fitted]
+
+
+def _logit(
+    rows: _Rows, beta: np.ndarray, fitted: list[int], sizes: _Sizes, bend: bool
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None]:
+    """Of each chooser: log P(chosen), its derivative by each of the coefficients `fitted`, their expected information
+    and, with bend, what minus the second derivatives by them have beside it."""
+    logp, P, columns = _parts(rows, beta, fitted, sizes)
     D = [x - np.repeat(rows.add(P * x), rows.count) for x in columns]
     g = np.empty((len(logp), len(D)))
     H = np.empty((len(logp), len(D), len(D)))

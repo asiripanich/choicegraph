@@ -1,0 +1,14 @@
+# The parts of the population to look at, for `choicegraph compare` and the Compare screen of `choicegraph ui`:
+#   choicegraph compare dearer_driving . --segment low_income
+low_income:
+  description: households under $50,000
+  households: income < 50000
+
+no_car:
+  description: households without a car
+  households: auto_ownership == 0
+
+commuters:
+  description: full-time workers' work tours
+  persons: ptype == 1
+  tours: tour_type == 'work'

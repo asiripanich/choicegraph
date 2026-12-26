@@ -4,6 +4,7 @@
     GET /static/...          its scripts and styles
     GET /api/project         the project: name, parents, flows, lint's problems
     GET /api/steps           the run order
+    GET /api/graph           the model system as the Graph screen draws it (core.lint.render.as_dict)
     GET /api/flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
     GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
@@ -38,12 +39,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from ..core.lint.render import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
 from ..errors import ChoicegraphError, SpecError
 from . import dashboard
 from .workspace import Workspace
 
 STATIC = Path(__file__).parent / "static"
+# the drawing that the page of `choicegraph graph` has too, served as /static/graph/...
+SHARED = {f"graph/{name}": GRAPH_PAGE / name for name in ("graph.js", "graph.css")}
 HOST = "127.0.0.1"
 MAX_BODY = 1_000_000  # bytes of a request: an edit is a few lines
 
@@ -71,6 +75,10 @@ class App(ThreadingHTTPServer):
     def url(self) -> str:
         return f"http://{HOST}:{self.port}/?token={self.token}"
 
+    def handle_error(self, request, client_address) -> None:
+        if not isinstance(sys.exception(), ConnectionError):  # a browser that closes its window hangs up
+            super().handle_error(request, client_address)
+
     def hosts(self) -> set[str]:
         return {f"{HOST}:{self.port}", f"localhost:{self.port}"}
 
@@ -78,6 +86,10 @@ class App(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     server: App
     server_version = "choicegraph-ui"
+    # A page keeps its few connections and asks again on them. With a new one for each of its 30 files, Windows now and
+    # then has no room left for the next (ERR_NO_BUFFER_SPACE), and the page stays half loaded.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True  # else a body waits up to 40 ms for the browser to confirm the headers
 
     def log_message(self, format: str, *args) -> None:
         pass  # the console is for the command's own lines
@@ -89,6 +101,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
 
@@ -100,6 +114,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _refuse(self, status: int, why: str) -> None:
         self._json({"error": why}, status)
+
+    def _refuse_unread(self, status: int, why: str) -> None:
+        """Refuse a POST and hang up: a body that is not read would pass for the next request of a kept connection."""
+        self.close_connection = True
+        self._refuse(status, why)
 
     def do_GET(self) -> None:
         if self.headers.get("Host", "") not in self.server.hosts():
@@ -115,7 +134,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
             return self._file(STATIC / "index.html")
         if url.path.startswith("/static/"):
-            return self._file(STATIC / url.path[len("/static/") :])
+            name = url.path[len("/static/") :]
+            return self._send_file(SHARED[name]) if name in SHARED else self._file(STATIC / name)
         if url.path.startswith("/api/"):
             if not self._knows(self.headers.get("X-Token", "")):
                 return self._refuse(HTTPStatus.FORBIDDEN, "no token")
@@ -126,6 +146,9 @@ class Handler(BaseHTTPRequestHandler):
         path = path.resolve()
         if not path.is_relative_to(STATIC.resolve()) or not path.is_file():
             return self._refuse(HTTPStatus.NOT_FOUND, "not found")
+        self._send_file(path)
+
+    def _send_file(self, path: Path) -> None:
         kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         if path.suffix == ".js":
             kind = "text/javascript"
@@ -140,6 +163,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.project())
             if route == "steps":
                 return self._json(ws.steps())
+            if route == "graph":
+                return self._json(ws.graph())
             if route == "flow":
                 return self._json(ws.of_flow(query.get("name", "")))
             if route == "step":
@@ -164,20 +189,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if self.headers.get("Host", "") not in self.server.hosts():
-            return self._refuse(HTTPStatus.FORBIDDEN, "unknown host")
+            return self._refuse_unread(HTTPStatus.FORBIDDEN, "unknown host")
         if not self._knows(self.headers.get("X-Token", "")):
-            return self._refuse(HTTPStatus.FORBIDDEN, "no token")
+            return self._refuse_unread(HTTPStatus.FORBIDDEN, "no token")
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
-            return self._refuse(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send JSON")
+            return self._refuse_unread(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send JSON")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 <= size <= MAX_BODY:
-                return self._refuse(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "no size, or too large")
+            if not 0 <= size <= MAX_BODY or "Transfer-Encoding" in self.headers:
+                return self._refuse_unread(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "no size, or too large")
             body = json.loads(self.rfile.read(size) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError("send a JSON object")
-        except ValueError as exc:
-            return self._refuse(HTTPStatus.BAD_REQUEST, str(exc))
+        except ValueError as exc:  # maybe of the size, and then the body is not read
+            return self._refuse_unread(HTTPStatus.BAD_REQUEST, str(exc))
         ws = self.server.workspace
         route = urlparse(self.path).path
         try:
