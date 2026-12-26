@@ -45,9 +45,11 @@ def options(model, given, decl) -> dict:
     if (
         not levels
         or not isinstance(levels, list)
-        or not all(isinstance(n, int | float) and not isinstance(n, bool) for n in levels)
+        or not all(isinstance(n, int | float) and not isinstance(n, bool) and n > 0 for n in levels)
     ):
         raise SpecError(f"with: levels: lists the occupancy levels to run, e.g. [1, 2, 3.5], not {levels!r}")
+    for key in ("prefix", "column"):
+        settings.name(f"with: {key}:", opts[key])
     if not isinstance(keep, list | tuple) or not all(isinstance(c, str) for c in keep):
         raise SpecError(f"with: keep: lists vehicles columns, e.g. [auto_operating_cost], not {keep!r}")
     made = [] if model.prepare is None else list(model.prepare.columns)
@@ -62,16 +64,12 @@ def options(model, given, decl) -> dict:
 def allocation(step, model, compiled):
     where = f"{model.name} (kind activitysim.allocation)"
     opts = step.options
-    if step.mode != "micro":
-        raise SpecError(f"{where}: each tour takes one vehicle per level, so it runs in micro mode only")
     names = list(model.alternative_names)
     cars = [f"veh_num{k}" for k in range(1, len(names))]
     if names != cars + [_OTHER]:
         raise SpecError(f"{where}: the alternatives must be {cars + [_OTHER]}, in that order")
 
     tours = step.table(model.choosers, small=True)
-    if not tours.height:
-        return
     homes, vehicles = _homes(step, model, tours), _vehicles(step, len(cars), opts["keep"])
     levels = opts["levels"]
     # each chunk of tours is prepared once and bound once for each level, which is set in the column the spec's
@@ -100,7 +98,6 @@ def allocation(step, model, compiled):
         result = combine(level_parts, model)
         step.record(result, f"{model.name}_{_suffix(level)}")
         _write(step, homes, vehicles, result, f"{opts['prefix']}_{_suffix(level)}", opts["keep"])
-    return
 
 
 def _suffix(level) -> str:
@@ -153,7 +150,16 @@ def seen(step, model) -> pl.DataFrame:
     return pl.concat([known, none]).sort("key", maintain_order=True)
 
 
-KIND = Kind(run=allocation, options=options, writes=writes, reads=reads, meets=never, seen=seen, seen_in=seen_in)
+KIND = Kind(
+    run=allocation,
+    options=options,
+    writes=writes,
+    reads=reads,
+    meets=never,
+    seen=seen,
+    seen_in=seen_in,
+    micro="each tour takes one vehicle per level",
+)
 
 
 def _homes(step, model, tours: pl.DataFrame) -> pl.DataFrame:

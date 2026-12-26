@@ -37,6 +37,7 @@ from .packages.depends import Dependency, Touched, dependencies, node_id
 from .packages.runplan import RunPlan, first_change, make_run_plan, saved as saved_plan, step_id
 from .reporting.colour import mark
 from .saved import resume, runs
+from .saved.checkpoints import checkpoints_of
 
 
 @dataclass
@@ -59,6 +60,7 @@ class Status:
     gone: list[str]  # steps the run ran that the project no longer has
     order: list[tuple[str, str]] = field(default_factory=list)  # (package, label) of every step now, in run order
     made_with: str = ""  # the version of choicegraph that made the run
+    checkpoint: str = ""  # of a run that did not finish: the checkpoint of it that is compared, its latest
 
     def to_json(self) -> dict:
         out = {**asdict(self), "stale": [s.to_json() for s in self.stale]}
@@ -79,15 +81,23 @@ def status(
 
     folder = Path(run)
     meta = runs.read(folder)
+    kept = meta  # the run.json that says what ran
     saved = meta.get("state") or {}
-    if "reads" not in saved:
-        raise SpecError(
-            f"{folder}: this run did not record what its steps read (it is from before choicegraph status). "
-            "Run it again to get a record"
-        )
+    from_checkpoint = ""
+    if "reads" not in saved:  # it is written as a run ends well, and with each checkpoint on the way
+        made = checkpoints_of(folder)
+        if not made:
+            state = {"failed": "failed", "running": "is still going"}.get(runs.status(meta) or "", "was stopped")
+            raise SpecError(
+                f"{folder}: this run {state} and has no checkpoint, so it kept no record of what its steps read. "
+                "Run the project again (--checkpoint all keeps a checkpoint after each step)"
+            )
+        from_checkpoint = made[-1][0].name
+        kept = runs.read(made[-1][0])
+        saved = kept["state"]
     root = Path(project) if project else runs.project_of(folder, meta)
-    packages = list(meta["packages"])
-    flow = flow or meta.get("flow")  # a run from before flows ran the first one
+    packages = list(kept["packages"])
+    flow = flow or kept.get("flow")  # a run from before flows ran the first one
     scenario = scenario or runs.scenario_of(folder, meta, root)
     decl = ProjectDecl.load(root, None, flow, scenario)
     models = Models(decl, decl.declarations(packages))
@@ -115,6 +125,7 @@ def status(
         sorted(key for key in saved["reads"] if key not in now),
         [(steps[sid].package, steps[sid].label) for sid in order],
         str(meta.get("choicegraph") or ""),
+        from_checkpoint,
     )
 
 
@@ -129,6 +140,7 @@ def _own_changes(
     """{node id: why} of the steps that are no longer what they were when they ran. saved: what the run kept of them
     (core.saved.resume)."""
     whole = resume.settings_changed(saved.get("project"), models.decl)
+    planned = (saved.get("plan") or {}).get("steps", ())  # the whole run's, also of a checkpoint
     # what each step read, by hash (a run from before these were kept has none)
     constants, tables = (saved.get("constants") or {}).get("steps", {}), saved.get("tables") or {}
     now = resume.constants_now(models)
@@ -136,7 +148,7 @@ def _own_changes(
     def why(sid: str, step: StepDecl) -> str:
         key = step_id(step)
         if key not in saved["reads"]:
-            return "new step"
+            return "did not run" if key in planned else "new step"
         if whole:
             return f"changed for the whole run: {'; '.join(whole)}"
         made = resume.made_of(models, step)
@@ -195,6 +207,8 @@ def format_text(s: Status) -> str:
         lines = [f"{s.run}: {mark('good', 'up to date')} with {s.project} {checked}"]
     else:
         lines = [f"{s.run}: {mark('care', f'{len(s.stale)} of {s.steps} steps stale')} against {s.project}"]
+    if s.checkpoint:
+        lines.append(f"  the run did not finish; this is its latest checkpoint, {s.checkpoint}")
     width = max((len(f"{x.step}") for x in s.stale), default=0)
     reasons = {x.reason for x in s.stale}
     if len(s.stale) == s.steps and len(reasons) == 1:
@@ -211,8 +225,6 @@ def format_text(s: Status) -> str:
 def checkpoint_before_stale(run: str | Path, st: Status) -> Path | None:
     """The latest checkpoint of a run that holds only steps that are not stale, or None when no
     checkpoint is early enough. `st` is status(run) with something stale."""
-    from .saved.checkpoints import checkpoints_of
-
     first = st.order.index((st.stale[0].package, st.stale[0].step))
     best = None
     for folder, meta in checkpoints_of(Path(run)):

@@ -47,7 +47,7 @@ from ...timetable import Timetable
 from ..choices.rounds import Chain
 from ..packages.decl import Declarations
 from ..tables.matrices import OdMatrices
-from ..tables.stack import link_file, sort_of, stack_files
+from ..tables.stack import is_empty, link_file, mixes, sort_of, stack_files
 from ..world.layout import Layout
 from . import resume, runs
 
@@ -242,26 +242,17 @@ class Held:
 
 def _clash(df: pl.DataFrame, others: pl.DataFrame) -> str:
     """Which column of the new rows df and of the rows `others`, which hold it already, would mix two sorts of values,
-    or ''. Numbers and true/false make numbers."""
-    for c in others.columns[1:]:
-        held, new = sort_of(others.schema[c]), sort_of(df.schema[c])
-        if held != new and {held, new} != {"numbers", "true/false"} and not _empty(df[c]) and not _empty(others[c]):
-            return f"{c} holds {held} and these rows are {new}"
-    return ""
-
-
-def _empty(column: pl.Series) -> bool:
-    """Whether it holds no value, so that its type says nothing."""
-    return column.null_count() == len(column)
+    or ''."""
+    return next((f"{c} {said}" for c in others.columns[1:] if (said := mixes(others[c], df[c]))), "")
 
 
 def _stacked(df: pl.DataFrame, others: pl.DataFrame) -> pl.DataFrame:
     """The new rows df of some columns with the rows `others`, which hold the key and columns of df already. Text
     columns are stacked as plain text, as two models' labels have no type in common."""
     for c in others.columns[1:]:
-        if _empty(others[c]):
+        if is_empty(others[c]):
             others = others.with_columns(pl.lit(None, df.schema[c]).alias(c))
-        elif _empty(df[c]):
+        elif is_empty(df[c]):
             df = df.with_columns(pl.lit(None, others.schema[c]).alias(c))
     parts = (part.with_columns(pl.selectors.enum().cast(pl.String)) for part in (df, others))
     return pl.concat(parts, how="diagonal_relaxed")

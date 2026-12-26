@@ -99,6 +99,17 @@ def test_ids_are_the_rows_asked_for(tmp_path):
     assert ids(choicegraph.open(project(tmp_path), options={"households": [9, 7]})) == {7, 9}
 
 
+def test_the_runs_sample_is_drawn_for_a_data_function_that_knows_nothing_of_it(tmp_path):
+    proj = project(tmp_path)
+    cg = choicegraph.open(proj, sample=40)
+    assert ids(cg) == ids(choicegraph.open(proj, options={"households": 40}))
+    assert cg.view("persons").height == cg.view("trips").height == 40 and cg.sample_rate("trips") == 0.1
+    both = choicegraph.open(proj, sample="50%", options={"households": 40})  # half of what the function kept
+    assert len(ids(both)) == 20 and ids(both) < ids(cg) and both.sample_rate("trips") == 0.05
+    assert ids(choicegraph.open(proj, sample=[9, 7])) == {7, 9}
+    assert len(ids(choicegraph.open(proj, sample="all"))) == 400
+
+
 @pytest.mark.parametrize("bad", [0, -5, True, "0%", "200%", "a few", [], [1.5], 2.5])
 def test_settings_that_are_not_a_sample_are_refused(tmp_path, bad):
     with pytest.raises(DataError, match="sample of households"):

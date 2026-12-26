@@ -53,7 +53,7 @@ from ..choices.skip import skipping
 from ..packages.contract import LOG, Contract, parse
 from ..packages.decl import Declarations, StepDecl
 from ..packages.depends import lacking, measure_id, table_id
-from ..packages.extensions import ExtensionStep, find_kind, find_step
+from ..packages.extensions import ExtensionStep, ask, find_kind, find_step
 from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..world.links import partitioned_entities
@@ -141,20 +141,20 @@ class ModelStep(StepDecl):
         pkg = models.declarations.packages[self.package]
         named = _resolved(files_of_spec(self.target, self.folders))
         changed = {_resolved([pkg.find(rel)])[0]: file for rel, file in pkg.changed.items()}  # with the project's rows
-        found: list[str | Path | None] = [changed.get(f, f) for f in named]
-        for s in specs_of(models.of(self)[0]):
-            prepare = getattr(s, "prepare", None)
-            if prepare is not None:
-                found.append(self.module(models, prepare.python))
-        return _resolved([*found, *super().files(models)])
+        return _resolved([*(changed.get(f, f) for f in named), *self.own_code(models), *super().files(models)])
 
     def constants(self, models: Models) -> dict[str, str]:
         """Those of its specs, of the models it reads (logsums:, sample:) and those read in turn, and of its formulas
-        (prepare:, filters)."""
+        (prepare:, filters), and of its Python."""
         model, compiled = models.of(self)
         names = {name for m in (model, *_submodels(compiled)) for name, _ in constants_of(m)}
         have = models.decl.constants
-        return {n: have.digest(n) for n in sorted(names) if n in have}
+        return {**super().constants(models), **{n: have.digest(n) for n in sorted(names) if n in have}}
+
+    def own_code(self, models: Models) -> list[Path]:
+        prepares = [getattr(s, "prepare", None) for s in specs_of(models.of(self)[0])]
+        found = [self.module(models, p.python) for p in prepares if p is not None]
+        return [*(f for f in found if f is not None), *super().own_code(models)]
 
     @property
     def title(self) -> str:
@@ -181,6 +181,19 @@ class ModelStep(StepDecl):
         label = f"{where} {self.label}: kind {self.options['kind']}"
         reads, writes = (kind.touches(side, model, settings) for side in ("reads", "writes"))
         return parse(decl, self.package, label, reads, writes)
+
+    def micro_only(self, decl: Declarations) -> str:
+        model, column, link = self.load(), self.as_column, self.options.get("link")
+        if "kind" in self.options:
+            why = find_kind(self.options["kind"]).why_micro(model, self.own_options(decl))
+            if why:
+                return why
+        if (seq := getattr(model, "sequence", None)) is not None:
+            seen = "windows the one before filled" if seq.timetable else "choices the one before made"
+            return f"sequence: chooses round by round, each round seeing the {seen}"
+        if column is not None:
+            return f"as: {column[0]} is a column, with one choice for each row"
+        return f"link: {link} moves each row to the one zone or row it chose" if link else ""
 
     def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
         model, name = self.load(), self.options.get("kind")
@@ -306,7 +319,9 @@ class ModelStep(StepDecl):
             if used in decl.entities:  # reading a table's rows
                 t.read(used, [decl.entities[used].key])
         if chooser not in decl.entities:
-            checks.report(f"{where} {spec.name}: chooser {chooser!r} is not a declared entity")
+            checks.report(
+                f"{where} {spec.name}: chooser {chooser!r} is not a declared entity{near(chooser, decl.entities)}"
+            )
 
         opts, column = self.options, self.as_column
         if "use" in opts:
@@ -380,7 +395,15 @@ class ModelStep(StepDecl):
         """A spec an extension reads, run through one of its kinds: the lines of its box, and what its specs name."""
         where, chooser, tables = checks.where, model.choosers, checks.decl.entities
         columns = checks.known(chooser) if chooser in tables else None
-        detail, found, wanted = model.check(columns, tables[chooser].key if chooser in tables else None)
+        try:
+            detail, found, wanted = ask(
+                f"check() of its type of spec, {type(model).__name__},",
+                model.check,
+                columns,
+                tables[chooser].key if chooser in tables else None,
+            )
+        except SpecError as exc:
+            detail, found, wanted = [], [str(exc)], set()
         checks.report(*[f"{where} {model.name}: {p}" for p in found])
         if "kind" not in self.options:
             checks.report(f"{where} {model.name}: this type of spec is run by a model kind; name one with kind:")
@@ -404,7 +427,9 @@ class ModelStep(StepDecl):
             detail.append(f"shadow_pricing: {c.supply}" + (f" for {c.demand}" if c.demand else "") + f", {c.balance}")
         reads = model.reads()
         if alts not in checks.decl.entities:
-            checks.report(f"{where} {spec.name}: alternatives {alts!r} is not a declared entity")
+            checks.report(
+                f"{where} {spec.name}: alternatives {alts!r} is not a declared entity{near(alts, checks.decl.entities)}"
+            )
         else:
             checks.check_attrs(spec.name, alts, reads["alternatives"], "alternatives")
         if chooser in checks.decl.entities:
@@ -502,9 +527,10 @@ class ModelStep(StepDecl):
                     self._keep(ctx, result)
                     if "then" in self.options:
                         hook = project._contract(self)
-                        ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
+                        given = ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
+                        _gives_nothing(given, hook.where, f"then: {self.options['then']}")
             except NoAlternative as exc:
-                raise project._explain_stop(exc) from None
+                raise project._explain_stop(exc, self._out_of_reach(project, exc)) from None
             except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
                 if hook is not None:
                     raise _not_under_reads(project, hook, exc) from exc
@@ -513,6 +539,20 @@ class ModelStep(StepDecl):
                 project._skip.flush()
             project._skip.remove()  # the households this step skipped leave every table
             return result
+
+    def _out_of_reach(self, project: Project, exc: NoAlternative) -> str | None:
+        """Why the run stops at choosers that skip_failed_households or allow_zero_probs would let it go on without:
+        neither reaches into a model whose logsum the step's reads."""
+        model, compiled = project._compiled(self)
+        behind = [m.name for m in _submodels(compiled)]
+        said = ["skip_failed_households"] if project._skip.limit.on else []
+        said += ["allow_zero_probs"] if getattr(model, "allow_zero_probs", False) else []
+        if exc.model == model.name or exc.model not in behind or not said:
+            return None
+        return (
+            f"{' and '.join(said)} {'do' if len(said) > 1 else 'does'} not reach into the model behind "
+            f"logsum.{exc.model}, which {model.name} reads, so the run stops"
+        )
 
     def _choose(self, ctx: StepContext) -> ChoiceResult | None:
         """What the model chose; None when its kind wrote columns and chose nothing."""
@@ -549,11 +589,6 @@ class ModelStep(StepDecl):
     def _keep_column(self, ctx: StepContext, result: ChoiceResult, column: str, label: str | None) -> None:
         """as: makes the choice a column of its choosers."""
         project = ctx.project
-        if ctx.mode != "micro":
-            raise SpecError(
-                f"{result.model}: 'as:' makes a column, which needs one choice per chooser "
-                f"(micro mode); read log.view() for fractional runs"
-            )
         if label is not None and label not in (result.labels or []):
             raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
         e = project.declarations.entities[result.chooser]
@@ -569,8 +604,6 @@ class ModelStep(StepDecl):
     def _move(self, ctx: StepContext, result: ChoiceResult) -> None:
         """link: moves each chooser to the entity it chose."""
         project = ctx.project
-        if ctx.mode != "micro":
-            raise SpecError(f"{result.model}: 'link:' moves each chooser to one entity, which needs micro mode")
         link = project.declarations.link(result.chooser, self.options["link"])
         if link is None:
             raise SpecError(f"{result.model}: link {self.options['link']!r} is not declared on {result.chooser}")
@@ -630,7 +663,11 @@ class PythonStep(StepDecl):
     writes_skims: ClassVar[bool] = True
 
     def files(self, models: Models) -> list[Path]:
-        return _resolved([self.module(models, self.target), *super().files(models)])
+        return _resolved([*self.own_code(models), *super().files(models)])
+
+    def own_code(self, models: Models) -> list[Path]:
+        own = self.module(models, self.target)
+        return [*([] if own is None else [own]), *super().own_code(models)]
 
     def adds(self, decl: Declarations) -> frozenset[str]:
         return self.contract(decl)[0].rows
@@ -743,7 +780,7 @@ class PythonStep(StepDecl):
         fn = self.function(ctx)
         params = list(inspect.signature(fn).parameters)
         if not params or params[0] not in tables or params[0] not in c.reads:
-            fn(ctx)
+            _gives_nothing(fn(ctx), c.where, f"{self.target}, which takes the step,")
             return
         wrong = [p for p in params if p not in tables or p not in c.reads]
         if wrong:
@@ -763,13 +800,14 @@ class PythonStep(StepDecl):
             self._write_table(ctx, c, table, df)
 
     def _write_table(self, ctx: StepContext, c: Contract, table: str, df: pl.DataFrame) -> None:
-        """A table step's columns: declared ones are stored, others last the run."""
+        """A table step's columns: declared ones are stored, others last the run. A link it names under writes: is set."""
         project = ctx.project
         ent = project.declarations.entities.get(table)
         if ent is None or table not in c.written():
             raise SpecError(f"{c.where}: returns columns of {table!r}, which is not under writes:")
         if ent.key not in df.columns:
             raise SpecError(f"{c.where}: returns {table} without its key column {ent.key!r}")
+        links = self._links_given(ctx, c, table, df)
         if table in c.rows:  # written whole: its stored columns, and the new ones
             if c.columns_read(table) is None:
                 have = set(ctx.table(table).columns)
@@ -777,8 +815,8 @@ class PythonStep(StepDecl):
                 have = _columns_now(project, table) | {ent.key, WEIGHT}
             keep = [col for col in df.columns if col in ent.attrs or col not in have]
         else:
-            wanted = c.columns[table]
-            missing = sorted(wanted - set(df.columns))
+            wanted = c.columns.get(table, frozenset())
+            missing = sorted((wanted | links.keys()) - set(df.columns))
             if missing:
                 raise SpecError(
                     f"{c.where}: writes {', '.join(f'{table}.{m}' for m in missing)} but does not return it"
@@ -790,6 +828,33 @@ class PythonStep(StepDecl):
             project.world.update(table, df.select(ent.key, *stored))
         if temporary:
             project.attach(table, df.select(ent.key, *temporary))
+        for name, link in links.items():
+            some = df[name].is_not_null()
+            project.world.link(link, df[ent.key].filter(some), df[name].filter(some))
+            project.world.unlink(link, df[ent.key].filter(~some))
+
+    def _links_given(self, ctx: StepContext, c: Contract, table: str, df: pl.DataFrame) -> dict[str, str]:
+        """The links of the table that writes: names, by the name of the column, with their ids. A link that is not
+        named keeps what it was, so one that the frame changes is refused."""
+        decl = ctx.project.declarations
+        named = {k.name: k.id for k in decl.links.values() if k.source == table and k.id in c.links}
+        if many := [link for link in named.values() if decl.links[link].many]:
+            raise SpecError(
+                f"{c.where}: writes {many[0]}, a link to many rows, which a table step cannot return; "
+                "take step as the argument and use step.world.link"
+            )
+        others = [k.name for k in decl.one_links(table) if k.name not in named and k.name in df.columns]
+        if others:
+            key = decl.entities[table].key
+            now = ctx.project.world.snapshot().columns(table, set()).select(key, *others)
+            was = df.select(pl.col(key).cast(pl.Int64)).join(now, on=key, how="left", maintain_order="left")
+            for name in others:
+                if not was[name].equals(df[name].cast(pl.Int64, strict=False)):
+                    raise SpecError(
+                        f"{c.where}: returns {table} with a changed link {name}; name {table}.{name} under "
+                        "writes: to set it"
+                    )
+        return named
 
 
 @dataclass
@@ -806,16 +871,31 @@ class ShippedStep(PythonStep):
         StepDecl.before(self, checks)  # what it reads and writes comes from its settings, not from its code
         checks.code.runs_models = self.shipped.runs_models
 
+    def contract(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
+        found, problems = super().contract(decl, where)
+        return found, [self.mistake(p) for p in problems]  # a name that does not fit is one of its settings
+
     def check_settings(self, checks: StepChecks) -> list[str]:
         check = self.shipped.check
-        return [] if check is None else check(self.options["with"], checks.decl, checks.known)
+        if check is None:
+            return []
+        try:
+            return ask(self._its("check"), check, self.options["with"], checks.decl, checks.known)
+        except SpecError as exc:
+            return [str(exc)]
+
+    def _its(self, hook: str) -> str:
+        return f"{hook}() of the step {self.options['use']}"
 
     def function(self, ctx: StepContext) -> Callable:
         return self.shipped.run
 
+    def micro_only(self, decl: Declarations) -> str:
+        return self.shipped.micro
+
     def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
         shipped = self.shipped
-        why = None if shipped.meets is None else shipped.meets(self.options["with"])
+        why = None if shipped.meets is None else ask(self._its("meets"), shipped.meets, self.options["with"])
         return Meets(why, shipped.summed) if why else Meets()
 
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
@@ -912,12 +992,15 @@ class MatricesStep(StepDecl):
         modes = None
         if o.get("mode"):
             model = o["mode"]
-            if model not in project.log.models:
+            if model in project.log.models:
+                df = project.log.choices(model, run=project.run_id, columns=["model", "key", "option", "weight"])
+                modes = project.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
+            elif project._team.alone:
                 raise DataError(f"{where}: mode model {model!r} has no choices in the log; run it before this step")
-            df = project.log.choices(model, run=project.run_id, columns=["model", "key", "option", "weight"])
-            if not df.height and project._team.alone:  # in a block, the others may have some
+            else:  # nobody in this block had it to make; the others may have some
+                modes = pl.DataFrame(schema={"key": pl.Int64, "mode": pl.String, "weight": pl.Float64})
+            if not modes.height and project._team.alone:
                 raise DataError(f"{where}: mode model {model!r} made no choices")
-            modes = project.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
         large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
         rows = ctx.table(table)
         if project._team.rank and table not in partitioned_entities(project.declarations):
@@ -934,6 +1017,16 @@ class MatricesStep(StepDecl):
         )
         raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
         self._keep(project, raw)
+
+
+def _gives_nothing(given: Any, where: str, what: str) -> None:
+    """Refuse a table returned by a function that nothing reads the answer of: it writes through the step."""
+    frames = given.values() if isinstance(given, dict) else [given]
+    if any(isinstance(v, (pl.DataFrame, pl.LazyFrame)) for v in frames):
+        raise SpecError(
+            f"{where}: {what} returns a table, which would be lost; write it with step.attach(name, table), or "
+            f"step.world.update(name, table) for columns that entities.yaml declares"
+        )
 
 
 def _not_for_as(decl: Declarations, table: str, column: str) -> str:

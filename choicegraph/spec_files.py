@@ -288,14 +288,21 @@ def _load_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
 
 def load_logsum_spec(model: ChoiceModel, name: str) -> ChoiceModel:
     """The model a spec names under logsums: as `name`. One spec may serve two logsums (to and from a stop)."""
-    return load_spec(model.logsums[name], name=name, folders=model.folders)
+    return load_spec(_there(model, f"logsums.{name}", model.logsums[name]), name=name, folders=model.folders)
+
+
+def _there(model: ChoiceModel, key: str, path: str | Path) -> str | Path:
+    """The path of a spec that a spec names, which must be there."""
+    if not Path(path).is_file():
+        raise SpecError(f"{model.name}.{key}: {path} not found")
+    return path
 
 
 def load_via_spec(model: ChoiceModel) -> ChoiceModel:
     """The model a spec names under logsum_via:, checked to choose a zone as od.via."""
     if model.logsum_via is None:
         raise SpecError(f"{model.name} has no logsum_via: to load")
-    sub = load_spec(model.logsum_via, folders=model.folders)
+    sub = load_spec(_there(model, "logsum_via", model.logsum_via), folders=model.folders)
     where = f"{model.name}: logsum_via: {Path(model.logsum_via).name}"
     if not sub.alternatives_from or sub.od.get("via") != ALT:
         raise SpecError(f"{where} must choose the via zone: a spec with alternatives_from: zones and od.via: alt")
@@ -309,7 +316,7 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
     among the same alternatives for the same choosers."""
     if model.sample is None:
         raise SpecError(f"{model.name} has no sample: to load")
-    sub = load_spec(model.sample.spec, folders=model.folders)
+    sub = load_spec(_there(model, "sample", model.sample.spec), folders=model.folders)
     where = f"{model.name}: sample: {Path(model.sample.spec).name}"
     if sub.choosers != model.choosers or sub.alternatives_from != model.alternatives_from:
         raise SpecError(

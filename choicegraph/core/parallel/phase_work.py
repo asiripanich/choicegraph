@@ -25,6 +25,7 @@ from ..packages.depends import node_id
 from ..packages.phases import BLOCKS, ONCE
 from ..panels import kept
 from ..project import Project
+from ..saved import runs
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
 from ..world.layout import Layout, block_saves, shared_saves
@@ -44,6 +45,13 @@ class PhaseResult:
     peak: int | None  # the most memory it held, in bytes
     steps: list[dict]  # a row for each step it ran (core.reporting.progress)
     made: dict[str, Made]  # what the steps so far were made of (core.saved.resume)
+
+
+def _watched(project: Project, job: Job) -> Project:
+    """The project, which runs no step once another run has taken the run's folder."""
+    if job.out is not None and job.key is not None:
+        project._still_there = runs.claim(job.out, job.key)
+    return project
 
 
 def _logged(project: Project) -> int:
@@ -95,7 +103,7 @@ def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         team=team,
         graph=plan.graph,
     )
-    project.warm = job.warm
+    _watched(project, job).warm = job.warm
     project.log._stream_to(where / "log")
     project._skip.total()  # worked out before any household is skipped, for the phases after this one
     project._run_to(plan.split.position if plan.loop is None else plan.loop.first, job.mode)
@@ -121,7 +129,7 @@ class SharedPass:
         project = Project._resume(self.start, where, shared=True, team=team, carried=job.carried)
         if rank == 0:  # as `shared` does: what the steps write as they run is the run's
             project.run_dir = job.folder
-        project.graph = job.plan.graph
+        _watched(project, job).graph = job.plan.graph
         project.warm = job.warm  # the first pass's prices: the base run's (later: the pass before)
         if self.prices is not None:
             for path in sorted(Layout(self.prices, flat=True).shadow.glob("*.parquet")):
@@ -148,7 +156,7 @@ class OncePass:
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         plan = job.plan
         project = Project._load(self.saves[0], only=_tables_read(plan), run_dir=job.folder, carried=job.carried)
-        project.graph = plan.graph
+        _watched(project, job).graph = plan.graph
         for s in plan.steps_in(BLOCKS, "in"):
             project.declarations.packages[s.package].steps[s.index].sum_blocks(project, self.saves)
         for s in plan.steps_in(ONCE, "in"):
@@ -185,7 +193,7 @@ class Block:
         project = Project._resume(mine(self.saves), where, team=team, keep_log=self.keep_log, carried=job.carried)
         _take_measures(project, self.measures)
         project._earlier_saves = [mine(saves) for saves in self.earlier]
-        project.graph = job.plan.graph
+        _watched(project, job).graph = job.plan.graph
         logged = _logged(project)
         project._run_to(len(project.plan) if self.stop is None else self.stop, loops=False)
         if self.sums:

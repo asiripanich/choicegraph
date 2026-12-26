@@ -92,6 +92,37 @@ def flag_tours(tours, households):
 
 def bare_tours(tours):
     return tours.select("tour_id")
+
+
+def bare_persons(persons):
+    return persons.select("person_id")
+
+
+def raise_incomes(step):
+    hh = step.table("households")
+    step.attach("households", hh.select("hh_id", income=pl.lit(500_000), rich=pl.lit(True)))
+
+
+def attach_a_group(step):
+    step.attach("households", step.table("households").select("hh_id", income_group=pl.lit("low")))
+
+
+def attach_a_link(step):
+    step.attach("households", step.table("households").select("hh_id", home_zone=pl.lit(1)))
+
+
+def forgets(step):
+    return step.table("tours").select("tour_id", period=pl.lit("AM"))
+
+
+def forgets_several(step):
+    return {"tours": step.table("tours").select("tour_id", period=pl.lit("AM"))}
+
+
+def move(persons):
+    """Everyone works in zone 401, but for the first person, who has no workplace any more."""
+    first = pl.col("person_id") == pl.col("person_id").min()
+    return persons.with_columns(work_zone=pl.when(~first).then(401))
 '''
 
 
@@ -249,6 +280,48 @@ def test_a_table_step_returns_what_it_writes(tmp_path):
         run(project(tmp_path / "b", "flag_tours", "[tours]", "[tours.period]"))
     problems = describe(project(tmp_path / "c", "flag_tours", "[tours]", "[tours.period]")).problems
     assert any("reads households, an argument of the table step" in p for p in problems)
+
+
+@pytest.mark.parametrize("writes", ["[persons.work_zone]", "[persons, persons.work_zone]"])
+def test_a_table_step_sets_the_links_it_names(tmp_path, writes):
+    cg = choicegraph.open(project(tmp_path, "move", "[persons]", writes), options={"households": 60})
+    cg.run_until("tour_mode")
+    persons = cg.view("persons").sort("person_id")
+    assert persons["work_zone"][0] is None and set(persons["work_zone"][1:]) == {401}
+    assert set(cg.view("tours").drop_nulls("dest_zone")["dest_zone"]) == {401}
+
+
+def test_a_link_that_a_table_step_changes_and_does_not_name_is_refused(tmp_path):
+    with pytest.raises(SpecError, match="returns persons with a changed link work_zone; name persons.work_zone under"):
+        run(project(tmp_path, "move", "[persons]", "[persons]"))
+    with pytest.raises(SpecError, match="writes persons.work_zone but does not return it"):
+        run(project(tmp_path / "b", "bare_persons", "[persons]", "[persons.work_zone]"))
+
+
+def test_a_declared_column_that_a_step_attaches_is_stored_and_the_formulas_over_it_follow(tmp_path):
+    cg = run(project(tmp_path, "raise_incomes", "[households]", "[households.income, households.rich]"))
+    homes = cg.view("households")
+    assert set(homes["income"]) == {500_000} and set(homes["income_group"]) == {"high"} and homes["rich"].all()
+    stored = cg.world.snapshot().raw("households").columns
+    assert "income" in stored and "rich" not in stored
+
+
+@pytest.mark.parametrize(
+    "target, column, match",
+    [
+        ("attach_a_group", "income_group", "households.income_group is a derived column, which entities.yaml works"),
+        ("attach_a_link", "home_zone", r"households.home_zone is a link; set it with step.world.link"),
+    ],
+)
+def test_attach_refuses_a_derived_column_and_a_link(tmp_path, target, column, match):
+    with pytest.raises(SpecError, match=match):
+        run(project(tmp_path, target, "[households]", "[households]"))
+
+
+@pytest.mark.parametrize("target", ["forgets", "forgets_several"])
+def test_a_table_returned_by_a_step_that_takes_the_step_is_an_error(tmp_path, target):
+    with pytest.raises(SpecError, match="returns a table, which would be lost; write it with step.attach"):
+        run(project(tmp_path, target, "[tours]", "[tours.period]"))
 
 
 def test_a_then_hook_is_held_to_its_step(tmp_path):

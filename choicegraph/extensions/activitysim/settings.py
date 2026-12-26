@@ -28,6 +28,27 @@ def whole(given: dict[str, Any], key: str, least: int = 0) -> None:
         raise SpecError(f"with: {key}: is a whole number, {least} or more, not {value!r}")
 
 
+def name(at: str, value: Any) -> str:
+    """The one name, such as a column's, that a setting gives. at: the setting, as with: round:."""
+    if not isinstance(value, str) or not value.strip():
+        raise SpecError(f"{at} is one name, not {value!r}")
+    return value
+
+
+def names(at: str, value: Any) -> list[str]:
+    """The names that a setting lists. One name may stand without its list."""
+    listed = [value] if isinstance(value, str) else value
+    if not isinstance(listed, list) or not listed or not all(isinstance(v, str) and v.strip() for v in listed):
+        raise SpecError(f"{at} is a name or a list of names, not {value!r}")
+    return listed
+
+
+def one_value(at: str, value: Any) -> None:
+    """Refuse a list or a map where one value belongs: a number, a text, true, false or null."""
+    if isinstance(value, list | dict):
+        raise SpecError(f"{at} is one value, not {value!r}")
+
+
 def not_among(at: str, names: Iterable[object], have: Collection[str], what: str) -> list[str]:
     """What is wrong with the names of a setting that are not among those there are. what: one of those there are."""
     return [f"{at} {n!r} is not {what}{near(str(n), have, f': {list(have)}')}" for n in names if n not in have]

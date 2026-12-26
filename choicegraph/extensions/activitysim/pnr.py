@@ -57,6 +57,8 @@ def options(model, given, decl) -> dict:
     if "pnr" not in given:
         return {}
     lots = given["pnr"] or {}
+    if not isinstance(lots, dict):
+        raise SpecError(f"with: pnr: maps modes, spaces and full to their values, not {lots!r}")
     unknown = sorted(set(lots) - set(_PNR))
     pnr = {**_PNR, **lots}
     if unknown or not (pnr["modes"] and pnr["spaces"] and pnr["full"]):
@@ -64,6 +66,8 @@ def options(model, given, decl) -> dict:
             "pnr: needs modes, spaces and full, and takes max_iterations, tolerance, "
             "resample and sample_rate" + (f"; unknown: {unknown}" if unknown else "")
         )
+    for key in ("spaces", "full"):
+        settings.name(f"pnr: {key}:", pnr[key])
     modes, have = pnr["modes"], list(model.alternative_names)
     if not isinstance(modes, list):
         raise SpecError(f"pnr: modes: lists the park and ride modes, such as [{modes}], not {modes!r}")
@@ -83,8 +87,6 @@ def mode(step, model, compiled):
     prepared = step.prepare(model)
     if "pnr" not in opts:
         return prepared.run(compiled)
-    if step.mode != "micro":
-        raise SpecError(f"{where}: lot capacity counts each tour at one lot, so it runs in micro mode only")
     return _Capacity(step, model, compiled, prepared, opts["pnr"], where).run()
 
 
@@ -117,7 +119,13 @@ def meets(model, options: dict) -> str | None:
     return "park and ride lot capacity" if "pnr" in options else None
 
 
-KIND = Kind(run=mode, options=options, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets)
+def micro(model, options) -> str:
+    return "lot capacity counts each tour at one lot" if "pnr" in options else ""
+
+
+KIND = Kind(
+    run=mode, options=options, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets, micro=micro
+)
 
 
 class _Capacity:

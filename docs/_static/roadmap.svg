@@ -3,8 +3,8 @@
   <rect class="cg-box" x="6" y="10" width="194" height="124" rx="10"/>
   <text class="cg-title" x="103.0" y="42" text-anchor="middle">0.3</text>
   <text class="cg-name" x="103.0" y="68" text-anchor="middle">The next release</text>
-  <text class="cg-sub" x="103.0" y="94" text-anchor="middle">Brisbane, a new city</text>
-  <text class="cg-sub" x="103.0" y="112" text-anchor="middle">from open data</text>
+  <text class="cg-sub" x="103.0" y="94" text-anchor="middle">Brisbane, a new city,</text>
+  <text class="cg-sub" x="103.0" y="112" text-anchor="middle">simpler settings files</text>
   <path class="cg-arrow" d="M202,72 L221,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M103.0,136 L103.0,158"/>
   <path d="M103.0,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
@@ -14,7 +14,7 @@
   <text class="cg-title" x="321.0" y="42" text-anchor="middle">0.4</text>
   <text class="cg-name" x="321.0" y="68" text-anchor="middle">Results you can trust</text>
   <text class="cg-sub" x="321.0" y="94" text-anchor="middle">Repairs and checks,</text>
-  <text class="cg-sub" x="321.0" y="112" text-anchor="middle">settings files settled</text>
+  <text class="cg-sub" x="321.0" y="112" text-anchor="middle">no new kinds of model</text>
   <path class="cg-arrow" d="M420,72 L439,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M321.0,136 L321.0,158"/>
   <path d="M321.0,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>

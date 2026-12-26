@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -104,6 +104,20 @@ REASON_SCHEMA = {
 }
 
 
+def round_mark(keys, numbers) -> int:
+    """One number that says which choosers chose in which round, to find later that a step has numbered them again. It is
+    a sum over the choosers, so their order does not matter and the marks of a run's blocks add up."""
+    mixed = np.asarray(keys, np.int64).astype(np.uint64) * np.uint64(0x9E3779B97F4A7C15)
+    mixed ^= np.atleast_1d(np.asarray(numbers, np.float64)).view(np.uint64) * np.uint64(0xC2B2AE3D27D4EB4F)
+    mixed = (mixed ^ (mixed >> np.uint64(31))) * np.uint64(0x94D049BB133111EB)
+    return int((mixed ^ (mixed >> np.uint64(29))).sum(dtype=np.uint64))
+
+
+def add_marks(marks: Iterable[int]) -> int:
+    """The mark of the choosers of several marks."""
+    return sum(marks) % 2**64
+
+
 @dataclass
 class ModelInfo:
     chooser: str
@@ -111,6 +125,7 @@ class ModelInfo:
     alternatives: str | None = None  # entity whose keys the options are
     kind: str = "micro"  # micro | fractional
     reasons: bool = True  # whether this model records reasons (some kinds, such as joint choices, do not)
+    rounds: int | None = None  # which round each chooser was in, of a model that chooses in rounds (round_mark)
 
 
 @dataclass
@@ -177,7 +192,12 @@ class ChoiceLog:
         # a step with no choosers gives None
         explains = result.reasons is not None or (have is not None and have.reasons)
         info = ModelInfo(
-            result.chooser, None if labels is None else list(labels), result.alternatives, result.kind, explains
+            result.chooser,
+            None if labels is None else list(labels),
+            result.alternatives,
+            result.kind,
+            explains,
+            result.rounds,
         )
         if have is not None and (have.labels, have.alternatives, have.chooser) != (
             info.labels,
@@ -373,12 +393,20 @@ class ChoiceLog:
     ) -> pl.DataFrame:
         """The choices of one model (default: all) in one run (default: every run logged), read from only its
         partitions. columns: the only ones to read; a log of millions of choices is large as a whole."""
+        self._known(model)
         scan = self._scan("choices", model, run)
         frame = pl.DataFrame(schema=SCHEMA).lazy() if scan is None else scan
         return (frame if columns is None else frame.select(columns)).collect()
 
+    def _known(self, model: str | None) -> None:
+        """Refuse the name of a model that has no choices here."""
+        if model is not None and model not in self.models:
+            have = f"it has {', '.join(self.models)}" if self.models else "it has none"
+            raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}; {have}")
+
     def reasons_for(self, model: str | None = None) -> pl.DataFrame:
         """The reasons of one model (default: all), read from only its partitions."""
+        self._known(model)
         scan = self._scan("reasons", model)
         return pl.DataFrame(schema=REASON_SCHEMA) if scan is None else scan.collect()
 
@@ -460,9 +488,8 @@ class ChoiceLog:
         Micro runs give one row per chooser. Fractional runs give one row per
         chooser and option, the weight being the chooser's weight x probability.
         """
-        info = self.models.get(model)
-        if info is None:
-            raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}")
+        self._known(model)
+        info = self.models[model]
         df = self.choices(model, run=run, columns=["run", "model", "key", "option", "prob", "weight"])
         runs = df["run"].unique()
         if len(runs) > 1:
@@ -478,10 +505,7 @@ class ChoiceLog:
     def where(self, **filters) -> "LogQuery":
         """Choices filtered by log columns or chosen attributes; model= reads
         only its partitions of a streamed log."""
-        model = filters.get("model")
-        if model is not None and model not in self.models:
-            raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}")
-        return LogQuery(self, self.choices(model), {}).where(**filters)
+        return LogQuery(self, self.choices(filters.get("model")), {}).where(**filters)
 
     # ---------------------------------------------------------------- storage
     def _save(self, folder: str | Path, link: bool = False, record: str | Path | None = None) -> None:
@@ -549,7 +573,12 @@ class ChoiceLog:
         parts: dict[Path, list[Path]] = {}  # a file of the whole log -> the parts' files of it
         for save in dict.fromkeys(saves):  # listed twice when no step of a loop is left to its blocks
             for model, info in json.loads((save / "models.json").read_bytes()).items():
-                info["reasons"] |= models.get(model, info)["reasons"]  # a part with none of its choosers says False
+                have = models.get(model)
+                if have is not None:
+                    info["reasons"] |= have["reasons"]  # a part with none of its choosers says False
+                    if have["rounds"] is not None:
+                        shared = info["chooser"] in partitioned
+                        info["rounds"] = add_marks((have["rounds"], info["rounds"])) if shared else have["rounds"]
                 models[model] = info
                 for path in (p for kind in TABLES for p in _files(save, kind, model)):
                     held = parts.setdefault(path.relative_to(save), [])

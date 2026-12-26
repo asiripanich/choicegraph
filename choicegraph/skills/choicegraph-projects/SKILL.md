@@ -37,8 +37,9 @@ Read a reference page when you need its rules, not all of them first:
    `choicegraph tables PROJECT` lists what exists.
 3. **Check without running.** `choicegraph lint PROJECT` checks every spec, link and file header without
    loading data, and lists each column a step reads that no input file holds, with the nearest name.
-   Fix every problem before a run; its notes don't stop one, but read them: one says when an input file or the skim
-   store is not there yet, so that its names were not checked. `choicegraph config PROJECT` prints each `project.yaml` value
+   Fix every problem before a run. Its notes don't stop one. What it lists as "not on this machine yet, and a run needs it"
+   (input files, skims, a Python package) does: run the command it gives. A project of your own says how to get its files
+   under `fetch:` (`reference/inputs.md`). `choicegraph config PROJECT` prints each `project.yaml` value
    with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order.
 4. **Run it small first.** `choicegraph run PROJECT --sample 1000`. The first run builds the skim
    store and compiles kernels, so it is slower; `choicegraph compile PROJECT` does that without a run.
@@ -238,7 +239,7 @@ rounds" and "What it cannot do yet" first, and for vehicles "Vehicles").
 
 `choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the
 user wants to see or change things themselves: a model as a table of terms and alternatives, coefficients, settings and
-the run order, starting and watching a run, and saved runs side by side. It works on the project's own files, so their
+the run order and a loop's limits, starting and watching a run, and saved runs side by side. It works on the project's own files, so their
 edits and yours show up for each other. You don't need it for your own work, as `lint`, `spec show` and `compare` say
 the same in text. A calibration or an estimation is started from the command line.
 

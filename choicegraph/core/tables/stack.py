@@ -73,6 +73,20 @@ def sort_of(dtype: pl.DataType) -> str:
     return names.get(base) or f"{base.__name__.lower()}s"  # lists, dates
 
 
+def mixes(held: pl.Series, new: pl.Series) -> str:
+    """What to say of a column whose rows would hold two sorts of values, those of `held` and of `new`; '' when they do
+    not. Numbers and true/false make numbers, and a column with no value says nothing of its sort."""
+    have, more = sort_of(held.dtype), sort_of(new.dtype)
+    if have == more or {have, more} == {"numbers", "true/false"} or is_empty(held) or is_empty(new):
+        return ""
+    return f"holds {have} and these rows are {more}"
+
+
+def is_empty(column: pl.Series) -> bool:
+    """Whether it holds no value, so that its type says nothing."""
+    return column.null_count() == len(column)
+
+
 def _one_sort(table: str, column: str, found: list[tuple[Path, pl.DataType]]) -> list[tuple[Path, pl.DataType]]:
     """The files whose column holds a value, as the type of an empty one says nothing (one file when all are empty).
     Values that no one type takes are refused: numbers and true/false make numbers, text and numbers make neither."""

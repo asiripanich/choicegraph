@@ -147,8 +147,8 @@ folders named on the command line. Without a `name:`, a project is named like it
 ```
 
 
-- **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
-  and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
+- **project.yaml.** A key the child writes replaces the parent's whole, except `options:`,
+  `inputs:` and `fetch:`, which merge by key (the child's entry wins, and a new entry loads after the
   parent's), and `steps:` (below), where the child's change of a step applies after the parent's.
   `coefficients:` (below) adds up in the same way. There is no other deep merge, and a key no loader reads is
   still an error.
@@ -428,6 +428,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and i
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
 | `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
 | `summed` | `True` when `run` adds up what they meet over with `step.team`, so that several processes can run the step together (default `False`: one process runs it) |
+| `micro` | why the kind needs one choice for each chooser, or `(model, options)` to it (`""` when it doesn't): `run --mode fractional` refuses the step before anything runs |
 
 ```python
 from choicegraph.extend import Kind, never

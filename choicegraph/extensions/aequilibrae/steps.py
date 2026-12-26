@@ -7,9 +7,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph.extend import ExtensionStep, SpecError, read_yaml
+from choicegraph.extend import ExtensionStep, Library, SpecError, read_yaml
 
 from . import roads, transit
+
+AEQUILIBRAE = (
+    Library("aequilibrae", "AequilibraE", "choicegraph[aequilibrae]", mac_first="brew install libomp"),
+)  # it has no Mac wheels: a Mac compiles it
 
 
 def _classes(opts: dict, find: Callable[[str], Path | None], where: str) -> dict:
@@ -79,6 +83,7 @@ STEPS = {
         "assign the road trips the loop summed to the roads and write the congested times as skims "
         "(and, with transit:, the transit skims on those roads)",
         skims=_given_trips,
+        libraries=AEQUILIBRAE,
     ),
     "free_flow": ExtensionStep(
         roads.assign_roads,
@@ -86,6 +91,7 @@ STEPS = {
         _reads,
         _writes,
         "skims of the empty roads, so that every model reads skims of one network",
+        libraries=AEQUILIBRAE,
     ),
     "transit_assign": ExtensionStep(
         transit.assign_transit,
@@ -93,5 +99,6 @@ STEPS = {
         _transit_reads,
         lambda opts: [],
         "assign the transit trips to the lines and write each line's boardings and riders",
+        libraries=AEQUILIBRAE,
     ),
 }

@@ -11,7 +11,7 @@ const shown = (c, v) => {
 const gone = (c, v) => v === null && (c.kind === "term" || c.kind === "row") ? "taken out" : shown(c, v);
 
 function wordFor(items) {
-  return items.every((c) => c.kind === "number") ? "number" : "thing";
+  return items.every((c) => c.kind === "number" || c.kind === "loop") ? "number" : "thing";
 }
 
 // some of the changes are older than the app, or made by hand beside its own; one can be both, changed before and again since
@@ -51,10 +51,10 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   const go = (more) => { const a = asking; setAsking(null); undo({ ...a.what, ...more }); };
   if (!total) return html`<div class="savebar"><span class="mut">${saving ? "Saving…" : changes.back ? "Everything is back as it was." : idle}</span>
     ${changes.back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Bring my changes back</button>` : null}</div>`;
-  const models = groups.filter((g) => g.step).length;
+  const models = groups.filter((g) => g.step && !g.step.startsWith("loop:")).length;
   return html`${show ? html`<div class="chlist" role="region" aria-label="Changes">${groups.map((g) => {
       const mine = all.filter((c) => c.steps.includes(g.step));
-      return html`<div class="chg"><b>${g.name}</b><button class="link" data-of=${`step ${g.step}`} aria-label=${g.step ? `Revert this model: ${g.name}` : null} onClick=${() => revert({ step: g.step }, mine)}>${g.step ? "Revert this model" : "Revert the order"}</button>
+      return html`<div class="chg"><b>${g.name}</b><button class="link" data-of=${`step ${g.step}`} aria-label=${g.step ? `Revert ${g.step.startsWith("loop:") ? "this loop" : "this model"}: ${g.name}` : null} onClick=${() => revert({ step: g.step }, mine)}>${!g.step ? "Revert the order" : g.step.startsWith("loop:") ? "Revert this loop" : "Revert this model"}</button>
           <span class="mut mono sm files">${g.files.join(", ")}</span></div>
         ${g.items.map((c) => html`<div class=${`chl${c.kind === "number" ? "" : " t"}`} key=${c.id}>
           <span title=${`${c.name} ${c.at}`}>${c.name} <span class="mut">${c.at}</span></span>
@@ -69,6 +69,6 @@ export function ChangeBar({ changes, step, saving, idle, undo }) {
   html`<div class="savebar dirty"><b>${plural(total, wordFor(all))} changed</b><span class="mut">${models ? `in ${plural(models, "model")}` : "in the run order"}${saving ? ", saving…" : ""}</span>
     <button class="link" aria-expanded=${show ? "true" : "false"} onClick=${() => setShow(!show)}>${show ? "Hide changes" : "Show changes"}</button>
     ${changes.can_bring_back ? html`<button class="link" onClick=${() => undo({ bring_back: true })}>Undo the last revert</button>` : null}
-    <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>Revert this model</button>` : null}
+    <span class="right row-gap">${here ? html`<button class="btn" onClick=${() => revert({ step }, all.filter((c) => c.steps.includes(step)))}>${step.startsWith("loop:") ? "Revert this loop" : "Revert this model"}</button>` : null}
       <button class="btn" onClick=${() => revert({ all: true }, all)}>Revert all</button></span></div>`}`;
 }

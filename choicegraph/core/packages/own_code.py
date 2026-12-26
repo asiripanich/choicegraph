@@ -2,15 +2,38 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.util
 import sys
 import threading
+from collections.abc import Collection
 from pathlib import Path
 from types import ModuleType
 
 # a module is in sys.modules while it runs: nobody else may take it then. Reentrant, as a file may load another
 _loading = threading.RLock()
+
+
+def leaves(value) -> list:
+    """Every plain value in nested lists and mappings."""
+    if isinstance(value, dict):
+        return [x for v in value.values() for x in leaves(v)]
+    return [x for v in value for x in leaves(v)] if isinstance(value, list) else [value]
+
+
+def constants_read(path: Path, names: Collection[str], told: Collection[str] = ()) -> set[str]:
+    """Which of the project's constants (`names`) the code in the file at `path` reads, through
+    `step.declarations.constants`: those that the file or the step's settings (`told`, as text) name, or all of them when
+    neither names one. Worked out from the source; the whole file counts, as a step's function may call another."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+    except SyntaxError:  # said where the module is loaded
+        return set()
+    if not {"declarations", "constants"} <= {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}:
+        return set()
+    said = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    return (said | set(told)) & set(names) or set(names)
 
 
 def load_file(path: Path, name: str) -> ModuleType:

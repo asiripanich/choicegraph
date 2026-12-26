@@ -43,16 +43,25 @@ def _gen(old: str, new: str) -> str:
         (participation, "{participate: participate}", "missing: max_iterations"),
         (participation, "{participate: going, max_iterations: 5}", "'going' is not an alternative"),
         (participation, GOING + ", force: 1}", "with: force: is true or false"),
+        (allocation, "{levels: [1, 0]}", "with: levels: lists the occupancy levels"),
+        (allocation, "{levels: [1], prefix: [x]}", "with: prefix: is one name"),
+        (od, "{origins: [poe], home: home_zone}", "with: origins: is one name"),
         (od, "{home: home_zone}", "with: takes origins .*; missing: origins"),
         (od, "{origins: poe, origin: person}", "origin: 'person' must name a tours link to zones"),
         (od, "{origins: poe, home: nope}", "home: 'nope' must name a households link to zones"),
         (stops, "{round: trip_num}", "with: takes round .*; missing: leg, next"),
         (stops, stops.STEP.replace("next: origin", "next: tour"), "'tour' is not a link of trips"),
+        (stops, stops.STEP.replace("trip_num", "[trip_num]"), "with: round: is one name"),
+        (stops, stops.STEP.replace("[tour, outbound]", "[]"), "with: leg: is a name or a list of names"),
+        (location, "{logsum_as: [x]}", "with: logsum_as: is one name"),
         (location, "{other: 1}", "keep: and logsum_as: only; unknown: other"),
         (location, "{keep: {reach: mode}}", "not one of the spec's logsums"),
         (generation, "{makes: tours}", "with: needs .'link', 'columns', 'types"),
         (generation, GEN + ", nope: 1}", "unknown with: keys .'nope'"),
         (generation, GEN + ", add: -1}", "add: is a whole number"),
+        (generation, GEN + ", add: true}", "add: is a whole number"),
+        (generation, _gen("makes: tours", "makes: [tours]"), "makes: is one name"),
+        (generation, _gen("{tour_category: mandatory}", "{tour_category: [1]}"), "set: tour_category: is one value"),
         (generation, GEN + ", extend: {probs: x.csv}}", "extend: needs probs: .* and by:"),
         (generation, GEN + ", extend: {probs: x.csv, by: worker}}", "extend: needs probs: .* and by: .a list"),
         (generation, GEN + ", extend: {probs: x.csv, by: [worker]}}", "extend: probs file x.csv is not in the package"),
@@ -60,7 +69,7 @@ def _gen(old: str, new: str) -> str:
         (generation, GEN + ", links: {person: {play: worker}}}", "links: person: play: worker needs a type"),
         (generation, GEN + ", last: {nope: {work: worker}}}", "last: 'nope' is not a column of tours"),
         (generation, _gen("num: tour_num", "num: tour_nmu"), "columns: num: 'tour_nmu' is not a column of tours"),
-        (generation, _gen("num: tour_num", "num: 3"), "columns: num: 3 is not a column of tours"),
+        (generation, _gen("num: tour_num", "num: 3"), "columns: num: is one name, not 3"),
         (generation, _gen("tour_category: ", "tour_categry: "), "set: 'tour_categry' is not a column of tours"),
         (generation, _gen("{tour_category: mandatory}", "3"), "set: maps columns of the new rows to their values"),
         (generation, _gen("types: [work, school]", "types: [work, work]"), "types: lists each count column once"),
@@ -154,7 +163,7 @@ def test_a_wrong_setting_of_a_parent_is_not_placed_in_a_child_that_is_right(tmp_
     with pytest.raises(SpecError) as error:
         choicegraph.open(child).simulate()
     for said in (problem, str(error.value)):
-        assert said.startswith(f"{at}: ") and said.endswith(f"more than its count {end}")
+        assert said.startswith(f"{at}: ") and said.endswith(f"0 or more, not -1 {end}")
     assert f"{problem.file}:{problem.line}" == at
 
 

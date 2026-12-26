@@ -47,7 +47,17 @@ from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
 from .core.choices.models import overlay_constants
 from .core.estimation import estimate, estimation
-from .core.launch import NotRun, RunRequest, Saved, execute, option_pairs, package_list, say_extends, say_local
+from .core.launch import (
+    NotRun,
+    RunRequest,
+    Saved,
+    execute,
+    option_pairs,
+    package_list,
+    refuse_unready,
+    say_extends,
+    say_local,
+)
 from .core.lint import render, trace
 from .core.lint.graph import describe
 from .core.lint.problems import Problem
@@ -165,7 +175,7 @@ def cmd_graph(args) -> int:
     else:
         sys.stdout.write(text)
     if g.problems:
-        many = mark("bad", f"{len(g.problems)} lint problems")
+        many = mark("bad", f"{len(g.problems)} lint problem{'' if len(g.problems) == 1 else 's'}")
         show(f"{many}; run {mark('next', f'choicegraph lint {args.project}')}", sys.stderr)
     return 0
 
@@ -322,6 +332,8 @@ def cmd_list(args) -> int:
     root = Path(args.project) if args.project else runs.find_project()
     if root is None:
         raise SpecError("no project.yaml in this folder or above: give the project folder")
+    if not (root / "project.yaml").exists():
+        raise SpecError(f"{root}: no project.yaml")
     rows = runs.list_runs(root)
     if not rows:
         how = mark("next", f"choicegraph run {root}")
@@ -390,6 +402,8 @@ def cmd_calibrate(args) -> int:
             done.check(at, options, args.passes or cal.passes)
     if problems:
         raise NotRun("lint found problems, so nothing was run:", problems)
+    if done is None:  # one that carries on starts from a checkpoint
+        refuse_unready(graph)
     saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
     try:  # the run this one replaces is set aside; a run of the name that is still going is refused
         saved.begin()
@@ -609,7 +623,7 @@ def add_trace(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("trace", help="where a column comes from and which steps use it: trace tours.cars")
     p.add_argument("column", help="table.column, such as tours.tour_mode")
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    p.add_argument("--packages")
+    p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument("--json", action="store_true", help="print the steps as JSON")
     p.set_defaults(fn=cmd_trace)
 
@@ -682,7 +696,7 @@ def cmd_ui(args) -> int:
 def add_lint(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("lint", help="check declarations, models, links and measures without loading data")
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    p.add_argument("--packages")
+    p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
     p.add_argument(
         "--scenario",
@@ -751,6 +765,10 @@ def cmd_lint(args) -> int:
         show(f"{name} {mark('care', _many(len(notes), 'note'))}")
         for n in notes:
             show(f"  - {problem(n)}")
+    if g.to_get:  # not the project's fault, so not a problem of it: the check passes before the data is there
+        show(f"{name} {mark('care', 'not on this machine yet, and a run needs it:')}")
+        for t in g.to_get:
+            show(f"  - {problem(t.text)}" + (f". {t.how}:\n      {mark('next', t.command)}" if t.command else ""))
     # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at lint, not when chosen
     others = (
         {}
@@ -957,7 +975,7 @@ def add_compile(commands: argparse._SubParsersAction) -> None:
         "compile", help="build the kernels the project's models need, so that runs start warm; no data is loaded"
     )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    p.add_argument("--packages")
+    p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument("--flow", help="the flow of run: to compile for, by name (default: the first one in project.yaml)")
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     _data_flags(p)
@@ -1048,7 +1066,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         nargs="?",
         help="the project folder (default: the project this folder is in; left out with --from, which knows it)",
     )
-    p.add_argument("--packages")
+    p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument(
         "--flow",
         help="the flow of run: to run, by name (default: the first one in project.yaml; the run is then named "
@@ -1059,7 +1077,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         metavar="NAME|FILE",
         help="run the project with scenarios/NAME.yaml applied, or with the scenario file FILE, a path that ends in .yaml: "
         "the constants, coefficient rows, inputs, skims and options it changes. The run is saved to runs/NAME (the "
-        "file's name without .yaml) unless --name is given, and keeps the base's seed",
+        "file's name without .yaml) unless --name is given, and keeps the base's seed. Several, a,b, run side by side",
     )
     p.add_argument(
         "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
@@ -1110,7 +1128,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--checkpoint",
         metavar="STEPS",
-        help="save a checkpoint to the run's checkpoints/ folder after these steps as the run goes: all, none "
+        help="save a checkpoint to the run's state/checkpoints/ folder after these steps as the run goes: all, none "
         "or step names a,b (default: checkpoints: under save: in project.yaml, else none)",
     )
     p.add_argument(
@@ -1121,13 +1139,14 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--resume-after",
         metavar="STEP",
-        help="with --from a run's folder: carry on from the checkpoint made after this step; left out, from the latest",
+        help="with --from a run's folder: carry on from the checkpoint made after this step (default: the latest "
+        "before the first step that `choicegraph status` calls stale)",
     )
     p.add_argument(
         "--from",
         dest="resume_from",
         metavar="FOLDER",
-        help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
+        help="carry on from a checkpoint (made with --until or --checkpoint: the folder of the run or of one checkpoint), through the "
         "rest of the run; --name (or --out) then gets the finished run and the checkpoint is left as it was",
     )
 
@@ -1399,7 +1418,7 @@ def add_tables(commands: argparse._SubParsersAction) -> None:
         "tables", help="describe every table as Markdown: its columns, units, ranges, codes and links"
     )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    p.add_argument("--packages")
+    p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument("-o", "--out", help="file to write; without it, the text goes to stdout")
     p.set_defaults(fn=cmd_tables)
 

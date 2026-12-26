@@ -7,6 +7,12 @@ inputs:
   zones: {file: zones}
   households: {file: households}
   persons: {file: persons, links: {household: household_id}}
+fetch:                           # shown when a file is not there, in ../survey and ../calibrated too
+  the open data and all that is made of it:   # 420 MB
+    files: [zones, households, persons, skims.omx, tours, trips, joint_tour_participants]
+    command: >
+      uv run --project {here}/../../.. --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0
+      --with fastexcel==0.22.0 python {here}/../build.py
 coefficients:
   trip_destination: coefficients/trip_destination.csv
   mandatory_tour_scheduling_work: coefficients/mandatory_tour_scheduling_work.csv

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import shutil
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -52,6 +52,7 @@ class WarmStart:
     iteration: int  # the version's number in the base run
     digest: str
     folder: Path | None = field(default=None, compare=False)  # where the base keeps it; None: read back from run.json
+    under: tuple[WarmStart, ...] = field(default=(), compare=False)  # the versions it lies over, the oldest first
 
     def line(self) -> str:
         return (
@@ -221,9 +222,13 @@ def _times(decl: ProjectDecl, folder: Path, meta: dict) -> tuple[WarmStart | Non
     elif not versions:
         why = f"{named} kept no road times"
     else:
+
+        def of(v: dict) -> WarmStart:
+            return WarmStart(named, int(v["iteration"]), str(v["digest"]), runs.absolute(v["folder"], folder))
+
         newest = max(versions, key=lambda v: int(v["iteration"]))
-        at = runs.absolute(newest["folder"], folder)
-        warm = WarmStart(named, int(newest["iteration"]), str(newest["digest"]), at)
+        below = [v for v in versions if v["iteration"] in newest.get("over", ())]
+        warm = replace(of(newest), under=tuple(of(v) for v in sorted(below, key=lambda v: int(v["iteration"]))))
         return warm, warm.line()
     return None, f"loop: starts from the project's skims: {why}"
 
@@ -240,7 +245,7 @@ def _base(project: Project, folder: Path, mode: str, into: Path | None) -> tuple
         return {}, f"there is no base run at {named} to start from"
     meta = runs.read(folder)
     if meta.get("status") != "finished":
-        return meta, f"{named} is {meta.get('status', 'not finished')}, not finished"
+        return meta, f"{named} is {runs.status(meta) or 'unreadable'}, not finished"
     if meta.get("scenario"):
         ran = meta.get("scenario_file") or scenarios.shown(meta["scenario"])
         return meta, f"{named} ran {ran}, not the base"

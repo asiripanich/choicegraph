@@ -225,6 +225,8 @@ run:
   - travel.measures
 ```
 
+[`choicegraph ui`](ui.md#the-limits-of-a-loop) edits `max_iterations` and `demand_change` in the browser.
+
 `steps:` lists what the loop repeats: `package.stage` or a bare `package` (every stage that no
 other entry of `run:` names), in the order they run. A loop does not hold another loop, and
 each stage is in one place of the run. `choicegraph lint` prints the order this makes, and

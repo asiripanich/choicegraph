@@ -167,31 +167,10 @@ roadmap
 :hidden:
 :caption: Examples
 
-mtc-loop
-examples
-```
-
-```{toctree}
-:hidden:
-:caption: The Bay Area
-
-bay-area
-bay-area-counts
-bay-area-targets
-bay-area-calibration
-```
-
-```{toctree}
-:hidden:
-:caption: Build a model from open data
-
-brisbane
-brisbane-survey
-brisbane-network
-brisbane-estimates
-brisbane-run
-brisbane-calibration
-brisbane-reproduce
+MTC loop <mtc-loop>
+All examples <examples>
+The Bay Area <bay-area>
+Build a model from open data (Brisbane) <brisbane>
 ```
 
 ```{toctree}

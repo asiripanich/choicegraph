@@ -45,7 +45,7 @@ $ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
 On a Mac, run `brew install libomp` first; on Windows, run these lines in Git Bash. The `curl` line downloads the example's data (4.7 MB), and the two scripts
-make its roads and its transit lines.
+make its roads and its transit lines. If you skip one of these lines, `choicegraph lint`, a run and the browser app name what is missing, with the command that brings it.
 
 **Expected output.** Three passes, a little over a minute on a 4-core cloud machine, `done in 74.0 s: 162,000 choice
 rows, 0.94 GB peak`. `demand_change` (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after
@@ -167,7 +167,7 @@ $ uv run choicegraph lint examples/own_code
 $ uv run choicegraph run examples/own_code --inputs-dir /tmp/asim_data --sample 500 --out runs/own
 ```
 
-`lint` needs no data: it prints the run order and what each step touches.
+`lint` needs no data: it checks the project, prints the run order and says which files a run lacks.
 The first run builds the skim store from `skims.omx` and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, summaries and final tables come out the same.
 

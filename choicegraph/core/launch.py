@@ -12,13 +12,14 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, fields, replace
 from functools import partial
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any
 
 from ..errors import DataError, SpecError
 from ..machine import cores as _cores, interrupt
 from ..machine.files import discard, scratch
 from ..machine.limits import most_processes
 from ..machine.memory import memory, parse_memory
+from ..machine.shared_log import Log
 from .calibration.calibrate import killed_trial
 from .lint.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
@@ -82,6 +83,15 @@ class NotRun(SpecError):
     def __init__(self, text: str, problems: Sequence[str] = ()):
         super().__init__("\n  - ".join([text, *problems]))
         self.problems = list(problems)
+
+
+def refuse_unready(graph: SystemGraph, until: int | None = None) -> None:
+    """Refuse a run that would stop for a file or a Python package that is not there, before anything is made ready for it.
+    until: the place in the run order of the step it stops at, after which a step may lack what it needs."""
+    steps = graph.plan.steps if until is None else graph.plan.steps[: until + 1]
+    gone = [t for t in graph.to_get if t.steps is None or not set(steps).isdisjoint(t.steps)]
+    if gone:
+        raise NotRun("something the run needs is not on this machine, so nothing was run:", [str(t) for t in gone])
 
 
 @dataclass(frozen=True)
@@ -206,6 +216,7 @@ def execute(request: RunRequest) -> RunResult:
         request, checkpoint = found
         return _carry_out(request, partial(_resumed, checkpoint=checkpoint), (Path(source),))
     request, graph = _lint(request)
+    _check_mode(request, graph)
     _check_segments(request)
     split = _split(request, memory, workers, graph)
     if split is not None:
@@ -232,8 +243,10 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
     aside = [] if _leaves_tables(request) else [p for p in graph.problems if Path(p.file or "").name == segments.FILE]
-    if len(aside) < len(graph.problems):
-        raise NotRun("lint found problems, so nothing was run:", graph.problems)
+    if len(aside) < len(graph.problems):  # what is missing is said too: a problem may come of it
+        raise NotRun("lint found problems, so nothing was run:", [*graph.problems, *map(str, graph.to_get)])
+    if not request.resume_from:  # a checkpoint holds the tables, and was made with the files there
+        refuse_unready(graph, _last_step(request, graph))
     for problem in aside:
         runlog.say(note(f"{problem}; the run goes on, as it does not read that file"))
     for line in graph.said_by_run:
@@ -253,6 +266,17 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     return replace(request, dropped=graph.dropped), graph
 
 
+def _last_step(request: RunRequest, graph: SystemGraph) -> int | None:
+    """The place in the run order of the step that --until names."""
+    if not request.until:
+        return None
+    project = Project(request.decl(), request.packages, request.options, build=False, graph=graph)
+    try:
+        return graph.plan.position(*project._in_run(request.until, "--until"))
+    except SpecError as exc:
+        raise NotRun(str(exc)) from None
+
+
 def _leaves_tables(request: RunRequest) -> bool:
     """Whether the run works out its tables as it ends, for everyone and each segment (core.panels.kept)."""
     return request.save and not request.decl().save.keeps_state(request.options.get(STATE_OPTION))
@@ -268,6 +292,21 @@ def _check_segments(request: RunRequest) -> None:
         to_keep(decl, decl.declarations(request.packages), request.options)
     except SpecError as exc:
         raise NotRun(str(exc)) from None
+
+
+def _check_mode(request: RunRequest, graph: SystemGraph) -> None:
+    """--mode fractional: the steps that a run gets to all do without one choice for each chooser."""
+    if request.mode != "fractional":
+        return
+    project = Project(request.decl(), request.packages, request.options, build=False, graph=graph)
+    stop = len(project.plan)
+    if request.until:
+        try:
+            stop = project.plan.position(*project._in_run(request.until, "--until")) or 0
+        except SpecError as exc:
+            raise NotRun(str(exc)) from None
+    if wrong := project._not_fractional(request.mode, project.plan, 0, stop):
+        raise NotRun("--mode fractional does not fit these steps, so nothing was run:", wrong)
 
 
 def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
@@ -312,6 +351,8 @@ def _carry_out(
         saved.begin()
     except SpecError as exc:
         raise NotRun(str(exc)) from None
+    except OSError as exc:  # a full disk, a folder that cannot be written
+        raise NotRun(f"the run cannot be written to {saved.folder}, so nothing was run: {exc}") from None
     background = None if not request.compile or request.resume_from else compile_ahead(request)
 
     def kernels_ready() -> None:
@@ -379,6 +420,8 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
 def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], object]) -> _Done:
     """Run a project that is ready, in this process, say how it went and save it."""
     project.name = saved.name
+    if saved.folder is not None:
+        project._take(saved.folder)
     every = _checkpoints(request, project.decl)
     if every.on and not request.until:
         if saved.folder is not None:
@@ -409,7 +452,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
         project.save(saved.folder)
         if request.until:
             show(f"stopped before {mark('strong', str(request.until))}; checkpoint saved to {saved.folder}")
-            show(f"carry on with: {mark('next', f'choicegraph run --from {saved.folder} --name NAME')}")
+            _say_how_to_go_on(project, saved.folder)
         else:
             if not project._save_state:
                 state.drop(saved.folder)  # nobody calls a model of this project any more
@@ -419,6 +462,21 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
             show(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {mark('next', str(saved.folder))}")
             _say_targets(saved.folder)
     return _Done("checkpoint" if request.until else "finished", None if peak is None else peak / 1e9)
+
+
+def _say_how_to_go_on(project: Project, folder: Path) -> None:
+    """After --until: the command that runs the rest, or why there is none."""
+    at, looped = project._upto or (0, False)
+    if not looped:
+        show(f"carry on with: {mark('next', f'choicegraph run --from {folder} --name NAME')}")
+        return
+    loop = project.plan.loop_of(at)
+    assert loop is not None
+    before = f", such as --until {project._label_at(loop.first - 1)}" if loop.first else ""
+    show(
+        f"it stands in the last pass of loop {loop.name}, to load and call its models; no run can carry on from there, "
+        f"only from a checkpoint before the loop{before}"
+    )
 
 
 def _say_targets(folder: Path) -> None:
@@ -758,7 +816,7 @@ class Saved:
         self.record: runs.Record | None = None
         self.replaced: runs.Replaced | None = None  # the run that was in the folder, until this one ends
         self._board: Board | None = None
-        self.log: TextIO | None = None  # run.log, while the run goes
+        self.log: Log | None = None  # run.log, while the run goes
         self._logging: contextlib.AbstractContextManager | None = None
         self._t = time.perf_counter()
 
@@ -774,15 +832,27 @@ class Saved:
         say_local(self.root)
         say_extends(self.decl, lambda line: runlog.say(said(line), self.verbose))
         self.replaced = runs.prepare(self.folder, protect=self.protect)
+        try:
+            self._write_start(self.folder)
+        except BaseException:  # the run that was there goes back
+            self.close()
+            if self.replaced is not None:
+                self.replaced.put_back()
+            else:
+                runs.clear(runs.real(self.folder))
+            raise
         if self.replaced is not None:
             show(self.replaced.note)
+
+    def _write_start(self, folder: Path) -> None:
+        """What a run writes before its first step."""
         about = {"flow": self.decl.flow, **runs.scenario_record(self.decl)}
-        self.record = runs.Record.start(self.folder, self.root, self.name, self.seed, **about)
+        self.record = runs.Record.start(folder, self.root, self.name, self.seed, **about)
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
-            runs.write_config(self.decl, self.folder)
-        self._logging = runlog.logged(self.folder / runlog.FILE)
+            runs.write_config(self.decl, folder)
+        self._logging = runlog.logged(folder / runlog.FILE)
         self.log = self._logging.__enter__()
-        (self.folder / EVENTS).write_text("", encoding="utf-8")  # each process of the run appends its steps' lines
+        (folder / EVENTS).write_text("", encoding="utf-8")  # each process of the run appends its steps' lines
 
     def board(self, how: str = "", budget: float | None = None, ahead: Sequence[str] = ()) -> Board:
         """What says how far the run is: a screen on a terminal, else lines. how: the way it runs."""
@@ -807,6 +877,10 @@ class Saved:
         """Write how the run ended, and settle the run it was to replace: deleted when this one finished, back in its
         place when no step of this one started, and else kept beside it."""
         if self.record is None:
+            return
+        if self.record.lost():
+            show(f"{self.folder} holds another run now, which is left as it is")
+            self.record = self.replaced = self.folder = None
             return
         failed = status in ("failed", "stopped")
         self.record.end(status, message, peak, no_step=failed and not self.began)
@@ -843,12 +917,18 @@ class Saved:
         trace, offered = failure.trace(exc), not failure.of(exc).expected
         kept = self.replaced is None or self.began  # run.log, which `end` deletes when it puts the replaced run back
         if self.log is not None and self.folder is not None and kept:
-            if offered:
-                show(f"full traceback: {mark('next', str(self.folder / runlog.FILE))}", sys.stderr)
             self.log.write(trace)
+            self.log.flush()
+            if self.log.lost is not None:
+                show(f"{self.folder / runlog.FILE} is not whole: {self.log.lost}", sys.stderr)
+            elif offered:
+                show(f"full traceback: {mark('next', str(self.folder / runlog.FILE))}", sys.stderr)
         elif offered:
             print(trace, file=sys.stderr, end="")
-        self.end("failed", failure.summary(exc))
+        try:
+            self.end("failed", failure.summary(exc))
+        except OSError as full:
+            show(f"{self.folder}: run.json cannot say that the run failed: {full}", sys.stderr)
         if self.folder is not None and (left := [p for name in WORKING if (p := self.folder / name).is_dir()]):
             size = sum(runs.disk(p) for p in left) / 1e9
             show(f"what its blocks saved ({size:.1f} GB) stays in {self.folder} until a run of that name finishes")

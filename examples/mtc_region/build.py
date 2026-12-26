@@ -97,6 +97,9 @@ def make_project(
             "transit_segments": {"file": str(links.parent / "transit_segments.parquet")},
             "walk_links": {"file": str(links.parent / "walk_links.parquet")},
         },
+        # what brings the 25-zone example's files, which this project does not read: this script makes its own
+        "fetch": dict.fromkeys(yaml.safe_load((loop / "project.yaml").read_text(encoding="utf-8"))["fetch"])
+        | {"the example's data": None},
         # household 72220 is the 25-zone example's; the sample may not hold it
         "save": {"reasons": {"households": [explain]} if explain is not None else "none"},
     }

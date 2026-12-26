@@ -48,6 +48,35 @@ def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
     assert cg.model("other_schedule").probabilities().height > 0
 
 
+RENUMBER = """
+import polars as pl
+
+def renumber(step):
+    tours = step.table("tours")
+    step.world.update("tours", tours.select("tour_id", tour_num=pl.lit(1)))
+"""
+
+
+def test_a_call_after_a_step_that_numbered_the_tours_again_is_refused(tmp_path):
+    root = make(tmp_path)
+    package = root / "packages" / "travel"
+    listed = (package / "package.yaml").read_text()
+    step = "  - python: steps.renumber\n    reads: [tours]\n    writes: [tours.tour_num]\n"
+    (package / "package.yaml").write_text(listed + step)
+    (package / "steps.py").write_text(RENUMBER)
+    cg = choicegraph.open(root)
+    cg.run_until("renumber")
+    before = cg.model("work_schedule").probabilities()
+    assert before.height
+    cg.finish()
+    told = "chose in rounds by tours.tour_num, which travel.renumber has changed since"
+    with pytest.raises(DataError, match=told):
+        cg.model("work_schedule").probabilities()
+    saved = choicegraph.load(cg.save(tmp_path / "out"))
+    with pytest.raises(DataError, match=told):
+        saved.model("work_schedule").probabilities()
+
+
 def test_a_call_leaves_no_trace(done):
     p = done
     windows = {k: v.windows.copy() for k, v in p._held.timetables.items()}
