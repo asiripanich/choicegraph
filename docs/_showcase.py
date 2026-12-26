@@ -81,6 +81,8 @@ def build(docs: Path, root: Path) -> None:
         "step-keep",
         "loop-before-after",
         "asim-import",
+        "asim-shadow",
+        "telework",
         "asim-compare",
         "asim-compare-examples",
         "windows",

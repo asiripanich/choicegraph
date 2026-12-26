@@ -60,6 +60,7 @@ class ModelsFolder:
             str, dict[str, str]
         ] = {}  # a mode choice -> columns that a logsum of it reads otherwise
         self.later: dict[str, set[str]] = {}  # model -> the columns of persons_merged that are made after it runs
+        self.priced: set[str] = set()  # the ActivitySim models whose specs have shadow prices
         self.logsum_names: dict[str, str] = {}  # location model -> the column a later model may read its logsum by
 
     def __contains__(self, name: str) -> bool:

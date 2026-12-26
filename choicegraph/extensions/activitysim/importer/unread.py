@@ -98,8 +98,8 @@ def _whole(model: str, yml: Settings, path: str) -> Iterator[str]:
 
 
 def notes(cfgs: Configs, models: dict[str, Settings], report: Report) -> None:
-    """Add a line to the report for the settings in each of these models' yamls that the import leaves out, for the rows
-    that a # cuts, and for shadow pricing."""
+    """Add a line to the report for the settings in each of these models' yamls that the import leaves out, and for
+    the rows that a # cuts."""
     others = ("initialize_landuse", "initialize_households", "network_los")
     failed = {line.model for line in report.models if line.note.startswith("not imported")}  # all of it is left out
     for model, yml in [*models.items(), *((name, cfgs.yaml(name)) for name in others)]:
@@ -114,11 +114,3 @@ def notes(cfgs: Configs, models: dict[str, Settings], report: Report) -> None:
                 f"{name}, line {', '.join(lines)}: a # that is not in quotes ends the row, for ActivitySim too, so the "
                 "cells after it are not read"
             )
-    if settings.get("use_shadow_pricing"):
-        shadow = cfgs.yaml("shadow_pricing")
-        priced = ", ".join(map(str, (shadow.get("shadow_pricing_models") or {}).values())) or "the location models"
-        report.notes.append(
-            f"settings.yaml has `use_shadow_pricing: True` (method `{shadow.get('SHADOW_PRICE_METHOD', 'ctramp')}`), "
-            f"which the import does not carry over: {priced} run without shadow prices until their specs have a "
-            "`shadow_pricing:` block"
-        )
