@@ -526,6 +526,8 @@
 <span class="w">    </span><span class="sd">"""Whether a load of `only` these tables and columns reads the file of a table, or of a link to many rows."""</span>
     <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"entity"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">only</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"measure"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># small, and a step that runs once may read one</span>
     <span class="n">source</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">link</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
     <span class="n">wanted</span> <span class="o">=</span> <span class="n">only</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"link"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">wanted</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">)</span>
@@ -1002,6 +1004,11 @@
 <span class="w">        </span><span class="sd">"""The values last published (None if there are none)."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_measures</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">measure</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_take_measures</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The measures of the world saved in `folder` (`save`), in place of those published here."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_measures</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">f</span><span class="o">.</span><span class="n">stem</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">"measure"</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.parquet"</span><span class="p">))})</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_changed</span><span class="p">()</span>
 
     <span class="c1"># ---------------------------------------------------------------- reads</span>
 <div class="viewcode-block" id="World.snapshot">

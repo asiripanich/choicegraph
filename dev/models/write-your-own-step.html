@@ -648,9 +648,13 @@ or side by side. A step of your own meets that in three ways:</p>
 <tr class="row-even"><td><p>a step that reads only <code class="docutils literal notranslate"><span class="pre">log</span></code> and whole tables, and writes nothing</p></td>
 <td><p>runs once, in the combine phase, on the whole log. In a <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> it is refused</p></td>
 </tr>
+<tr class="row-odd"><td><p>a step or a <code class="docutils literal notranslate"><span class="pre">then:</span></code> hook that runs in every block and writes a file to <code class="docutils literal notranslate"><span class="pre">step.outputs</span></code>, or gives a loop's pass a number with <code class="docutils literal notranslate"><span class="pre">step.report</span></code></p></td>
+<td><p><strong>refused</strong>: the run would keep one block's file or number, or none. Do that in a step of its own with <code class="docutils literal notranslate"><span class="pre">writes:</span> <span class="pre">[]</span></code>, which runs once after the blocks</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<p>A file that a step writes anywhere else, with a path of its own, is written once by every block, over the one before.</p>
 <p>A step that has to hold many rows at once splits its work itself with <code class="docutils literal notranslate"><span class="pre">step.row_chunks(frame,</span> <span class="pre">bytes_per_row)</span></code>, and a kind that binds a model
 uses <code class="docutils literal notranslate"><span class="pre">step.model_chunks(...)</span></code>, so it obeys the run's <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code>. <a class="reference internal" href="../develop/extensions.html"><span class="std std-doc">Extensions</span></a>
 describes both.</p>

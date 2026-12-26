@@ -424,7 +424,7 @@ ships its kind or step.</p>
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outputs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></span><a class="headerlink" href="#choicegraph.core.steps.step_context.StepContext.outputs" title="Link to this definition">¶</a></dt>
 <dd><p>its package's, among the run's outputs. It is there when asked for.
 In a run in blocks, a step whose files the combine phase joins (<cite>ExtensionStep.join</cite>) writes to a folder of
-its block's own.</p>
+its block's own, and any other that every block runs is refused: no reader finds a block's files.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The folder the step writes its files in</p>

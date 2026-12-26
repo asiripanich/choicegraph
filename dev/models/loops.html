@@ -711,6 +711,8 @@ skims, or a missing one, stops the run with the count of rows affected.</p></li>
 the next pass (<code class="docutils literal notranslate"><span class="pre">None</span></code> in the first). <code class="docutils literal notranslate"><span class="pre">step.goes_on</span></code> is true in the first pass of a loop that may run more: the next pass
 replaces what the step finds there, so a rougher answer will do. <code class="docutils literal notranslate"><span class="pre">keep</span></code> is for a step that one process runs in each pass, as
 a step that reads the loop's matrices is; a step that several processes share the households of is refused.</p>
+<p><code class="docutils literal notranslate"><span class="pre">step.report</span></code> is for such a step too: in a run in blocks, each block would report its own households' number, so a step that
+runs in the blocks and reports is refused.</p>
 </section>
 </section>
 <section id="averaging">

@@ -207,6 +207,9 @@ or side by side. A step of your own meets that in three ways:
 | a `then:` hook that writes a whole table or a measure | **refused** in the same way, as a block hands it only its own households' choices |
 | a step that reads a table the blocks divide and writes nothing | **refused**, for the same reason |
 | a step that reads only `log` and whole tables, and writes nothing | runs once, in the combine phase, on the whole log. In a [loop](loops.md) it is refused |
+| a step or a `then:` hook that runs in every block and writes a file to `step.outputs`, or gives a loop's pass a number with `step.report` | **refused**: the run would keep one block's file or number, or none. Do that in a step of its own with `writes: []`, which runs once after the blocks |
+
+A file that a step writes anywhere else, with a path of its own, is written once by every block, over the one before.
 
 A step that has to hold many rows at once splits its work itself with `step.row_chunks(frame, bytes_per_row)`, and a kind that binds a model
 uses `step.model_chunks(...)`, so it obeys the run's `chunk_mb`. [Extensions](../develop/extensions.md)
