@@ -162,11 +162,11 @@ VIDEOS = (
     Video(
         "graph-tab",
         "Your whole model on one page",
-        "0:55",
+        "1:02",
         "ui",
         "Every step by name: see what feeds it, what it feeds, and all that a change to it can reach.",
         "Made with the development version, December 2026",
-        commit="c7e0f8377f4ea503ac2ba2e74f792dc576802f3c",
+        commit="a64a7f1884952fccba69c9d347997540befca77a",
         section="#the-graph",
     ),
 )
