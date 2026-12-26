@@ -406,7 +406,7 @@ tiers.</p>
 <details open>
 <summary>What CI checks of the app, estimation and calibration</summary>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 236" role="img" aria-label="What CI checks of three features. The browser app: opened and clicked in Chrome and Firefox on Linux, Edge on Windows and WebKit on macOS. Estimation: known coefficients are found again, and 55 coefficients are held to the estimates ActivitySim publishes. Calibration: known shifts are found again and the targets met.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 236" role="img" aria-label="What CI checks of three features. The browser app: opened and clicked in Chrome and Firefox on Linux, Edge on Windows and WebKit on macOS. Estimation: known coefficients are found again, and 55 coefficients are held to the estimates ActivitySim publishes; at night, if code changed, all 12 models of ActivitySim's example must fit as recorded. Calibration: known shifts are found again and the targets met.">
   <rect class="cg-box" x="16" y="8" width="264" height="220" rx="10"/>
   <text class="cg-name" x="32" y="35">Browser app</text>
   <text class="cg-code" x="32" y="54">choicegraph ui</text>
@@ -421,13 +421,14 @@ tiers.</p>
   <rect class="cg-box" x="298" y="8" width="264" height="220" rx="10"/>
   <text class="cg-name" x="314" y="35">Estimation</text>
   <text class="cg-code" x="314" y="54">choicegraph estimate</text>
-  <text class="cg-sub" x="314" y="80">known coefficients are found again,</text>
-  <text class="cg-sub" x="314" y="97">and 55 coefficients of cars and parking</text>
-  <text class="cg-sub" x="314" y="114">beside the estimates that ActivitySim</text>
-  <text class="cg-sub" x="314" y="131">publishes for the same survey</text>
+  <text class="cg-sub" x="314" y="80">known coefficients are found again;</text>
+  <text class="cg-sub" x="314" y="97">55 for cars and parking match</text>
+  <text class="cg-sub" x="314" y="114">ActivitySim's, and at night all 12</text>
+  <text class="cg-sub" x="314" y="131">models of its example fit as recorded</text>
   <rect class="cg-cmd" x="308" y="152" width="244" height="66" rx="8"/>
-  <text class="cg-sub cg-strong" x="320" y="179.0">the test job of every pull request:</text>
-  <text class="cg-sub cg-strong" x="320" y="196.0">no browser, no download</text>
+  <text class="cg-sub cg-strong" x="320" y="170.5">every pull request: the test job</text>
+  <text class="cg-sub cg-strong" x="320" y="187.5">at night, if code changed: a job on</text>
+  <text class="cg-sub cg-strong" x="320" y="204.5">Linux that downloads 97 MB</text>
   <rect class="cg-box" x="580" y="8" width="264" height="220" rx="10"/>
   <text class="cg-name" x="596" y="35">Calibration</text>
   <text class="cg-code" x="596" y="54">choicegraph calibrate</text>
@@ -444,6 +445,9 @@ tiers.</p>
 looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari itself. A calibration is started from the
 command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
 in <code class="docutils literal notranslate"><span class="pre">tests/data/asim_estimation/</span></code>.</p>
+<p>The nightly job fits, when code changed, the 12 models of <a class="reference internal" href="../examples.html#mtc-estimation"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">examples/mtc_estimation</span></code></span></a>. ActivitySim publishes estimates to
+compare with for cars, parking and four of the destination models. The log-likelihoods of all 12 must stay as recorded in
+<code class="docutils literal notranslate"><span class="pre">tests/test_example_mtc_estimation.py</span></code>: when a change moves them on purpose, change them there and in the example's README.</p>
 </details>
 <details>
 <summary>CI</summary>
@@ -452,6 +456,8 @@ The tests run on Linux, Windows and macOS each time (<code class="docutils liter
 macOS always runs Python 3.14, in one job that also clicks through the browser app, because GitHub is short of Macs.
 For a pull request, the tests on Linux and Windows are split over two and three machines, so each job runs a part of them. <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">pytest</span> <span class="pre">--runslow</span> <span class="pre">--part</span> <span class="pre">2/3</span></code> runs the same part on yours.
 The browser app has jobs of its own on Linux and Windows (<code class="docutils literal notranslate"><span class="pre">browser.yml</span></code>).
+<code class="docutils literal notranslate"><span class="pre">nightly.yml</span></code> fits the estimation example at night. It skips a night when nothing but documentation changed on <code class="docutils literal notranslate"><span class="pre">main</span></code> since the last
+run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions &gt; nightly &gt; Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 <code class="docutils literal notranslate"><span class="pre">scripts/container_checks.sh</span></code> runs the same lint and test jobs on your own machine.</p>

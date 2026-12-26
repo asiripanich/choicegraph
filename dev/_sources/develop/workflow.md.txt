@@ -39,6 +39,10 @@ looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari i
 command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
 in `tests/data/asim_estimation/`.
 
+The nightly job fits, when code changed, the 12 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
+compare with for cars, parking and four of the destination models. The log-likelihoods of all 12 must stay as recorded in
+`tests/test_example_mtc_estimation.py`: when a change moves them on purpose, change them there and in the example's README.
+
 </details>
 
 <details>
@@ -49,6 +53,8 @@ The tests run on Linux, Windows and macOS each time (`ubuntu-latest`, `windows-l
 macOS always runs Python 3.14, in one job that also clicks through the browser app, because GitHub is short of Macs.
 For a pull request, the tests on Linux and Windows are split over two and three machines, so each job runs a part of them. `uv run pytest --runslow --part 2/3` runs the same part on yours.
 The browser app has jobs of its own on Linux and Windows (`browser.yml`).
+`nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
+run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
 Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
