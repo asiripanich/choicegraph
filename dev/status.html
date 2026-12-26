@@ -210,8 +210,14 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -359,7 +365,8 @@ loop. Fares and drive to transit skims stay the input ones.</p></li>
 <li><p><strong>Full region with the loop.</strong> 2.9 million households until the car trips settle, in three passes, on a cloud machine with 4 cores
 and 16 GB (<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">figures</a>).</p></li>
 <li><p><strong>Beside real traffic.</strong> Trucks, traffic from outside the region and ride hail join the roads, and
-<a class="reference internal" href="bay-area-counts.html"><span class="std std-doc">the Bay Area page</span></a> puts the run beside 953 counted road links. The models are not fitted to the region yet.</p></li>
+<a class="reference internal" href="bay-area.html"><span class="std std-doc">the docs' section on the Bay Area</span></a> puts the run beside 953 counted road links, calibrates the models to 182 targets of the
+region's surveys, and does it again.</p></li>
 <li><p><strong>A run in a fixed amount of memory.</strong> <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> runs households in blocks, and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N at
 once (<a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">workers, memory and chunks</span></a>).</p></li>
 <li><p><strong>Skims shared across runs.</strong> The <a class="reference internal" href="skims.html"><span class="std std-doc">skim store</span></a> keeps one copy in RAM for every run on a machine.</p></li>

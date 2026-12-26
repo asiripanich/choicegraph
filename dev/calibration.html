@@ -210,8 +210,14 @@
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -332,7 +338,7 @@
 <h1>Calibration<a class="headerlink" href="#calibration" title="Link to this heading">¶</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> moves the coefficients you name until the <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a> you name meet
 their targets, all of them together and across models. Nothing of the project changes until you accept the result.</p>
-<p><img alt="How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing" src="_images/calibration.svg" /></p>
+<p><img alt="How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing" src="_images/calibration1.svg" /></p>
 <p>You write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it. Then four commands:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--calibration<span class="w"> </span>work_modes<span class="w">    </span><span class="c1"># what will move, and to fit what</span>
 <span class="gp">$ </span>choicegraph<span class="w"> </span>calibrate<span class="w"> </span>work_modes<span class="w">               </span><span class="c1"># find the shifts, run them, report</span>
@@ -731,7 +737,16 @@ name it in the calibration:</p>
 <span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>--scenario<span class="w"> </span>work_modes<span class="w">         </span><span class="c1"># the loop, with what the calibration found</span>
 </pre></div>
 </div>
-<p>The calibration itself holds the road times fixed. A target written in the calibration file is reported by
+<p>The calibration itself holds the road and transit times fixed. Have it hold the ones that the loop settles on, or the loop
+moves the choices away from the targets again: run the loop first, and lay its newest skims over the project's. The loop is not
+changed by this, as it starts from its own free flow times:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml</span>
+<span class="nt">skims</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">skims.omx</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">../runs/full/state/skims/iter_05</span><span class="p p-Indicator">]</span><span class="w">    </span><span class="c1"># the path from the folder of the skims, inputs/ here</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="bay-area-calibration.html"><span class="std std-doc">The Bay Area's models</span></a> were calibrated this way: with the times of the loop, 1.6 times as many tours walked to
+BART as with the skims that came with the data.</p>
+<p>A target written in the calibration file is reported by
 the calibration's own runs; to have every run of the project report it, the loop's too, write it in
 <code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code> (<a class="reference internal" href="#targets">targets</a>).</p>
 </details>

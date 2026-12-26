@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Examples" href="examples.html"><link rel="prev" title="Run the MTC loop example" href="mtc-loop.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="The 182 targets of the Bay Area" href="bay-area-targets.html"><link rel="prev" title="The Bay Area, step by step" href="bay-area.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/bay-area-counts.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -208,10 +208,16 @@
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
-<ul class="current">
+<ul>
 <li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">The Bay Area beside its traffic counts</a></li>
 <li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">The Bay Area beside its traffic counts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
@@ -365,8 +371,11 @@ the region we had to assume.</p></li>
 <a class="reference internal image-reference" href="_images/commuters.svg"><img alt="Two bars for each pair of places, the share of the region's workers who live in one and work in the other, observed and in the model." src="_images/commuters.svg" style="width: 100%;" />
 </a>
 <p><strong>Transit is where the model is furthest off</strong>: it has twice as many boardings as were counted, and three to four times as many on most
-of the bus operators. BART has 0.89 of its own count. Two things to fit first are therefore the trips by bus (local buses take 4.3% of all
-trips, where MTC's target is 2.8%) and by taxi and ride hail (6.5%, where it is 1.1%). The third is how far people travel to work.</p>
+of the bus operators. Even that is too kind, because the model puts only the riders who walk to transit on its lines. The 420,000 trips
+a weekday that go by car to a station are missing, most of them on BART, which has 0.89 of its own count without them.</p>
+<p>Two things to calibrate first are therefore the trips by bus (local buses take 4.3% of all trips, where MTC's target is 2.8%) and by taxi and
+ride hail (6.5%, where it is 1.1%). The third is how far people travel to work. <a class="reference internal" href="bay-area-calibration.html"><span class="std std-doc">Calibrate the Bay Area to its surveys</span></a>
+does all three.</p>
 </section>
 <section id="run-it-yourself">
 <h2>Run it yourself<a class="headerlink" href="#run-it-yourself" title="Link to this heading">¶</a></h2>
@@ -1178,23 +1187,23 @@ truck census counts several times that.</p></li>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="examples.html">
+          <a class="next-page" href="bay-area-targets.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Examples</div>
+                <div class="title">The 182 targets of the Bay Area</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="mtc-loop.html">
+          <a class="prev-page" href="bay-area.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Run the MTC loop example</div>
+                <div class="title">The Bay Area, step by step</div>
                 
               </div>
             </a>
