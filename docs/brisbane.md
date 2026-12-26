@@ -1,0 +1,62 @@
+# Brisbane, step by step
+
+**This is how a city gets its first activity-based model, from files that anyone can download.** ActivitySim has no example of
+Brisbane. We made one for the whole of South East Queensland, from a travel survey, a map and a timetable, and these pages say what we
+did at each step, so that you can do the same for your city.
+
+```{raw} html
+:file: _generated/showcase/video-brisbane.html
+```
+
+![Six steps: find the data, turn the survey into tables, build the network, estimate the models, run them on synthetic people, and calibrate them to the newest survey](_static/brisbane/steps.svg)
+
+| Step | What happens | Read more |
+| --- | --- | --- |
+| **1. Find** | A travel survey with places in it, small areas for zones, roads, and a transit timetable. | [Below](#find-the-data) |
+| **2. Survey** | The survey's answers become households, people, tours and trips, with what each person chose. | [From survey to tables](brisbane-survey.md) |
+| **3. Network** | Roads, walks and transit lines give the time between any two zones. | [Network and travel times](brisbane-network.md) |
+| **4. Estimate** | `choicegraph estimate` fits every model to what the survey's people chose. | [The estimates](brisbane-estimates.md) |
+| **5. Run** | The models choose a day for 3.88 million **synthetic** people. A first run finds the faults that no fit shows. | [The first run](brisbane-run.md) |
+| **6. Calibrate** | `choicegraph calibrate` moves constants until a run does what the newest survey found. Then we test it on what it has not seen. | [Calibrate and test](brisbane-calibration.md) |
+
+**This model cannot forecast yet.** The people in it are synthetic until the census tables are in, and its roads are as busy as we guess, not as its own trips make them.
+
+## Try it
+
+You need a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 420 MB and makes all the tables in
+about 7 minutes. The second fits the mode choice models to 63,000 tours and 148,000 trips.
+
+```console
+$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
+    python examples/brisbane/build.py
+$ uv run choicegraph estimate modes examples/brisbane/project
+```
+
+Two of the files change often, so your numbers will differ a little from the ones on these pages.
+[Make the model again](brisbane-reproduce.md) says which, and how much.
+
+## Find the data
+
+A model needs these four things to be fitted, and people and jobs by zone to be run. The survey is the one that decides whether a city can be done: many are published without places, or with
+areas too large to tell a walk from a drive.
+
+| You need | For | Look for | In Brisbane |
+| --- | --- | --- | --- |
+| **A travel survey** | what people chose | a diary of a day for every member of a household, with both ends of each trip in small areas | [Queensland Household Travel Survey](https://www.data.qld.gov.au/dataset/queensland-household-travel-survey-series), 37,000 households, areas of about 400 people |
+| **Small areas** | zones | the census's own, as the survey names them | 8,131 areas, joined into 2,121 zones |
+| **Roads and places** | times, and what draws people | OpenStreetMap, anywhere in the world | [Overture Maps](https://overturemaps.org) |
+| **A timetable** | transit times | a GTFS file, which most operators publish | [Translink](https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink), 1,422 lines |
+| **People and jobs** | whom to run it for | how many live and work in each small area, from the census or its yearly estimates | [Queensland Government Statistician](https://www.qgso.qld.gov.au) and [Brisbane City Council](https://data.brisbane.qld.gov.au), until the census's own tables are in |
+
+Read the licence of each before you publish anything made from it. All of them here allow it, if you name the publisher.
+
+## What to decide first
+
+These choices shaped everything after them. Each has the reason we made it.
+
+- **Which years to fit on.** Every year that a model can use. A question asked only since 2020, such as working from home, gives a model
+  only those years.
+- **Which years to keep.** The newest, 2025 and 2026, are fitted on by nothing. They are for the calibration, and a third of them
+  only for the test, because a model that is tested on what it was fitted to always looks good.
+- **What to leave out.** Children escorted to school by a parent, and the choice of a vehicle. Both can be added later.
+- **How many zones.** Small in a city centre and larger outside, about 2,100 in all, so that a walk to the shops still leaves the zone.

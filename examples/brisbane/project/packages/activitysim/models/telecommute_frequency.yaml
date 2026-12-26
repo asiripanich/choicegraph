@@ -1,0 +1,30 @@
+# How many days a week a worker who goes out to work stays at home for it. The survey asks since mid-2020. It knows a
+# workplace only for those who went there that day, who are the ones that stay at home less, so the way to work is not here.
+model: telecommute_frequency
+type: mnl
+unit: persons
+filter: chooser.is_worker and not chooser.home_worker
+coefficients: telecommute_frequency.csv
+prepare:
+  derived:
+    km_to_city: household.home_zone_id.km_to_city
+alternatives: [No_Telecommute, 1_day_week, 2_days_week, 3_days_week, 4_days_week]
+keys:
+  industry: {from: chooser.industry, values: [health, construction, other, education, retail, transport, manufacturing, financial, admin, it,
+    professional, accom, publicAdmin, utilities, mining, arts, agriculture, wholesale, realEstate, none]}
+attributes:
+  1_day_week: {days: 1, any_day: 1}
+  2_days_week: {days: 2, any_day: 1}
+  3_days_week: {days: 3, any_day: 1}
+  4_days_week: {days: 4, any_day: 1}
+utilities:
+- p.asc[alt]
+- p.industry[industry] * any_day
+- p.part_time * (days * (chooser.pemploy == 2))
+- p.female * (any_day * chooser.female)
+- p.age_under_35 * (any_day * (chooser.age < 35))
+- p.age_55_up * (any_day * (chooser.age >= 55))
+- p.young_child * (any_day * (household.num_young_children > 0))
+- p.school_child * (any_day * (household.num_school_children > 0))
+- p.no_cars * (any_day * household.no_cars)
+- p.home_km_to_city * (any_day * min(chooser.km_to_city, 60))

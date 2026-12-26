@@ -1,0 +1,8 @@
+# Tours from work, and the stops on the way.
+survey: ../../../survey
+models:
+  atwork_subtour_frequency:
+  stop_frequency:
+parameters:   # each coefficient by itself
+- {rows: {atwork_subtour_frequency: "*"}, group: each}
+- {rows: {stop_frequency: "*"}, group: each}

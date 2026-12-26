@@ -1,0 +1,16 @@
+name,index,value
+asc,work2,-3.116021302
+asc,school2,-4.649306154
+asc,work_and_school,0.5915584525
+part_time,work2,0.6971037906
+student,work2,0.8519152128
+student,school1,2.258420043
+student,school2,2.174399156
+female,work2,-0.4742070338
+female,work_and_school,-0.4933595064
+under_35,work2,-0.3686363781
+under_35,work_and_school,2.093279959
+young_child,work2,-0.6176994554
+km_to_work,work2,-0.05732514738
+work_within_5_km,work2,0.5324445244
+km_to_school,school2,-0.03042378676
