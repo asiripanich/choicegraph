@@ -4,6 +4,10 @@ Two models say which workers do some of the day's work at home, and for how long
 after 1.6.0 (as `telework_arrangement` and `telework_duration`). Both are optional, and the starters don't use them.
 
 ```{raw} html
+:file: ../../_generated/showcase/video-telework.html
+```
+
+```{raw} html
 :file: ../../_generated/showcase/telework.html
 ```
 
