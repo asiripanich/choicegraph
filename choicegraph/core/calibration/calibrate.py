@@ -2280,7 +2280,7 @@ def run(
                 runs.now(),
                 why,
                 drawn_before,
-            ).write(keep)
+            ).write(keep, anew=done is None and len(rows) == 1)
 
     reason = "passes"
     while True:
