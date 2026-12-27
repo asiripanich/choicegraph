@@ -212,10 +212,10 @@ class ModelCall:
     @contextlib.contextmanager
     def _columns_as_read(self):
         """For a model that chooses in rounds: the tables on scratch state (Project._scratch), with the columns of its
-        choosers that a later step wrote again as the model read them (ChoiceLog.read_by)."""
+        choosers that a later step wrote again as the model read them (ChoiceLog._read_by)."""
         p, model = self.project, self.spec
         with p._scratch():
-            read = p.log.read_by(model.name, p.run_id) if self._logged is not None else None
+            read = p.log._read_by(model.name, p.run_id) if self._logged is not None else None
             if read is not None:
                 from .step_context import StepContext
 
@@ -272,7 +272,7 @@ class ModelCall:
         )  # more rows of the chooser table: only the logged ones have their utilities computed
         found = {k: v for k, v in found.items() if k not in self._back}
         if self._replayed:  # what is put back: the windows, from the log (core.steps.replay), and the columns
-            read = self.project.log.read_by(self.spec.name, self.project.run_id)
+            read = self.project.log._read_by(self.spec.name, self.project.run_id)
             back = set() if read is None else {f"{self.spec.choosers}.{c}" for c in read.columns}
             found = {k: v for k, v in found.items() if not k.endswith(" time windows") and k not in back}
         if found:

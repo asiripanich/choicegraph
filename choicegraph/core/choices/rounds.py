@@ -219,7 +219,7 @@ def rewind(
     """Set what choose() reads back to what it was when the model's step ran: the windows and chains hold the choices of
     the models `before` it, and the columns the model keeps are empty. chose(model): the key and the option of each of
     its choices, in the order they were made, None for a model that made none; the ones the run logged when left out.
-    A step of another kind that wrote windows stands among the models with those it left (ChoiceLog.windows_of).
+    A step of another kind that wrote windows stands among the models with those it left (ChoiceLog._windows_of).
     This changes what the project holds, so it is for a copy (Project._scratch)."""
     seq = _sequence(model)
     log, run = ctx.project.log, ctx.project.run_id
