@@ -189,24 +189,37 @@ have their shapes, with a river between them and an island](https://cg.amarin.de
 
 ```yaml
 map:
-  zones: inputs/zones.geojson      # a file with one shape for each zone
-  id: TAZ                          # the property that holds the zone's number
+  zones: inputs/zones.shp          # a file with one shape for each zone
+  id: TAZ                          # the property, or column, that holds the zone's number
   credit: "Zones: MTC"             # whose shapes they are, for the corner of the map
 ```
 
-- **The file is GeoJSON.** Zones often come as a shapefile: QGIS saves one as GeoJSON, and so does
-  `ogr2ogr -t_srs EPSG:4326 zones.geojson zones.shp`.
-- **It may be large.** The app leaves out the points that one would not see, the same ones on both sides of a border.
+Name the file you have. Choicegraph reads four kinds itself, with nothing more to install, such as GDAL:
+
+![Four files, a GeoJSON file, a shapefile, a GeoPackage and a GeoParquet file, each give the same map of the zones](https://cg.amarin.dev/stable/_images/zone-files.svg)
+
+| Kind | File | Good to know |
+| --- | --- | --- |
+| GeoJSON | `.geojson`, `.json` | |
+| Shapefile | `.shp` | keep `.dbf`, with the zones' numbers, and `.prj`, with the coordinate system, beside it; unpack a `.zip` first |
+| GeoPackage | `.gpkg` | `layer: NAME` under `map:` says which layer has the zones, when the file has several |
+| GeoParquet | `.parquet`, `.geoparquet` | shapes as WKB, which GeoPandas and GDAL write unless told otherwise |
+
+For any other kind, `choicegraph lint` and the app say which ones they read. QGIS saves zones as any of the four.
+
+- **Any coordinate system will do**: degrees, or a flat map in metres or feet, such as UTM or State Plane. The file says which, and the map has the
+  right scale. When it does not, as a shapefile without its `.prj`, the zones still show: with their scale if they are in degrees, without one if
+  not. Lint says so.
+- **The file may be large.** The app leaves out the points that one would not see, the same ones on both sides of a border.
 - **No run reads it.** Add it at any time: the runs that you have show the shapes too, and none becomes stale.
 - **Nothing stops without it.** The zones are dots then, and `choicegraph lint` says which file is missing, with the command under
   [`fetch:`](#say-where-the-files-come-from) that brings it.
 
 A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns `x` and `y`, or `lon` and `lat`.
 
-The path starts at the project folder. `id:` can be left out when the property has the name of the zones table's key, or the number is the
-shape's own `id`. Coordinates are in degrees, as GeoJSON has them. Those of a flat map, in metres or feet, are drawn as they are, without a
-scale. A project that extends another writes only the keys that change, and shows the shapes of the other while it has no file of its own at
-that path.
+The path starts at the project folder. `id:` can be left out when the property has the name of the zones table's key, or when the number is the
+shape's own `id` in a GeoJSON file. A project that extends another writes only the keys that change, and shows the shapes of the other while it
+has no file of its own at that path. The [MTC starter](quickstart.md) has a `map:` for MTC's zones.
 
 ## Input checks
 
