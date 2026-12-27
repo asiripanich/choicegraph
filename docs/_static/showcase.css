@@ -22,6 +22,14 @@
 .cg-video-card:hover img, .cg-video-card:focus-visible img { border-color: var(--color-link); }
 .cg-video-card span { color: var(--color-foreground-secondary); font-variant-numeric: tabular-nums; }
 .cg-video-card p { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--color-foreground-secondary); }
+.cg-clips { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 1.25rem; margin: 1.25rem 0 1.75rem; }
+.cg-clip { margin: 0; max-width: 26rem; }
+.cg-clip.cg-playing { grid-column: 1 / -1; max-width: 40rem; }
+.cg-clip a { display: block; }
+.cg-clip img, .cg-clip video { display: block; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--color-background-border); border-radius: 8px; }
+.cg-clip a:hover img, .cg-clip a:focus-visible img { border-color: var(--color-link); }
+.cg-clip figcaption { margin-top: 0.4rem; font-size: 0.875rem; text-align: left; }
+.cg-clip figcaption span { color: var(--color-foreground-secondary); font-variant-numeric: tabular-nums; }
 
 .cg-figure .cg-title { font-family: var(--cg-heading); font-size: 16px; font-weight: 600; }
 .cg-chart .cg-label { font-size: 12.5px; }
@@ -142,6 +150,7 @@ body[data-theme="dark"] { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #
 .cg-chart .cg-i-strong { font-weight: 600; }
 .cg-chart .cg-i-dot { fill: var(--cg-ink); }
 .cg-chart .cg-i-draw { stroke: var(--cg-chance); stroke-width: 2.5; fill: none; }
+.cg-chart .cg-i-rest { stroke: var(--cg-more); stroke-width: 2.5; fill: none; }
 .cg-chart .cg-i-band { fill: var(--cg-taken); opacity: 0.1; }
 .cg-chart .cg-i-line { fill: none; stroke-width: 2.5; }
 .cg-chart .cg-i-line.cg-i-taken { stroke: var(--cg-taken); }

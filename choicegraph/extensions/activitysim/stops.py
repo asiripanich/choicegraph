@@ -199,6 +199,14 @@ def on_survey(step, model) -> None:
     step.world.link(f"{chooser}.{link}", trips[key].to_numpy(), trips["end"].cast(pl.Int64).to_numpy())
 
 
+def before(step, model, compiled) -> list[str]:
+    """The trips as they were when each stop was chosen, for a call on its own: a trip starts where the stop before it
+    ended, which the run has left there, and goes to the end of its leg."""
+    plan(step, model, compiled)
+    on_survey(step, model)
+    return [f"{model.choosers}.{step.step.options['link']}"]
+
+
 def writes(model, options) -> list[str]:
     """Where the next trip starts and which stops found no zone, for lint and the graph."""
     return [f"{model.choosers}.{options['next']}", f"{model.choosers}.failed"]
@@ -214,6 +222,7 @@ KIND = Kind(
     writes=writes,
     reads=reads,
     on_survey=on_survey,
+    before=before,
     meets=never,
     micro="each stop starts where the one before ended",
 )

@@ -7,6 +7,7 @@ survey. A study says how uncertain they are, runs the project many times with ot
 far each result can move and **which number moves it most**:
 
 
+
 A [scenario](scenarios.md) is one change you choose. A study draws many values for numbers you are not sure of, for the
 base or for a scenario against it.
 

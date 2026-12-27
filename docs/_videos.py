@@ -1,17 +1,22 @@
-"""The videos of the docs: one table, from which conf.py makes each page's player and the list on videos.md.
+"""The videos of the docs: one table, from which conf.py makes each page's player, the list on videos.md and the clips of "What's new".
 
 The files are not on main, because every clone would then download them. A video goes through the pull request that adds
 it: one commit adds videos/NAME.mp4, the next removes it, and the pull request is squashed into main. GitHub keeps the
 commits of a pull request, so the address by commit goes on working after its branch is deleted. Push both commits
 together, put the first one's full id in the table, and never rewrite the branch after that.
 The pictures shown before a video plays are in docs/_static/video/.
+
+Every video also plays under "What's new", beside the feature it explains: `{clips} NAME NAME` on a page of docs/whats-new/.
+The build stops when one is on none of those pages.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
+from typing import Any
 
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
 DECEMBER = "eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc"  # the commit that holds the videos of December 2026
@@ -70,6 +75,14 @@ VIDEOS = (
         "Double the transit fares in a small file, compare with the base run, and see how sure the answer is.",
     ),
     Video(
+        "studies",
+        "How sure is a forecast?",
+        "1:51",
+        "studies",
+        "Say which numbers are uncertain, run the project many times, and see how far each result moves and what moves it most.",
+        commit="66815069a2cf8f7d0bbc67bc02f5e29bb5f4551b",
+    ),
+    Video(
         "read-a-model",
         "Read and change a model",
         "2:15",
@@ -91,6 +104,15 @@ VIDEOS = (
         "2:04",
         "explain",
         "Ask why one person drove, what everyone who drove has in common, and what would have changed it.",
+    ),
+    Video(
+        "explain-more",
+        "Explain choices that hang together",
+        "1:14",
+        "explain",
+        "Why a teenager stays at home when the others do, and four more models that explain now answers for.",
+        commit="cd16a9ce9e4ce2bee858255b32a27bec0d6b7ba4",
+        section="#choices-that-hang-together",
     ),
     Video(
         "whole-region",
@@ -382,3 +404,49 @@ and every sentence is also on screen. {since}<a href="{up}videos.html">All video
 """)
     for name, cards in lists.items():
         (out / f"{name}.html").write_text(f'<div class="cg-video-grid">\n{"".join(cards)}</div>\n', encoding="utf-8")
+
+
+def clips(names: list[str], up: str) -> str:
+    """Several videos side by side, for a page with many: each is a picture, and its file is asked for only when it is clicked
+    (docs/_static/clips.js). Without JavaScript the picture leads to the page that plays the video. `up` leads from the page to the top."""
+    known = {v.name: v for v in VIDEOS}
+    drawn = []
+    for name in names:
+        v = known[name]
+        since = f"<br><em>Since then:</em> {escape(v.since)}" if v.since else ""
+        drawn.append(f"""<figure class="cg-clip">
+<a href="{up}{v.page}.html{v.section}" data-video="{v.src}" aria-label="Play the video: {escape(v.title)}, {v.length}">
+<img src="{up}_static/video/{v.name}.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>{escape(v.title)}</strong> <span>{v.length}</span>{since}</figcaption></figure>
+""")
+    return f'<div class="cg-clips">\n{"".join(drawn)}</div>\n'
+
+
+def check_new(pages: Path) -> None:
+    """Raise when a video is on no page of "What's new"."""
+    text = "\n".join(p.read_text(encoding="utf-8") for p in sorted(pages.glob("*.md")))
+    shown = {name for line in re.findall(r"^```\{clips\} (.+)$", text, re.M) for name in line.split()}
+    if missing := [v.name for v in VIDEOS if v.name not in shown]:
+        raise RuntimeError(
+            f"docs/whats-new/ does not play {', '.join(missing)}: add ```{{clips}} NAME beside the feature, on the page of its release"
+        )
+
+
+def setup(app: Any) -> None:
+    """Called by conf.py: the directive `clips`, for the pages of "What's new"."""
+    from docutils import nodes  # here, because the scripts that read the table run without Sphinx
+    from sphinx.util.docutils import SphinxDirective
+
+    class Clips(SphinxDirective):
+        required_arguments = 1
+        final_argument_whitespace = True
+
+        def run(self) -> list[nodes.Node]:
+            names = self.arguments[0].split()
+            if unknown := sorted(set(names) - {v.name for v in VIDEOS}):
+                raise self.error(f"no video in docs/_videos.py is called {', '.join(unknown)}")
+            self.env.note_dependency(__file__)  # so that a change of the table makes the page again
+            return [nodes.raw("", clips(names, "../" * self.env.docname.count("/")), format="html")]
+
+    app.add_directive("clips", Clips)
+    app.add_js_file("clips.js")

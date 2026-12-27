@@ -55,7 +55,7 @@ def switches(
     ids = b.ids.astype(np.int64)
     logged = pl.DataFrame({"key": ids}).join(asked, on="key", how="left", maintain_order="left")
     U, rows = b.utilities(), np.arange(b.n)
-    named = np.broadcast_to(b.alt_ids.astype(np.int64) if b.spec.alternatives_from else np.arange(b.J), U.shape)
+    named = np.broadcast_to(b.option_values(), U.shape)
     has = np.isfinite(U)
     took = has & (named == logged["option"].fill_null(-1).to_numpy()[:, None])
     draws, same = draw_again(b, logged, took, stream)

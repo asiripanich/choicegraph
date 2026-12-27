@@ -59,6 +59,7 @@ CONSTANT_PREFIX = CONSTANT + "."
 SCALE = "mu"  # p.mu[<nest>] is a nest's scale
 ALT = "alt"  # in utilities, p.asc[alt]: the coefficients CSV has a column per alternative
 AT = " @ "  # an [alt] coefficient's key, and a term in explain, end in " @ <alternative>"
+LOG_SHARE = "log(max(probability, 1e-300))"  # the utility of a spec with a `probabilities:` table
 FUNCTIONS = function_names()  # one table for every evaluator: expressions.py
 
 

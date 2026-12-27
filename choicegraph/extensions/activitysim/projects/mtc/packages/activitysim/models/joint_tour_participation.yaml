@@ -88,6 +88,15 @@ utilities:
 - p.coef_adult_log_of_max_window_overlap_with_a_child_mixed[alt] * ((chooser.adult and chooser.tour_composition_is_mixed) * chooser.log_time_window_overlap_adult)
 - p.coef_child_log_of_max_window_overlap_with_an_adult_mixed[alt] * ((not chooser.adult and chooser.tour_composition_is_mixed) * chooser.log_time_window_overlap_adult)
 - p.coef_child_log_of_max_window_overlap_with_a_child_child[alt] * ((not chooser.adult and chooser.tour_composition_is_children) * chooser.log_time_window_overlap_adult)
+labels:
+  time free together: [log_time_window_overlap_adult]
+  cars owned: [more_cars_than_workers]
+  income: [high_income]
+  joint tours that day: [num_hh_joint_tours]
+  others in the household: [num_adults, num_children]
+  home area: [home_is_urban, home_is_suburban]
+  tour purpose: [tour_type_is_eat, tour_type_is_disc]
+  person type: [person_is_full, person_is_part, person_is_univ, person_is_nonwork, person_is_driving, person_is_school, person_is_preschool]
 availability:
   participate: |-
     not (chooser.adult and chooser.tour_composition_is_children) and not (not chooser.adult and chooser.tour_composition_is_adults) and not (not chooser.travel_active)

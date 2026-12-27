@@ -27,6 +27,8 @@ and tours.participants links each tour to its participants' persons.
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import itertools
 
 import numpy as np
@@ -38,6 +40,7 @@ from choicegraph.extend import (
     TOO_LARGE,
     WORKING_COPIES,
     Kind,
+    Larger,
     LeftOut,
     Party,
     SpecError,
@@ -49,6 +52,7 @@ from choicegraph.extend import (
 from . import settings
 
 TABLE = "joint_tour_participants"
+DRAWN_AGAIN = "the chances are those of one draw, and a party that does not fit its tour's composition is drawn again"
 MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 
 
@@ -68,11 +72,9 @@ def participation(step, model, compiled):
     opts = step.options
     if model.choosers != TABLE:
         raise SpecError(f"{where}: the spec's unit is {TABLE}, the candidates this kind makes")
-    cand = candidates(step)
+    cand = _with_candidates(step)
     if not cand.height:
         return None
-    step.world.add_rows(TABLE, cand.select("participant_id"), {"tour": cand["tour_id"], "person": cand["person_id"]})
-
     yes = [str(a) for a in model.alternative_names].index(opts["participate"])
     redraw = _until_parties_fit(cand, yes, opts["max_iterations"], model.name, where, force=opts["force"])
     result = step.run(
@@ -84,6 +86,49 @@ def participation(step, model, compiled):
     )
     _keep_participants(step, cand, result.keys[result.options == yes])
     return result
+
+
+def _with_candidates(step) -> pl.DataFrame:
+    """The candidates, which become the rows of joint_tour_participants."""
+    cand = candidates(step)
+    links = {"tour": cand["tour_id"], "person": cand["person_id"]}
+    step.world.add_rows(TABLE, cand.select("participant_id"), links)
+    return cand
+
+
+def before(step, model, compiled) -> list[str]:
+    """Every candidate again, for a call on its own: a run leaves those who went."""
+    now = step.table(TABLE)
+    if now.height:
+        step.world.remove(TABLE, now[step.key(TABLE)].to_numpy())
+    _with_candidates(step)
+    return []
+
+
+def again(step, model, compiled, keys):
+    """The candidates of these tours, each with the draws that settled the party of its tour."""
+    opts, rows = step.options, step.table(TABLE).sort("participant_id")
+    if keys is not None:
+        asked = rows.filter(pl.col("participant_id").is_in(keys.implode()))["tour"]
+        rows = rows.filter(pl.col("tour").is_in(asked.implode()))
+    cand = candidates(step)
+    yes = [str(a) for a in model.alternative_names].index(opts["participate"])
+    fit = _until_parties_fit(cand, yes, opts["max_iterations"], model.name, model.name, opts["force"])
+    for bound in step.model_chunks(compiled, model, rows, together="tour"):
+        yield bound.within(Larger(errors=functools.partial(_last_draws, bound, fit, step.streams), note=DRAWN_AGAIN))
+
+
+def _last_draws(bound, fit, streams, stream) -> np.ndarray:
+    """The draws of each candidate in the round that settled its tour's party (_until_parties_fit)."""
+    U, draws = bound.utilities(), bound.errors(stream)
+
+    def redraw(name, rows):
+        draws[rows] = bound.errors(streams.step(name), rows)
+        return (U[rows] + draws[rows]).argmax(axis=1)
+
+    with contextlib.suppress(SpecError):  # a tour with no party that fits: the run stopped there
+        fit(redraw, (U + draws).argmax(axis=1), bound.ids.astype(np.int64), bound.probabilities())
+    return draws
 
 
 def group(model, decl) -> str:
@@ -181,6 +226,8 @@ KIND = Kind(
     meets=never,
     together=together,
     group=group,
+    before=before,
+    again=again,
     micro="a party is drawn until it fits its composition",
 )
 
