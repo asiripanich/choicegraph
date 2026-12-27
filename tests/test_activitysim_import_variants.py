@@ -239,7 +239,7 @@ def test_a_mode_choice_that_only_a_logsum_reads_is_a_spec_without_a_step(tmp_pat
     report = variant(tmp_path, MTC, ["school_location", "workplace_location", "trip_destination"], files)
     lines = {line.model: line for line in report.models}
     for name in ("mode_to_work", "trip_mode_choice"):
-        assert model(tmp_path, name)["model"] == name and lines[name].rows > 100 and lines[name].step == ""
+        assert model(tmp_path, name)["alternatives"] and lines[name].rows > 100 and lines[name].step == ""
         assert lines[name].note.startswith("a spec that only logsums read")
     package = yaml.safe_load((tmp_path / "out/packages/activitysim/package.yaml").read_text(encoding="utf-8"))
     assert package["steps"]["models"] == ["school_location", "workplace_location", "trip_destination"]

@@ -265,6 +265,8 @@ def test_persons_of_no_household_are_in_the_run_once(tmp_path, blocks_at_once):
         ),
         ('world.link("persons', 'persons = persons.drop_nulls()\n    world.link("persons'),
     )
+    entities = project / "packages" / "work" / "entities.yaml"
+    edit(entities, ("household: {to: households}", "household: {to: households, missing: ok}"))
     one = whole_run(project, tmp_path / "one")
     many, _ = in_blocks(project, tmp_path / "many", *blocks_at_once)
     for run in (one, many):
