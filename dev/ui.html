@@ -932,6 +932,38 @@ everyone. A run that is made again under its name shows its new numbers here a f
 The page's address holds all you picked, so a reload and the back button show the same, and so does a
 copy of the address while this app runs. Its token is new at each start.</p>
 </section>
+<section id="what-people-could-choose">
+<h3>What people could choose<a class="headerlink" href="#what-people-could-choose" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-could.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/065d6cfc2a306c3b535cc7c0fa862a812573d005/videos/app-could.mp4" aria-label="Video: What people could choose, 1:29"></video>
+<figcaption><strong>Video, 1:29.</strong> Few take the bus: could they not, or did they prefer something else? For each option, who had it beside who chose it. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Few people take the bus. Is there none for them, or do they prefer something else? The switch <strong>What they could choose</strong>, at the top of
+the Compare tab, puts the two side by side. The light bar is how many an option was <strong>available</strong> to, by the rules of the model, and the
+dark bar on it is how many <strong>chose</strong> it.</p>
+<p><img alt="tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group" src="_images/ui-could.png" /></p>
+<ul class="simple">
+<li><p><strong>A short light bar</strong> means that the option was not there for most of them. Look at its <code class="docutils literal notranslate"><span class="pre">availability:</span></code> in the model, or at the times
+and distances it reads.</p></li>
+<li><p><strong>A long light bar with a short dark one</strong> means that they could, and chose something else. Look at the coefficients.</p></li>
+<li><p><strong>Chosen when available</strong>, the last column, is the share of those with the option who took it.</p></li>
+</ul>
+<p><strong>Count an option when it</strong> has a stricter way to look. An option can be available and still so slow or dear that next to nobody would
+take it. <strong>Had a 5% chance or more</strong> counts only the options that the model itself gave a real chance:</p>
+<p><img alt="the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter" src="_images/ui-could-likely.png" /></p>
+<p><strong>Group by</strong> splits the choosers by any column of their own table, or of their person or household. It starts with the column whose groups differ
+most in what they could choose. Many numbers, such as ages, fall into five groups of about the same size. The filters of <strong>Who
+and what to count</strong> work here too. With several runs ticked, buttons above the table pick the run.</p>
+<p>Pick another decision on the left. A decision with nests shows the nests first, and one that picks hours shows the hour it
+starts. Choices of a zone are grey, as every zone has its own answer there: follow them for one household on the <a class="reference internal" href="#households">Households</a> tab.
+A decision with more than 64 options says so instead of a table.</p>
+<p>A run keeps what was chosen, not what else there was. So the app works the options out again from the run's own tables, skims and
+coefficients. That takes a few seconds for each decision. In a run of more than 100,000 households it reads 100,000 of them, evenly picked, and says so.
+If a later step changed what a choice had read, such as the hours a person has left, a line under the table counts the choices that
+no longer fit. A fractional run, and one saved without its tables, can't be shown here.</p>
+</section>
 </section>
 <section id="households">
 <h2>Households<a class="headerlink" href="#households" title="Link to this heading">¶</a></h2>
@@ -1234,6 +1266,7 @@ there and forward the port over SSH:</p>
 </li>
 <li><a class="reference internal" href="#compare">Compare</a><ul>
 <li><a class="reference internal" href="#how-sure-the-numbers-are">How sure the numbers are</a></li>
+<li><a class="reference internal" href="#what-people-could-choose">What people could choose</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#households">Households</a><ul>
