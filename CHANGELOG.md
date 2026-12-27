@@ -17,6 +17,11 @@ can change between releases, and no compatibility shims are kept.
   With `kernels=require` it is an error. Numba is still installed with choicegraph, and a large run needs it for its speed.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
+- **A model of persons may read the logsum of a tours model in every way that the spec allows.** With `logsum_inputs:`, or when the tours model itself
+  reads a third model's logsum, the run stopped with `"tour_id" not found`.
+- **A spec under `logsums:` that has a `sample:` of its own is refused by `choicegraph lint` and before the run**, with what
+  to do. It passed lint and stopped in the middle of the run. A logsum that another model reads is worked out over
+  every alternative.
 
 ## 0.3.1 (2026-12-27)
 

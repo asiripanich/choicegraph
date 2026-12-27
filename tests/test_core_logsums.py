@@ -56,6 +56,15 @@ def test_lint_and_errors(tmp_path):
         ).run_package("travel")
 
 
+def test_a_spec_that_samples_is_refused_as_a_logsum(tmp_path):
+    root = copy_with_destination(tmp_path / "proj")
+    models = root / "packages" / "travel" / "models"
+    (models / "place.yaml").write_text((models / "tour_destination.yaml").read_text() + "sample: {size: 3}\n")
+    spec = (models / "tour_mode.yaml").read_text() + "logsums: {place: place.yaml}\n"
+    (models / "tour_mode.yaml").write_text(spec)
+    assert any("place.yaml has a sample:, but a logsum" in p for p in describe(root).problems)
+
+
 def test_an_error_in_the_model_of_a_logsum_names_its_own_file(tmp_path):
     root = copy_with_destination(tmp_path / "proj", DESTINATION.replace("tour_mode.yaml}", "mode.yaml}"))
     models = root / "packages" / "travel" / "models"
