@@ -8,7 +8,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
-from choicegraph.errors import SpecError
+from choicegraph.errors import DataError, SpecError
 from choicegraph.spec import parse_spec
 from projects import write_project
 from sequence_project import DATA, ENTITIES, GROUP_SPEC, GROUP_STEPS, make, make_group, make_vehicles
@@ -92,6 +92,30 @@ def test_rounds_choose_among_a_declared_table(tmp_path):
     rec = cg.log.frame.filter(pl.col("model") == "work_schedule")
     assert sorted(rec["key"].to_list()) == [10, 11, 20, 32]
     assert cg._held.timetables[("persons", "tdds")] is not None
+
+
+@pytest.mark.parametrize(
+    "make, name, table, column, others",
+    [(make, "work_schedule", "tours", "tour_num", 3), (make_vehicles, "vehicle_kind", "vehicles", "vehicle_num", 5)],
+)
+def test_a_chooser_without_the_number_of_its_round_stops_the_run(tmp_path, make, name, table, column, others):
+    """It made no choice and nothing said so, with a timetable and without."""
+    root = make(tmp_path)
+    data = root / "data.py"
+    data.write_text(data.read_text().replace(f'"{column}": [1, 2,', f'"{column}": [1, None,'))
+    said = f"{name}: {column} is empty for 1 row of {table} that would choose, .* `filter: not isnull"
+    with pytest.raises(DataError, match=said):
+        choicegraph.open(root).simulate()
+    (spec,) = (f for f in root.rglob("models/*.yaml") if f"model: {name}\n" in f.read_text())
+    text, numbered = spec.read_text(), f"not isnull(chooser.{column})"
+    if "\nfilter: " in text:
+        text = text.replace("\nfilter: ", f"\nfilter: {numbered} and ")
+    else:
+        text += f"filter: {numbered}\n"
+    spec.write_text(text)
+    cg = choicegraph.open(root)
+    cg.simulate()  # the filter leaves it out
+    assert cg.log.frame.filter(pl.col("model") == name).height == others
 
 
 def test_sequence_lints_clean(tmp_path):
