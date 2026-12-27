@@ -20,6 +20,10 @@ The strip at the top of the demo leads you through these three steps, in about a
 2. **Run it.** The steps go by at the speed they had on the machine that ran them.
 3. **Compare.** The new run stands beside the project as it was: how many more tours go by bike, and which modes lose them.
 
+The strip then leads to **one household's day**, of somebody who now goes by bike. A map and a timeline show where they are at each
+minute. Click a trip or a place to see why it was chosen, and what else was open. The menu at the top right shows the same day
+without your change.
+
 Then look around: every step under **Models**, the whole model on one page under **Graph**, dearer driving and free transit as
 scenarios under **Run**, and people on a low income, without a car or going to work as segments under **Compare**.
 
@@ -30,6 +34,8 @@ scenarios under **Run**, and people on a low income, without a car or going to w
 | change a number of a model, undo, revert | works as in the app, in your browser only |
 | start a run | plays back a recorded run: of the change in step 1, of a scenario, or of the project as it is |
 | start a run after any other change | is refused, because no result was prepared for it; the message says which one there is |
+| look at a household under Households | works as in the app, for a few of the 5,000 households, the same ones in every run |
+| look for any other household | is refused; the message says which ones there are |
 | add a term, move a step, write your own filter, save a table | is refused, and the message says so |
 | reload the page | brings back the project as it was |
 
@@ -42,13 +48,14 @@ $ choicegraph ui myregion
 ```
 
 The model is ActivitySim's example for the San Francisco Bay Area, cut to 25 zones and 5,000 made-up households. It shows
-how the app works and says nothing about the real region.
+how the app works and says nothing about the real region. The shapes of the zones are those of the
+[Metropolitan Transportation Commission](https://github.com/BayAreaMetro/travel-model-one).
 
 <details>
 <summary>How the demo is made</summary>
 
 `python scripts/ui_demo/record.py` runs the app on that project, asks it all that a visitor of the demo can ask, and keeps the
 answers as files. The pages are the app's own, so the demo changes with the app. The docs site records it again at every build, in about
-three minutes. A test holds the demo's answers to those of the running app.
+four minutes. A test holds the demo's answers to those of the running app.
 
 </details>

@@ -172,6 +172,34 @@ assignment gets everyone's demand
 ([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
 not scaled up.
 
+### The shapes of the zones
+
+`map:` in `project.yaml` names a file with the shapes of the zones, for the map of a household's day in [the browser app](ui.md):
+
+![The day of one person on two maps, from home to work, to a shop and home. On the left each zone is a dot. On the right the zones
+have their shapes, with a river between them and an island](https://cg.amarin.dev/stable/_images/zone-shapes.svg)
+
+```yaml
+map:
+  zones: inputs/zones.geojson      # a file with one shape for each zone
+  id: TAZ                          # the property that holds the zone's number
+  credit: "Zones: MTC"             # whose shapes they are, for the corner of the map
+```
+
+- **The file is GeoJSON.** Zones often come as a shapefile: QGIS saves one as GeoJSON, and so does
+  `ogr2ogr -t_srs EPSG:4326 zones.geojson zones.shp`.
+- **It may be large.** The app leaves out the points that one would not see, the same ones on both sides of a border.
+- **No run reads it.** Add it at any time: the runs that you have show the shapes too, and none becomes stale.
+- **Nothing stops without it.** The zones are dots then, and `choicegraph lint` says which file is missing, with the command under
+  [`fetch:`](#say-where-the-files-come-from) that brings it.
+
+A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns `x` and `y`, or `lon` and `lat`.
+
+The path starts at the project folder. `id:` can be left out when the property has the name of the zones table's key, or the number is the
+shape's own `id`. Coordinates are in degrees, as GeoJSON has them. Those of a flat map, in metres or feet, are drawn as they are, without a
+scale. A project that extends another writes only the keys that change, and shows the shapes of the other while it has no file of its own at
+that path.
+
 ## Input checks
 
 A run checks its tables once they are loaded, before any model runs, against

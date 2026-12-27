@@ -26,6 +26,7 @@ from .choice import ChoiceInWords
 from .dashboard import Dashboard
 from .day import DayInWords, asks, id_of, took_in_words
 from .words import Words
+from .workspace import shorter
 
 if TYPE_CHECKING:
     from ..core.diary.choices import Choice
@@ -83,19 +84,25 @@ class Households:
             return {"run": run, "household": key, **ChoiceInWords(r, part, day, self._words()).choice(its)}
 
     def map_of(self, run: str) -> dict:
-        """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle."""
-        with self._run(run) as r:
-            p = r.places
-            points = None if p.x is None or p.y is None else {"x": _whole(p.x), "y": _whole(p.y)}
-            return {
-                "ids": p.ids,
-                "names": p.names,
-                "points": points,
-                "unit": p.unit,
-                "shapes": None,
-                "credit": "",
-                "why": p.why,
-            }
+        """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
+        shape when the project says under `map:` where the shapes are, as it is now or as the run had it."""
+        from ..core.diary import shapes
+
+        now = self.workspace.state().loaded
+        r = self._run(run)  # not held: all this stays as it was read, and the first list of a run holds it for seconds
+        given = (now.decl.zone_map if now is not None else None) or r.run.project.decl.zone_map
+        zones = r.run.tables.zones
+        p = r.places if zones is None else shapes.onto(r.places, given, r.run.decl.entities[zones].key)
+        points = None if p.x is None or p.y is None else {"x": _whole(p.x), "y": _whole(p.y)}
+        return {
+            "ids": p.ids,
+            "names": p.names,
+            "points": points,
+            "unit": p.unit,
+            "shapes": p.shapes,
+            "credit": p.credit,
+            "why": shorter(p.why, self.workspace.root),
+        }
 
     # ------------------------------------------------------------------ the runs
     def _runs(self) -> list[dict]:
@@ -187,7 +194,7 @@ class OneRun:
         return homes.filter(pl.col("zone").is_in(self.places.called(text)))["household"].to_list()
 
 
-def _whole(values: Sequence[float]) -> list[int | None]:
+def _whole(values: Sequence[float | None]) -> list[int | None]:
     return [None if v is None else round(v) for v in values]
 
 

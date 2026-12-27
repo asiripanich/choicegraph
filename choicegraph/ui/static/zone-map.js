@@ -4,13 +4,16 @@
 //     <${ZoneMap} zones frame frameKey pad shade shadeKey scene clock onZone zoneSays names says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
+// A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none.
+//
 // Two canvases lie on each other: the ground (the zones and the names of places) is drawn when the view or a colour changes, the
 // items of scene() also each time the clock ticks, without rendering anything in Preact.
 //
 // Points are [x, y] in the units of the zones' points, y to the north. An item is one of these, drawn in this order whatever the order
 // they come in; `says` is shown at the pointer and `go` is called by a click:
 //
-//     ring    {zone, colour, width}      the outline of a zone, or a ring round its circle where there are no shapes
+//     ring    {zone, colour, width, passing}      the outline of a zone, or a ring round its circle where there are no shapes; passing: it comes and
+//                                        goes with the pointer, so no label makes room for it
 //     path    {from, to, colour, width, side, look, alpha, upto, n, says, go}      side: pixels to the left of the way it goes
 //     bubble  {at, size, colour}         a half-clear circle; size is its radius in pixels
 //     place   {at, colours, says, go}    a white dot with a ring for each colour
@@ -26,7 +29,7 @@ export const VIOLET = ["#ffffff", "#e6dcfd", "#c4aef8", "#9a6cf0", "#5b21c9"];
 // the colours of :root in app.css, which a canvas cannot read by their names, and those of the ground
 const INK = "#17171c", QUIET = "#5d5f6b", EDGE = "#cfd0d9", EDGE_STRONG = "#8d8f9d", WHITE = "#ffffff";
 const AWAY = "#eef0f3", LAND = "#fcfcfd", BORDER = "#dcdde5";  // with shapes: what is no zone, a zone, and the line between two
-const PLAIN = "#f9f9fb", CIRCLE = "#e9e9ef", RIM = "#cfd0d9";  // without: the ground, a zone, and the line round a white one
+const PLAIN = "#f9f9fb", SPOT = "#d3d4dd", RIM = "#cfd0d9";  // without: the ground, a zone that has no colour, and the line round a white one
 const NAME = "#747684", NAME_ON_SHADE = "#33343f";
 const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
 const NAME_FONT = `500 11px ${SANS}`, PLAIN_FONT = `400 12px ${SANS}`, BOLD_FONT = `600 12px ${SANS}`, MAIN_FONT = `600 13px ${SANS}`;
@@ -34,6 +37,7 @@ const PAD = { left: 60, top: 60, right: 60, bottom: 60 };
 const ROOM = { some: 18000, few: 44000, none: Infinity };  // square pixels of the map for each name of a place
 const HOME = 13, PERSON = 12, SEAT = 22;  // pixels: the markers from their middle to the end of their white edge, and from person to person
 const ROW = 5;  // people side by side; more stand in a second row
+const DOT = 2.4, SPECK = 0.8;  // pixels: the radius of a zone that has neither a shape nor a colour, however near the map is; on a small map
 const TURN = 2 * Math.PI;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -168,7 +172,8 @@ function fit(g, frame, v, pad) {
   const box = nowhere(), { left, top, right, bottom } = { ...PAD, ...pad };
   for (const p of frame || []) if (isPoint(p)) grow(box, p[0], p[1]);
   const [x0, y0, x1, y1] = box[0] <= box[2] ? box : g.box, x = (x0 + x1) / 2, y = (y0 + y1) / 2, least = 2 * reach(g, x, y);
-  const wide = Math.max(60, v.w - left - right) / Math.max(x1 - x0, least), tall = Math.max(60, v.h - top - bottom) / Math.max(y1 - y0, least);
+  const room = (all, beside) => Math.max(Math.min(60, 0.75 * all), all - beside);
+  const wide = room(v.w, left + right) / Math.max(x1 - x0, least), tall = room(v.h, top + bottom) / Math.max(y1 - y0, least);
   const k = Math.min(wide, tall, limits(g, v)[1]);
   return { x: x - (left - right) / 2 / k, y: y + (top - bottom) / 2 / k, k };
 }
@@ -195,21 +200,22 @@ function bounded(g, v, to) {
 // the zones that are in sight
 function inSight(g, v) {
   const w = v.w / 2 / v.k, h = v.h / 2 / v.k, window = [v.x - w, v.y - h, v.x + w, v.y + h];
-  return g.here.filter((i) => g.areas ? g.areas[i] && meet(g.areas[i].box, window) : meet(square(g.x[i], g.y[i], size(g, v, i) / v.k), window));
+  return g.here.filter((i) => meet(isArea(g, i) ? g.areas[i].box : square(g.x[i], g.y[i], size(g, v, i) / v.k), window));
 }
 
+const isArea = (g, i) => !!g.areas && !!g.areas[i];
 // the circle of a zone without a shape: nearly half the way to its nearest neighbour
 const size = (g, v, i) => Math.max(1.6, 0.45 * g.near[i] * v.k);
 
 // the zone at a pixel, or -1: the one whose shape is there, or the nearest point within a few pixels of its circle
 function zoneAt(g, v, atX, atY) {
   const x = (atX - v.w / 2) / v.k + v.x, y = v.y - (atY - v.h / 2) / v.k;
-  if (g.areas) {
-    const inside = ({ box, area }) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] && ruler.isPointInPath(area, x, y, "evenodd");
-    return g.here.find((i) => g.areas[i] && inside(g.areas[i])) ?? -1;
-  }
+  const inside = ({ box, area }) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] && ruler.isPointInPath(area, x, y, "evenodd");
+  const there = g.here.find((i) => isArea(g, i) && inside(g.areas[i]));
+  if (there !== undefined) return there;
   let best = -1, least = Infinity;
   for (const i of g.here) {
+    if (isArea(g, i)) continue;
     const d = Math.hypot(g.x[i] - x, g.y[i] - y) * v.k;
     if (d < least && d < size(g, v, i) + 5) [best, least] = [i, d];
   }
@@ -219,43 +225,43 @@ function zoneAt(g, v, atX, atY) {
 // ---------------------------------------------------------------------- the ground
 // small: the small map, which has room for the colours alone
 function drawZones(c, g, v, r, shade, small) {
-  const seen = inSight(g, v), fills = seen.map((i) => (shade && shade(i)) || null);
+  const seen = inSight(g, v).map((i) => ({ i, fill: (shade && shade(i)) || null }));
   flat(c, r);
   c.fillStyle = g.areas ? AWAY : PLAIN;
   c.fillRect(0, 0, v.w + 1, v.h + 1);
-  if (g.areas) drawAreas(c, g, v, r, seen, fills, small);
-  else drawCircles(c, g, v, r, seen, fills, small);
+  if (g.areas) drawAreas(c, g, v, r, seen.filter(({ i }) => isArea(g, i)), small);
+  drawCircles(c, g, v, r, seen.filter(({ i }) => !isArea(g, i)), small);
 }
 
-function drawAreas(c, g, v, r, seen, fills, small) {
+function drawAreas(c, g, v, r, seen, small) {
   const count = new Map();
-  for (const fill of fills) count.set(fill, (count.get(fill) || 0) + 1);
+  for (const { fill } of seen) count.set(fill, (count.get(fill) || 0) + 1);
   const common = [...count].reduce((a, b) => b[1] > a[1] ? b : a, [null, 0])[0];
   inUnits(c, v, r);
   c.lineJoin = "bevel";
   c.lineWidth = 1 / (v.k * r);  // one pixel of the screen, which is drawn many times as fast as a wider line
   c.fillStyle = common || LAND;
   c.fill(g.land, "evenodd");
-  seen.forEach((i, at) => {
-    if (fills[at] === common) return;
-    c.fillStyle = c.strokeStyle = fills[at] || LAND;
+  for (const { i, fill } of seen) {
+    if (fill === common) continue;
+    c.fillStyle = c.strokeStyle = fill || LAND;
     c.fill(g.areas[i].area, "evenodd");
     if (small) c.stroke(g.areas[i].area);  // no line of the land between two zones of one colour
-  });
-  if (!small) seen.forEach((i, at) => {
-    c.strokeStyle = !fills[at] || fills[at] === WHITE ? BORDER : "rgba(255,255,255,.8)";
+  }
+  for (const { i, fill } of small ? [] : seen) {
+    c.strokeStyle = !fill || fill === WHITE ? BORDER : "rgba(255,255,255,.8)";
     c.stroke(g.areas[i].borders);
-  });
+  }
   flat(c, r);
 }
 
-function drawCircles(c, g, v, r, seen, fills, small) {
+function drawCircles(c, g, v, r, seen, small) {
   c.lineWidth = 1 / r;
   c.strokeStyle = RIM;
-  seen.forEach((i, at) => {
-    circle(c, px(v, g.x[i]), py(v, g.y[i]), size(g, v, i), fills[at] || CIRCLE);  // one by one, which is faster than all of a colour at once
-    if (fills[at] === WHITE && !small) c.stroke();
-  });
+  for (const { i, fill } of seen) {  // one by one, which is faster than all of a colour at once
+    circle(c, px(v, g.x[i]), py(v, g.y[i]), fill ? size(g, v, i) : Math.min(small ? SPECK : DOT, size(g, v, i)), fill || SPOT);
+    if (fill === WHITE && !small) c.stroke();
+  }
 }
 
 function drawNames(c, names, shaded) {
@@ -544,10 +550,11 @@ function placeDiscs(paths, ways, taken, last) {
   return discs;
 }
 
-// The names of places, where nothing else is
-function placeNames(g, v, taken, ways, names) {
+// The names of places, where nothing else is. said: those that a label says already
+function placeNames(g, v, taken, ways, names, said) {
   const out = [], most = Math.ceil(v.w * v.h / (ROOM[names] || ROOM.some)), boxes = [...taken];
   for (const { name, x: atX, y: atY } of names === "none" ? [] : g.places) {
+    if (said.has(name)) continue;
     const x = Math.round(px(v, atX)), y = Math.round(py(v, atY)), half = wide(name, NAME_FONT) / 2;
     if (x - half < 4 || y < 11 || x + half > v.w - 4 || y > v.h - 11) continue;
     const box = [x - half - 10, y - 12, x + half + 10, y + 12], close = [x - half - 5, y - 10, x + half + 5, y + 10];
@@ -563,24 +570,24 @@ function placeNames(g, v, taken, ways, names) {
 // how much of a path is drawn, so none of it moves with them.
 // kept: the boxes over the map; last: the plan before, or null; still: whether it was made for this view
 function plan(items, v, g, kept, names, last, still) {
-  const of = (kind) => items.filter((i) => i.kind === kind), at = (p) => [px(v, p[0]), py(v, p[1])];
+  const of = (kind) => items.filter((i) => i.kind === kind && !i.passing), at = (p) => [px(v, p[0]), py(v, p[1])];
   const marksOf = (kind, r) => of(kind).map((i) => ({ kind, x: at(i.at)[0], y: at(i.at)[1], r: r(i) }));
   const homes = marksOf("home", () => HOME), marks = [...homes, ...marksOf("place", (i) => ringed(i) + 1), ...marksOf("dot", (i) => (i.size || 6) + 2)];
   const taken = [...kept, ...marks.map((m) => square(m.x, m.y, m.r))], people = of("person").length;
   const half = SEAT / 2 * Math.min(people, ROW) + 2, deep = HOME + 2 + SEAT * Math.ceil(people / ROW);
   if (people) for (const { x, y } of homes) taken.push([x - half, y, x + half, y + deep]);  // where people stand
   const paths = of("path"), ways = waysOf(paths, homes, at), bubbles = (part) => of("bubble").map((i) => square(...at(i.at), i.size * part));
-  const rings = of("ring").filter((i) => !g.areas && isPoint([g.x[i.zone], g.y[i.zone]]))
+  const rings = of("ring").filter((i) => !isArea(g, i.zone) && isPoint([g.x[i.zone], g.y[i.zone]]))
     .map((i) => ({ x: px(v, g.x[i.zone]), y: py(v, g.y[i.zone]), r: ringSize(g, v, i) + 2 }));
   const labels = placeLabels(labelled({
     items: of("label"), marks: [...marks, ...rings.filter((m) => m.r < 26)],  // beside a small ring, but on a big one
     paths, ways, bubbles: bubbles(0.5), v, last: last && last.spots, stay: still ? 9 : 2.5,
   }), taken);
   for (const l of labels) taken.push(l.at.box);
-  const discs = placeDiscs(paths, ways, taken, last ? last.steps : new Map());
+  const discs = placeDiscs(paths, ways, taken, last ? last.steps : new Map()), said = new Set(labels.flatMap(({ item }) => [item.text, item.more]));
   return {
     ways, labels, discs, seats: seatsOf(marks, labels),
-    names: placeNames(g, v, [...taken, ...bubbles(1), ...rings.map((m) => square(m.x, m.y, m.r))], [...ways.values()], names),
+    names: placeNames(g, v, [...taken, ...bubbles(1), ...rings.map((m) => square(m.x, m.y, m.r))], [...ways.values()], names, said),
     spots: new Map(labels.map((l) => [l.name, l.at.spot])), steps: new Map([...discs].map(([key, d]) => [key, d.step])),
   };
 }
@@ -725,7 +732,8 @@ function drawPlace(c, x, y, item) {
   });
 }
 
-const ringSize = (g, v, { zone, width = 2.4 }) => Math.max(6, size(g, v, zone) + 1) + width / 2;
+// filled: whether the zone has a colour, and so a circle, or is a dot
+const ringSize = (g, v, { zone, filled, width = 2.4 }) => Math.max(6, filled ? size(g, v, zone) + 1 : 0) + width / 2;
 
 function drawRing(c, g, v, r, item) {
   const { zone, colour, width = 2.4 } = item, shape = g.areas && g.areas[zone];
@@ -877,7 +885,8 @@ function start(box) {
     cancelAnimationFrame(due);
     due = 0;
     if (!g || !(v.w > 0 && v.h > 0)) return;
-    const items = ((props.scene && props.scene()) || []).filter(canShow).map((i) => ({ ...i, key: keyOf(i) })), names = props.names || "some";
+    const known = (i) => i.kind === "ring" ? { ...i, filled: !!props.shade && !!props.shade(i.zone) } : i, names = props.names || "some";
+    const items = ((props.scene && props.scene()) || []).filter(canShow).map((i) => { const item = known(i); return { ...item, key: keyOf(item) }; });
     kept = kept || covered();
     if (flight && !flight.from) {  // the labels go at once to where they will stand
       Object.assign(flight, { from: { ...v }, at: now });
@@ -885,7 +894,7 @@ function start(box) {
     }
     if (flight) step(now);
     const view = [v.x, v.y, v.k, v.w, v.h].join(), people = items.filter((i) => i.kind === "person").length;
-    const key = [view, names, kept.join(), people, ...new Set(items.map((i) => i.key + (i.n ?? "")))].join("|");
+    const key = [view, names, kept.join(), people, ...new Set(items.filter((i) => !i.passing).map((i) => i.key + (i.n ?? "")))].join("|");
     if (!planned || planned.key !== key) {
       planned = { ...plan(items, v, g, kept, names, last, !!flight || (!!last && (last.view === view || !last.view))), key, view };
       if (!flight) last = planned;
@@ -1135,7 +1144,7 @@ function start(box) {
 function keyOf(i) {
   if (i.kind === "person") return "";
   if (i.kind === "path") return JSON.stringify([i.from, i.to, i.side, i.colour, i.says]);
-  return JSON.stringify([i.kind, i.at, i.zone, i.size, i.text, i.more, i.main, i.must, i.gap, (i.colours || []).length]);
+  return JSON.stringify([i.kind, i.at, i.zone, i.filled, i.size, i.text, i.more, i.main, i.must, i.gap, (i.colours || []).length]);
 }
 
 // ---------------------------------------------------------------------- the components

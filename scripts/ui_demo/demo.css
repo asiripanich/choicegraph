@@ -15,4 +15,9 @@ body { display: flex; flex-direction: column; }
 .demo-go { border: 1px solid var(--acc); border-radius: 7px; background: var(--acc); color: #fff; padding: 3px 12px; white-space: nowrap; }
 .demo-go[hidden] { display: none; }
 .demo-close { border: 0; background: transparent; padding: 0 4px; font-size: 18px; line-height: 1; color: var(--mut); }
-@media (max-width: 760px) { .demo-bar { flex-wrap: wrap; } .demo-bar p { flex-basis: 100%; } }
+@media (max-width: 760px) {
+  .demo-bar, .demo-try { flex-wrap: wrap; }
+  .demo-bar p { flex-basis: 100%; }
+  .demo-try p { flex-basis: calc(100% - 44px); }  /* the cross stays beside the words, the button goes under them */
+  .demo-go { order: 1; }
+}

@@ -6,10 +6,10 @@
 The parent may extend another; the chain runs from the project up to the root parent and a
 cycle is an error. Three things are looked up through the chain, nothing else:
 
-- project.yaml. A key the child sets replaces the parent's whole, except four, of which it writes only what changes:
-  `options:` and `fetch:`, which merge by name, and `inputs:` (core.world.inputs.changed) and `steps:`, the changes to
-  single steps of the packages (core.packages.step_changes), which merge key by key inside an entry too, and where null
-  takes a key or a whole entry out. A new table comes after the parent's, which is the order tables load in.
+- project.yaml. A key the child sets replaces the parent's whole, except five, of which it writes only what changes:
+  `options:`, `fetch:` and `map:`, which merge by name, and `inputs:` (core.world.inputs.changed) and `steps:`, the
+  changes to single steps of the packages (core.packages.step_changes), which merge key by key inside an entry too, and
+  where null takes a key or a whole entry out. A new table comes after the parent's, which is the order tables load in.
 - `coefficients:`, the coefficient rows a project changes (core.settings.coefficient_rows), of which a parent's apply first.
 - Package files. `package_roots` (core.packages.extensions) looks a file up in the project's
   `packages/<name>/`, then each parent's, then the installed extension, first match wins. The
@@ -40,12 +40,12 @@ from ..packages.runplan import packages_of, parse_flows
 from ..steps.package_files import step_names
 from ..tables import constants
 from ..world.inputs import changed
-from . import coefficient_rows, fetch, local
+from . import coefficient_rows, fetch, local, zone_map
 from .options import FLAGS
 
 KEY = "extends"
 INPUTS = "inputs"
-MERGED = ("options", fetch.KEY)  # the keys that merge by name; every other but inputs: and steps: replaces whole
+MERGED = ("options", fetch.KEY, zone_map.KEY)  # these merge by name; every other but inputs: and steps: replaces whole
 OWN = "project.yaml"  # how a project's own project.yaml is named in messages
 
 
@@ -150,6 +150,8 @@ def resolve(folder: str | Path) -> Resolved:
                     origins.update({f"{key}.{k}": layer.label for k in value})
                 else:
                     origins[key] = layer.label
+    if isinstance(merged.get(zone_map.KEY), dict):
+        merged[zone_map.KEY] = zone_map.nearest(merged[zone_map.KEY], [layer.folder for layer in layers])
     names = functools.cache(lambda: _step_names(layers, merged.get("run")))  # read only when a name needs it
     places: dict[str, list[step_changes.Place]] = {}
     for layer, raw in changes:  # after run:, which says whose steps they are
@@ -326,7 +328,7 @@ BY_DEFAULT = "(default)"  # where a value came from that no file sets
 
 def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
     """(key, value, where it came from) for everything the project's project.yaml resolves to: each top-level key,
-    each option, each inputs: entry and each step change (steps:) on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
+    each option, each inputs: entry, each step change (steps:) and each key of map: on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
     local.yaml, or --option (`overrides`)."""
     resolved = resolve(decl.config)
     scenario = decl.scenario
@@ -349,7 +351,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             rows += [
                 (f"{key}.{table}", _value(entry), _input_from(given, table, entry)) for table, entry in value.items()
             ]
-        elif key in (fetch.KEY, step_changes.KEY) and isinstance(value, dict):
+        elif key in (fetch.KEY, step_changes.KEY, zone_map.KEY) and isinstance(value, dict):
             rows += [
                 (f"{key}.{name}", _value(entry), resolved.origins.get(f"{key}.{name}", OWN))
                 for name, entry in value.items()

@@ -3,6 +3,7 @@
 // 60 times a second and nothing is rendered; words follow it at most five times a second (useClock).
 // Here too is what the map, the timeline and the panel say alike: a person's colour, an icon, a time and a chance.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
+import { first } from "./common.js";
 
 // ---------------------------------------------------------------------- what every part of the screen shows alike
 // by the number of a person, which always stands beside it; 0 is the household as one, and what a number without a colour of its own gets
@@ -27,8 +28,12 @@ export function chanceSays(p) {
   if (q >= 99) return `${q.toFixed(1)}%`;
   return q >= 10 ? `${q.toFixed(0)}%` : q >= 1 ? `${q.toFixed(1)}%` : q >= 0.01 ? `${q.toFixed(2)}%` : q > 0 ? "<0.01%" : "0%";
 }
+// In place of a chance of 0: the draws found nothing that was open, as for a trip that has no hour left, and the model set what is there
+export const notDrawn = (c) => `The draw found no ${{ where: "zone", when: "hour" }[c.kind] || "option"}, so the model set this one`;
 // a name or an option inside a sentence; "SUV" stays as it is
 export const lower = (s) => !s || /^[A-Z][A-Z\d]/.test(s) ? s : s[0].toLowerCase() + s.slice(1);
+export const ended = (text) => text.trim() + (/[.!?]$/.test(text.trim()) ? "" : ".");  // an error of the server; it may begin with a run's name
+export const sentence = (text) => first(ended(text)).split("`").map((part, i) => i % 2 ? html`<span class="mono">${part}</span>` : part);
 
 // ---------------------------------------------------------------------- the household, as the screen reads it
 // the server's answer, with what is looked up in it all the time
@@ -154,7 +159,7 @@ function hoursOf(h) {
 }
 
 const span = (a, b) => `${hm(a)} to ${hm(b)}`;
-// what there is room for: "Work, Chermside", cut in the second part when need be, or "Work", or nothing
+// what there is room for: "Work, Harbour", cut in the second part when need be, or "Work", or nothing
 const fit = (px, a, b) => {
   const room = px - BESIDES, least = wideOf(a);
   return b && room >= Math.min(wideOf(`${a}, ${b}`), least + SOME) ? `${a}, ${b}` : room >= least ? a : "";

@@ -2,6 +2,8 @@
 .hh { --hh-row: 34px; --hh-lab: 172px; flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 13px; font-variant-numeric: tabular-nums; }
 .hh h2 { font-size: 13px; font-weight: 600; }
 .hh .notice { padding: 9px 16px; }
+.hh-note { padding: 7px 16px; background: var(--soft); border-bottom: 1px solid var(--line); }
+.hh-note .link { margin-left: 6px; }
 .hh-lone { padding: 24px 20px; max-width: 640px; }
 .hh-lone h1 { font-size: 19px; margin-bottom: 6px; }
 .hh-n { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
@@ -62,7 +64,7 @@
 .hh-lab { flex: none; width: var(--hh-lab); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; border: 0; background: transparent; text-align: left; white-space: nowrap; overflow: hidden; }
 .hh-lab > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hh-lab.hh-bad { font-size: 12px; }
-.hh-hours .hh-lab { white-space: normal; line-height: 1.2; }
+.hh-hours .hh-lab { padding-right: 18px; white-space: normal; line-height: 1.2; }
 button.hh-lab:hover { color: var(--acc); }
 button.hh-lab:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .hh-play { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; }
@@ -131,8 +133,97 @@ button.hh-b:hover { filter: brightness(.94); }
 .hh-panel header h2 { margin: 4px 0 2px; }
 .hh-answer { display: flex; flex-direction: column; gap: 3px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; }
 .hh-answer b { font-size: 18px; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.hh-turn { display: flex; gap: 8px; }
+/* the way to the next choice stays at the bottom, however long the panel is */
+.hh-turn { position: sticky; bottom: -18px; z-index: 4; display: flex; gap: 8px; margin: -6px -18px -18px; padding: 10px 18px 18px; background: #fff; }
+.hh-turn::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; background: linear-gradient(rgba(255, 255, 255, 0), #fff); pointer-events: none; }
 .hh-turn .btn { flex: 1; }
+.hh-unseen { visibility: hidden; }  /* it would move down as the rest comes */
+.hh-slow { opacity: 0; animation: hh-come 0s .6s forwards; }
+.hh-ghost { width: 200px; border-radius: 4px; background: var(--hover); }
+@keyframes hh-come { to { opacity: 1; } }
+.hh-panel section > p { margin-bottom: 5px; }
+.hh-panel section > p + p { margin-top: -1px; }
+.hh-tiny { font-size: 12px; }
+
+/* what was open: rows with a bar */
+.hh-ops { position: relative; margin: 0 -6px; }
+.hh-panel section > .find { width: 100%; margin: 2px 0 6px; }
+.hh-box { max-height: 292px; overflow-y: auto; border-block: 1px solid var(--line); }
+.hh-op { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 72px 50px; gap: 9px; align-items: center; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
+.hh-looks .hh-op { grid-template-columns: 16px minmax(0, 1fr) 72px 50px; }
+.hh-op > .hh-i { color: var(--edge-strong); }
+.hh-op .hh-took { white-space: normal; overflow-wrap: anywhere; }
+.hh-op .hh-took .mut { white-space: nowrap; }
+.hh-op:hover { background: var(--soft); }
+.hh-op[aria-disabled="true"] { cursor: default; }
+.hh-op[aria-selected="true"] { background: var(--acc-bg); }
+.hh-op:focus-visible { outline-offset: -2px; }
+.hh-apart { position: relative; margin-top: 11px; }
+.hh-apart::before { content: ""; position: absolute; left: 6px; right: 6px; top: -6px; border-top: 1px dashed var(--edge); }
+.hh-op .hh-meter { grid-column: auto; height: 7px; border-radius: 4px; }
+.hh-op .hh-meter i { background: #b9bac6; border-radius: 4px; }
+.hh-op .hh-chance { grid-column: auto; }
+.hh-taken .hh-took > span:first-child { font-weight: 600; }
+.hh-taken .hh-meter i { background: var(--acc); }
+.hh-box .hh-taken { position: sticky; top: 0; bottom: 0; z-index: 1; background: #fff; box-shadow: 0 0 0 1px var(--line); border-radius: 0; }
+.hh-box .hh-taken:hover { background: var(--soft); }
+
+/* pairs of hours: a grid */
+.hh-grid2 { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 1px; font-size: 11px; color: var(--mut); }
+.hh-grid2 td { padding: 0; height: 13px; line-height: 13px; }
+.hh-grid2 td:first-child { width: 36px; }
+.hh-grid2 thead td { height: 15px; line-height: 15px; }
+.hh-grid2 thead td + td { text-align: left; white-space: nowrap; }
+.hh-grid2 button { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 2px; background: var(--hover); }
+.hh-grid2 .hh-taken, .hh-ringed { position: relative; z-index: 2; box-shadow: 0 0 0 1px #fff, 0 0 0 3px var(--ink); }
+.hh-grid2 [aria-selected="true"], .hh-dashed { position: relative; z-index: 1; box-shadow: 0 0 0 3px #fff; outline: 1.5px dashed var(--ink); outline-offset: 1px; }
+.hh-grid2 button:hover, .hh-grid2 button:focus-visible { position: relative; z-index: 3; outline: 2px solid var(--acc); outline-offset: 0; }
+.hh-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 12px; }
+.hh-ringed, .hh-dashed { width: 11px; height: 9px; margin: 0 2px 0 8px; border-radius: 2px; background: #fff; }
+
+/* two options beside each other: bars to two sides */
+.hh-sides { display: grid; grid-template-columns: calc(138px + 8px + (100% - 138px - 8px - 48px) / 2 - 6px) minmax(0, 1fr); gap: 12px; align-items: end; margin: 2px 0 1px; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+.hh-sides span:first-child { text-align: right; color: var(--acc); }
+.hh-sides span:last-child { color: #a34e0a; }
+.hh-parts { margin: 0 0 5px; padding: 0; list-style: none; }
+.hh-parts li { position: relative; display: grid; grid-template-columns: minmax(0, 138px) minmax(0, 1fr) 40px; gap: 8px; align-items: center; padding: 2.5px 0; }
+.hh-parts li > span:nth-child(2) { line-height: 1.25; overflow-wrap: anywhere; }
+.hh-parts li > span:last-child { text-align: right; color: var(--mut); }
+.hh-two { position: relative; height: 12px; }
+.hh-two::before { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: var(--edge); }
+.hh-two i { position: absolute; top: 0; bottom: 0; min-width: 1.5px; background: #7d44ea; border-radius: 3px 0 0 3px; }
+.hh-against .hh-two i { background: #e07a2c; border-radius: 0 3px 3px 0; }
+.hh-draw { font-weight: 600; }
+.hh-draw .hh-two i { background: #8d8f9d; border-radius: 3px; }
+
+/* what would have changed it */
+.hh-swing { width: calc(100% + 12px); margin: 0 -6px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
+.hh-swing:hover { background: var(--soft); }
+
+/* the small maps */
+.hh-minis { display: flex; flex-wrap: wrap; gap: 10px 9px; }
+.hh-mini { width: 108px; padding: 0; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 12px; line-height: 1.3; }
+.hh-mini .zm-mini, .hh-reach .zm-mini { box-sizing: content-box; margin-bottom: 3px; border: 1px solid var(--edge); border-radius: 5px; }
+.hh-mini:hover .zm-mini, .hh-reach:hover .zm-mini { border-color: var(--edge-strong); }
+.hh-mini[aria-pressed="true"], .hh-reach[aria-pressed="true"] b { color: var(--acc); font-weight: 600; }
+.hh-mini[aria-pressed="true"] .zm-mini, .hh-reach[aria-pressed="true"] .zm-mini { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+.hh-reach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; width: calc(100% + 12px); margin: 0 -6px; padding: 5px 6px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.hh-reach:hover { background: var(--soft); }
+
+/* over the map: what is shown of the zones, and what the shade says */
+.hh-views { display: inline-flex; max-width: 100%; overflow: hidden; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 3px rgba(23, 23, 28, .06); }
+.hh-views button { padding: 6px 12px; border: 0; background: transparent; color: var(--mut); white-space: nowrap; }
+.hh-views button + button { border-left: 1px solid var(--edge); }
+.hh-views button:hover { background: var(--soft); }
+.hh-views button[aria-pressed="true"] { background: var(--acc-bg); color: var(--acc); font-weight: 600; }
+.hh-views button:focus-visible { outline-offset: -2px; border-radius: 7px; }
+.hh-short, .hh-narrow .hh-long { display: none; }
+.hh-narrow { margin: 2px 0 6px; }
+.hh-narrow .hh-short { display: inline; }
+.hh-legend { display: flex; align-items: center; gap: 10px; padding: 5px 10px; font-size: 12px; line-height: 1.4; background: rgba(255, 255, 255, .95); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 3px rgba(23, 23, 28, .06); }
+.hh-legend .link { padding: 0; font-size: 12px; }
+.hh-swatches { flex: none; display: inline-flex; border-radius: 2px; overflow: hidden; }
+.hh-swatches i { width: 16px; height: 9px; }
 
 /* small windows */
 @media (max-height: 840px) { .hh { --hh-row: 28px; } .hh-bar { min-height: 46px; padding: 6px 16px; } .hh-pop { top: 42px; } }
@@ -149,11 +240,15 @@ button.hh-b:hover { filter: brightness(.94); }
   .hh-left { overflow: visible; }
   .hh-map { flex: none; height: 46vh; min-height: 330px; }
   .hh-panel { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
-  .hh-panel > :first-child { scroll-margin: 12px 0 170px; }  /* what was chosen comes in sight with the question */
+  .hh-panel > :first-child { scroll-margin: 12px 0 190px; }  /* what was chosen comes in sight with the question */
+  .hh-turn { bottom: 0; padding-bottom: 12px; }
+  .hh-hours .mut { font-size: 12px; }
+}
+@media (min-width: 720px) and (max-width: 1060px) {  /* what was open, and why this and not that, side by side */
+  .hh-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; }
+  .hh-choice > :not(section) { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
-  .tabs { order: 1; flex-wrap: wrap; margin-left: 0; }  /* six tabs with this one: they stay in sight, on a line of their own */
-  .tab { padding: 6px; font-size: 13px; }
   .hh { --hh-lab: 134px; --hh-row: 32px; }
   .hh-bar h1 { font-size: 14px; line-height: 1.25; white-space: normal; max-height: 2.5em; }
   .hh-right { gap: 8px; }
@@ -161,9 +256,15 @@ button.hh-b:hover { filter: brightness(.94); }
   .hh-right select { max-width: 92px; }
   .hh-lab { padding-left: 12px; gap: 6px; }
   .hh-hours .mut { font-size: 11px; }
+  .hh-hours .hh-lab { padding-right: 14px; }
   .hh-tick:nth-child(even) { display: none; }
   .hh-clock { font-size: 22px; }
+  .hh-views .hh-long { display: none; }
+  .hh-views .hh-short { display: inline; }
+  .hh-views button { padding: 6px 10px; }
 }
+
+@media (pointer: coarse) { .hh-grid2 td { height: 19px; line-height: 19px; } }  /* a finger is no pointer */
 
 /* icons */
 .hh-i-car { --hh-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v7a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7zm2.3-.5h9.4l-1.1-3.4a.6.6 0 0 0-.6-.4H9a.6.6 0 0 0-.6.4L7.3 10.5zM8 15a1.2 1.2 0 1 0 0-2.4A1.2 1.2 0 0 0 8 15zm8 0a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z%22/%3E%3C/svg%3E"); }

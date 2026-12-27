@@ -91,6 +91,7 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     zone = jobs.make(zone, jobs.commutes(files["commutes"][0]), jobs.council(files["jobs"][0]))
     zone.write_parquet(project / "zones.parquet")
     outline.to_parquet(work / "network/outlines.parquet")
+    zones.to_map(outline, project / "zones.geojson")
     say(f"{len(zone):,} zones")
 
     streets = network.segments(files["roads"][0])

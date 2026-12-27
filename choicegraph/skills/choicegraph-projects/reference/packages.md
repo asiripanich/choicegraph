@@ -42,6 +42,7 @@ The other keys are there when you need them, and [`choicegraph new`](https://cg.
 | to go on without a household that has no possible choice | [`skip_failed_households: 0.01%`](https://cg.amarin.dev/stable/models/spec.html#when-a-chooser-can-t-choose) |
 | to load more data with your own Python, after `inputs:` | `data: load.py:more`, a function `more(world, packages)` in a file of the project |
 | a value that your own Python reads | `options: {limit: 3}`, and `--option limit=5` for one run |
+| the zones with their shapes, on the maps of the browser app | [`map: {zones: inputs/zones.geojson, id: TAZ}`](inputs.md#the-shapes-of-the-zones) |
 | this machine's folders, memory and cores | [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not project.yaml |
 
 ### The order of the run
@@ -270,9 +271,10 @@ folders named on the command line. Without a `name:`, a project is named like it
 
 
 
-- **project.yaml.** Five keys hold only what the child changes, and the rest of the parent's stays: `options:`,
+- **project.yaml.** Six keys hold only what the child changes, and the rest of the parent's stays: `options:`,
   [`inputs:`](inputs.md#over-another-project), [`fetch:`](inputs.md#say-where-the-files-come-from),
-  [`steps:`](#changing-one-step) and [`coefficients:`](#changing-a-few-coefficients). In `inputs:` and `steps:` that goes for
+  [`map:`](inputs.md#the-shapes-of-the-zones), [`steps:`](#changing-one-step) and
+  [`coefficients:`](#changing-a-few-coefficients). In `inputs:` and `steps:` that goes for
   the keys inside an entry too, and `null` takes a key or a whole entry out. Any other key the child writes replaces the
   parent's whole, and a key no loader reads is still an error.
 - **Package files.** A file is looked up in the project's `packages/<name>/`, then in each

@@ -460,13 +460,15 @@ def recorded(tmp_path_factory):
     folder = tmp_path_factory.mktemp("demo")
     city = dashboard_city.make(folder / "city")
     shutil.rmtree(city / "runs")
+    project = city / "project.yaml"
+    project.write_text(project.read_text().replace("households: 3000", "households: 60"))
     runs = [
         record.Run("base", saved=True),
         record.Run("short_walks", "short_walks", saved=True),
         record.Run("demo-again"),
         record.Run("demo-changed", changed=True),
     ]
-    record.record(folder / "site" / "demo", city, runs, TRY)
+    record.record(folder / "site" / "demo", city, runs, TRY, homes={"rare": 2, "trips": 1})
     site = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder / "site")))
     threading.Thread(target=site.serve_forever, daemon=True).start()
     yield city, f"http://127.0.0.1:{site.server_address[1]}/demo/"
@@ -544,6 +546,64 @@ def test_the_demo_answers_as_the_app_does(recorded, page, tmp_path):
             assert demo(question, body)["error"], question
 
 
+def test_the_demo_has_a_few_households_and_says_of_them_what_the_app_says(recorded, page):
+    """The same ones in every run, also in one that the visitor made under a name of their own."""
+    city, address = recorded
+    page.goto(address)
+    page.locator("main h1").wait_for()
+    demo = asks(page)
+    rows = {row["key"]: row for row in demo(f"step?id={TRY['step']}")["model"]["rows"]}
+    at = {"line": rows["asc/low"]["line"], "column": TRY["column"], "value": TRY["value"]}
+    demo("edit", {"step": TRY["step"], "file": None, "op": "set_cells", "cells": [at]})
+    demo("run", {"name": "mine"})
+    while demo("runs")["active"]["running"]:
+        page.wait_for_timeout(100)
+    few = [row["id"] for row in demo("households")["rows"]]
+    assert len(few) == 3
+
+    with contextmanager(served)(city) as app:
+        real = record.Client(app.port, app.token)
+
+        def same(route: str, run: str, its: str, **query: object) -> dict:
+            """run: as the demo calls it, its: as the app does."""
+            query = {k: str(v) for k, v in query.items()}
+            said, now = demo(record.ask(route, run=run, **query)), real.get(record.ask(route, run=its, **query))
+            leave = lambda answer: {k: v for k, v in answer.items() if k not in ("run", "runs")}
+            assert record.differences(leave(now), leave(said)) == [], (route, run, query)
+            assert said.get("run") == (run if "run" in now else None)
+            return said
+
+        def every(run: str, sort: str) -> list[dict]:
+            turned = lambda to: real.get(record.ask("households", run=run, sort=sort, page=str(to)))
+            return [row for k in range(turned(0)["pages"]) for row in turned(k)["rows"]]
+
+        for run, its in (("base", "base"), ("short_walks", "short_walks"), ("mine", "demo-changed")):
+            for sort in ("rare", "trips", "id"):
+                listed = [row for row in every(its, sort) if row["id"] in few]
+                said = demo(record.ask("households", run=run, sort=sort))
+                assert (said["of"], said["pages"], len(said["rows"])) == (3, 1, 3)
+                assert said["rows"][: len(listed)] == listed, (run, sort)
+                for key in few:
+                    same("households", run, its, sort=sort, find=key)
+            for key in few:
+                for choice in same("household", run, its, id=key)["choices"]:
+                    same("choice", run, its, id=key, choice=choice["id"])
+            same("map", run, its)
+        known = {run["name"]: run for run in real.get("households")["runs"]}
+        there = demo("households")["runs"]
+        assert [run["name"] for run in there] == ["mine", "short_walks", "base"]
+        assert there[1:] == [known["short_walks"], known["base"]]
+    for question in (
+        "households?find=999999",
+        "households?find=zone",
+        "households?page=1",
+        "household?run=base&id=999999",
+        f"household?run=demo-changed&id={few[0]}",
+        f"choice?run=base&id={few[0]}&choice=tour_mode:999999",
+    ):
+        assert demo(question)["error"], question
+
+
 def plain(answer: object, but: tuple[str, ...] = ()) -> object:
     """An answer without what differs from one start of the app to the next."""
     if isinstance(answer, dict):
@@ -573,7 +633,12 @@ def test_the_demo_leads_from_a_number_to_a_run_to_what_it_did(recorded, page):
     page.get_by_role("button", name="Compare the two").click()
     page.get_by_role("heading", name="mine beside base").wait_for()
     sees(page, "That was a model changed, run and compared")
-    assert page.locator(".demo-go").count() == 1 and not page.locator(".demo-go").is_visible()
+    page.get_by_role("button", name="See one household's day").click()
+    sees(page, "What your change did to one household")
+    assert "/mine/" in page.url
+    page.get_by_label("The run").select_option("base")
+    sees(page, "The demo has 3 of the 60 households")
+    page.get_by_role("button", name="The next household").click()
     page.get_by_role("button", name="Graph", exact=True).click()
     page.get_by_role("button", name=re.compile("^tour mode,")).click()
     page.get_by_role("button", name="Open the step").click()

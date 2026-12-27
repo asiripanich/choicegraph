@@ -5,6 +5,8 @@ file that `inputs:` of project.yaml fills the table from, which often has column
 
     x, y         on a flat map, in any unit (`unit:` in entities.yaml says which)
     lon, lat     in degrees
+
+Where `map:` of project.yaml names a file with the zones' shapes, shapes.py puts these in, and each zone's point in its shape.
 """
 
 from __future__ import annotations
@@ -31,10 +33,14 @@ A_DEGREE = 111_320.0  # metres
 class Places:
     ids: list[int] = field(default_factory=list)
     names: list[str] = field(default_factory=list)  # "" for a zone that has none
-    x: list[float] | None = None  # to the east of the middle; None: nothing says where the zones are
-    y: list[float] | None = None  # to the north
+    x: list[float | None] | None = None  # to the east of the middle, None for a zone that says nothing; None: none does
+    y: list[float | None] | None = None  # to the north
     unit: str = ""  # metres or feet; "": not known
-    why: str = ""  # why there are no points
+    shapes: list[list[list[int]] | None] | None = (
+        None  # each zone's outlines and holes, [x0, y0, x1, y1, ...]; None: only points
+    )
+    credit: str = ""  # whose shapes they are
+    why: str = ""  # why there are no points or no shapes, though the project should have them
 
     def name(self, zone: int | None) -> str:
         return "" if zone is None else self._names.get(zone) or f"zone {zone}"
@@ -66,19 +72,18 @@ def of(run: OpenRun) -> Places:
         found = _of_input(run, table, entity.key, keys)
     if found is None:
         why = (
-            f"nothing says where the zones are: give {table} the columns x and y, or lon and lat, in the file that inputs: "
-            "of project.yaml names for it"
+            "nothing says where the zones are: name a file with their shapes under map: in project.yaml, or give "
+            f"{table} the columns x and y, or lon and lat"
         )
         return Places(keys, names, why=why)
     pair, xs, ys = found
+    east = north = 1.0
     if pair in ROUND:
-        middle = math.cos(math.radians(_mean(ys)))
-        xs, ys, unit = [x * A_DEGREE * middle for x in xs], [y * A_DEGREE for y in ys], METRES
-    x0, y0 = _mean(xs), _mean(ys)
-    return Places(keys, names, [x - x0 for x in xs], [y - y0 for y in ys], unit)
+        east, north, unit = A_DEGREE * math.cos(math.radians(_mean(ys))), A_DEGREE, METRES
+    return Places(keys, names, _around(xs, east), _around(ys, north), unit)
 
 
-Points = tuple[tuple[str, str], list[float], list[float]]
+Points = tuple[tuple[str, str], list[float | None], list[float | None]]
 
 
 def _points(has: set[str], column: Callable[[str], pl.Series | None]) -> Points | None:
@@ -86,9 +91,10 @@ def _points(has: set[str], column: Callable[[str], pl.Series | None]) -> Points 
     for pair in (*FLAT, *ROUND):
         if set(pair) <= has:
             values = [column(name) for name in pair]
-            if all(v is not None and v.dtype.is_numeric() and v.null_count() < len(v) for v in values):
-                x, y = (v.cast(pl.Float64).fill_nan(None).to_list() for v in values if v is not None)
-                return pair, x, y
+            numbers = [v.cast(pl.Float64).to_list() for v in values if v is not None and v.dtype.is_numeric()]
+            known = [[v if v is not None and math.isfinite(v) else None for v in column] for column in numbers]
+            if len(known) == 2 and all(any(v is not None for v in column) for column in known):
+                return pair, known[0], known[1]
     return None
 
 
@@ -127,6 +133,12 @@ def _names(run: OpenRun, table: str, n: int) -> list[str]:
     return [""] * n
 
 
-def _mean(values: list[float]) -> float:
+def _around(values: list[float | None], unit: float) -> list[float | None]:
+    """The values from their mean, times unit."""
+    mean = _mean(values)
+    return [None if v is None else (v - mean) * unit for v in values]
+
+
+def _mean(values: list[float | None]) -> float:
     known = [v for v in values if v is not None]
     return sum(known) / len(known)
