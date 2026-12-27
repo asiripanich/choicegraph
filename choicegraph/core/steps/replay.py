@@ -13,8 +13,8 @@ stopped before the step (run_until) has no choices to replay and is refused; dra
 was left out.
 
 A later step may have written what the model read of its choosers, such as the tours' numbers once more tours were made. The
-columns that the model read are in the log (ChoiceLog.read_by) and are put back first. So are the windows that a step of
-another kind wrote (ChoiceLog.windows_of), such as those of the parents who take a child to school.
+columns that the model read are in the log (ChoiceLog._read_by) and are put back first. So are the windows that a step of
+another kind wrote (ChoiceLog._windows_of), such as those of the parents who take a child to school.
 
 What is not put back: a kept column the input data held before the step (it is empty, not as it was), and
 anything else that steps after this one wrote.
@@ -94,7 +94,7 @@ def _before(call: ModelCall) -> Iterator[ChoiceModel | pl.DataFrame]:
         step = pkg.steps[i]
         if pkg is call.package and step is call.step:
             return
-        if (wrote := p.log.windows_of(step_id(step), p.run_id)) is not None:
+        if (wrote := p.log._windows_of(step_id(step), p.run_id)) is not None:
             yield wrote
         if isinstance(step, ModelStep):
             model, _ = p._compiled(step)

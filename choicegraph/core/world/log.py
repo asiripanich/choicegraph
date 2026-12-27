@@ -420,13 +420,13 @@ class ChoiceLog:
         scan = self._scan("reasons", model)
         return pl.DataFrame(schema=REASON_SCHEMA) if scan is None else scan.collect()
 
-    def read_by(self, model: str, run: str) -> pl.DataFrame | None:
+    def _read_by(self, model: str, run: str) -> pl.DataFrame | None:
         """What a model that chooses in rounds read of its choosers and a later step writes again, such as their
         numbers, with the key; None when there is no such column."""
         scan = self._scan("read", model, run)
         return None if scan is None else scan.drop("run").collect()
 
-    def windows_of(self, step: str, run: str) -> pl.DataFrame | None:
+    def _windows_of(self, step: str, run: str) -> pl.DataFrame | None:
         """The time windows that a step which is no model wrote (`_record_windows`), as it left them; None when it
         wrote none."""
         scan = self._scan("windows", step, run)

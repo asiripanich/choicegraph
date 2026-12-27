@@ -95,8 +95,8 @@ def test_a_call_after_a_step_that_numbered_the_tours_again_reads_the_numbers_the
             got = chosen_probability(project, model)
             assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
         assert project.view("tours")["tour_num"].to_list() == [1] * 7  # the project's own stay
-    assert cg.log.read_by("work_schedule", cg.run_id).columns == ["tour_id", "tour_num", "tour_count"]
-    assert cg.log.read_by("other_schedule", cg.run_id).columns == ["tour_id", "tour_num"]  # it reads no count
+    assert cg.log._read_by("work_schedule", cg.run_id).columns == ["tour_id", "tour_num", "tour_count"]
+    assert cg.log._read_by("other_schedule", cg.run_id).columns == ["tour_id", "tour_num"]  # it reads no count
     assert "Note:" not in saved.explain("work_schedule", key=11).text
 
 
@@ -135,15 +135,15 @@ def test_a_call_reads_the_windows_and_the_columns_that_a_step_of_another_kind_wr
     (package / "steps.py").write_text(MOVE)
     cg = choicegraph.open(root)
     cg.simulate()
-    wrote = cg.log.windows_of("travel.move", cg.run_id)
+    wrote = cg.log._windows_of("travel.move", cg.run_id)
     assert wrote["key"].sort().to_list() == [2, 3] and set(wrote["of"]) == {"persons"}
     saved = choicegraph.load(cg.save(tmp_path / "out"))
     for project in (cg, saved):
         for model in ("work_schedule", "other_schedule"):
             got = chosen_probability(project, model)
             assert got.height and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS), model
-    assert cg.log.read_by("work_schedule", cg.run_id).columns == ["tour_id", "guests"]
-    assert cg.log.read_by("other_schedule", cg.run_id) is None  # the step came before it
+    assert cg.log._read_by("work_schedule", cg.run_id).columns == ["tour_id", "guests"]
+    assert cg.log._read_by("other_schedule", cg.run_id) is None  # the step came before it
 
 
 HOURS = """    hours = [(s, e) for s in range(8, 15) for e in range(s, 15)]
@@ -163,7 +163,7 @@ def test_a_run_that_did_not_keep_the_numbers_is_refused(tmp_path):
 
 
 def test_nothing_is_kept_when_no_later_step_numbers_the_tours_again(done):
-    assert done.log.read_by("work_schedule", done.run_id) is None
+    assert done.log._read_by("work_schedule", done.run_id) is None
 
 
 @pytest.mark.parametrize(
