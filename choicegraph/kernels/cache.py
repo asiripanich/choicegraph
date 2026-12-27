@@ -131,7 +131,7 @@ def setup() -> Path:
     """Find the folder and point Numba's cache at it."""
     cache = str(folder() / "numba")
     os.environ["NUMBA_CACHE_DIR"] = cache
-    if "numba" in sys.modules:  # its settings were read when it was loaded
+    if sys.modules.get("numba"):  # its settings were read when it was loaded
         import numba
 
         numba.config.CACHE_DIR = cache  # type: ignore[attr-defined]  # not in the stubs

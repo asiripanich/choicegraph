@@ -271,6 +271,8 @@ These were decided by the project owner. Don't change them without being asked.
 - `kernels/plan.py` is what the plans of both kernels share and `kernels/runtime.py` compiles and runs them; `*_plan.py` and `*_numba.py` add
   only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`, and
   `spec_files.load_sample_spec` the only way to get the model that draws it (`spec.own_sample` where `sample:` names no spec).
+- Everything also runs without Numba, in NumPy, as it does in a browser tab. `kernels.worth.pays(n, least)` says whether a kernel computes n things:
+  ask it first, and import a module that needs Numba only after it said yes (`tests/test_without_numba.py`).
 - Read a YAML file with `_yaml.read_yaml(path, kind=...)` inside `yaml_lines.at_file`: it is checked against its schema there, so the reader needs no
   guards against wrong types. A new key gets its type in `schema.py`. `at_file` goes inside a cache of what is read, never around it.
 - A cache with no bound over the text of a project's files is made with `spec_files.until_forgotten`, so that `spec_files.forget` empties it.

@@ -18,6 +18,7 @@ import numpy as np
 import polars as pl
 
 from .errors import DataError as DataError
+from .kernels.worth import pays
 from .narrow import is_narrow, wide_numpy, widen_series
 from .rng import RandomStreams
 from .spec_tree import SKIM_NS, ZONE_NS, Ref
@@ -134,7 +135,7 @@ def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows:
     A large OD lookup is one random read per row from a matrix far bigger than
     the CPU cache, so it waits on memory, and several cores wait in parallel.
     12M lookups at 5,000 zones: 1.5 s with numpy on one core."""
-    if rows.size < PARALLEL_GATHER_MIN:
+    if not pays(rows.size, PARALLEL_GATHER_MIN):
         if rows.size == out.size:  # every row, as when all are in one period: nothing to pick
             out[:] = m[o, d]
         else:
