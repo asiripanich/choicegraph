@@ -1,0 +1,98 @@
+# How skims are stored and read
+
+What a user needs is on [The skim store](../skims.md) and [Two zone levels](../two-zone.md). This page is the design under them.
+
+## The files of a store
+
+```text
+<store>/manifest.json            format, shape, dtype, zone ids, the data file, matrices (offset, dtype), source
+<store>/zones.npy                zone ids in matrix row order
+<store>/skims.bin                every matrix, each starting at a multiple of 16,384 bytes, then the tables of values
+<store>/transposed/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
+```
+
+One data file, so a run holds one file handle for the store however many matrices it reads. A file for each matrix would need more
+handles than a Mac Terminal (256) or most Linux shells (1,024) allow.
+
+- Each manifest entry says where its matrix starts (`offset`) and its `dtype`. A coded one also says where its
+  table of values is (`values_offset`) and how many (`distinct`).
+- A matrix starts on a 16 KB boundary, the page size of Apple Silicon and a multiple of the 4 KB pages
+  elsewhere. So no page is shared by two matrices, and every array is aligned for its type. The padding costs
+  under 0.5%.
+- The reader views `skims.bin` through one read-only map, so a kernel is compiled for one kind of array, whatever the matrix.
+
+### A matrix read by column
+
+A kernel that reads a column of a matrix (every zone to one destination, as the distance from a drawn stop back
+to the tour's end) walks a cache line for each zone. So the first one to ask makes the matrix's transpose,
+`store.transposed(name, period)`, as a file in the store's `transposed` folder, and every later read, in this
+process or any other on the store, maps it.
+
+- It is made under a temporary name and renamed whole, so scenarios started together cannot see half of it.
+- A store that cannot be written to gives the caller a copy held in memory instead.
+- A data file newer than a transpose makes it again.
+- The files are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
+
+## Two zone levels
+
+`TwoZoneSkims` (`choicegraph/twozone.py`) stands where a `SkimStore` would. It turns small
+zones into positions of large ones, reads the store, and lays the pairs over the answer.
+Pairs are rows sorted by origin and destination: where each origin starts, the
+destinations, and one array per skim. A lookup is a binary search in one origin's row.
+
+Both evaluation paths go through it. The NumPy engine calls `lookup()`. The compiled kernel
+reads a few origins at a time with `block()`.
+
+### Sampling among small zones
+
+Drawing a sample computes utilities for every alternative for every chooser. Among 25,000 small zones that
+is 25,000 numbers a chooser, most of them the same: zones in one large zone have the same
+large-zone skims.
+
+ActivitySim draws a large zone from a model with summed sizes, then a small zone inside it
+in proportion to size. That is a different model from the sample model applied to small
+zones whenever the size enters as anything but `log(size)`; SANDAG's is `log(1 + size)`.
+The sampling correction uses the probability it really drew with, so it remains valid.
+
+choicegraph draws from the sample model itself. When every term reads either large-zone
+skims or columns of the destination, never both, the utility of small zone $j$ in large
+zone $T$ is $A(\text{chooser}, T) + B(\text{group}, j)$. $B$ varies only with the few chooser values its
+terms read (a purpose, a shadow price segment). Then
+
+$$
+\begin{aligned}
+P(T) &\propto e^{A(\text{chooser},\,T)}\, S(\text{group},\,T),
+  \qquad S(\text{group},\,T) = \sum_{j \in T} e^{B(\text{group},\,j)} \\
+P(j \mid T) &= \frac{e^{B(\text{group},\,j)}}{S(\text{group},\,T)} \\
+P(j) &= P(T)\, P(j \mid T)
+\end{aligned}
+$$
+
+which is exactly the probability the sample model gives $j$, found from 5,000 numbers a
+chooser in place of 25,000. One uniform number makes each draw: it picks the large zone, and
+what is left of it picks the small zone.
+
+The main model then computes utilities for only the zones drawn: 30 numbers a chooser and term, not 25,000.
+
+A sample model that doesn't split this way (a pair skim, or a term that multiplies a
+destination column by a skim) has its utilities computed in full, as with one zone level, and says so in a
+warning. At a region's size that is too slow, so the spec should be changed.
+
+Where each large zone's small zones are next to each other in the zones table, the draws are
+also the same ones, number for number, as computing utilities for every small zone gives. Otherwise each zone
+is drawn as often, by other random numbers.
+
+Computing utilities for the large zones for a block of choosers keeps within about 64 MB, plus one row of
+25,000 for each group in the block. A result by zone (`attractions()`, `branch()`) is spread
+back over every zone, so it holds one number for each chooser and zone.
+
+### Alternatives rejected
+
+- **Copy the large skims out to small zones.** 25 times [the memory](../two-zone.md#memory).
+- **Give every skim a level in the spec** (`maz.DISTWALK`). Specs would have to know how
+  skims are stored, and could not be shared with a one-zone model.
+- **A dense small-zone matrix for walk and bike only.** 2.5 GB each, over 97% of it empty.
+- **One 8-byte key per pair** in place of rows by origin. Twice the index, and a search over
+  millions of keys where a row holds hundreds.
+- **ActivitySim's presample.** It is a valid sample, but of another model, and needs the size
+  terms named apart from the spec.

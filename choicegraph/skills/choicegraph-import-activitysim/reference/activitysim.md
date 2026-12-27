@@ -65,7 +65,7 @@ with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_p
 | `disaggregate_accessibility`, `nearest_external_station` | [disaggregate accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html); ABM3's nearest external station |
 
 To change one of them, or any step, edit its file, or use `steps:` in `project.yaml`
-([changing one step](https://cg.amarin.dev/stable/concepts/packages.html#changing-one-step)).
+([changing one step](https://cg.amarin.dev/stable/concepts/changing-a-project.html#changing-one-step)).
 
 ## Models that share a spec
 

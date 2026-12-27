@@ -69,7 +69,7 @@ entities, joint models such as CDAP, and the ActivitySim kinds for vehicle alloc
 tour participation, origin and destination pairs and the hours of a leg's stops. A choice drawn
 from a table of probabilities (trip scheduling, the extra tours of a tour frequency) and a
 python step that runs a model itself still take one draw against the probabilities. The
-[project settings](packages.md#projects) have the detail, and the choice log can keep
+[project settings](packages.md#how-choices-are-drawn) have the detail, and the choice log can keep
 [how far ahead of the runner-up](choice-log.md#how-big-it-is) each choice came.
 
 </details>

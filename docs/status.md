@@ -17,11 +17,11 @@ know of. This page lists what works in version 0.3, what is experimental and wha
 
 - **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc, and every resident model of SANDAG's ABM3 through parking
   location ([each step, and how it was checked](extensions/activitysim/coverage.md)). With ActivitySim's own random numbers every
-  choice that differs is due to a fault of ActivitySim's ([parity](performance.md#parity-with-activitysim)).
+  choice that differs is due to a fault of ActivitySim's ([parity](parity.md)).
   [Telework](extensions/activitysim/telework.md) and [park and ride](extensions/activitysim/park-and-ride.md) too.
 - **Your own configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and preprocessor row of
   [six ActivitySim 1.6 examples](import-activitysim.md#which-activitysim-examples-import).
-- **A check against your own ActivitySim run.** [`choicegraph compare activitysim`](import-activitysim.md#6-check-that-it-chooses-the-same)
+- **A check against your own ActivitySim run.** [`choicegraph compare activitysim`](import-check.md#check-that-it-chooses-the-same)
   lists every choice and column that differs, model by model. It does not compare location models with shadow prices, or
   destinations sampled among two-zone small zones.
 - **A model from open data.** [Brisbane, step by step](brisbane.md): from downloads to a calibrated model. It cannot forecast yet.
@@ -56,7 +56,7 @@ against 0.37 GB.
 
 - **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
   runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It shows
-  [what people could choose](ui.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui.md#the-report-of-a-calibration) and follows [one household](ui.md#households) of a run through its
+  [what people could choose](ui-results.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui-results.md#the-report-of-a-calibration) and follows [one household](ui-results.md#households) of a run through its
   day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,

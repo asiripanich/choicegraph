@@ -2,7 +2,7 @@
 
 Whom does a scenario help, and whom does it hurt? A segment is a part of the population with a name: poorer households, two
 counties, work trips by transit. `choicegraph compare` puts runs beside each other for a segment, and so does the
-[Compare screen](ui.md#compare). It counts the rows that the saved runs have, so no run is made again.
+[Compare screen](ui-results.md#compare). It counts the rows that the saved runs have, so no run is made again.
 
 ```{raw} html
 :file: _generated/showcase/compare-segment.html
@@ -47,7 +47,7 @@ lives in. Several filters of a segment hold together. A row without a value is k
 `commuters` keeps all households, so how many cars they own is then a table of everyone, and `compare` says so. A joint tour is
 kept when one of its participants is.
 
-A project that [extends](concepts/packages.md#extending-another-project) another has its segments too. Of two with the same name the project's own
+A project that [extends](concepts/changing-a-project.md#extending-another-project) another has its segments too. Of two with the same name the project's own
 counts, whole. The Compare screen writes a segment into this file for you.
 
 `choicegraph lint` checks the filters:
