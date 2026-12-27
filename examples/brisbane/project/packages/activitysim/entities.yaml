@@ -36,7 +36,7 @@ entities:
       joint_tour_frequency: {description: "the joint tours made together, such as 1_Shop"}
     derived:
       num_adults: count(members, age >= 18)
-      num_drivers: num_adults
+      num_drivers: count(members, licence)
       num_children: count(members, age < 18)
       num_young_children: count(members, age < 5)
       num_school_children: count(members, 5 <= age < 18)

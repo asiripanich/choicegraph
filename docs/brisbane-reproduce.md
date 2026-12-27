@@ -17,7 +17,7 @@ calibrates them in five stages (36 minutes more), and prints the largest differe
 
 | Files | Numbers |
 | --- | --- |
-| **The same as ours** | All the same. We did it in a fresh copy of the repository: all 1,303 estimated and all 501 calibrated coefficients came out the same. On another kind of machine the last digits may differ. |
+| **The same as ours** | All the same. We tried it on an earlier version, in a fresh copy of the repository: all 1,303 estimated and all 501 calibrated coefficients came out the same. On another kind of machine the last digits may differ. |
 | **Others** | A little different. We tried it with a timetable of one day later and a map of one month earlier: 95% of the estimates moved by less than half their standard error. In a run, the share of every mode stayed within 0.3 points, and boardings of transit within 2%. |
 
 **Yours will most likely be newer.** Two publishers do not keep their old files, so the build takes what they have today, warns, and goes on.

@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 25 models on the years 2017 to 2024: 1,303 coefficients, in eight estimations that take 7 minutes together.
+fitted 25 models on the years 2017 to 2024: 1,304 coefficients, in eight estimations that take 7 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go and when they work, which read how easy each zone is to reach. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -30,11 +30,11 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 
 | For a tour to work | feels like | likely between |
 | --- | ---: | ---: |
-| a minute walking to a stop or waiting there | 1.8 minutes on board | 1.4 and 2.4 |
-| a minute walking the whole way | 3.1 minutes | 2.5 and 4.0 |
-| 10 km of driving, beside its time | 11 minutes | 9 and 14 |
-| transit since Covid, to someone who walks to the stop | 31 minutes **more** | 22 and 44 |
-| fares of 50 cents, since August 2024 | 21 minutes **less** | 7 and 37 |
+| a minute walking to a stop or waiting there | 1.8 minutes on board | 1.4 and 2.3 |
+| a minute walking the whole way | 3.1 minutes | 2.5 and 3.9 |
+| 10 km of driving, beside its time | 11 minutes | 9 and 13 |
+| transit since Covid, to someone who walks to the stop | 31 minutes **more** | 22 and 43 |
+| fares of 50 cents, since August 2024 | 18 minutes **less** | 5 and 33 |
 
 - **Some of these are uncertain.** The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year, which [the calibration](brisbane-calibration.md) uses, will tell more.
@@ -50,7 +50,7 @@ gets a high one easily, so compare it only between versions of the same model.
 
 | Model | Estimation | Choices | Fitted coefficients | Rho-squared |
 | --- | --- | ---: | ---: | ---: |
-| Cars owned | `long_term` | 31,864 | 44 | 0.45 |
+| Cars owned | `long_term` | 31,864 | 44 | 0.52 |
 | Always works from home | `long_term` | 16,528 | 26 | 0.60 |
 | Days a week worked from home | `long_term` | 14,969 | 30 | 0.54 |
 | Who goes to work or school, or stays in | `days` | 27,462 | 143 | 0.37 |
@@ -59,7 +59,7 @@ gets a high one easily, so compare it only between versions of the same model.
 | Adults, children or both | `days` | 6,415 | 24 | 0.60 |
 | Who comes along | `days` | 6,415 | 10 | 0.28 |
 | Other tours | `days` | 57,339 | 83 | 0.75 |
-| Mode of a tour, also from work | `modes` | 63,530 | 192 | 0.53 |
+| Mode of a tour, also from work | `modes` | 63,530 | 193 | 0.53 |
 | Mode of a trip | `modes` | 148,518 | 57 | 0.51 |
 | School | `destinations` | 12,269 | 24 | 0.56 |
 | Workplace | `destinations` | 17,248 | 15 | 0.33 |
