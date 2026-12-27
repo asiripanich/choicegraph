@@ -192,7 +192,8 @@ The printed table starts with the totals. Then come the summaries that changed m
 
 - **A table by zone** is counted, not printed, because one zone holds few trips and moves the most by chance.
 - **Rows are matched** on the summary's group columns (`by:`, `within:`, `share_of:`, or a histogram's `lo` and `hi`). A group that only
-  one run has counts 0 in the other. When one run has only numbers as labels and another has text such as `75+` too, a label
+  one run has counts 0 in the other. A share of nobody has no value: when nobody walks in one of the runs, the shares of the walkers
+  by hour (`within: [mode]`) are `-` there and in the change, and empty in the CSV. When one run has only numbers as labels and another has text such as `75+` too, a label
   `05` is shown as 5.
 - **Vehicle distance** needs `distance:` among the [road assignment's](extensions/aequilibrae.md) `links:` settings, and is in the unit
   of that column (miles on MTC's roads).

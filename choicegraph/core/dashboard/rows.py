@@ -15,7 +15,8 @@ its range leaves out zero and it is not zero itself. The range of a value (`span
 an alternative, and where none is clear the largest of any.
 
 As in `choicegraph compare`, a row that a run lacks counts 0 where the value is a count, a sum or a share, and has no value
-where it is a mean or a Python summary's. A share of nobody has no value either: a filter may keep nobody.
+where it is a mean or a Python summary's. A share of nobody has no value either: a filter may keep nobody, and a `within:`
+group of a summary may have nobody in one of the runs (core.saved.results.zero_where_missing).
 """
 
 from __future__ import annotations
@@ -36,7 +37,8 @@ from ..panels.index import Table
 from ..panels.panels import Panel
 from ..saved import seeds
 from ..saved.beside import retyped
-from ..saved.results import ZERO_WHEN_MISSING, key_columns, value_shown
+from ..saved.results import ZERO_WHEN_MISSING, groups_of, key_columns, value_shown, within, zero_where_missing
+from ..tables.summaries import Summary
 from .about import About
 
 Number = float | None
@@ -142,7 +144,7 @@ def made(shown: Shown) -> dict | str:
     if not values:
         return "it has no number to show"
     value = value_shown(values, s.stat)
-    grid = _Grid(keys, value, s.kind)
+    grid = _Grid(keys, value, s)
     for t in tables:
         grid.add(t)
     rows = grid.sorted()
@@ -192,19 +194,20 @@ def _biggest_of(nests: Sequence[dict], rows: Sequence[dict], column: str) -> dic
 
 
 def _reach(c: Mapping) -> float:
-    """A change; where there is none, the end of its range that is farther from zero: a study's project as it is does not
-    change, and its draws do."""
-    return c["change"] or max(c["low"] or 0.0, c["high"] or 0.0, key=abs)
+    """A change; where it is 0, the end of its range that is farther from zero: a study's project as it is does not change,
+    and its draws do. 0 where there is none to speak of, as from or to a share of nobody."""
+    return 0.0 if c["change"] is None else c["change"] or max(c["low"] or 0.0, c["high"] or 0.0, key=abs)
 
 
 # --------------------------------------------------------------------------- the numbers
 class _Grid:
     """Every row that any of the tables has, and each table as one line of numbers over those rows."""
 
-    def __init__(self, keys: list[str], value: str, kind: str) -> None:
-        self.keys, self.value, self.shares = keys, value, kind in ("share_of", "bins")
-        self.missing = 0.0 if kind != "python" and value in ZERO_WHEN_MISSING else math.nan
-        self._read: dict[int, tuple[list[tuple], np.ndarray, float]] = {}
+    def __init__(self, keys: list[str], value: str, summary: Summary) -> None:
+        self.keys, self.value = keys, value
+        self.zero = summary.kind != "python" and value in ZERO_WHEN_MISSING
+        self.within = len(within(summary))  # the first of the keys, which name what a share is of
+        self._read: dict[int, tuple[list[tuple], np.ndarray]] = {}
         self._at: dict[tuple, int] = {}
         self._several = False  # rows that nothing names, matched by their order
         self.whole = True  # whether every number is a whole one
@@ -216,8 +219,7 @@ class _Grid:
         numbers = frame[self.value].cast(pl.Float64).fill_null(math.nan).to_numpy()
         numbers = np.where(np.isfinite(numbers), numbers, math.nan)
         self.whole = self.whole and bool((numbers[~np.isnan(numbers)] % 1 == 0).all())
-        nobody = self.shares and not (frame["count"].sum() or 0) > 0
-        self._read[id(table)] = rows, numbers, math.nan if nobody else self.missing
+        self._read[id(table)] = rows, numbers
         self._at.update(dict.fromkeys(rows, 0))
 
     def sorted(self) -> list[tuple]:
@@ -229,11 +231,15 @@ class _Grid:
     def lines(self, tables: Sequence[Table | None]) -> np.ndarray:
         """A line for each table."""
         out = np.full((len(tables), len(self._at)), math.nan)
-        for line, table in zip(out, tables, strict=True):
+        lacks = np.zeros(out.shape, bool)
+        for line, lacked, table in zip(out, lacks, tables, strict=True):
             if table is not None:
-                rows, numbers, missing = self._read[id(table)]
-                line[:] = missing
-                line[[self._at[at] for at in rows]] = numbers
+                rows, numbers = self._read[id(table)]
+                at, lacked[:] = [self._at[row] for row in rows], True
+                line[at], lacked[at] = numbers, False
+        if self.zero:
+            whole = groups_of(at[: self.within] for at in self._at)
+            out = zero_where_missing(out.T, np.full(len(whole), self.value == "share"), whole, lacks.T).T
         return out
 
     def at(self, key: tuple) -> int | None:
@@ -326,7 +332,7 @@ def each_table(shown: Shown, key: Sequence[object], nest: bool) -> tuple[list[Nu
     if not values:
         raise SpecError(f"{shown.panel.name} has no number to show")
     s = shown.panel.summary
-    grid = _Grid(shown.keys, value_shown(values, s.stat), s.kind)
+    grid = _Grid(shown.keys, value_shown(values, s.stat), s)
     for t in shown.tables:
         grid.add(t)
     of = shown.panel.groups if nest else {}

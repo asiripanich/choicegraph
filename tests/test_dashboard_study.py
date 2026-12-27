@@ -451,6 +451,38 @@ def test_a_table_a_run_could_not_work_out_leaves_the_draw_out_of_its_range_only(
     assert found["always"].filter(mode="a").select("low", "high").row(0) == (0.8, 0.9)
 
 
+def test_the_range_of_a_share_within_a_group_is_of_the_draws_that_have_somebody_in_it():
+    from choicegraph.core.panels.index import Table
+    from choicegraph.core.panels.panels import Panel
+    from choicegraph.core.tables.summaries import Summary
+
+    def frame(*rows: tuple) -> pl.DataFrame:
+        return pl.DataFrame(rows, schema=["cars", "mode", "count", "share"], orient="row")
+
+    one = (1, "bus", 4, 1.0)
+    each = [
+        frame(one, (0, "bus", 1, 0.5), (0, "walk", 1, 0.5)),
+        frame(one, (0, "bus", 3, 0.75), (0, "walk", 1, 0.25)),
+        frame(one, (0, "bus", 2, 1.0)),
+        frame(one),
+        frame(one),
+    ]
+    panels = {
+        "modes": Panel("modes", "travel", Summary("modes", "share_of", table="tours", share_of="mode", by=("cars",)))
+    }
+    pieces = {"modes": [studies._Piece([k], df.with_columns(__run=pl.lit(k))) for k, df in enumerate(each)]}
+    order = [("base", 0), ("base", 1), ("base", 2), ("base", 3), ("free", 0)]
+    first = {"base": {"modes": Table(each[0], 6)}, "free": {"modes": Table(each[4], 4)}}
+    found, _ = studies._ranges(first, pieces, order, panels, None)
+    of = {(cars, mode): (low, high) for cars, mode, low, high, _ in found["base"]["modes"].rows()}
+    assert of == {(1, "bus"): (1, 1), (0, "bus"): (0.75, 1), (0, "walk"): (0, 0.25)}
+    pieces["modes"].append(studies._Piece([5], each[4].with_columns(__run=pl.lit(5))))
+    found, _ = studies._ranges(first, pieces, [*order, ("free", 1)], panels, None)
+    assert found["free"]["modes"].select("cars").to_series().to_list() == [
+        1
+    ]  # nobody without a car in any of its draws
+
+
 def test_the_tables_of_a_study_that_are_kept_are_those_of_now_and_few(tmp_path, monkeypatch):
     monkeypatch.setattr(studies, "HELD", 3)
     (tmp_path / "everyone-old.parquet").touch()

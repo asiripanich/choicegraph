@@ -8,10 +8,11 @@ and a study checks with it that no run of its own was made by another version of
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import numpy as np
 import polars as pl
 
 from ...data import key_text
@@ -21,7 +22,7 @@ from ..settings import scenarios
 from ..settings.extends import Layer
 from ..tables import constants as constants_file
 from . import runs, seeds
-from .results import VALUES, ZERO_WHEN_MISSING, Results, value_shown
+from .results import VALUES, ZERO_WHEN_MISSING, Results, groups_of, value_shown, zero_where_missing
 from .resume import sha256_of
 
 if TYPE_CHECKING:
@@ -263,9 +264,12 @@ def code(value: object) -> object:
     return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
-def side_by_side(base: pl.DataFrame, scenario: pl.DataFrame, keys: list[str], *, zero: bool = True) -> pl.DataFrame:
+def side_by_side(
+    base: pl.DataFrame, scenario: pl.DataFrame, keys: list[str], *, zero: bool = True, within: Sequence[str] = ()
+) -> pl.DataFrame:
     """One table: the key columns, then <value>_base, <value>_scenario and <value>_change for each other column.
-    With no keys the rows are matched in order. zero: a row only one table has counts 0 in the other."""
+    With no keys the rows are matched in order. zero: a row only one table has counts 0 in the other, but for a share of
+    nobody, which is empty (results.zero_where_missing). within: the keys whose rows each share out one whole."""
     positional = not keys
     if positional:
         base, scenario = (df.with_row_index("__row") for df in (base, scenario))
@@ -286,11 +290,21 @@ def side_by_side(base: pl.DataFrame, scenario: pl.DataFrame, keys: list[str], *,
             if name not in out.columns:
                 out = out.with_columns(pl.lit(None, pl.Float64).alias(name))
             if zero and v in ZERO_WHEN_MISSING:
-                out = out.with_columns(pl.col(name).fill_null(0.0))
+                out = _zero(out, name, v, within)
         out = out.with_columns((pl.col(f"{v}_scenario") - pl.col(f"{v}_base")).alias(f"{v}_change"))
         columns += [f"{v}_base", f"{v}_scenario", f"{v}_change"]
     out = out.sort(keys, nulls_last=True).select(*keys, *columns)
     return out.drop("__row") if positional else out
+
+
+def _zero(table: pl.DataFrame, column: str, value: str, whole: Sequence[str]) -> pl.DataFrame:
+    """The column with 0 where it is empty, and empty where it is a share of nobody. whole: the columns whose rows each share
+    out one whole."""
+    numbers = table[column].cast(pl.Float64).fill_null(np.nan).to_numpy()[:, None]
+    groups = groups_of(table.select(whole).rows()) if whole else np.zeros(table.height, int)
+    share, lacks = value == "share", table[column].is_null().to_numpy()[:, None]
+    filled = pl.Series(column, zero_where_missing(numbers, np.full(table.height, share), groups, lacks)[:, 0])
+    return table.with_columns(filled.fill_nan(None) if share else filled)
 
 
 _ENDS = ("base", "scenario", "change", "low", "high")
@@ -312,9 +326,10 @@ def value_of(df: pl.DataFrame, value: str | None) -> str:
     return value_shown([v.removesuffix("_") for v in values_of(df)], value)
 
 
-def mean_of(frames: list[pl.DataFrame], *, zero: bool = False) -> pl.DataFrame:
+def mean_of(frames: list[pl.DataFrame], *, zero: bool = False, within: Sequence[str] = ()) -> pl.DataFrame:
     """One side by side table from the same table of each seed: the mean of every value, and after each change the
-    range it lies in (core.saved.seeds.interval). zero: a group that a seed has no rows of counts 0 in that seed."""
+    range it lies in (core.saved.seeds.interval). zero: a row that a seed lacks counts 0 in that seed, as in
+    `side_by_side`."""
     keys = keys_of(frames[0])
     positional = not keys
     if positional:
@@ -329,8 +344,10 @@ def mean_of(frames: list[pl.DataFrame], *, zero: bool = False) -> pl.DataFrame:
     for v in values:
         named = {e: f"{v}{e}" for e in ("base", "scenario", "change", "low", "high")}
         three = [named[e] for e in ("base", "scenario", "change")]
-        if zero and v.removesuffix("_") in ZERO_WHEN_MISSING:
-            full = full.with_columns(pl.col(three).fill_null(0.0))
+        if zero and (value := v.removesuffix("_")) in ZERO_WHEN_MISSING:
+            for end in ("base", "scenario"):
+                full = _zero(full, named[end], value, ["__seed", *within])
+            full = full.with_columns((pl.col(named["scenario"]) - pl.col(named["base"])).alias(named["change"]))
         low, high = seeds.interval(named["change"])
         aggs += [pl.col(three).mean(), low.alias(named["low"]), high.alias(named["high"])]
         columns += named.values()

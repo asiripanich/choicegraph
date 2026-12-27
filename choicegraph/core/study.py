@@ -47,7 +47,7 @@ from .reporting.colour import mark, show
 from .reporting.words import note
 from .saved import runs, study_runs
 from .saved.results import Results
-from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges
+from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges, shares_within
 from .saved.study_runs import FIRST
 from .settings import scenarios, segments, studies
 from .settings.options import STATE_OPTION
@@ -507,7 +507,8 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
     for run in there:  # base_again, when there is one, comes after base_000 and is draw 0 in its place
         path = study_runs.run_folder(plan.folder, run.name) / study_runs.NUMBERS
         files.setdefault(run.scenario, {})[run.draw] = path
-    each = {scenario: Grid.of(of) for scenario, of in files.items()}
+    shares = shares_within(study_runs.run_folder(plan.folder, there[0].name))
+    each = {scenario: Grid.of(of, shares) for scenario, of in files.items()}
     base, seen = plan.changes[BASE], _write_inputs(plan)
 
     def inputs(of: Grid) -> dict[str, np.ndarray]:

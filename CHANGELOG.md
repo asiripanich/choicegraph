@@ -8,6 +8,9 @@ can change between releases, and no compatibility shims are kept.
 - **Run a model in your browser, with nothing to install and no server.** A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
   example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
   ([Run a model in your browser](docs/in-your-browser.md)).
+- **A share within a group that nobody is in has no value**, in Compare, `choicegraph compare`, `compare --segment` and the tables of a study. Where nobody walks
+  in a scenario, the walkers' shares by hour (`within: [mode]`) fell "from 66.7% to 0.0%", and that was named as the biggest change. They are "none" now, `-` in what
+  is printed and empty in the CSV, and are never named as a change. Counts are 0 as before.
 - **`map:` in `project.yaml` reads the zones' shapes from a shapefile, GeoPackage or GeoParquet file too**, beside GeoJSON, in degrees or in the metres or
   feet of a flat map. GDAL is not needed. `layer:` under `map:` names the layer of a GeoPackage that has several. A file that says no coordinate
   system, or is of another kind, gets a clear message ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).

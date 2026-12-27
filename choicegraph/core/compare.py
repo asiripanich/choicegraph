@@ -18,7 +18,8 @@ the others; empty with fewer than 3 seeds). seeds.csv has the totals of each see
 A summary's rows are matched on its group columns: by:, within: and share_of:, and a histogram's lo and hi.
 A Python summary is matched on its text columns (and the whole numbers it takes to tell its rows apart) or, with
 none, on a first column of whole numbers that has no repeats (a zone's id). A row that only one run has counts 0 in
-the other (an empty group), except in a Python summary, where it is left empty.
+the other (an empty group), except in a Python summary, where it is left empty. A share within a group that nobody
+is in (of the whole table, or of a within: group) is left empty too: a share of nobody is no number.
 
 Households that either run skipped (skip_failed_households) are left out of both, and the summaries are worked out
 afresh. The trip matrices, the road volumes and the transit riders stay as the runs wrote them.
@@ -55,6 +56,7 @@ class Comparison:
     summaries: dict[str, pl.DataFrame] = field(default_factory=dict)  # name -> the table side by side
     values: dict[str, str | None] = field(default_factory=dict)  # name -> its value; None: whichever it has
     kinds: dict[str, str] = field(default_factory=dict)  # name -> share_of, stat, bins or python
+    within: dict[str, list[str]] = field(default_factory=dict)  # name -> the group columns that its shares are within
     totals: pl.DataFrame | None = None  # one row each: time, vehicle distance, trips and the summaries of one row
     by_seed: dict[int, pl.DataFrame] = field(default_factory=dict)  # seed -> its totals (run --seeds)
     trips: pl.DataFrame | None = None
@@ -162,10 +164,13 @@ def together(base: Results, scenario: Results, each: dict[int, Comparison], told
     """The comparisons of each seed as one: the mean of every value, and the range of its change."""
     first = next(iter(each.values()))
     out = Comparison(base, scenario, kinds=first.kinds, values=first.values, only_one=first.only_one, told=told)
+    out.within = first.within
     for part in ("summaries", "models"):
         for name in getattr(first, part):
             frames = [tables[name] for c in each.values() if name in (tables := getattr(c, part))]
-            getattr(out, part)[name] = mean_of(frames, zero=first.kinds.get(name) != "python")
+            getattr(out, part)[name] = mean_of(
+                frames, zero=first.kinds.get(name) != "python", within=first.within.get(name, ())
+            )
 
     def table(part: Callable[[Comparison], pl.DataFrame | None]) -> pl.DataFrame | None:
         frames = [df for c in each.values() if (df := part(c)) is not None]
