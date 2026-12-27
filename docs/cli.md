@@ -639,8 +639,8 @@ with how far demand moved.
   mostly [skims](skims.md) that runs on one machine share, so it is close to what each
   further run adds.
 - `peak` is the most that `memory` has been so far, also between two rows.
-- On Windows both are the memory the run has asked for ("Commit size" in Task Manager), which is more than it
-  uses. On macOS both can be several times too high, because the system keeps memory that the run has freed and
+- On Windows both are "Memory (private working set)" of Task Manager. Its "Commit size" is larger, because it
+  also counts memory that a program has asked for and never used. On macOS both can be several times too high, because the system keeps memory that the run has freed and
   still counts it. Start the run with `MallocLargeCache=0` in front to see what it really uses.
 - `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine computed (NumPy
   computes utilities for steps under 4,096 pairs on purpose), and `kernel_note`, why a kernel was refused,
