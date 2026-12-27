@@ -31,3 +31,12 @@ Watch what it is for in one minute, then follow the [quickstart](../quickstart.m
 
 ```{clips} promo
 ```
+
+```{toctree}
+:hidden:
+
+0.3, not released yet <0.3>
+0.2 <0.2>
+0.1 <0.1>
+Every change <changelog>
+```

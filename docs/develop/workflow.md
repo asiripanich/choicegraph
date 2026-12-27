@@ -86,7 +86,7 @@ picture or a two-sentence summary and keep the detail in collapsed blocks like t
 **A new feature goes in three places:** its guide, `CHANGELOG.md`, and, when it is one of a release's main features, a section under
 [What's new](../whats-new/index.md) (`docs/whats-new/0.3.md` for 0.3). A section says what the feature lets a user do, plays its video
 (a `clips` block with the video's name in `docs/_videos.py`), and ends with how to try it. The build stops when a video is
-in that table and on no page of What's new.
+in that table and on no page of What's new. A new release's page goes first in the menu list at the end of `docs/whats-new/index.md`.
 
 The [demo of the browser app](../demo.md) is recorded by `uv run python scripts/ui_demo/record.py` into `docs/_generated/demo`, which the site
 serves at `demo/`. `docs.yml` does that before it builds the site; a build without it is complete but for the demo, whose links then lead nowhere.

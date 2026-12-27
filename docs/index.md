@@ -161,18 +161,8 @@ agent-skills
 videos
 activitysim-users
 status
+What's new <whats-new/index>
 roadmap
-```
-
-```{toctree}
-:hidden:
-:caption: What's new
-
-Release by release <whats-new/index>
-0.3, not released yet <whats-new/0.3>
-0.2 <whats-new/0.2>
-0.1 <whats-new/0.1>
-Every change <whats-new/changelog>
 ```
 
 ```{toctree}
