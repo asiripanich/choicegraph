@@ -5,7 +5,7 @@ name: docs check
 # tests.yml skips a PR that changes only documentation. Runs only when a change could affect
 # the docs: the docs themselves, the package's sources (their docstrings are rendered), the
 # examples (pages quote their files), the project metadata and lock file (the docs group's
-# dependencies), the README, the changelog or this workflow.
+# dependencies), the README, the changelog, the release notes or this workflow.
 # It does not publish anything; docs.yml builds and publishes the site from main.
 on:
   pull_request:
@@ -17,6 +17,8 @@ on:
       - "uv.lock"
       - "README.md"
       - "CHANGELOG.md"
+      - ".github/release-notes/**"
+      - "scripts/release_notes.py"
       - ".github/workflows/docs-check.yml"
   workflow_dispatch:
 
@@ -53,4 +55,4 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
-          uv run pytest -q --runslow tests/test_docs_examples.py tests/test_docs_examples_list.py tests/test_skills.py
+          uv run pytest -q --runslow tests/test_docs_examples.py tests/test_docs_examples_list.py tests/test_skills.py tests/test_release_notes.py
