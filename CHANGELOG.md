@@ -5,6 +5,14 @@ can change between releases, and no compatibility shims are kept.
 
 ## 0.3.0 (unreleased)
 
+### A new example: Brisbane
+
+- **A model of South East Queensland, made only from open data** (`examples/brisbane`): a travel survey, the map,
+  the timetable and the census. It builds the zones, the network and the tables, estimates the models, runs households that add up to the
+  census, and calibrates to the newest survey. No data is in the repository or the package: `build.py` downloads each file from its owner,
+  and warns and goes on when a file is newer. [Brisbane, step by step](docs/brisbane.md) says what was done at each step, and what the model
+  cannot do yet.
+
 ### Runs
 
 - **A smaller choice log**, with the same choices: 59% less on the disk for the whole Bay Area under `method: eet` (3.26 GB, now 1.34 GB), and

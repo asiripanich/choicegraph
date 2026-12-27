@@ -24,8 +24,8 @@ repeats until trips settle.
 > against a model you trust before relying on them.
 
 <p align="center">
-  <a href="https://cg.amarin.dev/dev/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch choicegraph in one minute" width="560"></a><br>
-  <a href="https://cg.amarin.dev/dev/">Watch choicegraph in one minute</a>
+  <a href="https://cg.amarin.dev/stable/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch choicegraph in one minute" width="560"></a><br>
+  <a href="https://cg.amarin.dev/stable/">Watch choicegraph in one minute</a>
 </p>
 
 ## Faster than ActivitySim, in less memory
