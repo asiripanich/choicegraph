@@ -83,6 +83,8 @@ can change between releases, and no compatibility shims are kept.
   `age, np.where(...)`). The project kept the data file's values and said nothing. Import such configs again.
 - **Import from ActivitySim: `pd.cut(...).astype(float)` of a blank stays a blank**, as in pandas. Where the last bin has no upper end, the project gave it the
   last bin's label.
+- **Import from ActivitySim: an annotate file may give a column again from a temporary of its own first value** (`x`, `_keep = x`, `x = _keep + 1`). The project
+  did not load ("derived columns read each other in a loop").
 
 ## 0.3.1 (2026-12-27)
 
