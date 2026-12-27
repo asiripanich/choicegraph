@@ -150,6 +150,7 @@ body[data-theme="dark"] { --cg-taken: #45c8e6; --cg-other: #e3b341; --cg-more: #
 .cg-chart .cg-i-strong { font-weight: 600; }
 .cg-chart .cg-i-dot { fill: var(--cg-ink); }
 .cg-chart .cg-i-draw { stroke: var(--cg-chance); stroke-width: 2.5; fill: none; }
+.cg-chart .cg-i-rest { stroke: var(--cg-more); stroke-width: 2.5; fill: none; }
 .cg-chart .cg-i-band { fill: var(--cg-taken); opacity: 0.1; }
 .cg-chart .cg-i-line { fill: none; stroke-width: 2.5; }
 .cg-chart .cg-i-line.cg-i-taken { stroke: var(--cg-taken); }

@@ -37,16 +37,17 @@ from ...errors import DataError, SpecError
 from ...narrow import widen
 from ...shadow import for_takers
 from ...spec import ChoiceModel
-from ..choices import entity_choice, expected
+from ..choices import entity_choice, expected, rounds
 from ..choices.capacity import Solve
-from ..choices.choice import reasons_of
-from ..choices.chunks import chunk_rows, cut, opened
+from ..choices.choice import choosing, reasons_of
+from ..choices.chunks import chunk_rows, chunked, cut, opened
 from ..choices.entity_choice import EntityChoice
+from ..choices.models import ExtensionModel
 from ..choices.rounds import Windowed
 from ..choices.switch import Switches, switches
 from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
-from ..packages.extensions import find_kind
+from ..packages.extensions import Kind, find_kind
 from .steps import ModelStep
 
 if TYPE_CHECKING:
@@ -74,10 +75,17 @@ class ModelCall:
         entity: EntityChoice | None = None,
         shadow: Any = "run",
         survey: bool = False,
+        values: dict[str, Any] | None = None,
     ):
         self.project, self.package, self.step = project, pkg, step
         self.spec, self.compiled, self.entity, self.shadow = model, compiled, entity, shadow
         self.survey = survey  # the tables hold what every chooser chose, not a run's
+        self.values = values or {}  # the columns that the kind sets for this one of its runs of the model (Kind.logged)
+        self._found: tuple | None = None  # the tables as the step found them (_tables_as_found)
+        self.drawn_again: str | None = None  # of what was bound (BoundModel.drawn_again)
+        self._back: set[str] = set()  # the columns put back in them
+        # the step's own model and it compiled, where `spec` is the model of one of the choosers in it (Kind.again)
+        self.whole: tuple[Any, Any] | None = None
         self.only: pl.Series | None = None  # the keys of the choosers to read, of a finished run (None: all it logged)
         self.seen: pl.DataFrame | None = None  # of a survey: what the kind's `seen` says, with a CHOICE for each row
         self.rounds_seen: pl.DataFrame | None = None  # what the rounds of a survey keep on the rows, once each is over
@@ -94,6 +102,22 @@ class ModelCall:
         running its round loop on scratch state (core.steps.replay), not by one bind. On a survey, `design` binds a
         round at a time with what people chose in the rounds before."""
         return self.spec.sequence is not None and not self.survey
+
+    @functools.cached_property
+    def _kind(self) -> Kind | None:
+        """The step's kind, where a call goes by what it says of its own: not on a survey."""
+        kind = self.step.options.get("kind")
+        return None if kind is None or self.survey else find_kind(kind)
+
+    @functools.cached_property
+    def _by_kind(self) -> bool:
+        """A choice that is no plain bind of the spec: its kind binds it (Kind.again)."""
+        return self._kind is not None and self._kind.again is not None
+
+    @property
+    def _of(self) -> tuple[Any, Any]:
+        """The step's own model and it compiled, as its kind takes them."""
+        return self.whole or (self.spec, self.compiled)
 
     @functools.cached_property
     def _key(self) -> str:
@@ -114,8 +138,58 @@ class ModelCall:
         return None if not keys.len() else keys.to_frame()
 
     @contextlib.contextmanager
+    def _tables_as_found(self):
+        """The tables as the step found them, on a copy that is made once: what its kind puts back (Kind.before), and,
+        for a finished run, without the hours that the models after it gave to tours."""
+        p = self.project
+        before = None if self._kind is None else self._kind.before
+        later = [] if self.survey or self._replayed or self._logged is None else self._kept_later
+        if before is None and not later:
+            yield
+            return
+        now = p.world, p._held
+        if self._found is None:
+            from .step_context import StepContext
+
+            with p._scratch():
+                ctx = StepContext(p, self.package, self.step, "micro")
+                self._back.update(rounds.unkeep(ctx, later))
+                if before is not None:
+                    self._back.update(before(ctx, *self._of))
+                self._found = p.world, p._held
+        p.world, p._held = self._found
+        try:
+            yield
+        finally:
+            p.world, p._held = now
+
+    @functools.cached_property
+    def _kept_later(self) -> list[ChoiceModel]:
+        """The models in rounds after this one that keep columns this one reads, or may read in a python function."""
+        p, out, after = self.project, [], False
+        if self.spec.prepare is None:
+            return []
+        for name, i in p.plan.steps:
+            pkg = p.declarations.packages[name]
+            step = pkg.steps[i]
+            if after and isinstance(step, ModelStep):
+                model, _ = p._compiled(step)
+                if isinstance(model, ChoiceModel) and model.sequence is not None and model.sequence.keep:
+                    out.append(model)
+            after = after or (pkg is self.package and step is self.step)
+        if self.spec.prepare.python:
+            return out
+        later = self._written_later()
+        return [m for m in out if m.sequence and any(f"{m.choosers}.{c}" in later for c in m.sequence.keep)]
+
+    @contextlib.contextmanager
     def _skims_as_read(self):
-        """The skims as the model read them in the run, for a finished run."""
+        """The skims as the model read them in the run, for a finished run, and the tables as its step found them."""
+        with self._tables_as_found(), self._versions_as_read():
+            yield
+
+    @contextlib.contextmanager
+    def _versions_as_read(self):
         p, rec = self.project, None
         if self._logged is not None:
             rec = p.log.skims_read(p.run_id, self.spec.name)
@@ -196,6 +270,7 @@ class ModelCall:
         found.pop(
             f"{self.spec.choosers} rows", None
         )  # more rows of the chooser table: only the logged ones have their utilities computed
+        found = {k: v for k, v in found.items() if k not in self._back}
         if self._replayed:  # what is put back: the windows, from the log (core.steps.replay), and the columns
             read = self.project.log._read_by(self.spec.name, self.project.run_id)
             back = set() if read is None else {f"{self.spec.choosers}.{c}" for c in read.columns}
@@ -218,6 +293,8 @@ class ModelCall:
         p, model = self.project, self.spec
         ctx = StepContext(p, self.package, self.step, "micro")
         if self._logged is not None:
+            with self._tables_as_found():  # says which columns it put back
+                pass
             self._warn_later_columns()
         logged = None if self._logged is None else self._logged.rename({"key": self._key})
         with self._skims_as_read():
@@ -229,12 +306,20 @@ class ModelCall:
                     data = p.world.snapshot().context(
                         model.choosers, choosers=rows, table=ctx.table, also=model.alternatives_entity
                     )
+            elif self._by_kind:  # and so does the kind
+                rows = ctx.table(model.choosers)
+                data = p.world.snapshot().context(model.choosers, choosers=rows, table=ctx.table)
             else:
                 rows, data = ctx.prepare(model, table=ctx.table).ready()
+                if self.values:
+                    rows = rows.with_columns(pl.lit(v).alias(c) for c, v in self.values.items())
+                    data = data.with_table(model.choosers, rows)
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
                 rows = rows.join(logged, on=self._key, how="semi", maintain_order="left")
                 data = data.with_table(model.choosers, rows)
-            if self._replayed:  # the rounds bind each group themselves, with the windows they have then
+            if (
+                self._replayed or self._by_kind
+            ):  # the rounds bind each group themselves, with the windows they have then
                 return data, rows, None
             # a round is checked as it is bound: until then it lacks what the rounds before leave (`design`)
             problems = [] if model.sequence else data.check(rows, model.requires(), set(self.compiled.submodels))
@@ -411,14 +496,33 @@ class ModelCall:
             from .replay import replay
 
             return replay(self, make, keys if keys is None else pl.Series(keys).explode())
+        if self._by_kind:
+            return self._bound_by_kind(make, keys if keys is None else pl.Series(keys).explode())
         return [make(b) for b in self._parts(keys)]
+
+    def _bound_by_kind(self, make, keys: pl.Series | None) -> list:
+        """make(bound) for each bound model that the kind gives (Kind.again) of the choosers asked for."""
+        from .step_context import StepContext
+
+        p = self.project
+        if keys is None and self._logged is not None:
+            keys = self._logged["key"]
+        assert self._kind is not None and self._kind.again is not None
+        with self._skims_as_read(), choosing(p.decl.method), chunked(p._step_chunk_mb(self.step)):
+            ctx = StepContext(p, self.package, self.step, "micro")
+            out = []
+            for b in self._kind.again(ctx, *self._of, keys):
+                self.drawn_again = b.drawn_again
+                out.append(make(b))
+            return out
 
     def _chooser_keys(self, keys) -> np.ndarray | None:
         """The keys asked for, checked against the choosers the model computes utilities for."""
         if keys is None:
             return None
         asked = np.unique(np.atleast_1d(np.asarray(keys)))
-        have = self._prepared[1][self._key].to_numpy() if self._streamed or self._replayed else self._bound.ids
+        in_parts = self._streamed or self._replayed or self._by_kind
+        have = self._prepared[1][self._key].to_numpy() if in_parts else self._bound.ids
         missing = np.setdiff1d(asked, have)
         if missing.size:
             raise DataError(
@@ -462,9 +566,12 @@ class ModelCall:
         place. A model that draws a sample has one place per draw, with the zone each holds."""
         rows = np.repeat(np.arange(b.n), b.J)
         cols = np.tile(np.arange(b.J), b.n)
-        alt = (
-            np.asarray(b.alt_names)[cols] if b.drawn is None and not b.spec.alternatives_from else b._ids_at(rows, cols)
-        )
+        if b.drawn is not None or b.spec.alternatives_from:
+            alt = b._ids_at(rows, cols)
+        elif b.numbered:  # as the log has them
+            alt = np.broadcast_to(b.option_values(), (b.n, b.J)).ravel().astype(str)
+        else:
+            alt = np.asarray(b.alt_names)[cols]
         return pl.DataFrame({"key": b.ids.astype(np.int64)[rows], "alternative": alt}), rows, cols
 
     @staticmethod
@@ -601,6 +708,8 @@ class ModelCall:
             )
         p = self.project
         groups, tally = self._tally(by, weight, variance=True)
+        if self.drawn_again:
+            self.note(f"{self.spec.name}: {self.drawn_again}")
         logged = p.log.choices(self.spec.name, run=p.run_id, columns=["model", "key", "option", "weight"])
         picked = p.log.labelled(logged).select(
             pl.col("key").alias(self._key), pl.col("label").alias("_alt"), pl.col("weight").alias("_w")
@@ -703,6 +812,10 @@ class ModelCall:
         value and anything not known to be free of one. When that would keep more than the
         step's chunk_mb, or the model computes utilities for every zone in chunks, or reads other models,
         nothing is kept and the new call binds afresh."""
+        if self.whole is not None:
+            raise SpecError(
+                f"{self.spec.name}: a call on a model whose choosers choose together takes no other coefficients yet"
+            )
         new, table = coef_edit.edit(self.compiled, changes)
         out = self._again(new, coef_edit.changed_names(self.compiled.coefficients, table))
         for text in coef_edit.new_keys(self.compiled.coefficients, table):
@@ -714,17 +827,26 @@ class ModelCall:
         25})`: a number, or a table (`{1: 5.5, 2: 9.5}`) for a constant that is one. A name the project does not
         have is an error that names the closest one, and so is a number for a table. No kernel is compiled
         again, and utilities are computed again as `with_coefficients` does: only what reads a changed constant."""
+        if self.whole is not None:
+            raise SpecError(
+                f"{self.spec.name}: a call on a model whose choosers choose together takes no other constants yet"
+            )
         new = self.compiled.with_constants(changes)
         return self._again(new, coef_edit.changed_names(self.compiled.constants, new.constants))
 
     def _again(self, new: CompiledModel, changed: set[str]) -> ModelCall:
         """This call with `new` in place of its compiled model, and what it computed kept where it does not
         read a parameter in `changed`."""
-        out = ModelCall(self.project, self.package, self.step, self.spec, new, self.entity, self.shadow)
+        out = ModelCall(
+            self.project, self.package, self.step, self.spec, new, self.entity, self.shadow, values=self.values
+        )
+        out.whole, out._found, out._back = self.whole, self._found, self._back
         for kept in ("_logged", "_prepared", "_extra"):  # the rows, tables and prices this call read, not read again
             if kept in self.__dict__:
                 out.__dict__[kept] = self.__dict__[kept]
-        if self._streamed or self._replayed:  # bound in chunks or rounds: computed afresh, with nothing kept
+        if (
+            self._streamed or self._replayed or self._by_kind
+        ):  # bound in chunks or rounds: computed afresh, nothing kept
             return out
         old, now = self._bound, None
         shape = lambda c: ([(t.coef, t.source) for a in c.spec.alternatives for t in a.terms], sorted(c.spec.effective))
@@ -742,7 +864,7 @@ class ModelCall:
     def kept_mb(self) -> float:
         """Megabytes of values kept for recomputing after a coefficient change (none for a
         destination model computed in chunks)."""
-        return 0.0 if self._streamed or self._replayed else self._bound.kept_mb
+        return 0.0 if self._streamed or self._replayed or self._by_kind else self._bound.kept_mb
 
     def save_coefficients(self, path: str | Path) -> Path:
         """Write the coefficients as a CSV in the layout specs read (name, index, value, one
@@ -770,18 +892,30 @@ def open_call(
     """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet.
     survey: the project's tables hold what people were seen to choose (core.estimation), so a model whose rounds read
     only that has its utilities computed too (Kind.on_survey, `ModelCall.design`)."""
-    pkg, step = project._step(name)
+    own = None if survey else _one_of_several(project, name)
+    pkg, step, values = own or (*project._step(name), None)
     assert isinstance(step, ModelStep)  # the steps it looks among
     model, compiled = project._compiled(step)
-    kind = step.options.get("kind")
-    plain_kind = kind is None or find_kind(kind).plain
+    named = step.options.get("kind")
+    kind = None if named is None else find_kind(named)
+    can = kind is None or kind.called
     if survey and kind is not None:
-        plain_kind = plain_kind or find_kind(kind).on_survey is not None or find_kind(kind).seen is not None
-    entity = None
+        can = kind.plain or kind.on_survey is not None or kind.seen is not None
+    elif values is not None:
+        model = replace(model, name=name.removeprefix(f"{pkg.name}."))
+    elif kind is not None and kind.logged is not None:
+        several = ", ".join(kind.logged(model, step.own_options(project.declarations)))
+        raise SpecError(
+            f"{pkg.name}.{step.label}: runs its model several times for each chooser; name one of {several}"
+        )
+    entity, whole = None, None
     if isinstance(model, EntityChoice):
         entity, model = model, model.spec
-    if not isinstance(model, ChoiceModel) or not plain_kind:
-        what = kind or type(model).__name__
+    elif kind is not None and kind.again is not None and isinstance(model, ExtensionModel) and model.member is not None:
+        whole = model, compiled
+        model, compiled = replace(model.member, name=model.name), compiled.member
+    if not isinstance(model, ChoiceModel) or not can:
+        what = named or type(model).__name__
         raise SpecError(f"{pkg.name}.{step.label}: a step of {what} cannot be called on its own yet")
     destination = bool(model.alternatives_from) and entity is None
     if sample is None:
@@ -800,4 +934,22 @@ def open_call(
         if drawn != model.sample:
             model = replace(model, sample=drawn)
             compiled = project._models.compile(model, step)
-    return ModelCall(project, pkg, step, model, compiled, entity, shadow, survey)
+    call = ModelCall(project, pkg, step, model, compiled, entity, shadow, survey, values)
+    call.whole = whole
+    return call
+
+
+def _one_of_several(project: Project, name: str) -> tuple[PackageDecl, ModelStep, dict[str, Any]] | None:
+    """The step of a kind that runs its model several times for each chooser and logs one of them as `name`, with the
+    columns it sets for it (Kind.logged)."""
+    for package in project.packages:
+        pkg = project.declarations.packages[package]
+        for step in pkg.steps:
+            kind = step.options.get("kind") if isinstance(step, ModelStep) else None
+            if kind is None or (logged := find_kind(kind).logged) is None:
+                continue
+            assert isinstance(step, ModelStep)
+            found = logged(project._compiled(step)[0], step.own_options(project.declarations))
+            if (values := found.get(name.removeprefix(f"{package}."))) is not None:
+                return pkg, step, values
+    return None

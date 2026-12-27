@@ -271,6 +271,17 @@ def rewind(
             chain.update(*(links[c].to_numpy() for c in ("chain", "option", "key")))
 
 
+def unkeep(ctx: StepContext, later: Iterable[ChoiceModel]) -> list[str]:
+    """Empty what these models kept on the choosers they logged (the hours of a tour), for a model that ran before them
+    and reads them. The columns emptied. For a copy, as `rewind`."""
+    log, run, out = ctx.project.log, ctx.project.run_id, []
+    for m in later:
+        if _sequence(m).keep and m.name in log.models:
+            _empty(ctx, m, log.choices(m.name, run=run, columns=["key"])["key"])
+            out += [f"{m.choosers}.{c}" for c in _sequence(m).keep]
+    return out
+
+
 def _sequence(model: ChoiceModel) -> SequenceSpec:
     assert model.sequence is not None  # only a model that chooses in rounds comes here
     return model.sequence

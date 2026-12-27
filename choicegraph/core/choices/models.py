@@ -39,6 +39,7 @@ class ExtensionModel:
     name: str
     choosers: str
     coefficients: str | None = None  # the CSV whose rows a calibration and an estimation may change
+    member: ChoiceModel | None = None  # where choosers choose together: the model of one of them (Kind.again)
     SCHEMA: dict  # JSON Schema of the spec file, for `choicegraph schema` and the file checks
 
     @classmethod

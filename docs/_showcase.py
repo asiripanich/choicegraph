@@ -63,7 +63,7 @@ def build(docs: Path, root: Path) -> None:
     shown = "$ choicegraph coefficients " + SPEC + " coef_asc\n" + done.stdout.replace(f"{root}/", "")
     (out / "coefficients.txt").write_text(shown.rstrip() + "\n", encoding="utf-8")
     _colours(out, root)
-    _explain_figures.draw(docs / "mtc_loop_output", out)
+    _explain_figures.draw(docs / "mtc_loop_output", docs / "explain_output", out)
     _compare_figures.draw(docs / "compare_output", out)
     _study_figures.draw(docs / "study_output", out)
     _calibration_figures.draw(docs / "calibration_output", out)

@@ -38,9 +38,8 @@ loop cannot go on to another step; open it again.
 A model with named alternatives, nested or not, works. So does a destination model, a
 choice among entities (households choosing a zone to live in), and a model of one
 of those that reads another model's logsum. So does a step whose model kind is one plain
-choice underneath (see [model kinds](#model-kinds)). A model of another shape, such as CDAP,
-a kind that does not say it is one choice per chooser (it makes rows, or draws in rounds),
-raises an error naming the kind instead of a wrong answer.
+choice underneath, or that says how to give one chooser's part of a larger choice, such as CDAP
+(see [model kinds](#model-kinds)). Any other kind raises an error that names it, instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
 with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and
@@ -94,9 +93,19 @@ given `shadow=` is an error.
 A kind with a hook, `Kind(call_inputs=hook)`, supplies what the call binds beyond the spec: the
 hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
 
-Kinds that make the rows they choose among or draw in rounds (participation, stops,
-departures, leg departures, allocation by occupancy, origin-destination pairs) still raise the
-"cannot be called on its own yet" error; stops, departures and leg departures wait until calibration needs them.
+A choice that is part of a larger one has hooks of its own, which work on a copy of the tables. The call gives each chooser the
+probability that the run logged:
+
+| kind | what the call computes |
+|---|---|
+| `activitysim.stops` | the stops, with each trip put back to the end of its leg first |
+| `activitysim.allocation` | one model for each number of people: `cg.model("vehicle_allocation_2")` |
+| `activitysim.participation` | every candidate, also those who stayed at home, whose rows the step removes |
+| `activitysim.cdap` | each person's own model, plus a part for what the rest of the household can get beside each of its patterns |
+| `activitysim.departures` | each trip's hour, among those that the trips around it left open; the alternatives are hours, as in the log |
+
+`with_coefficients` works on these too, but for `cdap`, whose coefficients are also in the interactions of the household. Origin-destination
+pairs and leg departures still raise the "cannot be called on its own yet" error.
 
 ### Models that choose in rounds
 
