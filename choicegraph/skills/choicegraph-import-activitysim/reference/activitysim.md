@@ -19,7 +19,7 @@ The MTC starter runs them in stages, from long-term choices down to single trips
 
 | page | holds |
 | --- | --- |
-| [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, and the gaps |
+| [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, how it was checked, and the gaps |
 | [Location models and accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
 | [Vehicles](https://cg.amarin.dev/stable/extensions/activitysim/vehicles.html) | vehicle type choice and vehicle allocation |
 | [Telework](telework.md) | who works at home for some hours of the day, and for how long |
@@ -84,92 +84,6 @@ demonstrations and parity checks, not the scope: the extension covers every mode
 ActivitySim 1.6.0 registers. For another of ActivitySim's examples, such as
 prototype_mwcog with its work from home and transit pass models,
 [import it](import.md).
-
-## Models
-
-Every group below runs on the MTC starter unless it says otherwise. [Coverage](coverage.md) says how each was
-checked against ActivitySim.
-
-<details>
-<summary>Plain choices: car ownership, work from home, telecommute, transit pass, free parking, vehicles, tour, subtour and trip mode, trip purpose</summary>
-
-- Auto ownership, work from home, transit pass subsidy and ownership, free parking and telecommute frequency:
-  done. Free parking runs on MTC, all of them in an [import](import.md) of prototype_mwcog.
-- Telecommute status: done on SANDAG. It was checked on MWCOG's data with SANDAG ABM3's spec, its 2-3 days a week counted as 2.5. Over 3 seeds
-  the share telecommuting by days a week is within 1.8 standard errors of days / 5.
-- Vehicle type choice: done on MTC, from prototype_mtc_extended, one vehicle at a time by rounds without a
-  timetable.
-- Vehicle allocation: done on MTC, from prototype_mtc_extended, kind `allocation`.
-- Joint tour composition: done on MTC.
-- Tour mode and at-work subtour mode: done on MTC.
-- Trip purpose: done on MTC, as a `probabilities:` table.
-- Trip mode: done on MTC.
-
-</details>
-
-<details>
-<summary>Location: workplace, school, destinations, trip destination, parking, park and ride, tour origin and destination</summary>
-
-- Workplace and school: done, as destination models with a sample of 30 zones and the tour mode logsum.
-  Shadow pricing is done for both (`location` kind: ctramp, daysim and simulation methods, checked on a small
-  project).
-- Joint tour, non-mandatory tour and subtour destination: done on MTC.
-- Trip destination: done on MTC (stops kind), with trip purpose and destination's further tries (step
-  `activitysim.trip_purpose_and_destination`).
-- Tour origin and destination: done (od kind, from SANDAG's cross-border model, tested on a small project).
-- [Park and ride](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html) lot: done, as a plain location model through the lot, with lots that fill up, lots for tours
-  from work, and a lot drawn for each destination in the logsums. ActivitySim's settings for it all
-  [import](import.md).
-- Parking location: done, as a plain location model through the parking zone (`od: via: alt`). prototype_arc's
-  spec, which its example leaves switched off, is in tests/data/parking_location, and the import
-  [converts it](import.md#where-a-trip-parks). On that example with parking switched on and
-  made-up parking zones, 1,000 households, all 4,207 trips park where ActivitySim's do
-  ([`choicegraph compare activitysim`](import.md#6-check-that-it-chooses-the-same)).
-
-</details>
-
-<details>
-<summary>Generation: mandatory, non-mandatory, joint and subtour frequency, stop frequency, school escorting</summary>
-
-- The generation kind is done.
-- Mandatory, joint, non-mandatory and at-work subtour frequency, and stop frequency: done on MTC.
-- Joint frequency with composition: done, with SANDAG ABM3's spec. It runs on MTC in place of joint frequency
-  and composition.
-- School escorting's three choices and its escort tours and trips: done on MTC, from prototype_mtc_extended.
-
-</details>
-
-<details>
-<summary>Scheduling: tour scheduling, probabilistic tour scheduling, trip scheduling, trip departure</summary>
-
-- The round runner is done.
-- Mandatory tour scheduling: done on MTC (a work step, then a school step).
-- Joint, non-mandatory and subtour scheduling: done on MTC.
-- Trip scheduling: done on MTC (departures kind).
-- Trip scheduling choice and trip departure: done with ARC's specs, run on MTC in place of trip scheduling
-  (leg_departures kind). `choicegraph import activitysim` writes both from ARC's configs (the alternatives file,
-  the stop counts and the main leg's skims included), and ARC's trips run to trip mode choice.
-- Probabilistic tour scheduling: done (start_end kind, from SANDAG's cross-border model, tested on a small
-  project).
-
-</details>
-
-<details>
-<summary>Group choices: daily activity pattern (CDAP), joint tour participation</summary>
-
-- CDAP: done on MTC (cdap kind).
-- Joint tour participation: done on MTC (participation kind).
-
-</details>
-
-<details>
-<summary>Accessibility: zone and disaggregate accessibility</summary>
-
-- Zone accessibility: done (accessibility kind).
-- Disaggregate accessibility: done on MTC, from prototype_mtc_extended (step
-  `activitysim.disaggregate_accessibility`, off by default).
-
-</details>
 
 ## Alternatives tables
 
