@@ -58,7 +58,7 @@ def unread_specs(folders: Sequence[Path], packages: Iterable[PackageDecl]) -> li
             if any((root / rel).exists() for root in others):
                 continue
             there = [p.relative_to(root) for root in others for p in root.glob(f"**/*{file.suffix}")]
-            moved = [str(p) for p in there if p.name == file.name]  # one of this name in another folder
+            moved = [p.as_posix() for p in there if p.name == file.name]  # one of this name in another folder
             if file.suffix == ".yaml":
                 raw = read_yaml(file)
                 if (

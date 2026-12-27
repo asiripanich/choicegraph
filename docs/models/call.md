@@ -306,7 +306,7 @@ $ choicegraph run --from runs/ck --out runs/rest
 - **Not covered:** the rest of what `entities.yaml` declares, and what is in the input data. After an edit to a derived column the
   resume runs, and [`choicegraph status`](../cli.md#status) lists the saved steps that read the column as it was, or may have. A skim store that was changed or made again, and a
   skim version that the run wrote and that is gone or differs, are a warning, not a refusal.
-- **What the run keeps** is up to `project.yaml` as it is now ([`save:`](../concepts/packages.md#what-a-run-keeps)),
+- **What the run keeps** is up to `project.yaml` as it is now ([`save:`](../run-output.md#what-a-run-keeps)),
   where the command did not say. A checkpoint itself always has its tables and choices, also with
   `save: {state: false}`.
 - **A checkpoint inside a loop cannot be resumed**, because the loop's earlier iterations

@@ -1601,7 +1601,9 @@ def main(argv: list[str] | None = None) -> int:
             if more:
                 show(said(more))
         with interrupt.noted():
-            return args.fn(args)
+            code = args.fn(args)
+        print(end="", flush=True)  # what is still to be written: a reader that is gone is said here, not as Python ends
+        return code
     except (ChoicegraphError, FileNotFoundError) as exc:
         _say_error(args.command, f"{exc}{files.too_long(exc)}")
         return 2  # refused: nothing was done

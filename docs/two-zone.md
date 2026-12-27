@@ -2,8 +2,7 @@
 
 Some models choose among **small zones** (SANDAG and ARC call them MAZs) while most of
 their skims are between **large zones** (TAZs), each holding several small ones. Walk and
-bike skims are between small zones, but only for pairs near each other. This page says how
-choicegraph reads such skims, and why it does it this way.
+bike skims are between small zones, but only for pairs near each other. **Name both kinds under `skims:`, and the specs stay as they are.**
 
 ```{raw} html
 :file: _generated/showcase/two-zone.html
@@ -92,58 +91,18 @@ Pairs take 4 bytes for the destination and 4 for each skim, plus 8 bytes per sma
 The row numbers left in the sample's CSV files show that the region has at least 10.1
 million walk pairs and 4.9 million bike pairs, so two skims each take about 0.18 GB.
 
-## How it works
-
-`TwoZoneSkims` (`choicegraph/twozone.py`) stands where a `SkimStore` would. It turns small
-zones into positions of large ones, reads the store, and lays the pairs over the answer.
-Pairs are rows sorted by origin and destination: where each origin starts, the
-destinations, and one array per skim. A lookup is a binary search in one origin's row.
-
-Both evaluation paths go through it. The NumPy engine calls `lookup()`. The compiled kernel
-reads a few origins at a time with `block()`.
+(how-it-works)=
+(alternatives-rejected)=
+[How skims are stored and read](develop/skims.md#two-zone-levels) has the design.
 
 ## Sampling destinations
 
-Drawing a sample computes utilities for every alternative for every chooser. Among 25,000 small zones that
-is 25,000 numbers a chooser, most of them the same: zones in one large zone have the same
-large-zone skims.
+A destination model with a sample computes utilities for the large zones and draws a small zone inside one, in place of computing
+utilities for 25,000 small zones for every chooser. Each zone is drawn with exactly the probability that the sample model gives it.
 
-ActivitySim draws a large zone from a model with summed sizes, then a small zone inside it
-in proportion to size. That is a different model from the sample model applied to small
-zones whenever the size enters as anything but `log(size)`; SANDAG's is `log(1 + size)`.
-The sampling correction uses the probability it really drew with, so it remains valid.
-
-choicegraph draws from the sample model itself. When every term reads either large-zone
-skims or columns of the destination, never both, the utility of small zone $j$ in large
-zone $T$ is $A(\text{chooser}, T) + B(\text{group}, j)$. $B$ varies only with the few chooser values its
-terms read (a purpose, a shadow price segment). Then
-
-$$
-\begin{aligned}
-P(T) &\propto e^{A(\text{chooser},\,T)}\, S(\text{group},\,T),
-  \qquad S(\text{group},\,T) = \sum_{j \in T} e^{B(\text{group},\,j)} \\
-P(j \mid T) &= \frac{e^{B(\text{group},\,j)}}{S(\text{group},\,T)} \\
-P(j) &= P(T)\, P(j \mid T)
-\end{aligned}
-$$
-
-which is exactly the probability the sample model gives $j$, found from 5,000 numbers a
-chooser in place of 25,000. One uniform number makes each draw: it picks the large zone, and
-what is left of it picks the small zone.
-
-The main model then computes utilities for only the zones drawn: 30 numbers a chooser and term, not 25,000.
-
-A sample model that doesn't split this way (a pair skim, or a term that multiplies a
-destination column by a skim) has its utilities computed in full, as with one zone level, and says so in a
-warning. At a region's size that is too slow, so the spec should be changed.
-
-Where each large zone's small zones are next to each other in the zones table, the draws are
-also the same ones, number for number, as computing utilities for every small zone gives. Otherwise each zone
-is drawn as often, by other random numbers.
-
-Computing utilities for the large zones for a block of choosers keeps within about 64 MB, plus one row of
-25,000 for each group in the block. A result by zone (`attractions()`, `branch()`) is spread
-back over every zone, so it holds one number for each chooser and zone.
+This works when every term of the sample model reads either skims between large zones or columns of the destination, never both. A model
+that doesn't split this way (a pair skim, or a term that multiplies a destination column by a skim) computes utilities for every small zone and says so
+in a warning. At a region's size that is too slow, so change the spec ([the maths](develop/skims.md#sampling-among-small-zones)).
 
 ## Not covered yet
 
@@ -157,14 +116,3 @@ back over every zone, so it holds one number for each chooser and zone.
 - No region-sized model has been run. A trial of the sampling step alone, with 25,000 small
   zones in 5,000 large ones and one skim, drew 30 zones for 2,000 choosers in under 2
   seconds and stayed below 0.4 GB.
-
-## Alternatives rejected
-
-- **Copy the large skims out to small zones.** 25 times the memory, above.
-- **Give every skim a level in the spec** (`maz.DISTWALK`). Specs would have to know how
-  skims are stored, and could not be shared with a one-zone model.
-- **A dense small-zone matrix for walk and bike only.** 2.5 GB each, over 97% of it empty.
-- **One 8-byte key per pair** in place of rows by origin. Twice the index, and a search over
-  millions of keys where a row holds hundreds.
-- **ActivitySim's presample.** It is a valid sample, but of another model, and needs the size
-  terms named apart from the spec.

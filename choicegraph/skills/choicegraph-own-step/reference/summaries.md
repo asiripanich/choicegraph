@@ -127,13 +127,13 @@ TNC_SHARED,0.0004,,5610,no,two tours
 | `file:` | the CSV, looked up under `models/` like the specs (a project's file wins over its parent's) |
 | `tolerance:` | how far the run may be from the target and still be inside: a number in the value's unit (0.01 of a share is one percentage point) or a share of the target (`5%`) |
 | `value:` | the summary's column the target is for, when it is not the usual one: `share` of a share or a distribution, the statistic otherwise |
-| `widen:`, `warn:` | what a small `n` does: [How sure is a target?](https://cg.amarin.dev/stable/calibration.html#how-sure-is-a-target) |
+| `widen:`, `warn:` | what a small `n` does: [How sure is a target?](https://cg.amarin.dev/stable/calibration-targets.html#how-sure-is-a-target) |
 | `source:`, `description:` | where the numbers come from; kept for the reader |
 
 The CSV has the summary's group columns (a share's `within:` columns and its `share_of:` column; `by:`; `lo` and
 `hi` of a distribution's bins), then `target`. It may have `tolerance` (that row's own, blank for the
 target's), `n` (the observations behind the value: a row is then held [no tighter than they can
-say](https://cg.amarin.dev/stable/calibration.html#how-sure-is-a-target)), `use` (`no`: shown, and not counted) and `note`. A group with no row has no target, so a target
+say](https://cg.amarin.dev/stable/calibration-targets.html#how-sure-is-a-target)), `use` (`no`: shown, and not counted) and `note`. A group with no row has no target, so a target
 can be for a few rows of a summary. `choicegraph lint` checks the file against the summary.
 
 Every run of a project with targets prints a line for each and writes

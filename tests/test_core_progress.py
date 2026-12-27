@@ -111,6 +111,19 @@ def test_memory_is_in_bytes():
     assert all(10e6 < n < 1e12 for n in m)
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS also counts memory that was freed and is kept for reuse")
+def test_memory_that_was_asked_for_and_never_touched_is_not_counted():
+    before = memory()
+    asked = np.zeros(200_000_000, dtype=np.uint8)
+    untouched = memory()
+    asked[:] = 1
+    after = memory()
+    if before.own is None or untouched.own is None or after.own is None or after.peak is None:
+        pytest.skip("the system does not say")
+    assert untouched.own - before.own < 100e6 < after.own - untouched.own
+    assert after.peak >= after.own
+
+
 def test_mapped_files_are_not_own_memory(tmp_path):
     size = 200_000_000
     with open(tmp_path / "skim", "wb") as f:

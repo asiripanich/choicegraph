@@ -17,11 +17,11 @@ know of. This page lists what works in version 0.3, what is experimental and wha
 
 - **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc, and every resident model of SANDAG's ABM3 through parking
   location ([each step, and how it was checked](extensions/activitysim/coverage.md)). With ActivitySim's own random numbers every
-  choice that differs is due to a fault of ActivitySim's ([parity](performance.md#parity-with-activitysim)).
+  choice that differs is due to a fault of ActivitySim's ([parity](parity.md)).
   [Telework](extensions/activitysim/telework.md) and [park and ride](extensions/activitysim/park-and-ride.md) too.
 - **Your own configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and preprocessor row of
   [six ActivitySim 1.6 examples](import-activitysim.md#which-activitysim-examples-import).
-- **A check against your own ActivitySim run.** [`choicegraph compare activitysim`](import-activitysim.md#6-check-that-it-chooses-the-same)
+- **A check against your own ActivitySim run.** [`choicegraph compare activitysim`](import-check.md#check-that-it-chooses-the-same)
   lists every choice and column that differs, model by model. It does not compare location models with shadow prices, or
   destinations sampled among two-zone small zones.
 - **A model from open data.** [Brisbane, step by step](brisbane.md): from downloads to a calibrated model. It cannot forecast yet.
@@ -48,15 +48,15 @@ know of. This page lists what works in version 0.3, what is experimental and wha
 - **[Calibration](calibration.md)** of several models together to targets, with how sure each target is. Not to counts or vehicle
   distance yet.
 
-**Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. On
-ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux, and holds more memory: 0.78 GB at its peak,
-against 0.37 GB.
+**Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
+whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB: 25 minutes and 4.4 GB for the models, 93 minutes and
+6.0 GB with the roads, and the same choices as on Linux ([figures](performance.md#windows)).
 
 ## Experimental
 
 - **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
   runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It shows
-  [what people could choose](ui.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui.md#the-report-of-a-calibration) and follows [one household](ui.md#households) of a run through its
+  [what people could choose](ui-results.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui-results.md#the-report-of-a-calibration) and follows [one household](ui-results.md#households) of a run through its
   day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
@@ -74,8 +74,6 @@ against 0.37 GB.
 
 ## Not yet
 
-- **A whole region on Windows has not been tried.** The largest run there had 5,000 households, so there is no run
-  time or memory figure for a bigger one. No fault is known that would stop it.
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.

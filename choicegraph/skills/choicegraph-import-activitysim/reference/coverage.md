@@ -4,19 +4,19 @@
 
 Every step ActivitySim 1.6.0 registers, and where it is here. "40 seeds" means that the step is in the comparison
 of 40 runs a side of the starter MTC project with ActivitySim, on every model: 336 of 377 summaries are within two
-standard errors, and [Performance](https://cg.amarin.dev/stable/performance.html#parity-with-activitysim) lists those that are not (the raw
+standard errors, and [Performance](https://cg.amarin.dev/stable/parity.html) lists those that are not (the raw
 results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 
 Your own project can be checked choice by choice: `choicegraph compare activitysim` runs its models with a finished
 ActivitySim run's tables and random numbers
-([how](import.md#6-check-that-it-chooses-the-same)). The MTC starter was, on 10,000 households of the
+([how](import-check.md#check-that-it-chooses-the-same)). The MTC starter was, on 10,000 households of the
 whole region: every choice and column that differed came from one of ActivitySim's faults that the Gaps below name, and
 one logsum was 0.007 off.
 
 | ActivitySim step | Here | Checked against ActivitySim |
 | --- | --- | --- |
 | input_checker | the project's `inputs:` and entity checks | not compared |
-| initialize_landuse, initialize_households | `inputs:` and derived columns in the project's entities | every column on MTC, and on the examples that [import](import.md#what-is-left-in-activitysims-examples) |
+| initialize_landuse, initialize_households | `inputs:` and derived columns in the project's entities | every column on MTC, and on the examples that [import](import-check.md#what-is-left-in-activitysims-examples) |
 | compute_accessibility | `accessibility` (accessibility kind) | all 10 columns on MTC |
 | initialize_proto_population, compute_disaggregate_accessibility | step `activitysim.disaggregate_accessibility` | MTC (prototype_mtc_extended) |
 | school_location, workplace_location | `school_location`, `workplace_location` (location kind, shadow pricing) | 40 seeds |
@@ -43,7 +43,7 @@ one logsum was 0.007 off.
 | parking_location | plain model through the parking zone | choice by choice on prototype_arc, imported with parking switched on: all 4,207 the same |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
 | summarize | the core's `models/summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
-| write_trip_matrices | the core's `od_matrices` step and the steps `activitysim.write_trip_matrices` and, where trips park, `activitysim.parked_trip_ends` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips. ARC's with parking: all 70 equal ActivitySim's, [but for its evening hours](import.md#what-is-left-in-activitysims-examples) |
+| write_trip_matrices | the core's `od_matrices` step and the steps `activitysim.write_trip_matrices` and, where trips park, `activitysim.parked_trip_ends` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips. ARC's with parking: all 70 equal ActivitySim's, [but for its evening hours](import-check.md#what-is-left-in-activitysims-examples) |
 
 ## Gaps
 

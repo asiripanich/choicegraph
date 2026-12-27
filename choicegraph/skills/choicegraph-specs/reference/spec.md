@@ -264,7 +264,7 @@ by each alternative's coefficient. Explain output names a term at each alternati
 
 ### Labels
 
-`choicegraph explain` and the [Households tab](https://cg.amarin.dev/stable/ui.html#households) name a part of the utility by its coefficient, such as `coef_ivt`. `labels:`
+`choicegraph explain` and the [Households tab](https://cg.amarin.dev/stable/ui-results.html#households) name a part of the utility by its coefficient, such as `coef_ivt`. `labels:`
 gives it plain words:
 
 ```yaml

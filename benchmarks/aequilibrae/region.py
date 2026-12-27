@@ -12,6 +12,7 @@ fixed seed, every household with the same chance, and renamed to the column name
 
 import argparse
 import os
+import shutil
 from pathlib import Path
 
 import polars as pl
@@ -46,8 +47,20 @@ def sample(files: dict[str, Path], out: Path, households: int | None, seed: int 
     pl.read_csv(files["land_use.csv"]).write_parquet(out / "land_use.parquet")
     skims = out / "skims.omx"
     skims.unlink(missing_ok=True)
-    os.symlink(files["skims.omx"].resolve(), skims)
+    _same_file(files["skims.omx"].resolve(), skims)
     return hh.height, persons.height
+
+
+def _same_file(there: Path, here: Path) -> None:
+    """`here` as another name of the file `there`. Windows lets only an administrator, or a user in developer mode, make a
+    symbolic link: then it is a hard link, or a copy when the two are on different drives."""
+    for link in (os.symlink, os.link, shutil.copy2):
+        try:
+            link(there, here)
+            return
+        except OSError:
+            if link is shutil.copy2:
+                raise
 
 
 if __name__ == "__main__":

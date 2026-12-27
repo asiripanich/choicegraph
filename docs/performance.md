@@ -1,13 +1,18 @@
-# Performance and parity
+# Speed and memory
 
-How choicegraph's [MTC starter project](extensions/activitysim/index.md) compares with
-ActivitySim 1.6.0: [how long a run takes and how much memory it uses](#v0-1-0-benchmark),
-and [whether the two simulate the same thing](#parity-with-activitysim).
+**choicegraph runs ActivitySim's models 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, and the whole MTC region about 19 times faster.** This page has every
+figure of the [MTC starter project](extensions/activitysim/index.md) and how it was measured. [Why choicegraph is faster](why-faster.md)
+explains where the gain comes from.
+
+(parity-with-activitysim)=
+(same-random-draws-every-step)=
+(the-whole-region)=
+A faster run is only worth having if the results agree: they do, and [Match with ActivitySim](parity.md) has the checks.
 
 (v0-1-0-benchmark)=
 ## The v0.1.0 benchmark
 
-choicegraph is 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, and on the smaller tests its peak memory is a half to a fifth of ActivitySim's. On the whole MTC region it is about 19 times faster, and ActivitySim could not run the region in one go.
+On the smaller tests choicegraph's peak memory is a half to a fifth of ActivitySim's. ActivitySim could not run the whole region in one go.
 
 | Test | choicegraph | ActivitySim | choicegraph is |
 | --- | --- | --- | --- |
@@ -107,17 +112,6 @@ Every run made the same 174,156,672 choices. The "own memory" figures are measur
 </details>
 
 <details>
-<summary>How the two tools compare in what they simulate, and what was found</summary>
-
-At 100,000 households the counts agree within 0.5%.
-
-- **ActivitySim's stop frequency step has a bug** that explains the 0.3 to 0.4% trip gap (choicegraph makes 949,399 trips against 953,082). It looks up a household's shopping and maintenance tour counts by person ID, so they are usually missing. The times above were measured with the bug in place. The benchmark fix is [PR 430](https://github.com/asiripanich/choicegraph/pull/430) (issue 429).
-- **Joint tour participants are 3.7% lower in choicegraph** (15,819 against 16,427). The stop frequency bug cannot cause this, because stop frequency runs after the joint tour models. Those models give the same choices as ActivitySim's on the same draws, so the gap is chance.
-- **SANDAG skipped 12 of 50,000 households (0.02%)** in the choicegraph run. A trip with no parking zone in walking distance stopped the whole run; ActivitySim only drops that trip's parking choice. Fixed since by [PR 427](https://github.com/asiripanich/choicegraph/pull/427), so the SANDAG times above are from the run before the fix.
-
-</details>
-
-<details>
 <summary>How it was measured</summary>
 
 - Apple M3 Pro with 36 GB. Everything ran in Docker with 8 cores and 31 GB, one run at a time, with nothing else running.
@@ -126,6 +120,29 @@ At 100,000 households the counts agree within 0.5%.
 - Compiling is done beforehand and is not in the times. Both tools started with the data files cleared from the cache.
 
 </details>
+
+(windows)=
+## Windows
+
+**The whole Bay Area runs on Windows in 16 GB, and chooses what it chooses on Linux.** Measured on 27 December 2026 on GitHub's own
+machines, which have 4 cores and 16 GB, with `--memory 12` for the whole region:
+
+| | Windows | Linux |
+| --- | --- | --- |
+| The models, 5,000 households | 16 s, 0.44 GB | 15 s, 0.41 GB |
+| The models, 50,000 households | 61 s, 0.96 GB | 34 s, 0.97 GB |
+| The models, the whole region: 2.9 million households | 25 min, 4.4 GB | 20 min, 4.3 GB |
+| The models and the roads, the whole region, 3 passes | 93 min, 6.0 GB | 57 min, 5.7 GB |
+
+- **The choices are the same.** Every whole number, name and yes or no in the final tables is equal in every row: 302 columns, and 27.4 million trips for
+  the whole region.
+- **The times do not say how much slower Windows is.** GitHub gives each run one of several processors, and no pair here had the same one.
+- **Memory is what the run holds in RAM**, all its processes together, without the skims.
+- **The last row** is [`examples/mtc_region`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region) with the trips
+  of the households' cars on the roads, and no transit.
+
+"Commit size" in Windows' Task Manager is larger, 5.7 GB for the models of the whole region. It also counts memory that a program has asked for and never
+used, which takes no RAM. choicegraph does not count it.
 
 ## Compiled kernels
 
@@ -136,25 +153,11 @@ The larger models run as machine code that Numba compiles on the first run and e
 - **How long it takes:** about 55 seconds for the 34 kernels of the MTC starter on 4 cores (2026-12-26). It depends on the models' utilities, not on
   the number of households, so a run of 3 million households compiles for as long as one of 5,000.
 - **Whether to keep them:** you can delete the folder (23 MB for the MTC starter) when nothing runs. No choice changes; the next run compiles again.
-
 - **Without them:** where Numba does not exist, such as in a browser tab, NumPy computes everything. The choices are the same, a large run takes much
   longer, and the run says so.
 
-`choicegraph compile PROJECT` compiles them ahead of a run ([compile](cli.md#compile)).
-
-<details>
-<summary>More on the folder</summary>
-
-Every project and every choicegraph version shares it: a kernel written from a spec is named by its own text, so an upgrade or a
-scenario that does not change it does not compile it again, and one not loaded for 30 days is removed. Another model of CPU compiles
-its own. Scenarios that start together compile each kernel once: the others wait for it under a lock on a file
-beside the kernel's source. The hand-written kernels are there too, in `numba`.
-
-Only you can use the folder: it is made with mode 0700, and choicegraph refuses one that belongs to another user. Windows has no such
-mode: there the folder is private because it is in your user folder, so set `CHOICEGRAPH_CACHE` only to a folder that nobody else
-can write to. When the folder cannot be made, `choicegraph-<user id>` in the temporary folder is used.
-
-</details>
+`choicegraph compile PROJECT` compiles them ahead of a run ([compile](cli.md#compile)). Every project shares the folder, and only you can use
+it ([how it works](develop/kernels.md#where-compiled-kernels-are-kept)).
 
 (many-cores-workers)=
 ## Many cores: `--workers`
@@ -198,139 +201,5 @@ compare the rows with each other and not with that table.
   about a third too high at 50,000 households. The peak is right. To give it back at once, set
   `_RJEM_MALLOC_CONF=dirty_decay_ms:0,muzzy_decay_ms:0` before the command: a run then takes about 7% longer. That is worth it only
   when several scenarios share a machine that is short of memory. `benchmarks/memory/` reports what is really held, table by table.
-
-</details>
-
-## Parity with ActivitySim
-
-choicegraph is built to make the same choices as ActivitySim 1.6.0 from the same specs, so a
-faster run is only worth having if the results agree. Three checks, from the closest to the
-widest:
-
-| Check | Result |
-| --- | --- |
-| **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim. The check also found two small choicegraph bugs, now fixed |
-| **Whole region**, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run | About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance |
-| **40 seeds a side**, 5,000 households | 336 of 377 summaries within two standard errors; the gaps beyond that are small |
-
-### Same random draws, every step
-
-Chance hides small differences, so this check removes it. ActivitySim ran 10,000 households of
-the MTC region with seed 0 and saved its tables after every step. For each step choicegraph
-loaded ActivitySim's tables from just before it, used ActivitySim's own random draw for every
-chooser, and compared each choice. If the specs and the code agree, every choice is the same.
-They are the same in 20 of the 24 steps, including all the location,
-scheduling, tour mode and trip mode choices (logsums within 1e-6).
-[`choicegraph compare activitysim`](import-activitysim.md#6-check-that-it-chooses-the-same) makes the same check on your own
-project. With it the MTC starter and six imported examples were checked again on 25 December, and everything that differs but one
-logsum is again a fault of ActivitySim's ([the results](import-activitysim.md#what-is-left-in-activitysims-examples)).
-
-The check found two real bugs in choicegraph's MTC starter, fixed in
-[PR 437](https://github.com/asiripanich/choicegraph/pull/437): school location computed its
-logsum for the wrong period (3% of school choices moved), and the logsum for at-work
-subtours left drive-to-transit available (19 of 2,954 choices moved). Four steps still differ, because of
-ActivitySim:
-
-| Step | Choices that differ | Why |
-| --- | --- | --- |
-| Trip mode, trips in school escort bundles | 14 of 12,024 | ActivitySim gives the driver the last child's mode (the second cause below), and labels 14 university trips "school" |
-| School escorting | 9 of 30,673 | ActivitySim tests that a work zone is above 0 after zone numbers start at 0, so a worker in the first zone looks like they have no work location |
-| Non-mandatory tour frequency | 7 persons of 58,628 | ActivitySim keeps a person's old time windows when escorting moved their tour |
-| Stop frequency | 55 of 95,634 trips (origin only) | ActivitySim starts an escorted child's first trip home at home, until its trip destination step puts it right |
-
-### The whole region
-
-All 2,875,192 households, shadow pricing off, 10 choicegraph runs (different seeds) against
-one ActivitySim run, on about 3,780 figures: shares, means and counts per model. With one
-ActivitySim run, a very small real gap could still hide in the noise.
-
-Four causes explain every gap that is bigger than chance. Three are ActivitySim's, one is
-shared:
-
-1. **A school pick-up of two or more children goes to the wrong school first, in both tools.**
-   28,253 tours in the full run. ActivitySim never visits the first school; choicegraph's trip chain jumped from one
-   school to the other. choicegraph's side is fixed in [PR 438](https://github.com/asiripanich/choicegraph/pull/438):
-   on the full region, broken trip chains went from 28,253 to 0, in 393 s instead of 388 s and with the same 15.5 GB
-   of own memory. The comparison above was made before the fix and has not been repeated.
-2. **ActivitySim copies escort trip modes the wrong way.** The driver takes the mode of the last child
-   whose trip comes after the driver's in the trips table, and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
-   choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.
-3. **ActivitySim leaves tour durations out of date after school escorting** (255,638 tours), and its
-   stop frequency step reads them.
-4. **ActivitySim labels some university students' escort trips "school".** Count the two
-   purposes together and no stop purpose differs.
-
-```{image} _static/performance/v010-gaps.svg
-:alt: Figures differing from ActivitySim by more than 3, 4, 5 and 8 standard errors. Expected by chance 56, 12, 3 and 0. As run 99, 50, 36 and 21. With the four causes removed 57, 13, 3 and 0.
-:width: 100%
-```
-
-Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
-causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.
-
-<details>
-<summary>One figure per model, ActivitySim against choicegraph</summary>
-
-| Model | Figure | ActivitySim | choicegraph | Widest gap among its figures |
-| --- | --- | --- | --- | --- |
-| Work and school location | Mean miles to work | 11.49 | 11.50 | 0.2% |
-| Car ownership | Households with no car | 9.68% | 9.70% | 0.02 points |
-| Vehicle type | Vehicles per household | 1.743 | 1.742 | 0.02 points |
-| Daily activity pattern | Full-time workers going to work | 82.7% | 82.7% | 0.20 points |
-| Work and school timing | Mean work tour start hour | 7.97 | 7.97 | 0.1% |
-| School escorting | Households escorting in the morning | 18.65% | 18.68% | 0.03 points |
-| Joint tours | Participants per household | 0.160 | 0.159 | 0.9% |
-| Other tours | Shopping tours per household | 0.401 | 0.401 | 0.2% |
-| Tour mode | Work and school tours by walking | 4.63% | 4.61% | 0.06 points |
-| Stops | Work and school tours with no stop | 62.3% | 62.3% | 0.11 points |
-| Trips | Trips in total | 27,372,876 | 27,378,494 | 0.4% |
-
-The widest gaps in trip mode (the whole day, all trips) are the escort ones: walk 11.79% against
-11.05%, single ride-hail 3.70% against 4.07%, two-person car 18.51% against 18.86%.
-
-</details>
-
-<details>
-<summary>Earlier check: 40 seeds a side, 5,000 households</summary>
-
-
-Every model, from accessibility to trip mode choice, was run 40 times with independent
-seeds in each engine, on the same 5,000 households, against ActivitySim 1.6.0. That
-gives 377 summaries (zone shares, shares by alternative, means and counts per
-household), each compared as the difference of the two means in standard errors.
-
-```{image} _static/performance/parity.svg
-:alt: Summaries in each model by how many standard errors apart the two engines are. Of 377, 336 are within 2, 34 between 2 and 3, and 7 over 3.
-:width: 100%
-```
-
-41 summaries are over 2 standard errors apart and 7 over 3, where chance alone would
-give about 18 and 1. So there is more difference than noise explains, though every
-remaining gap over 3 is small in absolute terms:
-
-| over 3 standard errors | ActivitySim | choicegraph |
-| --- | --- | --- |
-| grade school students at school in zone 9 | 0.174 | 0.178 |
-| non-mandatory tours by shared ride 3+, no toll | 0.048 | 0.051 |
-| non-mandatory tours with no stops | 0.787 | 0.793 |
-| eating out stops on school tours | 0.081 | 0.096 |
-| trips by shared ride 3+ | 0.0045 | 0.0048 |
-| trips by TNC alone | 0.0128 | 0.0135 |
-| trips by walking | 0.660 | 0.658 |
-
-The one large gap found earlier, mean distance to school for high school students
-(0.962 miles against ActivitySim's 0.934), came from how many zones each student's
-sample drew. With that matched, the 40-seed runs gave 0.942 against 0.934, and 240
-seeds of school location gave 0.9385 against 0.9386, so what was left was chance.
-
-Two output steps were checked a different way, by applying ActivitySim's own
-expressions to the trips of one choicegraph run: the 24 `summarize` outputs agree to
-within 6e-7, and all 115 trip matrices agree exactly.
-
-The 40-seed comparison was last run at commit `ff0beb2`. The numbers are in
-[`mtc_full_parity.json`](https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_full_parity.json),
-and the
-[starter project's README](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/mtc)
-says how to rerun it.
 
 </details>

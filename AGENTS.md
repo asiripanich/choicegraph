@@ -56,6 +56,9 @@ merge and record the results in the PR.
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
 `browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
 Its demo tests hold the docs' demo of the app (`scripts/ui_demo/`: `record.py` records what the app answers, `demo.js` answers the page from that) to the app: a new question the page asks goes in both.
+`scripts/ui_tab/` runs the app inside a browser tab with no server, on Pyodide: `tab.py` has the app and a run in a worker each, `lacks.py` what stands in for what
+Python lacks there (threads, Parquet), `page.js` and `worker.js` join them, and `build.py` makes the page of the docs. `tests/test_ui_tab.py` tests it without a browser and
+`tests/test_browser_tab.py` in one (it downloads Python, or takes it from the folder in `PYODIDE`). A new option of `write_parquet` or `read_parquet` in the core goes in `lacks.py` too.
 `nightly.yml` fits the 24 models of `examples/mtc_estimation` at night when code changed: `tests/test_example_mtc_estimation.py` has the log-likelihoods it expects and the command.
 Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, split over several machines (`--part`), main and a run started by hand on 3.11 to 3.14 (Windows: 3.11 and 3.14). macOS has one job, on 3.14, on main and in a run started by hand but not on a PR, as GitHub is short of Macs: start one by hand on the branch of a change that is about macOS, and look at main's run after a merge. Locally, run only the quick relevant tests.
 
@@ -180,7 +183,7 @@ tests/data/mtc/                                      # a slice of prototype_mtc 
 ```
 <!-- END GENERATED: map -->
 
-A project is a folder with `project.yaml`; read `docs/concepts/packages.md` before
+A project is a folder with `project.yaml`; read `docs/concepts/packages.md` and `docs/concepts/changing-a-project.md` before
 changing how packages, extensions or kinds are found.
 A package's files are found first match wins, except `entities.yaml`: every folder's file is used, nearest first, and each adds to the
 ones below (`core/packages/entity_files.py`: keys agree, columns, derived columns, links and checks are united), so a project adds its region's columns in
@@ -191,7 +194,7 @@ package only to carry columns. A project that extends another changes one step's
 with `--extends` the project.yaml holds only `extends:`. At its end either lists the settings that people change most, as comments: a few that any
 project may have, and those of the starter's `new.yaml`, which is YAML as a project that extends the starter would write it. `tests/test_new.py`
 lints every starter with the comments taken off, so what they show must work as it stands.
-A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/settings/calibration.py` reads it, `core/calibration/calibrate.py` runs it, `docs/calibration.md` is the guide).
+A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/settings/calibration.py` reads it, `core/calibration/calibrate.py` runs it, `docs/calibration.md` is the guide, `docs/calibration-file.md` has the keys).
 An estimation (`estimations/NAME/estimation.yaml`, `core/estimation/estimation.py`) calls each listed model on a survey project's tables with `project.model`: nothing is drawn, and
 the models need not be in the survey's package.yaml (`ProjectDecl.estimated`), and only packages whose package.yaml is the survey's own run steps. A bundle (`core/estimation/bundle.py`) must give the engine's utilities from its files alone (`tests/test_estimation.py`).
 `core/estimation/fit.py` fits bundles (likelihood, derivatives, limits, errors; knows no project), and `core/estimation/estimate.py` is all around it: which cells are one number, what is held and why, the report,

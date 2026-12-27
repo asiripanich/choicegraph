@@ -145,7 +145,7 @@ With `--shadow-pricing` a school of a calibrated project takes up to a fifth mor
 ceiling`): filling every school exactly and the survey's short ways to school do not go together.
 
 `build.py` also adds five terms to work place location, one for each part of the region that a job is in, and names a second flow,
-`demand`, of the models without the loop, because [a model in a loop can't be calibrated](../../docs/calibration.md). `targets.py` downloads
+`demand`, of the models without the loop, because [a model in a loop can't be calibrated](../../docs/calibration-targets.md#a-project-with-a-demand-and-supply-loop). `targets.py` downloads
 the targets from MTC's repository, which states no licence, so they are not in this one.
 
 ## What differs from mtc_small

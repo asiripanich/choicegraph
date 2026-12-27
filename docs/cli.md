@@ -1,15 +1,15 @@
 # Command line
 
-**Every `choicegraph` command, with its options.** The ones you use most are `lint` (check a project without
-data), `run`, and `explain` (why a choice was made). `choicegraph COMMAND --help` prints the same options.
+**Every `choicegraph` command, with its options.** You use `lint`, `run` and `explain` most. `choicegraph COMMAND --help`
+prints the same options.
 
-```console
-$ choicegraph --help
-```
+**Coming from ActivitySim:** `choicegraph run` takes the place of `activitysim run`, and `choicegraph new` that of
+`activitysim create`. [The other names](activitysim-users.md#running) are side by side on a page of their own.
 
-`python -m choicegraph` works the same when the command isn't on your path.
-
-`choicegraph --version` prints the installed version.
+| on other pages | what it holds |
+|---|---|
+| [What a run writes](run-output.md) | the run's folder, the time and memory of each step, a run that fails, and how to keep less |
+| [The browser app](ui.md) | everything about `choicegraph ui` |
 
 | command | reads | does |
 |---|---|---|
@@ -41,23 +41,44 @@ $ choicegraph --help
 :file: _generated/showcase/workflow.html
 ```
 
+
+## Every command
+
+`choicegraph --version` prints the installed version. `python -m choicegraph` works the same when the command isn't on
+your path. A flag is written in full: `--sample`, not `--samp`.
+
 A script can tell how a command ended from its exit code. Errors go to stderr, and what a command was asked for to stdout.
 
 | exit code | the command |
 |---|---|
 | 0 | did what it was asked |
-| 1 | started a run that failed, or checked something and found a problem (`lint`), a stale step (`status`), a kernel that does not compile (`compile`) or something to look into in an import (`compare activitysim`) |
+| 1 | started a run that failed, or found something: a problem (`lint`), a stale step (`status`), a kernel that does not compile (`compile`), a difference to look into (`compare activitysim`) |
 | 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems |
 | 130 | was stopped with Ctrl-C |
 | 141 | stopped as nothing read its output any more, such as `choicegraph list \| head -3` |
 
-A flag is written in full: `--sample`, not `--samp`. A command that reads a project takes the flags of [`run`](#run) that change what it
-reads, such as `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir` and `--skims-dir`; `choicegraph COMMAND --help` lists the ones it takes.
+These flags mean the same in every command that takes them:
 
-The output on this page is from `examples/mtc_small`, the MTC example, run on the whole region
-with 50,000 households (`examples/mtc_region`, which extends it). What needs no data
-(`lint`, `graph`, `coefficients`) the docs build runs itself; what needs a run is captured
-from one (`docs/capture_mtc_loop.py` makes it again).
+| flag | meaning |
+|---|---|
+| `--packages a,b` | only these packages |
+| `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
+| `--scenario NAME` | with [`scenarios/NAME.yaml`](scenarios.md) applied, or [a scenario file elsewhere](scenarios.md#a-file-that-is-not-in-scenarios) |
+| `--sample 1000` | the households to use: a number or a percent of them at random, ids (`"[12, 15]"`), a CSV or Parquet file of ids, or `all`. Default: [`sample:`](models/inputs.md#run-on-a-sample), else all |
+| `--inputs-dir FOLDER` | the folder of the input files, instead of the project's `inputs/` |
+| `--skims-dir FOLDER` | the folder of the skim stores, instead of the inputs folder |
+| `--option name=value` | an [option of the project's own](#the-project-s-own-options), repeatable |
+| `--cores N` | the most cores to use, threads and processes together. Default: `cores:` in [local.yaml](#local-yaml), else every core. [How it works](workers-memory-chunks.md#cores-cores) |
+
+The output on this page is from the MTC example, most of it run on the whole region with 50,000 households
+(`examples/mtc_region`).
+
+## Finding the project and the run
+
+- **A project** left out is the nearest folder, at or above this one, that holds a project.yaml.
+- **A run** is a folder or a name. A path that exists wins, else it is `runs/NAME` of that project. So `choicegraph explain
+  base tour_mode_choice` and `choicegraph run --from base --name base2` work from inside the project.
+- One run of several seeds is `base/seed_3`, and one of a study `fares_and_fuel/base_007`.
 
 ## Colours
 
@@ -71,7 +92,6 @@ On a terminal, what a command prints is in colour, and a colour means the same i
 :file: _generated/showcase/colours.html
 ```
 
-Green is good or more, red is bad or less, yellow asks you to look, light blue is what to type or open next, and dim text can wait.
 `lint` on a project with a misspelt constant:
 
 ```{literalinclude} _generated/showcase/lint-problems.txt
@@ -79,49 +99,41 @@ Green is good or more, red is bad or less, yellow asks you to look, light blue i
 :class: cg-wrap
 ```
 
-| Where the output goes | What it gets |
-|---|---|
-| a terminal | colour |
-| a file, a pipe, a run's `run.log` | plain text, the same words |
-| a terminal, with `NO_COLOR=1` set | plain text |
-| a file or a pipe, with `FORCE_COLOR=1` set | colour, for a CI log that shows it |
-
-The words and the signs say everything by themselves, so nothing is lost without the colours.
+A file, a pipe and a run's `run.log` get the same words as plain text. Set `NO_COLOR=1` for plain text on a terminal too, or
+`FORCE_COLOR=1` for colour in a file or a pipe, such as a CI log that shows it.
 
 ## lint
+
+Checks a project without its data. It exits with 1 when it finds a problem.
 
 ```{literalinclude} mtc_loop_output/lint.txt
 :language: console
 ```
 
-Checks each YAML file against its [schema](#schema) (a key that no loader reads,
-such as a misspelt `nestz:`, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
-attributes, links named by `link:`, measures read and published, and Python steps
-(read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, `--estimation NAME` an [estimation](estimation.md) and its survey project, and `--flow NAME` one flow of `run:`. `--scenario NAME` checks
-the project with [a scenario](scenarios.md) applied, and `--option`, `--sample`, `--inputs-dir` and `--skims-dir` say what a [run](#run) with them would read.
-`--blocks` also shows the phase each step has in [a run in blocks](workers-memory-chunks.md), and what such a run cannot do. `--calibration NAME`
-also checks `calibrations/NAME/calibration.yaml` against the project, prints what it will do and writes
-`calibrations/NAME/parameters.csv`, a row for every cell that may move ([calibration](calibration.md#2-check-it)). A note names the coefficients the specs use that are
--999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
+| option | meaning |
+|---|---|
+| `--verbose` | also list the files the project replaces and adds, the columns the inputs must hold, and why a model has no [compiled kernel](models/spec.md) |
+| `--blocks` | also show the phase of each step in [a run in blocks](workers-memory-chunks.md#blocks-blocks), and what such a run cannot do |
+| `--calibration NAME` | also check [a calibration](calibration.md#2-check-it), print what it will do, and write its `parameters.csv`, a row for every cell that may move |
+| `--estimation NAME` | check [an estimation](estimation.md) and its survey project instead |
+| `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)) |
 
-`--verbose` adds what is rarely needed: the files the project replaces and adds, how many columns the inputs must
-hold, and what each model's [compiled kernel](models/spec.md) is given from NumPy, or why it has no kernel, so you
-see before a run that NumPy will compute its utilities.
+What it checks:
 
-Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of `run:`
-runs is a problem, and a coefficient row that no term reads is a note. So is a spec or a CSV of coefficients that nothing reads in a
-project that `extends:` another, such as a copy with a misspelt name or in another folder, a folder of `packages/` with nearly the name of a package
-that runs, and a scheduling model with no
-[`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
+- **The YAML files**, against their [schema](#schema): a key that nothing reads, such as a misspelt `nestz:`, is a problem, and so
+  is a key written twice.
+- **The names**: entities, links, attributes, measures, and the columns that specs and Python steps read. It reads the source of
+  a Python step and does not run it.
+- **Mistakes that look fine and quietly do nothing.** Steps that no flow runs are a problem. These are notes: a coefficient row
+  that no term reads, and, in a project that extends another, a spec or a CSV of coefficients that nothing reads and a folder of
+  `packages/` with nearly the name of a package that runs. So is a scheduling model with no
+  [`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
+- **The files that are there.** Lint reads the header of each file under `inputs:` and the list of matrices of each
+  [skim store](skims.md), and names the [columns](models/inputs.md#what-the-models-need-from-inputs), tables and skims that a step
+  needs and they lack.
 
-A project that `extends:` another starts with the chain, and with `--verbose` the files it replaces and adds
-(`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
-columns to the tables of the one below it, and lint lists them by table (`adds columns to activitysim extension's tables: zones +25 (...)`).
-The steps that `steps:` in project.yaml adds, moves, takes out or changes are listed too (`packages/activitysim: steps: places cdap; takes out free_parking; changes school_location, workplace_location`).
-
-Each problem is one line, told once however many steps read the file it is in. It starts with the file and line it
-points at, so an editor or terminal can jump there, and names the nearest name for a misspelt one:
+A problem is one line. It starts with the file and line, so an editor or a terminal can jump there, and names the nearest
+name for a misspelt one:
 
 ```console
 $ choicegraph lint my_project
@@ -131,18 +143,15 @@ my_project: 3 problems
   - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set
 ```
 
-The line is the deepest key the message names (`tour_mode.nests.auto` above); a
-problem that names no key gives the file alone. Errors raised while loading a
-project (`choicegraph run`, `load()`) carry the same prefix, and the error's
-`.file` and `.line` hold it for code. A value of the wrong type is told the same way by every command that loads the
-file: `project.yaml:3: seed: expected an integer, got a string`. When a package or a spec does not load, lint says in a note what it could not
-check because of that, rather than complaining of what that file would have declared.
+Every command that loads a project says a mistake this way. In Python the error has the place in `.file` and `.line`. When a
+file does not load, a note says what could not be checked because of that.
 
-Lint loads no data. When every [skim store](skims.md) that `project.yaml` names is
-already there, it also reads their manifests and reports skims a step reads that no
-store holds; `--skims-dir FOLDER` says where the stores are, as for `run`. It also reads the
-header of each file that `inputs:` names (never its rows) and reports the columns the steps read
-that a file lacks, and the tables with no entry ([what the models need from inputs](models/inputs.md#what-the-models-need-from-inputs)).
+**Notes** come first and do not fail the check. They also name an [attribute](models/spec.md#attributes) that is never used, that
+only one alternative has or that an alternative overrides, coefficients of -999 or lower (use
+[`availability:`](models/spec.md#when-a-chooser-can-t-choose)), and a [`map:`](models/inputs.md#the-shapes-of-the-zones) file that is not there.
+
+A project that [extends](concepts/changing-a-project.md#extending-another-project) another starts with the chain, the columns that its
+`entities.yaml` adds to each table, and the steps it adds, moves, takes out or changes.
 
 (what-a-run-needs)=
 **What a run needs that is not on this machine yet** has a list of its own: input files, skims, and Python packages that a step needs,
@@ -163,14 +172,13 @@ mtc_small: not on this machine yet, and a run needs it:
 mtc_small: no problems in 2 packages and 33 models (names and links checked; data is not loaded)
 ```
 
-(The paths are written whole, so a command works from any folder; `...` shortens them here.) The exit code stays 0, so a project can be checked before its data arrives. A run makes the same check and stops at once, before its first
+The exit code stays 0, so you can check a project before its data arrives. A run makes the same check and stops before its first
 step. The commands of the files are the project's own, under [`fetch:`](models/inputs.md#say-where-the-files-come-from).
 
-Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
-that is never used, that only one alternative has, or that an alternative's own entry
-overrides, and a file of [`map:`](models/inputs.md#the-shapes-of-the-zones) that is not there.
-
 ## config
+
+Prints each setting of project.yaml as it resolves over the projects it [extends](concepts/changing-a-project.md#extending-another-project), and
+the file it came from. It loads no data.
 
 ```console
 $ choicegraph config examples/mtc_small
@@ -184,14 +192,13 @@ extends activitysim/mtc: .../extensions/activitysim/projects/mtc
   ...
 ```
 
-Prints each key of project.yaml as it resolves over the projects it
-[extends](concepts/packages.md#extending-another-project), each option and each `inputs:` entry on its own
-row, each [constant](models/inputs.md#constants) as `constants.<name>`, and the file the value came from: the project's own project.yaml, a parent (named as
-`extends:` names it), `local.yaml`, the command (`--option`, `--sample`, `--inputs-dir` and `--skims-dir`, given as for [`run`](#run)), or `(default)`. It loads no
-data and runs nothing. `--scenario NAME` shows the project with [a scenario](scenarios.md) applied, each value
-it changes named as `scenarios/NAME.yaml`; `NAME` may also be the path of a scenario file.
+Each option, each `inputs:` entry and each [constant](models/inputs.md#constants) (`constants.<name>`) has a row. The last column is the
+project's own project.yaml, a parent, `local.yaml`, a scenario, the command, or `(default)`. It takes `--scenario`, `--option`, `--sample`,
+`--inputs-dir` and `--skims-dir`, to show the project as a run with them would see it ([shared flags](#every-command)).
 
 ## new
+
+Makes a project folder with every file of a starter, yours to change ([what is in it](quickstart.md#1-install-and-make-a-project)).
 
 ```console
 $ choicegraph new my_city --from mtc
@@ -199,15 +206,15 @@ made my_city: a copy of mtc; its models and their coefficients are in my_city/pa
 next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
 ```
 
-Makes the folder `my_city`, a project with every file of the starter, yours to change ([what is in it](quickstart.md#1-install-and-make-a-project)).
+| option | meaning |
+|---|---|
+| `--from STARTER` | copy a starter (`mtc`, `sandag` or `extension/starter`; default `mtc`) or a project folder |
+| `--extends STARTER` | [hold only what you change](#hold-only-what-you-change), and read the rest from the starter or project folder |
 
-`--from` is a starter (`mtc`, `sandag`, or `extension/starter`; `mtc` when left out) or a project folder. A copy of a project
-folder has its segments, scenarios, studies, calibrations and estimations too, and leaves its data, its runs and `local.yaml`
-behind. When that project [extends](concepts/packages.md#extending-another-project) another, the copy is one project with the
-files of both.
-
-At its end, `project.yaml` lists the settings that people change most and that it doesn't have yet, as comments. Take the
-`# ` off a line to use it:
+- **The folder** must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/` and `local.yaml` out of Git.
+- **A copy of a project folder** has its segments, scenarios, studies, calibrations and estimations too, but not its data, runs or
+  `local.yaml`. If that project extends another, the copy is one project with the files of both.
+- **`project.yaml` ends with the settings that people change most**, as comments. Take the `# ` off a line to use it:
 
 ```yaml
 # sample: 10%                      # run on some of the households: a percent, or how many
@@ -216,11 +223,7 @@ At its end, `project.yaml` lists the settings that people change most and that i
 #   write_trip_matrices: null
 ```
 
-A project that others start from can add lines to that list: write them in `new.yaml` beside its `project.yaml`, as a project
-that extends it would. The starters list their input files and a step this way.
-
-The folder must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/` and `local.yaml` out of Git. `new` also prints
-the line to run `choicegraph skills install` for the agents that write specs.
+A project that others start from can add lines to that list: write them in a `new.yaml` beside its `project.yaml`.
 
 ### Hold only what you change
 
@@ -229,8 +232,7 @@ $ choicegraph new my_city --extends mtc
 made my_city: extends mtc, and holds only what you change
 ```
 
-`--extends` in place of `--from` makes a project that reads the starter (or a project folder) each time and holds only your
-changes. Its `project.yaml` says `extends: activitysim/mtc`, with the same settings below it as comments.
+Its `project.yaml` says `extends: activitysim/mtc`, so the starter is read each time.
 
 | | `--from mtc` | `--extends mtc` |
 | --- | --- | --- |
@@ -244,102 +246,110 @@ starter, make a new copy with it and compare the two: `git diff --no-index my_ci
 
 ## copy
 
+In a project that [extends](concepts/changing-a-project.md#extending-another-project) another, copies a step's spec and coefficients CSV into the
+project's own `packages/`, to edit them there.
+
 ```console
 $ choicegraph copy tour_mode_choice
 copied packages/activitysim/models/tour_mode_choice.yaml (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)
 copied packages/activitysim/models/tour_mode_choice.csv (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)
 ```
 
-For a project that [extends](concepts/packages.md#extending-another-project) another: copies the files of a step into the
-project's own `packages/`, to edit them there: `models/<step>.yaml` and the CSV with
-its coefficients. The project then reads its own copy in place of its parent's, for every step that reads the file. The
-other files the spec names, such as the spec that draws its sample, stay the parent's; copy one of those by its own name
-(`choicegraph copy trip_destination_sample`). A file that is already there is left as it is. Delete the copies to go back
-to the parent's. It takes several steps at once, and `--project FOLDER` for a project elsewhere.
+It takes several steps at once, and `--project FOLDER` for a project elsewhere.
 
-Often less will do: `steps:` in project.yaml [changes a step's settings](concepts/packages.md#changing-one-step), and
-`coefficients:` [a few coefficients](concepts/packages.md#changing-a-few-coefficients).
+- Every step that reads the file then reads your copy. Delete the copies to go back to the parent's.
+- A file that is already there is left as it is.
+- Other files the spec names stay the parent's. Copy one of those by its own name (`choicegraph copy trip_destination_sample`).
+
+Often less will do: `steps:` in project.yaml [changes a step's settings](concepts/changing-a-project.md#changing-one-step), and
+`coefficients:` [a few coefficients](concepts/changing-a-project.md#changing-a-few-coefficients).
 
 ## import
 
+Makes a project from an ActivitySim configs folder, and writes `OUT_DIR/import_report.md` with what it could not convert and why.
+[Import your ActivitySim configs](import-activitysim.md) is the guide.
+
 ```console
-$ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [--name NAME]
+$ choicegraph import activitysim CONFIGS_DIR OUT_DIR
 ```
 
-Makes a project folder from an ActivitySim configs folder, and writes `OUT_DIR/import_report.md` with
-what it could not convert and why. `OUT_DIR` is a new folder: one that holds files is refused, so an import never writes
-over an edit. [Import your ActivitySim configs](import-activitysim.md)
-says what becomes what.
+| option | meaning |
+|---|---|
+| `--configs-dir DIR` | more configs folders, as the later `-c` flags of `activitysim run`: a file is taken from the first folder that has it |
+| `--name NAME` | the project's name |
+
+`OUT_DIR` is a new folder. One that holds files is refused, so an import never writes over an edit.
 
 ## compare
+
+Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: summaries, trips, roads, and the time and
+memory of each run. It prints what changed most and writes every table to `runs/NAME/compare/`. It loads no model.
 
 ```console
 $ choicegraph compare dearer_driving
 $ choicegraph compare dearer_driving --base b2
-$ choicegraph compare seed7 --anyway
-$ choicegraph compare dearer_driving,fast_transit
 $ choicegraph compare dearer_driving,fast_transit --segment low_income
 ```
 
-| | |
+| give | to compare |
 | --- | --- |
-| `compare dearer_driving` | with `runs/base`, or the run that `run --base` gave it |
+| `dearer_driving` | with `runs/base`, or the run that `run --base` gave it |
+| `a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each |
+| `STUDY` | a [study](studies.md): its own runs of the project and of its scenarios, each result with its range |
 | `--base b2` | with `runs/b2`. `--base STUDY/base_000` is a study's own run of the project as it is |
-| `compare a,b,c` | [several runs](scenarios.md#several-scenarios-at-once) in one table, a column each |
-| `compare STUDY` | a [study](studies.md): its own runs of the project and of its scenarios, each result with its range |
-| `--segment low_income` | for a [segment](segments.md) of the project's `segments.yaml` |
+| `--segment low_income` | a [segment](segments.md) of the project's `segments.yaml` |
 | `--models` | what every model chose too, of one run; several runs, a segment and a study have it anyway |
-| `--anyway` | also runs of different households or seeds |
+| `--anyway` | also runs of different households or seeds, which are refused otherwise |
 
-With several runs, the command exits with 1 when one of them can't be shown.
-
-Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
-trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
-It writes them as CSV to `runs/NAME/compare/` and prints the totals and the summaries that changed most.
-Households that either run skipped are left out of both. It loads no model; it exits with 2 when a run is
-missing or did not finish, and when the runs are of different household samples or seeds (`--anyway` compares
-those too). A `note:` line names each other thing the runs were told differently, such as an option, a file edited
-between the two runs that the scenario does not change itself, or another version of choicegraph.
+Households that either run skipped are left out of both. A `note:` line names whatever else differs between the runs: an option,
+a file edited in between, or the version of choicegraph. The command exits with 2 when a run is missing or did not finish. With
+several runs it leaves that one out and exits with 1.
 
 ## compare activitysim
+
+Holds a project against a finished ActivitySim 1.6 run. Each model runs from ActivitySim's own tables with the random numbers
+ActivitySim drew, and every choice and column that differs is listed.
 
 ```console
 $ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR
 $ choicegraph compare activitysim ASIM_OUTPUT OUT_DIR --model stop_frequency
 ```
 
-Holds a project against a finished ActivitySim 1.6 run. It runs each model of the project from ActivitySim's own tables,
-as they stood just before ActivitySim ran that model, with the random numbers ActivitySim drew, and lists every choice
-and every column that differs. `ASIM_OUTPUT` is the run's output folder and `OUT_DIR` the project (left out, the one of
-this folder). `--model` compares that model alone and prints the utilities of the first choices that differ;
-`--base-seed` is the run's `rng_base_seed`, if it had one, and `--inputs-dir` and `--skims-dir` say where the data is, as for [`run`](#run).
+`ASIM_OUTPUT` is the run's output folder, and `OUT_DIR` the project.
 
-The differences go to `differences.csv` and `columns.csv` in `compare-activitysim/`, or in the folder of `--out`. The
-command ends with 0 only when nothing is left for you to look into: all that was compared is the same, but for rounding and
-faults of ActivitySim's own, which the report counts and names. It ends with 1 for any other difference, for a choice that
-others had to make, for a model that the project lacks or that could not run, for a step of your own that changes what
-ActivitySim's models left or what a compared model reads, and for steps in another order. It ends with 2 when the two cannot
-be compared. The first lines say how many models were not compared, and the end of the report says why, and what is not
-known of a run without its `activitysim.log`: a 0 says nothing of those.
-[Check that it chooses the same](import-activitysim.md#6-check-that-it-chooses-the-same) says how to run ActivitySim for
-it, how to find a difference's cause, and what it does not compare.
+| option | meaning |
+|---|---|
+| `--model NAME` | this model alone, with the utilities of the first choices that differ; repeatable |
+| `--base-seed N` | the ActivitySim run's `rng_base_seed`, if it had one |
+| `--out FOLDER` | where `differences.csv` and `columns.csv` go (default `compare-activitysim/`) |
+| `--inputs-dir`, `--skims-dir` | where the data is ([shared flags](#every-command)) |
+
+It exits with 0 when nothing is left for you to look into, with 1 when something is, and with 2 when the two cannot be compared.
+[Check that it chooses the same](import-check.md#check-that-it-chooses-the-same) says how to run ActivitySim for it, what each
+exit code covers, how to find the cause of a difference, and what it does not compare.
 
 ## estimate
 
+Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
+[Estimation](estimation.md) is the guide.
+
 ```console
+$ choicegraph lint my_project --estimation modes      # check it, with no data loaded
 $ choicegraph estimate modes my_project
 $ choicegraph estimate modes my_project --accept
 ```
 
-Experimental. Fits the coefficients that `estimations/modes/estimation.yaml` names to what a survey's people chose
-([estimation](estimation.md)). It writes what each model computes on the survey's tables and a `report.md` to
-`runs/modes/estimation/`, and the new values as the scenario `modes_estimated`. `--accept` makes the values of the last fit the
-project's own, without fitting again. `--bundle-only` writes the data and fits nothing.
+| option | meaning |
+|---|---|
+| `--accept` | make the values of the last fit the project's own, without fitting again |
+| `--bundle-only` | write what each model computes on the survey, and fit nothing |
 
-It exits with 1 when the check finds a problem, a model has no chooser it can use or a fit does not settle.
-`choicegraph lint my_project --estimation modes` checks the estimation without data.
+It writes a `report.md` and the data of each model to `runs/NAME/estimation/`, and the new values as the scenario `NAME_estimated`. It
+exits with 1 when the check finds a problem, a model has no chooser it can use or a fit does not settle.
 
 ## list
+
+Lists the project's saved runs, one line each. The runs of several seeds, or of a [study](studies.md), are one line with their count.
 
 ```console
 $ choicegraph list
@@ -348,117 +358,109 @@ base            finished  2026-12-16 09:12  612.0    6.4      50000   -         
 dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB
 ```
 
-One line per run folder of the project (`runs/*/run.json`). The runs of several seeds, or of a [study](studies.md), are one
-line with their count.
-A run whose process is gone without writing its end shows as `stopped`. Deleting a run is `rm -r runs/NAME`.
-
-### Finding the project and the run
-
-A command that takes a project (`run`, `lint`, `config`, `graph`, `compile`, `tables`, `schema`, `trace`, `list`)
-uses the project this folder is in, the nearest folder at or above it that holds a project.yaml (as git
-finds its root), when none is given. A command that takes a run (`explain`, `status`, `run --from`) takes a
-folder or a name: a path that exists wins, else `runs/NAME` of that project. So
-`choicegraph explain base tour_mode_choice`, `choicegraph status` (the run `base`) and
-`choicegraph run --from base --name base2` work from inside the project. One run of several seeds is `base/seed_3`, and one of
-a study `fares_and_fuel/base_007`.
+A run whose process is gone without writing its end shows as `stopped`. To delete a run, delete its folder: `rm -r runs/NAME`.
 
 ## status
 
+Says which steps of a saved run an edit made stale, and why. It loads no data, and exits with 1 when a step is stale.
+
 ```console
-$ choicegraph status runs/base
+$ choicegraph status base
 runs/base: 2 of 3 steps stale against /work/city
   tour_mode      spec changed: tour_mode.yaml
   accessibility  after tour_mode
 ```
 
-Says which steps of a saved run an edit made stale (`choicegraph status base` does the same). A run records a hash of the files each step
-read, of its settings and of what is declared of the columns it read; status works them out again, loads no data, and
-lists a step when they changed or a step it depends on is stale (the arrows of [`graph`](#graph)):
-
-| An edit to | makes stale |
+| option | meaning |
 |---|---|
-| a step's spec, a CSV or another spec that it names (coefficients, probabilities, alternatives, logsums, a sample), its Python, its settings | the step, and what depends on it |
+| `--flow NAME`, `--scenario NAME` | compare the run with this flow or scenario, instead of its own |
+| `--json` | print the list as JSON (a step is `activitysim.tour_mode_choice`) |
+
+Without a run it takes `base`. A project folder after the run compares against that project, instead of the one the run was made from.
+
+| an edit to | makes stale |
+|---|---|
+| a step's spec, a CSV or another spec that it names, its Python, its settings | the step, and what depends on it |
 | a constant | the steps that read it: by name, in their Python, or in the formula of a derived column |
-| what a table declares, in the `entities.yaml` or `package.yaml` of any package: a derived column's formula, a link, a `draw:` | the steps of any package that read it, and a step with a `prepare: python:` function, which counts as reading every table |
-| `run:`, to add a package | each of its steps (`new step`), and the steps that read a whole table to which it adds a column. A run of `--packages` is compared with those packages alone, and the steps that only another flow runs are left out |
-| a column's unit, limits or description, a table's `checks:`, a comment in `entities.yaml` | nothing: they change no result |
-| project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:`, `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
+| what a table declares: a derived column's formula, a link, a `draw:` | the steps of any package that read it |
+| `run:`, to add a package | its steps, and the steps that read a whole table to which it adds a column |
+| the run order | every step from the first difference |
+| a step in a loop | the whole loop |
+| project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:` or `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
+| a column's unit, limits or description, a table's `checks:`, a comment | nothing: they change no result |
 | the input data, the skims, `summaries.yaml` | nothing: status does not look at them |
-| choicegraph itself | nothing: status names the version that made the run when it is another |
+| choicegraph itself | nothing, but status names the version that made the run |
 
-Nothing says which columns a [`prepare: python:`](models/prepare.md#the-prepare-block) function reads, so an edit to
-what any table declares, or to a constant in a formula there, makes its step stale, and so does a stale step before it that
-writes anything (a column, a model's choices, a published measure). The same goes for a step whose code runs
-[the models of other steps](models/steps.md#steps-that-use-other-models) (`step.sandbox()`, `step.other_step()`,
-`activitysim.disaggregate_accessibility`). An edit to the files of those models makes that step stale too: of the models
-that the code names there (`sandbox.model("workplace_location")`), itself, by a constant or a loop, or from its `with:`, and
-of every model when it does not say which, as with `f"{purpose}_location"`.
+A run of `--packages` is compared with those packages alone. Of a run that failed or was stopped, the latest checkpoint is compared,
+and the steps it did not get to are stale (`did not run`). Without a checkpoint there is nothing to compare.
 
-A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
-from the first difference stale. Of a run that failed or was stopped, its latest checkpoint is compared, and the steps that it did not get to are
-stale (`did not run`); without a checkpoint there is nothing to compare.
-It exits with 1 when anything is stale, and `--json` prints the list (a step is `activitysim.tour_mode_choice`). The project defaults to the
-one the run was made from; pass another folder after the run to compare against it. The flow and the scenario are the run's own too;
-`--flow NAME` and `--scenario NAME` compare it with another.
+<details>
+<summary>Steps that may read anything</summary>
 
-A finished run also holds `graph.html`, the [interactive graph page](#the-interactive-page) of the project it ran.
+- **A step with a [`prepare: python:`](models/prepare.md#the-prepare-block) function.** Nothing says which columns it reads. So it is
+  stale after an edit to what any table declares or to a constant in a formula there, and after any stale step before it that
+  writes something.
+- **A step whose code runs [the models of other steps](models/steps.md#steps-that-use-other-models)** (`step.sandbox()`,
+  `step.other_step()`, `activitysim.disaggregate_accessibility`). The same holds, and an edit to the files of those models makes it
+  stale too. When the code does not name the model outright, as with `f"{purpose}_location"`, an edit to any model does.
+
+</details>
 
 ## trace
+
+Says where a column comes from: the steps that write it and the steps that read it, in run order. It loads no data.
 
 ```console
 $ choicegraph trace tours.tour_mode examples/mtc_small
 ```
 
-Says where a column comes from and which steps use it: the steps that write it and the steps that
-read it, in run order, from what each step declares it reads and writes. No data is loaded. A step
-that adds rows to a table or reads all of it, and does not name the column too, is marked "(the whole
-table)", one that reads a derived column worked out from it "(through households.income_group)", and a step in a loop says so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
-names is refused with the nearest names. `--json` prints the lists.
-`--packages a,b` looks at these packages only.
-In the [interactive page](#the-interactive-page), `graph.html#trace=tours.tour_mode` opens on the
-column's table.
+| option | meaning |
+|---|---|
+| `--packages a,b` | look at these packages only |
+| `--json` | print the lists as JSON |
+
+A model writes its choices to the chooser table's column of its name. A step that reads all of a table, or adds rows to it, is marked
+`(the whole table)`. One that reads a column worked out from it is marked with that column, such as `(through households.income_group)`. To see
+the same in the [interactive page](#the-interactive-page), open `graph.html#trace=tours.tour_mode`.
 
 ## graph
 
+Draws the model system: its steps, tables and links. It needs no data and no Graphviz.
+
 ```console
-$ choicegraph graph examples/mtc_small
 $ choicegraph graph examples/mtc_small -o mtc_small.html
-$ choicegraph graph examples/mtc_small -o mtc_small.svg
 $ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
-$ choicegraph graph examples/mtc_small --io -o mtc_small-io.svg
 ```
 
-Without `-o` (`--out`) it prints Mermaid text. With it, the format follows the file's extension, or `--format`: `.html` is an
-interactive page to explore, `.svg` a picture, and `.dot`, `.json`, `.mmd` and `.md` work too. No format needs Graphviz or a
-network: the SVG layout is built in, and the HTML page carries all it needs.
+| option | meaning |
+|---|---|
+| `--out FILE`, `-o` | the file to write; its extension sets the format: `.html`, `.svg`, `.dot`, `.json`, `.mmd` or `.md`. Without it, Mermaid text is printed |
+| `--format NAME` | the format, whatever the extension: `mermaid`, `dot`, `json`, `svg` or `html` |
+| `--io` | in an SVG, also draw what each step chooses, chooses from and writes |
+| `--packages`, `--flow` | draw these packages, or another flow ([shared flags](#every-command)) |
 
 ### The interactive page
 
-`-o page.html` writes one file, about 240 KB, that opens in any browser.
+`-o page.html` writes one file that opens in any browser, with no network.
 <a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Graph tab](ui.md#the-graph) of
-`choicegraph ui` has the same drawing, always up to date, and opens a step to edit it.
+`choicegraph ui` has the same drawing, always up to date, and each finished run has one as `graph.html`.
 
 ![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
 
-Every step stands on the page by name. Each card is a [stage](models/steps.md#stages); read down the columns for the order they
-run in. The colour before a step is the table that it writes.
+Each card is a [stage](models/steps.md#stages); read down the columns for the order they run in. The colour before a step is the table
+that it writes. Click a step for what feeds it (blue) and what it feeds (orange), or a table for the steps that write it and those that only
+read it. **All the way** adds the steps linked through others, and the search box finds a step or a table.
 
-| to | do |
-|---|---|
-| see what feeds a step (blue) and what it feeds (orange) | click it; the panel names the columns, and each name there is a link |
-| see everything it depends on and everything it changes | **All the way** adds the steps linked through others, with a dashed line around them |
-| see which steps write a table and which only read it | click the table above the drawing |
-| find a step or a table | type its name in the search box |
-
-↻ marks the stages that a [loop](models/loops.md) repeats, and a line above the drawing says what the next pass reads from the one
-before. A dashed wire is such a step back in the run order. What a `prepare: python:` function reads besides the columns it is given
-has no wire.
+↻ marks the stages that a [loop](models/loops.md) repeats, and a dashed wire is a step back in the run order. What a `prepare: python:`
+function reads besides the columns it is given has no wire.
 
 ### Reading the SVG
 
-The SVG is for projects of a few steps; a project of dozens of steps, such as the MTC example, is
-easier to read in the interactive page. Left to right: inputs (skims, published measures), one lane per package with its
-steps numbered in run order, then the entities with link arcs between them.
+The SVG is for projects of a few steps; one of dozens is easier to read in the interactive page. Left to right it has the inputs, a
+lane for each package with its steps numbered in run order, then the entities.
+
+<details>
+<summary>What the colours mean</summary>
 
 | box | is |
 |---|---|
@@ -478,9 +480,13 @@ steps numbered in run order, then the entities with link arcs between them.
 | green (`--io`) | what a step writes: a link, a column or new rows |
 | slate (`--io`) | a table a python step reads (`reads:`) |
 
-With `--packages`, the graph shows the packages named, and with `--flow NAME` another flow of `run:` than the first.
+</details>
 
 ## compile
+
+Builds the [compiled kernels](performance.md#compiled-kernels) of the project's models before a run. `run` does the same before its
+first step, so you need `compile` only to do it ahead, or to see what an edit to a spec costs. It reads no data but the skims,
+and builds the skim store if it is not there yet.
 
 ```console
 $ choicegraph compile .
@@ -493,170 +499,108 @@ my_region: 29 kernels and 5 helpers to build
 34 of 34 kernels compiled in 56.3 s, kept in ~/.cache/choicegraph; a run on this machine now loads them (a new CPU model compiles them again)
 ```
 
-Builds, before a run, every compiled [kernel](models/spec.md) the project's models use. It reads the specs and
-loads no data. The first call of a kernel compiles it, about 40 s and 0.7 GB for the mode choice of a large
-region, so a run on a cold cache pays that inside its first steps, and so would each of several scenarios
-started together.
+| option | meaning |
+|---|---|
+| `--list` | say which kernels there are, and why a model has none, and compile nothing |
+| `--processes N` | kernels to compile at once (default 4, or the number of cores if fewer). Each takes about 0.7 GB |
+| `--cores N` | the most cores for all of them together |
+| `--packages`, `--flow`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | those of the runs that follow ([shared flags](#every-command)) |
 
-- **What it builds.** The kernel of every model whose logsum has a plan, and the few small helper kernels every
-  run shares (skim lookups, draws of choices and of zone samples). Models whose specs give one source share a kernel.
-- **How.** In separate processes at once: `--processes N`, default 4 or the number of cores if fewer.
-  `--cores N` caps the processes and their threads at N.
-- **The skim store first.** `compile` builds the skim store if it is not built yet, as a run does, because a
-  kernel is built for the types of the skims a run reads and a store keeps them as small codes. With no store
-  and nothing to build it from, it stops and says so.
-- **Where they go.** The [cache folder](performance.md#compiled-kernels), so the runs that follow load them in a fraction of a
-  second: the first run of the MTC project takes as long as the second.
-- **After a spec edit.** Run it again to see the compile cost of the edit once, up front. A kernel already in
-  the cache is reported as such.
-- **For which run.** `--flow`, `--option`, `--sample`, `--inputs-dir` and `--skims-dir`, as for [`run`](#run), when the runs that follow have them;
-  `--packages a,b` builds the kernels of these packages only.
-- **Models with no plan.** Each is listed with the reason, and a run computes its utilities in NumPy. `--list`
-  says what there is and compiles nothing.
-
-`run` does this itself before its steps (`--no-compile` skips it). It compiles the kernels the cache lacks, in
-separate processes at once, while it loads the data, and starts its steps when they are done. A skim store not
-built yet is built first, because a kernel compiles for the types of its skims.
-
-- When the cache holds them all, no process starts, and it adds about two seconds to a run of two minutes.
-- Compiling in advance, in parallel, takes about a third of the time of compiling each kernel inside the first
-  step that needs it (MTC's 29 kernels: 47 s on 4 cores, against about 150 s).
-- With `--no-compile`, a run says when a kernel compiles inside it, in one line with the model and the seconds,
-  so a cold cache on a new machine is not taken for a slow model.
-- Scenarios started together on a cold cache take a lock on a file beside the kernel's source, so each kernel
-  compiles once, in the first of them, and the others wait for it and load it.
+A model that has no kernel is computed in NumPy, with the same choices.
 
 ## run
 
-On a terminal, a run draws one screen and keeps it up to date:
+Lints the project, then runs its steps in order and saves the result to `runs/NAME`. It runs nothing if lint finds a problem.
+
+```console
+$ choicegraph run                                  # the project of this folder, saved to runs/base
+$ choicegraph run --sample 10% --name tenth
+$ choicegraph run --scenario dearer_driving --memory 16
+```
+
+On a terminal it draws one screen and keeps it up to date:
 
 ```{literalinclude} mtc_loop_output/run-screen.txt
 :language: console
 ```
 
-The table of the steps goes to `run.log` in the run's folder. In a file or a pipe (`choicegraph run PROJECT | tee out.txt`),
-and with `--verbose`, which keeps the colours, a run in one piece prints that table instead:
+In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-memory-of-each-step) instead. Either way those rows are in
+`run.log`, in [the run's folder](run-output.md).
 
-```{literalinclude} mtc_loop_output/run-table.txt
-:language: console
-:class: cg-tall
-```
+**What to run**
 
 | option | meaning |
 |---|---|
-| `--memory GB` | the memory the run may use, of its own: `16`, `16GB` or a percent of the machine's, `80%`. Default: `memory:` in [local.yaml](#local-yaml), else what is free at the start, less a margin. [How it works](workers-memory-chunks.md#memory-memory) |
-| `--packages a,b` | run a subset of packages |
-| `--flow NAME` | run another flow of `run:` than the first; the run is then named after the flow unless `--name` is given |
-| `--scenario NAME`, `--scenario FILE.yaml` or `--scenario a,b` | run the project with [`scenarios/NAME.yaml`](scenarios.md) applied, saved to `runs/NAME`, or with [a scenario file elsewhere](scenarios.md#a-file-that-is-not-in-scenarios). Several names run each in a process of its own, as many [at once](scenarios.md#memory-and-time) as fit the memory; one that fails is reported and the others still run. A loop starts from the base run's final road times when `runs/base` finished with the same seed, flow, packages, mode and options |
-| `--seeds N` | run the project, or each scenario, with N seeds: the project's `seed:` and the ones after it, saved to `runs/NAME/seed_K/`. `compare` then gives [the range of each change](scenarios.md#is-the-change-real-or-chance) |
+| `--packages`, `--flow`, `--sample`, `--option`, `--inputs-dir`, `--skims-dir` | as in [every command](#every-command). A run of another flow is named after the flow |
+| `--scenario NAME` | run [a scenario](scenarios.md#run-it), saved to `runs/NAME`. It also takes a file, `FILE.yaml`, or several names, `a,b` |
+| `--base RUN` | the base run whose road times and shadow prices a scenario starts from, [instead of `runs/base`](scenarios.md#memory-and-time) |
+| `--cold` | start a scenario's loop from the project's own skims, and its shadow prices afresh |
 | `--seed K` | the seed of the random draws, instead of project.yaml's |
-| `--at-once N` | with `--seeds` or several scenarios: how many run at the same time (default: as many as fit the memory and the cores) |
-| `--base RUN` | the base run whose final road times and shadow prices a scenario starts from, [instead of `runs/base`](scenarios.md#memory-and-time): a run's name or its folder. `compare` then puts the scenario beside that run |
-| `--cold` | start a scenario's loop from the project's own skims and its shadow prices afresh, as the base run did |
-| `--mode micro` or `--mode fractional` | individuals, or weighted segments (a step with `as:`, `link:` or `sequence:`, and some kinds, need one choice for each row: a fractional run says which steps do, and doesn't start) |
-| `--sample 1000` | the households the run uses: a number or a percent of them at random, ids (`"[12, 15]"`), a CSV or Parquet file of ids, or `all`. Default: [`sample:`](models/inputs.md#run-on-a-sample) in project.yaml, else all |
-| `--inputs-dir FOLDER` | the folder of the input files, instead of the project's `inputs/` |
-| `--skims-dir FOLDER` | the folder of the skim stores, instead of the inputs folder |
-| `--option name=value` | an option of the project's own, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. A value that is a number is read as one; `007` and `2020_10` stay as they are typed, for the name of a file. `--option save.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
-| `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run once it finishes: until then the old one is `runs/NAME.before`, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a `run.json` is ever replaced, and a run still being written is refused. A name does not end in `.before` |
-| `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries (unless [`save: {state: false}`](concepts/packages.md#what-a-run-keeps)), and the tables the run's [`write_tables`](extensions/activitysim/final-tables.md) step writes; skim versions a run writes go here too |
-| `--no-save` | keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in `runs/` |
-| `--until STEP` | stop before the step and save a checkpoint to the run's folder ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
-| `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to the run's `state/checkpoints/` folder after every step, or after the steps named (one that the run does not have is refused), as the run goes (`save: {checkpoints: all}` in `project.yaml` sets it for every run; default none) |
-| `--checkpoint-keep latest` | keep only the newest checkpoint folder |
-| `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step [`status`](#status) calls stale) |
-| `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file, a setting or a constant changed that a step of the checkpoint ran with, and when only a new run can take in what `entities.yaml` declares now ([a new column of the inputs, another `draw:`](models/call.md#carrying-on-from-a-checkpoint)) |
-| `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in local.yaml, else 120; 0: never) the run says how far it is: the blocks done, and the step and the chunk each running block is in. [What a run in blocks prints](workers-memory-chunks.md#what-a-run-in-blocks-prints-verbose-heartbeat) |
-| `--verbose` | print what otherwise only goes to `run.log`: a line for every step of every block, what the project replaces of the extensions, and the plan of the phases. On a terminal, lines take the place of the screen |
-| `--cores N` | the cores the whole run may use, threads and processes together. Default: `cores:` in local.yaml, else every core. In a container with a limit on processor time, give it. [How it works](workers-memory-chunks.md#cores-cores) |
-| `--workers N` | run N blocks of households at the same time (a number, or `auto`), for the same choices sooner. Not with `--from`, `--until` or `--checkpoint`. [How it works](workers-memory-chunks.md#workers-workers) |
-| `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. [How it works](workers-memory-chunks.md#blocks-blocks) |
-| `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
-| `--option save.state=false` | keep the results only, to save disk: once the run has finished, `state/` goes but for the shadow prices ([what a run keeps](concepts/packages.md#what-a-run-keeps)) |
+| `--seeds N` | run with N seeds, saved to `runs/NAME/seed_K`, to see [whether a change is chance](scenarios.md#is-the-change-real-or-chance) |
+| `--mode fractional` | [weighted segments](concepts/packages.md#how-choices-are-drawn) instead of individuals (`micro`, the default). The run stops at the start if a step needs one choice for each row |
+
+**How it uses the machine** ([Workers, memory and chunks](workers-memory-chunks.md))
+
+| option | meaning |
+|---|---|
+| `--memory 16` | the memory the run may use, in GB or as a percent of the machine's (`80%`). Default: `memory:` in [local.yaml](#local-yaml), else [what is free](workers-memory-chunks.md#which-option-when) |
+| `--cores N` | [the most cores](workers-memory-chunks.md#cores-cores), threads and processes together. Give it in a container with a limit on processor time |
+| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), or `auto`. Not with `--from`, `--until` or `--checkpoint` |
+| `--blocks B` | [the number of blocks](workers-memory-chunks.md#blocks-blocks), instead of the one that `--memory` or `--workers` picks |
+| `--at-once N` | how many runs go at once, with `--seeds` or several scenarios. Default: as many as fit [the memory](scenarios.md#memory-and-time) and the cores |
+| `--no-compile` | compile a kernel only when a step first needs it: for tests and quick runs on small data. A run with `--from` always does so |
+
+**Where it is saved**
+
+| option | meaning |
+|---|---|
+| `--name NAME` | save to `runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). It [replaces a run of that name](run-output.md#run-again-under-the-same-name) once it finishes |
+| `--out FOLDER` | save to exactly this folder instead, by the same rule |
+| `--no-save` | keep nothing: what the run writes goes to a temporary folder that is removed when it ends |
+
+**What it prints**
+
+| option | meaning |
+|---|---|
 | `-q`, `--quiet` | no row per step, only the start and the result |
-| `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
+| `--verbose` | lines in place of the screen: every step of every block, the plan of the phases, and what the project replaces |
+| `--heartbeat SECONDS` | how often a run in blocks [says how far it is](workers-memory-chunks.md#what-a-run-in-blocks-prints-verbose-heartbeat) (default 120, 0 for never) |
 
-The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the run printed, every step of every block, and the traceback when it failed), `progress.jsonl` (a JSON line as each step starts and ends, written while the run goes, for programs that follow it: `core/reporting/progress.py` lists the fields), the world, the choice log and each package's
-[summaries](models/summaries.md), in two folders by who reads them (a few folders are shown collapsed):
+**Checkpoints** ([how they work](models/call.md#carrying-on-from-a-checkpoint))
 
-```{literalinclude} mtc_loop_output/run-folder.txt
-:language: text
-:class: cg-tall
-```
+| option | meaning |
+|---|---|
+| `--until STEP` | stop before the step and save a checkpoint |
+| `--checkpoint all` | save a checkpoint after every step, or after the steps named: `--checkpoint a,b` |
+| `--checkpoint-keep latest` | keep only the newest checkpoint |
+| `--from RUN` | carry on from a checkpoint, through the rest of the run |
+| `--resume-after STEP` | with `--from`: carry on from the checkpoint made after this step |
 
-`outputs/` holds the files you open in other tools and is always kept: a folder for each package that writes some (`outputs/activitysim/` has the final tables, the trip matrices and `summaries/`; `outputs/aequilibrae/` has the road assignment), then the loop's record (`loop.parquet`) and the skipped households at its top. `state/` holds what choicegraph reads back (the world, the choice log, the loop's skim versions, shadow prices and checkpoints): `explain`, `Project.load`, `cg.model` and `--from` need it, and deleting it leaves every result.
+`run --from runs/base --name base2` carries on from a run that saved checkpoints. Leave the project out, and give the new run a name
+of its own: the old run is left as it was. Without `--resume-after`, it looks at [`status`](#status) and starts at the latest checkpoint before the
+first stale step. It does nothing when no step is stale, and stops when no checkpoint is early enough. It is refused when
+something changed that a step of the checkpoint ran with, and when only a new run can take in what `entities.yaml` declares
+now ([a new column of the inputs, another `draw:`](models/call.md#carrying-on-from-a-checkpoint)).
 
-`config/` is a copy of what the run was made from: `project.yaml`, `constants.yaml` (the constants resolved over the projects it extends), the input adapter, the project's own `packages/`, and the files outside them that a spec names, such as a `probabilities:` table in `inputs/` (not `local.yaml`, whose options are in `run.json`, and not extensions that ship with choicegraph, whose version `run.json` records). `Project.load(run)`, `explain` and `cg.model` read the specs and coefficients from it, so editing the project later never changes what an old run says, and a run folder that is zipped and moved still opens: outputs and config always, `explain` when `state/` is included, `cg.model` when the skim store is reachable (`choicegraph.load(run, project=PATH)` names the project folder the inputs are read from when run.json's is not there). A checkpoint has no `config/`: it is read against the live project, which is how `--from` notices an edit.
+### The project's own options
 
-`run.json` is written when the run starts (`status: running`, the process and the time) and again when it ends:
-`finished`, `failed` (with the message) or `stopped` (Ctrl-C), with the time it took, its peak memory, the seed,
-choicegraph's version and the project's git commit. `finished` is written last, when every file is there, so a run
-that was killed never says so. The project and the skim versions the run wrote are recorded
-relative to the run's folder, so a run folder can be moved and opened from anywhere.
+`--option name=value` sets a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:`
+function. Any other name is an error that gives the closest one, and nothing runs. A value that is a number is read as one, but `007` and
+`2020_10` stay as they are typed, for the name of a file.
 
-To keep a run on another disk, make `runs/NAME` a link to a folder there: a rerun keeps the link, and the run it replaces waits
-beside that folder. Machines or containers may share `runs/`:
+These names work in every project:
 
-| In `runs/NAME` there is | a run of that name |
-| --- | --- |
-| a run that ended, or one of this machine that was killed | replaces it |
-| a run of this machine that still goes | is refused |
-| an unfinished run of another machine | is refused, as nobody can say here whether it still goes: wait for it, or remove the folder |
-
-A run looks before each step whether the folder is still its own. When another run took it, it stops, and leaves the other alone.
-
-A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python
-when there is one. `run.json` has the same message, and the whole traceback is at the end of `run.log` (printed instead with `--no-save`):
-
-```console
-FAILED in block 1, step 28 of 46: activitysim.cost_per_mile
-  packages/activitysim/mine.py, line 2, in cost_per_mile
-    return households.select("household_id", cost_per_mile=households["no_such_column"])
-  ColumnNotFoundError: "no_such_column" not found
-full traceback: runs/base/run.log
-```
-
-Each step prints one row when it ends: the time of day, its number in the package, how long
-it took, the choice rows it logged, the memory held, and `engine`: what computed the
-step's sub-models, `kernel` (compiled), `numpy` or `mixed`, and empty for a step that
-computes none. `chunks` is how many chunks of rows the step worked through
-([`chunk_mb`](workers-memory-chunks.md#chunks-chunk_mb)), blank when it took all its rows at once. A step that is still
-going after 10 seconds prints `running`, and the chunk it is in. In a [loop](models/loops.md), each pass has a heading and ends
-with how far demand moved.
-
-- `memory` is the run's own. It leaves out the parts of files that are in memory, which are
-  mostly [skims](skims.md) that runs on one machine share, so it is close to what each
-  further run adds.
-- `peak` is the most that `memory` has been so far, also between two rows.
-- On Windows both are the memory the run has asked for ("Commit size" in Task Manager), which is more than it
-  uses. On macOS both can be several times too high, because the system keeps memory that the run has freed and
-  still counts it. Start the run with `MallocLargeCache=0` in front to see what it really uses.
-- `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine computed (NumPy
-  computes utilities for steps under 4,096 pairs on purpose), and `kernel_note`, why a kernel was refused,
-  as `model: reason`. `numpy` with a note means a model fell back; without a note, it was
-  too small to need a kernel. A blank `engine` means the step computes no utilities.
-
-The same rows go to the run's `steps.csv`, `-q` or not, so you can compare time and
-memory between scenarios:
-
-```{literalinclude} mtc_loop_output/steps.txt
-:language: text
-```
-
-A project that Python opened and runs (`project.simulate()`) prints nothing by default. To see the same rows, turn
-on Python's logging first (`project.progress.frame()` holds them as a table either way):
-
-```python
-import logging
-
-logging.basicConfig(level=logging.INFO, format="%(message)s")
-```
-
-`run` lints first and runs nothing if lint finds a problem. It writes each step's
-choices to disk as it goes, so memory holds one step's choices at a time (see
-[the choice log](concepts/choice-log.md#on-disk)).
+| option | meaning |
+|---|---|
+| `--option save.reasons=1%` | whose reasons to keep: `all`, `none`, a percent, or `"{households: [1001]}"` ([the choice log](concepts/choice-log.md#whose-reasons-are-kept)) |
+| `--option save.margin=true` | keep how far ahead of the runner-up each choice came ([when it helps](concepts/choice-log.md#how-big-it-is)) |
+| `--option save.state=false` | keep the results only, to save disk ([what a run keeps](run-output.md#what-a-run-keeps)) |
+| `--option kernels=require` | stop when a model that should have a compiled kernel has none, instead of using NumPy: for tests and benchmarks |
 
 ## calibrate
+
+Moves the coefficients that a calibration file names until its [targets](calibration-file.md#targets) are met, and keeps the result as the
+[scenario](scenarios.md) of the calibration's name. [Calibration](calibration.md) is the guide.
 
 ```console
 $ choicegraph lint . --calibration work_modes      # what it will do, with no data loaded
@@ -664,33 +608,27 @@ $ choicegraph calibrate work_modes                 # calibrations/work_modes/cal
 $ choicegraph calibrate work_modes --accept        # make what it found the project's own
 ```
 
-Moves the coefficients a calibration file names until its [targets](calibration.md#targets) are met, and keeps the
-result as the [scenario](scenarios.md) of the calibration's name. [Calibration](calibration.md) is the guide.
-
-| Option | What it does |
+| option | meaning |
 | --- | --- |
-| `--sample`, `--inputs-dir`, `--skims-dir`, `--option` | as for [`run`](#run), for the passes and the saved run |
-| `--passes N` | reruns at most (the file's `passes:`, or 6) |
-| `--resume` | carry on from the last pass of this calibration, when it was stopped, failed or used up its passes ([how](calibration.md#carry-on-a-calibration-that-stopped)). `--passes` counts the ones done too, and the options of the run are the ones it had |
-| `--name RUN` | the saved run's name, when it is not the calibration's (`runs/<name>`) |
-| `--cores N` | the most cores to use |
-| `--accept` | run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into `coefficients/<model>.csv`, which `coefficients:` in `project.yaml` then names. A value that `coefficients:` gives already changes there. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from |
+| `--passes N` | reruns at most (default: the file's `passes:`, or 6) |
+| `--resume` | [carry on](calibration.md#carry-on-a-calibration-that-stopped) from the last pass, with the options the run had. `--passes` counts the ones done too |
+| `--accept` | run nothing: write the moved cells into [the project's own coefficients](calibration.md#5-keep-it) and delete the scenario. Refused when one of those cells was edited since |
+| `--name RUN` | the saved run's name, instead of the calibration's |
+| `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--cores` | for the passes and the saved run ([shared flags](#every-command)) |
 
 The saved run is a full run with the best pass's shifts. Its `calibration/` folder has the report
 ([what it holds](calibration.md#4-look-at-what-it-did)).
 
 ## study
 
+Runs `studies/NAME.yaml`: the project as it is, then once with every draw of its uncertain numbers, and the same for its scenarios. It
+prints the range of each main result and the input that moves it most. [Studies](studies.md) is the guide.
+
 ```console
-$ choicegraph study
+$ choicegraph study                                # list the project's studies
 $ choicegraph study fares_and_fuel --plan
 $ choicegraph study fares_and_fuel
 ```
-
-Runs `studies/NAME.yaml`: the project as it is, then once with every draw of the numbers that the file says are uncertain,
-and the same for its scenarios. It prints the range of the main results and the input that moves each most, and writes every
-result to `runs/NAME/`. [Studies](studies.md) says how to write the file and read the results. Without a name it lists the
-project's studies.
 
 | option | meaning |
 |---|---|
@@ -699,13 +637,14 @@ project's studies.
 | `--again` | make every run again: needed once the project or a range has changed |
 | `--at-once N` | how many runs go at the same time (default: as many as fit the memory and the cores) |
 | `--memory GB` | the memory all its runs may use together |
-| `--flow NAME`, `--sample 1000`, `--inputs-dir`, `--skims-dir`, `--option name=value`, `--cores N` | as for [`run`](#run), for every run |
+| `--flow`, `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--cores` | for every run ([shared flags](#every-command)) |
 
-It exits with 1 when a run failed. The same command then tries that run again, and makes any run that is missing.
+It writes every result to `runs/NAME/`, and exits with 1 when a run failed. The same command then tries that run again, and makes any run
+that is missing.
 
 ## local.yaml
 
-A file at the project root that is not in Git and holds this machine's settings. Every key may be left out:
+A file at the project root, not in Git, with this machine's settings. Every key may be left out:
 
 ```yaml
 inputs_dir: ~/data/mtc     # the folder of the input files, instead of the project's inputs/
@@ -721,69 +660,61 @@ sample: 1000               # the households a run uses here
 options: {firms: 200}      # the project's own options
 ```
 
-The first three say where things are, the next four [how a run uses the machine](workers-memory-chunks.md). None of
-these seven changes a choice, so this file is their only place: `memory:` in project.yaml is an error that says so.
-Nothing else is allowed, because a seed, a package or a method
-changes the results and belongs in project.yaml. An option that project.yaml does not have is an
-error that names the closest one. The order is project.yaml, then local.yaml, then the command's own flags.
-`lint` and `run` print what local.yaml sets, and run.json records where each option came from
-(`option_sources`).
+- **The first seven go only here.** They say where things are and [how a run uses the machine](workers-memory-chunks.md), and change no
+  choice. `memory:` in project.yaml is an error that says so.
+- **Nothing else is allowed.** A seed, a package or a method changes the results, so it belongs in project.yaml.
+- **The later one wins:** project.yaml, then local.yaml, then the command's own flags.
+
+`lint` and `run` print what local.yaml sets, and run.json records where each option came from (`option_sources`).
 
 ## explain
 
-Says why choosers chose what they chose. [Explain a choice](explain.md) shows each answer with pictures.
+Says why choosers chose what they chose, from a saved run. [Explain a choice](explain.md) shows each answer with pictures.
 
-```{raw} html
-:file: mtc_loop_output/explain-tour.html
-```
-
-`--shares` gives the shares alone, one row for every option chosen:
-
-```{raw} html
-:file: mtc_loop_output/explain-shares.html
+```console
+$ choicegraph explain base tour_mode_choice --where household=332073
+$ choicegraph explain base tour_mode_choice --what-if parking=2
+$ choicegraph explain base tour_mode_choice --shares
 ```
 
 | option | meaning |
 |---|---|
-| `--where name=value` | a filter on the log, the chosen option's attributes, or an entity the choosers link to (`household=165`), repeatable |
-| `--top` | how many reasons to name for and against (default 3) |
-| `--detail` | a table of every part of the utility, beside the best rivals, in place of sentences |
-| `--what-if` | what would have changed the choices: each part of the utility by itself, counting for nothing, half or double |
-| `--what-if part=times` | the choices when a part counts so many times as much, e.g. `parking=2`, or `fare=0` for nothing; repeat it to change several at once |
-| `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
-| `--analytic` | with `--shares`: the shares the model's probabilities give, next to the shares the run drew, and their `z` (see below) |
-| `--by column` | with `--analytic`: group by a column of the chooser table, also one that the model does not read, repeatable |
+| `--where name=value` | [whose choices](explain.md#what-to-ask-about): a column of the log, an attribute of the chosen option, or an entity the choosers link to (`household=165`); repeatable |
+| `--top N` | how many reasons to name for and against (default 3) |
+| `--detail` | [a table of every part of the utility](explain.md#what-are-the-numbers), beside the best rivals, in place of sentences |
+| `--what-if` | [what would have changed the choices](explain.md#what-would-have-changed-it): each part of the utility by itself, counting for nothing, half or double |
+| `--what-if part=times` | the choices when a part counts so many times as much, such as `parking=2`, or `fare=0` for nothing; repeatable |
+| `--shares` | weighted shares instead of reasons, one row for every option chosen |
+| `--analytic` | with `--shares`: also the shares the model's probabilities give, and `z` |
+| `--by column` | with `--analytic`: group by any column of the chooser table; repeatable |
 
-Whether the draws agree with the probabilities is `--shares --analytic`, which computes utilities for the
-model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
-and compares, by group (`--by` names a chooser column; the first rows of its table):
+`--shares --analytic` [checks a run](models/call.md#checking-a-run): whether its draws agree with the probabilities. The first rows of
+one:
 
 ```{raw} html
 :file: mtc_loop_output/explain-analytic.html
 ```
 
-`z` is the difference in shares over the spread chance alone gives a run that draws one
-choice per chooser. Beyond about 3 in many rows is something to look at. A fractional run
-has `z` 0, as it logs the probabilities themselves. `--where` does not go with it: the
-comparison covers every chooser the run logged, and `--by` makes the groups.
+`z` is the gap between the two shares over the spread that chance alone gives. Beyond about 3 in many rows is something to look at. A
+fractional run has `z` 0, as it logs the probabilities themselves. `--where` does not go with `--analytic`: use `--by`.
 
-A model the run does not have, a filter that does not apply, or a key that made no choice is an error: `explain`
-says what it can use (the run's models, or the filters) and exits with 2. See
-[Explain a choice](explain.md) for how to read the reasons.
+A model the run does not have, a filter that does not apply or a key that made no choice is an error that says what you can use.
 
 ## coefficients
+
+Prints a spec's coefficients. Name some of them, or none for all.
 
 ```{literalinclude} _generated/showcase/coefficients.txt
 :language: console
 ```
 
-For a parameter that the spec reads as `p.name[..., alt]`, one row per value of its
-other keys that the CSV names (`*` is any other value) and one column per
-alternative, each cell the value the model uses; a blank is a term that does not
-enter. Other parameters print their CSV rows. Give no names to print every
-parameter.
+A parameter that the spec reads as `p.name[..., alt]` has a column for each alternative and a row for each value of its other keys that
+the CSV names (`*` is any other value). Each cell is the value the model uses; a blank is a term that does not enter. Other
+parameters print their CSV rows.
 
 ## spec show
+
+Prints a spec as two grids: its terms and its attributes, by alternative.
 
 ```console
 $ choicegraph spec show mode.yaml
@@ -803,26 +734,32 @@ mode attributes (a blank reads as 0):
 └─────────────┴──────────────┴──────────────┘
 ```
 
-The first grid has one row per term of [`utilities:`](models/spec.md#utilities)
-and one column per alternative: the values of the coefficients the term reads there,
-`by ...` for one that varies with data, `1` for a term with no coefficient, and a
-blank where the term does not enter. The second has one column per name in the
-spec's [`attributes:`](models/spec.md#attributes), with the loop variable filled
-in. `--width N` sets how many characters of each term or expression are printed.
+- **Terms:** a row for each term of [`utilities:`](models/spec.md#utilities). `by ...` is a coefficient that varies with data, and `1` a
+  term with no coefficient.
+- **Attributes:** a column for each name in [`attributes:`](models/spec.md#attributes), with the loop variable filled in.
+
+`--width N` sets how many characters of each term or expression are printed (default 40).
 
 ## tables
+
+Describes every table of the project as Markdown, from what [`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds).
 
 ```console
 $ choicegraph tables examples/mtc_small --out tables.md
 ```
 
-Writes a Markdown section for each table, from what
-[`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds): type,
-unit, range or codes, whether it may be missing and what it means, then its links, derived
-columns and checks. A last column marks the columns and links an input must fill, with the step
-that reads each first. Without `--out` the text goes to the terminal. `--packages a,b` describes the tables of these packages.
+| option | meaning |
+|---|---|
+| `--out FILE` | the file to write; without it the text is printed |
+| `--packages a,b` | only the tables of these packages |
+
+Each table has its columns (type, unit, range or codes, whether one may be missing, what it means), links, derived columns and checks.
+A last column marks what an input must fill, with the step that reads it first.
 
 ## schema
+
+Writes a JSON Schema for each kind of YAML file, so that an editor flags unknown keys as you type, completes key names and shows what
+each key means.
 
 ```console
 $ choicegraph schema examples/mtc_small --vscode
@@ -830,23 +767,18 @@ wrote 14 schemas to examples/mtc_small/.choicegraph/schemas
 set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
-Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
-`--out FOLDER`): `project.yaml`, `local.yaml`, `package.yaml`, `entities.yaml`,
-`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, an extension's `models.yaml`,
-`calibration.yaml` for a [calibration](calibration.md), and for [estimation](estimation.md) `estimation.yaml` and
-`<spec>.parameters.yaml`. With `--vscode` it also adds the files to VS Code's
-`yaml.schemas` setting (for the YAML extension), keeping the settings already there;
-without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
-shapes as you type, completes key names, and shows each key's description on hover.
-Model specs are matched as any YAML under a `models/` folder, but for the few files there that are no spec, such as
+| option | meaning |
+|---|---|
+| `--vscode` | also set `yaml.schemas` in VS Code's settings (for the YAML extension), and keep the settings there. Without it, the setting is printed to paste |
+| `--out FOLDER` | where the schemas go (default `.choicegraph/schemas/` of the project) |
+
+Run it again after you upgrade choicegraph. A schema checks the shape of a file; [`lint`](#lint) checks the rest, such as expressions
+and names. Any YAML under a `models/` folder is taken for a model spec, but for the few kinds there that are not, such as
 `<spec>.parameters.yaml`.
 
-The schemas come from `choicegraph/schema.py`, which `lint` and the loaders check with too, so run
-the command again after upgrading choicegraph. A schema checks the shape of a file:
-which keys a block takes and whether a value is a name, a list or a mapping. The
-loaders still check the rest, such as expressions and alternative names.
-
 ## skills
+
+Copies the [agent skills](agent-skills.md) that come with choicegraph into a folder that an AI agent reads.
 
 ```console
 $ choicegraph skills install my_city
@@ -854,17 +786,15 @@ $ choicegraph skills install --user
 $ choicegraph skills list my_city
 ```
 
-Copies the [agent skills](agent-skills.md) this version of choicegraph ships into a folder an agent reads them from: `choicegraph-projects`
-(set up and run a project), `choicegraph-specs` (write or change a model), `choicegraph-own-step` (add a step, a summary
-or a kind of your own) and `choicegraph-import-activitysim` (bring ActivitySim configs over). The folder is `.claude/skills` of the project given (default: the
-current folder), of your user (`--user`), or any folder (`--dir DIR`). Each copy is stamped in its SKILL.md
-with the version that wrote it, and replaces an older copy of the same name; other skills in the folder stay.
+| option | meaning |
+|---|---|
+| (none) | into `.claude/skills` of the project given, or of this folder's project |
+| `--user` | into `~/.claude/skills`, for all your projects |
+| `--dir DIR` | into any folder |
 
-`lint` and `run` read the stamp of a project's skills and print one warning line when it is another version's:
-the skills describe that version's commands and files. The run still goes; run `choicegraph skills install`
-again after an upgrade. `skills list` shows which skills the folder holds, and at which version.
-
-A link in the folder to the package's own skills (as this repository has) is not replaced: install refuses it.
+`skills list` shows which skills the folder holds, and of which version. Installing again replaces the older copies and leaves
+other skills alone; a link of the same name is refused. `lint` and `run` print a warning when a project's skills are another version's:
+[install them again after an upgrade](agent-skills.md#install-them-again-after-an-upgrade).
 
 ## Planned commands
 
@@ -874,3 +804,9 @@ A link in the folder to the package's own skills (as this repository has) is not
 - `choicegraph check`: everything `lint` checks, plus input files against
   `inputs:`, constants and scenarios; runs no model.
 :::
+
+```{toctree}
+:hidden:
+
+run-output
+```

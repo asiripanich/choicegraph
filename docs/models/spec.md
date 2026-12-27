@@ -270,7 +270,7 @@ by each alternative's coefficient. Explain output names a term at each alternati
 
 ### Labels
 
-`choicegraph explain` and the [Households tab](../ui.md#households) name a part of the utility by its coefficient, such as `coef_ivt`. `labels:`
+`choicegraph explain` and the [Households tab](../ui-results.md#households) name a part of the utility by its coefficient, such as `coef_ivt`. `labels:`
 gives it plain words:
 
 ```yaml
