@@ -1,0 +1,11 @@
+/* The bar over the app. The app's own colours: static/app.css */
+body { display: flex; flex-direction: column; }
+#app { flex: 1; min-height: 0; }
+.app { height: 100%; }
+.in-tab { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 6px 16px; background: var(--ink); color: #fff; font-size: 13px; }
+.in-tab p { flex: 1; margin: 0; }
+.in-tab b { margin-right: 8px; padding: 1px 8px; border-radius: 9px; background: #fff; color: var(--ink); font-weight: 600; }
+.in-tab a { color: #fff; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.in-tab.wrong { background: var(--bad, #a11); }
+.in-tab :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 760px) { .in-tab p { flex-basis: 100%; } }

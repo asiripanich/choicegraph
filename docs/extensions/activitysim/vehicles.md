@@ -1,6 +1,6 @@
 # Vehicles
 
-Both models here can be [fitted to a survey](../../estimation.md#vehicles) with `choicegraph estimate`.
+Both models here can be [fitted to a survey](../../estimation-models.md#vehicles) with `choicegraph estimate`.
 
 `activitysim.initialize_vehicles` is a step the extension ships, listed after auto ownership. It
 makes one `vehicles` row for each car a household owns, numbered 1..n by

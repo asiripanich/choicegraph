@@ -41,7 +41,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING
 
 from ..errors import SpecError
 from ..machine import interrupt
@@ -278,23 +278,26 @@ class Runner:
             self.name, self.replaces = folder.name, _meta(folder).get("key")
             out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)
             self.output = Path(out.name)
-            env = {**os.environ, "PYTHONUNBUFFERED": "1", "NO_COLOR": "1"}
             with out:  # a file, not a pipe: the run goes on writing when the app stops
-                self.proc = subprocess.Popen(
-                    cmd,
-                    cwd=self.root,
-                    stdout=out,
-                    stderr=subprocess.STDOUT,
-                    stdin=subprocess.DEVNULL,
-                    env=env,
-                    **interrupt.apart(),  # Ctrl-C in the app's terminal stops the app, not the run
-                )
+                self.proc = self._begin(cmd, out)
             self.flow = aim.flow or "" if aim else str(args.get("flow") or "").strip()
             limit = aim and int(cmd[cmd.index("--passes") + 1] if "--passes" in cmd else aim.passes)
             self.calibration = {"name": aim.name, "limit": limit, "passes": [], "from": carried} if aim else None
             self.cmd, self.started, self.ended = cmd, time.time(), None
             self.told_to_stop, self.followed = False, None
         return self.status()
+
+    def _begin(self, cmd: list[str], out: IO[bytes]) -> subprocess.Popen:
+        """Start the command, which prints to `out`."""
+        return subprocess.Popen(
+            cmd,
+            cwd=self.root,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            env={**os.environ, "PYTHONUNBUFFERED": "1", "NO_COLOR": "1"},
+            **interrupt.apart(),  # Ctrl-C in the app's terminal stops the app, not the run
+        )
 
     def _aim(self, name: str, carry_on: Path | None) -> "tuple[Calibration | None, int | None]":
         """The calibration of a name, read from its file, and the pass that it carries on from, of one stopped in the run's
