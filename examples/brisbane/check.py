@@ -37,6 +37,8 @@ class Side:
         self.households, *others = (tables[name].rename(names, strict=False) for name in TABLES)
         p, t, r = (table.drop("weight", strict=False) for table in others)
         p = p.join(self.households.select("household_id", "home_zone_id", "weight"), on="household_id")
+        drivers = p.group_by("household_id").agg(drivers=pl.col("licence").sum())
+        self.households = self.households.join(drivers, on="household_id", how="left")
         self.persons = p.filter(pl.col("cdap_activity").is_not_null())
         who = self.persons.select("person_id", "home_zone_id", "workplace_zone_id", "weight")
         text = pl.col("tour_type", "tour_category", "tour_mode").cast(pl.String)
@@ -175,6 +177,7 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
     model = Side(ran | {"households": ran["households"].with_columns(weight=pl.lit(1.0))}, km)
     measures = {
         "cars of a household": lambda s: s.share("households", "auto_ownership"),
+        "cars where nobody has a licence": lambda s: s.share("households", "auto_ownership", pl.col("drivers") == 0),
         "works at home all week": lambda s: s.share("persons", "work_from_home", WORKERS),
         "days a week at home": lambda s: s.share("persons", "telecommute_frequency"),
         "kind of day": lambda s: s.share("persons", "cdap_activity"),
