@@ -6,7 +6,7 @@ model computed beforehand.
 <p><a class="reference external" href="demo/index.html"><b>Open the demo</b></a></p>
 
 <a href="demo/index.html"><img src="_static/ui-demo.png" width="100%"
-  alt="The demo after a change was run: the Compare screen shows 2.8 points more tours by bike than in the project as it was, under a black bar that says this is a demo"></a>
+  alt="The demo after a change was run: the Compare screen shows 2.6 points more tours by bike than in the project as it was, under a black bar that says this is a demo"></a>
 
 ## A change, start to finish
 

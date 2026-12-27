@@ -242,10 +242,10 @@ rounds" and "What it cannot do yet" first, and for vehicles "Vehicles").
 
 `choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the
 user wants to see or change things themselves: a model as a table of terms and alternatives, coefficients, settings and
-the run order and a loop's limits, starting and watching a run, and saved runs side by side. Its Households tab shows one
-household's day on a map with the reasons for each choice: offer it when the user asks whether the days of a run make sense.
-It works on the project's own files, so their edits and yours show up for each other. You don't need it for your own work, as
-`lint`, `spec show`, `compare` and `explain` say the same in text. A calibration or an estimation is started from the command line.
+the run order and a loop's limits, starting and watching a run or a calibration, and saved runs side by side. Its Households
+tab shows one household's day on a map with the reasons for each choice: offer it when the user asks whether the days of a run
+make sense. It works on the project's own files, so their edits and yours show up for each other. You don't need it for your own
+work, as `lint`, `spec show`, `compare` and `explain` say the same in text. An estimation is started from the command line.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from

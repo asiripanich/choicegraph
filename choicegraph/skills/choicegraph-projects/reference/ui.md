@@ -501,14 +501,15 @@ Is something wrong with the model? Click the choice to find out.
 
 Every other choice opens in the same way. For one of **when** there is a table of hours, with the hour to leave down the side and
 the hour to come back across. For one of **how**, or of how many cars to own, there is a bar for each option, and small maps show what the
-model knows of the place of home, such as how much there is in reach by car.
+model knows of the place of home, such as how much there is in reach by car. Where a later step of the run changed what was
+chosen, as when a parent leaves at another hour to take a child to school, the panel says what it became.
 
 ### Find a household
 
 ![The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its chance, the trips and the cars](https://cg.amarin.dev/stable/_images/ui-household-find.png)
 
-**Find a household** takes a number, or a part of the name of the place they live in. The arrows at the top left step through the
-list, which has three orders:
+**Find a household** takes a number, or a part of the name of the place they live in, and Enter opens the first one it finds. The
+arrows at the top left step through the list, which has three orders:
 
 - **Least likely**: the household with the least likely choice of each kind, then the one with the second of each, and so on.
 - **Most trips**, and **Number**.
@@ -519,7 +520,7 @@ single one says little. When many of one kind look odd in the same way, look at 
 
 ### Keys
 
-Tab goes to everything that you can click, and to these:
+Tab goes to everything that you can click, with a way past the timeline to the panel, and to these:
 
 | On | Keys |
 | --- | --- |
@@ -572,8 +573,8 @@ project, so run it again after you change one.
 
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. It needs the [skims](inputs.md) as well to say
 why, and shows the day without them. A run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and
-SANDAG starters and the demo, a run draws one random number for each choice and not one for each option: then there is no bar for
-the random draw, and nothing on what would have changed the choice.
+SANDAG starters, a run draws one random number for each choice and not one for each option: then there is no bar for
+the random draw, and nothing on what would have changed the choice. The demo has `method: eet`, and shows both.
 
 ## The files stay the truth
 

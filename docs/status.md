@@ -92,9 +92,8 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 
 - **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
   runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It also
-  reads the [report of a calibration](ui.md#the-report-of-a-calibration), and follows [one household](ui.md#households) of a run through its day on a
-  map, with the reasons for each choice (*since 0.2*). Tests
-  click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
+  reads the [report of a calibration](ui.md#the-report-of-a-calibration) and follows [one household](ui.md#households) of a run through its
+  day on a map, with the reasons for each choice (both *since 0.2*). Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
   day patterns, joint tour participation, trip destination, vehicle type and vehicle allocation. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model
