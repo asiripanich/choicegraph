@@ -1,0 +1,35 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 480" role="img" aria-label="How skims flow: assignment writes OMX, convert_omx makes the skim store once per scenario, runs open it memory-mapped, and models look up od and do values from one shared copy in the file cache. export_omx writes OMX back when another tool needs it.">
+  <defs><marker id="cg-skhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="24" y="16" width="330" height="64" rx="10"/>
+  <text class="cg-name" x="38" y="36" text-anchor="start">Assignment</text>
+  <text class="cg-sub" x="38" y="55" text-anchor="start">Emme, Cube, Visum or AequilibraE</text>
+  <text class="cg-sub" x="38" y="71" text-anchor="start">writes OMX files, one set per scenario</text>
+  <rect class="cg-box" x="24" y="112" width="330" height="64" rx="10"/>
+  <text class="cg-mono" x="38" y="132" text-anchor="start">convert_omx</text>
+  <text class="cg-sub" x="38" y="151" text-anchor="start">once per scenario</text>
+  <rect class="cg-cmd" x="24" y="208" width="330" height="64" rx="10"/>
+  <text class="cg-name" x="38" y="228" text-anchor="start">Skim store</text>
+  <text class="cg-sub" x="38" y="247" text-anchor="start">one skims.bin (float32 or codes) + manifest</text>
+  <text class="cg-sub" x="38" y="263" text-anchor="start">read-only, never edited</text>
+  <rect class="cg-box" x="24" y="304" width="330" height="64" rx="10"/>
+  <text class="cg-mono" x="38" y="324" text-anchor="start">SkimStore.open</text>
+  <text class="cg-sub" x="38" y="343" text-anchor="start">memory-mapped: reads only the matrices</text>
+  <text class="cg-sub" x="38" y="359" text-anchor="start">each model declares</text>
+  <rect class="cg-box" x="24" y="400" width="330" height="64" rx="10"/>
+  <text class="cg-name" x="38" y="420" text-anchor="start">od.X and do.X lookups</text>
+  <text class="cg-sub" x="38" y="439" text-anchor="start">one copy in the OS file cache,</text>
+  <text class="cg-sub" x="38" y="455" text-anchor="start">shared by every process on the machine</text>
+  <rect class="cg-box" x="440" y="208" width="296" height="64" rx="10"/>
+  <text class="cg-mono" x="454" y="228" text-anchor="start">export_omx</text>
+  <text class="cg-sub" x="454" y="247" text-anchor="start">back to OMX when another tool</text>
+  <text class="cg-sub" x="454" y="263" text-anchor="start">needs the skims</text>
+  <path class="cg-arrow" d="M189.0,82 L189.0,110" marker-end="url(#cg-skhead)"/>
+  <text class="cg-sub" x="201.0" y="100.0" text-anchor="start">OMX</text>
+  <path class="cg-arrow" d="M189.0,178 L189.0,206" marker-end="url(#cg-skhead)"/>
+  <path class="cg-arrow" d="M189.0,274 L189.0,302" marker-end="url(#cg-skhead)"/>
+  <text class="cg-sub" x="201.0" y="292.0" text-anchor="start">copied once to each run machine, checked by digest</text>
+  <path class="cg-arrow" d="M189.0,370 L189.0,398" marker-end="url(#cg-skhead)"/>
+  <path class="cg-arrow" d="M356,240 L438,240" marker-end="url(#cg-skhead)"/>
+</svg>
+</div>

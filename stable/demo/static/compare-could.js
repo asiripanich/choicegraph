@@ -1,7 +1,7 @@
 // The other side of the Compare screen: what the people of one run could choose, beside what they chose. A row for each option of a
 // decision and a column for each group of its choosers; in each cell the light bar is how many the option was available to, and
 // the dark one on it how many chose it. The filters above it hold here too.
-import { html, useEffect, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, percent, soft } from "./common.js";
 import { levelName, rowsOf, whole } from "./compare-numbers.js";
 
@@ -24,15 +24,19 @@ export function useCould({ on, page, run, made, panel, filters, by, likely }) {
   const [answer, setAnswer] = useState(null);
   const [error, setError] = useState(null);
   const key = on && run ? JSON.stringify([run, made, panel, filters, by, likely]) : null;
+  // the question of what is drawn, set as it is drawn: an effect runs a moment later, and an answer to the question before that came in
+  // between would take the place of the one that is shown, which is not asked for again
+  const now = useRef(null);
+  now.current = key;
   useEffect(() => {
-    const n = ++asked;  // also when there is nothing to ask, so that an answer still on its way is not taken for this one
+    const n = ++asked;
     if (!key || answer && answer.key === key) return;
     const q = new URLSearchParams({ run, panel, filters: JSON.stringify(filters), by, likely: likely ? "1" : "", page, asked: n });
     api(`dashboard/could?${q}`).then((view) => {
-      if (n !== asked || view.superseded) return;
+      if (key !== now.current || view.superseded) return;
       setAnswer({ key, view });
       setError(null);
-    }, (e) => { if (n === asked) setError({ key, text: String(e.message || e) }); });
+    }, (e) => { if (key === now.current) setError({ key, text: String(e.message || e) }); });
   }, [key]);
   return { view: answer && answer.view, fresh: !!key && !!answer && answer.key === key, error: error && error.key === key ? error.text : null };
 }

@@ -1,0 +1,43 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 376" role="img" aria-label="How one model step runs. Once per spec: the YAML spec becomes a plan, and the plan becomes a compiled kernel kept in a cache. Then, for every step: read the tables, compute utilities with the kernel, draw a choice, and record it in the choice log and the world store, where the next step reads it.">
+  <defs><marker id="cg-step-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub cg-strong" x="24" y="26">Once per spec, then kept in a cache</text>
+  <rect class="cg-box" x="24" y="40" width="160" height="76" rx="10"/>
+  <text class="cg-name" x="36" y="65">Spec</text>
+  <text class="cg-sub" x="36" y="84">the model in YAML, its</text>
+  <text class="cg-sub" x="36" y="100">coefficients in a CSV</text>
+  <rect class="cg-box" x="208" y="40" width="160" height="76" rx="10"/>
+  <text class="cg-name" x="220" y="65">Plan</text>
+  <text class="cg-sub" x="220" y="84">what to compute,</text>
+  <text class="cg-sub" x="220" y="100">value by value</text>
+  <rect class="cg-box" x="392" y="40" width="160" height="76" rx="10"/>
+  <text class="cg-name" x="404" y="65">Kernel</text>
+  <text class="cg-sub" x="404" y="84">the plan as compiled</text>
+  <text class="cg-sub" x="404" y="100">Numba code</text>
+  <path class="cg-arrow" d="M184,78 L206,78" marker-end="url(#cg-step-head)"/>
+  <path class="cg-arrow" d="M368,78 L390,78" marker-end="url(#cg-step-head)"/>
+  <path class="cg-arrow" d="M472,116 L472,146 L288,146 L288,206" marker-end="url(#cg-step-head)"/>
+  <text class="cg-sub cg-strong" x="24" y="192">For every step</text>
+  <rect class="cg-box" x="24" y="208" width="160" height="96" rx="10"/>
+  <text class="cg-name" x="36" y="233">1. Read</text>
+  <text class="cg-sub" x="36" y="252">the tables the step</text>
+  <text class="cg-sub" x="36" y="268">needs, from the store</text>
+  <rect class="cg-cmd" x="208" y="208" width="160" height="96" rx="10"/>
+  <text class="cg-name" x="220" y="233">2. Compute utilities</text>
+  <text class="cg-sub" x="220" y="252">with the kernel, a</text>
+  <text class="cg-sub" x="220" y="268">chunk of rows at a time</text>
+  <rect class="cg-box" x="392" y="208" width="160" height="96" rx="10"/>
+  <text class="cg-name" x="404" y="233">3. Draw</text>
+  <text class="cg-sub" x="404" y="252">a choice for each row,</text>
+  <text class="cg-sub" x="404" y="268">from its own random</text>
+  <text class="cg-sub" x="404" y="284">numbers</text>
+  <rect class="cg-box" x="576" y="208" width="160" height="96" rx="10"/>
+  <text class="cg-name" x="588" y="233">4. Record</text>
+  <text class="cg-sub" x="588" y="252">in the choice log, and</text>
+  <text class="cg-sub" x="588" y="268">the chosen value back</text>
+  <text class="cg-sub" x="588" y="284">in the store</text>
+  <path class="cg-arrow" d="M184,256 L206,256" marker-end="url(#cg-step-head)"/>
+  <path class="cg-arrow" d="M368,256 L390,256" marker-end="url(#cg-step-head)"/>
+  <path class="cg-arrow" d="M552,256 L574,256" marker-end="url(#cg-step-head)"/>
+  <path class="cg-arrow" d="M656,304 L656,340 L104,340 L104,306" marker-end="url(#cg-step-head)"/>
+  <text class="cg-sub" x="380" y="362" text-anchor="middle">the next step reads what this one wrote</text>
+</svg>

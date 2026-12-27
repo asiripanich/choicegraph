@@ -1,0 +1,35 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 215" role="img" aria-label="The base run reads the project. A scenario run reads the same project with one small file of changes laid over it, and the same seed and households. choicegraph compare puts the two runs side by side.">
+  <defs><marker id="cg-schead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-box" x="10" y="16" width="234" height="64" rx="10"/>
+  <text class="cg-name" x="24" y="40">The project</text>
+  <text class="cg-sub" x="24" y="58">project.yaml, constants.yaml,</text>
+  <text class="cg-sub" x="24" y="73">specs, inputs</text>
+  <rect class="cg-on" x="10" y="116" width="234" height="64" rx="10"/>
+  <text class="cg-name" x="24" y="140">+ only the changes</text>
+  <text class="cg-code" x="20" y="160">scenarios/dearer_driving.yaml</text>
+
+  <rect class="cg-cmd" x="257" y="22" width="245" height="52" rx="10"/>
+  <text class="cg-mono" x="379" y="53" text-anchor="middle">run .</text>
+  <rect class="cg-cmd" x="257" y="122" width="245" height="52" rx="10"/>
+  <text class="cg-code cg-strong" x="379" y="153" text-anchor="middle">run . --scenario dearer_driving</text>
+
+  <rect class="cg-box" x="525" y="22" width="150" height="52" rx="10"/>
+  <text class="cg-code" x="600" y="53" text-anchor="middle">runs/base/</text>
+  <rect class="cg-box" x="525" y="122" width="150" height="52" rx="10"/>
+  <text class="cg-code" x="600" y="153" text-anchor="middle">runs/dearer_driving/</text>
+
+  <rect class="cg-cmd" x="710" y="60" width="140" height="76" rx="10"/>
+  <text class="cg-code cg-strong" x="780" y="88" text-anchor="middle">compare</text>
+  <text class="cg-sub" x="780" y="106" text-anchor="middle">summaries, trips, VMT,</text>
+  <text class="cg-sub" x="780" y="121" text-anchor="middle">time and memory</text>
+
+  <path class="cg-arrow" d="M244,48 L255,48" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M235,80 C245,100 245,130 260,140" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M244,148 L255,148" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M502,48 L523,48" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M502,148 L523,148" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M675,48 C695,48 695,70 708,82" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M675,148 C695,148 695,126 708,114" marker-end="url(#cg-schead)"/>
+  <text class="cg-sub" x="10" y="206">Same seed, same households: the runs differ only by the changes</text>
+</svg>

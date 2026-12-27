@@ -1,0 +1,39 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="How the import carries shadow prices over. On the left, shadow_pricing.yaml of ActivitySim: the method, its settings, and the column of jobs or school places that each segment is held to. On the right, the shadow_pricing block that the import writes in school_location.yaml: the same method and settings by their names in lower case, the segment, and the supply as one expression over the segments. A setting that is at its default is left out.">
+  <defs><marker id="cg-ashead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-sub" x="10" y="18">ActivitySim: one file for all the location models</text>
+  <rect class="cg-box" x="10" y="28" width="340" height="262" rx="10"/>
+  <text class="cg-name" x="24" y="52">shadow_pricing.yaml</text>
+  <text class="cg-sub" x="430" y="18">choicegraph: a block in the spec of each model</text>
+  <rect class="cg-cmd" x="430" y="28" width="440" height="262" rx="10"/>
+  <text class="cg-name" x="444" y="52">school_location.yaml</text>
+  <text class="cg-code" x="444" y="78">shadow_pricing:</text>
+  <text class="cg-code" x="24" y="100">SHADOW_PRICE_METHOD: simulation</text>
+  <text class="cg-code" x="458" y="100">method: simulation</text>
+  <path class="cg-arrow" d="M356,96 L424,96" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="122">MAX_ITERATIONS: 10</text>
+  <text class="cg-code" x="458" y="122">max_iterations: 10</text>
+  <path class="cg-arrow" d="M356,118 L424,118" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="144">FAIL_THRESHOLD: 1</text>
+  <text class="cg-code" x="458" y="144">fail_threshold: 1</text>
+  <path class="cg-arrow" d="M356,140 L424,140" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="24" y="166">PERCENT_TOLERANCE: 5</text>
+  <text class="cg-sub" x="196" y="166">the default, so left out</text>
+  <text class="cg-code" x="458" y="166">segment: chooser.school_segment</text>
+  <text class="cg-code" x="24" y="206">school_segmentation_targets:</text>
+  <rect class="cg-c1" x="38" y="217" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="226">university: TOTENR_univ</text>
+  <rect class="cg-c2" x="38" y="239" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="248">highschool: HSENROLL</text>
+  <rect class="cg-c3" x="38" y="261" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="54" y="270">gradeschool: AGE0519</text>
+  <path class="cg-arrow" d="M356,224 L424,224" marker-end="url(#cg-ashead)"/>
+  <text class="cg-code" x="458" y="206">supply:</text>
+  <rect class="cg-c1" x="458" y="217" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="472" y="226">where(chooser.school_segment == 3, dest.TOTENR_univ,</text>
+  <rect class="cg-c2" x="472" y="239" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="486" y="248">where(chooser.school_segment == 2, dest.HSENROLL,</text>
+  <rect class="cg-c3" x="486" y="261" width="9" height="9" rx="2"/>
+  <text class="cg-code" x="500" y="270">dest.AGE0519))</text>
+</svg>
+</div>

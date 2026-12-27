@@ -1,0 +1,7 @@
+$ choicegraph coefficients choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models/auto_ownership.yaml coef_asc
+coef_asc:
+┌───┬────────┬─────────┬─────────┬────────┐
+│ 0 ┆ 1      ┆ 2       ┆ 3       ┆ 4      │
+╞═══╪════════╪═════════╪═════════╪════════╡
+│   ┆ 1.1865 ┆ -1.0846 ┆ -3.2502 ┆ -5.313 │
+└───┴────────┴─────────┴─────────┴────────┘
