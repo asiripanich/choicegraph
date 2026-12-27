@@ -474,45 +474,5 @@ work out columns without choosing anything, such as zone accessibility: the step
 then logs nothing, and `graph` and `lint` show the columns it writes, so later
 steps can read them.
 
-[Writing an extension](https://cg.amarin.dev/stable/develop/extensions.html) covers the entry point and every field of a kind and a step;
-[Write your own step](https://cg.amarin.dev/stable/models/write-your-own-step.html) has a worked kind.
-
-An extension lists its kinds in its module's `KINDS`, each a `choicegraph.extend.Kind`.
-`run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
-says tells `graph` and `lint` so, with functions of the step's parsed spec and its settings:
-
-| field of `Kind` | is |
-|---|---|
-| `run` | `(step, model, compiled)`: the ChoiceResult to log, or `None` for a kind that only writes columns |
-| `options` | `(model, given, decl)` to the step's settings, checked and with the defaults filled in, from what it has under `with:` (`given`); a `SpecError` it raises is a problem in `lint` and stops the run. `run` gets the settings as `step.options`, the functions below as `options`. A kind without it takes no `with:` |
-| `writes` | `(model, options)` to the names a python step lists under `writes:`: `tours.stops` for a column or a link, `tours` for new rows |
-| `reads` | the same, for what the kind reads that the spec doesn't name |
-| `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
-| `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
-| `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
-| `summed` | `True` when `run` adds up what they meet over with `step.team`, so that several processes can run the step together (default `False`: one process runs it, as it does when the choosers have no households, such as firms) |
-| `micro` | why the kind needs one choice for each chooser, or `(model, options)` to it (`""` when it doesn't): `run --mode fractional` refuses the step before anything runs |
-
-```python
-from choicegraph.extend import Kind, never
-
-
-def run(step, model, compiled): ...
-
-
-def writes(model, options):
-    return ["tours"]
-
-
-KINDS = {"my_kind": Kind(run=run, writes=writes, meets=never)}
-```
-
-A `writes` or `reads` that raises, or returns anything but a list of names, is an error, and so is a kind without `meets`:
-`lint` reports it against the step, and a run stops with it.
-
-An extension can also add a type of spec that the core does not run. The module lists
-the classes in `SPEC_TYPES`, and a spec names one with `type: <extension>.<type>`, as
-the activitysim extension's `type: activitysim.joint` (a household's members choosing
-together) does. The class, a subclass of `choicegraph.extend.ExtensionModel`, loads and
-compiles the spec and tells `lint` and `graph` what it reads; the step runs it through
-a model kind, so `kind:` is required. The core names no extension's types.
+[Writing an extension](https://cg.amarin.dev/stable/develop/extensions.html) has the entry point, every field of a kind and a step, and how an extension adds a
+type of spec; [Write your own step](https://cg.amarin.dev/stable/models/write-your-own-step.html) has a worked kind.

@@ -87,7 +87,6 @@ def build(docs: Path, root: Path) -> None:
         "skim-versions",
         "skims-list",
         "traffic-trips",
-        "workers-run",
         "loop-blocks",
         "why-faster",
         "choice-log",

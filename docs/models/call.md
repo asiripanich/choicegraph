@@ -5,15 +5,15 @@ logged or written. It gives the utilities, probabilities, logsums and shares a r
 would have used, without running the rest of the chain.
 
 ```python
-cg = choicegraph.open("tests/data/city")  # the small test city; on examples/mtc_small the model is tour_mode_choice
-cg.run_until("tour_mode")  # the steps before it, nothing after
-m = cg.model("tour_mode")  # a ModelCall
+cg = choicegraph.open("myregion")  # the project that the quickstart makes
+cg.run_until("tour_mode_choice")  # the steps before it, nothing after
+m = cg.model("tour_mode_choice")  # a ModelCall
 
 m.probabilities()  # key, alternative, prob
-m.shares(by="period")  # period, alternative, weight, share
+m.shares(by="tour_type")  # tour_type, alternative, weight, share
 m.logsums()  # key, logsum
 m.utilities(nests=True)  # key, alternative, utility, available (+ a row per nest)
-m.terms(3001)  # one chooser, term by term
+m.terms(27622050)  # one chooser, term by term
 ```
 
 Every result is a long Polars table, one row per chooser and alternative, keyed by the
@@ -42,7 +42,7 @@ choice underneath, or that says how to give one chooser's part of a larger choic
 (see [model kinds](#model-kinds)). Any other kind raises an error that names it, instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
-with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and
+with the extension's overlay. `m.coefficients(of="logsum.tour_mode_choice")` and
 `m.coefficients(of="sample")` give those of the models it reads.
 
 ### Destination models
@@ -129,8 +129,7 @@ not touched, and calling twice gives the same answer.
   the earlier rounds on scratch state is not built.
 - **What later steps changed is put back.** The run [keeps](../concepts/choice-log.md#on-disk) the columns of its choosers that the model read
   and that a later step writes again, such as `tour_num` once more tours are made, and the windows that a Python step wrote with
-  `step.timetable`, such as those of parents who take a child to school. A run saved by choicegraph 0.2 has none of these:
-  when its tours were numbered again, the call stops and names the step that did it.
+  `step.timetable`, such as those of parents who take a child to school.
 - **A `sequence:` without a timetable** (vehicle type: each vehicle's `prepare:` counts the household's
   vehicles chosen so far) keeps each round's choice on the chooser rows. The call empties the `keep:`
   columns of the logged choosers on scratch tables, runs the step's rounds, each taking its logged choice and
@@ -148,14 +147,14 @@ not touched, and calling twice gives the same answer.
 without reading the tables or skims again. A calibration loop calls it hundreds of times.
 
 ```python
-m2 = m.with_coefficients({"asc[low/shared_ride]": 0.5, "b_cost": -0.3})
-m2.shares(by="period")
-m2.save_coefficients("calibrated/tour_mode.csv")  # the CSV layout specs read
+m2 = m.with_coefficients({"coef_ivt[work]": -0.02, "drive_ferry_ASC[work/DRIVE_LRF]": 0.5})
+m2.shares(by="tour_type")
+m2.save_coefficients("calibrated/tour_mode_choice.csv")  # the CSV layout specs read
 ```
 
 A key is the coefficient's name, then its keys in the CSV's slash form. For a
-parameter read as `p.asc[income_group, alt]` the last key is the alternative, so
-`asc[low/shared_ride]` is the CSV row `asc,low` under the `shared_ride` column. A table
+parameter read as `p.drive_ferry_ASC[tour_type, alt]` the last key is the alternative, so
+`drive_ferry_ASC[work/DRIVE_LRF]` is the CSV row `drive_ferry_ASC,work` under the `DRIVE_LRF` column. A table
 with columns `name`, `index` and `value` works the same way, and is what a loop builds.
 A name or alternative the spec does not have is an error that names the closest one.
 
@@ -182,9 +181,9 @@ A model that reads another model's logsum (`logsums:`) or draws its zones with a
 model has their coefficients too. A change reaches one by a prefix:
 
 ```python
-m = cg.model("tour_destination")
-m2 = m.with_coefficients({"b_cbd": 0.5, "logsum.tour_mode.asc[low/train]": 0.9})
-m3 = m.with_coefficients({"sample.b_cbd": 2.0})  # the sample model's own coefficient
+m = cg.model("workplace_location", sample="run")
+m2 = m.with_coefficients({"mode_logsum": 0.5, "logsum.tour_mode_choice.coef_ivt[work]": -0.02})
+m3 = m.with_coefficients({"sample.dist_0_1": -0.5})  # the sample model's own coefficient
 ```
 
 `logsum.<name>.<coefficient>` is the logsum model of that name, `sample.<coefficient>`
@@ -204,8 +203,8 @@ been edited. The inputs (the skim store a call reads) come from the project fold
 drew, from the run's own choice log:
 
 ```python
-m = choicegraph.load("runs/base").model("tour_mode")
-m.check(by="period")  # period, alternative, analytic, simulated, z
+m = choicegraph.load("runs/base").model("tour_mode_choice")
+m.check(by="tour_type")  # tour_type, alternative, analytic, simulated, z
 ```
 
 `by` takes any column of the chooser table, also one that the model does not read, such as the income that a mode
@@ -226,7 +225,7 @@ logs the probabilities, so its `z` is 0.
 It needs the run's choices, so it works on a finished run and not on a project stopped
 before the step. On a call with other coefficients it says how far the logged choices are
 from what those coefficients give. A destination model streams in chunks, as `shares()`
-does. `choicegraph explain runs/base tour_mode --shares --analytic --by period` prints the
+does. `choicegraph explain runs/base tour_mode_choice --shares --analytic --by tour_type` prints the
 same table; see [the command line](../cli.md#explain).
 
 ## Saved runs and checkpoints
@@ -234,10 +233,10 @@ same table; see [the command line](../cli.md#explain).
 A call works on a saved run as well as on a live project.
 
 ```python
-cg.run_until("tour_mode", save="runs/before_tour_mode")  # a checkpoint
-choicegraph.load("runs/before_tour_mode").model("tour_mode").shares()
+cg.run_until("tour_mode_choice", save="runs/before_tour_mode")  # a checkpoint
+choicegraph.load("runs/before_tour_mode").model("tour_mode_choice").shares()
 
-choicegraph.load("runs/base").model("tour_mode")  # a finished run
+choicegraph.load("runs/base").model("tour_mode_choice")  # a finished run
 ```
 
 ![Three ways to reach the tables a model saw](call-sources.svg)
@@ -272,13 +271,13 @@ starts where its first run's would have, from the [base run's road times](../sce
 when those are gone or of another run.
 
 ```python
-cg.run_until("accessibility", save="runs/ck")
+cg.run_until("tour_mode_choice", save="runs/ck")
 rest = choicegraph.resume("runs/ck", into="runs/rest").finish()  # the rest of the run
 rest.save("runs/rest")
 ```
 
 ```console
-$ choicegraph run tests/data/city --packages travel --until accessibility --out runs/ck
+$ choicegraph run . --until tour_mode_choice --out runs/ck
 $ choicegraph run --from runs/ck --out runs/rest
 ```
 
@@ -320,14 +319,14 @@ A run can save a checkpoint after each step it wants, so any of them can be carr
 from later. They are off by default.
 
 ```console
-$ choicegraph run tests/data/city --packages travel --out runs/base --checkpoint all
-$ choicegraph run tests/data/city --packages travel --out runs/base --checkpoint tour_mode,accessibility --checkpoint-keep latest
-$ choicegraph run --from runs/base --resume-after tour_mode --out runs/what_if
+$ choicegraph run . --checkpoint all
+$ choicegraph run . --checkpoint cdap,tour_mode_choice --checkpoint-keep latest
+$ choicegraph run --from runs/base --resume-after tour_mode_choice --out runs/what_if
 ```
 
 ```yaml
 # project.yaml
-save: {checkpoints: all}                     # or none, or [tour_mode, accessibility]
+save: {checkpoints: all}                     # or none, or [cdap, tour_mode_choice]
 ```
 
 `save: {checkpoints: {steps: all, keep: latest}}` keeps only the newest.

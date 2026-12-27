@@ -133,8 +133,6 @@ run it on a sample with `--sample 10%`; run the final one on the households the 
 
 `choicegraph ui` shows the report on its [Results tab](ui.md#the-report-of-a-calibration): click a target row to see what moved it.
 
-[![The report of a calibration in the browser app: 24 of 27 target rows met, the three still off, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)](ui.md#the-report-of-a-calibration)
-
 There is a file too. `runs/work_modes/` is a full saved run with the shifts in. `runs/work_modes/calibration/report.html` is the picture
 below, then the shifts, the cells and the passes. This one is of the [joint calibration](#several-targets-several-models):
 
@@ -1101,9 +1099,7 @@ outside: the three distance coefficients share the same bins, and each moves as 
 <summary><code>newton</code> and <code>spsa</code> side by side</summary>
 
 Measured side by side on 5,000 households, on the two calibrations of time and memory, [below](#the-command),
-with 100 iterations a solve and a model call counted for each model a target follows. These runs were made
-when every pass still ran to the end of the run, so the times are a little above today's for both methods;
-the model calls and the results are not affected:
+with 100 iterations a solve and a model call counted for each model a target follows. Every pass ran to the end of the run:
 
 | calibration | method | passes | model calls | time | ended with |
 | --- | --- | --- | --- | --- | --- |
@@ -1144,8 +1140,6 @@ output says which reason it was.
 <details>
 <summary>Time and memory</summary>
 
-Measured on 2026-12-21; the work modes run above takes 33 s without `watch:`.
-
 Measured on a 4 core cloud machine, the MTC region's zones, no shadow pricing, invented targets:
 
 | households | a plain run | work modes (5 shifts, 20 rows, `watch:`) | modes and distance (8 shifts, 26 rows) |
@@ -1160,11 +1154,8 @@ plain run's (1.0 GB at 50,000 households), because a pass keeps its choice log a
 models the targets follow: 2.0 GB for the work modes without `watch:`, 2.5 GB for the joint calibration. One
 pass is held at a time, so more passes take no more memory.
 
-Stopping a pass early saves the steps after the stop once for each pass but the last. With two passes that is
-little: the joint calibration on 50,000 households took 152 s when every pass ran to the end (it also watched
-two summaries then), and 130 s now. `watch:` takes the saving away for a calibration of two passes, because
-the first pass then runs to the end for the values before: the work modes calibration, which watches all
-tours' modes, took 116 s before and 122 s now. A calibration that needs more passes gains more.
+Stopping a pass early saves the steps after the stop once for each pass but the last. `watch:` takes the saving away for a
+calibration of two passes, because the first pass then runs to the end for the values before.
 
 </details>
 

@@ -197,20 +197,7 @@ made my_city: a copy of mtc; its models and their coefficients are in my_city/pa
 next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
 ```
 
-Makes the folder `my_city`, a project with every file of the starter, yours to change:
-
-```text
-my_city/
-  README.md                 where to find what
-  project.yaml              the input files, and the settings of a run
-  constants.yaml            fixed numbers, such as a cost per mile
-  packages/activitysim/
-    package.yaml            which steps run, in order
-    entities.yaml           the columns of the tables
-    models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
-  inputs/                   your data goes here (README.md says which files)
-  runs/                     each run is saved here
-```
+Makes the folder `my_city`, a project with every file of the starter, yours to change ([what is in it](quickstart.md#1-install-and-make-a-project)).
 
 `--from` is a starter (`mtc`, `sandag`, or `extension/starter`; `mtc` when left out) or a project folder. A copy of a project
 folder has its segments, scenarios, studies, calibrations and estimations too, and leaves its data, its runs and `local.yaml`
@@ -555,7 +542,7 @@ and with `--verbose`, which keeps the colours, a run in one piece prints that ta
 
 | option | meaning |
 |---|---|
-| `--memory GB` | the memory the run may use, of its own: `16`, `16GB` or a percent of the machine's, `80%` (the skims, which every process shares, are not counted). choicegraph picks how many blocks of households to run, and how many at once, to stay under it. Default: `memory:` in [local.yaml](#local-yaml), else the memory available at the start less 10% of the machine's. [Which option when](workers-memory-chunks.md) |
+| `--memory GB` | the memory the run may use, of its own: `16`, `16GB` or a percent of the machine's, `80%`. Default: `memory:` in [local.yaml](#local-yaml), else what is free at the start, less a margin. [How it works](workers-memory-chunks.md#memory-memory) |
 | `--packages a,b` | run a subset of packages |
 | `--flow NAME` | run another flow of `run:` than the first; the run is then named after the flow unless `--name` is given |
 | `--scenario NAME`, `--scenario FILE.yaml` or `--scenario a,b` | run the project with [`scenarios/NAME.yaml`](scenarios.md) applied, saved to `runs/NAME`, or with [a scenario file elsewhere](scenarios.md#a-file-that-is-not-in-scenarios). Several names run each in a process of its own, as many [at once](scenarios.md#memory-and-time) as fit the memory; one that fails is reported and the others still run. A loop starts from the base run's final road times when `runs/base` finished with the same seed, flow, packages, mode and options |
@@ -579,9 +566,9 @@ and with `--verbose`, which keeps the colours, a run in one piece prints that ta
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file, a setting or a constant changed that a step of the checkpoint ran with |
 | `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in local.yaml, else 120; 0: never) the run says how far it is: the blocks done, and the step and the chunk each running block is in. [What a run in blocks prints](workers-memory-chunks.md#what-a-run-in-blocks-prints-verbose-heartbeat) |
 | `--verbose` | print what otherwise only goes to `run.log`: a line for every step of every block, what the project replaces of the extensions, and the plan of the phases. On a terminal, lines take the place of the screen |
-| `--cores N` | the cores the whole run may use, threads and processes (default: `cores:` in local.yaml, else every core the machine has for the command: on Linux, those that `taskset`, a batch scheduler or a container's set of cores, `docker run --cpuset-cpus`, holds it to). A container's limit on processor time, `docker run --cpus 2` or a CPU limit in Kubernetes, is not seen: give `--cores 2` there. Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (`--workers`, blocks at once, the shared phase, kernel compiling) is held to N, so `--cores 1` is one process on one thread, on macOS too, which cannot pin cores. `--workers` above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). [Which option when](workers-memory-chunks.md#cores-cores) |
-| `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `shadow_pricing:` on a choice among entities or for choosers of no household (firms), or `with: pnr`, they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
-| `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the shared and blocks phases again in every pass. [Which option when](workers-memory-chunks.md) |
+| `--cores N` | the cores the whole run may use, threads and processes together. Default: `cores:` in local.yaml, else every core. In a container with a limit on processor time, give it. [How it works](workers-memory-chunks.md#cores-cores) |
+| `--workers N` | run N blocks of households at the same time (a number, or `auto`), for the same choices sooner. Not with `--from`, `--until` or `--checkpoint`. [How it works](workers-memory-chunks.md#workers-workers) |
+| `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. [How it works](workers-memory-chunks.md#blocks-blocks) |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option save.state=false` | keep the results only, to save disk: once the run has finished, `state/` goes but for the shadow prices ([what a run keeps](concepts/packages.md#what-a-run-keeps)) |
 | `-q`, `--quiet` | no row per step, only the start and the result |
