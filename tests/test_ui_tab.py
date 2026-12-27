@@ -1,0 +1,157 @@
+"""The app inside a browser tab (scripts/ui_tab), as far as it runs without a browser: the files that its two sides send each other, a run
+that is started, watched and stopped from the app, and the tables as they are there. tests/test_browser_tab.py opens the page."""
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import polars as pl
+import pytest
+from polars.testing import assert_frame_equal
+
+import day_project
+from choicegraph.core.reporting import progress
+from choicegraph.errors import SpecError
+
+TAB = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"
+sys.path.insert(0, str(TAB))
+import lacks  # these two are found on the path set above
+import tab
+
+
+# ---------------------------------------------------------------------------- the files that go from one side to the other
+def test_a_mirror_sends_what_changed_and_takes_it_on_the_other_side(tmp_path):
+    here, there = tmp_path / "here", tmp_path / "there"
+    (here / "runs").mkdir(parents=True)
+    (here / "a.yaml").write_text("a: 1")
+    (here / "runs" / "old.txt").write_text("old")
+    shutil.copytree(here, there)
+    mine, theirs = tab.Mirror(here), tab.Mirror(there)
+    assert mine.changed() == {"files": {}, "gone": []}
+
+    (here / "a.yaml").write_text("a: 2, and more")
+    shutil.rmtree(here / "runs")
+    (here / "new").mkdir()
+    (here / "new" / "b.txt").write_bytes(b"b")
+    said = mine.changed()
+    assert sorted(said["files"]) == ["a.yaml", os.path.join("new", "b.txt")] and len(said["gone"]) == 1
+    theirs.take(**said)
+    assert (there / "a.yaml").read_text() == "a: 2, and more" and (there / "new" / "b.txt").read_bytes() == b"b"
+    assert not (there / "runs").exists()
+    assert (there / "a.yaml").stat().st_mtime_ns == (here / "a.yaml").stat().st_mtime_ns
+    assert theirs.changed() == {"files": {}, "gone": []}  # what it took is not sent back
+    assert mine.changed() == {"files": {}, "gone": []}
+    assert mine.all_changed() == said  # for another one that has just begun
+
+
+# ---------------------------------------------------------------------------- the app and a run
+@pytest.fixture
+def two_sides(tmp_path, monkeypatch):
+    """(the app, what it asked for, a function that does the run it asked for in another copy of the project, or says a part of it)."""
+    root = day_project.make(tmp_path / "app")
+    day_project.run(root)
+    other = shutil.copytree(root, tmp_path / "worker")
+    asked: list[dict] = []
+    app = tab.App(str(root), lambda **more: asked.append(more))
+    for name, was in (("stdout", sys.stdout), ("stderr", sys.stderr)):
+        monkeypatch.setattr(sys, name, was)  # which a run changes, as it does this one
+    monkeypatch.setattr(progress, "_note", progress._note)
+    monkeypatch.chdir(tmp_path)
+
+    def go(part: bool = False) -> None:
+        order = asked[-1]
+        heard: list[dict] = []
+        argv = [str(other) if a == str(app.runner.root) else a for a in order["argv"]]
+        tab.run(str(other), [*argv, "--no-compile"], order["files"], order["gone"], lambda **more: heard.append(more))
+        for said in heard:
+            app.runner.heard(order["run"], said)
+            if part and said.get("files"):  # with run.json: its first step has begun
+                break
+
+    return app, asked, go
+
+
+def ask(app: tab.App, route: str, body: dict | None = None, **query: str) -> dict:
+    status, text = app.answer(route, query, None if body is None else json.dumps(body))
+    assert status == 200, text
+    return json.loads(text)
+
+
+def test_a_run_from_the_tab_ends_as_one_of_the_app_does(two_sides):
+    app, asked, go = two_sides
+    began = ask(app, "run", {"name": "again"})
+    assert began["running"] and began["progress"]["steps"] == []
+    assert asked[0]["run"] == 1 and "--name" in asked[0]["argv"]
+    go()
+    now = ask(app, "runs")
+    assert now["active"]["status"] == "finished" and not now["active"]["running"]
+    assert {s["status"] for s in now["active"]["progress"]["steps"]} == {"done"}
+    assert "saved the world" in "\n".join(now["active"]["console"])
+    assert {r["name"]: r["status"] for r in now["runs"]} == {"base": "finished", "again": "finished"}
+    beside = ask(app, "dashboard", base="base", runs="again", filters="{}")
+    values = [r["values"] for p in beside["panels"] for r in p["alternatives"] if "again" in r["values"]]
+    assert values and all(v["again"] == v[""] for v in values)
+
+
+def test_a_run_that_is_stopped_is_over_whatever_it_still_says(two_sides):
+    app, asked, go = two_sides
+    ask(app, "run", {"name": "again"})
+    go(part=True)
+    assert ask(app, "runs")["active"]["running"]
+    assert ask(app, "stop", {})["status"] == "stopped" and asked[-1] == {"stop": 1}
+    app.runner.heard(1, {"text": "late", "code": 0})
+    now = ask(app, "runs")
+    assert now["active"]["status"] == "stopped" and "late" not in "\n".join(now["active"]["console"])
+    assert {r["name"]: r["status"] for r in now["runs"]}["again"] == "stopped"
+    ask(app, "run", {"name": "third"})  # and the next can begin
+    assert asked[-1]["run"] == 2
+    with pytest.raises(SpecError, match="one process"):
+        app.runner.start({"name": "split", "workers": "2"})
+
+
+# ---------------------------------------------------------------------------- the tables
+TABLE = pl.DataFrame(
+    {"id": [1, 2, 3], "share": [0.5, None, 1e-9], "mode": ["walk", 'a "bus", or so', None], "on": [True, False, None]}
+).with_columns(kind=pl.Series(["x", "y", "x"], dtype=pl.Enum(["x", "y"])))
+
+
+def test_a_table_and_what_was_said_of_it_come_back_from_a_file(tmp_path):
+    lacks.write_table(TABLE, tmp_path / "a.parquet", compression="zstd", metadata={"tables": "é"})
+    lacks.write_table(TABLE, tmp_path / "b.parquet")
+    assert_frame_equal(lacks.read_table(tmp_path / "a.parquet"), TABLE)
+    assert_frame_equal(
+        lacks.read_table(str(tmp_path / "*.parquet"), columns=["on", "id"]), pl.concat([TABLE[["on", "id"]]] * 2)
+    )
+    assert lacks.schema_of(tmp_path / "a.parquet") == TABLE.schema
+    assert lacks.said_of((tmp_path / "a.parquet").read_bytes()) == {"tables": "é"}
+    assert lacks.said_of((tmp_path / "b.parquet").read_bytes()) == {}
+    with pytest.raises(NotImplementedError, match="hive"):
+        lacks.read_table(tmp_path / "a.parquet", hive_partitioning=True)
+
+
+def test_a_csv_is_written_as_polars_writes_it():
+    assert lacks.write_csv(TABLE) == TABLE.write_csv()
+    out = io.BytesIO()
+    lacks.write_csv(TABLE, out)
+    assert out.getvalue() == TABLE.write_csv().encode()
+
+
+def test_a_run_gives_the_same_choices_with_what_a_tab_has(tmp_path):
+    root = day_project.make(tmp_path)
+    mine = day_project.run(root)
+    code = f"import sys; sys.modules['numba'] = None; sys.path.insert(0, {str(TAB)!r}); import lacks; lacks.install()\n"
+    code += "from choicegraph.cli import main; sys.exit(main(sys.argv[1:]))"
+    done = subprocess.run(
+        [sys.executable, "-c", code, "run", str(root), "--name", "tab"], capture_output=True, encoding="utf-8"
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    log = Path("state") / "log" / "choices"
+    files = [f.relative_to(mine) for f in (mine / log).rglob("*.parquet")]
+    assert files
+    for file in files:
+        there = lacks.read_table(root / "runs" / "tab" / file).drop("run")
+        assert_frame_equal(there, pl.read_parquet(mine / file).drop("run"), rel_tol=1e-6)

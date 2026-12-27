@@ -56,6 +56,9 @@ merge and record the results in the PR.
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
 `browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
 Its demo tests hold the docs' demo of the app (`scripts/ui_demo/`: `record.py` records what the app answers, `demo.js` answers the page from that) to the app: a new question the page asks goes in both.
+`scripts/ui_tab/` runs the app inside a browser tab with no server, on Pyodide: `tab.py` has the app and a run in a worker each, `lacks.py` what stands in for what
+Python lacks there (threads, Parquet), `page.js` and `worker.js` join them, and `build.py` makes the page of the docs. `tests/test_ui_tab.py` tests it without a browser and
+`tests/test_browser_tab.py` in one (it downloads Python, or takes it from the folder in `PYODIDE`). A new option of `write_parquet` or `read_parquet` in the core goes in `lacks.py` too.
 `nightly.yml` fits the 24 models of `examples/mtc_estimation` at night when code changed: `tests/test_example_mtc_estimation.py` has the log-likelihoods it expects and the command.
 Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, split over several machines (`--part`), main and a run started by hand on 3.11 to 3.14 (Windows: 3.11 and 3.14). macOS has one job, on 3.14, on main and in a run started by hand but not on a PR, as GitHub is short of Macs: start one by hand on the branch of a change that is about macOS, and look at main's run after a merge. Locally, run only the quick relevant tests.
 

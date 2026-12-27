@@ -1,7 +1,8 @@
 name: browser
 
 # Opens `choicegraph ui` in real browsers and clicks through it (tests/test_browser.py): every step of the MTC starter,
-# an edit and its undo, a run from start to results, and two runs compared. Each system has a browser that people there
+# an edit and its undo, a run from start to results, and two runs compared. Then the app inside a tab, where Python runs in the
+# browser too (tests/test_browser_tab.py), which takes Python from Pyodide's address. Each system has a browser that people there
 # use. The other tests are in tests.yml, whose macOS job, on main, also clicks through the app, in WebKit, the engine
 # of Safari: GitHub is short of Macs, so one job does both.
 on:
@@ -37,6 +38,7 @@ jobs:
           - { os: ubuntu-latest, browser: chrome }   # Chrome and Edge are on GitHub's machines already
           - { os: ubuntu-latest, browser: firefox, install: --with-deps firefox }
           - { os: windows-latest, browser: msedge }
+          - { os: ubuntu-latest, browser: webkit, install: --with-deps webkit }  # for this branch only
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -56,5 +58,10 @@ jobs:
 
       - name: Click through the app
         run: uv run --group browser pytest -q -n 0 --browser ${{ matrix.browser }} tests/test_browser.py
-        env:  # a test that hangs is named, as in tests.yml
+        env: &hangs  # a test that hangs is named, as in tests.yml
           PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
+
+      - name: Run the app inside a tab, with no server
+        if: success() || failure()
+        run: uv run --group browser pytest -q -n 0 --browser ${{ matrix.browser }} tests/test_browser_tab.py
+        env: *hangs

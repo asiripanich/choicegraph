@@ -295,3 +295,18 @@ def parent(tmp_path) -> Path:
     from citydata import copy_city
 
     return copy_city(tmp_path / "parent")
+
+
+@pytest.fixture(scope="module")
+def browser(request):
+    """The browser that --browser names, opened once."""
+    from playwright.sync_api import sync_playwright
+
+    name = request.config.getoption("--browser")
+    with sync_playwright() as p:
+        if name in ("firefox", "webkit"):
+            opened = getattr(p, name).launch()
+        else:
+            opened = p.chromium.launch(channel=name)  # chrome and msedge as this machine has them, or Playwright's own
+        yield opened
+        opened.close()

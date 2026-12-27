@@ -38,21 +38,6 @@ SECONDS = 1000  # Playwright counts in milliseconds
 CSV = "packages/travel/models/tour_mode.csv"
 
 
-@pytest.fixture(scope="module")
-def browser(request):
-    """The browser that --browser names, opened once."""
-    from playwright.sync_api import sync_playwright
-
-    name = request.config.getoption("--browser")
-    with sync_playwright() as p:
-        if name in ("firefox", "webkit"):
-            opened = getattr(p, name).launch()
-        else:
-            opened = p.chromium.launch(channel=name)  # chrome and msedge as this machine has them, or Playwright's own
-        yield opened
-        opened.close()
-
-
 @pytest.fixture
 def page(browser):
     """A new window. The test fails if the page had an error, or asked anything of another machine. Name it after the app,
@@ -273,7 +258,7 @@ def with_settings(city: Path, settings: str) -> Path:
 
 def edits_of(app, monkeypatch) -> SimpleNamespace:
     """The values that the page has had written, in order. They wait for `go_on`, as they do for a busy machine."""
-    out, edit = SimpleNamespace(go_on=threading.Event(), values=[]), app.workspace.edit
+    out, edit = SimpleNamespace(go_on=threading.Event(), values=[]), app.answers.workspace.edit
 
     def late(step, file, op, args):
         assert out.go_on.wait(10)
@@ -281,7 +266,7 @@ def edits_of(app, monkeypatch) -> SimpleNamespace:
         out.values.append(args["value"])
         return answer
 
-    monkeypatch.setattr(app.workspace, "edit", late)
+    monkeypatch.setattr(app.answers.workspace, "edit", late)
     return out
 
 
