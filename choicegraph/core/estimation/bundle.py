@@ -320,7 +320,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         None if draws is None or not len(kept) else (draws, held_rows / len(kept)),
     )
     held = held_in(spec) - {read.text for read in weights.values()}
-    drawn = None if spec.sample is None else {"draws": draws, "model": Path(spec.sample.spec).name}
+    drawn = None if spec.sample is None else {"draws": draws, "model": spec.sample.drawn_by}
     says = {
         **about,
         "model": spec.name,

@@ -154,17 +154,16 @@ def make_project(
 
 
 def add_commute_terms(models: Path) -> None:
-    """Work place location, and the sample of zones it draws from, with the terms of WORK_AREAS: the starter's own files
-    with a few lines more, and a row of 0 for each new coefficient."""
+    """Work place location with the terms of WORK_AREAS, which its sample of zones is then drawn with too: the starter's
+    own file with a few lines more, and a row of 0 for each new coefficient."""
     models.mkdir(parents=True)
     key = f"  home_area: {{from: chooser.home_area, values: [{', '.join(WORK_AREAS)}]}}\n"
     terms = "".join(f"  - p.commute_to_{to}[home_area] * ({where})\n" for to, where in WORK_AREAS.items())
     label = f"  home and work area: [{', '.join(f'commute_to_{to}' for to in WORK_AREAS)}]\n"
-    for name in ("workplace_location.yaml", "workplace_location_sample.yaml"):
-        spec = (MODELS / name).read_text(encoding="utf-8")
-        for heading, lines in (("keys:\n", key), ("utilities:\n", terms), ("labels:\n", label)):
-            spec = spec.replace(f"\n{heading}", f"\n{heading}{lines}")
-        (models / name).write_text(spec, encoding="utf-8")
+    spec = (MODELS / "workplace_location.yaml").read_text(encoding="utf-8")
+    for heading, lines in (("keys:\n", key), ("utilities:\n", terms), ("labels:\n", label)):
+        spec = spec.replace(f"\n{heading}", f"\n{heading}{lines}")
+    (models / "workplace_location.yaml").write_text(spec, encoding="utf-8")
     rows = "".join(f"commute_to_{to},{home},0\n" for to in WORK_AREAS for home in WORK_AREAS)
     shipped = (MODELS / "workplace_location.csv").read_text(encoding="utf-8")
     (models / "workplace_location.csv").write_text(f"{shipped.rstrip()}\n{rows}", encoding="utf-8")

@@ -2,10 +2,8 @@
 # terms sit on the first ranked member, the same on M, N and H, so each household counts them once.
 # Left out: shopping accessibility (off in package.yaml) and the work tour mode choice logsum of members with M
 # (the work location logsum is not kept).
-model: cdap_joint_tour
 type: mnl
 unit: persons
-coefficients: cdap_joint_tour.csv
 alternatives:
 - M
 - N

@@ -1,7 +1,6 @@
 # Fixed shares by person type for members beyond the first five (the coefficients are their logs), with their own
 # shares for workers who work from home and preschool children with no school. A 0 under M only fills the cell:
 # availability rules M out there.
-model: cdap_extra
 type: mnl
 unit: persons
 coefficients: cdap.csv

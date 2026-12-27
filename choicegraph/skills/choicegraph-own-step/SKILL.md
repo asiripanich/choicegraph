@@ -76,10 +76,9 @@ def cars_per_worker(households: pl.DataFrame) -> pl.DataFrame:
     )
 ```
 
-`project.yaml`:
+`project.yaml`, its `run:`:
 
 ```yaml
-extends: activitysim/mtc
 run: [activitysim, mysteps, activitysim.outputs]   # after the models, before the step that writes the final tables
 ```
 

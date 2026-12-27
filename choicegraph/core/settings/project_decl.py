@@ -19,7 +19,7 @@ from ..steps.package_files import load_package, step_names
 from ..tables import constants as constants_file
 from ..tables.constants import Constants
 from ..world.catalog import Entry, Scaling, parse_catalog, take_scaling
-from ..world.inputs import SAMPLE_OPTION, InputDecl, parse_inputs
+from ..world.inputs import SAMPLE_OPTION, InputDecl, changed, parse_inputs
 from . import coefficient_rows, extends, local, options as project_options, scenarios
 from .extends import Layer
 from .fetch import KEY as FETCH, Fetch, parse as parse_fetch
@@ -160,10 +160,9 @@ class ProjectDecl:
             skims, scaling = take_scaling(raw.get("skims"), resolved.origins.get("skims", "project.yaml"))
             chosen = scenarios.read(resolved.chain, scenario) if scenario else None
             if chosen is not None:  # over project.yaml and local.yaml; --option still wins
-                parse_inputs(chosen.inputs, chosen.label)  # an error names the scenario's file
                 options.update(chosen.options)
                 sources.update(dict.fromkeys(chosen.options, chosen.label))
-                inputs = {**(inputs or {}), **chosen.inputs} if chosen.inputs else inputs
+                inputs = changed(inputs, chosen.inputs) if chosen.inputs else inputs
                 skims = chosen.skims if chosen.skims is not None else skims
                 if chosen.skims is not None or chosen.scaling is not None:  # its own store is read as it is
                     scaling = chosen.scaling
@@ -187,7 +186,7 @@ class ProjectDecl:
                 parse_save(raw.get(SAVE), "project.yaml"),
                 parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),
                 sources,
-                parse_inputs(inputs, "project.yaml"),
+                parse_inputs(inputs, "project.yaml", _input_places(chosen)),
                 config,
                 resolved.chain,
                 resolved.origins if seed is None else {**resolved.origins, "seed": "--seed"},
@@ -253,6 +252,11 @@ class ProjectDecl:
         return out + coefficient_rows.unknown(far, whole, lambda: [m for p in packages.values() for m in _listed(p)])
 
     @property
+    def input_places(self) -> dict[str, str]:
+        """The file that a message names for a table's entry of inputs:, where it is not project.yaml."""
+        return _input_places(self.scenario)
+
+    @property
     def coefficient_rows(self) -> coefficient_rows.Rows:
         """The coefficient rows changed over the packages' CSVs: project.yaml's, and the scenario's over them."""
         return [*self.changed_rows, *(self.scenario.rows if self.scenario is not None else [])]
@@ -265,6 +269,11 @@ class ProjectDecl:
             for problem in self.unknown_rows(decl.packages):
                 raise SpecError(problem)
         return decl
+
+
+def _input_places(scenario: Scenario | None) -> dict[str, str]:
+    """The tables whose entry a scenario changes, with its file."""
+    return dict.fromkeys(map(str, scenario.inputs), scenario.label) if scenario is not None else {}
 
 
 def _listed(pkg: PackageDecl) -> list[str]:

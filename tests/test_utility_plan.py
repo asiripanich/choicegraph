@@ -25,7 +25,7 @@ from choicegraph.kernels.utility_plan import (
     utility_data,
 )
 from choicegraph.spec import parse_spec
-from choicegraph.spec_files import load_spec
+from choicegraph.spec_files import load_sample_spec, load_spec
 from kerneldata import (
     CASES,
     COEFS,
@@ -356,7 +356,9 @@ GIVENS = {  # the sub-expressions each reads as a value the engine hands the ker
 @pytest.mark.parametrize("project, name", [(p, n) for p, names in PLANS.items() for n in names])
 def test_the_models_that_should_plan_do(project, name):
     folder = MTC if project == "mtc" else SANDAG
-    spec = load_spec(folder / f"{name}.yaml")
+    spec = load_spec(folder / f"{name.removesuffix('_sample')}.yaml")
+    spec = load_sample_spec(spec) if name.endswith("_sample") else spec
+    assert spec.name == name
     plan = plan_utilities(spec)
     assert plan.terms and plan.coefs
 

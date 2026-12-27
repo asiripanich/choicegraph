@@ -1,9 +1,7 @@
 # The destination choice logsums are the disaggregate accessibilities of a household with 0, 1 and 2 cars.
-model: auto_ownership
 unit: households
 od:
   orig: chooser.home_zone_id
-coefficients: auto_ownership.csv
 alternatives: [0, 1, 2, 3, 4]
 utilities:
 - p.drivers_1[alt] * (chooser.num_drivers == 1)

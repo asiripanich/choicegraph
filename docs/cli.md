@@ -19,8 +19,8 @@ $ choicegraph --help
 | [`ui`](ui.md) | YAML only | opens the project in your browser: read and edit models, run them and compare the results |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
-| [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
-| [`copy`](#copy) | YAML only | brings one model's files from the starter into the project, to edit there |
+| [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
+| [`copy`](#copy) | YAML only | in a project that extends another, brings one model's files into it, to edit there |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
@@ -109,7 +109,8 @@ hold, and what each model's [compiled kernel](models/spec.md) is given from NumP
 see before a run that NumPy will compute its utilities.
 
 Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of `run:`
-runs is a problem, and a coefficient row that no term reads is a note.
+runs is a problem, and a coefficient row that no term reads is a note. So is a spec that no step reads in a project that
+`extends:` another, such as a copy with a misspelt name.
 
 A project that `extends:` another starts with the chain, and with `--verbose` the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
@@ -191,18 +192,65 @@ it changes named as `scenarios/NAME.yaml`; `NAME` may also be the path of a scen
 
 ```console
 $ choicegraph new my_city --from mtc
-$ choicegraph new my_city --from mtc --copy
+made my_city: a copy of mtc; its models and their coefficients are in my_city/packages
+next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
 ```
 
-Makes the folder `my_city`, a project that [extends](concepts/packages.md#extending-another-project) the starter: its
-project.yaml holds only `extends: activitysim/mtc` (a project folder is extended by path), so it keeps what you change
-and gets every fix to the starter. It also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
-`.gitignore` for `inputs/`, `runs/`, `local.yaml`. The folder must not exist or be empty. `new` also prints the line to run `choicegraph skills install` for the agents that write specs. `--from` is a
-starter (`mtc`, `sandag`, or `extension/starter`) or a project folder.
+Makes the folder `my_city`, a project with every file of the starter, yours to change:
 
-With `--copy` the folder gets every file of the starter instead, yours to edit: `project.yaml`, its adapters and its
-packages, with every spec and coefficients file under `packages/<name>/models/`, resolved as a run's `config/` is. Later
-fixes to the starter don't reach it.
+```text
+my_city/
+  README.md                 where to find what
+  project.yaml              the input files, and the settings of a run
+  constants.yaml            fixed numbers, such as a cost per mile
+  packages/activitysim/
+    package.yaml            which steps run, in order
+    entities.yaml           the columns of the tables
+    models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
+  inputs/                   your data goes here (README.md says which files)
+  runs/                     each run is saved here
+```
+
+`--from` is a starter (`mtc`, `sandag`, or `extension/starter`; `mtc` when left out) or a project folder. A copy of a project
+folder has its segments, scenarios, studies, calibrations and estimations too, and leaves its data, its runs and `local.yaml`
+behind. When that project [extends](concepts/packages.md#extending-another-project) another, the copy is one project with the
+files of both.
+
+At its end, `project.yaml` lists the settings that people change most and that it doesn't have yet, as comments. Take the
+`# ` off a line to use it:
+
+```yaml
+# sample: 10%                      # run on some of the households: a percent, or how many
+
+# steps:                           # one step: a setting of it, or null to take it out
+#   write_trip_matrices: null
+```
+
+A project that others start from can add lines to that list: write them in `new.yaml` beside its `project.yaml`, as a project
+that extends it would. The starters list their input files and a step this way.
+
+The folder must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/` and `local.yaml` out of Git. `new` also prints
+the line to run `choicegraph skills install` for the agents that write specs.
+
+### Hold only what you change
+
+```console
+$ choicegraph new my_city --extends mtc
+made my_city: extends mtc, and holds only what you change
+```
+
+`--extends` in place of `--from` makes a project that reads the starter (or a project folder) each time and holds only your
+changes. Its `project.yaml` says `extends: activitysim/mtc`, with the same settings below it as comments.
+
+| | `--from mtc` | `--extends mtc` |
+| --- | --- | --- |
+| the folder has | every model and its coefficients | only what you change |
+| to change a model | edit its files | [`choicegraph copy MODEL`](#copy), then edit its files |
+| later fixes to the starter | don't reach it | reach it |
+| made for | your own model | a variant of a model, or a survey to [estimate](estimation.md#estimate-a-model) it on |
+
+The README.md of a copy names the version of choicegraph that it began from. To see what a later version changed in the
+starter, make a new copy with it and compare the two: `git diff --no-index my_city newer_copy`.
 
 ## copy
 
@@ -212,10 +260,11 @@ copied packages/activitysim/models/tour_mode_choice.yaml (also read by school_lo
 copied packages/activitysim/models/tour_mode_choice.csv (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)
 ```
 
-Copies the files of a step into the project's own `packages/`, to edit them there: `models/<step>.yaml` and the CSV with
+For a project that [extends](concepts/packages.md#extending-another-project) another: copies the files of a step into the
+project's own `packages/`, to edit them there: `models/<step>.yaml` and the CSV with
 its coefficients. The project then reads its own copy in place of its parent's, for every step that reads the file. The
 other files the spec names, such as the spec that draws its sample, stay the parent's; copy one of those by its own name
-(`choicegraph copy school_location_sample`). A file that is already there is left as it is. Delete the copies to go back
+(`choicegraph copy trip_destination_sample`). A file that is already there is left as it is. Delete the copies to go back
 to the parent's. It takes several steps at once, and `--project FOLDER` for a project elsewhere.
 
 Often less will do: `steps:` in project.yaml [changes a step's settings](concepts/packages.md#changing-one-step), and
@@ -537,7 +586,7 @@ The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the
 
 `outputs/` holds the files you open in other tools and is always kept: a folder for each package that writes some (`outputs/activitysim/` has the final tables, the trip matrices and `summaries/`; `outputs/aequilibrae/` has the road assignment), then the loop's record (`loop.parquet`) and the skipped households at its top. `state/` holds what choicegraph reads back (the world, the choice log, the loop's skim versions, shadow prices and checkpoints): `explain`, `Project.load`, `cg.model` and `--from` need it, and deleting it leaves every result.
 
-`config/` is a copy of what the run was made from: `project.yaml`, `constants.yaml` (the constants resolved over the projects it extends), the input adapter and the project's own `packages/` (not `local.yaml`, whose options are in `run.json`, and not extensions that ship with choicegraph, whose version `run.json` records). `Project.load(run)`, `explain` and `cg.model` read the specs and coefficients from it, so editing the project later never changes what an old run says, and a run folder that is zipped and moved still opens: outputs and config always, `explain` when `state/` is included, `cg.model` when the skim store is reachable (`choicegraph.load(run, project=PATH)` names the project folder the inputs are read from when run.json's is not there). A checkpoint has no `config/`: it is read against the live project, which is how `--from` notices an edit.
+`config/` is a copy of what the run was made from: `project.yaml`, `constants.yaml` (the constants resolved over the projects it extends), the input adapter, the project's own `packages/`, and the files outside them that a spec names, such as a `probabilities:` table in `inputs/` (not `local.yaml`, whose options are in `run.json`, and not extensions that ship with choicegraph, whose version `run.json` records). `Project.load(run)`, `explain` and `cg.model` read the specs and coefficients from it, so editing the project later never changes what an old run says, and a run folder that is zipped and moved still opens: outputs and config always, `explain` when `state/` is included, `cg.model` when the skim store is reachable (`choicegraph.load(run, project=PATH)` names the project folder the inputs are read from when run.json's is not there). A checkpoint has no `config/`: it is read against the live project, which is how `--from` notices an edit.
 
 `run.json` is written when the run starts (`status: running`, the process and the time) and again when it ends:
 `finished`, `failed` (with the message) or `stopped` (Ctrl-C), with the time it took, its peak memory, the seed,
@@ -625,7 +674,7 @@ result as the [scenario](scenarios.md) of the calibration's name. [Calibration](
 | `--resume` | carry on from the last pass of this calibration, when it was stopped, failed or used up its passes ([how](calibration.md#carry-on-a-calibration-that-stopped)). `--passes` counts the ones done too, and the options of the run are the ones it had |
 | `--name RUN` | the saved run's name, when it is not the calibration's (`runs/<name>`) |
 | `--cores N` | the most cores to use |
-| `--accept` | run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into `coefficients/<model>.csv`, which `coefficients:` in `project.yaml` then names. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from |
+| `--accept` | run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into `coefficients/<model>.csv`, which `coefficients:` in `project.yaml` then names. A value that `coefficients:` gives already changes there. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from |
 
 The saved run is a full run with the best pass's shifts. Its `calibration/` folder has the report
 ([what it holds](calibration.md#4-look-at-what-it-did)).
@@ -777,14 +826,15 @@ that reads each first. Without `--out` the text goes to the terminal. `--package
 
 ```console
 $ choicegraph schema examples/mtc_small --vscode
-wrote 12 schemas to examples/mtc_small/.choicegraph/schemas
+wrote 14 schemas to examples/mtc_small/.choicegraph/schemas
 set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
-`--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
-`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, an extension's `models.yaml`, and for
-[estimation](estimation.md) `estimation.yaml` and `<spec>.parameters.yaml`. With `--vscode` it also adds the files to VS Code's
+`--out FOLDER`): `project.yaml`, `local.yaml`, `package.yaml`, `entities.yaml`,
+`summaries.yaml`, `constants.yaml`, `segments.yaml`, `scenarios/*.yaml`, `studies/*.yaml`, model specs, an extension's `models.yaml`,
+`calibration.yaml` for a [calibration](calibration.md), and for [estimation](estimation.md) `estimation.yaml` and
+`<spec>.parameters.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.

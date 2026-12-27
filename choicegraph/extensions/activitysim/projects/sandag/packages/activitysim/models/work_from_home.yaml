@@ -1,8 +1,6 @@
 # The constant for years before 2021 (PRE_COVID) is left out.
-model: work_from_home
 unit: persons
 filter: chooser.is_worker
-coefficients: work_from_home.csv
 alternatives: [work_at_home, work_away_from_home]
 utilities:
 - p.coef_work_from_home_constant[alt]

@@ -15,6 +15,7 @@ The left column is what you write today. The right column is where the same thin
 | In ActivitySim | In choicegraph | More |
 | --- | --- | --- |
 | a `configs/` folder | a project folder: `project.yaml`, `inputs/`, and `packages/` with the models | [Projects and packages](concepts/packages.md) |
+| `activitysim create`, a copy of an example to start from | `choicegraph new NAME --from mtc`, a copy of a starter | [`new`](cli.md#new) |
 | `settings.yaml` | `project.yaml` for what runs and which files to read; `local.yaml` for this machine's folders, memory and cores | [local.yaml](cli.md#local-yaml) |
 | `models:` in `settings.yaml` | the steps in `package.yaml`, put in order by `run:` in `project.yaml` | [The order of the run](concepts/packages.md#the-order-of-the-run) |
 | `input_table_list` | `inputs:` in `project.yaml` | [Inputs](models/inputs.md#inputs) |
@@ -23,7 +24,7 @@ The left column is what you write today. The right column is where the same thin
 | `annotate_*.csv` and preprocessors | derived columns in `entities.yaml`, or a model's `prepare:` block | [Preparing data for a model](models/prepare.md) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml` at the top of the project, read as `c.name` | [Constants](models/inputs.md#constants) |
 | `shadow_pricing.yaml` | a `shadow_pricing:` block in the location model's spec | [Shadow pricing](models/shadow-pricing.md) |
-| several `-c` configs folders laid over each other | `extends:` one parent project; your project holds only the files you change | [Extending another project](concepts/packages.md#extending-another-project) |
+| several `-c` configs folders laid over each other | a project that `extends:` another and holds only the files that differ | [Extending another project](concepts/packages.md#extending-another-project) |
 | a copy of the configs for each scenario | `scenarios/NAME.yaml` with only the changes, run with `--scenario NAME` | [Scenarios](scenarios.md) |
 | many runs by hand to see how sure a result is | `studies/NAME.yaml` with the ranges of the uncertain numbers, run with `choicegraph study NAME` | [Studies](studies.md) |
 | Python in `extensions/` with `@workflow.step` | a Python step in a package, which says what it reads and writes | [Write your own step](models/write-your-own-step.md) |
@@ -85,8 +86,8 @@ Each point is one choice made to fix something ActivitySim users run into.
 5. **Every choice goes into one log.** `choicegraph explain` tells you why a chooser chose what they chose,
    term by term, from a saved run, for most models without tracing set up in advance
    ([which need it](explain.md#what-explain-cannot-say)).
-6. **Your project holds only what you change.** It `extends:` a starter, and changes one step or a few
-   coefficient rows in `project.yaml`. You don't copy a whole configs folder to change one number.
+6. **A second version of your model holds only what is different.** A scenario, a survey to estimate on, or a project that
+   `extends:` yours can change one step or a few coefficients. You don't copy a whole configs folder to change one number.
 7. **The demand and supply loop is part of a run.** `run:` can repeat the models and a road assignment until
    trips settle ([loops](models/loops.md)), with no outside script.
 8. **Tables are Polars, not pandas.** Your own Python steps get Polars tables.

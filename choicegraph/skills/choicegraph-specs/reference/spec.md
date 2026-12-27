@@ -19,11 +19,10 @@ for the rest, `type:` and `nests:` turn utilities into probabilities, and the pr
 draws the choice. The sections below take them in turn.
 
 ```yaml
-model: tour_mode
+# tour_mode.yaml, with its coefficients in tour_mode.csv
 type: nested_logit
 unit: tours
 od: {orig: chooser.home_zone, dest: chooser.dest_zone, period: chooser.period}
-coefficients: tour_mode.csv
 
 alternatives: [drive_alone, shared_ride, train, bus, ferry, walk, bike]
 sets:
@@ -53,17 +52,21 @@ nests:
 
 ## The header
 
+**The file's name is the model's.** `tour_mode.yaml` holds the model `tour_mode`, and its coefficients are in
+`tour_mode.csv` beside it, so a spec says neither. It has `model:` or `coefficients:` only where the name is another one,
+such as a CSV that two models share.
+
 | key | meaning |
 |---|---|
-| `model` | the model's name, used in the choice log and by other models' logsums |
-| `type` | `mnl`, `nested_logit` or an extension's own type such as `activitysim.joint` (see [group choices](https://cg.amarin.dev/stable/models/group-and-scheduling.html)) |
-| `unit` | the entity that chooses |
-| `coefficients` | the CSV of parameter values, beside the spec |
+| `unit` | the entity that chooses; every spec has it |
+| `type` | `mnl` (when left out), `nested_logit` or an extension's own type such as `activitysim.joint` (see [group choices](https://cg.amarin.dev/stable/models/group-and-scheduling.html)) |
+| `model` | the model's name, used in the choice log and by other models' logsums; the file's name when left out |
+| `coefficients` | the CSV of parameter values, beside the spec; the one of the file's name when left out |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
 | `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}`; one spec may serve under two names (`logsums: {mode_out: trip_mode.yaml, mode_back: trip_mode.yaml}`) |
 | `logsum_via` | in a mode choice: the spec that draws the zone on the way (`od: {via: ...}`), such as a park and ride lot, for each row where another model reads this one's logsum ([park and ride](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html#let-destination-choice-see-the-lots)) |
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
-| `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
+| `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30}` ([below](#sampling-alternatives)) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
 | `labels` | what `choicegraph explain` calls the parts of the utility ([below](#labels)) |
 | `reasons` | whose reasons this model's choice log keeps, over `save: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept)) |
@@ -479,27 +482,27 @@ fixed when the model is bound to data.
 
 With many zones, computing a mode logsum for every zone and every chooser is the slow
 part of a destination model. `sample:` has each chooser draw a few zones from a simpler
-model (usually the same utility without the logsum) and choose among those, as
-ActivitySim does.
+model and choose among those, as ActivitySim does. The simpler model is this one without
+its logsums, so there is nothing more to write.
 
 ![Each chooser draws a few zones from a cheap model, then chooses among those](https://cg.amarin.dev/stable/_images/sampling.svg)
 
 ```yaml
-model: work_location
+# work_location.yaml
 unit: persons
 alternatives_from: zones
 logsums: {tour_mode: tour_mode.yaml}
-sample: {size: 30, spec: work_location_sample.yaml}
-alternatives: [zone]
+sample: {size: 30}
 utilities:
-  - p.dist * od.DIST
-  - p.mode_logsum * logsum.tour_mode
+  - p.dist * od.DIST                       # draws the 30 zones
+  - p.mode_logsum * logsum.tour_mode       # is added to choose among them
 ```
 
 | `sample:` key | what it does |
 |---|---|
 | `size` | Draws a chooser makes. Never more than there are alternatives. |
-| `spec` | The sample model. Same choosers and alternatives, reads the columns this model's `prepare:` makes, has no `prepare:` or `sample:` of its own, and can share this model's coefficients file. |
+| `leave_out` | More terms that the draws do without: each term that reads one of these coefficients. They still count in the choice among the drawn alternatives. `leave_out: [calib_*]` keeps the constants of a calibration, which `*` finds by their name, out of the draws. |
+| `spec` | Another spec to draw with, `spec: work_location_sample.yaml`, where the draws need terms of their own. Same choosers and alternatives, reads the columns this model's `prepare:` makes, has no `prepare:` or `sample:` of its own, and can share this model's coefficients file. |
 | `cap_at_available: true` | No more draws than the alternatives the sample model makes available, as ActivitySim does: a student with two high schools draws twice, whatever `size` says. Few draws can then differ from a choice among every alternative, so use it to match ActivitySim. |
 | `correction: false` | Leaves out the correction for sampling. The sample model's preferences then count twice, so use it only to match an ActivitySim spec that has no such row. |
 | `method` | `replacement` or `poisson` (below). Left out, a micro model step in a project with `method: eet` takes `poisson`, and every other step `replacement`. |
@@ -584,7 +587,7 @@ purpose, direction and person type, say. `probabilities:` takes the place of
 `utilities:` and `coefficients:`:
 
 ```yaml
-model: trip_purpose
+# trip_purpose.yaml
 unit: trips
 prepare:
   derived:
@@ -615,30 +618,29 @@ with `alternatives_from:` and has one utility for every row. ActivitySim's workp
 location on MTC, with most of its terms left out and its availability shortened:
 
 ```yaml
-model: workplace_location
+# workplace_location.yaml, with its coefficients in workplace_location.csv
 unit: persons
 filter: chooser.is_worker
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
-coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
+sample: {size: 30, cap_at_available: true}
 shadow_pricing:
   segment: chooser.income_segment
   supply: dest.TOTEMP * 0.9
 
-alternatives: [zone]
 utilities:
   - p.dist_0_1 * clip(od.DIST, 0, 1)
   - p.dist_5_15 * clip(od.DIST - 5, 0, 10)
   - p.mode_logsum * logsum.tour_mode_choice
-availability:
-  zone: dest.TOTEMP > 0
+availability: dest.TOTEMP > 0
 ```
 
 - `dest.x` is a column of the zone being looked at, `od.x` a skim from the worker's
   home to it, and `logsum.tour_mode_choice` the mode choice logsum to it.
-- `sample:` has each worker choose among 30 zones drawn from a simpler model
+- `utilities:` is the same list for every zone, and `availability:` one condition for them all, so the
+  spec has no `alternatives:`.
+- `sample:` has each worker choose among 30 zones drawn without the logsum
   ([Sampling alternatives](#sampling-alternatives)).
 - `shadow_pricing:` balances the workers each zone gets against its jobs
   ([shadow pricing](shadow-pricing.md)); the income segments share the jobs. It says what each zone
@@ -647,7 +649,7 @@ availability:
   how to find the prices: `simulation` or another of ActivitySim's methods in its location
   models, or the core's `expected`. With no `method:` the model has no shadow prices.
 
-`coefficients:` names a CSV beside the spec, as for any other model. The model has one
+The coefficients are in a CSV beside the spec, as for any other model. The model has one
 utility for every zone, so the CSV has one `value` column and no alternative columns:
 
 ```csv
@@ -657,8 +659,8 @@ dist_5_15,,-0.1285
 mode_logsum,,0.3
 ```
 
-Values are never written in the spec itself (there is no `parameters:` key); a
-utility that uses `p.` names without a `coefficients:` file is an error.
+Values are never written in the spec itself (there is no `parameters:` key), and a
+utility that uses `p.` names without a CSV is an error.
 
 <details>
 <summary>Choosers and alternatives from any entity</summary>
@@ -666,13 +668,12 @@ utility that uses `p.` names without a `coefficients:` file is an error.
 A model can also name its chooser and its alternatives as entities with filters:
 
 ```yaml
-model: residential_location
+# residential_location.yaml, with its coefficients in residential_location.csv
 chooser: households[moving]
 alternatives: zones[vacant_dwellings > 0]
 utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.size   * log(dwellings)
-coefficients: residential_location.csv
 ```
 
 Such a model takes a `shadow_pricing:` block too

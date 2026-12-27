@@ -16,6 +16,7 @@ import polars as pl
 from _look import FONT, token
 
 from choicegraph.core.estimation.bundle import Bundle
+from choicegraph.engine import load_coefficients
 
 ROOT = Path(__file__).resolve().parents[1]
 CITY = ROOT / "examples/brisbane"
@@ -209,11 +210,9 @@ def shares(bundle: Bundle, values: np.ndarray) -> pl.DataFrame:
 def fitted(work: Path, estimation: str, model: str) -> tuple[Bundle, np.ndarray]:
     """A model's bundle, and its values after the fit in the order the bundle has them."""
     bundle = Bundle(work / "estimate/project/runs" / estimation / "estimation" / model)
-    path = work / "estimate/project/coefficients" / f"{model}.csv"
-    new = pl.read_csv(path, schema_overrides={"index": pl.String})
-    both_parts = pl.concat_str(pl.col("index", "alt").fill_null(""), separator="/").str.strip_chars("/")
-    old = bundle.coefficients.with_columns(index=both_parts.replace("", None))
-    both = old.join(new, on=["name", "index"], how="left", nulls_equal=True, maintain_order="left", suffix="_new")
+    new = load_coefficients(work / "estimate/project/packages/activitysim/models" / f"{model}.csv")
+    old = bundle.coefficients.with_columns(pl.col("index", "alt").fill_null(""))
+    both = old.join(new, on=["name", "index", "alt"], how="left", maintain_order="left", suffix="_new")
     return bundle, both.select(pl.coalesce("value_new", "value")).to_series().to_numpy()
 
 

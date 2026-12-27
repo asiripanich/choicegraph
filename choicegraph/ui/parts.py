@@ -127,6 +127,8 @@ def read_parts(text: str, raw: dict, terms_key: str | None, tokens: Callable[[st
                         add(top, str(k2.value), name, v2, k2.start_mark.line + 1, True)
                 else:
                     add(top, name, "", v, at, True)
+        elif top == AVAILABILITY:  # one condition for every alternative
+            add(top, "", "", node, line, True)
         elif top == PREPARE and isinstance(node, yaml.MappingNode):
             for k, v in node.value:
                 if k.value == "derived" and isinstance(v, yaml.MappingNode):

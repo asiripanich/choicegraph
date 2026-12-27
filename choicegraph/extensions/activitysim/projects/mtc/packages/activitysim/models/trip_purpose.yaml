@@ -1,5 +1,4 @@
 # The last trip of each direction got its purpose from stop_frequency.
-model: trip_purpose
 unit: trips
 prepare:
   derived:

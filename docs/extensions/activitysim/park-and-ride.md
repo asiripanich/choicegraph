@@ -34,20 +34,17 @@ The lot choice is a location model, with each zone as the zone on the way (`via:
 
 ```yaml
 # models/park_and_ride_lot_choice.yaml
-model: park_and_ride_lot_choice
 unit: tours
 filter: chooser.has_car and dest.near_rail         # who chooses a lot
 alternatives_from: zones
 od: {orig: chooser.origin, dest: chooser.destination, via: alt,
      period: chooser.out_period, back_period: chooser.in_period}
-alternatives: [lot]
 utilities:
   - p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
   - p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
   - p.cost * alt.lot_fee
-availability:
-  lot: alt.pnr_spaces > 0 and alt.pnr_lot_full == 0  # a zone with a lot that has room
-allow_zero_probs: true                               # a tour that no lot suits gets none
+availability: alt.pnr_spaces > 0 and alt.pnr_lot_full == 0  # a zone with a lot that has room
+allow_zero_probs: true                                      # a tour that no lot suits gets none
 ```
 
 List the step before the tour mode choice, and `atwork_park_and_ride_lot_choice` before the at-work mode choice if tours from

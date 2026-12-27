@@ -29,6 +29,7 @@ from ..world.layout import Layout
 from ..world.log import LOOP_COLUMNS, ChoiceLog
 from ..world.store import World
 from .loop import LoopState
+from .step_checks import not_to_hide
 from .steps import ONE_FOR_ALL, ModelStep
 from .team import BlockTeam, Team
 
@@ -123,13 +124,14 @@ class _Prepare:
         if p is None:
             return
         where = f"{model.name}.prepare"
-        clash = sorted(set(p.columns) & set(self.rows.columns))
-        if clash:
-            raise SpecError(f"{where}: {clash} already exist on {model.choosers}; prepare: only adds columns")
+        if (taken := not_to_hide(project.declarations, model)) is not None:
+            raise SpecError(taken)
         trees = {n: cexpr.parse(src, f"{where}.derived.{n}") for n, src in p.derived.items()}
         self.derived = _Formulas(project, snap, model.choosers, trees, where)
         if p.python:
             self.adds = self._python(ctx, p.python, p.adds)
+        # a column of the table with the name of one of these is hidden from the model, whether the step is given it or not
+        self.rows = self.rows.drop(p.columns, strict=False)
 
     def _python(self, ctx: "StepContext", name: str, adds: tuple[str, ...]) -> pl.DataFrame:
         """The python function's key and adds for every row, kept in narrow types."""
@@ -732,7 +734,7 @@ class StepContext:
                 raise SpecError(f"{self.step.label}: timetable names {name!r}, which is not a table")
         alts = self.table(alternatives)
         owners = self.table(owner)[decl.entities[owner].key].to_numpy()
-        return timetable_for(
+        found = timetable_for(
             self.project._held.timetables,
             (owner, alternatives),
             alts,
@@ -740,6 +742,8 @@ class StepContext:
             owners,
             self.step.label,
         )
+        found.note_changes()  # what the step writes is in no model's choices: the project logs it (Project._run_step)
+        return found
 
     def publish(self, measure: str, df: pl.DataFrame) -> None:
         if self.contract is not None:

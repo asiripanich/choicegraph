@@ -1,9 +1,11 @@
 """prepare: columns one model makes on its choosers, for that run only."""
 
+import polars as pl
 import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.packages.depends import StepReads
 from choicegraph.errors import SpecError
 from prepare_project import MODEL, STEPS, make
 
@@ -32,10 +34,40 @@ def test_lint_reads_prepare(tmp_path):
     assert any("chooser.hh_vans" in p for p in describe(make(tmp_path / "unknown", unknown)).problems)
 
 
-def test_prepare_only_adds_columns(tmp_path):
-    clash = MODEL.replace("    adult: age >= 18", "    adult: age >= 18\n    age: age + 1")
-    with pytest.raises(SpecError, match="already exist on persons"):
-        choicegraph.open(make(tmp_path, clash)).simulate()
+COLUMN = {"derived": "attrs: [age], derived: {adult: age > 40}", "stored": "attrs: [age, adult]"}
+
+
+@pytest.mark.parametrize("has", COLUMN)
+def test_a_prepare_column_hides_the_one_of_that_name_that_the_table_has(tmp_path, has):
+    """The run, a call and the saved run agree, whether the step is given the table's column or, as with a graph that has
+    problems, all of them."""
+    root = make(tmp_path / "city")
+    file, data = root / "packages" / "travel" / "entities.yaml", root / "data.py"
+    file.write_text(file.read_text().replace("attrs: [age]", COLUMN[has]))
+    if has == "stored":
+        ages = '"age": [40, 41, 9, 30]'
+        data.write_text(data.read_text().replace(ages, f'{ages}, "adult": [0, 1, 0, 0]'))
+    assert not describe(root).problems
+    cg = choicegraph.open(root)
+    cg.simulate()
+    assert cg.view("persons").sort("person_id")["going"].to_list() == ["go", "stay", "stay", "stay"]
+    saved = choicegraph.load(cg.save(tmp_path / "out"))
+    unclear = choicegraph.load(tmp_path / "out")
+    unclear._step_reads_made = StepReads(unclear.declarations)  # every column is given
+    for project in (cg, saved, unclear):
+        sure = project.model("go").probabilities().filter(pl.col("prob") > 0.5)
+        assert sure.sort("key")["alternative"].to_list() == ["go", "stay", "stay", "stay"]
+
+
+def test_what_prepare_may_not_make(tmp_path):
+    for line, told in (
+        ("age: age + 1", "prepare age reads itself"),
+        ("household: age", "prepare: makes household, the name of the key, a link or the weight of persons"),
+    ):
+        root = make(tmp_path / line[:3], MODEL.replace("    adult: age >= 18", f"    adult: age >= 18\n    {line}"))
+        assert any(told in problem for problem in describe(root).problems)
+        with pytest.raises(SpecError, match="read each other in a loop|makes household"):
+            choicegraph.open(root).simulate()
     wrong = STEPS.replace('lucky=(pl.col("person_id") % 2).cast(pl.Int64)', "lucky=pl.lit(1), age=pl.lit(5)")
     with pytest.raises(SpecError, match="must return person_id and"):
         choicegraph.open(make(tmp_path / "wrong", steps=wrong)).simulate()

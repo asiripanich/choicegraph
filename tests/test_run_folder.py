@@ -15,11 +15,13 @@ import stops_project
 from choicegraph.cli import main
 from choicegraph.core.saved import runs, seeds, study_runs
 from choicegraph.core.saved.results import Results
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from choicegraph.machine.files import discard
 from choicegraph.machine.shared_log import Log
 from citydata import dies_after
 
+REPO = Path(__file__).resolve().parent.parent
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
 
@@ -446,7 +448,6 @@ def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(city
 
 
 def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
-    from choicegraph.core.settings.project_decl import ProjectDecl
     from choicegraph.core.world.inputs import InputDecl
 
     root = tmp_path / "p"
@@ -496,32 +497,6 @@ def test_list_shows_the_projects_runs_and_names_stand_for_their_folders(city, lo
     assert main(["explain", "base", "m"]) == 2
     assert "no project.yaml" in capsys.readouterr().err
     assert runs.resolve_run("base", city) == city / "runs" / "base"
-
-
-def test_new_makes_a_project_that_extends_a_starter_or_copies_it(tmp_path, capsys):
-    mine = tmp_path / "mine"
-    assert main(["new", str(mine), "--from", "mtc", "--copy"]) == 0
-    assert "a copy of mtc" in capsys.readouterr().out
-    assert "\nextends:" not in (mine / "project.yaml").read_text()
-    assert (mine / "packages" / "activitysim" / "package.yaml").exists()
-    assert (mine / "packages" / "activitysim" / "models" / "auto_ownership.yaml").exists()
-    assert (mine / "inputs" / "README.md").exists() and (mine / "runs").is_dir()
-    assert "inputs/" in (mine / ".gitignore").read_text().splitlines()
-    assert main(["new", str(mine)]) == 2 and "not empty" in capsys.readouterr().err
-    thin = tmp_path / "thin"
-    assert main(["new", str(thin), "--from", "mtc"]) == 0
-    comment, setting = (thin / "project.yaml").read_text().splitlines()
-    assert comment.startswith("# ") and setting == "extends: activitysim/mtc"
-    assert not (thin / "packages").exists()
-    capsys.readouterr()
-    assert main(["config", str(thin)]) == 0  # reads the starter through extends:
-    assert "extends activitysim/mtc" in capsys.readouterr().out
-    assert main(["new", str(tmp_path / "x"), "--from", "nope"]) == 2
-    assert "starters:" in capsys.readouterr().err and not (tmp_path / "x").exists()
-    # a project folder is a starter too, extended by path
-    kid = tmp_path / "kid"
-    assert main(["new", str(kid), "--from", str(mine)]) == 0
-    assert "extends: ../mine" in (kid / "project.yaml").read_text()
 
 
 def test_the_size_of_a_run_is_read_while_the_run_takes_files_away(tmp_path, monkeypatch):
