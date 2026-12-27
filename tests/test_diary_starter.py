@@ -25,7 +25,6 @@ pytestmark = pytest.mark.slow
 
 # people whom the last shadow prices moved choose on draws of their own, and an hour that was left over was not drawn at all
 PRICED, NO_DRAWS = {"workplace_location", "school_location"}, {"trip_scheduling"}
-MIXED = "walking and access"  # holds a walk that is as long for everybody, which a turn leaves out
 
 
 @pytest.fixture(scope="module")
@@ -95,7 +94,7 @@ def test_every_model_is_worked_out_again_from_the_rows_of_one_household(run):
             left.discard(c.model)
             if c.model not in turned | NO_DRAWS:
                 turned.add(c.model)
-                assert [why for why in untrue(part, c) if MIXED not in why] == []
+                assert untrue(part, c) == []
     assert len(said) < 15, said
 
 

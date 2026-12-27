@@ -25,7 +25,6 @@ from day_project import (
     MADE_UP,
     NO_HOUR,
     NO_ZONE,
-    NOT_YET,
     ONE_HOUR,
     TWO_TOURS,
     another,
@@ -205,7 +204,6 @@ def test_a_household_that_stays_at_home_and_one_that_lives_nowhere(run):
     assert day.zone is None and day.stays == {61: [Stay(240, 1440, None, "home")]}
 
 
-@NOT_YET
 def test_the_cars_of_a_household_that_stays_at_home_are_there_all_day(run):
     day = day_of(run, AT_HOME)
     assert day.owned == 0 and day.out == []
@@ -277,13 +275,11 @@ def test_a_run_without_minutes_or_cars_draws_ten_minutes_and_says_so(folder):
     assert not any(at(day, k).late for k in day.trips)  # six in an hour are drawn shorter
 
 
-@NOT_YET
 def test_minutes_in_a_plain_column_are_as_good(tmp_path):
     day = day_of(OpenRun(trips_alone(tmp_path)), 1)
     assert at(day, 21).arrive - at(day, 21).leave == 20 and day.notes == []
 
 
-@NOT_YET
 def test_trips_that_are_under_no_tour(tmp_path):
     """They go by their hour and their number in the day, and a car is away until the one who took it is home again."""
     day = day_of(OpenRun(trips_alone(tmp_path)), 1)
@@ -291,7 +287,6 @@ def test_trips_that_are_under_no_tour(tmp_path):
     assert day.owned == 2 and day.out == [(at(day, 21).leave, at(day, 22).arrive, 1)]
 
 
-@NOT_YET
 @pytest.mark.parametrize(
     "name, minutes",
     [
@@ -308,7 +303,6 @@ def test_minutes_that_make_no_sense_are_not_known(folder, name, minutes):
     assert len(day.notes) == 1 and "7001, 7002" in day.notes[0]
 
 
-@NOT_YET
 def test_a_project_without_trips_has_choices_and_no_day(tmp_path):
     """Nobody is drawn at home all day, as nothing says so."""
     run = OpenRun(day_project.run(cdap_project.make(tmp_path / "project")))
@@ -338,7 +332,6 @@ def test_a_run_whose_periods_are_not_hours_has_no_times_until_it_says_when_they_
     assert its.took.hours == tuple(4 + period / 2 for period in windows[its.option])
 
 
-@NOT_YET
 def test_the_periods_of_a_day_may_have_different_lengths(folder):
     """Some models have five: here one from six, one from nine and one from four in the afternoon."""
     clock = "where(depart < 9, 6, where(depart < 16, 9, 16))"
@@ -347,7 +340,6 @@ def test_the_periods_of_a_day_may_have_different_lengths(folder):
     assert not any(at(day, k).late for k in day.trips) and wrong_with(day, {6: 180, 9: 420, 16: 420}) == []
 
 
-@NOT_YET
 def test_a_clock_that_leaves_periods_out(folder):
     clock = "where(depart > 8, depart, 0 / 0)"
     run = OpenRun(another(folder, "from_nine", entities=(MINUTES, f"{MINUTES}      clock: {clock}\n")))
@@ -357,9 +349,7 @@ def test_a_clock_that_leaves_periods_out(folder):
     assert day_of(run, FAMILY).stays == {}
 
 
-@pytest.mark.parametrize(
-    "name, clock", [("number", "depart + trip_num"), pytest.param("text", "\"'nine'\"", marks=NOT_YET)]
-)
+@pytest.mark.parametrize("name, clock", [("number", "depart + trip_num"), ("text", "\"'nine'\"")])
 def test_a_clock_that_says_no_hour_from_the_period_alone_is_refused(folder, name, clock):
     run = OpenRun(another(folder, name, entities=(MINUTES, f"{MINUTES}      clock: {clock}\n")))
     with pytest.raises(SpecError, match="clock of trips says at what hour each period begins, from depart alone"):

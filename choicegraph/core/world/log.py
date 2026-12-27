@@ -739,7 +739,8 @@ def _wide(rows: pl.LazyFrame, kind: str) -> pl.LazyFrame:
 
 def _files(folder: Path, kind: str, model: str | None) -> list[Path]:
     m = "*" if model is None else model
-    return sorted((folder / kind).glob(f"iteration=*/model={m}/*.parquet"))
+    found = (folder / kind).glob(f"iteration=*/model={m}/*.parquet")
+    return sorted(found, key=lambda path: (int(path.parts[-3].partition("=")[2]), path))  # iteration 2 before 10
 
 
 def _short(term: str, width: int = 60) -> str:

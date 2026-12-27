@@ -24,7 +24,7 @@ Some derived columns of `trips` say what no model of a project chooses, so a pro
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 import polars as pl
@@ -106,24 +106,27 @@ def read(run: OpenRun, part: Project) -> Day:
     tours = _tours(run, part)
     trips = _trips(run, part, {tour.id: tour for tour in tours}, notes)
     order = {person: _in_order(person, tours, trips) for person in people}
-    legs = {k: Leg(k, round(x.clock * 60), x.minutes, run.period) for k, x in trips.items() if x.clock is not None}
+    legs = {
+        k: Leg(k, round(x.clock * 60), x.minutes, run.lasts[x.clock]) for k, x in trips.items() if x.clock is not None
+    }
     stays: dict[int, list[Stay]] = {}
-    if len(legs) == len(trips):
+    if t.trips is None:
+        notes.append("this project has no trips from zone to zone, so there is no day to draw, only the choices")
+    elif len(legs) == len(trips):
         times = placed(legs, order.values())
         trips = {k: replace(trip, at=times[k]) for k, trip in trips.items()}
         stays = {person: _stays(zone, [trips[k] for k in order[person]], tours) for person in people}
     elif trips:
-        lacks = sorted(set(trips) - set(legs))
         notes.append(
-            f"no time for {'trip' if len(lacks) == 1 else 'trips'} {', '.join(map(str, lacks[:5]))}: the run has no hour for it"
+            f"no time for {_named(set(trips) - set(legs))}: the run has no hour for it"
             if run.hours
             else "the periods of this run are not the hours of the day, so its trips have no time: a derived column "
             f"`{CLOCK}` on {t.trips} in entities.yaml says at what hour each period begins"
         )
     cars = run.rows(part, HOUSEHOLDS, (CARS,))
     owned = _int(cars[CARS][0]) if CARS in cars.columns else None
-    known = any(trip.uses_car is not None for trip in trips.values())
-    out = _cars_out(tours, trips) if stays and known and owned is not None else None
+    known = not trips or any(trip.uses_car is not None for trip in trips.values())
+    out = _cars_out(zone, tours, trips, order) if stays and known and owned is not None else None
     return Day(key, people, zone, tours, trips, order, stays, owned, out, notes)
 
 
@@ -174,19 +177,22 @@ def _trips(run: OpenRun, part: Project, tours: Mapping[int, Tour], notes: list[s
     rows = run.rows(part, t.trips, (DEPART, OUTBOUND, NUMBER, MODE, PURPOSE, USES_CAR))
     if MINUTES in run.decl.entities[t.trips].derived:  # on its own, as it reads the skims, which may be gone
         rows = _beside(rows, run.rows(part, t.trips, (MINUTES,), notes), MINUTES)
-    elif rows.height:
+    elif rows.height and MINUTES not in rows.columns:
         notes.append(
             f"every trip is drawn ten minutes long: a derived column `{MINUTES}` on {t.trips} in entities.yaml says how "
             "long each takes"
         )
     key, tour = run.decl.entities[t.trips].key, next(iter(t.tour_of(t.trips) or ()), None)
     person = next(iter(t.person_of(t.trips) or ()), None) if tour is None else None
-    out = {}
+    out, strange = {}, []
     for i, row in enumerate(rows.iter_rows(named=True)):
         of, own = _int(row.get(tour or "")), _int(row.get(person or ""))
         under = None if of is None else tours.get(of)
         who = under.who if under is not None else () if own is None else (own,)
-        hour = _int(row.get(DEPART))
+        hour, minutes = _int(row.get(DEPART)), _number(row.get(MINUTES))
+        if minutes is None or not 0 <= minutes <= MIDNIGHT:  # as skims may say where there is no way
+            minutes = None
+            strange += [row[key]] if row.get(MINUTES) is not None else []
         out[row[key]] = Trip(
             row[key],
             who,
@@ -194,7 +200,7 @@ def _trips(run: OpenRun, part: Project, tours: Mapping[int, Tour], notes: list[s
             _int(row.get("origin")),
             _int(row.get("destination")),
             hour,
-            _number(row.get(MINUTES)),
+            minutes,
             _text(row.get(MODE)),
             _text(row.get(PURPOSE)),
             row.get(OUTBOUND) is not False,
@@ -202,6 +208,8 @@ def _trips(run: OpenRun, part: Project, tours: Mapping[int, Tour], notes: list[s
             row.get(USES_CAR),
             None if hour is None else run.hours.get(hour),
         )
+    if strange:
+        notes.append(f"no travel time for {_named(strange)}: `{MINUTES}` is no number from 0 to {MIDNIGHT} there")
     return out
 
 
@@ -235,7 +243,7 @@ def _in_order(person: int, tours: Sequence[Tour], trips: Mapping[int, Trip]) -> 
         return [*(x.id for x in legs if x.outbound), *during, *(x.id for x in legs if not x.outbound)]
 
     main = sorted((tour for tour in ours if tour.parent not in of), key=when)
-    loose = sorted(of.get(None, ()), key=lambda trip: (trip.hour or 0, trip.id))  # trips that are under no tour
+    loose = sorted(of.get(None, ()), key=lambda trip: (trip.hour or 0, trip.number, trip.id))  # under no tour
     return [*(k for tour in main for k in halves(tour)), *(trip.id for trip in loose)]
 
 
@@ -249,20 +257,30 @@ def _stays(home: int | None, trips: Iterable[Trip], tours: Sequence[Tour]) -> li
     for trip in trips:
         assert trip.at is not None
         out.append(Stay(min(since, trip.at.leave), trip.at.leave, zone, purpose, by))
-        since, zone, tour, by = trip.at.arrive, trip.destination, each.get(trip.tour or -1), trip.id
+        since, zone, by = trip.at.arrive, trip.destination, trip.id
+        tour = None if trip.tour is None else each.get(trip.tour)
         # the purpose of a trip to the end of a tour from work only says that it is such a tour
         purpose = tour.kind if tour is not None and trip.purpose == tour.category else trip.purpose
     return [*out, Stay(since, max(since, MIDNIGHT), zone, purpose, by)]
 
 
-def _cars_out(tours: Sequence[Tour], trips: Mapping[int, Trip]) -> list[tuple[int, int, int]]:
+def _cars_out(
+    home: int | None, tours: Sequence[Tour], trips: Mapping[int, Trip], order: Mapping[int, Sequence[int]]
+) -> list[tuple[int, int, int]]:
     """How many of the household's cars are away, from when to when. A tour with a trip that takes one has it from its first
-    trip to its last, parked or not; a tour from the workplace goes with the car that is there."""
-    away: list[tuple[int, int]] = []
+    trip to its last, parked or not; a tour from the workplace goes with the car that is there. Trips that are under no tour
+    are one from when a person leaves home until they are back."""
     known = {tour.id for tour in tours}
-    for tour in tours:
-        its = [trip for trip in trips.values() if trip.tour == tour.id and trip.at is not None]
-        if tour.parent not in known and any(trip.uses_car for trip in its):
+    outings = [[x for x in trips.values() if x.tour == tour.id] for tour in tours if tour.parent not in known]
+    for day in order.values():
+        loose = [trips[k] for k in day if trips[k].tour not in known]
+        while loose:
+            back = next((n for n, trip in enumerate(loose, 1) if trip.destination == home), len(loose))
+            outings.append(loose[:back])
+            loose = loose[back:]
+    away: list[tuple[int, int]] = []
+    for its in outings:
+        if any(trip.uses_car for trip in its):
             away.append((min(x.at.leave for x in its if x.at), max(x.at.arrive for x in its if x.at)))
     out = list[tuple[int, int, int]]()
     ends = sorted({minute for span in away for minute in span})
@@ -282,9 +300,14 @@ def _int(value: object) -> int | None:
 
 
 def _number(value: object) -> float | None:
-    if isinstance(value, int | float) and not math.isnan(value):
+    if isinstance(value, int | float) and math.isfinite(value):
         return float(value)
     return None
+
+
+def _named(trips: Collection[int]) -> str:
+    """trip 12, or trips 12, 15, 17: the first five."""
+    return f"{'trip' if len(trips) == 1 else 'trips'} {', '.join(map(str, sorted(trips)[:5]))}"
 
 
 def _text(value: object) -> str | None:

@@ -19,7 +19,7 @@ from choicegraph.core.diary.opened import OpenRun
 from choicegraph.core.diary.options import Options
 from choicegraph.core.project import Project
 from choicegraph.errors import DataError, SpecError
-from day_project import AT_HOME, FAMILY, MADE_UP, NOT_YET, ONE_HOUR, TWO_TOURS, another, chosen_by, unlike, untrue
+from day_project import AT_HOME, FAMILY, MADE_UP, ONE_HOUR, TWO_TOURS, another, chosen_by, unlike, untrue
 from projects import rewrite
 
 SOME = [FAMILY, ONE_HOUR, TWO_TOURS, AT_HOME, *range(MADE_UP, MADE_UP + 40, 13)]
@@ -123,7 +123,6 @@ def test_a_turn_changes_the_choice_and_nothing_nearer_does(run, household):
         assert set(space.read(part, c.model, c.key).parts) - named <= {"car", "bus", "early", "sample correction"}
 
 
-@NOT_YET
 def test_a_turn_is_of_the_whole_part_that_is_shown(folder):
     """Also where its label takes in a constant, beside the minutes."""
     run = OpenRun(another(folder, "mixed", **{"models/trip_mode_choice": ("[walk, wait]", "[walk, wait, bus]")}))
@@ -219,7 +218,6 @@ def test_a_zone_that_is_not_among_those_drawn_again(folder):
     assert len(space.read(part, "workplace_location", 1031, every_zone=True).options) == 6
 
 
-@NOT_YET
 def test_shadow_prices_that_the_run_did_not_keep_are_the_reason(folder):
     run = moved(folder, "priced")
     prices = run.folder / "state" / "shadow_prices"

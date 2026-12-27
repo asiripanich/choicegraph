@@ -52,8 +52,8 @@ def test_the_demos_households_are_listed_in_the_order_of_the_app(tmp_path):
             every = [*first["rows"], *(row for page in range(1, first["pages"]) for row in asked(sort, page)["rows"])]
             listed = [row for row in every if row["id"] in few]
             rest = [row["id"] for row in rows[len(listed) :]]
-            # the one choice of AT_HOME is not among the 40 of its model that the app lists
-            assert (rows[: len(listed)], rest) == (listed, [AT_HOME] if sort == "rare" else []), sort
+            # neither had a choice between options, so the app's list has them only for who asks
+            assert (rows[: len(listed)], rest) == (listed, [NO_ZONE, AT_HOME] if sort == "rare" else []), sort
         assert said["of"] == first["of"]
 
 

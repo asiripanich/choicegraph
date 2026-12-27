@@ -10,10 +10,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
 from ...spec import ChoiceModel
+from ..choices.expected import by_simulation, saved_prices
+from ..choices.switch import turning_points
 from ..project import Project
 from ..saved.asked import Asked
 from ..saved.why import CANNOT
@@ -53,7 +56,10 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
     found, notes = asked.weigh(choice, rivals=None, draws=not every_zone)
     places = found.places.sort("place")  # place 0 is the one that was taken
     if not places.height or found.choosers["taken"].null_count():
-        raise DataError(f"{model}: this choice cannot be made again from what the run saved")
+        why = "this choice cannot be made again from what the run saved"
+        if by_simulation(saved_prices(part, model)):
+            why = "the run keeps only its last shadow prices, which close zones that were open earlier"
+        raise DataError(f"{model}: {why}")
     # a sample may hold a zone twice: its chance is that of both
     rows = places.group_by("option", maintain_order=True).agg(pl.sum("prob"), pl.first("utility", "draw", "place"))
     rows = rows.sort("prob", descending=True, maintain_order=True)
@@ -77,17 +83,24 @@ def draws_zones(run: OpenRun, options: Options, model: str) -> bool:
     return spec is not None and spec.sample is not None and spec.alternatives_from == run.tables.zones
 
 
-def turns(part: Project, model: str, key: int) -> tuple[list[Turn], list[str]]:
-    """The parts that change the choice by themselves, the nearest first, and those that do not. Raises one of CANNOT where the
-    draws of the run can't be made again."""
+def turns(part: Project, model: str, key: int, its: Space | None = None) -> tuple[list[Turn], list[str]]:
+    """The parts that change the choice by themselves, the nearest first, and those that do not: each as `read` has it, all of
+    it. A part that is only a constant, or a yes or no, is in neither, as it is no amount. its: the choice, where it has been
+    read. Raises one of CANNOT where the draws of the run can't be made again."""
     if part.decl.method != "eet":
         raise SpecError("the run kept no random draws to choose again with (method: eet does)")
     asked, choice = _asked(part, model, key, "run")
-    found = asked.switches(choice, None, turns=True)
-    if not found.choosers["drawn"].all():
+    found, its = asked.switches(choice, {}, turns=False), its or read(part, model, key)
+    if its.draw is None or not found.choosers["drawn"].all():
         raise DataError("the random draws of this choice cannot be made again")
-    rows = found.turns.with_columns(far=(pl.col("times") - 1).abs()).sort("far", maintain_order=True)
-    moved = [Turn(*row) for row in rows.select("label", "times", "option").iter_rows()]
+    total, took = np.array([np.add(its.utility, its.draw)]), np.array([its.took])
+    moved = []
+    for label in found.labels:
+        adds = np.array([its.parts.get(label, [0.0] * len(its.options))])
+        for times, at in turning_points(total, adds, took):
+            if np.isfinite(times[0]):
+                moved.append(Turn(label, float(times[0]), its.options[at[0]]))
+    moved.sort(key=lambda turn: abs(turn.times - 1))
     return moved, [label for label in found.labels if label not in {turn.part for turn in moved}]
 
 

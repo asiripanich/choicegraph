@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from .dashboard import plain_value
 from .words import Words, plain_name
+from .workspace import shorter
 
 if TYPE_CHECKING:
     from ..core.diary.choices import Behind, Choice
@@ -59,7 +60,7 @@ class DayInWords:
             "trips": [{**self._trip(trip), "why": ids_of(why[trip.id])} for trip in day.trips.values()],
             "cars": None if day.out is None else {"owned": day.owned, "out": day.out},
             "choices": [self._choice(choice) for choice in chosen],
-            "notes": list(dict.fromkeys(day.notes)),
+            "notes": [shorter(note, self.r.root) for note in dict.fromkeys(day.notes)],
             "timed": bool(day.stays),
         }
         return {**out, "places": {str(zone): self.r.places.name(zone) for zone in sorted(self.zones)}}
@@ -95,7 +96,7 @@ class DayInWords:
         adult, age = _adult(row), row.get("age")
         kinds = {"male": ("Boy", "Man"), "man": ("Boy", "Man"), "female": ("Girl", "Woman"), "woman": ("Girl", "Woman")}
         who = kinds[sex][adult is not False] if sex in kinds else f"Person {n}"
-        return who if age is None else f"{who}, {age:g}"
+        return who if age is None else f"{who}, {age:g}" if isinstance(age, int | float) else f"{who}, {age}"
 
     def _about(self, table: str, row: Mapping[str, Any]) -> str:
         """What the project says a person is: the first of these columns whose codes it has words for."""
@@ -112,7 +113,7 @@ class DayInWords:
             who = _count(len(people), "person", "people")
         else:
             parts = [_count(adults, "adult", "adults")] if adults else []
-            who = " and ".join([*parts, *([_count(children, "child", "children")] if children else [])])
+            who = " and ".join([*parts, *([_count(children, "child", "children")] if children else [])]) or "Nobody"
         home = self.r.places.name(self.day.zone)
         return f"{who} in {home}" if home else who
 
@@ -139,7 +140,8 @@ class DayInWords:
 
     def _text(self, table: str, column: str, value: object) -> str:
         """What the project says a value means."""
-        about = self.r.run.decl.entities[table].attrs.get(column)
+        entity = self.r.run.decl.entities.get(table)  # "" for the trips of a project that has none
+        about = None if entity is None else entity.attrs.get(column)
         return "" if about is None or value is None else str(about.codes.get(value) or "")
 
     # ------------------------------------------------------------------ the day

@@ -14,7 +14,7 @@ import choicegraph
 import day_project
 import od_project
 from dashboard_city import edit_meta, seeds_of, study_of
-from day_project import AT_HOME, FAMILY, MADE_UP, NOT_YET, another, answer, screen
+from day_project import AT_HOME, FAMILY, MADE_UP, another, answer, screen
 from projects import rewrite
 
 HERS = MADE_UP + 3  # a household whose choices were all free
@@ -75,7 +75,6 @@ def test_a_fractional_run_says_that_nobody_in_it_has_a_day(tmp_path):
             answer(its, route, run="shares", id=7)
 
 
-@NOT_YET
 def test_a_fractional_run_does_not_hide_the_one_before_it(tmp_path):
     root = fractional(tmp_path / "project")
     day_project.run(root)
@@ -84,7 +83,6 @@ def test_a_fractional_run_does_not_hide_the_one_before_it(tmp_path):
     assert said["run"] == "base" and said["of"] > 0
 
 
-@NOT_YET
 def test_a_question_that_names_no_run_is_about_the_newest(runs):
     edit_meta(another(runs / "runs" / "base", "latest"), ended=LATER)
     its = screen(runs)
@@ -161,7 +159,6 @@ def test_a_run_whose_skims_are_gone(runs):
         assert (choice["neighbours"] is not None) == (choice["kind"] == "where")  # the log is still there
 
 
-@NOT_YET
 def test_what_is_said_of_skims_names_them_from_the_projects_folder(runs):
     shutil.rmtree(runs / "inputs" / "skims")
     its = screen(runs)
@@ -170,7 +167,6 @@ def test_what_is_said_of_skims_names_them_from_the_projects_folder(runs):
     assert "inputs/skims" in said and "inputs/skims" in why and str(runs) not in said + why
 
 
-@NOT_YET
 def test_skims_that_are_back_are_read_again(runs):
     here, away, its = runs / "inputs" / "skims", runs / "inputs" / "away", screen(runs)
     here.rename(away)
@@ -180,7 +176,6 @@ def test_skims_that_are_back_are_read_again(runs):
     assert said["notes"] == [] and said["trips"][0]["minutes"] is not None
 
 
-@NOT_YET
 def test_why_a_model_can_not_be_worked_out_again_is_said_in_full(runs):
     """The reason may stand on the second line of an error, and the first one only says that there is one."""
     another(runs / "runs" / "base", "asks", **{"models/auto_ownership": ("orig.access", "orig.nothing")})
@@ -188,7 +183,6 @@ def test_why_a_model_can_not_be_worked_out_again_is_said_in_full(runs):
     assert "nothing" in said["why"] and "\n" not in said["why"] and said["options"] is None
 
 
-@NOT_YET
 def test_a_value_that_went_blank_after_the_model_ran(runs):
     """A later step may have changed what a model read: a run would stop at it and name the rows, the screen says it plainly."""
     rewrite(table(runs, "households"), lambda rows: rows.with_columns(income=pl.lit(None, pl.Int64)))
@@ -197,7 +191,6 @@ def test_a_value_that_went_blank_after_the_model_ran(runs):
 
 
 # --------------------------------------------------------------------------- projects and tables that say less, or something odd
-@NOT_YET
 def test_a_project_without_trips(tmp_path):
     root = cdap_project.make(tmp_path / "project")
     day_project.run(root)
@@ -210,14 +203,12 @@ def test_a_project_without_trips(tmp_path):
     )
 
 
-@NOT_YET
 def test_a_page_before_the_first_is_the_first(root):
     its = screen(root)
     first, before = (answer(its, "households", run="base", sort="id", page=page) for page in (0, -1))
     assert before == first and first["page"] == 0
 
 
-@NOT_YET
 def test_a_zone_whose_number_is_no_number(runs):
     """The logarithm of no jobs, say: the page reads JSON, which has no word for it."""
     odd = {15: -math.inf, 16: math.nan}
@@ -232,7 +223,6 @@ def test_a_zone_whose_number_is_no_number(runs):
     assert known["values"] == [1.0, 3.0, 1.5, 2.0, None, None] and known["higher"] == 0.75
 
 
-@NOT_YET
 def test_ages_in_bands(runs):
     rewrite(table(runs, "persons"), lambda rows: rows.with_columns(age=pl.lit("25 to 64")))
     said = answer(screen(runs), "household", run="base", id=FAMILY)
@@ -240,7 +230,6 @@ def test_ages_in_bands(runs):
     assert said["title"] == "3 people in North"
 
 
-@NOT_YET
 def test_a_household_without_people(runs):
     rewrite(table(runs, "persons"), lambda rows: rows.filter(pl.col("household") != AT_HOME))
     said = answer(screen(runs), "household", run="base", id=AT_HOME)

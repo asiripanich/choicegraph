@@ -58,12 +58,12 @@ class Households:
         runs = self._runs()
         if not runs:
             return {"run": None, "runs": [], "rows": [], "of": 0, "page": 0, "pages": 0, "sort": sort, "find": find}
-        run, sort = run or runs[0]["name"], sort or RARE
+        run, sort, page = run or runs[0]["name"], sort or RARE, max(page, 0)
         if sort not in SORTS:
             raise SpecError(f"sort is one of {', '.join(SORTS)}, not {sort!r}")
         with self._run(run) as r:
             among = r.found(find) if find.strip() else None
-            rows, of = r.finder.page(sort, max(page, 0), PAGE, among)
+            rows, of = r.finder.page(sort, page, PAGE, among)
             homes = r.homes([row.id for row in rows])
             said = [{**self._row(r, row), "home": homes.get(row.id, "")} for row in rows]
         about = {"of": of, "page": page, "pages": -(-of // PAGE), "sort": sort, "find": find}
@@ -106,18 +106,28 @@ class Households:
 
     # ------------------------------------------------------------------ the runs
     def _runs(self) -> list[dict]:
-        """The runs that can be looked at, the newest first."""
-        return [
+        """The runs that can be looked at, the newest first: not the fractional ones, unless there are no others."""
+        from ..core.saved import runs
+
+        board = self.dashboard.board
+        found = [
             {"name": run["name"], "scenario": run["scenario"], "about": run["about"], "ended": run["ended"]}
-            for run in self.dashboard.board.singles()
+            for run in board.singles()
         ]
+        states = [runs.read(board.folder(run["name"])).get("state") or {} for run in found]
+        return [run for run, state in zip(found, states) if state.get("mode", "micro") == "micro"] or found
+
+    @property
+    def newest(self) -> str:
+        """The run that a question is about when it names none."""
+        return next((run["name"] for run in self._runs()), "")
 
     def _run(self, name: str) -> OneRun:
         folder = self.dashboard.board.folder(name)
         with self._lock:
             run = self._open.pop(name, None)
             if run is None or run.run.changed or run.run.folder != folder:
-                run = OneRun(folder)
+                run = OneRun(folder, self.workspace.root)
             self._open[name] = run
             while len(self._open) > OPEN:
                 self._open.popitem(last=False)
@@ -141,7 +151,7 @@ class Households:
 class OneRun:
     """One open run, held by one question at a time."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, root: Path) -> None:
         from ..core.diary import places
         from ..core.diary.finding import Finder
         from ..core.diary.opened import OpenRun
@@ -149,9 +159,10 @@ class OneRun:
         from ..core.diary.rarity import Rarity
 
         self.run: OpenRun = OpenRun(folder)
+        self.root = root  # of the project, whose paths are told from there
         self.options: Options = Options(self.run)
         self.rarity: Rarity = Rarity(self.run.project.log, self.run.project.run_id)
-        self.finder: Finder = Finder(self.run)
+        self.finder: Finder = Finder(self.run, self.rarity)
         self.places: Places = places.of(self.run)
         self._days: OrderedDict[int, tuple[Project, Day, list[Choice]]] = OrderedDict()
         self._lock = threading.RLock()
@@ -168,7 +179,9 @@ class OneRun:
         of the same household."""
         from ..core.diary import choices, day
 
-        found = self._days.pop(key, None)
+        found, skims = self._days.pop(key, None), self.run.skims
+        if found is not None and found[1].notes and skims is not None and skims.refused and not skims.why_not():
+            found = None  # the skims are back
         if found is None:
             part = self.run.household(key)
             its = day.read(self.run, part)
@@ -205,6 +218,7 @@ def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | 
     if route == "households":
         page = _number(query.get("page") or "0", "page")
         return households.list_of(run, query.get("sort", ""), page, query.get("find", ""))
+    run = run or households.newest
     if route == "household":
         return households.household(run, _number(query.get("id", ""), "id"))
     if route == "choice":

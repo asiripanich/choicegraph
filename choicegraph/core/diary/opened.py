@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
@@ -51,22 +52,23 @@ class OpenRun:
         if formula:
             periods = pl.DataFrame({DEPART: range(PERIODS)})
             try:
-                begins = periods.select(
-                    cexpr.to_polars(cexpr.parse(formula), constants=self.decl.constants).alias(CLOCK)
-                )
+                hour = cexpr.to_polars(cexpr.parse(formula), constants=self.decl.constants).cast(pl.Float64)
+                begins = periods.select(hour.alias(CLOCK))[CLOCK].to_list()
             except pl.exceptions.PolarsError as exc:
                 raise SpecError(
                     f"{CLOCK} of {self.tables.trips} says at what hour each period begins, from {DEPART} alone: {formula} "
                     f"does not ({str(exc).splitlines()[0]})"
                 ) from None
-            return dict(enumerate(begins[CLOCK].cast(pl.Float64).to_list()))
+            return {period: hour for period, hour in enumerate(begins) if hour is not None and math.isfinite(hour)}
         return {hour: float(hour) for hour in range(DAY + 1)} if self.about.clock else {}
 
-    @property
-    def period(self) -> int:
-        """How many minutes a period has."""
-        hours = list(self.hours.values())
-        return round(60 * (hours[2] - hours[1])) if hours else 60
+    @cached_property
+    def lasts(self) -> Mapping[float, int]:
+        """The hour at which a period begins -> how many minutes it lasts: up to the next one, as the periods of a day may have
+        different lengths. The last one is as long as the one before it."""
+        begins = sorted(set(self.hours.values()))
+        out = {hour: round(60 * (then - hour)) for hour, then in zip(begins, begins[1:])}
+        return {**out, **dict.fromkeys(begins[-1:], out[begins[-2]] if out else 60)}
 
     @property
     def changed(self) -> bool:

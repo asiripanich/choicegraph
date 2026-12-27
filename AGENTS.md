@@ -133,6 +133,7 @@ choicegraph/core/                                    # A project and its run: wh
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
 choicegraph/core/dashboard/                          # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
+choicegraph/core/diary/                              # One household of a saved run: its people, their day, and every choice behind it.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
 choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
 choicegraph/core/lint/graph_page/                    # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Graph screen of `choicegraph ui`

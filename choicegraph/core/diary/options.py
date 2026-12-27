@@ -52,10 +52,23 @@ class Options:
         return {s.label: s for p in packages for s in p.steps if isinstance(s, ModelStep)}
 
     def step(self, model: str) -> ModelStep | None:
-        """The step that logs its choices under this name: its own, or one that a step makes of its name for each of several
-        rounds (vehicle_allocation_1)."""
+        """The step that logs its choices under this name: its own, one that a step makes of its name for each of several
+        rounds (vehicle_allocation_1), or the `model:` of its spec."""
         found = [label for label in self._steps if model == label or model.startswith((f"{label}_", f"{label}."))]
-        return self._steps[max(found, key=len)] if found else None
+        return self._steps.get(max(found, key=len) if found else self._named.get(model, ""))
+
+    @cached_property
+    def _named(self) -> dict[str, str]:
+        """The name that a step's spec gives its model -> the step, of those that go by another name than their file."""
+        out = {}
+        for label, step in self._steps.items():
+            try:
+                name = getattr(step.load(), "name", label)
+            except ChoicegraphError:  # one that cannot be read has no name to go by
+                continue
+            if name != label:
+                out[name] = label
+        return out
 
     # ------------------------------------------------------------------ how a model's options are read
     def _reader(self, model: str) -> Callable[[int], Option]:

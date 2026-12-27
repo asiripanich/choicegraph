@@ -26,8 +26,6 @@ from day_project import (
     MADE_UP,
     NO_HOUR,
     NO_ZONE,
-    NOT_ALWAYS,
-    NOT_YET,
     ONE_HOUR,
     TWO_TOURS,
     another,
@@ -150,10 +148,7 @@ def test_the_hour_of_a_trip_that_had_no_other_was_chosen_with_its_tour(chance, w
     assert found == {100: "own", 101: None, 200: None}  # there is no other
 
 
-@pytest.mark.parametrize(
-    "hour, when",
-    [(8, "tour"), (17, "tour"), pytest.param(7, None, marks=NOT_YET), pytest.param(18, None, marks=NOT_YET)],
-)
+@pytest.mark.parametrize("hour, when", [(8, "tour"), (17, "tour"), (7, None), (18, None)])
 def test_a_tour_that_was_moved_since_does_not_say_when_its_trips_leave(hour, when):
     """To take a child to school, say: the trip is not in the hours that the tour chose."""
     day = Day(1, [1], 1, [], {100: trip(100, 5, hour=hour)}, {1: [100]}, {})
@@ -161,7 +156,6 @@ def test_a_tour_that_was_moved_since_does_not_say_when_its_trips_leave(hour, whe
     assert (found and found.model) == when
 
 
-@NOT_YET
 def test_who_takes_a_child_to_school_goes_where_the_child_does():
     school = picked("school", Option(zone=7), who=(2,))
     day = Day(1, [1, 2], 1, [], {100: trip(100, 7), 101: trip(101, 8)}, {1: [100, 101], 2: []}, {})
@@ -200,7 +194,7 @@ def again(folder: Path, name: str, took: dict[int, tuple[int, float]]) -> OpenRu
     return OpenRun(run)
 
 
-@pytest.mark.parametrize("times", [3, pytest.param(12, marks=NOT_YET)])
+@pytest.mark.parametrize("times", [3, 12])
 def test_a_model_that_chose_again_has_its_last_choice(folder, times):
     took = {**dict.fromkeys(range(times - 1), (0, 0.0001)), times - 1: (2, 0.19)}
     _, chosen = chosen_by(again(folder, f"again_{times}", took), 103)
@@ -208,7 +202,6 @@ def test_a_model_that_chose_again_has_its_last_choice(folder, times):
     assert [(c.took.value, round(c.chance, 4)) for c in cars] == [("2", 0.19)]
 
 
-@NOT_YET
 def test_a_model_may_go_by_another_name_than_its_file(tmp_path):
     """`model:` of a spec names it in the choice log: what it chose is the same thing, and leads to the same step."""
     names = {
@@ -304,7 +297,6 @@ def rarest(whole) -> list[tuple[int, str, int]]:
     return list(out.values())
 
 
-@NOT_ALWAYS
 def test_the_least_likely_of_each_model_in_turn(run, whole):
     rows, of = all_pages(Finder(run), RARE)
     assert [(row.id, row.rare.model, row.rare.key) for row in rows if row.rare] == rarest(whole) and of == len(rows)
@@ -325,14 +317,12 @@ def test_the_list_of_some_households_only(run, whole):
         assert finder.page(sort, 0, 20, [8888]) == ([], 0)
 
 
-@NOT_YET
 def test_a_household_that_is_asked_for_is_listed_for_its_most_unusual_choice(run):
     [row], _ = Finder(run).page(RARE, 0, 20, [FAMILY])
     most = max(chosen_by(run, FAMILY)[1], key=lambda c: c.below)
     assert row.rare and (row.rare.model, row.rare.chance) == (most.model, most.chance) and most.below > 0.5
 
 
-@NOT_YET
 def test_a_household_that_is_asked_for_is_there_whatever_it_chose(run, tmp_path):
     """After those with an unlikely choice come the others: one that had no other option each time, and one that chose nothing."""
     rows, of = Finder(run).page(RARE, 0, 20, [NO_ZONE, AT_HOME, 104, 8888])
@@ -341,7 +331,6 @@ def test_a_household_that_is_asked_for_is_there_whatever_it_chose(run, tmp_path)
     assert [(row.id, row.trips, row.rare) for row in rows] == [(1, 5, None)] and of == 1
 
 
-@NOT_YET
 def test_a_place_is_listed_alike_from_what_is_kept_and_from_the_log(run, monkeypatch):
     """A large place finds its least likely choices among those that are kept of the run, a small one in the log."""
     monkeypatch.setattr(finding, "EACH", 3)
@@ -353,7 +342,6 @@ def test_a_place_is_listed_alike_from_what_is_kept_and_from_the_log(run, monkeyp
     assert lists[0] == lists[1] == lists[2] and len(lists[0][0][0]) == len(EVERYBODY)
 
 
-@NOT_YET
 def test_a_large_place_is_found_without_another_look_at_the_log(run, monkeypatch):
     """The page asks while one types, and one letter is in the name of nearly every place."""
     finder = Finder(run)
@@ -362,28 +350,24 @@ def test_a_large_place_is_found_without_another_look_at_the_log(run, monkeypatch
     assert finder.page(RARE, 0, 50, EVERYBODY) == first and asked == []
 
 
-@NOT_YET
 def test_a_choice_that_had_no_other_option_is_no_unlikely_one(run, monkeypatch):
     monkeypatch.setattr(finding, "EACH", 1000)
     rows, _ = all_pages(Finder(run), RARE)
     assert len(rows) >= 40 and all(row.rare.chance < 1 for row in rows if row.rare)
 
 
-@NOT_ALWAYS
 def test_the_list_is_the_same_each_time_it_is_made(run):
     """Many choices of a model have the very same chance."""
     first = all_pages(Finder(run), RARE)
     assert all(all_pages(Finder(run), RARE) == first for _ in range(12))
 
 
-@NOT_YET
 def test_a_chance_of_nothing_is_no_unlikely_choice(folder):
     """A trip that found no hour has the one that was left over, and its model says a chance of 0."""
     rows, _ = all_pages(Finder(again(folder, "left_over", {0: (1, 0.0)})), RARE)
     assert all(row.rare.chance > 0 for row in rows if row.rare)
 
 
-@NOT_YET
 def test_the_cars_on_the_list_are_those_that_a_model_chose_or_a_formula_says(run, tmp_path):
     [row], _ = Finder(run).page(NUMBER, 0, 20, [FAMILY])
     assert row.cars == 2

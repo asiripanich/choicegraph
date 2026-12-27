@@ -68,8 +68,10 @@ def of_household(run: OpenRun, part: Project, day: Day, options: Options, rarity
 
 def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
     """trip -> the choices that say where it goes, when it leaves and how it is made. Each is the trip's own, or its tour's, or,
-    of a place one goes to every day, the person's. A trip home goes to no place that was chosen."""
+    of a place one goes to every day, the person's; who takes a child to school goes where the child does. A trip home goes to no
+    place that was chosen."""
     own, tours, people = dict[tuple, Choice](), dict[tuple, Choice](), dict[tuple, Choice]()
+    anybody = dict[int, Choice]()  # a place -> who goes there every day
     for c in choices:
         if c.trip is not None:
             own[c.kind, c.trip] = c
@@ -77,21 +79,30 @@ def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
             tours[c.kind, c.tour] = c
         elif c.took.zone is not None:
             people.update({(person, c.took.zone): c for person in c.who})
+            anybody.setdefault(c.took.zone, c)
 
     def where(trip: Trip) -> Choice | None:
         if trip.destination is None or trip.destination == day.zone:
             return None
         usual = (people.get((person, trip.destination)) for person in trip.who)
-        return _that(trip.destination, (own.get((WHERE, trip.id)), tours.get((WHERE, trip.tour)), *usual))
+        its, of = own.get((WHERE, trip.id)), tours.get((WHERE, trip.tour))
+        return _that(trip.destination, (its, of, *usual, anybody.get(trip.destination)))
 
     def when(trip: Trip) -> Choice | None:
         its, of = own.get((WHEN, trip.id)), tours.get((WHEN, trip.tour))
+        if of is not None and not _holds(of, trip):  # the tour was moved since, to take a child to school
+            of = None
         return its if its is not None and (its.chance < ONLY or of is None) else of
 
     return {
         k: Behind(where(trip), when(trip), own.get((HOW, k)) or tours.get((HOW, trip.tour)))
         for k, trip in day.trips.items()
     }
+
+
+def _holds(c: Choice, trip: Trip) -> bool:
+    """Whether the hours that a tour chose are those of its trip."""
+    return trip.clock is None or c.took.hours is None or c.took.hours[0] <= trip.clock <= c.took.hours[-1]
 
 
 def _that(zone: int, choices: Iterable[Choice | None]) -> Choice | None:

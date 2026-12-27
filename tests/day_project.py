@@ -10,7 +10,6 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import pytest
 
 import choicegraph
 from choicegraph.core.diary import space
@@ -25,10 +24,6 @@ from choicegraph.ui.dashboard import Dashboard
 from choicegraph.ui.households import Households, ask
 from choicegraph.ui.workspace import Workspace
 from projects import write_project
-
-# on tests of what the code should do and does not do yet; the second: not each time
-NOT_YET = pytest.mark.xfail(strict=True, reason="not repaired yet")
-NOT_ALWAYS = pytest.mark.xfail(strict=False, reason="not repaired yet")
 
 # the households that are written out
 FAMILY, ONE_HOUR, AT_HOME, TWO_TOURS, NO_HOUR, NO_ZONE = 7, 3, 5, 9, 4, 6
