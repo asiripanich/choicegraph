@@ -1619,3 +1619,19 @@ def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
     assert not runs.count() and page.get_by_text("Reading every run").count()
     asked[0].continue_()
     runs.wait_for()
+
+
+def test_where_tables_were_saved_is_not_said_of_other_tables(app, page):
+    """The answer comes after another segment was picked."""
+    late: list = []
+    page.route(re.compile("dashboard/save"), lambda route: late.append(route))
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    page.get_by_role("button", name="Save these tables").click()
+    page.get_by_text("Saving…").wait_for()
+    page.get_by_label("Saved segment").select_option("low_income")
+    page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
+    with page.expect_response(re.compile("dashboard/save")):
+        late[0].continue_()
+    page.wait_for_timeout(500)  # it is drawn, if it is
+    assert not page.get_by_text("Saved to").count()

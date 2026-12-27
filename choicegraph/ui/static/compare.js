@@ -157,17 +157,20 @@ const ticked = (text) => text.split("`").map((part, i) => i % 2 ? html`<span cla
 function Title({ state, view, columns, here, some, question, base, wrong, askSave }) {
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(null);
+  const now = useRef(null);
+  now.current = question;
   const names = view && !wrong ? [...new Set(columns.map((c) => c.run))] : here;
   useEffect(() => { setSaved(null); setCopied(false); }, [question]);  // it stays while the same tables are shown
   const copy = async () => {
     try { await navigator.clipboard.writeText(view.command); setCopied(true); } catch (e) { setCopied(false); }
   };
   const save = async () => {
+    const say = (what) => { if (now.current === question) setSaved(what); };  // other tables may be shown by the time it is done
     setSaved({ text: "Saving…" });
     try {
       const out = await api("dashboard/save", { base: state.base, runs: [...new Set(columns.map((c) => c.run))], segment: view.segment, anyway: state.anyway });
-      setSaved({ text: `Saved to ${out.saved.join(", ")}` });
-    } catch (e) { setSaved({ text: String(e.message || e), bad: true }); }
+      say({ text: `Saved to ${out.saved.join(", ")}` });
+    } catch (e) { say({ text: String(e.message || e), bad: true }); }
   };
   const unnamed = view && some && !view.segment && !wrong;
   return html`<header class="ctitle">

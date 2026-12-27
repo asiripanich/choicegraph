@@ -102,6 +102,8 @@ can change between releases, and no compatibility shims are kept.
   other filters.
 - **Compare: "Every run" of a row waits for its new numbers when a run was made again.** The dots of the run as it was stayed under the numbers of the
   run as it is, until the answer came.
+- **Compare: "Saved to …" is said only of the tables that were saved.** When other filters or runs were picked while the tables were written, it
+  appeared under those.
 
 ## 0.3.1 (2026-12-27)
 
