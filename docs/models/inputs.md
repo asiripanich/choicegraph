@@ -210,7 +210,7 @@ Name the file you have. Choicegraph reads four kinds itself, with nothing more t
 | GeoPackage | `.gpkg` | `layer: NAME` under `map:` says which layer has the zones, when the file has several |
 | GeoParquet | `.parquet`, `.geoparquet` | shapes as WKB, which GeoPandas and GDAL write unless told otherwise |
 
-For any other kind, `choicegraph lint` and the app say which ones they read. QGIS saves zones as any of the four.
+For any other kind, `choicegraph lint` and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.
 
 - **Any coordinate system will do**: degrees, or a flat map in metres or feet, such as UTM or State Plane. The file says which, and the map has the
   right scale. When it does not, as a shapefile without its `.prj`, the zones still show: with their scale if they are in degrees, without one if
