@@ -91,14 +91,6 @@ VIDEOS = (
         since="a new project has every model in it already, so there is nothing to copy first.",
     ),
     Video(
-        "simpler-settings",
-        "Simpler settings files",
-        "2:21",
-        "concepts/packages",
-        "A new project has every model with its numbers beside it, a model's file says each thing once, and a scenario names only what differs.",
-        commit="7fbac440b5e8bad6e78761b33a1db0bfd3117f59",
-    ),
-    Video(
         "explain",
         "Why did they choose that?",
         "2:04",

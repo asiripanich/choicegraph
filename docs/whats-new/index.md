@@ -6,11 +6,11 @@ play it.
 ![Three releases in order. 0.1, 25 December 2026, run ActivitySim's models: models as short YAML files, a whole region on one machine, demand
 and roads in a loop, scenarios beside a base, your own steps in Python. 0.2, 26 December 2026, match them to the world: calibration and
 estimation, a browser app, answers in plain sentences, a range for a forecast, checked against ActivitySim. 0.3, not released yet,
-trust the numbers: a new city from open data, simpler settings files, targets from your survey, how sure each number is, calibrate in the browser](../_static/whats-new.svg)
+trust the numbers: a new city from open data, a household's day on a map, targets from your survey, how sure each number is, calibrate in the browser](../_static/whats-new.svg)
 
 | Release | In one line |
 | --- | --- |
-| [**0.3**](0.3.md), not released yet | A model of Brisbane from open data, a household's day on a map, simpler settings files, and calibrations that say how far to trust them. |
+| [**0.3**](0.3.md), not released yet | A model of Brisbane from open data, a household's day on a map, and calibrations that say how far to trust them. |
 | [**0.2**](0.2.md), 26 December 2026 | Calibration, estimation, studies of uncertainty, a browser app, and `explain` in plain sentences. |
 | [**0.1**](0.1.md), 25 December 2026 | The first release: ActivitySim's models, faster and in less memory. |
 
