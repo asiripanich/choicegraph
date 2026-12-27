@@ -481,8 +481,8 @@ at a few before you trust the totals of a run, when you look for a fault in a mo
 no modeller. All these people are simulated.
 
 There is nothing to switch on: the tab reads the tables of the run and its [choice log](concepts/choice-log.md).
-[The demo](demo.md) has nine households to click through. The family in these pictures is from the run of
-[Brisbane](brisbane.md), and lives in The Gap, a suburb in the west of the city.
+[The demo](demo.md) has nine households to click through. The family in these pictures lives in The Gap, a suburb in the west of
+Brisbane. It is from an earlier run of [our example](brisbane.md), so yours has other people.
 
 - **The map** has a line for each trip in the colour of the person who makes it, and a label at each place for what they do there.
 - **The timeline** has a row for each person. A dark block is a trip and a pale one a stay, and an upright line joins those who

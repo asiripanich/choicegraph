@@ -390,7 +390,8 @@ def test_lint_says_when_no_property_is_called_as_the_key_and_the_block_names_non
 
 def test_a_file_in_the_home_of_nobody_is_not_there(tmp_path):
     (note,) = notes(project(tmp_path / "region", "map: {zones: ~nosuchuser/zones.geojson}\n"))
-    assert "~nosuchuser/zones.geojson is not there" in note
+    # Windows has a folder for every name, and no word on whether somebody goes by it
+    assert "nosuchuser" in note and "zones.geojson is not there" in note
 
 
 def test_a_block_that_names_no_file_is_refused(tmp_path):
