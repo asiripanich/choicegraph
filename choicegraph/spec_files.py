@@ -100,16 +100,22 @@ def with_named_specs(path: str | Path, folders: tuple[Path, ...] = ()) -> list[P
 def files_of_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path]:
     """Every file the choices of a spec come from: the spec, the specs it names, and the other files that each of them
     names (coefficients, a table of probabilities or of alternatives)."""
-    from ._yaml import model_file
-
     out: list[Path] = []
     for f in with_named_specs(path, folders):
-        try:
-            raw = model_file(f)[1]
-        except (SpecError, OSError):
-            raw = {}
-        out += [f, *(p for name in file_names(raw) if (p := named_file(f, name, folders)).is_file())]
+        out += [f, *(p for name in names_in_spec(f) if (p := named_file(f, name, folders)).is_file())]
     return list(dict.fromkeys(out))
+
+
+def names_in_spec(path: Path) -> list[str]:
+    """The names of the files that a spec names, as it writes them; none for one that cannot be read."""
+    from ._yaml import model_file
+
+    try:
+        raw = model_file(path)[1]
+    except (SpecError, OSError):
+        return []
+    table = raw.get("probabilities", {}).get("table") if isinstance(raw.get("probabilities"), dict) else None
+    return list(dict.fromkeys([*file_names(raw), *([str(table)] if table else [])]))
 
 
 _FILE_NAME = re.compile(r"[\w./-]+\.(csv|yaml|yml|parquet|json)(?=#|$)")
