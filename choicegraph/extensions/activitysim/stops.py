@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, combine, never
+from choicegraph.extend import ChoiceResult, DataError, Kind, SpecError, combine, never
 
 from . import settings
 
@@ -202,7 +202,12 @@ def on_survey(step, model) -> None:
 def before(step, model, compiled) -> list[str]:
     """The trips as they were when each stop was chosen, for a call on its own: a trip starts where the stop before it
     ended, which the run has left there, and goes to the end of its leg."""
-    plan(step, model, compiled)
+    p = plan(step, model, compiled)
+    if model.name not in step.project.log.models:
+        raise DataError(
+            f"{p.where}: a stop starts where the stop before it ended, and this project has none yet. Run it past the step, "
+            "or open a finished run with choicegraph.load(folder); a call on a project stopped before the step is not supported"
+        )
     on_survey(step, model)
     return [f"{model.choosers}.{step.step.options['link']}"]
 

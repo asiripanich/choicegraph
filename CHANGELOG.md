@@ -8,6 +8,8 @@ can change between releases, and no compatibility shims are kept.
 - **Run a model in your browser, with nothing to install and no server.** A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
   example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
   ([Run a model in your browser](docs/in-your-browser.md)).
+- **`cg.model("trip_destination")` on a project stopped before that step is refused**, with what to do, as for the scheduling models. The second stop of a leg started
+  where the leg does, not at the first stop, so its probabilities were not those of any run, and nothing said so.
 - **`choicegraph import activitysim` looks in the data files for the columns that have fractions and those of true and false**, when they are
   next to the configs. `persons.wage.astype(int)` kept 10.9 where ActivitySim has 10, and two columns of true and false that a row adds up were counted,
   where pandas makes them `or`. Without the files the report says so.

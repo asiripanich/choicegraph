@@ -13,7 +13,7 @@ import choicegraph
 import departures_project
 import participation_project
 import stops_project
-from choicegraph.errors import SpecError
+from choicegraph.errors import DataError, SpecError
 from choicegraph.testing import LOG_DIGITS
 
 CROWD = """
@@ -193,6 +193,16 @@ def test_a_stop_is_chosen_from_where_the_one_before_it_was(tmp_path):
     cg = ran(tmp_path, stops_project.make)
     P = cg.model("trip_destination", sample="run").probabilities().filter(pl.col("prob") > 0)
     assert dict(P.select("key", "alternative").iter_rows()) == {11: 2, 12: 3, 21: 5}
+
+
+def test_a_call_before_the_stops_are_chosen_is_refused(tmp_path):
+    """Its second stops started where the leg does, as no stop had a place yet, and nothing said so."""
+    cg = choicegraph.open(stops_project.make(tmp_path / "p"))
+    cg.run_until("trip_destination")
+    with pytest.raises(DataError, match="this project has none yet. Run it past the step, or open a finished run"):
+        cg.model("trip_destination").probabilities()
+    cg.simulate()
+    assert cg.model("trip_destination").probabilities().height
 
 
 @pytest.mark.parametrize("case", ["cdap", "participation", "departures", "allocation"])
