@@ -1565,3 +1565,35 @@ def test_a_run_that_can_not_be_read_any_more_says_what_to_do(aged, page):
     arrives(page, address("base", first))
     sees(page, f"household {first}", "aside")
     assert page.get_by_role("alert").count() == 0
+
+
+def test_the_filter_editor_counts_in_the_run_that_is_compared_with(app, page, city):
+    """Another base while a filter is written has other rows, and so other numbers beside the values."""
+    modes = {run: dashboard_city.tours(city / "runs" / run)["mode"].to_list() for run in ("base", "short_walks")}
+    walks = {run: all.count("walk") for run, all in modes.items()}
+    assert walks["base"] != walks["short_walks"]
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_role("button", name="Add a filter on tours").click()
+    editor = page.get_by_role("group", name="Filter tours")
+    editor.get_by_role("button", name="mode", exact=True).click()
+    walk = editor.locator(".cvals-list label", has_text="walk")
+    walk.click()
+    editor.get_by_text(f"Keeps {walks['base']} tours").wait_for()
+    page.get_by_label("Compared with").select_option("short_walks")
+    page.get_by_role("heading", name="base beside short_walks").wait_for()
+    editor.get_by_text(f"Keeps {walks['short_walks']} tours").wait_for()
+    assert walk.locator("input").is_checked()  # what was picked stays
+    assert walk.locator(".cnum").inner_text() == str(walks["short_walks"])
+
+
+def test_going_back_closes_the_filter_editor(app, page):
+    """It was written beside the filters that the address no longer has."""
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_label("Saved segment").select_option("low_income")
+    page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
+    page.get_by_role("button", name="Change the filter income < 60000").click()
+    editor = page.locator(".ceditor")
+    editor.wait_for()
+    page.go_back()
+    page.get_by_role("button", name="Change the filter income < 60000").wait_for(state="detached")
+    editor.wait_for(state="detached")

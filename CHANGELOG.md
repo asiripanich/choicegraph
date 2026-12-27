@@ -97,6 +97,9 @@ can change between releases, and no compatibility shims are kept.
 - **`choicegraph explain --what-if` says where its count for everyone is not what a run gives**: in models whose choices hang on each other, such as the day
   pattern of a household (`cdap`), the tours of a person that are scheduled one after the other, and places with shadow prices. Each choice is made again with the
   others as they were. For one change of the MTC starter's `cdap` it said that 554 of 2,442 persons would choose another day, and a run gave 708.
+- **Compare: a filter that is being written counts in the run that is compared with now.** When another run was picked under "Compared with", the open
+  editor kept "Keeps … tours", the columns and the numbers beside the values of the run before. It asks again now, and it closes when you go back to
+  other filters.
 
 ## 0.3.1 (2026-12-27)
 
