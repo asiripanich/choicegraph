@@ -144,6 +144,9 @@ def test_a_changed_target_starts_from_the_shifts_there_were(two, capsys):
     assert "changed since: the targets of mode_shares" in out
     assert "goes to the shifts there were" in out and "solved in" not in out
     assert len(_passes(two)) == 2  # the second is inside at once
+    # and with no solve of its own it still says how far off each shift could be
+    shifts = pl.read_csv(two / "runs" / "modes" / "calibration" / "shifts.csv")
+    assert shifts["could_be_off"].null_count() == 0 and "the targets barely hold" in out
     assert pl.read_csv(two / "runs" / "modes" / "calibration" / "targets.csv")["before"].to_list() == before
     assert "it is done, every calibrated target row is inside its tolerance" in _refused(two, capsys)
     assert _stopped(two) is None

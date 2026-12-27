@@ -151,7 +151,7 @@ VIDEOS = (
         "2:51",
         "brisbane",
         "From a travel survey, a map and a timetable to a calibrated model of a whole region, tested on what it has not seen.",
-        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026. The model was calibrated again after it, so a few numbers differ a little",
         commit="a839d62b7608b523cf1cbc2d9f49672ceb6c10e6",
     ),
     Video(
@@ -162,6 +162,15 @@ VIDEOS = (
         "Say how many observations are behind each share of a survey: one from a few people then pulls less, and you are warned.",
         commit="df886ce2940287f59335cf55f252055f6955b3b5",
         section="#how-sure-is-a-target",
+    ),
+    Video(
+        "can-you-trust",
+        "Can you trust a calibrated number?",
+        "1:50",
+        "calibration",
+        "Every target can be met and a number still be wrong. A calibration now says how far off each could be, and fits closer.",
+        commit="7977e94330e060379548d2f99d7f0fe0cbc99644",
+        section="#does-anything-hold-this-shift",
     ),
     Video(
         "calibrate-to-your-survey",
