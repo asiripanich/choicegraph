@@ -260,28 +260,26 @@ def test_a_sample_keeps_its_own_coefficients(tmp_path):
     assert [",-9.0" in file.read_text(encoding="utf-8") for file in files] == [False, True]
 
 
-def test_a_sample_with_the_models_terms_and_values_is_no_file_of_its_own(tmp_path):
+@pytest.mark.parametrize(
+    "less, more, sample",
+    [
+        ("", "", {}),
+        ("util_dist_2_5", "", {"leave_out": ["dist_2_5"]}),
+        ("", "left,,@df.age.rank(),1,1,1", {"spec": "school_location_sample.yaml"}),
+        ("", "near,,@_DIST<1,1,1,1", {"spec": "school_location_sample.yaml"}),
+    ],
+    ids=["the same rows", "a row less", "a row that could not be converted", "a row more"],
+)
+def test_a_sample_with_the_models_terms_and_values_is_no_file_of_its_own(tmp_path, less, more, sample):
     """The rows that it lacks are named under leave_out:, but for the logsum's. A row that could not be converted keeps
     the file, whose lint names it."""
-    head, *rows = theirs("prototype_mtc", "school_location_sample.csv").rstrip("\n").splitlines()
-    less = [row for row in rows if not row.startswith("util_dist_2_5")]
-    variants = {
-        "same": rows,
-        "less": less,
-        "bad": [*rows, "left,,@df.age.rank(),1,1,1"],
-        "more": [*rows, "near,,@_DIST<1,1,1,1"],
-    }
-    found = {}
-    for name, those in variants.items():
-        (tmp_path / name).mkdir()
-        text = "\n".join([head, *those])
-        report = variant(tmp_path / name, MTC, ["school_location"], {"school_location_sample.csv": text})
-        found[name] = {k: v for k, v in model(tmp_path / name, "school_location")["sample"].items() if k != "size"}
-        line = next(m for m in report.models if m.model == "school_location")
-        assert ("own spec" in line.note) == ("spec" not in found[name])
-    draws = {"cap_at_available": True}
-    assert found["same"] == draws and found["less"] == {**draws, "leave_out": ["dist_2_5"]}
-    assert found["bad"] == found["more"] == {**draws, "spec": "school_location_sample.yaml"}
+    rows = theirs("prototype_mtc", "school_location_sample.csv").rstrip("\n").splitlines()
+    text = "\n".join([*(row for row in rows if not less or not row.startswith(less)), *([more] if more else [])])
+    report = variant(tmp_path, MTC, ["school_location"], {"school_location_sample.csv": text})
+    found = {k: v for k, v in model(tmp_path, "school_location")["sample"].items() if k != "size"}
+    assert found == {"cap_at_available": True, **sample}
+    line = next(m for m in report.models if m.model == "school_location")
+    assert ("own spec" in line.note) == ("spec" not in sample)
 
 
 def test_a_row_is_reported_under_the_file_that_it_is_in(tmp_path):
