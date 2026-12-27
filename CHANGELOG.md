@@ -13,6 +13,8 @@ can change between releases, and no compatibility shims are kept.
 - **Polars 1.36.1 is the oldest that choicegraph installs with**: older ones stop at a GeoParquet file as GeoPandas writes it.
 - **Households in the browser app: "Sampled" names the zones a run drew for a choice**, and each button that shades the map of a choice of a
   place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.
+- **choicegraph runs where Numba does not exist**, such as in a browser tab. NumPy then computes everything and the choices are the same; the run says so.
+  With `kernels=require` it is an error. Numba is still installed with choicegraph, and a large run needs it for its speed.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
 - **Converting the skims of a small region takes a Mac under a second, not 25** (826 matrices of 25 zones). A matrix of up to 128 zones stays in

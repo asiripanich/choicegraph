@@ -115,7 +115,7 @@ def apply(wanted: int | None, restart: list[str] | None) -> tuple[int | None, st
         return None, note
     os.environ.update(env)
     if restart is None:
-        if "numba" in sys.modules:
+        if sys.modules.get("numba"):
             import numba
 
             numba.set_num_threads(max(1, min(numba.get_num_threads(), wanted)))

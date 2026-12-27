@@ -36,6 +36,7 @@ from .errors import ChoicegraphError, DataError, SpecError
 from .evaluator import Evaluator
 from .kernels.plan import NotPlanned, TextValue
 from .kernels.report import computed, given, refused
+from .kernels.worth import pays
 from .no_alternative import (
     SHOWN,
     BlankUtilities,
@@ -677,7 +678,7 @@ class CompiledModel:
 
     def worth_a_kernel(self, cells: int) -> bool:
         """Whether a compiled kernel pays for the utilities of this many cells, chooser by row of a table."""
-        return bool(self.spec.alternatives_from) and cells >= UTILITY_KERNEL_MIN_CELLS
+        return bool(self.spec.alternatives_from) and pays(cells, UTILITY_KERNEL_MIN_CELLS)
 
     def kernel_inputs(self, kind: str, values: Evaluator, report: bool = True) -> tuple | None:
         """(plan, kernel, its inputs for the choosers of `values`) of the "utilities" or the "sample" kernel, or
@@ -717,7 +718,7 @@ class CompiledModel:
 
     def many_pairs(self, n: int) -> bool:
         """Whether so many pairs are worth a logsum kernel."""
-        return n >= KERNEL_MIN_PAIRS
+        return pays(n, KERNEL_MIN_PAIRS)
 
     def pair_logsums(
         self,
@@ -786,7 +787,7 @@ class CompiledModel:
         out = np.empty(n)
         dest = self.spec.od.get("dest")
         column = dest.name if isinstance(dest, Ref) and dest.ns == "chooser" else None
-        by_kernel = n >= KERNEL_MIN_PAIRS and column is not None
+        by_kernel = pays(n, KERNEL_MIN_PAIRS) and column is not None
         step = KERNEL_ROWS if by_kernel else LOGSUM_ROWS
         for i in range(0, n, step):
             part = slice(i, min(i + step, n))
@@ -842,7 +843,7 @@ class CompiledModel:
 
         n, times = choosers.height, given.height
         ends = [self.spec.od.get("orig"), self.spec.od.get("dest"), *filter(None, [self.spec.od.get("via")])]
-        if n * times < KERNEL_MIN_PAIRS or self.draws_via or any(has_blank(given[c]) for c in given.columns):
+        if not pays(n * times, KERNEL_MIN_PAIRS) or self.draws_via or any(has_blank(given[c]) for c in given.columns):
             return None
         if not all(isinstance(end, Ref) and end.ns == "chooser" and end.name in choosers.columns for end in ends):
             return None
@@ -1433,7 +1434,7 @@ class BoundModel(Evaluator):
         (utility_plan and logsum_plan say which; the run is told, and kernels=require makes it
         an error)."""
         cells = self.n * self.J
-        if self.terms or cells < UTILITY_KERNEL_MIN_CELLS:
+        if self.terms or not pays(cells, UTILITY_KERNEL_MIN_CELLS):
             return None
         if not self.spec.alternatives_from:
             return self._named_utilities(cells)

@@ -25,6 +25,8 @@ from collections.abc import Iterable, Sequence
 import numpy as np
 import polars as pl
 
+from .kernels.worth import pays
+
 _GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1 = np.uint64(0xBF58476D1CE4E5B9)
 _M2 = np.uint64(0x94D049BB133111EB)
@@ -123,7 +125,7 @@ def pick_counts(P: np.ndarray, U: np.ndarray) -> np.ndarray:
 
 def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
     n, J = P.shape
-    if P.size < PARALLEL_PICK_MIN:
+    if not pays(P.size, PARALLEL_PICK_MIN):
         cum = np.cumsum(P, axis=1)
         with np.errstate(invalid="ignore"):  # a row with nothing available picks column 0
             cum /= cum[:, -1:]
@@ -166,7 +168,7 @@ def sample_rows(Q: np.ndarray, row: np.ndarray, U: np.ndarray, k: np.ndarray):
     with np.errstate(invalid="ignore"):  # a row with nothing available picks column 0
         cum /= cum[:, -1:]
     row, k = np.asarray(row, dtype=np.int64), np.asarray(k, dtype=np.int64)
-    if n * Q.shape[1] >= PARALLEL_PICK_MIN:
+    if pays(n * Q.shape[1], PARALLEL_PICK_MIN):
         from .kernels import pick as _pick  # imported only for large problems
 
         out = np.empty((n, size), np.int64), np.empty((n, size), np.int64), np.empty((n, size))
@@ -256,7 +258,7 @@ def pick_with_errors(
     keys = np.asarray(keys, dtype=np.uint64)
     if nests is not None and not len(nests.parent):
         nests = None
-    if U.size < PARALLEL_PICK_MIN or keys.ndim == 2:
+    if not pays(U.size, PARALLEL_PICK_MIN) or keys.ndim == 2:
         if not U.size:
             return np.zeros(n, dtype=np.int64), np.full(n, np.inf)
         T = U + error_terms(ids, keys, stream, nests)
