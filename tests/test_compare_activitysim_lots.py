@@ -13,33 +13,34 @@ from pnr_capacity_project import PNR, make
 
 IDS = np.arange(1, 301)
 START = 5 + IDS % 17
-SPACES = [20, 1000, 0, 0]
 LOT = np.array([-4.0, -12.0])  # the utilities of the two lots, the same for every tour
 DRIVE, RIDE = -10.0, np.array([-10.0, -14.0])  # those of driving, and of riding from each lot
 
 
-def _rounds():
-    """Each tour's lot (0 or 1) and whether it rides, as ActivitySim's rounds leave them, by hand."""
+def _rounds(cars):
+    """Each tour's lot (0 or 1) and whether it rides, as ActivitySim's rounds leave them, by hand. cars: what the first lot
+    holds."""
     u = uniforms(0, "tours", "tour_mode_choice_simulate", IDS, 9)
     lot = (uniforms(0, "tours", "park_and_ride_lot_choice", IDS, 1)[:, 0] > 1 / (1 + np.exp(LOT[1] - LOT[0]))) * 1
     drives = lambda lot, u: u < 1 / (1 + np.exp(RIDE[lot] - DRIVE))
     rides, first = ~drives(lot, u[:, 0]), lot.copy()
     at = np.lexsort((IDS, -START))  # the latest first
-    over = [i for i in at if rides[i] and lot[i] == 0][: int((rides & (lot == 0)).sum()) - SPACES[0]]
-    assert len(over) > 50
+    over = [i for i in at if rides[i] and lot[i] == 0][: int((rides & (lot == 0)).sum()) - cars]
+    assert len(over) > 5
     lot[over] = 1  # the first lot is full, so whatever the second number, it is the other one
     rides[over] = ~drives(lot[over], u[over, 2])  # the third number: the mode again
     return first, lot, rides
 
 
-def _write_run(folder, first, lot, rides):
-    land = pl.DataFrame({"zone_id": range(4), "_original_zone_id": [1, 2, 3, 4], "pnr_spaces": SPACES})
-    tours = pl.DataFrame({"tour_id": IDS, "start": START, "period": ["AM"] * len(IDS), "origin": 2, "destination": 3})
-    tours = tours.with_columns(tour_category=pl.lit("mandatory"))
+def _write_run(folder, first, lot, rides, spaces, rate):
+    land = pl.DataFrame({"zone_id": range(4), "_original_zone_id": [1, 2, 3, 4], "pnr_spaces": [spaces, 1000, 0, 0]})
+    tours = pl.DataFrame({"tour_id": IDS, "person_id": IDS, "start": START, "period": ["AM"] * len(IDS)})
+    tours = tours.with_columns(origin=2, destination=3, tour_category=pl.lit("mandatory"))
     mode = pl.Series(np.where(rides, "PNR", "DRIVE").tolist())
     people = pl.DataFrame({"person_id": IDS, "household_id": IDS})
+    homes = people.select("household_id", sample_rate=pl.lit(rate))
     made = {
-        "initialize_landuse": {"land_use": land, "households": people.select("household_id"), "persons": people},
+        "initialize_landuse": {"land_use": land, "households": homes, "persons": people},
         "initialize_households": {"tours": tours},
         "park_and_ride_lot_choice": {"tours": tours.with_columns(pnr_zone_id=pl.Series(first))},
         "tour_mode_choice_simulate": {"tours": tours.with_columns(pnr_zone_id=pl.Series(lot), tour_mode=mode)},
@@ -48,10 +49,11 @@ def _write_run(folder, first, lot, rides):
     return save(folder, made, choosers=choosers)
 
 
-def test_the_tours_that_choose_again_at_a_full_lot_are_held_against_activitysims(tmp_path, capsys):
-    project = make(tmp_path / "p", PNR % "latest")
-    first, lot, rides = _rounds()
-    run = _write_run(tmp_path / "run", first, lot, rides)
+@pytest.mark.parametrize("spaces, rate, cars", [(20, 1.0, 20), (280, 0.5, 140)])  # half the households, half the spaces
+def test_the_tours_that_choose_again_at_a_full_lot_are_held_against_activitysims(tmp_path, capsys, spaces, rate, cars):
+    project = make(tmp_path / "p", PNR % "latest", spaces1=spaces)
+    first, lot, rides = _rounds(cars)
+    run = _write_run(tmp_path / "run", first, lot, rides, spaces, rate)
     code = main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out")])
     said, err = capsys.readouterr()
     assert code == 0, said + err
@@ -59,7 +61,7 @@ def test_the_tours_that_choose_again_at_a_full_lot_are_held_against_activitysims
     # a mode that ActivitySim would not have chosen, of a tour that chose twice
     moved = int(np.flatnonzero(first != lot)[0])
     rides[moved] = ~rides[moved]
-    run = _write_run(tmp_path / "other", first, lot, rides)
+    run = _write_run(tmp_path / "other", first, lot, rides, spaces, rate)
     assert main(["compare", "activitysim", str(run), str(project), "-o", str(tmp_path / "out2")]) == 1
     assert f"tour {IDS[moved]}" in capsys.readouterr().out
 

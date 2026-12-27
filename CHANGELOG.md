@@ -85,6 +85,8 @@ can change between releases, and no compatibility shims are kept.
   last bin's label.
 - **Import from ActivitySim: an annotate file may give a column again from a temporary of its own first value** (`x`, `_keep = x`, `x = _keep + 1`). The project
   did not load ("derived columns read each other in a loop").
+- **`compare activitysim` scales the park and ride lots of a run on a sample of the households**, as ActivitySim does. It took every lot
+  at its full size, so tours that ActivitySim sent off a full lot were reported as choices of the project that differ.
 
 ## 0.3.1 (2026-12-27)
 
