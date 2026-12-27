@@ -201,7 +201,7 @@ uses:
 
 | the value stands in | what `--accept` does |
 | --- | --- |
-| a CSV of your project, as in one made with `choicegraph new --copy` or by the import | writes it there and leaves every other character as it was |
+| a CSV of your project, as in one made with `choicegraph new` or by the import | writes it there and leaves every other character as it was |
 | a CSV of the project that yours `extends:`, or of an extension | writes a row to `coefficients/<model>.csv`, and names that file under [`coefficients:`](concepts/packages.md#extending-another-project) in project.yaml |
 | `coefficients:` in project.yaml, or a CSV of changed rows that it names already | writes it there |
 

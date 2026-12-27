@@ -348,6 +348,22 @@ def test_config_and_lint_say_where_the_final_value_comes_from(tmp_path, parent, 
     ]
 
 
+def test_lint_says_that_rows_go_over_a_csv_of_the_same_project(tmp_path, parent):
+    """Both CSVs are in the project, and the one beside the model is not the last word. Where the model is the parent's,
+    the changed rows are the only numbers that the project shows."""
+    given = "name,index,value\nb_cost,,-0.7\nasc,low/bus,0.2\n"
+    child = child_of(parent, tmp_path / "child", {"tour_mode": given})
+    assert not [n for n in describe(child).notes if "changed rows" in n]
+    (parent / "mine.csv").write_text(given)
+    project = parent / "project.yaml"
+    project.write_text(project.read_text() + "coefficients:\n  tour_mode:\n    file: mine.csv\n    b_pass: 1\n")
+    at = len(project.read_text().splitlines())
+    assert [n for n in describe(parent).notes if "coefficients" in n and str(project) in n] == [
+        f"{project}:{at}: coefficients.tour_mode: 1 value over tour_mode.csv: b_pass 0.8 -> 1",
+        f"{project}:{at - 1}: coefficients: changed rows go over the CSV beside the model: tour_mode (2 rows of mine.csv)",
+    ]
+
+
 def test_lint_says_that_many_values_are_better_in_a_csv(tmp_path, parent):
     names = ["b_cost", "wtp_auto_time", "wtp_wait", "wtp_xfer", "b_pass", "lambda_walk", "mu[auto]", "mu[pt]"]
     names += ["b_walk_dist", "b_bike_dist", "b_one_car"]

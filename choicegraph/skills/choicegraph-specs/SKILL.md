@@ -21,9 +21,10 @@ Read a reference page when you need its rules, not all of them first:
 
 1. **Find the model.** A package lists its steps by name under `steps:` in `packages/NAME/package.yaml`,
    and the spec of `tour_mode_choice` is `packages/NAME/models/tour_mode_choice.yaml`. The keys `with:`, `as:`, `kind:`,
-   `link:` and `use:` above the spec in that file are the step's settings, not the spec's. A project that `extends:` another finds
-   each file in its own `packages/NAME/` first, then in each parent, then in the installed extension, so a new project
-   holds no specs of its own. `choicegraph config PROJECT` prints the parent's folder on its `extends` line: read the
+   `link:` and `use:` above the spec in that file are the step's settings, not the spec's. A project that `choicegraph new`
+   made has these files: edit them there. One whose `project.yaml` says `extends:` finds
+   each file in its own `packages/NAME/` first, then in each parent, then in the installed extension, so it may hold no
+   spec of its own. `choicegraph config PROJECT` prints the parent's folder on its `extends` line: read the
    spec there. To change it, run `choicegraph copy MODEL` in the project: it copies the `.yaml` and its `.csv` into the
    project's `packages/NAME/models/`, where they replace the parent's, and says how many other models read them. Leave
    the other files the spec names (its sample, its alternatives) with the parent. Never edit a file of the installed package.

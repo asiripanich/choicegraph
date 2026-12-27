@@ -17,14 +17,14 @@ myregion/
 ```
 
 Sections 1 and 2 add a step and a summary to `myregion`, the project that [Quickstart](https://cg.amarin.dev/stable/quickstart.html) makes. Any
-project that extends the MTC starter works the same way. The code is quoted from
+project with the MTC starter's models works the same way. The code is quoted from
 [`examples/own_code`](https://cg.amarin.dev/stable/examples.html#own_code), which has the finished files and the model of
 [section 4](#4-a-kind-of-your-own-av-ownership) too.
 
 ## 1. A Python step
 
 In `myregion`, make the folder `packages/mysteps/models/` and write the three files below into `packages/mysteps/`.
-Then add one line to `project.yaml`.
+Then change one line of `project.yaml`.
 
 `steps.py` is plain Polars. This function reads the households and gives each one a new column:
 
@@ -67,8 +67,7 @@ and before `activitysim.outputs`, which writes the final tables:
 
 ```yaml
 # project.yaml
-extends: activitysim/mtc
-run: [activitysim, mysteps, activitysim.outputs]
+run: [activitysim, mysteps, activitysim.outputs]    # it was run: [activitysim]
 ```
 
 > A package that `run:` does not name does not run. `choicegraph lint` says so when its folder is in `packages/`.

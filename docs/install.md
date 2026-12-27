@@ -29,8 +29,8 @@ AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: fi
 $ choicegraph new myregion --from mtc
 ```
 
-The other starter is `sandag`. This makes a project that extends the starter and holds only what you change; its `inputs/README.md` says which data files to bring. [Quickstart](quickstart.md)
-walks through the whole run.
+The other starter is `sandag`. This makes a project with every file of the starter, yours to change; its `inputs/README.md`
+says which data files to bring. [Quickstart](quickstart.md) walks through the whole run.
 
 ## From a clone
 

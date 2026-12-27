@@ -86,6 +86,11 @@ can change between releases, and no compatibility shims are kept.
 
 ### Settings files
 
+- **`choicegraph new` gives you every file of the starter**, yours to change: each model with its coefficients beside it, and a `README.md` that
+  says where to find what. A copy of a project folder has its segments, scenarios, studies, calibrations and estimations too.
+  `--extends STARTER` in place of `--from` makes a project that holds only what you change and gets later fixes to the starter
+  ([`new`](docs/cli.md#new)). **Coming from 0.2.0:** your projects read as they did. A script that calls `choicegraph new --from` for a project that
+  extends the starter now needs `--extends`, and one that calls it with `--copy` leaves that out.
 - **A model's file says less.** `tour_mode.yaml` is the model `tour_mode` with its coefficients in `tour_mode.csv`, so `model:` and
   `coefficients:` are needed only for another name. A choice among the rows of a table (`alternatives_from: zones`) needs no `alternatives:`, and
   `availability:` may be one condition for every alternative.
@@ -100,6 +105,7 @@ can change between releases, and no compatibility shims are kept.
   `coefficients:` and the model, and `asc[*/WALK]: 0.3` for every purpose. `lint` says what each goes over and `choicegraph config` which file
   the final value comes from, and `--accept` changes a value where it stands. The CSV beside the model stays the home of its values, and a CSV
   of changed rows the place for more than about ten ([Changing a few coefficients](docs/concepts/packages.md#changing-a-few-coefficients)).
+  `lint` also says when `steps:` goes over the project's own `package.yaml` or its file of a step.
   `choicegraph coefficients SPEC` prints the values that the spec's project uses, with its changes.
 - **`choicegraph estimate NAME --accept` writes the fitted values into the CSV beside the model** when that file is the project's own, as
   `calibrate --accept` does. Before, they always went to `coefficients/<model>.csv`, and the CSV beside the model kept the numbers
@@ -110,9 +116,9 @@ can change between releases, and no compatibility shims are kept.
   by key along `extends:` in the same way. **Coming from 0.2.0:** an entry used to replace the one below it whole, and a `python:` that it did not
   repeat was lost without a word. Look at each entry you wrote, with `choicegraph config PROJECT --scenario NAME`: a `rename:`, `links:` or
   `python:` that you left out on purpose now needs `null`.
-- **A new project shows what it can set.** Below `extends:`, the `project.yaml` that `choicegraph new` writes lists the settings that people
-  change most, as comments: a sample, a seed, checkpoints, the input files, one step, a few coefficients. Take the `# ` off a line to use it.
-  A project made with `--copy`, or by the import of ActivitySim configs, lists those that it does not have.
+- **A new project shows what it can set.** The `project.yaml` that `choicegraph new` writes, and the import of ActivitySim configs, ends with the
+  settings that people change most and that it does not have, as comments: a sample, a seed, checkpoints, one step, a few coefficients. Take the
+  `# ` off a line to use it.
 - **A mistake in `local.yaml`, `calibration.yaml` or `estimation.yaml` names its line**, as one in the other settings files does, and
   `choicegraph schema --vscode` makes VS Code check `local.yaml` and `calibration.yaml` too as you type.
 - **A `rename:` whose column the file lacks** no longer stops a run when the file has the table's own name for it.

@@ -198,21 +198,8 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
         lines.append("extends " + " -> ".join(layer.label for layer in chain[1:]))
     installed = extensions.installed()
     for name in packages:
-        by_kind: dict[str, list[str]] = {}
-        for label, change in ((changes or {}).get(name) or {}).items():
-            by_kind.setdefault(step_changes.kind_of(change), []).append(label)
-        changed = (
-            [
-                "steps: "
-                + "; ".join(
-                    f"{kind} {_shown(by_kind[kind])}"
-                    for kind in ("adds", "places", "takes out", "changes")
-                    if kind in by_kind
-                )
-            ]
-            if by_kind
-            else []
-        )
+        mine = (changes or {}).get(name)
+        changed = [f"steps: {_steps_changed(mine)}"] if mine else []
         own = chain[0].folder / "packages" / name
         if not own.is_dir():
             if changed:
@@ -249,6 +236,36 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
         if parts:
             lines.append(f"packages/{name}: " + "; ".join(parts))
     return lines + [f"note: {n}" for n in notes]
+
+
+def over_own_files(
+    folder: Path,
+    files: dict[str, dict[str, str | None]],
+    changes: dict[str, dict],
+    places: dict[str, list[step_changes.Place]],
+) -> list[str]:
+    """A note when `steps:` in the project.yaml of `folder` goes over its own package.yaml or its own file of a step: these
+    show something else than what runs. files: {package: {a step that runs: the file it is written in}}."""
+    here, own, first = folder.resolve(), [], None
+    for name, some in changes.items():
+        over = {}
+        for label, change in some.items():
+            at = next((place for place in places.get(f"{name}.{label}", ()) if place.file == str(folder / OWN)), None)
+            kind, listed = step_changes.kind_of(change), folder / "packages" / name / "package.yaml"
+            file = Path(files.get(name, {}).get(label) or "") if kind == "changes" else listed
+            if at is not None and kind != "adds" and file.is_file() and file.resolve().is_relative_to(here):
+                over[label], first = change, first or at
+        own += [_steps_changed(over)] * bool(over)
+    return [f"{first}: {step_changes.KEY}: goes over the project's own files: {'; '.join(own)}"] if own else []
+
+
+def _steps_changed(changes: dict[str, dict | None]) -> str:
+    """`takes out free_parking; changes cdap, trip_scheduling`."""
+    by_kind: dict[str, list[str]] = {}
+    for label, change in changes.items():
+        by_kind.setdefault(step_changes.kind_of(change), []).append(label)
+    kinds = (kind for kind in ("adds", "places", "takes out", "changes") if kind in by_kind)
+    return "; ".join(f"{kind} {_shown(by_kind[kind])}" for kind in kinds)
 
 
 def _columns_added(path: Path, most: int = 4) -> str:

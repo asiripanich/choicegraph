@@ -439,22 +439,38 @@ def said(rows: Rows) -> list[str]:
 
 
 def notes(rows: Rows, pkg: PackageDecl) -> list[str]:
-    """A note for the values that a settings file gives a model of the package itself, as the CSV beside the model shows
-    other ones: what each was and is, and that so many are better in a CSV."""
-    found: dict[tuple[str, str], dict[Named, _Part]] = {}
-    for part in _each(rows, pkg, {}) if any(named.value is not None for named in rows) else ():
-        if part.named.value is not None:
-            found.setdefault((part.named.by, part.named.model), {})[part.named] = part
+    """A note for what `coefficients:` gives the package's models where the CSV beside a model shows other numbers: the
+    values of each model, what each was and is, and that so many are better in a CSV; and which models have changed rows
+    in a CSV, where the project has the model's own CSV too."""
+    values: dict[tuple[str, str], dict[Named, _Part]] = {}
+    csvs: dict[Path, dict[Named, int]] = {}  # of each project folder: the rows that a CSV of it changes
+    for part in _each(rows, pkg, {}):
+        named, folder = part.named, Path(part.named.by).resolve().parent
+        if named.value is not None:
+            values.setdefault((named.by, named.model), {})[named] = part
+        elif _found(pkg, part.path).resolve().is_relative_to(folder):
+            of = csvs.setdefault(folder, {})
+            of[named] = of.get(named, 0) + part.rows.height
     out = []
-    for parts in found.values():
+    for parts in values.values():
         first, n = next(iter(parts)), len(parts)
-        shown = [_went_over(part) for part in list(parts.values())[:5]] + [f"{n - 5} more"] * (n > 5)
         files = ", ".join(dict.fromkeys(part.path.name for part in parts.values()))
         many = f"; so many are easier to find in {files} itself, or in a CSV of changed rows" if n > MANY else ""
-        out.append(
-            f"{first.at}: {KEY}.{first.model}: {_many(n, 'value')} over {files}: {', '.join(shown)}{many}",
-        )
+        what = _five([_went_over(part) for part in parts.values()])
+        out.append(f"{first.at}: {KEY}.{first.model}: {_many(n, 'value')} over {files}: {what}{many}")
+    for folder, of in csvs.items():
+        what = _five([f"{named.model} ({_many(n, 'row')} of {_in(folder, named.file)})" for named, n in of.items()])
+        out.append(f"{next(iter(of)).at}: {KEY}: changed rows go over the CSV beside the model: {what}")
     return out
+
+
+def _in(folder: Path, file: Path) -> str:
+    """A file as project.yaml names it."""
+    return file.relative_to(folder).as_posix() if file.is_relative_to(folder) else file.name
+
+
+def _five(shown: list[str]) -> str:
+    return ", ".join(shown[:5] + [f"{len(shown) - 5} more"] * (len(shown) > 5))
 
 
 def _went_over(part: _Part) -> str:

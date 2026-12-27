@@ -51,7 +51,7 @@ from ..packages.depends import (
 )
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
-from ..settings import coefficient_rows, segments
+from ..settings import coefficient_rows, extends, segments
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
 from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
@@ -311,6 +311,8 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         g.constants_read |= segments.constants_read(pdecl.chain)
         g.report(*packages_never_run(pdecl.config, names))
         g.notes += missing_skims(pdecl, all_options)[1]
+        files = {name: {step.label: step.file for step in pkg.steps} for name, pkg in decl.packages.items()}
+        g.notes += extends.over_own_files(pdecl.chain[0].folder, files, pdecl.step_changes, pdecl.step_places)
         if rows := pdecl.coefficient_rows:
             for pkg in map(pdecl.with_named, decl.packages.values()):
                 g.notes += coefficient_rows.notes(rows, pkg)

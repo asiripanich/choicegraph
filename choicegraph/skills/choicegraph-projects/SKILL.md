@@ -27,11 +27,11 @@ Read a reference page when you need its rules, not all of them first:
 
 ## Steps
 
-1. **Make the project.** `choicegraph new NAME --from mtc` (or `sandag`, or the folder of another
-   project). It extends the starter, holds only what you change and takes later fixes to the starter; `--copy`
-   gives it every file instead. Its `project.yaml` lists the settings that people change most as comments: take the
-   `# ` off a line to use it. The starter's `README.md` says where to get its data, and the command prints the
-   next step. Then change as little as will do ("Change a starter" below).
+1. **Make the project.** `choicegraph new NAME --from mtc` (or `sandag`, or the folder of another project) makes one with
+   every file of the starter, yours to change: its `README.md` says where to find what, and `project.yaml` lists the
+   settings that people change most as comments (take the `# ` off a line to use it). `--extends mtc` in place of
+   `--from mtc` makes one that reads the starter each time, with its later fixes, and holds only what it changes: for a
+   variant of a model. `choicegraph lint` prints the command that gets the starter's example data.
 2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs_dir: FOLDER` in `local.yaml`
    (`--inputs-dir FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
@@ -84,16 +84,18 @@ ActivitySim does). This machine's settings go in `local.yaml`, which is not in G
 (`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key from an older version stops `lint`
 with a message that says what to write instead: do that, as no old name still works.
 
-### Change a starter
+### Change a model
 
-Take the first of these that does it, all in the project's own folder:
+Look first whether `project.yaml` says `extends:`. Suggest Git before the first change, so that `git diff` shows them all.
 
-| to change | write | the parent's fixes still arrive |
+| to change | in a project with models of its own | in one that says `extends:` |
 |---|---|---|
-| a named number | the one line in `constants.yaml` | yes |
-| a few coefficients | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`) | yes |
-| a step's settings, or which steps run | `steps:` in `project.yaml` (below); never copy `package.yaml` | yes |
-| a model's terms | `choicegraph copy STEP`, then edit the copies in `packages/NAME/models/` (the `choicegraph-specs` skill, if installed, says how) | not to that step's files |
+| a named number | `constants.yaml` | the one line in its `constants.yaml` |
+| a coefficient | the CSV beside the model in `packages/NAME/models/` | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`) |
+| a step's settings, or which steps run | `packages/NAME/models/STEP.yaml`, or the names in `packages/NAME/package.yaml` | `steps:` in `project.yaml` (below); never copy `package.yaml` |
+| a model's terms | `packages/NAME/models/STEP.yaml` (see the `choicegraph-specs` skill) | `choicegraph copy STEP`, then edit the copies; the parent's fixes to those files no longer arrive |
+
+`coefficients:` and `steps:` go over a project's own files too. `lint` notes it: read that before you quote a number of a CSV.
 
 ```yaml
 steps:
@@ -104,8 +106,7 @@ steps:
   my_step: {after: auto_ownership}                # adds a step that has a file in the package's models/
 ```
 
-Write `PACKAGE.STEP` when two packages have a step of that name. A copied file that you did not edit does nothing: `lint`
-says to delete it.
+Write `PACKAGE.STEP` when two packages have a step of that name. `lint` says to delete a copy that you did not edit.
 
 ### The other keys
 

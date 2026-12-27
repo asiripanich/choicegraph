@@ -32,8 +32,8 @@ positional arguments:
                         output folder
     calibrate           move coefficients until summaries meet their targets: calibrate NAME reads
                         calibrations/NAME/calibration.yaml
-    new                 make a project folder that extends a starter and holds only your changes
-                        (--copy: all its files)
+    new                 make a project folder with every file of a starter, yours to edit
+                        (--extends: only your changes)
     copy                copy one step's files (its spec, coefficients) from the project's parent
                         into it, to edit them
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
@@ -291,15 +291,16 @@ options:
 ### choicegraph new
 
 ```text
-usage: choicegraph new [-h] [--from SOURCE] [--copy] name
+usage: choicegraph new [-h] [--from STARTER | --extends STARTER] name
 
 positional arguments:
-  name           the new project's folder
+  name               the new project's folder
 
 options:
-  -h, --help     show this help message and exit
-  --from SOURCE  a starter (mtc, sandag) or a project folder (default mtc)
-  --copy         copy every file of the starter instead: later fixes to it don't reach you
+  -h, --help         show this help message and exit
+  --from STARTER     copy every file of this starter (mtc, sandag) or project folder (default mtc)
+  --extends STARTER  hold only what you change: the rest is read from this starter or project
+                     folder, with its later fixes
 ```
 
 ### choicegraph copy

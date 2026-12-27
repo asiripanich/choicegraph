@@ -19,8 +19,8 @@ $ choicegraph --help
 | [`ui`](ui.md) | YAML only | opens the project in your browser: read and edit models, run them and compare the results |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
-| [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
-| [`copy`](#copy) | YAML only | brings one model's files from the starter into the project, to edit there |
+| [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
+| [`copy`](#copy) | YAML only | in a project that extends another, brings one model's files into it, to edit there |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
@@ -192,33 +192,65 @@ it changes named as `scenarios/NAME.yaml`; `NAME` may also be the path of a scen
 
 ```console
 $ choicegraph new my_city --from mtc
-$ choicegraph new my_city --from mtc --copy
+made my_city: a copy of mtc; its models and their coefficients are in my_city/packages
+next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
 ```
 
-Makes the folder `my_city`, a project that [extends](concepts/packages.md#extending-another-project) the starter: its
-project.yaml holds only `extends: activitysim/mtc` (a project folder is extended by path), so it keeps what you change
-and gets every fix to the starter. Below that line it lists the settings that people change most, as comments: a sample,
-the input files, one step, a few coefficients. Take the `# ` off a line to use it:
+Makes the folder `my_city`, a project with every file of the starter, yours to change:
+
+```text
+my_city/
+  README.md                 where to find what
+  project.yaml              the input files, and the settings of a run
+  constants.yaml            fixed numbers, such as a cost per mile
+  packages/activitysim/
+    package.yaml            which steps run, in order
+    entities.yaml           the columns of the tables
+    models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
+  inputs/                   your data goes here (README.md says which files)
+  runs/                     each run is saved here
+```
+
+`--from` is a starter (`mtc`, `sandag`, or `extension/starter`; `mtc` when left out) or a project folder. A copy of a project
+folder has its segments, scenarios, studies, calibrations and estimations too, and leaves its data, its runs and `local.yaml`
+behind. When that project [extends](concepts/packages.md#extending-another-project) another, the copy is one project with the
+files of both.
+
+At its end, `project.yaml` lists the settings that people change most and that it doesn't have yet, as comments. Take the
+`# ` off a line to use it:
 
 ```yaml
-extends: activitysim/mtc
-
 # sample: 10%                      # run on some of the households: a percent, or how many
+
 # steps:                           # one step: a setting of it, or null to take it out
 #   write_trip_matrices: null
 ```
 
-The folder also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
-`.gitignore` for `inputs/`, `runs/`, `local.yaml`. It must not exist or be empty. `new` also prints the line to run `choicegraph skills install` for the agents that write specs. `--from` is a
-starter (`mtc`, `sandag`, or `extension/starter`) or a project folder.
+A project that others start from can add lines to that list: write them in `new.yaml` beside its `project.yaml`, as a project
+that extends it would. The starters list their input files and a step this way.
 
-With `--copy` the folder gets every file of the starter instead, yours to edit: `project.yaml`, its adapters and its
-packages, with every spec and coefficients file under `packages/<name>/models/`, resolved as a run's `config/` is. Later
-fixes to the starter don't reach it. The comments at the end of its project.yaml are the common settings that it does not
-have yet.
+The folder must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/` and `local.yaml` out of Git. `new` also prints
+the line to run `choicegraph skills install` for the agents that write specs.
 
-A project that others start from can add its own lines to that list: write them in `new.yaml` beside its `project.yaml`, as
-a project that extends it would. The starters list their input files and a step this way.
+### Hold only what you change
+
+```console
+$ choicegraph new my_city --extends mtc
+made my_city: extends mtc, and holds only what you change
+```
+
+`--extends` in place of `--from` makes a project that reads the starter (or a project folder) each time and holds only your
+changes. Its `project.yaml` says `extends: activitysim/mtc`, with the same settings below it as comments.
+
+| | `--from mtc` | `--extends mtc` |
+| --- | --- | --- |
+| the folder has | every model and its coefficients | only what you change |
+| to change a model | edit its files | [`choicegraph copy MODEL`](#copy), then edit its files |
+| later fixes to the starter | don't reach it | reach it |
+| made for | your own model | a variant of a model, or a survey to [estimate](estimation.md#estimate-a-model) it on |
+
+The README.md of a copy names the version of choicegraph that it began from. To see what a later version changed in the
+starter, make a new copy with it and compare the two: `git diff --no-index my_city newer_copy`.
 
 ## copy
 
@@ -228,7 +260,8 @@ copied packages/activitysim/models/tour_mode_choice.yaml (also read by school_lo
 copied packages/activitysim/models/tour_mode_choice.csv (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)
 ```
 
-Copies the files of a step into the project's own `packages/`, to edit them there: `models/<step>.yaml` and the CSV with
+For a project that [extends](concepts/packages.md#extending-another-project) another: copies the files of a step into the
+project's own `packages/`, to edit them there: `models/<step>.yaml` and the CSV with
 its coefficients. The project then reads its own copy in place of its parent's, for every step that reads the file. The
 other files the spec names, such as the spec that draws its sample, stay the parent's; copy one of those by its own name
 (`choicegraph copy trip_destination_sample`). A file that is already there is left as it is. Delete the copies to go back

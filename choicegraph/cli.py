@@ -8,7 +8,7 @@ choicegraph config  examples/mtc_small                  # what project.yaml reso
 choicegraph compile examples/mtc_small                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_small              # the run order in project.yaml; saved to examples/mtc_small/runs/base
 choicegraph run     examples/mtc_small --mode fractional
-choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
+choicegraph new     my_project --from mtc              # a project with all the files of the MTC starter, yours to edit
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph list                                       # the saved runs of the project this folder is in
 choicegraph estimate mode_2023                         # fit coefficients to what a survey's people chose
@@ -491,21 +491,35 @@ def _say_resume(folder: Path, name: str, run: str, began: str) -> None:
 
 def add_new(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
-        "new", help="make a project folder that extends a starter and holds only your changes (--copy: all its files)"
+        "new", help="make a project folder with every file of a starter, yours to edit (--extends: only your changes)"
     )
     p.add_argument("name", help="the new project's folder")
-    p.add_argument(
-        "--from", dest="source", default="mtc", help="a starter (mtc, sandag) or a project folder (default mtc)"
+    of = p.add_mutually_exclusive_group()
+    of.add_argument(
+        "--from",
+        dest="source",
+        metavar="STARTER",
+        default="mtc",
+        help="copy every file of this starter (mtc, sandag) or project folder (default mtc)",
     )
-    p.add_argument(
-        "--copy", action="store_true", help="copy every file of the starter instead: later fixes to it don't reach you"
+    of.add_argument(
+        "--extends",
+        metavar="STARTER",
+        help="hold only what you change: the rest is read from this starter or project folder, with its later fixes",
     )
     p.set_defaults(fn=cmd_new)
 
 
 def cmd_new(args) -> int:
-    folder = new.make(args.name, args.source, args.copy)
-    show(f"{mark('good', f'made {folder}')}: {'a copy of' if args.copy else 'extends'} {args.source}")
+    if args.extends is None:
+        folder = new.make(args.name, args.source)
+        about = f"a copy of {args.source}"
+        if (folder / "packages").is_dir():
+            about += f"; its models and their coefficients are in {folder / 'packages'}"
+    else:
+        folder = new.make(args.name, args.extends, extend=True)
+        about = f"extends {args.extends}, and holds only what you change"
+    show(f"{mark('good', f'made {folder}')}: {about}")
     go, lint = mark("next", f"cd {folder}"), mark("next", "choicegraph lint")
     show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {lint}")
     install = mark("next", f"choicegraph skills install {folder}")

@@ -67,7 +67,8 @@ cd ..
 choicegraph run . --sample 1000
 ```
 
-`myregion` extends the MTC starter and holds only what you change. The download is 4.7 MB. The first run takes
+`myregion` is a copy of the MTC starter, yours to change: each model, with its coefficients beside it, is in
+`packages/activitysim/models/`. The download is 4.7 MB. The first run takes
 about a minute, most of it compiling the models' kernels (Numba); they are cached on disk, so later runs start warm.
 
 The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip matrices, a
@@ -90,7 +91,7 @@ choicegraph graph . -o model.html
 | install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/stable/install.html) |
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/stable/mtc-loop.html) |
 | run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
-| change a setting, a coefficient or a model of the starter | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
+| change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/stable/models/) |
 | make a model match what was observed | [Calibration](https://cg.amarin.dev/stable/calibration.html), [Estimation](https://cg.amarin.dev/stable/estimation.html) (experimental) |
 | read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/stable/ui.html): `choicegraph ui` |

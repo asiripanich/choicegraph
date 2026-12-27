@@ -18,9 +18,20 @@ $ choicegraph new myregion --from mtc
 $ cd myregion
 ```
 
-`myregion` is a project that extends the MTC starter and its 33 models. Its `project.yaml` has one setting,
-`extends: activitysim/mtc`, and from there on holds only [what you change](#5-make-it-yours). Below that line it lists,
-as comments, the settings that people change most.
+`myregion` is a copy of the MTC starter with its 33 models, and every file in it is yours to change:
+
+```text
+myregion/
+  README.md                 where to find what
+  project.yaml              the input files, and the settings of a run
+  constants.yaml            fixed numbers, such as a cost per mile
+  packages/activitysim/
+    package.yaml            which steps run, in order
+    entities.yaml           the columns of the tables
+    models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
+  inputs/                   your data goes here
+  runs/                     each run is saved here
+```
 
 ## 2. Bring the data
 
@@ -74,17 +85,24 @@ A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
 ## 5. Make it yours
 
-Start small, and go down the table only when you need to. The comments in `project.yaml` show how the first two are
-written: take the `# ` off a line to use it, and `choicegraph lint` checks it.
+Edit the files, and run `choicegraph lint` after each change: it checks them all in a few seconds, and names the file and the
+line of a mistake. Put the project in Git first, and `git diff` shows what you changed.
 
-| to change | do | your project then holds |
-| --- | --- | --- |
-| a setting of a step | [`steps:`](packages.md#changing-one-step) in `project.yaml` | one line |
-| a few coefficients | [`coefficients:`](packages.md#changing-a-few-coefficients) in `project.yaml` | a line for each |
-| a model | `choicegraph copy tour_mode_choice`, then edit the [spec](https://cg.amarin.dev/stable/models/) | that model's files |
-| most of it | start again with `choicegraph new myregion --copy` | every file |
+| to change | edit |
+| --- | --- |
+| a coefficient | the CSV beside the model, such as `packages/activitysim/models/tour_mode_choice.csv` |
+| a term of a model | [the model](https://cg.amarin.dev/stable/models/), `tour_mode_choice.yaml` |
+| a fixed number, such as a cost per mile | [`constants.yaml`](inputs.md#constants) |
+| which models run | the names in `packages/activitysim/package.yaml` ([a model that your region does not have](packages.md#a-model-that-your-region-does-not-have)) |
+| the input files, and how a run goes | [`project.yaml`](packages.md#projects) |
 
-`choicegraph config` shows every setting and the file it comes from.
+To try something and leave the models as they are, write it in `project.yaml`:
+[`steps:`](packages.md#changing-one-step) changes one step, and
+[`coefficients:`](packages.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
+Take the `# ` off a line to use it, and `choicegraph lint` says what it goes over.
+
+`choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from
+the starter each time, with its later fixes ([which one to use](https://cg.amarin.dev/stable/cli.html#hold-only-what-you-change)).
 
 ## Bigger runs
 

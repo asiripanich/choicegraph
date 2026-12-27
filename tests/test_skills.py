@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 from choicegraph.cli import build_parser
+from choicegraph.core import new
 from choicegraph.core.lint.graph import describe
 from citydata import copy_city
 
@@ -147,7 +148,7 @@ def test_the_own_step_skill_shows_the_tested_example_code():
 
 @pytest.mark.slow  # reads the starter's 33 specs
 def test_the_own_step_page_works_when_followed(tmp_path):
-    """The files sections 1 and 2 of Write your own step show, and nothing else, make a project that lints."""
+    """The files that sections 1 and 2 of Write your own step show, put in a new project, make one that lints."""
     page = (SKILLS / "choicegraph-own-step" / "reference" / "write-your-own-step.md").read_text(encoding="utf-8")
     page = page[page.index("\n## 1. ") : page.index("\n## 3. ")]
     files: dict[str, str] = {}
@@ -163,13 +164,18 @@ def test_the_own_step_page_works_when_followed(tmp_path):
         "packages/mysteps/steps.py",
         "project.yaml",
     ]
+    root = new.make(tmp_path / "myregion")
+    (run,) = [line for line in files.pop("project.yaml").splitlines() if line.startswith("run:")]
+    project = (root / "project.yaml").read_text(encoding="utf-8")
+    assert "\nrun: [activitysim]\n" in project  # the line that the page changes
+    (root / "project.yaml").write_text(project.replace("run: [activitysim]", run), encoding="utf-8")
     for path, text in files.items():
-        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / path).write_text(text, encoding="utf-8")
-    d = describe(tmp_path)
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding="utf-8")
+    d = describe(root)
     assert not d.problems, d.problems
     assert d.order_text.endswith("→ mysteps → activitysim.outputs")
-    functions = runpy.run_path(str(tmp_path / "packages" / "mysteps" / "steps.py"))
+    functions = runpy.run_path(str(root / "packages" / "mysteps" / "steps.py"))
     assert {"cars_per_worker", "car_sufficiency"} <= functions.keys()
 
 

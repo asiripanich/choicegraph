@@ -60,7 +60,8 @@ Writes or changes a model: its terms, availability, nests and coefficients.
 <details>
 <summary>What it wrote and ran</summary>
 
-`choicegraph copy tour_mode_choice` put the starter's two files in the project. In `tour_mode_choice.yaml`, a line under `utilities:`
+That project extended the starter, so `choicegraph copy tour_mode_choice` first put the model's two files in it; a project
+with models of its own has them. In `tour_mode_choice.yaml`, a line under `utilities:`
 
 ```yaml
 - p.coef_age65p_multiplier[alt] * (chooser.age >= 65)

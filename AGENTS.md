@@ -30,7 +30,7 @@ uv run choicegraph list PROJECT                                    # list the pr
 uv run choicegraph compare RUN PROJECT                             # scenarios' runs beside their base run: summaries, trips, roads, time and memory
 uv run choicegraph compare activitysim OUTPUT PROJECT              # whether each model of a project chooses what ActivitySim chose, from its output folder
 uv run choicegraph calibrate CALIBRATION PROJECT                   # move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME/calibration.yaml
-uv run choicegraph new NAME                                        # make a project folder that extends a starter and holds only your changes (--copy: all its files)
+uv run choicegraph new NAME                                        # make a project folder with every file of a starter, yours to edit (--extends: only your changes)
 uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace COLUMN PROJECT                            # where a column comes from and which steps use it: trace tours.cars
@@ -178,11 +178,12 @@ changing how packages, extensions or kinds are found.
 A package's files are found first match wins, except `entities.yaml`: every folder's file is used, nearest first, and each adds to the
 ones below (`core/packages/entity_files.py`: keys agree, columns, derived columns, links and checks are united), so a project adds its region's columns in
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
-package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
+package only to carry columns. A project that extends another changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
 (`core/packages/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
-`choicegraph new` (`core/new.py`) writes the settings that people change most into a new project.yaml as comments: a few that any project may
-have, and those of the starter's `new.yaml`, which is YAML as a project that extends the starter would write it. `tests/test_run_folder.py` lints
-every starter with the comments taken off, so what they show must work as it stands.
+`choicegraph new` (`core/new.py`) copies every file of a starter, and of a project that extends another makes one project with the files of both;
+with `--extends` the project.yaml holds only `extends:`. At its end either lists the settings that people change most, as comments: a few that any
+project may have, and those of the starter's `new.yaml`, which is YAML as a project that extends the starter would write it. `tests/test_new.py`
+lints every starter with the comments taken off, so what they show must work as it stands.
 A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/settings/calibration.py` reads it, `core/calibration/calibrate.py` runs it, `docs/calibration.md` is the guide).
 An estimation (`estimations/NAME/estimation.yaml`, `core/estimation/estimation.py`) calls each listed model on a survey project's tables with `project.model`: nothing is drawn, and
 the models need not be in the survey's package.yaml (`ProjectDecl.estimated`), and only packages whose package.yaml is the survey's own run steps. A bundle (`core/estimation/bundle.py`) must give the engine's utilities from its files alone (`tests/test_estimation.py`).

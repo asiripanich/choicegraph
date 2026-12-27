@@ -191,7 +191,9 @@ the project again when you pause.
 
 ### Which file an edit goes to
 
-In a project that extends a starter, the starter's files are never written:
+In a project with models of its own, as [`choicegraph new`](https://cg.amarin.dev/stable/cli.html#new) makes it, an edit changes the number, the term or the
+setting in the file where it stands. In a project that [extends](packages.md#extending-another-project) a starter, the
+starter's files are never written:
 
 
 The first edit copies the one file it needs into the project's own package folder, at the same
