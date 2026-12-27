@@ -360,6 +360,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "app-could",
+        "What people could choose",
+        "1:29",
+        "ui",
+        "Few take the bus: could they not, or did they prefer something else? For each option, who had it beside who chose it.",
+        commit="065d6cfc2a306c3b535cc7c0fa862a812573d005",
+        section="#what-people-could-choose",
+        group="videos-app",
+    ),
+    Video(
         "compare-studies",
         "Compare uncertainty studies in the browser",
         "1:25",
