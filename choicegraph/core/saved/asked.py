@@ -17,7 +17,7 @@ from ..choices.switch import Switches
 from ..choices.weigh import Weighed
 from ..reporting.colour import mark
 from ..reporting.words import percent
-from ..world.log import Explanation, Names
+from ..world.log import EACH, Explanation, Names
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -42,7 +42,10 @@ class Asked:
     def weigh(self, choices: pl.DataFrame, rivals: int = 1, draws: bool = False) -> tuple[Weighed, list[str]]:
         """The choices weighed, and what is not as the run had it."""
         found, call, priced = self._compute(choices, lambda call, some: call.weigh(some, self.inside, rivals, draws))
-        return found, self._differs(found, choices, priced, call.warnings if self.detail else [])
+        notes = self._differs(found, choices, priced, call.warnings if self.detail else [])
+        if call.drawn_again and choices.height > EACH:
+            notes.append(call.drawn_again)
+        return found, notes
 
     def switches(self, choices: pl.DataFrame, change: dict[str, float] | None, turns: bool) -> Switches:
         """The choices made again, with parts of the utility that count for more or less."""

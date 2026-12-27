@@ -52,6 +52,7 @@ from choicegraph.extend import (
 from . import settings
 
 TABLE = "joint_tour_participants"
+DRAWN_AGAIN = "the chances are those of one draw, and a party that does not fit its tour's composition is drawn again"
 MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 
 
@@ -114,7 +115,7 @@ def again(step, model, compiled, keys):
     yes = [str(a) for a in model.alternative_names].index(opts["participate"])
     fit = _until_parties_fit(cand, yes, opts["max_iterations"], model.name, model.name, opts["force"])
     for bound in step.model_chunks(compiled, model, rows, together="tour"):
-        yield bound.within(Larger(errors=functools.partial(_last_draws, bound, fit, step.streams)))
+        yield bound.within(Larger(errors=functools.partial(_last_draws, bound, fit, step.streams), note=DRAWN_AGAIN))
 
 
 def _last_draws(bound, fit, streams, stream) -> np.ndarray:

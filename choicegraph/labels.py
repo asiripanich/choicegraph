@@ -16,13 +16,14 @@ from __future__ import annotations
 
 import ast
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 import numpy as np
 
 from ._near import near
 from .errors import SpecError
-from .spec_tree import AT, attribute_key, is_param_leaf, names_read
+from .spec_tree import AT, LOG_SHARE, attribute_key, is_param_leaf, names_read
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -73,7 +74,7 @@ class Part(NamedTuple):
 
 def parts_of(model: ChoiceModel, term: Term) -> list[Part]:
     """The term in parts, one for each thing its data adds up; whole in a spec without labels."""
-    own = _own_name(term)
+    own = _own_name(model, term)
     if not model.labels:
         return [Part(own, 1, term.expr.tree)]
     return [
@@ -88,8 +89,10 @@ def _read(model: ChoiceModel, term: Term, data: ast.AST) -> set[str]:
     return names_read(data) | {read.name for read in coefficients}
 
 
-def _own_name(term: Term) -> str:
+def _own_name(model: ChoiceModel, term: Term) -> str:
     """What a term without a label goes by: its coefficient, without the keys that index it, else its data."""
+    if term.source == LOG_SHARE and model.prepare is not None and model.prepare.lookup is not None:
+        return f"shares in {Path(model.prepare.lookup.table).name}"
     if term.coef is not None:
         return _KEYS.sub("", term.coef)
     attribute = attribute_key(term.expr.tree)
@@ -164,13 +167,13 @@ def _yes_or_no(node: ast.AST) -> bool:
 def amounts(bound: BoundModel) -> Iterator[tuple[str, np.ndarray]]:
     """What the amounts under each label add to the utilities, (choosers, alternatives), one label at a time. An amount is
     a time, a cost or a count: there can be more or less of it. A yes or no (`chooser.cars == 0`) and a constant are not
-    amounts, and nor are shadow prices and the correction for a sample."""
+    amounts, and nor are the shares of a `probabilities:` table, shadow prices and the correction for a sample."""
     model, template = bound.spec, bool(bound.spec.alternatives_from)
     parts: dict[str, list[tuple[int, Term, Part]]] = {label: [] for label in model.labels}
     for j, alternative in enumerate(model.alternatives):
         for term in alternative.terms:
             for part in parts_of(model, term):
-                if not _yes_or_no(part.data):
+                if term.source != LOG_SHARE and not _yes_or_no(part.data):
                     parts.setdefault(part.label, []).append((j, term, part))
     for label, found in parts.items():
         out = None

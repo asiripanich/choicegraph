@@ -42,6 +42,7 @@ from choicegraph.extend import ChoiceResult, Kind, Larger, SpecError, never, pos
 from . import settings
 
 AS_ACTIVITYSIM: ContextVar[bool] = ContextVar("AS_ACTIVITYSIM", default=False)  # see _iteration
+DRAWN_AGAIN = "the chances are those of one draw, and where a trip finds no hour its half of the tour is drawn again"
 _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
 
 
@@ -135,6 +136,8 @@ def again(step, model, compiled, keys):
     shares[drew] = P[rows[drew]]
     if not relative:
         shares[drew] *= _inside(options, hours.earliest[drew], hours.latest[drew])
+    if relative:  # the one hour of a trip that draws none is its first
+        options[~drew] = hours.hour[~drew, None] + np.arange(J)
     shares[~drew] = hours.hour[~drew, None] == (options[~drew] if relative else options)
     left = shares.sum(axis=1)
     chance = np.where(drew, np.where(hours.scaled, 1.0, left), hours.prob)
@@ -148,7 +151,12 @@ def again(step, model, compiled, keys):
     for bound in step.chunks(compiled, data, picked, apply_filter=False):
         at = np.arange(done, done := done + bound.n)
         yield bound.within(
-            Larger(errors=lambda s: None, chance=chance[at], options=options[at] if relative else options)
+            Larger(
+                errors=lambda stream: None,
+                note=None if relative else DRAWN_AGAIN,
+                chance=chance[at],
+                options=options[at] if relative else options,
+            )
         )
 
 

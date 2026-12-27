@@ -114,3 +114,10 @@ utilities:
 - p.coef_vehgtdr_nh[alt] * hh_veh_gt_drivers
 - p.util_maxocc_nh[alt] * chooser.occup
 - p.coef_non_hh[alt]
+labels:
+  people in the vehicle: [occup]
+  more or fewer vehicles than drivers: [hh_veh_gt_drivers, hh_veh_lt_drivers]
+  electric range: [dist_range]
+  body type: [body_type]
+  fuel: [fuel_type]
+  vehicle age: [vehicle_age]

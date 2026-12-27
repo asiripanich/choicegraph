@@ -82,6 +82,7 @@ class ModelCall:
         self.survey = survey  # the tables hold what every chooser chose, not a run's
         self.values = values or {}  # the columns that the kind sets for this one of its runs of the model (Kind.logged)
         self._found: tuple | None = None  # the tables as the step found them (_tables_as_found)
+        self.drawn_again: str | None = None  # of what was bound (BoundModel.drawn_again)
         self._back: set[str] = set()  # the columns put back in them
         # the step's own model and it compiled, where `spec` is the model of one of the choosers in it (Kind.again)
         self.whole: tuple[Any, Any] | None = None
@@ -509,7 +510,11 @@ class ModelCall:
         assert self._kind is not None and self._kind.again is not None
         with self._skims_as_read(), choosing(p.decl.method), chunked(p._step_chunk_mb(self.step)):
             ctx = StepContext(p, self.package, self.step, "micro")
-            return [make(b) for b in self._kind.again(ctx, *self._of, keys)]
+            out = []
+            for b in self._kind.again(ctx, *self._of, keys):
+                self.drawn_again = b.drawn_again
+                out.append(make(b))
+            return out
 
     def _chooser_keys(self, keys) -> np.ndarray | None:
         """The keys asked for, checked against the choosers the model computes utilities for."""
@@ -561,9 +566,12 @@ class ModelCall:
         place. A model that draws a sample has one place per draw, with the zone each holds."""
         rows = np.repeat(np.arange(b.n), b.J)
         cols = np.tile(np.arange(b.J), b.n)
-        alt = (
-            np.asarray(b.alt_names)[cols] if b.drawn is None and not b.spec.alternatives_from else b._ids_at(rows, cols)
-        )
+        if b.drawn is not None or b.spec.alternatives_from:
+            alt = b._ids_at(rows, cols)
+        elif b.numbered:  # as the log has them
+            alt = np.broadcast_to(b.option_values(), (b.n, b.J)).ravel().astype(str)
+        else:
+            alt = np.asarray(b.alt_names)[cols]
         return pl.DataFrame({"key": b.ids.astype(np.int64)[rows], "alternative": alt}), rows, cols
 
     @staticmethod
@@ -700,6 +708,8 @@ class ModelCall:
             )
         p = self.project
         groups, tally = self._tally(by, weight, variance=True)
+        if self.drawn_again:
+            self.note(f"{self.spec.name}: {self.drawn_again}")
         logged = p.log.choices(self.spec.name, run=p.run_id, columns=["model", "key", "option", "weight"])
         picked = p.log.labelled(logged).select(
             pl.col("key").alias(self._key), pl.col("label").alias("_alt"), pl.col("weight").alias("_w")

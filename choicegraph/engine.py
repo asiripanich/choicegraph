@@ -1206,12 +1206,13 @@ class Larger:
     errors: Callable[[StepStream], np.ndarray | None] | None = None
     chance: np.ndarray | None = None  # what each chooser's probabilities add up to, where a choice may fail (None: 1)
     options: np.ndarray | None = None  # BoundModel.option_values, where the log stores something else
+    note: str | None = None  # why many choosers together did not choose as the probabilities say
 
     def take(self, rows: np.ndarray) -> "Larger":
         """The same of these choosers, without their draws."""
         cut = lambda a: None if a is None else a[rows]
         options = self.options if self.options is None or self.options.ndim == 1 else self.options[rows]
-        return Larger(self.label, cut(self.term), None, cut(self.chance), options)
+        return Larger(self.label, cut(self.term), None, cut(self.chance), options, self.note)
 
 
 ALONE = Larger()
@@ -1596,6 +1597,16 @@ class BoundModel(Evaluator):
     def beside(self) -> str | None:
         """What the number that is added to the utilities is called, when it is not a shadow price."""
         return self._larger.label
+
+    @property
+    def drawn_again(self) -> str | None:
+        """Why many choosers together did not choose as the probabilities say, where some drew more than once."""
+        return self._larger.note
+
+    @property
+    def numbered(self) -> bool:
+        """Whether the choice log has a number of the kind's own for each alternative, such as the hour a trip leaves."""
+        return self._larger.options is not None
 
     def option_values(self) -> np.ndarray:
         """What the choice log stores for each alternative: (alternatives,), or (choosers, alternatives) when each

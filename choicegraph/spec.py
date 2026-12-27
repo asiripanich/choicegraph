@@ -54,6 +54,7 @@ from .spec_tree import (
     ALT_LEGS,
     CONSTANT,
     FUNCTIONS,
+    LOG_SHARE,
     NAMESPACES,
     PARAM,
     SCALE,
@@ -477,7 +478,7 @@ def _parse_probabilities(raw: dict, find: Callable[[str], Path]) -> tuple[dict, 
     out["alternatives"] = alts
     # log(0) never runs: those alternatives are unavailable
     out["attributes"] = {a: {"probability": f"chooser.probability_{a}"} for a in alts}
-    out["utilities"] = ["log(max(probability, 1e-300))"]
+    out["utilities"] = [LOG_SHARE]
     out["availability"] = {a: f"chooser.probability_{a} > 0" for a in alts}
     return out, lookup
 
