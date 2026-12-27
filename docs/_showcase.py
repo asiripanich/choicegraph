@@ -80,6 +80,7 @@ def build(docs: Path, root: Path) -> None:
         "quickstart-steps",
         "dev-workflow",
         "ci-checks",
+        "release-flow",
         "ext-register",
         "kernel-pipeline",
         "skims-flow",

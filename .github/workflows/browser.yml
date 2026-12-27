@@ -10,6 +10,7 @@ on:
     paths-ignore: &docs_only
       - "docs/**"
       - "CHANGELOG.md"
+      - ".github/release-notes/**"
       - "README.md"
       - "LICENSE"
       - "NOTICE"

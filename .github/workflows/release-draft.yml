@@ -1,0 +1,41 @@
+name: release draft
+
+# Makes a draft release on GitHub from .github/release-notes/X.Y.Z.md, for the maintainer to read and publish. The
+# maintainer starts it (Actions > release draft > Run workflow). It never publishes: only the Publish button does, and
+# that starts publish.yml, which uploads to PyPI.
+# A new version needs its number in pyproject.toml and a passed run of tests.yml on this very commit.
+# Run it again after a change of the notes: it brings the draft, or the description of a release that is out, up to date.
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: The version, such as 0.4.0 (or several, with a space between them)
+        required: true
+
+permissions:
+  contents: write  # drafts and descriptions of releases
+  actions: read    # whether the tests passed
+
+concurrency:
+  group: release-draft
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: draft
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Put the notes on GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: ${{ inputs.versions }}
+        run: |
+          read -ra versions <<< "$VERSIONS"
+          python3 scripts/release_notes.py draft "${versions[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash  # with pipefail, so that a refusal fails the job

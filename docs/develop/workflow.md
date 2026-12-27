@@ -94,6 +94,45 @@ It takes about four minutes and downloads ActivitySim's example data (18 MB) and
 
 </details>
 
+## Making a release
+
+```{raw} html
+:file: ../_generated/showcase/release-flow.html
+```
+
+1. **Open the release pull request:** the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
+   `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it.
+2. **Merge it, and wait for the full tests** on that commit, macOS too. When only documentation changed last, start them by hand (Actions > tests > Run
+   workflow). Merge nothing else until the release is out.
+3. **The maintainer starts the workflow** [release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)
+   on `main`, with the version. It makes a draft release from the notes and prints its address. It stops when `pyproject.toml` has
+   another version or the tests have not passed, and it never publishes.
+4. **The maintainer reads the draft and presses Publish.** The upload to PyPI and the release's docs start by themselves.
+
+To correct the description of any release, change its file, merge, and run the same workflow with its version.
+
+<details>
+<summary>What the notes look like</summary>
+
+Every release has the same headings in the same order. A section with nothing to say is left out, but for the results.
+
+| Section | What goes in it |
+| --- | --- |
+| first line | one sentence: what the release gives |
+| ✨ Highlights | six at most, each with its name in bold and a link to its guide |
+| 🐛 Fixes | the faults a user would notice |
+| ⚠️ Results that can change | which runs can give other numbers, and why; "None" and why, when none can |
+| ⚡ Speed and memory | a table, only when it was measured again |
+| 🚧 Known problems | the fault, and how to avoid it |
+| last line | links to What's new, for a release that has a page there, and to the changelog |
+
+Until 1.0 there are no upgrade steps. Write a paragraph or a bullet on one line, as GitHub shows every line break of a description. Link to
+the release's own docs (`https://cg.amarin.dev/X.Y.Z/`), as the pages under `stable` change with the next release.
+`uv run python scripts/release_notes.py check` says what is not in the layout, and `tests/test_release_notes.py` fails for it, and
+for a version of the changelog with no notes.
+
+</details>
+
 ## Figures
 
 Every figure of these docs has the same letters and colours, and both follow the light and the dark theme. They are set in one
