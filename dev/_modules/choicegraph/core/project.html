@@ -761,17 +761,21 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_coefficient_files</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">compiled</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The coefficients files (`_own_file`) a compiled model reads: its own and those of the models it reads the</span>
 <span class="sd">        logsum of or draws its sample with, and theirs."""</span>
-        <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">path</span> <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_file_models</span><span class="p">(</span><span class="n">compiled</span><span class="p">)))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_file_models</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">compiled</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">CompiledModel</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""The same files, each with the model that reads it."""</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">todo</span> <span class="o">=</span> <span class="p">[</span><span class="n">compiled</span><span class="p">]</span>
         <span class="k">while</span> <span class="n">todo</span><span class="p">:</span>
             <span class="n">c</span> <span class="o">=</span> <span class="n">todo</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">CompiledModel</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">coefficients</span><span class="p">:</span>
-                    <span class="n">out</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_own_file</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">coefficients</span><span class="p">)]</span> <span class="o">=</span> <span class="kc">None</span>
+                    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_own_file</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">coefficients</span><span class="p">),</span> <span class="n">c</span><span class="p">))</span>
                 <span class="n">todo</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">submodels</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
             <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="s2">"models"</span><span class="p">):</span>  <span class="c1"># a kind's own model that says which it reads (Kind.marginals)</span>
                 <span class="n">todo</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">models</span><span class="p">())</span>
-        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span>
 
 <div class="viewcode-block" id="Project.models">
 <a class="viewcode-back" href="../../../api/run.html#choicegraph.Project.models">[docs]</a>

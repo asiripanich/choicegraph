@@ -36,7 +36,7 @@ export function Calibration({ c, open, compare }) {
       <${Key} few=${Math.max(0, ...calibrated.flatMap((t) => t.rows.map((r) => r.few)))} />
       ${calibrated.map((t) => html`<${TargetRows} key=${t.name} t=${t} shifts=${c.shifts} />`)}
     </section>
-    <${Changed} shifts=${c.shifts} few=${c.few} open=${open} />
+    <${Changed} shifts=${c.shifts} warned=${[...c.few, ...c.loose]} open=${open} />
     ${only.length ? html`<section class="card wide" aria-label="Only reported"><h2>Only reported</h2>
       <p class="mut sm">The calibration did not aim at these (<span class="mono">objective: false</span>). They are as the runs drew them: the project as it was, and this run.</p>
       ${only.map((t) => html`<${TargetRows} key=${t.name} t=${t} shifts=${[]} />`)}</section>` : null}
@@ -168,24 +168,25 @@ function Why({ r, t, shifts }) {
 const Bar = ({ x }) => html`<span class="vshift" aria-hidden="true"><i style=${{ left: `${x < 0 ? 50 + 50 * x : 50}%`, width: `${50 * Math.abs(x)}%` }}></i></span>`;
 
 // ---------------------------------------------------------------------- what it changed
-function Changed({ shifts, few, open }) {
+function Changed({ shifts, warned, open }) {
   const [picked, setPicked] = useState(null);
   const cells = shifts.reduce((n, s) => n + s.cells.length, 0);
   const top = Math.max(...shifts.map((s) => Math.abs(s.value)), 1e-12);
+  const off = shifts.some((s) => s.could_be_off !== null);
   return html`<section class="card wide" aria-label="What it changed">
     <h2>What it changed</h2>
     <p class="mut sm">${plural(shifts.length, "shift")} on ${plural(cells, "coefficient")}. A shift is one number added to every coefficient it holds. Click one to see them.</p>
-    <table class="vshifts"><thead><tr><th>shift</th><th></th><th class="r">added</th><th class="r">may move</th><th class="r">coefficients</th></tr></thead>
+    <table class="vshifts"><thead><tr><th>shift</th><th></th><th class="r">added</th><th class="r">may move</th>${off ? html`<th class="r" title="How far from its value the shift could be, the others following, before the targets came out one tolerance further off">could be off</th>` : null}<th class="r">coefficients</th></tr></thead>
       <tbody>${shifts.map((s) => {
         const on = picked === s.name;
         const models = [...new Map(s.cells.map((c) => [c.model, c.step])).entries()];
         return html`<tr class=${on ? "on" : ""}><td><button class="vname" title=${s.name} aria-expanded=${on ? "true" : "false"} onClick=${() => setPicked(on ? null : s.name)}>${first(s.said)}</button>${s.at_limit ? html` <span class="chip bad">at its limit</span>` : null}</td>
-            <td><${Bar} x=${s.value / top} /></td><td class="r cnum"><b>${shifted(s.value)}</b></td><td class="r cnum mut">${minus(`${Number(s.lowest.toFixed(3))}`)} to ${minus(`${Number(s.highest.toFixed(3))}`)}</td><td class="r cnum">${s.cells.length}</td></tr>
-          ${on ? html`<tr class="on"><td colspan="5"><div class="vcells"><table><thead><tr><th>coefficient</th><th class="r">before</th><th class="r">after</th></tr></thead>
+            <td><${Bar} x=${s.value / top} /></td><td class="r cnum"><b>${shifted(s.value)}</b></td><td class="r cnum mut">${minus(`${Number(s.lowest.toFixed(3))}`)} to ${minus(`${Number(s.highest.toFixed(3))}`)}</td>${off ? html`<td class="r cnum mut">${s.could_be_off === null ? "" : `±${Number(s.could_be_off.toPrecision(2))}`}</td>` : null}<td class="r cnum">${s.cells.length}</td></tr>
+          ${on ? html`<tr class="on"><td colspan=${off ? 6 : 5}><div class="vcells"><table><thead><tr><th>coefficient</th><th class="r">before</th><th class="r">after</th></tr></thead>
             <tbody>${s.cells.map((c) => html`<tr><td title=${c.name}>${c.said}</td><td class="r cnum mut">${minus(c.before.toFixed(3))}</td><td class="r cnum"><b>${minus(c.after.toFixed(3))}</b></td></tr>`)}</tbody></table></div>
             <p class="sm">In ${models.map(([model, step], i) => html`${i ? ", " : ""}${step ? html`<button class="slink" onClick=${() => open(step)}>${labelOf(step)}</button>` : html`<span class="mono">${model}</span>`}`)}</p></td></tr>` : null}`;
       })}</tbody></table>
-    ${few.map((line) => html`<p class="vthin">${first(line)}.</p>`)}
+    ${warned.map((line) => html`<p class="vthin">${first(line)}.</p>`)}
   </section>`;
 }
 

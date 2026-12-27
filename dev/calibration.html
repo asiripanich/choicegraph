@@ -501,6 +501,7 @@ models after it run once, at the end.</p></li>
 <span class="go">pass 1: 13 of 20 target rows inside, the furthest gap at 9.22 tolerances (8.5 s)</span>
 <span class="go">  solved in 1.9 s (14 model calls): expects the furthest gap at 0.19 tolerances</span>
 <span class="go">pass 2: 20 of 20 target rows inside, the furthest gap at 0.21 tolerances (8.0 s)</span>
+<span class="go">...</span>
 <span class="go">pass 2 is kept and run to the end, the run that is saved (9.9 s)</span>
 <span class=" -Cg -Cg-Good">done in 32.9 s</span><span class="go"> after 2 passes: 20 of 20 target rows inside (every calibrated target row is inside its tolerance)</span>
 <span class="go">  shared ride: +0.4011</span>
@@ -535,7 +536,7 @@ below, then the shifts, the cells and the passes. This one is of the <a class="r
 <td><p>the picture above, the shifts, the cells, the passes and the watched summaries</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shifts.csv</span></code></p></td>
-<td><p>each shift: its value, its limits, whether it ended at a limit, how many cells it moves</p></td>
+<td><p>each shift: its value, its limits, whether it ended at a limit, how many cells it moves, and <a class="reference internal" href="#does-anything-hold-this-shift">how far off it could be</a> (<code class="docutils literal notranslate"><span class="pre">newton</span></code> only)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cells.csv</span></code></p></td>
 <td><p>each cell: model, the CSV that gives its value, name, index, alternative, value before and after</p></td>
@@ -553,7 +554,7 @@ below, then the shifts, the cells and the passes. This one is of the <a class="r
 <td><p>each pass: rows inside, the furthest gap, seconds, and the model calls of its solve</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sensitivity.csv</span></code></p></td>
-<td><p>what one unit of each shift does to each target row, as the solve last had it (<code class="docutils literal notranslate"><span class="pre">newton</span></code> only)</p></td>
+<td><p>what one unit of each shift does to each target row, measured at the shifts kept (<code class="docutils literal notranslate"><span class="pre">newton</span></code> only)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">watch/&lt;summary&gt;.csv</span></code></p></td>
 <td><p>each watched summary before and after, as the full runs drew it</p></td>
@@ -641,37 +642,34 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 last pass:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes
 <span class="go">...</span>
-<span class="go">pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)</span>
+<span class="go">pass 2: 13 of 14 target rows inside, the furthest gap at 1.04 tolerances (3.0 s)</span>
 <span class="go">^C</span>
 <span class="go">its 2 passes are kept: choicegraph calibrate work_modes --resume carries on from there</span>
 
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--resume</span>
 <span class="go">...</span>
 <span class="go">  carries on after pass 2, which is run once more</span>
-<span class="go">pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)</span>
-<span class="go">  solved in 0.7 s (5 model calls): expects the furthest gap at 1.01 tolerances</span>
-<span class="go">pass 3: 13 of 14 target rows inside, the furthest gap at 1.03 tolerances (3.0 s)</span>
+<span class="go">pass 2: 13 of 14 target rows inside, the furthest gap at 1.04 tolerances (3.0 s)</span>
+<span class="go">  solved in 2.0 s (12 model calls): expects the furthest gap at 0.96 tolerances</span>
+<span class="go">pass 3: 14 of 14 target rows inside, the furthest gap at 0.94 tolerances (2.9 s)</span>
 <span class="go">...</span>
-<span class=" -Cg -Cg-Good">done in 15.4 s</span><span class="go"> after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)</span>
+<span class=" -Cg -Cg-Good">done in 12.0 s</span><span class="go"> after 3 passes: 14 of 14 target rows inside (every calibrated target row is inside its tolerance)</span>
 </pre></div>
 </div>
 <div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 236" role="img" aria-label="A calibration that never stopped takes 4 passes. The same one stopped in pass 3 and carried on runs pass 2 once more, then passes 3 and 4, and gives the same numbers">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 236" role="img" aria-label="A calibration that never stopped takes 3 passes. The same one stopped in pass 3 and carried on runs pass 2 once more, then passes 3 and 4, and gives the same numbers">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">Stopped after two passes, and carried on: the same end</text>
 <text class="cg-tick" x="206.0" y="48.0" text-anchor="middle">pass 1</text>
 <text class="cg-tick" x="328.0" y="48.0" text-anchor="middle">pass 2</text>
 <text class="cg-tick" x="450.0" y="48.0" text-anchor="middle">pass 3</text>
-<text class="cg-tick" x="572.0" y="48.0" text-anchor="middle">pass 4</text>
 <text class="cg-label" x="0.0" y="86.0" text-anchor="start">never stopped</text>
 <rect class="cg-within" x="150" y="62" width="112" height="40" rx="6"/>
 <text class="cg-label" x="206.0" y="86.0" text-anchor="middle">7 of 14 inside</text>
 <rect class="cg-within" x="272" y="62" width="112" height="40" rx="6"/>
 <text class="cg-label" x="328.0" y="86.0" text-anchor="middle">13 of 14 inside</text>
 <rect class="cg-within" x="394" y="62" width="112" height="40" rx="6"/>
-<text class="cg-label" x="450.0" y="86.0" text-anchor="middle">13 of 14 inside</text>
-<rect class="cg-within" x="516" y="62" width="112" height="40" rx="6"/>
-<text class="cg-label" x="572.0" y="86.0" text-anchor="middle">13 of 14 inside</text>
-<text class="cg-value" x="642.0" y="86.0" text-anchor="start">done</text>
+<text class="cg-label" x="450.0" y="86.0" text-anchor="middle">14 of 14 inside</text>
+<text class="cg-value" x="520.0" y="86.0" text-anchor="start">done</text>
 <text class="cg-label" x="0.0" y="144.0" text-anchor="start">stopped in pass 3</text>
 <rect class="cg-within" x="150" y="120" width="112" height="40" rx="6"/>
 <text class="cg-label" x="206.0" y="144.0" text-anchor="middle">7 of 14 inside</text>
@@ -683,10 +681,8 @@ last pass:</p>
 <rect class="cg-again" x="272" y="178" width="112" height="40" rx="6"/>
 <text class="cg-label" x="328.0" y="202.0" text-anchor="middle">once more</text>
 <rect class="cg-f-soft" x="394" y="178" width="112" height="40" rx="6"/>
-<text class="cg-label" x="450.0" y="202.0" text-anchor="middle">13 of 14 inside</text>
-<rect class="cg-f-soft" x="516" y="178" width="112" height="40" rx="6"/>
-<text class="cg-label" x="572.0" y="202.0" text-anchor="middle">13 of 14 inside</text>
-<text class="cg-value" x="642.0" y="202.0" text-anchor="start">done</text>
+<text class="cg-label" x="450.0" y="202.0" text-anchor="middle">14 of 14 inside</text>
+<text class="cg-value" x="520.0" y="202.0" text-anchor="start">done</text>
 </svg>
 </div>
 <p>It ends in the same coefficients as a calibration that never stopped. Going on costs one pass, and the steps before the first
@@ -776,6 +772,9 @@ sees both effects, then moves all the shifts together to make one sum as small a
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>sum over all target rows of   weight x (gap / tolerance) squared
 </pre></div>
 </div>
+<p>When the smallest sum leaves a row outside its tolerance and other shifts have every row inside, it takes the ones of those with the smallest sum.
+Before 0.3 it kept the smallest sum, and it measured only once how the targets answer the shifts. So a calibration made before may give other shifts
+when you run it again, most of all where its targets cannot all be met.</p>
 <p>So three things decide who gives way when not all targets can be met:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -1057,6 +1056,76 @@ tours by bike. It is the share times <code class="docutils literal notranslate">
 </ul>
 </details>
 </section>
+<section id="does-anything-hold-this-shift">
+<h2>Does anything hold this shift?<a class="headerlink" href="#does-anything-hold-this-shift" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/can-you-trust.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/7977e94330e060379548d2f99d7f0fe0cbc99644/videos/can-you-trust.mp4" aria-label="Video: Can you trust a calibrated number?, 1:50"></video>
+<figcaption><strong>Video, 1:50.</strong> Every target can be met and a number still be wrong. A calibration now says how far off each could be, and fits closer. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>A calibration can meet every target and still find the wrong number, when the targets would be met as well with another one. So
+at the end <code class="docutils literal notranslate"><span class="pre">newton</span></code> measures how far each shift <strong>could be off</strong>: how far it could go, the other shifts making up for it, before
+the target rows came out one tolerance further off. The report and <code class="docutils literal notranslate"><span class="pre">shifts.csv</span></code> say it for every shift, and <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> warns of
+one that could be off by a quarter or more of the way between its limits:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>warning: the targets barely hold 1 of the 3 shifts: logsum (+0.1315, could be 0.51 off). Such a shift could be that far from its value, the others making up for it, before the target rows came out one tolerance further off. ...
+</pre></div>
+</div>
+<p>We tried it on 5,000 households of the MTC starter, with targets made by a run whose shifts were known. All the target rows were met each
+time, and each shift came as near the right one as its column says:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>what was moved</p></th>
+<th class="head"><p>right</p></th>
+<th class="head"><p>found</p></th>
+<th class="head"><p>could be off</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the constant of walk to transit</p></td>
+<td><p>+0.40</p></td>
+<td><p>+0.42</p></td>
+<td><p>0.03</p></td>
+</tr>
+<tr class="row-odd"><td><p>the scale of the nest of car modes</p></td>
+<td><p>+0.25</p></td>
+<td><p>+0.24</p></td>
+<td><p>0.14</p></td>
+</tr>
+<tr class="row-even"><td><p>time in the vehicle, per minute</p></td>
+<td><p>−0.0050</p></td>
+<td><p>−0.0057</p></td>
+<td><p>0.0010</p></td>
+</tr>
+<tr class="row-odd"><td><p>the first two miles to work, per mile</p></td>
+<td><p>−0.30</p></td>
+<td><p>−0.26</p></td>
+<td><p>0.07</p></td>
+</tr>
+<tr class="row-even"><td><p>the mode choice logsum in workplace location</p></td>
+<td><p>+0.30</p></td>
+<td><p>+0.13</p></td>
+<td><p><strong>0.51</strong></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For a shift it warns of, do one of these:</p>
+<ul class="simple">
+<li><p><strong>Add a target that tells it from the others</strong>, such as mode shares by distance for a coefficient of time.</p></li>
+<li><p><strong>Give its cells one shift with others</strong> that do the same job, with <code class="docutils literal notranslate"><span class="pre">group:</span></code> or in one entry.</p></li>
+<li><p><strong>Leave it out</strong>, and keep the value it was estimated at.</p></li>
+</ul>
+<p>A narrower <code class="docutils literal notranslate"><span class="pre">move:</span></code> only limits how wrong the shift can be. The targets hold it no better, and the warning stays.</p>
+<details>
+<summary>What it is not</summary>
+<p>It is not a standard error of the coefficient. It says how much the targets, at the tolerances you wrote, leave open near the shifts found. It takes the targets
+as right, and looks only at what the models' probabilities say. A target that is
+<a class="reference internal" href="#any-number-a-run-gives">counted from each rerun</a> counts by what the reruns have shown of it. Two shifts that do the same job are both named,
+as either could take the place of the other, as far as its limits let it.</p>
+</details>
+</section>
 <section id="targets-from-a-survey">
 <h2>Targets from a survey<a class="headerlink" href="#targets-from-a-survey" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -1144,9 +1213,9 @@ TAXI,<span class="m">0.0032956685499058377</span>,<span class="m">7</span>,<span
 <p>Together they say <a class="reference internal" href="#how-sure-is-a-target">how sure each row is</a>: the 7 taxi tours pull less than the 655, and are warned of.</p>
 <p>Here are the work tours of 2,000 San Francisco households, from ActivitySim's estimation example (a survey made with a
 model run, so it checks the tool, not how San Francisco travels). Six constants moved. Of 14
-modes, 7 were inside the tolerance before and 13 are after four passes, in 20 seconds:</p>
+modes, 7 were inside the tolerance before and all are after three passes, in 20 seconds:</p>
 <div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-label="drive alone: 30.8% in the survey, 22.3% before, 29.8% after; walk to local bus: 14.7% in the survey, 19.0% before, 15.0% after; walk to light rail or ferry: 13.2% in the survey, 15.7% before, 12.6% after; shared ride, 2: 10.6% in the survey, 7.6% before, 10.3% after; ride hail: 8.1% in the survey, 6.7% before, 8.4% after; shared ride, 3 or more: 6.3% in the survey, 4.8% before, 6.1% after; walk: 6.0% in the survey, 11.6% before, 5.9% after; bike: 5.1% in the survey, 6.1% before, 4.9% after; walk to BART: 4.3% in the survey, 4.8% before, 3.8% after">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" role="img" aria-label="drive alone: 30.8% in the survey, 22.3% before, 29.0% after; walk to local bus: 14.7% in the survey, 19.0% before, 15.9% after; walk to light rail or ferry: 13.2% in the survey, 15.7% before, 12.9% after; shared ride, 2: 10.6% in the survey, 7.6% before, 10.0% after; ride hail: 8.1% in the survey, 6.7% before, 8.4% after; shared ride, 3 or more: 6.3% in the survey, 4.8% before, 5.9% after; walk: 6.0% in the survey, 11.6% before, 6.0% after; bike: 5.1% in the survey, 6.1% before, 5.0% after; walk to BART: 4.3% in the survey, 4.8% before, 4.0% after">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">Work tours by mode: the survey, and the model before and after</text>
 <rect class="cg-within" x="0.0" y="32.0" width="26.0" height="14" rx="2"/>
 <text class="cg-label" x="34.0" y="43.0" text-anchor="start">the survey, give or take the tolerance</text>
@@ -1164,49 +1233,49 @@ modes, 7 were inside the tolerance before and 13 are after four passes, in 20 se
 <text class="cg-tick" x="676.4" y="72.0" text-anchor="middle">30%</text>
 <text class="cg-label" x="0.0" y="102.0" text-anchor="start">drive alone</text>
 <rect class="cg-within" x="657.5" y="89.0" width="65.0" height="18" rx="2"/>
-<line class="cg-leader" x1="552.1" y1="98.0" x2="672.4" y2="98.0"/>
+<line class="cg-leader" x1="552.1" y1="98.0" x2="660.9" y2="98.0"/>
 <circle class="cg-hollow" cx="552.1" cy="98" r="5"/>
-<circle class="cg-s1" cx="672.4" cy="98" r="5.5"/>
+<circle class="cg-s1" cx="660.9" cy="98" r="5.5"/>
 <text class="cg-label" x="0.0" y="132.0" text-anchor="start">walk to local bus</text>
 <rect class="cg-within" x="403.3" y="119.0" width="49.8" height="18" rx="2"/>
-<line class="cg-leader" x1="497.7" y1="128.0" x2="433.2" y2="128.0"/>
+<line class="cg-leader" x1="497.7" y1="128.0" x2="447.3" y2="128.0"/>
 <circle class="cg-hollow" cx="497.7" cy="128" r="5"/>
-<circle class="cg-s1" cx="433.2" cy="128" r="5.5"/>
+<circle class="cg-s1" cx="447.3" cy="128" r="5.5"/>
 <text class="cg-label" x="0.0" y="162.0" text-anchor="start">walk to light rail or ferry</text>
 <rect class="cg-within" x="380.7" y="149.0" width="47.7" height="18" rx="2"/>
-<line class="cg-leader" x1="445.1" y1="158.0" x2="393.9" y2="158.0"/>
+<line class="cg-leader" x1="445.1" y1="158.0" x2="399.3" y2="158.0"/>
 <circle class="cg-hollow" cx="445.1" cy="158" r="5"/>
-<circle class="cg-s1" cx="393.9" cy="158" r="5.5"/>
+<circle class="cg-s1" cx="399.3" cy="158" r="5.5"/>
 <text class="cg-label" x="0.0" y="192.0" text-anchor="start">shared ride, 2</text>
 <rect class="cg-within" x="340.8" y="179.0" width="43.4" height="18" rx="2"/>
-<line class="cg-leader" x1="312.9" y1="188.0" x2="357.5" y2="188.0"/>
+<line class="cg-leader" x1="312.9" y1="188.0" x2="351.7" y2="188.0"/>
 <circle class="cg-hollow" cx="312.9" cy="188" r="5"/>
-<circle class="cg-s1" cx="357.5" cy="188" r="5.5"/>
+<circle class="cg-s1" cx="351.7" cy="188" r="5.5"/>
 <text class="cg-label" x="0.0" y="222.0" text-anchor="start">ride hail</text>
 <rect class="cg-within" x="302.8" y="209.0" width="38.5" height="18" rx="2"/>
-<line class="cg-leader" x1="298.6" y1="218.0" x2="325.6" y2="218.0"/>
+<line class="cg-leader" x1="298.6" y1="218.0" x2="326.2" y2="218.0"/>
 <circle class="cg-hollow" cx="298.6" cy="218" r="5"/>
-<circle class="cg-s1" cx="325.6" cy="218" r="5.5"/>
+<circle class="cg-s1" cx="326.2" cy="218" r="5.5"/>
 <text class="cg-label" x="0.0" y="252.0" text-anchor="start">shared ride, 3 or more</text>
 <rect class="cg-within" x="274.5" y="239.0" width="34.1" height="18" rx="2"/>
-<line class="cg-leader" x1="267.9" y1="248.0" x2="288.7" y2="248.0"/>
+<line class="cg-leader" x1="267.9" y1="248.0" x2="285.6" y2="248.0"/>
 <circle class="cg-hollow" cx="267.9" cy="248" r="5"/>
-<circle class="cg-s1" cx="288.7" cy="248" r="5.5"/>
+<circle class="cg-s1" cx="285.6" cy="248" r="5.5"/>
 <text class="cg-label" x="0.0" y="282.0" text-anchor="start">walk</text>
 <rect class="cg-within" x="271.0" y="269.0" width="33.5" height="18" rx="2"/>
-<line class="cg-leader" x1="378.2" y1="278.0" x2="285.3" y2="278.0"/>
+<line class="cg-leader" x1="378.2" y1="278.0" x2="286.7" y2="278.0"/>
 <circle class="cg-hollow" cx="378.2" cy="278" r="5"/>
-<circle class="cg-s1" cx="285.3" cy="278" r="5.5"/>
+<circle class="cg-s1" cx="286.7" cy="278" r="5.5"/>
 <text class="cg-label" x="0.0" y="312.0" text-anchor="start">bike</text>
 <rect class="cg-within" x="256.2" y="299.0" width="32.4" height="18" rx="2"/>
-<line class="cg-leader" x1="288.4" y1="308.0" x2="270.0" y2="308.0"/>
+<line class="cg-leader" x1="288.4" y1="308.0" x2="271.6" y2="308.0"/>
 <circle class="cg-hollow" cx="288.4" cy="308" r="5"/>
-<circle class="cg-s1" cx="270.0" cy="308" r="5.5"/>
+<circle class="cg-s1" cx="271.6" cy="308" r="5.5"/>
 <text class="cg-label" x="0.0" y="342.0" text-anchor="start">walk to BART</text>
 <rect class="cg-within" x="243.3" y="329.0" width="32.4" height="18" rx="2"/>
-<line class="cg-leader" x1="268.6" y1="338.0" x2="251.3" y2="338.0"/>
+<line class="cg-leader" x1="268.6" y1="338.0" x2="254.1" y2="338.0"/>
 <circle class="cg-hollow" cx="268.6" cy="338" r="5"/>
-<circle class="cg-s1" cx="251.3" cy="338" r="5.5"/>
+<circle class="cg-s1" cx="254.1" cy="338" r="5.5"/>
 </svg>
 </div>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes
@@ -1214,10 +1283,11 @@ modes, 7 were inside the tolerance before and 13 are after four passes, in 20 se
 <span class="go">...</span>
 <span class="go">  target work_modes: 14 rows (n 2,124; 7 held to twice their sampling error, wider than the tolerance), ...</span>
 <span class="go">...</span>
-<span class=" -Cg -Cg-Good">done in 20.3 s</span><span class="go"> after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)</span>
+<span class=" -Cg -Cg-Good">done in 19.6 s</span><span class="go"> after 3 passes: 14 of 14 target rows inside (every calibrated target row is inside its tolerance)</span>
 </pre></div>
 </div>
-<p>The one outside is driving to a local bus: 0.3% in the survey and 1.4% in the model. No shift was given to it.</p>
+<p>The last to come inside is driving to a local bus: 0.3% in the survey and 1.3% in the model. No shift was given to it, so the others
+move a little further than they would have, to make room for it.</p>
 <p><strong>Expansion weights</strong> go under <code class="docutils literal notranslate"><span class="pre">survey:</span></code>, by table. A count or a sum needs them, since it is of everyone:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">survey</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">project</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../../survey</span>
@@ -1352,6 +1422,70 @@ passes have to tell their effects apart.</p></li>
 <li><p><strong>The link says which way.</strong> If the number goes the other way than the link says, by more than its tolerance, the
 output names it. Check <code class="docutils literal notranslate"><span class="pre">direction:</span></code>, or whether something else moves the number.</p></li>
 <li><p><strong>A model inside a loop</strong> still cannot be calibrated: use a flow without the loop, <code class="docutils literal notranslate"><span class="pre">run:</span> <span class="pre">{flow:</span> <span class="pre">NAME}</span></code>.</p></li>
+</ul>
+</details>
+</section>
+<section id="coefficients-other-than-constants">
+<h2>Coefficients other than constants<a class="headerlink" href="#coefficients-other-than-constants" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">rows:</span></code> takes any coefficient: a nest's scale, or what a mile, a minute or a logsum weighs. The solve treats them as it does a constant.
+But a constant moves only its own alternative. These change <strong>how people react</strong>, so they also change what the model says of
+a new line, a toll or another year. Move one only when a target speaks about it, and set its limits:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>coefficient</p></th>
+<th class="head"><p>a target that holds it</p></th>
+<th class="head"><p>limits</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>distance to work or school</p></td>
+<td><p>the lengths of those trips, in <code class="docutils literal notranslate"><span class="pre">bins:</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bounds:</span> <span class="pre">[null,</span> <span class="pre">0]</span></code>, and <code class="docutils literal notranslate"><span class="pre">move:</span></code> of a few tenths a mile</p></td>
+</tr>
+<tr class="row-odd"><td><p>a nest's scale</p></td>
+<td><p>the shares inside the nest, for groups that differ in cars or income</p></td>
+<td><p>none needed: it stays above 0 and no larger than the scale of the nest around it</p></td>
+</tr>
+<tr class="row-even"><td><p>the size of a zone, by kind of job</p></td>
+<td><p>jobs or workers by zone group and segment</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">keep_sign:</span> <span class="pre">true</span></code>, and <code class="docutils literal notranslate"><span class="pre">move:</span></code> of about the size of the coefficients</p></td>
+</tr>
+<tr class="row-odd"><td><p>a mode choice logsum in another model</p></td>
+<td><p>hard to find: shares of places by how well transit serves them</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bounds:</span> <span class="pre">[0,</span> <span class="pre">1]</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>time and cost</p></td>
+<td><p>best left alone</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Leave time and cost as they were estimated.</strong> Together they say what an hour is worth, which decides what a project is worth. Shares of today's modes say little about
+it: a time coefficient that is too weak and a constant that is too low give nearly the same shares. When the values you have are wrong,
+<a class="reference internal" href="estimation.html"><span class="std std-doc">estimate them</span></a> on a survey of what people chose. When you must move them, move both by one ratio in a scenario, or keep time within a small <code class="docutils literal notranslate"><span class="pre">move:</span></code> and compare
+the value of time before and after.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"ASC_*[work/WALK_*]"</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">walk to transit</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"mu[AUTO]"</span><span class="p p-Indicator">}</span><span class="w">           </span><span class="c1"># stays between 0 and 1 by itself</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nest of car modes</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">workplace_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">re</span><span class="p">:</span><span class="w"> </span><span class="s">"^dist_(0_1|1_2)$"</span><span class="p p-Indicator">}}</span>
+<span class="w">    </span><span class="nt">move</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">-0.3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.3</span><span class="p p-Indicator">]</span><span class="w">                               </span><span class="c1"># per mile</span>
+<span class="w">    </span><span class="nt">bounds</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">a mile to work</span>
+</pre></div>
+</div>
+<p>Then read <a class="reference internal" href="#does-anything-hold-this-shift">how far each shift could be off</a>.</p>
+<details>
+<summary>Why the limits matter more here</summary>
+<ul class="simple">
+<li><p><strong>The default range is made for constants.</strong> <code class="docutils literal notranslate"><span class="pre">move:</span> <span class="pre">[-5,</span> <span class="pre">5]</span></code> is wide for a constant and has no meaning for a coefficient of minutes, where 0.01 is a lot. The
+warning of a shift that nothing holds compares with the limits, so it is only as good as they are.</p></li>
+<li><p><strong>Mind the unit.</strong> A shift is written with six decimals. For a distance in metres that is too coarse: write the spec in kilometres or miles.</p></li>
+<li><p><strong>Two nests, one inside the other,</strong> that both move are kept apart: their scales can meet halfway between the values they have now. Lint says how far each may go.
+With one entry and <code class="docutils literal notranslate"><span class="pre">group:</span> <span class="pre">one</span></code> they move together.</p></li>
 </ul>
 </details>
 </section>
@@ -1651,7 +1785,8 @@ first of them meets its limit.</p>
 </table>
 </div>
 <p>A shift moves all its cells by the same number, so its range is the tightest of what <code class="docutils literal notranslate"><span class="pre">move:</span></code>, <code class="docutils literal notranslate"><span class="pre">bounds:</span></code> and
-<code class="docutils literal notranslate"><span class="pre">keep_sign:</span></code> leave for any of its cells. A cell that is outside <code class="docutils literal notranslate"><span class="pre">bounds:</span></code> in its file is an error.</p>
+<code class="docutils literal notranslate"><span class="pre">keep_sign:</span></code> leave for any of its cells. A cell that is outside <code class="docutils literal notranslate"><span class="pre">bounds:</span></code> in its file is an error. The scale of a nest (<code class="docutils literal notranslate"><span class="pre">mu[NEST]</span></code>) stays
+above 0 and no larger than that of the nest around it, whatever the entry says.</p>
 </details>
 <details>
 <summary><code>link:</code>, for the <code>log_ratio</code> method</summary>
@@ -1824,7 +1959,7 @@ losses. <code class="docutils literal notranslate"><span class="pre">log_ratio</
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_calls</span></code></p></td>
 <td><p>60</p></td>
-<td><p>model calls the moves of a solve may take, after the one call for each shift that measures what it does</p></td>
+<td><p>model calls the moves of a solve may take, besides the one call for each shift each time it measures what they do</p></td>
 </tr>
 </tbody>
 </table>
@@ -2134,11 +2269,14 @@ could have chosen in place of the one drawn, weighed by its probability. This is
 has no drawing noise, and a new set of coefficients changes it in a fraction of a second, with no rerun.</p></li>
 <li><p><strong>The solve.</strong> All shifts move together to bring all target rows as near as they get, counted in tolerances
 (a damped Gauss-Newton least squares, inside the limits). One model call for each shift measures what the
-shift does to every row; a few more refine it. This is <code class="docutils literal notranslate"><span class="pre">newton</span></code>; <a class="reference internal" href="#methods">methods</a> has the other two.</p></li>
+shift does to every row; a few more refine it. When no move helps any more and a row is still outside its tolerance, it
+measures once more from there, and goes on if that shows a better move. The closest fit on the whole may still leave a row just outside.
+When other shifts have every row inside, it takes the closest of those. This is <code class="docutils literal notranslate"><span class="pre">newton</span></code>; <a class="reference internal" href="#methods">methods</a> has the other two.</p></li>
 <li><p><strong>The next pass</strong> reruns with the solved shifts. What the rerun shows that the calls could not see (choices
 upstream of the models that moved too) is learned and allowed for in the next solve.</p></li>
 <li><p><strong>The end of the run.</strong> The pass that is kept runs on from where it stopped to the end of the run, and is
-saved. When an earlier pass is the one kept, its shifts are run once more from the checkpoint to the end.</p></li>
+saved. When an earlier pass is the one kept, its shifts are run once more from the checkpoint to the end. Before that, one
+more call for each shift measures <a class="reference internal" href="#does-anything-hold-this-shift">how far the targets hold it</a>.</p></li>
 </ol>
 </details>
 </section>
@@ -2149,7 +2287,7 @@ saved. When an earlier pass is the one kept, its shifts are run once more from t
 mode of their tour are <a class="reference internal" href="#any-number-a-run-gives">counted from each rerun</a>, which needs a <code class="docutils literal notranslate"><span class="pre">link:</span></code>. Lint names such a target; <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code> only reports it.</p></li>
 <li><p><strong>Road times are held.</strong> There is no calibration to counts, vehicle distance or matrices yet.</p></li>
 <li><p><strong>Not estimation.</strong> The shifts are calibrated to aggregate targets, with no standard errors. Many shifts against few target
-rows follow noise: keep shifts fewer than target rows, and set limits.</p></li>
+rows follow noise: keep shifts fewer than target rows, set limits, and read <a class="reference internal" href="#does-anything-hold-this-shift">how far each could be off</a>.</p></li>
 </ul>
 <details>
 <summary>The other limitations</summary>
@@ -2274,8 +2412,10 @@ processes, so a pass needs the memory of a run in one piece and of its saved cho
 <li><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on a calibration that stopped</a></li>
 <li><a class="reference internal" href="#several-targets-several-models">Several targets, several models</a></li>
 <li><a class="reference internal" href="#how-sure-is-a-target">How sure is a target?</a></li>
+<li><a class="reference internal" href="#does-anything-hold-this-shift">Does anything hold this shift?</a></li>
 <li><a class="reference internal" href="#targets-from-a-survey">Targets from a survey</a></li>
 <li><a class="reference internal" href="#any-number-a-run-gives">Any number a run gives</a></li>
+<li><a class="reference internal" href="#coefficients-other-than-constants">Coefficients other than constants</a></li>
 <li><a class="reference internal" href="#more-examples">More examples</a></li>
 <li><a class="reference internal" href="#the-calibration-file">The calibration file</a><ul>
 <li><a class="reference internal" href="#targets">Targets</a></li>
