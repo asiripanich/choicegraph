@@ -1,9 +1,7 @@
 # Left out: the term for work tours driven alone. It looks for modes ABM3 does not have (DRIVEALONEFREE and
 # DRIVEALONEPAY), so it never applies.
-model: atwork_subtour_frequency
 type: mnl
 unit: tours
-coefficients: atwork_subtour_frequency.csv
 files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}
 filter: chooser.tour_type == 'work'
 prepare:

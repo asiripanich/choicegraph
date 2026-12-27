@@ -1,5 +1,4 @@
 # Log-shares, so the probabilities are the fixed proportions by person type.
-model: cdap_extra
 type: mnl
 unit: persons
 coefficients: cdap.csv

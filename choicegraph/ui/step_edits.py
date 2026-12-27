@@ -143,6 +143,13 @@ def with_comments(text: str, first: int, last: int) -> tuple[int, int]:
     return first, last
 
 
+def ready_for_a_key(text: str) -> str:
+    """The text of a settings file that gets one more key at its end: a comment that ends it is not about that key, so a
+    blank line comes between them, and `with_comments` leaves the comment where it is."""
+    text += "" if not text or text.endswith("\n") else "\n"
+    return text + "\n" if text and text.splitlines()[-1].startswith("#") else text
+
+
 def _is_block(node: object) -> bool:
     """Whether a value is a mapping written one key to a line."""
     return isinstance(node, yaml.MappingNode) and not node.flow_style and bool(node.value)
@@ -521,6 +528,8 @@ def set_step_change(text: str, name: str, change: object, at_end: bool = False) 
         del lines[slice(*read_steps(text).at[name])]
         if not want and head:  # the last change went: so does steps:, unless a comment stands there
             lines[head - 1 : head] = [f"steps: {{}}{tail}\n"] if tail else []
+            while len(lines) < head and lines and not lines[-1].strip():  # it stood last: the blank line above it too
+                lines.pop()
     elif change:
         if head:
             at = max((last for _, last in read_steps(text).at.values()), default=head)
@@ -530,9 +539,7 @@ def set_step_change(text: str, name: str, change: object, at_end: bool = False) 
                 lines[at - 1] += "\n"
             lines[at:at] = block
         else:
-            if lines and not lines[-1].endswith("\n"):
-                lines[-1] += "\n"
-            lines += ["steps:\n", *block]
+            lines = [*ready_for_a_key("".join(lines)).splitlines(keepends=True), "steps:\n", *block]
     return _check(_join(lines, text), raw, "steps", want or None)
 
 

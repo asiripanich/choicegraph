@@ -1,8 +1,6 @@
 # How many places a home reaches, nearer ones counting more: each option is a zone column, log(1 + the sum over zones).
-model: accessibility
 unit: zones
 od: {orig: chooser.zone_id, period: MD, back_period: MD}
-coefficients: accessibility.csv
 attributes:
   places: dest.shops + dest.food + dest.personal
   transit_minutes: od.TRANSIT_RIDE + 2 * od.TRANSIT_WAIT + 2 * od.TRANSIT_WALK

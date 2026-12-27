@@ -4,7 +4,6 @@ use: mandatory_tour_scheduling
 # coefficients of 0 are left out. Kept from ABM3 because its coefficients were calibrated with them: the length
 # terms of people with several tours look at when the tour ends, not at its length, to tell short from long; and
 # low incomes' late return counts only for tours that start after half hour 30.
-model: mandatory_tour_scheduling_work
 type: mnl
 unit: tours
 filter: chooser.tour_type == 'work'
@@ -12,7 +11,6 @@ logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: mandatory_tour_scheduling_work.csv
 prepare:
   python: waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
@@ -48,7 +46,6 @@ attributes:
   returns_late: max(alt.end - 29, 0)
   from_10_hours: abs(alt.duration - 20)
   first_of_several: chooser.tour_count > 1 and chooser.tour_num == 1
-alternatives: [tdd]
 utilities:
 - p.mode_choice_logsum * logsum.tour_mode_choice
 - p.female_leaves_early * chooser.female * leaves_early
@@ -111,7 +108,6 @@ utilities:
 - p.length_24 * (alt.duration == 24)
 - p.length_over_24 * (alt.duration > 24)
 - p.length_over_24_each * max(alt.duration - 24, 0)
-availability:
-  tdd: tt.fits
+availability: tt.fits
 logsum_inputs:
   tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period, duration: alt.logsum_duration}

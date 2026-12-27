@@ -1,6 +1,5 @@
 # ABM3's four segments by tour id have the same coefficients, so here they are one. Left out: the two parking cost
 # rows read the trip's own cost_parking, the same for every zone, so they don't change the choice.
-model: parking_location_choice
 unit: trips
 allow_zero_probs: true  # a trip with no parking zone in walking distance parks nowhere (ActivitySim)
 filter: chooser.is_park_eligible
@@ -8,7 +7,6 @@ alternatives_from: zones
 # vd.: from the parking zone on to the trip's destination (pd_skims), DISTWALK is a skim
 # between pairs of small zones
 od: {orig: chooser.origin, dest: chooser.destination, via: alt}
-coefficients: parking_location_choice.csv
 
 prepare:
   derived:
@@ -16,11 +14,9 @@ prepare:
       (trip_mode == 'DRIVEALONE' or trip_mode == 'SHARED2' or trip_mode == 'SHARED3')
       and purpose != 'home' and destination.parking_type == 1
 
-alternatives: [zone]
 utilities:
   - p.parking_size * log(max(alt.parking_spaces, 1))
   - p.walk_distance * vd.DISTWALK
-availability:
-  zone: >-
-    alt.is_parking_zone and alt.parking_spaces > 0 and vd.DISTWALK != 0
-    and not (vd.DISTWALK > 0.75 and alt.zone_id != chooser.destination)
+availability: >-
+  alt.is_parking_zone and alt.parking_spaces > 0 and vd.DISTWALK != 0
+  and not (vd.DISTWALK > 0.75 and alt.zone_id != chooser.destination)

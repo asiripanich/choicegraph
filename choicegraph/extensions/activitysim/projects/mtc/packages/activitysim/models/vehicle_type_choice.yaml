@@ -2,12 +2,9 @@
 # vehicles chosen so far). The terms are in vehicle_type_choice_op4.csv's order. The rows for other regions and
 # for metro areas under a million people (MSA_POP 3,320,000) are zero here and left out. CHARGERS_PER_CAP is
 # 0.000721205. As in op4, i150p_age repeats the 100k-150k income range.
-model: vehicle_type_choice
 unit: vehicles
 alternatives_from: vehicle_types
 files: {vehicle_types: vehicle_type_data.csv}
-coefficients: vehicle_type_choice.csv
-alternatives: [vehicle_type]
 utilities:
   - p.coef_ln_nmods * (log(1 + alt.NumModels))
   - p.coef_ln_nmakes * (log(1 + alt.NumMakes))

@@ -403,6 +403,19 @@ def test_what_the_survey_lacks_is_told_with_the_step_that_makes_it(ran, tours, t
     assert "households.parquet has no 'income'" not in said  # said once
 
 
+def test_a_wrong_rename_in_the_survey_is_said_once(lint):
+    """However many columns the models read from that file."""
+
+    def misspell(survey: Path) -> None:
+        rewrite(survey / "inputs/tours.parquet", lambda df: df.rename({"purpose": "why"}))
+        file = survey / "project.yaml"
+        file.write_text(file.read_text().replace("tours.parquet,", "tours.parquet, rename: {wy: purpose},"))
+
+    said, code = lint(BODY + "  tour_mode:\n", ", tour_mode", change=misspell)
+    assert code == 1 and said.count("rename: ") == 1 and "modes: 1 problem\n" in said, said
+    assert "inputs.tours.rename: tours.parquet has no 'wy'; did you mean 'why'?" in said
+
+
 def test_a_survey_package_that_does_not_load_is_the_only_problem(ran, tours, tmp_path, capsys):
     """The column its step makes is not called missing: the file already lists that step."""
     city = make_city(tmp_path / "city")

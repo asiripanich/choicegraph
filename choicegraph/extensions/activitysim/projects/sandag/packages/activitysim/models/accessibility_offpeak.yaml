@@ -4,7 +4,6 @@ use: accessibility
 # ABM3's off-peak transit time back is the peak one (it adds _trPkTime_do, not _trOpTime_do), and its walk distance
 # is the road distance. The models were estimated and checked with both, so they stay: do. is the way back in the
 # PM period and do_out. the way back at midday.
-model: accessibility_offpeak
 unit: zones
 od:
   orig: chooser.zone_id

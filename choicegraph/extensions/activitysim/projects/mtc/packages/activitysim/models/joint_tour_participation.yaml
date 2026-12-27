@@ -1,9 +1,7 @@
 # The kind draws again for tours whose party does not fit the composition. As in ActivitySim, tour_type == 'eat'
 # and 'disc' never match, and the "child, more automobiles than workers" terms read adult.
-model: joint_tour_participation
 type: mnl
 unit: joint_tour_participants
-coefficients: joint_tour_participation.csv
 prepare:
   python: windows.participant_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]

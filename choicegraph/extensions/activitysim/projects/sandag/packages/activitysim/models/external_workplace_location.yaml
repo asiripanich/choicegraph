@@ -2,14 +2,12 @@ kind: activitysim.location
 link: workplace_zone_id
 with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}   # cdap reads it
 
-model: external_workplace_location
 unit: persons
 filter: chooser.is_external_worker == True
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
-coefficients: external_workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: external_workplace_location_sample.yaml, cap_at_available: true}
+sample: {size: 30, cap_at_available: true}
 
 prepare:
   python: waits.ride_hail_draws
@@ -41,10 +39,8 @@ prepare:
     parent_tour_mode: "''"
     escortees: 0
 
-alternatives: [zone]
 utilities:
   - p.dist_to_10 * min(od.DIST, 10)
   - p.size * log(1 + dest.external_work)
   - p.mode_logsum * logsum.tour_mode_choice
-availability:
-  zone: dest.external_work > 0
+availability: dest.external_work > 0

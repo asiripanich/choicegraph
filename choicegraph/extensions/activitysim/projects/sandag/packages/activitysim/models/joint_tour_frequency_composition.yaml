@@ -4,17 +4,14 @@
 # - the income 30-60k term meant for eating out multiplies maintenance tours
 # - the driving-age students' children party term adds to adult parties
 # - maintenance tours read the shopping accessibility
-model: joint_tour_frequency_composition
 type: mnl
 unit: households
 filter: chooser.has_joint_tour == 1
 alternatives_from: jtfc_alts
 files: {jtfc_alts: joint_tour_frequency_composition_alternatives.csv}
-coefficients: joint_tour_frequency_composition.csv
 prepare:
   python: windows.household_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
-alternatives: [alt]
 utilities:
   - p.othmaint * alt.othmaint
   - p.eatout * alt.eatout
@@ -96,8 +93,7 @@ utilities:
   - p.overlap_children_party * (log(1 + chooser.time_window_overlap_child) * alt.children_parties)
   - p.overlap_mixed_party * (log(1 + chooser.time_window_overlap_adult_child) * alt.mixed_parties)
 # a party needs two members going out who fit it
-availability:
-  alt: |-
-    (alt.adult_parties == 0 or chooser.num_travel_active_adults >= 2)
-    and (alt.children_parties == 0 or chooser.num_travel_active_children >= 2)
-    and (alt.mixed_parties == 0 or (chooser.num_travel_active_adults >= 1 and chooser.num_travel_active_children >= 1))
+availability: |-
+  (alt.adult_parties == 0 or chooser.num_travel_active_adults >= 2)
+  and (alt.children_parties == 0 or chooser.num_travel_active_children >= 2)
+  and (alt.mixed_parties == 0 or (chooser.num_travel_active_adults >= 1 and chooser.num_travel_active_children >= 1))
