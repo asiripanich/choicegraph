@@ -67,8 +67,13 @@ jobs:
           echo "W=$RUNNER_TEMP/w" >> "$GITHUB_ENV"
 
       - name: Download the region's data and make the project
+        id: data
         run: |
-          time uv run --no-sync python .github/windows-trial/watch.py numbers/build.csv uv run --no-sync python examples/mtc_region/build.py "$W" --households "$HOUSEHOLDS"
+          for try in 1 2 3 4; do  # a server that is busy: what was downloaded stays
+            time uv run --no-sync python .github/windows-trial/watch.py numbers/build.csv uv run --no-sync python examples/mtc_region/build.py "$W" --households "$HOUSEHOLDS" && exit 0
+            sleep 30
+          done
+          exit 1
 
       - name: The models alone
         if: contains(inputs.projects, 'models')
@@ -83,7 +88,7 @@ jobs:
           uv run --no-sync python .github/windows-trial/hashes.py make "$W/models/runs/trial" numbers/models.npz
 
       - name: With the road assignment loop
-        if: ${{ !cancelled() && contains(inputs.projects, 'loop') }}
+        if: ${{ !cancelled() && steps.data.outcome == 'success' && contains(inputs.projects, 'loop') }}
         run: |
           uv run --no-sync choicegraph compile "$W/project" | tail -3
           uv run --no-sync python .github/windows-trial/watch.py numbers/loop.csv \
