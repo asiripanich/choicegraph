@@ -19,7 +19,6 @@ from choicegraph.testing import LOG_DIGITS
 from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 pytestmark = pytest.mark.slow
-shares_the_run = pytest.mark.xdist_group("mtc slice")  # so that `whole` is run once
 
 ROOT = Path(__file__).resolve().parents[1]
 FINAL = ("final_households", "final_persons", "final_tours", "final_trips")
@@ -57,16 +56,8 @@ def data(tmp_path_factory):
     return copy_slice(tmp_path_factory.mktemp("slice"))
 
 
-@pytest.fixture(scope="module")
-def whole(tmp_path_factory, data):
-    """The starter, run in one piece."""
-    project = copy_starter(tmp_path_factory.mktemp("whole") / "mtc")
-    _run(project, data)
-    return project
-
-
-@shares_the_run
-def test_the_starter_runs_every_step_on_the_slice(whole):
+def test_the_starter_runs_every_step_on_the_slice(starter_run):
+    whole = starter_run
     steps = pl.read_csv(whole / "runs/base/steps.csv")
     planned = [n for n in describe(whole).nodes.values() if n.order]
     assert steps.height == len(planned) > 40
@@ -79,16 +70,14 @@ def test_the_starter_runs_every_step_on_the_slice(whole):
     assert set(trips["tour_id"]) <= set(tours["tour_id"])
 
 
-@shares_the_run
 @pytest.mark.filterwarnings("ignore:.* has its utilities computed on the tables as the run ended")
-def test_a_finished_run_goes_through_the_rounds_of_its_scheduling_models_again(whole):
+def test_a_finished_run_goes_through_the_rounds_of_its_scheduling_models_again(starter_run):
     """renumber_tours has numbered the tours again since: the numbers that the models read come from the log."""
-    _chances_are_the_logged_ones(whole / "runs/base")
+    _chances_are_the_logged_ones(starter_run / "runs/base")
 
 
-@shares_the_run
 @pytest.mark.filterwarnings("ignore:.* has its utilities computed on the tables as the run ended")
-def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, monkeypatch):
+def test_in_two_blocks_the_starter_makes_the_same_tables(starter_run, data, tmp_path, monkeypatch, spawned):
     """Households are drawn by their own streams, so the blocks choose what the one piece did: the same rows, the same
     tours, and trips that leave at the same hours. Each block adds up its share of
     the summaries, so the combine phase loads no household table for them, and what they add up to is what the
@@ -123,23 +112,22 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
         assert len(re.findall(rf"^{place} \|.* {step} ", log, re.M)) == 1, place
     assert re.search(r"^combine phase \|.* write_trip_matrices ", log, re.M)
     for name in FINAL:
-        a, b = _final(whole, name), _final(project, name)
+        a, b = _final(starter_run, name), _final(project, name)
         assert a.height == b.height, name
         assert a.columns == b.columns, name
     for name, key, cols in (
         ("final_tours", "tour_id", ["tour_category", "tour_type", "destination_id", "tour_mode"]),
         ("final_trips", "trip_id", ["purpose", "destination_id", "depart", "trip_mode"]),
     ):
-        a, b = (_final(p, name).sort(key).select(key, *cols) for p in (whole, project))
+        a, b = (_final(p, name).sort(key).select(key, *cols) for p in (starter_run, project))
         assert a.equals(b), name
     _chances_are_the_logged_ones(project / "runs/base")
 
 
-@pytest.mark.parametrize("blocks", [1, 2])
-def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path, blocks):
+def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
     """examples/mtc_small, one pass, on the slice and a small invented road network: the empty roads give the skims,
-    the demand models run on them, the car trips are assigned, and the final tables come out. In one piece, and in two
-    blocks, where the step after the loop makes a column that a summary reads."""
+    the demand models run on them, the car trips are assigned, and the final tables come out. In two blocks,
+    where the step after the loop makes a column that a summary reads; test_ext_aequilibrae.py runs loops in one piece."""
     pytest.importorskip("aequilibrae")
     project = tmp_path / "mtc_small"
     shutil.copytree(
@@ -153,7 +141,7 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path, blocks):
     segments, walks = toy_transit()
     for name, table in (("links", toy_roads()), ("transit_segments", segments), ("walk_links", walks)):
         table.write_parquet(network / f"{name}.parquet")
-    _run(project, data, *(("--blocks", str(blocks)) if blocks > 1 else ()))
+    _run(project, data, "--blocks", "2")
     bins = project / "runs/base/outputs/activitysim/summaries/non_motorized_trip_distance_bins.csv"
     on_foot = _final(project, "final_trips").filter(pl.col("major_trip_mode") == "Non-Motorized")
     assert on_foot.height and pl.read_csv(bins)["count"].sum() == on_foot.height

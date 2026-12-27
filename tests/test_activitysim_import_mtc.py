@@ -7,6 +7,7 @@ alternatives as the starter's, and the run-order step the same keys.
 """
 
 import re
+import shutil
 from pathlib import Path
 
 import polars as pl
@@ -16,7 +17,6 @@ import yaml
 from choicegraph.core.settings.parameters import cells, groups, parse
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.engine import load_coefficients
-from choicegraph.extensions.activitysim.importer.project import import_project
 from choicegraph.spec_files import load_spec
 from mtcdata import asim_configs, copy_slice, copy_starter
 
@@ -79,10 +79,8 @@ def _configs(example: str = "prototype_mtc") -> Path:
 
 
 @pytest.fixture(scope="module")
-def imported(tmp_path_factory):
-    out = tmp_path_factory.mktemp("imported_mtc")
-    import_project([_configs()], out)
-    return out
+def imported(imported_example):
+    return imported_example("prototype_mtc")[0]
 
 
 @pytest.mark.parametrize("model", WIRED)
@@ -245,30 +243,29 @@ def test_every_coefficient_a_spec_reads_is_in_its_file(imported):
         assert read <= names, (path.name, sorted(read - names)[:5])
 
 
-def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
+def test_mwcog_imports_whole_and_lints_clean(imported_example, capsys):
     """MWCOG's configs list no columns for their input tables, split the non-mandatory scheduling by purpose, take
     their cdap interactions as numbers and read period hours by purpose: the import still converts every row,
     imports every model and lints clean."""
     from choicegraph.cli import main as cli
 
-    report = import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
+    out, report = imported_example("prototype_mwcog")
     assert sum(m.unconverted for m in report.models) == 0
     assert not [m for m in report.models if m.note.startswith("not imported")]
-    assert _ties_of_two_values(tmp_path / "mwcog") == []
-    cli(["lint", str(tmp_path / "mwcog")])
+    assert _ties_of_two_values(out) == []
+    cli(["lint", str(out)])
     assert "no problems" in capsys.readouterr().out
     # its tour mode choice has a cost coefficient beside the time's; its trip mode choice multiplies cost by the time's
-    said = yaml.safe_load((tmp_path / "mwcog/packages/activitysim/words.yaml").read_text())["terms"]
+    said = yaml.safe_load((out / "packages/activitysim/words.yaml").read_text())["terms"]
     assert said["tour_mode_choice.coef_ivt"] == "Travel time" and said["tour_mode_choice.coef_ivt_2"] == "Travel time 2"
     assert not [name for name in said if not name.startswith("tour_mode_choice.")]
 
 
-def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(tmp_path):
+def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(imported_example):
     """joint_tour_frequency and joint_tour_composition get the time windows' overlaps from a python hook (ActivitySim's
     preprocessor makes them from the persons' windows). The import took them for columns of the households file, so
     entities.yaml declared them and write_tables listed them, and lint stopped the run: no file has them."""
-    out = tmp_path / "mwcog"
-    import_project([_configs("prototype_mwcog")], out)
+    out, _ = imported_example("prototype_mwcog")
     package = out / "packages/activitysim"
     for path in (package / "entities.yaml", package / "models/write_tables.yaml", out / "project.yaml"):
         assert "time_window_overlap" not in path.read_text(), path.name
@@ -276,11 +273,10 @@ def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(tmp_p
     assert hook["python"] == "windows.household_overlaps" and "time_window_overlap_adult" in hook["adds"]
 
 
-def test_mwcogs_models_read_a_hooks_column_as_the_preprocessor_scales_it(tmp_path):
+def test_mwcogs_models_read_a_hooks_column_as_the_preprocessor_scales_it(imported_example):
     """MWCOG's hours are half hours, and its preprocessors divide the longest free stretch and the overlaps by 2.25
     (`person_max_window(persons)/2.25`). The import read the undivided hours."""
-    import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
-    models = tmp_path / "mwcog/packages/activitysim/models"
+    models = imported_example("prototype_mwcog")[0] / "packages/activitysim/models"
     alone, joint = (
         yaml.safe_load((models / f"{m}_tour_frequency.yaml").read_text()) for m in ("non_mandatory", "joint")
     )
@@ -290,11 +286,10 @@ def test_mwcogs_models_read_a_hooks_column_as_the_preprocessor_scales_it(tmp_pat
     assert not [u for u in joint["utilities"] if re.search(r"chooser.time_window_overlap_(adult|child)\b", u)]
 
 
-def test_mwcogs_home_workers_have_no_workplace_for_the_models_after_work_from_home(tmp_path):
+def test_mwcogs_home_workers_have_no_workplace_for_the_models_after_work_from_home(imported_example):
     """work_from_home sets a home worker's workplace_zone_id to -1 in ActivitySim, which the project leaves as it is. And
     the model asks who else in the household does not work among its choosers, the workers: ActivitySim has no others."""
-    import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
-    package = tmp_path / "mwcog/packages/activitysim"
+    package = imported_example("prototype_mwcog")[0] / "packages/activitysim"
     home, parking, tours = (
         yaml.safe_load((package / f"models/{m}.yaml").read_text())
         for m in ("work_from_home", "free_parking", "mandatory_tour_frequency")
@@ -307,15 +302,14 @@ def test_mwcogs_home_workers_have_no_workplace_for_the_models_after_work_from_ho
     assert "not chooser.work_from_home and chooser.workplace_zone_id > -1" in tours["availability"]["work1"]
 
 
-def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
+def test_the_imported_mtc_project_runs_every_step_on_the_slice(imported, tmp_path):
     """The project imported from prototype_mtc's configs runs end to end on the checked-in slice (200 households
     of its 25 zones): every step runs, the tables it fills have rows, and it writes ActivitySim's outputs."""
     import h5py
 
     from choicegraph.cli import main as cli
 
-    project = tmp_path / "imported"
-    import_project([_configs()], project)
+    project = Path(shutil.copytree(imported, tmp_path / "imported"))
     data = copy_slice(tmp_path / "data")
     assert cli(["run", str(project), "--inputs-dir", str(data), "--sample", "100", "--no-compile"]) in (
         0,
@@ -388,6 +382,7 @@ def test_the_import_and_the_starter_make_the_same_choices(imported, tmp_path):
     from choicegraph.cli import main as cli
 
     starter = copy_starter(tmp_path / "starter")
+    imported = Path(shutil.copytree(imported, tmp_path / "imported"))
     _as_prototype_mtc(starter)
     data = copy_slice(tmp_path / "data")
     zones = pl.read_csv(data / "land_use.csv")  # the slice is all in county 1: spread it, to reach every county's terms
@@ -397,12 +392,11 @@ def test_the_import_and_the_starter_make_the_same_choices(imported, tmp_path):
     assert _differ(starter / "runs/same", imported / "runs/same") == []
 
 
-def test_a_logsum_of_a_zone_is_of_a_chooser_that_is_no_tour(tmp_path):
+def test_a_logsum_of_a_zone_is_of_a_chooser_that_is_no_tour(imported_example):
     """ARC's mode choice asks whether its chooser is a tour (`df.tour_type == 'work' if _DF_IS_TOUR else False`), and
     the choosers that ActivitySim gives it for a zone's logsum are not. A tour's hours are not known either while the
     model that schedules it asks: ARC has no file of the hours that stand for a pair of periods."""
-    import_project([_configs("prototype_arc")], tmp_path / "arc")
-    models = tmp_path / "arc" / "packages" / "activitysim" / "models"
+    models = imported_example("prototype_arc")[0] / "packages/activitysim/models"
     given = {
         name: yaml.safe_load((models / f"{name}.yaml").read_text())["logsum_inputs"]["tour_mode_choice"]
         for name in ("workplace_location", "non_mandatory_tour_destination", "mandatory_tour_scheduling_univ")
@@ -424,21 +418,21 @@ def test_a_stops_two_logsums_read_the_density_at_the_trips_own_origin(imported):
     assert stop["prepare"]["derived"]["origin_TOTPOP"] == "origin.TOTPOP"
 
 
-def test_arc_imports_whole_and_lints_clean(tmp_path):
+def test_arc_imports_whole_and_lints_clean(imported_example):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
     spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling
     logsum (tour_departure_and_duration_segments.csv), so the logsum reads each alternative's own duration."""
     from choicegraph.core.lint.graph import describe
 
-    report = import_project([_configs("prototype_arc")], tmp_path / "arc")
+    out, report = imported_example("prototype_arc")
     stop = next(m for m in report.models if m.model == "stop_frequency")
     assert not stop.note.startswith("not imported")
-    assert describe(tmp_path / "arc").problems == []
+    assert describe(out).problems == []
     # both a person and a household have is_suburban, and ActivitySim merges the household alone onto a joint tour here
-    composition = tmp_path / "arc/packages/activitysim/models/joint_tour_composition.yaml"
+    composition = out / "packages/activitysim/models/joint_tour_composition.yaml"
     derived = yaml.safe_load(composition.read_text())["prepare"]["derived"]
     assert derived["is_suburban"] == "person.household.is_suburban"
-    assert _ties_of_two_values(tmp_path / "arc") == []
+    assert _ties_of_two_values(out) == []
 
 
 def test_the_import_skill_works_on_prototype_mtc(tmp_path):
