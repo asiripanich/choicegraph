@@ -110,7 +110,13 @@ def combine(below: Rows, raw: object, layer: Layer) -> Rows:
     with at_file(file_):
         if not isinstance(raw, dict):
             raise SpecError(f"{KEY}: maps a model to a few values, or to a CSV of the rows to change")
-        dropped = {str(model) for model, given in raw.items() if given is None}
+        dropped, there = {str(model) for model, given in raw.items() if given is None}, {named.model for named in below}
+        for model in sorted(dropped - there):  # it is misspelt, or does nothing
+            have = f"; they change {', '.join(sorted(there))}" if there else ""
+            raise SpecError(
+                f"{KEY}.{model}: is empty (null), which drops the changes of the projects that this one extends, and "
+                f"none of them changes {model}{near(model, there, have)}"
+            )
         own = parse({m: given for m, given in raw.items() if given is not None}, file_, str(file_), csv)
     return [*(named for named in below if named.model not in dropped), *own]
 

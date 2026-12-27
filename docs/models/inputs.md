@@ -81,6 +81,8 @@ inputs:
   links: null                              # or the whole entry
 ```
 
+A `null` for a key or a table that the entry below does not have is refused, since it is misspelt or does nothing.
+
 The other file may have other column names. A `rename:` for a column that it does not have is left out when the file has the
 table's own name for it, or when another `rename:` gives it. Otherwise `lint` says so, with the closest column of the file or
 all of them.

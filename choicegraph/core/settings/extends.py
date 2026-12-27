@@ -137,7 +137,8 @@ def resolve(folder: str | Path) -> Resolved:
             elif key == step_changes.KEY and isinstance(value, dict):
                 changes.append((layer, value))
             elif key == INPUTS and isinstance(value, dict):
-                merged[key] = changed(merged.get(key), value)
+                with at_file(layer.folder / OWN):
+                    merged[key] = changed(merged.get(key), value)
                 origins.update({f"{key}.{table}": layer.label for table in value})
             elif key in MERGED and isinstance(value, dict) and isinstance(merged.get(key), dict):
                 merged[key] = {**merged[key], **value}

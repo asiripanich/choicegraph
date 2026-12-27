@@ -131,6 +131,8 @@ can change between releases, and no compatibility shims are kept.
 - **Converting the skims of a small region takes a Mac under a second, not 25** (826 matrices of 25 zones). A matrix of up to 128 zones stays in
   memory until the store is written, where it had up to three files of its own on the way. The store is the same byte for byte, and bigger matrices
   are converted as before. In Python, `SkimStoreWriter.filling`, a `with` block, is in place of `SkimStoreWriter.target`.
+- **A `null` that takes nothing out is refused**, in `inputs:` and `coefficients:` as it was in `steps:`. With a misspelt name (`persosn: null`) the setting
+  of the project that yours extends stayed, and nothing said so.
 
 ## 0.3.1 (2026-12-27)
 

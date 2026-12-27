@@ -410,6 +410,11 @@ def _merged(step: dict, change: dict) -> dict:
     return {**merge(step, change), **({"chunk_mb": None} if whole else {})}  # type: ignore[dict-item]
 
 
+def null_paths(change: dict) -> list[tuple]:
+    """What a change takes out with null, each as its keys from the top."""
+    return list(_paths(change, null=True))
+
+
 def _paths(change: dict, null: bool) -> Iterator[tuple]:
     """The settings a change takes out (null), or those it gives: ("with", "max_iterations")."""
     for key, value in change.items():
