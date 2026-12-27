@@ -491,7 +491,24 @@ The choices are the same whichever way a run is split, and a run that cannot be 
 fits, it runs in one piece. If not, the households are divided into blocks, and only as many blocks as fit are alive at
 a time, so the peak depends on the size of a block and not of the region. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">PROJECT</span> <span class="pre">--blocks</span></code> prints
 the pick without running, and a run in blocks prints each phase's real peak beside its estimate.
-<a class="reference internal" href="performance.html#id2"><span class="std std-ref">Figures for the MTC region</span></a>.</p>
+<a class="reference internal" href="performance.html#less-memory-say-how-much-you-have"><span class="std std-ref">Figures for the MTC region</span></a>.</p>
+<p>Below about 6 GB more blocks can't help a region like MTC's: the shared phase holds every household at once while location choice finds
+its shadow prices. The run then says that the shared phase alone is over the budget, and goes on.</p>
+<details>
+<summary>How the blocks are picked</summary>
+<ul class="simple">
+<li><p>One piece, when its estimate fits. Otherwise as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
+100,000 households in each, since each block pays a fixed cost to start. If no such pick fits, one block at a time, in the fewest
+blocks that fit. All three phases are counted.</p></li>
+<li><p>The estimates are lines through measured runs of the MTC region (<code class="docutils literal notranslate"><span class="pre">FIGURES</span></code> in <code class="docutils literal notranslate"><span class="pre">core/parallel/budget.py</span></code>), meant to be a little high.
+A project whose steps are bigger or smaller sees other real figures, and a run in blocks prints them: each phase's peak beside its
+estimate, and the memory a household took in the busiest block.</p></li>
+<li><p>Blocks pay off when the households, not the zones, set the peak. At 100,000 households two blocks at once are no better than one piece.</p></li>
+<li><p>The households are counted from the file that <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> names for <code class="docutils literal notranslate"><span class="pre">households</span></code>, and <code class="docutils literal notranslate"><span class="pre">sample:</span></code>. When they come from a python adapter
+or a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function they can't be counted, so give <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>.</p></li>
+<li><p>When the shared phase makes tour or trip rows, blocks would not bound the peak. The plan names the step, and the run stays in one piece.</p></li>
+</ul>
+</details>
 </section>
 <section id="workers-workers">
 <span id="workers---workers"></span><h2>Workers: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#workers-workers" title="Link to this heading">¶</a></h2>
@@ -559,8 +576,59 @@ reads through the link is empty. Use <code class="docutils literal notranslate">
 <p>With <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, a run also stops when persons of several households move to one new household (a care home, say) before
 the blocks: each process holds some of the movers, and the household is in one block. <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> runs the project in one
 piece, whatever the memory, also one with a step that can't run in blocks.</p>
-<p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> repeats the shared and blocks phases in every pass. Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>,
-<code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
+<p>A python summary that reads a household table keeps the columns it reads whole in the combine phase. Name the columns it needs
+(<code class="docutils literal notranslate"><span class="pre">reads:</span> <span class="pre">[trips.auto_distance]</span></code>), or have it take other <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a> instead (<code class="docutils literal notranslate"><span class="pre">summaries:</span> <span class="pre">[trips_by_zone]</span></code>).</p>
+<p>Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
+</section>
+<section id="a-demand-and-supply-loop-in-blocks">
+<h2>A demand and supply loop in blocks<a class="headerlink" href="#a-demand-and-supply-loop-in-blocks" title="Link to this heading">¶</a></h2>
+<p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> repeats the shared and blocks phases in every pass, and one more process then does what runs once a pass: it
+adds up the blocks' trip matrices, averages them with the earlier passes and assigns the roads. It holds no household table.</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" role="img" aria-label="A loop in blocks. Steps before the loop run once, together. Each pass runs the shared phase, then blocks K at a time, then the steps that run once, such as road assignment, and the next pass starts again from the same tables. After the last pass the blocks phase runs the steps after the loop, then combine makes one saved run.">
+  <defs><marker id="cg-lphead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="24" y="40" width="150" height="92" rx="10"/>
+  <text class="cg-name" x="38" y="65" text-anchor="start">Before the loop</text>
+  <text class="cg-sub" x="38" y="84" text-anchor="start">steps before the loop,</text>
+  <text class="cg-sub" x="38" y="100" text-anchor="start">together, once</text>
+  <rect class="cg-zone" x="196" y="24" width="368" height="168" rx="14"/>
+  <text class="cg-name" x="212" y="46" text-anchor="start">Each pass of the loop</text>
+  <rect class="cg-cmd" x="212" y="62" width="104" height="64" rx="10"/>
+  <text class="cg-name" x="264.0" y="87" text-anchor="middle">Shared</text>
+  <text class="cg-sub" x="264.0" y="106" text-anchor="middle">together</text>
+  <rect class="cg-cmd" x="336" y="62" width="104" height="64" rx="10"/>
+  <text class="cg-name" x="388.0" y="87" text-anchor="middle">Blocks</text>
+  <text class="cg-sub" x="388.0" y="106" text-anchor="middle">K at a time</text>
+  <rect class="cg-box" x="460" y="62" width="92" height="64" rx="10"/>
+  <text class="cg-name" x="506.0" y="87" text-anchor="middle">Once-steps</text>
+  <text class="cg-sub" x="506.0" y="106" text-anchor="middle">assign roads</text>
+  <path class="cg-arrow" d="M318,94 L334,94" marker-end="url(#cg-lphead)"/>
+  <path class="cg-arrow" d="M442,94 L458,94" marker-end="url(#cg-lphead)"/>
+  <path class="cg-arrow" d="M506,128 C506,170 264,170 264,130" marker-end="url(#cg-lphead)"/>
+  <text class="cg-sub" x="385" y="182" text-anchor="middle">pass 2, 3 ... from the same tables as before the loop</text>
+  <rect class="cg-box" x="586" y="40" width="150" height="92" rx="10"/>
+  <text class="cg-name" x="600" y="65" text-anchor="start">After the last pass</text>
+  <text class="cg-sub" x="600" y="84" text-anchor="start">blocks for the steps</text>
+  <text class="cg-sub" x="600" y="100" text-anchor="start">after the loop, then</text>
+  <text class="cg-sub" x="600" y="116" text-anchor="start">combine</text>
+  <path class="cg-arrow" d="M176,86 L194,86" marker-end="url(#cg-lphead)"/>
+  <path class="cg-arrow" d="M566,86 L584,86" marker-end="url(#cg-lphead)"/>
+  <text class="cg-sub" x="661" y="152" text-anchor="middle">one saved run</text>
+</svg>
+</div>
+<details>
+<summary>What goes from one pass to the next, and which loops are refused</summary>
+<ul class="simple">
+<li><p>Only the skim versions, the averaged matrices, the shadow prices, what the once-a-pass steps keep (the last road volumes) and the
+households skipped so far. Every pass starts from the tables as they were before the loop.</p></li>
+<li><p>The steps before the loop run once, and those after it run in blocks on the roads of the last pass. The run keeps one pass's blocks on
+disk at a time.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">demand_change</span></code> and the final tables are what one process makes, but for the last digit of sums.</p></li>
+<li><p>Refused, and <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--blocks</span></code> says so: a step that asks in a block for a result that only the shared phase holds
+(<code class="docutils literal notranslate"><span class="pre">iteration_before</span></code>), a loop whose household steps come after a step that runs once a pass, and two loops that both run after
+the shared phase.</p></li>
+</ul>
+</details>
 </section>
 <section id="chunks-chunk-mb">
 <span id="chunks-chunk_mb"></span><h2>Chunks: <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code><a class="headerlink" href="#chunks-chunk-mb" title="Link to this heading">¶</a></h2>
@@ -641,6 +709,7 @@ Sums such as trip totals can differ in the last digit, from the order blocks are
 <li><a class="reference internal" href="#what-a-run-in-blocks-prints-verbose-heartbeat">What a run in blocks prints: <code class="docutils literal notranslate"><span class="pre">--verbose</span></code>, <code class="docutils literal notranslate"><span class="pre">--heartbeat</span></code></a></li>
 <li><a class="reference internal" href="#cores-cores">Cores: <code class="docutils literal notranslate"><span class="pre">--cores</span></code></a></li>
 <li><a class="reference internal" href="#blocks-blocks">Blocks: <code class="docutils literal notranslate"><span class="pre">--blocks</span></code></a></li>
+<li><a class="reference internal" href="#a-demand-and-supply-loop-in-blocks">A demand and supply loop in blocks</a></li>
 <li><a class="reference internal" href="#chunks-chunk-mb">Chunks: <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code></a></li>
 <li><a class="reference internal" href="#why-the-choices-do-not-change">Why the choices do not change</a></li>
 </ul>

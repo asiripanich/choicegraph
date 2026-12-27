@@ -7,10 +7,7 @@ and [whether the two simulate the same thing](#parity-with-activitysim).
 (v0-1-0-benchmark)=
 ## The v0.1.0 benchmark
 
-choicegraph is 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, and on the smaller tests its peak memory is a half to a fifth of ActivitySim's. On the whole MTC region it is about 18 times faster, and ActivitySim could not run the region in one go.
-
-The choicegraph figures were measured on 23 December 2026 at commit `bd2cfa4d`, on mains power with Low Power Mode off. The one exception is the whole region on 8 cores with shadow pricing off, measured on 24 December at commit `9c59d103` (main at `6bcaf9b2` plus the memory fix that became #579). The other rows have not been
-measured again with that fix. The ActivitySim figures are from 17 and 18 December 2026, and we did not run it again.
+choicegraph is 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, and on the smaller tests its peak memory is a half to a fifth of ActivitySim's. On the whole MTC region it is about 19 times faster, and ActivitySim could not run the region in one go.
 
 | Test | choicegraph | ActivitySim | choicegraph is |
 | --- | --- | --- | --- |
@@ -21,7 +18,8 @@ measured again with that fix. The ActivitySim figures are from 17 and 18 Decembe
 | MTC whole region, 1 core, shadow pricing on | 31 min, 19.4 GB | not run | |
 | MTC whole region, 8 cores, shadow pricing on | 6.3 min, 25 GB | 160.6 min, [ActivitySim's published figure](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html) (not run by us) | about 25 times faster, not like for like |
 
-The first whole-region row is the only one with ActivitySim beside it, so read it with the caveats in "The whole region against ActivitySim" below. Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit.
+Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit. The first
+whole-region row is our own run of both tools; read it with the notes in "The whole region against ActivitySim" below.
 
 ```{image} _static/performance/v010-time.svg
 :alt: Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s.
@@ -158,105 +156,27 @@ can write to. When the folder cannot be made, `choicegraph-<user id>` in the tem
 
 </details>
 
-## A small test: 5,000 households on a cloud machine
-
-An earlier, smaller test, from 15 December 2026 and on a different machine from the benchmark above. Every model for all 5,000 households of prototype_mtc, on one thread of an idle Linux
-cloud machine. choicegraph is the quickest of the three. It takes under a third of
-ActivitySim's time, and 0.39 of its time with sharrow. Its memory is close to
-ActivitySim's and below sharrow's.
-
-| one thread | total time | peak memory |
-| --- | --- | --- |
-| choicegraph | 26.9 s | 0.82 GB |
-| ActivitySim | 92.4 s | 0.77 GB |
-| ActivitySim with sharrow | 69.8 s | 1.08 GB |
-
-Each figure is the median of three runs, after one warm-up run, with choicegraph at
-commit `1e0a12d` (15 December 2026, before the memory and blocks work). The first run of a fresh checkout is slower, because Numba compiles
-the kernels once and caches them: 61.6 s and 1.21 GB in a run measured for this page.
-This is one small model on one machine, so treat it as a reading of this setup rather
-than of a full region.
-
-```{image} _static/performance/total-time.svg
-:alt: Total run time. choicegraph 26.9 s, ActivitySim 92.4 s, ActivitySim with sharrow 69.8 s.
-:width: 100%
-```
-
-```{image} _static/performance/peak-memory.svg
-:alt: Peak resident memory. choicegraph 0.82 GB, ActivitySim 0.77 GB, ActivitySim with sharrow 1.08 GB.
-:width: 100%
-```
-
-```{image} _static/performance/memory-over-time.svg
-:alt: Resident memory over one run of each setup. choicegraph stays below 0.8 GB and finishes first. ActivitySim stays below 0.8 GB, and with sharrow near or below 1.1 GB.
-:width: 100%
-```
-
 (many-cores-workers)=
-### Many cores: `--workers`
+## Many cores: `--workers`
 
-The options and how they fit together are on [Workers, memory and chunks](workers-memory-chunks.md).
+Threads alone stop near 1.6 times: only the compiled kernels use them well, and the rest of a run is NumPy, Polars and Python that
+runs one call at a time. `--workers N` runs N blocks of households at once instead
+([how it works](workers-memory-chunks.md#workers-workers)).
 
-Threads help only the compiled kernels (1.85x on 4 cores on the MTC region, 50,000 households). The rest of
-a run is NumPy, Polars and Python that runs one call at a time, so threads stop near 1.6x however many cores
-there are. `choicegraph run --workers N` runs N blocks of households at the same time instead, so it is the
-same thing as the blocks below: `--workers` says how many run at once, `--blocks` says how many blocks there are,
-and `--memory` bounds the run. `--workers auto` takes what the memory budget picks.
+| MTC region | one process | 4 at once |
+| --- | --- | --- |
+| a run of 50,000 households, on 4 cores | 99 s | 65 s |
+| location choice with shadow prices, all 2.9 million households (on a Mac) | 123 s | 67 s |
 
-```{raw} html
-:file: _generated/showcase/workers-run.html
-```
-
-A household goes to a block by a keyed draw, so the split is the same in every run, and every draw in a run
-depends only on the seed, the step and the chooser: **the choices are the same whatever the number of blocks and
-how many run at once** (on 50,000 MTC households, 0 of 3,026,371 choices differ between one piece and 4 workers).
-The memory-mapped skim store is shared through the page cache, so each block costs about 0.5 GB beyond its own
-households. The blocks share the cores for their threads. With `--workers N` the run goes in blocks even when one piece
-would fit, because you asked for the cores; the number of blocks is the smallest one that is at least N and keeps the
-run inside the memory budget, and if N blocks at once do not fit the budget, fewer run at once and the run says so.
-
-Where households meet inside a step, the step runs in the shared phase. With `--workers N`, the shared phase runs on N
-processes, as ActivitySim's multiprocessing does: each process holds the keyed share of the households that a block
-would, chooses for them, and every shadow price round adds up the zone counts of all N (a few small arrays), so each
-process works out the same prices, and the choices are those of one process (as are the saved shadow prices, but for
-rounding). Each process
-saves its share, and a block loads from the save of the one process that holds its households, so the number of blocks
-is a multiple of N (the run rounds it up when the memory budget picks it; with `--blocks` you give, the shared phase
-uses the most processes up to N that divide your blocks). In a [demand and supply loop](models/loops.md) the shared
-phase of every pass runs on the N processes the same way, and each pass reads the shadow prices that the pass before
-saved (every process saved the same ones). The shared phase runs in one process, and the plan says why, when it has a
-step where households meet that processes cannot add up yet (`shadow_pricing:` on a choice among entities or for choosers of no household, `with: pnr`), or a python step that
-writes skims or reads household tables and writes whole ones.
-A project whose every step has households meet cannot be split, so `--workers` runs it in one piece and says so. A step that changes nothing in the
-world, such as the trip matrices file, runs once in the combine phase. In a [demand and supply loop](models/loops.md) each pass
-runs the three phases again (see below). `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
+0 of 3,026,371 choices differ between the two runs of 50,000 households. The gain is less than four times because some work does not
+split, such as writing the trip matrices.
 
 (less-memory-say-how-much-you-have)=
-### Less memory: say how much you have
+## Less memory: `--memory`
 
-A run's peak memory grows with the number of households, because every step holds its tables. Tell choicegraph how
-much memory the run may use and it works out how to stay under it:
-
-```yaml
-# local.yaml
-memory: 16          # GB of the run's own memory (16, 16GB, or a percent of the machine's: 80%); the skims, which every process shares, are not counted
-```
-
-or `choicegraph run PROJECT --memory 16` (also `16GB` or `80%`). With neither, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's memory; the run prints the figure and how it was worked out. If the whole
-run fits in one process it runs in one piece, as always. If it does not, the households are divided into blocks and
-only a few blocks are alive at a time, so the peak is set by the size of a block and not by the size of the region.
-A run has three phases: **shared**, **blocks** and **combine**.
-
-
-```{raw} html
-:file: _generated/showcase/workers-blocks.html
-```
-
-The picker prefers one piece when its estimate fits. When it does not, it runs as many blocks at once as the cores
-(up to 8) and 85% of the budget allow, with at least 100,000 households in each block (each block pays a fixed cost
-to load its share and start its kernels); with no such pick it runs one block at a time, in the fewest blocks that
-fit. It counts all three phases, not only the blocks. Measured on the MTC region's 2,875,192 households with shadow
-pricing on, in an earlier measurement before the v0.1.0 benchmark (the MTC starter, no summaries, an 11-core Mac, memory summed over every live process; the v0.1.0 whole-region runs are in the table at the top):
+A run's peak grows with the number of households, until it goes in blocks: then the size of a block sets it
+([how it works](workers-memory-chunks.md#memory-memory)). All 2,875,192 households of the MTC region, with shadow pricing on, on
+an 11-core Mac (memory without the skims, added up over every process):
 
 | how it ran | peak memory | the shared, blocks and combine phases | time |
 |---|---|---|---|
@@ -266,126 +186,20 @@ pricing on, in an earlier measurement before the v0.1.0 benchmark (the MTC start
 | 16 blocks, 4 at once, `--workers 4` (shared phase on 4 processes) | 10.0 GB | 9.2 GB for the shared phase | 577 s |
 | `--memory 16`: it picked 24 blocks, 7 at once | 11.7 GB | 4.1, 11.7, 3.0 GB | not comparable (on battery) |
 
-The choices, tables and shadow prices were the same as in one piece in every row.
+The choices, tables and shadow prices were the same as in one piece in every row. The commit is older than the benchmark's above, so
+compare the rows with each other and not with that table.
 
-Below about 6 GB more blocks cannot help: the shared phase holds every household while location choice with shadow prices
-runs on one process, and the run prints that the shared phase alone is over the budget instead of refusing to start. `choicegraph lint
---blocks` prints the pick without running anything, and after a run in blocks `run` prints each phase's real peak
-beside its estimate, which phase set the peak, and the memory a household took in the busiest block, so that a
-budget can be set with the real figure.
+<details>
+<summary>Memory that macOS and Polars hold but do not use</summary>
 
-The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`: a block costs 0.45 GB
-and 12 KB a household until its steps fill their chunks, then 1.7 GB and 5 KB a household). They are meant to be a
-little high, and a project whose steps are bigger or smaller than MTC's will see the real figures differ.
+- **macOS** keeps large freed blocks for reuse, and Activity Monitor counts them: a run of 5,000 households showed 0.76 GB, and
+  0.38 GB with that cache off (`MallocLargeCache=0 choicegraph run PROJECT`).
+- **Polars** frees memory that its allocator has not yet given back to the system, so between steps the memory that a run prints is
+  about a third too high at 50,000 households. The peak is right. To give it back at once, set
+  `_RJEM_MALLOC_CONF=dirty_decay_ms:0,muzzy_decay_ms:0` before the command: a run then takes about 7% longer. That is worth it only
+  when several scenarios share a machine that is short of memory. `benchmarks/memory/` reports what is really held, table by table.
 
-`--workers N` sets how many blocks run at once and `--blocks B` sets how many there are, whatever the budget picks:
-`choicegraph run --blocks 4 --workers 2` runs in four blocks, two at a time. `choicegraph run --blocks 4` prints the plan first: which steps run together,
-which in blocks and which once. A step where households meet (shadow pricing, `with: pnr`) ends the shared phase; if the shared phase makes tour or trip rows, the plan says that blocks will not bound the peak and which
-step does it, and the picker keeps the run in one piece.
-
-The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
-off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
-zones, set the peak: at 100,000 households two blocks at once are no better than one piece. Each block adds up its
-share of the summaries, and the combine phase puts the shares together. A python summary that reads a household table
-keeps the columns it reads whole in the combine phase: have it take other summaries instead (`summaries: [trips_by_zone]`,
-[Summaries](models/summaries.md)), or name the columns it needs (`reads: [trips.auto_distance]`) so that the combine
-phase loads only those. Blocks do not go with `--from`, `--until` or `--checkpoint`.
-
-The households are counted before the run from the file `inputs:` names for `households` and `sample:`. A project
-whose households come from a python adapter or a `data:` function cannot be counted, so a budget picks nothing for
-it: give `--blocks`.
-
-### A demand and supply loop in blocks
-
-A [loop](models/loops.md) runs in blocks pass by pass. Each pass repeats the shared and blocks phases, and only what the next pass needs
-is carried from one to the next:
-
-```{raw} html
-:file: _generated/showcase/loop-blocks.html
-```
-
-The steps before the loop run once. In a pass, the shared phase runs the loop's steps up to the last step where households
-meet, the blocks run the household steps (each loads its share of the shared phase's save and leaves, so a pass needs the memory
-of a block, never of the region), and one more process adds up the trip matrices of the blocks, averages them with the
-earlier passes and runs the steps that run once a pass (the road assignment). It holds no household table. The run
-decides in the main process whether to go round again, and the blocks' saves of the last pass are put together once: the steps
-that come after the loop run in blocks from the last pass's save, so they see the roads of the last pass.
-
-What passes between the passes is only the skim versions, the averaged matrices, the shared phase's shadow prices, what the
-once-a-pass steps keep (the road assignment's last volumes) and the households skipped so far. Every pass starts from the tables as they were before the loop, and the draws belong to the
-step and the household, so each pass's `demand_change` and the final tables are what one process makes (the sums of
-trips differ in the last digit, the order in which blocks are added). The saved blocks of a pass are replaced by those of
-the next, so a run keeps the blocks of one pass on disk at a time. A step that asks in a block for a result that only
-the shared phase holds (`iteration_before`) is refused, and so is a loop whose household steps come after a step that runs
-once a pass, or a project with two loops that both run after the shared phase. `lint --blocks` says which.
-
-### Time by stage
-
-```{image} _static/performance/time-by-stage.svg
-:alt: Seconds in each model stage. choicegraph is quicker than both ActivitySim setups at every stage except start-up, where both are quicker.
-:width: 100%
-```
-
-The two engines split the work into different steps, so the stages group them.
-choicegraph takes about 8 s to start, against 2 to 3 s for ActivitySim.
-
-### Sharrow's first run
-
-The sharrow figures are for runs with its code already compiled. Compiling took about
-32 minutes over two runs. The first ran out of memory at 14.3 GB after 21 minutes. The
-second finished in 11 minutes and peaked at 6.7 GB.
-
-### Memory on macOS
-
-On a Mac, the footprint that Activity Monitor shows includes large freed blocks that
-macOS keeps cached for reuse. In a run of the earlier commit `319700d` on an Apple M3 Pro
-it peaked at 0.76 GB, and at 0.38 GB with that cache off:
-
-```bash
-MallocLargeCache=0 choicegraph run PROJECT
-```
-
-### Memory that Polars has freed but not returned
-
-On Linux too, and on macOS as far as the wheel shows, the step table's memory counts memory
-that Polars' allocator (jemalloc) has freed but not yet given back to the system. At 50,000
-households about a third of the table's figure between steps is this slack, so the table
-overstates what a run holds. `benchmarks/memory/` reports what is really held, table by
-table. The slack does not raise the run's peak.
-
-Setting the variable before Python starts makes jemalloc return it at once:
-
-```bash
-_RJEM_MALLOC_CONF=dirty_decay_ms:0,muzzy_decay_ms:0 choicegraph run PROJECT
-```
-
-At 50,000 households this took memory at `trip_modes` from 1.25 to 0.86 GB, for about 7%
-more run time, and it did not lower the peak. It is worth it only when several scenarios
-share a machine that is short of memory. choicegraph does not set it. The effect on macOS
-has not been measured.
-
-### How it was measured
-
-- **Machine:** Intel Xeon (model 173) at 2.3 GHz, 4 vCPU, 15.6 GB RAM, no swap,
-  Linux, with nothing else running.
-- **Versions:** Python 3.13 and numba 0.68.1 for both; ActivitySim 1.6.0 with sharrow
-  2.16.2 and openmatrix 0.3.5. openmatrix 0.4.0 breaks sharrow, and ActivitySim 1.6.0
-  needs `numpy.NaN` put back under numpy 2.
-- **Models:** ActivitySim ran prototype_mtc's specs plus the models the starter project
-  takes from prototype_mtc_extended, written by
-  `benchmarks/activitysim/scripts/mtc_reference_configs.py`. Neither engine ran
-  disaggregate accessibility, since no model reads it.
-- **Settings:** one process, one thread, shadow pricing on. choicegraph ran with its
-  default settings, which give each step a 256 MB memory budget, and ActivitySim with
-  chunking off. The three setups took turns, one run at a time.
-- **Timing:** the whole process, from launch to exit. Memory is resident memory (RSS).
-- **Outputs:** choicegraph logs every choice (reasons only when a run asks for them) and saves the world.
-  ActivitySim saves checkpoints and writes CSV tables. With 25 zones
-  the [skims](skims.md) are tiny, so a real region would change both time and memory.
-  The outputs of the timed runs were not compared; parity is checked separately.
-
-The figures, with ranges, stage times and memory samples, are in
-[`mtc_time_memory.json`](https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_time_memory.json).
+</details>
 
 ## Parity with ActivitySim
 

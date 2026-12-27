@@ -11,35 +11,17 @@ two things, time and memory, and a model system that wastes either one stops fit
 ordinary machine, let alone several scenarios on one. choicegraph is built around those
 two costs. The figures below are all from runs at that scale.
 
-| Run (v0.1.0 benchmark) | choicegraph | ActivitySim | choicegraph is |
-| --- | --- | --- | --- |
-| MTC, 100,000 households, 1 core | 65 s, 5.1 GB | 437 s, 13.6 GB | 6.7 times faster |
-| MTC, 100,000 households, 4 cores | 32 s, 7.1 GB | 222 s, 14.3 GB | 6.9 times faster |
-| SANDAG ABM3, 50,000 households, 1 core | 122 s, 2.5 GB | 375 s, 11.8 GB | 3.1 times faster, 5 times less memory |
-| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.3 min, 23 to 24 GB | 2 hours, in ten runs of a tenth, 18 to 19 GB each | 19 times faster, 9 times less CPU time |
-| MTC whole region, 1 core, shadow pricing on | 31 min, 19.4 GB | not run | |
-| MTC whole region, 8 cores, shadow pricing on | 6.3 min, 25 GB | not run | |
+```{image} _static/performance/v010-time.svg
+:alt: Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s.
+:width: 100%
+```
 
-Times are the middle of three runs and memory is the peak of the whole run, including the
-skim files. Everything ran on one Apple M3 Pro in Docker (8 cores, 31 GB, a 32 GB limit for
-every run), choicegraph at commit `bd2cfa4d` (the whole region without shadow pricing: `9c59d103`, with the memory fix #579) and ActivitySim 1.6.0 with sharrow, one run at a
-time, and both tools got the same households, models and cores. choicegraph ran on 23 December 2026, on mains power with Low Power Mode off, and ActivitySim on 17 and 18 December 2026.
+Against ActivitySim 1.6.0 with sharrow, choicegraph is 3 to 7 times faster on these tests with a half to a fifth of the memory, and
+about 19 times faster on the whole MTC region. [Performance](performance.md#v0-1-0-benchmark) has every run and how it was measured.
 
-The whole-region ActivitySim run could not be done in one go (location choice alone held 23.6 GB at a
-fifth of the households), so ActivitySim ran ten slices one after another on 8 threads, and its peak memory is per
-slice. choicegraph's peak with files is the higher of the two there. ActivitySim did not write trip matrices;
-choicegraph did.
-
-choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same
-choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 7 to 55 choices, all because of
-ActivitySim.
-On the whole region, 10 choicegraph runs against one ActivitySim run, about 3,780 figures agree to within chance once four
-known causes are removed (three are ActivitySim's, one is a school pick-up bug in both, since fixed in choicegraph).
-At 100,000 households the counts agree within 0.5%
-([parity](performance.md#parity-with-activitysim)). ActivitySim's memory limit (its "chunking") was off, so it
-could be made to use less. The SANDAG run skipped 12 of 50,000 households because of a parking bug that is
-fixed since. Detail is on [Performance](performance.md#v0-1-0-benchmark). Nothing here is an estimate, and where
-a number is missing the page says so.
+choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same choices in 20 of 24 steps on
+10,000 households, and the few that differ in the other 4 are due to ActivitySim
+([parity](performance.md#parity-with-activitysim)). ActivitySim's memory limit (its "chunking") was off, so it could be made to use less.
 
 ## The nine choices, in one picture
 
@@ -77,7 +59,7 @@ computed with NumPy, with the same result.
 - Where the logsum kernel took over work scheduling at 50,000 households, that step fell from
   7.1 s to 3.0 s, with no choice changed.
 - Sharrow also compiles ActivitySim's expressions. The MTC models took it about 11 minutes
-  to compile; `choicegraph compile` took 28 s for its 28 kernels on four cores. Sharrow
+  to compile, and choicegraph [about 55 s](performance.md#compiled-kernels) on four cores. Sharrow
   compiles one function per spec row, and choicegraph one per alternative
   ([why](develop/kernels.md)).
 
@@ -185,20 +167,10 @@ of the run needs. If the whole run fits, it runs in one piece. If it does not, i
 households into blocks, runs a few at a time, and puts the results together at the end. So
 the peak depends on the size of a block and not on the size of the region.
 
-**What it was worth.** On the whole MTC region (2,875,192 households), the same results came
-out on one core and on eight:
-
-| how it ran | time | peak memory (with skim files) |
-| --- | --- | --- |
-| 1 core | 31 min | 19.1 to 19.4 GB (12.7 to 14.3 GB of its own) |
-| 8 cores | 6.3 min | 25.4 to 25.9 GB (18.8 to 19.3 GB of its own) |
-
-Both ran inside the 32 GB limit. The extra memory is the cost of the extra cores: every block
-alive at once holds its own households. An earlier measurement on an 11-core Mac (before the
-memory work, summed over every process) showed the same trade: one piece 15.6 GB and 1,212 s,
-16 blocks 4 at once 8.9 GB and 602 s. On a 4-core 16 GB cloud machine `--memory 10` chose 24
-blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the blocks
-together.
+**What it was worth.** The whole MTC region (2,875,192 households) took 15.6 GB in one piece and 8.9 GB in 16 blocks, four at
+once, in half the time and with the same choices ([every row](performance.md#less-memory-say-how-much-you-have)). On a 4-core
+16 GB cloud machine `--memory 10` chose 24 blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the
+blocks together.
 
 Blocks do not help below about 6 GB: one stage has to hold every household at once. Details
 are on [Workers, memory and chunks](workers-memory-chunks.md).
@@ -284,6 +256,6 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
   skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
   designed its specs and kernels together, which is why it can compile faster, and it pays for
   that by being a new format. `choicegraph import activitysim` converts a spec folder.
-- **Not measured yet:** ActivitySim on the whole region with
-  shadow pricing on, or with a road assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
+- **Not measured yet:** ActivitySim on the whole region with shadow pricing on (we only have its published figure), or with a road
+  assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
   version before it, and the totals come from all of them together).

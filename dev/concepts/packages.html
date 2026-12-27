@@ -966,70 +966,8 @@ choosers are the ones the extension's model names.</p>
 work out columns without choosing anything, such as zone accessibility: the step
 then logs nothing, and <code class="docutils literal notranslate"><span class="pre">graph</span></code> and <code class="docutils literal notranslate"><span class="pre">lint</span></code> show the columns it writes, so later
 steps can read them.</p>
-<p><a class="reference internal" href="../develop/extensions.html"><span class="std std-doc">Writing an extension</span></a> covers the entry point and every field of a kind and a step;
-<a class="reference internal" href="../models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a> has a worked kind.</p>
-<p>An extension lists its kinds in its module's <code class="docutils literal notranslate"><span class="pre">KINDS</span></code>, each a <code class="docutils literal notranslate"><span class="pre">choicegraph.extend.Kind</span></code>.
-<code class="docutils literal notranslate"><span class="pre">run(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code> runs the step. A kind that reads or writes more than its spec
-says tells <code class="docutils literal notranslate"><span class="pre">graph</span></code> and <code class="docutils literal notranslate"><span class="pre">lint</span></code> so, with functions of the step's parsed spec and its settings:</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>field of <code class="docutils literal notranslate"><span class="pre">Kind</span></code></p></th>
-<th class="head"><p>is</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code>: the ChoiceResult to log, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a kind that only writes columns</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">options</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(model,</span> <span class="pre">given,</span> <span class="pre">decl)</span></code> to the step's settings, checked and with the defaults filled in, from what it has under <code class="docutils literal notranslate"><span class="pre">with:</span></code> (<code class="docutils literal notranslate"><span class="pre">given</span></code>); a <code class="docutils literal notranslate"><span class="pre">SpecError</span></code> it raises is a problem in <code class="docutils literal notranslate"><span class="pre">lint</span></code> and stops the run. <code class="docutils literal notranslate"><span class="pre">run</span></code> gets the settings as <code class="docutils literal notranslate"><span class="pre">step.options</span></code>, the functions below as <code class="docutils literal notranslate"><span class="pre">options</span></code>. A kind without it takes no <code class="docutils literal notranslate"><span class="pre">with:</span></code></p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">writes</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(model,</span> <span class="pre">options)</span></code> to the names a python step lists under <code class="docutils literal notranslate"><span class="pre">writes:</span></code>: <code class="docutils literal notranslate"><span class="pre">tours.stops</span></code> for a column or a link, <code class="docutils literal notranslate"><span class="pre">tours</span></code> for new rows</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reads</span></code></p></td>
-<td><p>the same, for what the kind reads that the spec doesn't name</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">chooses</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code> for a kind that works out columns and chooses nothing (default <code class="docutils literal notranslate"><span class="pre">True</span></code>)</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">plain</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> for a kind that makes one plain choice per chooser, so <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> can compute utilities for it alone</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">meets</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(model,</span> <span class="pre">options)</span></code> to the reason households meet inside the step (&quot;shadow pricing&quot;), or <code class="docutils literal notranslate"><span class="pre">None</span></code>: a run in <a class="reference internal" href="../workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> runs such a step on every household together, before the blocks start. A step that calls <code class="docutils literal notranslate"><span class="pre">team.sum</span></code> or <code class="docutils literal notranslate"><span class="pre">team.gather</span></code> must say so here. Every kind gives it: <code class="docutils literal notranslate"><span class="pre">meets=never</span></code> when they never do</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summed</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> adds up what they meet over with <code class="docutils literal notranslate"><span class="pre">step.team</span></code>, so that several processes can run the step together (default <code class="docutils literal notranslate"><span class="pre">False</span></code>: one process runs it, as it does when the choosers have no households, such as firms)</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">micro</span></code></p></td>
-<td><p>why the kind needs one choice for each chooser, or <code class="docutils literal notranslate"><span class="pre">(model,</span> <span class="pre">options)</span></code> to it (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when it doesn't): <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--mode</span> <span class="pre">fractional</span></code> refuses the step before anything runs</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">choicegraph.extend</span><span class="w"> </span><span class="kn">import</span> <span class="n">Kind</span><span class="p">,</span> <span class="n">never</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">compiled</span><span class="p">):</span> <span class="o">...</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">writes</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">options</span><span class="p">):</span>
-    <span class="k">return</span> <span class="p">[</span><span class="s2">"tours"</span><span class="p">]</span>
-
-
-<span class="n">KINDS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"my_kind"</span><span class="p">:</span> <span class="n">Kind</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">writes</span><span class="o">=</span><span class="n">writes</span><span class="p">,</span> <span class="n">meets</span><span class="o">=</span><span class="n">never</span><span class="p">)}</span>
-</pre></div>
-</div>
-<p>A <code class="docutils literal notranslate"><span class="pre">writes</span></code> or <code class="docutils literal notranslate"><span class="pre">reads</span></code> that raises, or returns anything but a list of names, is an error, and so is a kind without <code class="docutils literal notranslate"><span class="pre">meets</span></code>:
-<code class="docutils literal notranslate"><span class="pre">lint</span></code> reports it against the step, and a run stops with it.</p>
-<p>An extension can also add a type of spec that the core does not run. The module lists
-the classes in <code class="docutils literal notranslate"><span class="pre">SPEC_TYPES</span></code>, and a spec names one with <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&lt;extension&gt;.&lt;type&gt;</span></code>, as
-the activitysim extension's <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">activitysim.joint</span></code> (a household's members choosing
-together) does. The class, a subclass of <code class="docutils literal notranslate"><span class="pre">choicegraph.extend.ExtensionModel</span></code>, loads and
-compiles the spec and tells <code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">graph</span></code> what it reads; the step runs it through
-a model kind, so <code class="docutils literal notranslate"><span class="pre">kind:</span></code> is required. The core names no extension's types.</p>
+<p><a class="reference internal" href="../develop/extensions.html"><span class="std std-doc">Writing an extension</span></a> has the entry point, every field of a kind and a step, and how an extension adds a
+type of spec; <a class="reference internal" href="../models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a> has a worked kind.</p>
 </section>
 </section>
 

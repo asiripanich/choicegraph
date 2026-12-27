@@ -525,7 +525,6 @@ run it on a sample with <code class="docutils literal notranslate"><span class="
 <section id="look-at-what-it-did">
 <span id="4-look-at-what-it-did"></span><h3>4. Look at what it did<a class="headerlink" href="#look-at-what-it-did" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> shows the report on its <a class="reference internal" href="ui.html#the-report-of-a-calibration"><span class="std std-ref">Results tab</span></a>: click a target row to see what moved it.</p>
-<p><a class="reference internal" href="ui.html#the-report-of-a-calibration"><span class="std std-ref"><img alt="The report of a calibration in the browser app: 24 of 27 target rows met, the three still off, and every row before and after beside its target" src="_images/ui-calibration.png" /></span></a></p>
 <p>There is a file too. <code class="docutils literal notranslate"><span class="pre">runs/work_modes/</span></code> is a full saved run with the shifts in. <code class="docutils literal notranslate"><span class="pre">runs/work_modes/calibration/report.html</span></code> is the picture
 below, then the shifts, the cells and the passes. This one is of the <a class="reference internal" href="#several-targets-several-models">joint calibration</a>:</p>
 <p><img alt="The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band" src="_images/report.png" /></p>
@@ -2122,9 +2121,7 @@ outside: the three distance coefficients share the same bins, and each moves as 
 <details>
 <summary><code>newton</code> and <code>spsa</code> side by side</summary>
 <p>Measured side by side on 5,000 households, on the two calibrations of time and memory, <a class="reference internal" href="#the-command">below</a>,
-with 100 iterations a solve and a model call counted for each model a target follows. These runs were made
-when every pass still ran to the end of the run, so the times are a little above today's for both methods;
-the model calls and the results are not affected:</p>
+with 100 iterations a solve and a model call counted for each model a target follows. Every pass ran to the end of the run:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -2214,7 +2211,6 @@ real gain from another pass, when two passes in a row got no nearer, or at <code
 output says which reason it was.</p>
 <details>
 <summary>Time and memory</summary>
-<p>Measured on 2026-12-21; the work modes run above takes 33 s without <code class="docutils literal notranslate"><span class="pre">watch:</span></code>.</p>
 <p>Measured on a 4 core cloud machine, the MTC region's zones, no shadow pricing, invented targets:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -2245,11 +2241,8 @@ tens of model calls: the 39 calls of the joint solve on 50,000 households took 3
 plain run's (1.0 GB at 50,000 households), because a pass keeps its choice log and the term values of the
 models the targets follow: 2.0 GB for the work modes without <code class="docutils literal notranslate"><span class="pre">watch:</span></code>, 2.5 GB for the joint calibration. One
 pass is held at a time, so more passes take no more memory.</p>
-<p>Stopping a pass early saves the steps after the stop once for each pass but the last. With two passes that is
-little: the joint calibration on 50,000 households took 152 s when every pass ran to the end (it also watched
-two summaries then), and 130 s now. <code class="docutils literal notranslate"><span class="pre">watch:</span></code> takes the saving away for a calibration of two passes, because
-the first pass then runs to the end for the values before: the work modes calibration, which watches all
-tours' modes, took 116 s before and 122 s now. A calibration that needs more passes gains more.</p>
+<p>Stopping a pass early saves the steps after the stop once for each pass but the last. <code class="docutils literal notranslate"><span class="pre">watch:</span></code> takes the saving away for a
+calibration of two passes, because the first pass then runs to the end for the values before.</p>
 </details>
 </section>
 <section id="is-a-gap-real-or-chance">

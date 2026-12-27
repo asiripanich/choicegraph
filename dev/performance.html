@@ -372,9 +372,7 @@ ActivitySim 1.6.0: <a class="reference internal" href="#v0-1-0-benchmark">how lo
 and <a class="reference internal" href="#parity-with-activitysim">whether the two simulate the same thing</a>.</p>
 <section id="v0-1-0-benchmark">
 <span id="the-v0-1-0-benchmark"></span><span id="the-v010-benchmark"></span><h2>The v0.1.0 benchmark<a class="headerlink" href="#v0-1-0-benchmark" title="Link to this heading">¶</a></h2>
-<p>choicegraph is 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, and on the smaller tests its peak memory is a half to a fifth of ActivitySim's. On the whole MTC region it is about 18 times faster, and ActivitySim could not run the region in one go.</p>
-<p>The choicegraph figures were measured on 23 December 2026 at commit <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>, on mains power with Low Power Mode off. The one exception is the whole region on 8 cores with shadow pricing off, measured on 24 December at commit <code class="docutils literal notranslate"><span class="pre">9c59d103</span></code> (main at <code class="docutils literal notranslate"><span class="pre">6bcaf9b2</span></code> plus the memory fix that became #579). The other rows have not been
-measured again with that fix. The ActivitySim figures are from 17 and 18 December 2026, and we did not run it again.</p>
+<p>choicegraph is 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, and on the smaller tests its peak memory is a half to a fifth of ActivitySim's. On the whole MTC region it is about 19 times faster, and ActivitySim could not run the region in one go.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -418,7 +416,8 @@ measured again with that fix. The ActivitySim figures are from 17 and 18 Decembe
 </tbody>
 </table>
 </div>
-<p>The first whole-region row is the only one with ActivitySim beside it, so read it with the caveats in &quot;The whole region against ActivitySim&quot; below. Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit.</p>
+<p>Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit. The first
+whole-region row is our own run of both tools; read it with the notes in &quot;The whole region against ActivitySim&quot; below.</p>
 <div class="cg-figure">
 <svg role="img" aria-label="Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
 <rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
@@ -771,258 +770,39 @@ mode: there the folder is private because it is in your user folder, so set <cod
 can write to. When the folder cannot be made, <code class="docutils literal notranslate"><span class="pre">choicegraph-&lt;user</span> <span class="pre">id&gt;</span></code> in the temporary folder is used.</p>
 </details>
 </section>
-<section id="a-small-test-5-000-households-on-a-cloud-machine">
-<span id="a-small-test-5000-households-on-a-cloud-machine"></span><h2>A small test: 5,000 households on a cloud machine<a class="headerlink" href="#a-small-test-5-000-households-on-a-cloud-machine" title="Link to this heading">¶</a></h2>
-<p>An earlier, smaller test, from 15 December 2026 and on a different machine from the benchmark above. Every model for all 5,000 households of prototype_mtc, on one thread of an idle Linux
-cloud machine. choicegraph is the quickest of the three. It takes under a third of
-ActivitySim's time, and 0.39 of its time with sharrow. Its memory is close to
-ActivitySim's and below sharrow's.</p>
+<section id="many-cores-workers">
+<span id="id1"></span><span id="many-cores---workers"></span><h2>Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#many-cores-workers" title="Link to this heading">¶</a></h2>
+<p>Threads alone stop near 1.6 times: only the compiled kernels use them well, and the rest of a run is NumPy, Polars and Python that
+runs one call at a time. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks of households at once instead
+(<a class="reference internal" href="workers-memory-chunks.html#workers-workers"><span class="std std-ref">how it works</span></a>).</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>one thread</p></th>
-<th class="head"><p>total time</p></th>
-<th class="head"><p>peak memory</p></th>
+<tr class="row-odd"><th class="head"><p>MTC region</p></th>
+<th class="head"><p>one process</p></th>
+<th class="head"><p>4 at once</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>choicegraph</p></td>
-<td><p>26.9 s</p></td>
-<td><p>0.82 GB</p></td>
+<tr class="row-even"><td><p>a run of 50,000 households, on 4 cores</p></td>
+<td><p>99 s</p></td>
+<td><p>65 s</p></td>
 </tr>
-<tr class="row-odd"><td><p>ActivitySim</p></td>
-<td><p>92.4 s</p></td>
-<td><p>0.77 GB</p></td>
-</tr>
-<tr class="row-even"><td><p>ActivitySim with sharrow</p></td>
-<td><p>69.8 s</p></td>
-<td><p>1.08 GB</p></td>
+<tr class="row-odd"><td><p>location choice with shadow prices, all 2.9 million households (on a Mac)</p></td>
+<td><p>123 s</p></td>
+<td><p>67 s</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Each figure is the median of three runs, after one warm-up run, with choicegraph at
-commit <code class="docutils literal notranslate"><span class="pre">1e0a12d</span></code> (15 December 2026, before the memory and blocks work). The first run of a fresh checkout is slower, because Numba compiles
-the kernels once and caches them: 61.6 s and 1.21 GB in a run measured for this page.
-This is one small model on one machine, so treat it as a reading of this setup rather
-than of a full region.</p>
-<div class="cg-figure">
-<svg role="img" aria-label="Total run time. choicegraph 26.9 s, ActivitySim 92.4 s, ActivitySim with sharrow 69.8 s." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 142" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="142" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Total run time, whole process</text>
-<text x="222.0" y="55.0" text-anchor="end">choicegraph</text>
-<rect x="230" y="43" width="119.3" height="17" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<path d="M337.6 51.5H353.8" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
-<text x="360.8" y="56.0" text-anchor="start">26.9 s</text>
-<text x="222.0" y="85.0" text-anchor="end">ActivitySim</text>
-<rect x="230" y="73" width="409.7" height="17" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<path d="M615.7 81.5H640.0" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
-<text x="647.0" y="86.0" text-anchor="start">92.4 s</text>
-<text x="222.0" y="115.0" text-anchor="end">ActivitySim with sharrow</text>
-<rect x="230" y="103" width="309.5" height="17" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<path d="M521.7 111.5H565.8" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
-<text x="572.8" y="116.0" text-anchor="start">69.8 s</text>
-</svg>
-</div>
-<div class="cg-figure">
-<svg role="img" aria-label="Peak resident memory. choicegraph 0.82 GB, ActivitySim 0.77 GB, ActivitySim with sharrow 1.08 GB." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 142" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="142" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Peak resident memory</text>
-<text x="222.0" y="55.0" text-anchor="end">choicegraph</text>
-<rect x="230" y="43" width="308.4" height="17" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<path d="M534.7 51.5H538.4" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
-<text x="545.4" y="56.0" text-anchor="start">0.82 GB</text>
-<text x="222.0" y="85.0" text-anchor="end">ActivitySim</text>
-<rect x="230" y="73" width="289.6" height="17" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<path d="M519.6 81.5H523.4" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
-<text x="530.4" y="86.0" text-anchor="start">0.77 GB</text>
-<text x="222.0" y="115.0" text-anchor="end">ActivitySim with sharrow</text>
-<rect x="230" y="103" width="406.2" height="17" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<path d="M632.5 111.5H640.0" stroke="var(--cg-ink, #17141f)" stroke-width="1.5"/>
-<text x="647.0" y="116.0" text-anchor="start">1.08 GB</text>
-</svg>
-</div>
-<div class="cg-figure">
-<svg role="img" aria-label="Resident memory over one run of each setup. choicegraph stays below 0.8 GB and finishes first. ActivitySim stays below 0.8 GB, and with sharrow near or below 1.1 GB." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="340" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Resident memory over one run (GB)</text>
-<path d="M16 46h22" stroke="var(--cg-focus, #6d28e8)" stroke-width="3"/>
-<text x="46.0" y="50.0" text-anchor="start">choicegraph</text>
-<path d="M226 46h22" stroke="var(--cg-rest, #9a96a6)" stroke-width="3"/>
-<text x="256.0" y="50.0" text-anchor="start">ActivitySim</text>
-<path d="M436 46h22" stroke="var(--cg-rest-soft, #d0ccd9)" stroke-width="3" stroke-dasharray="4 3"/>
-<text x="466.0" y="50.0" text-anchor="start">ActivitySim with sharrow</text>
-<path d="M60 306.0H704" stroke="var(--cg-line, #e6e3ec)"/>
-<text x="52.0" y="310.0" text-anchor="end">0</text>
-<path d="M60 184.0H704" stroke="var(--cg-line, #e6e3ec)"/>
-<text x="52.0" y="188.0" text-anchor="end">1</text>
-<path d="M60 62.0H704" stroke="var(--cg-line, #e6e3ec)"/>
-<text x="52.0" y="66.0" text-anchor="end">2</text>
-<text x="60.0" y="328.0" text-anchor="middle">0 s</text>
-<text x="199.6" y="328.0" text-anchor="middle">20 s</text>
-<text x="339.3" y="328.0" text-anchor="middle">40 s</text>
-<text x="478.9" y="328.0" text-anchor="middle">60 s</text>
-<text x="618.5" y="328.0" text-anchor="middle">80 s</text>
-<path d="M60.0 305.3L60.7 302.4L61.5 302.4L62.2 302.3L62.9 302.3L63.6 302.3L64.3 302.0L65.0 301.5L65.7 301.5L66.4 301.5L67.1 301.5L67.8 301.5L68.5 301.5L69.2 301.5L69.9 301.5L70.7 301.4L71.4 301.3L72.1 301.3L72.8 301.3L73.5 301.3L74.2 301.2L74.9 301.0L75.6 301.0L76.4 300.9L77.1 300.9L77.8 300.9L78.5 300.4L79.2 300.4L79.9 299.4L80.7 298.8L81.4 298.8L82.1 298.1L82.8 298.0L83.5 297.9L84.2 297.7L84.9 297.3L85.6 297.0L86.3 296.8L87.0 296.5L87.7 296.3L88.4 296.1L89.2 295.9L89.9 295.8L90.6 295.4L91.3 294.8L92.0 294.6L92.7 294.6L93.4 294.4L94.1 294.3L94.8 293.6L95.5 293.6L96.2 293.4L96.9 293.4L97.6 293.3L98.3 293.0L99.1 292.6L99.8 292.6L100.5 292.4L101.2 292.3L101.9 292.0L102.6 291.8L103.3 291.5L104.1 291.3L104.8 291.0L105.5 290.7L106.1 290.5L106.8 290.1L107.5 290.0L108.2 289.7L109.0 289.5L109.7 289.3L110.4 289.2L111.1 288.8L111.8 288.7L112.5 288.6L113.3 287.9L114.0 287.3L114.7 286.6L115.4 286.3L116.1 286.2L116.8 286.1L117.5 286.1L118.2 286.1L118.9 285.8L119.6 285.7L120.3 285.7L121.1 285.6L121.8 285.2L122.5 285.0L123.2 284.9L123.9 284.8L124.6 284.8L125.3 284.7L126.0 284.7L126.7 284.8L127.4 283.6L128.1 283.3L128.8 282.4L129.5 280.0L130.2 279.8L131.0 279.3L131.7 278.5L132.4 273.5L133.1 272.7L133.8 272.9L134.6 272.9L135.3 272.9L136.0 272.2L136.7 268.4L137.4 267.1L138.1 266.6L138.8 265.1L139.5 262.1L140.2 262.1L140.9 261.6L141.6 261.4L142.3 261.3L143.1 261.1L143.8 259.7L144.5 259.0L145.2 258.7L145.9 256.5L146.6 256.5L147.3 255.7L148.0 255.7L148.7 254.8L149.4 254.8L150.2 258.9L150.9 259.0L151.6 259.2L152.3 258.2L153.0 258.1L153.7 258.0L154.4 258.0L155.1 256.4L155.9 252.1L156.6 246.6L157.3 241.7L158.0 238.8L158.7 253.0L159.4 249.2L160.1 253.7L160.8 251.8L161.5 251.4L162.2 251.7L162.9 256.8L163.6 257.0L164.3 255.6L165.1 256.0L165.8 255.3L166.5 255.1L167.2 255.5L167.9 255.4L168.6 255.5L169.3 255.5L170.0 255.5L170.7 255.5L171.4 255.0L172.1 254.9L172.8 254.8L173.6 254.7L174.3 255.0L175.0 255.1L175.7 254.7L176.4 254.7L177.1 254.7L177.8 252.5L178.5 252.5L179.2 252.6L179.9 252.6L180.6 251.3L181.3 251.5L182.0 250.2L182.7 249.6L183.4 252.4L184.1 251.3L184.8 251.4L185.6 251.4L186.3 251.4L187.0 249.8L187.7 249.4L188.4 249.4L189.1 249.1L189.8 249.1L190.6 249.5L191.3 249.5L192.0 249.0L192.7 248.6L193.4 248.6L194.1 248.8L194.8 248.8L195.5 248.8L196.2 246.2L196.9 246.9L197.6 247.1L198.3 246.2L199.1 246.1L199.8 246.0L200.5 245.9L201.2 245.8L201.9 245.7L202.6 245.7L203.3 246.0L204.0 245.0L204.7 232.4L205.4 219.0L206.1 234.6L206.8 232.3L207.5 231.7L208.2 232.5L209.0 232.3L209.7 230.3L210.4 230.3L211.1 230.7L211.8 230.7L212.5 230.7L213.2 230.6L213.9 230.3L214.6 230.1L215.3 230.2L216.0 228.6L216.7 226.8L217.4 226.8L218.1 223.3L218.9 218.5L219.6 227.4L220.3 227.3L221.0 227.2L221.7 224.4L222.4 219.7L223.2 227.2L223.9 227.0L224.6 226.9L225.3 226.9L226.0 227.2L226.7 227.1L227.4 227.1L228.1 227.1L228.8 226.8L229.5 226.7L230.2 226.7L230.9 226.5L231.6 227.4L232.3 227.6L233.1 228.0L233.8 227.8L234.5 227.8L235.2 228.0L235.9 224.2L236.6 217.9L237.3 208.6L238.0 224.1L238.7 223.6L239.4 221.7L240.1 221.8L240.8 221.4L241.5 226.4L242.3 226.7L243.0 227.0L243.7 227.3L244.4 227.4L245.1 230.4L245.8 231.5L246.6 234.2L247.3 235.1" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5"/>
-<path d="M60.1 305.6L60.8 302.6L61.5 300.9L62.2 296.9L62.9 294.5L63.6 292.4L64.3 291.1L65.0 286.6L65.7 285.3L66.4 284.3L67.1 283.1L67.9 282.9L68.6 281.1L69.3 280.1L70.0 277.6L70.7 276.4L71.5 275.0L72.1 273.8L72.8 272.1L73.5 271.0L74.2 269.1L74.9 268.0L75.7 267.4L76.4 266.6L77.1 265.1L77.8 264.0L78.5 263.4L79.2 263.0L80.0 263.0L80.7 262.9L81.4 262.9L82.1 262.8L82.8 261.2L83.5 259.2L84.2 259.2L84.9 258.5L85.6 258.0L86.3 257.9L87.0 257.8L87.8 256.3L88.5 256.2L89.2 254.0L89.9 251.7L90.6 249.9L91.3 249.2L92.0 248.8L92.7 248.3L93.4 248.2L94.1 248.2L94.8 247.9L95.5 247.9L96.2 247.7L96.9 247.7L97.7 247.6L98.4 247.6L99.1 247.6L99.8 247.6L100.5 247.6L101.2 247.5L101.9 247.5L102.6 247.4L103.4 247.1L104.1 246.9L104.8 246.9L105.5 247.4L106.1 247.3L106.8 247.3L107.6 247.2L108.3 247.2L109.0 247.1L109.7 247.0L110.4 247.0L111.1 247.0L111.8 246.5L112.5 245.8L113.3 245.3L114.0 244.7L114.7 244.2L115.4 246.1L116.1 246.1L116.8 246.0L117.5 246.0L118.2 246.0L118.9 246.0L119.6 246.0L120.3 246.0L121.0 246.0L121.7 246.0L122.4 246.0L123.2 246.0L123.9 246.0L124.6 246.0L125.3 246.0L126.0 246.0L126.7 246.0L127.4 246.0L128.1 246.0L128.8 246.0L129.5 246.0L130.2 246.0L130.9 246.0L131.6 245.9L132.4 243.0L133.1 243.0L133.8 241.0L134.5 240.0L135.2 239.2L135.9 238.4L136.6 237.7L137.4 235.9L138.1 242.0L138.8 242.0L139.5 242.0L140.2 241.1L140.8 240.4L141.5 239.9L142.2 239.4L143.0 242.0L143.7 242.0L144.4 242.0L145.1 242.0L145.8 242.0L146.5 242.0L147.3 242.0L148.0 242.0L148.7 241.4L149.4 241.4L150.1 241.4L150.8 240.5L151.5 239.7L152.2 239.2L152.9 238.5L153.6 237.9L154.3 241.4L155.0 241.4L155.7 241.4L156.4 241.4L157.2 241.4L157.9 241.4L158.6 241.4L159.3 241.4L160.0 241.4L160.7 241.4L161.4 241.4L162.1 241.4L162.8 241.4L163.5 241.4L164.2 241.4L164.9 241.4L165.6 241.4L166.4 241.4L167.1 241.4L167.8 241.4L168.5 241.4L169.2 241.4L169.9 241.4L170.6 241.4L171.4 241.4L172.1 241.4L172.8 241.4L173.5 241.4L174.2 241.4L174.9 241.4L175.6 241.4L176.3 241.4L177.0 241.4L177.7 241.4L178.4 241.4L179.1 241.4L179.8 241.4L180.5 241.4L181.3 241.4L182.0 241.4L182.7 241.4L183.4 241.4L184.1 241.4L184.8 241.4L185.5 241.4L186.2 241.4L186.9 241.3L187.6 241.3L188.3 227.5L189.0 214.7L189.8 214.7L190.5 214.7L191.2 214.7L191.9 214.7L192.6 214.7L193.3 214.7L194.1 214.7L194.7 214.6L195.4 214.6L196.1 214.6L196.8 214.6L197.5 214.6L198.3 214.6L199.0 214.6L199.7 214.6L200.4 214.6L201.1 214.6L201.9 245.9L202.6 245.9L203.3 245.9L204.0 245.9L204.7 245.9L205.4 245.9L206.1 245.9L206.8 245.9L207.5 245.9L208.2 245.9L208.9 245.3L209.6 245.2L210.3 245.2L211.1 245.2L211.8 245.2L212.5 245.2L213.2 245.2L213.9 245.2L214.6 245.2L215.3 245.2L216.0 245.2L216.7 245.2L217.4 245.2L218.1 245.2L218.8 245.2L219.5 245.2L220.2 245.2L221.0 245.2L221.7 245.2L222.4 245.2L223.1 245.2L223.8 245.0L224.5 245.0L225.3 245.0L226.0 245.0L226.7 245.0L227.4 245.0L228.1 245.0L228.7 245.0L229.4 245.0L230.2 245.0L230.9 245.0L231.6 245.0L232.3 245.0L233.0 245.0L233.7 245.0L234.5 244.9L235.2 244.9L235.9 244.9L236.6 244.9L237.3 244.9L238.0 244.9L238.7 244.9L239.4 242.3L240.1 241.4L240.8 241.3L241.5 241.0L242.3 239.7L243.0 236.4L243.7 229.2L244.4 229.2L245.1 229.2L245.8 228.1L246.5 226.5L247.3 225.3L247.9 224.2L248.6 223.2L249.3 222.2L250.0 221.2L250.8 220.1L251.5 219.1L252.2 218.4L252.9 217.1L253.6 229.2L254.3 236.0L255.0 228.8L255.8 227.6L256.5 227.6L257.2 227.6L257.9 227.6L258.6 227.5L259.3 227.4L260.0 227.3L260.7 227.2L261.4 227.2L262.1 227.1L262.8 227.0L263.5 227.0L264.2 226.9L265.0 226.8L265.7 226.8L266.4 226.8L267.1 226.7L267.8 226.7L268.5 226.7L269.2 226.7L269.9 226.7L270.6 226.7L271.3 226.7L272.0 226.7L272.7 226.7L273.4 226.7L274.1 226.7L274.9 226.1L275.6 226.0L276.3 226.0L277.0 225.4L277.7 225.4L278.4 225.0L279.1 225.0L279.9 225.0L280.6 225.0L281.3 225.0L282.0 225.0L282.6 225.0L283.3 225.0L284.0 225.0L284.8 225.0L285.5 225.0L286.2 225.0L286.9 225.0L287.6 225.0L288.3 225.0L289.0 225.0L289.8 225.0L290.5 225.0L291.2 225.0L291.9 225.0L292.6 225.0L293.3 225.0L294.0 225.0L294.7 225.0L295.4 225.0L296.1 225.0L296.8 224.8L297.6 224.7L298.3 224.7L299.0 224.7L299.7 224.7L300.4 224.7L301.1 224.7L301.8 224.7L302.5 224.7L303.2 224.7L303.9 224.7L304.6 224.7L305.3 224.7L306.0 224.7L306.7 224.7L307.5 224.7L308.2 224.7L308.9 224.7L309.6 224.7L310.3 224.7L311.0 224.7L311.8 224.7L312.5 224.7L313.2 224.7L313.9 224.7L314.6 224.7L315.3 224.7L316.0 224.2L316.7 224.2L317.4 224.2L318.1 224.2L318.8 224.2L319.5 224.2L320.2 224.2L320.9 224.6L321.7 224.6L322.4 224.6L323.1 224.6L323.8 224.6L324.5 224.6L325.2 224.6L325.9 224.6L326.6 224.6L327.3 224.6L328.1 224.6L328.8 224.6L329.5 224.6L330.2 224.6L330.9 224.6L331.6 224.6L332.3 224.6L333.1 224.6L333.8 224.6L334.5 224.6L335.2 224.6L335.9 224.6L336.5 224.4L337.2 224.4L338.0 224.4L338.7 224.4L339.4 224.7L340.1 224.6L340.8 224.6L341.6 224.6L342.3 224.6L343.0 224.6L343.7 224.6L344.4 224.6L345.1 224.6L345.8 224.6L346.5 224.6L347.2 224.6L347.9 224.6L348.6 224.6L349.3 224.6L350.1 224.6L350.8 224.5L351.5 224.1L352.2 224.1L352.9 224.1L353.6 223.1L354.3 222.3L355.1 221.6L355.7 221.0L356.4 219.8L357.1 224.1L357.8 224.1L358.5 224.1L359.2 224.1L360.0 224.1L360.7 224.1L361.4 224.1L362.1 224.1L362.8 224.1L363.6 223.6L364.3 222.9L365.0 222.1L365.7 221.6L366.4 220.8L367.1 219.5L367.8 224.1L368.5 224.1L369.2 224.1L369.9 224.1L370.6 224.1L371.3 224.1L372.0 224.1L372.8 224.1L373.5 224.1L374.2 224.1L374.9 224.1L375.6 224.1L376.3 224.1L377.0 224.1L377.7 224.1L378.4 224.1L379.1 224.4L379.8 224.2L380.5 219.8L381.2 219.8L381.9 219.8L382.7 219.8L383.4 219.8L384.1 219.8L384.8 219.8L385.5 219.8L386.2 219.8L387.0 219.8L387.7 219.8L388.4 219.8L389.1 219.8L389.7 219.6L390.4 219.6L391.1 219.5L391.9 219.5L392.6 219.5L393.3 219.5L394.0 219.5L394.7 219.5L395.4 219.5L396.2 219.5L396.9 219.5L397.6 219.4L398.3 219.4L399.0 219.4L399.7 219.4L400.4 219.4L401.1 219.4L401.8 219.4L402.5 219.4L403.2 219.4L403.9 219.4L404.6 219.4L405.4 219.4L406.1 219.4L406.8 219.4L407.5 219.4L408.2 219.4L408.9 219.4L409.6 219.4L410.3 219.4L411.0 219.4L411.7 219.4L412.5 219.4L413.2 219.4L413.9 219.4L414.6 219.4L415.3 219.4L416.1 219.4L416.8 219.4L417.5 219.4L418.2 219.4L418.9 219.4L419.6 219.4L420.3 219.4L421.0 219.4L421.7 219.4L422.4 219.4L423.1 219.4L423.8 219.4L424.5 219.4L425.3 219.4L426.0 219.4L426.7 219.4L427.4 219.6L428.1 219.6L428.8 219.6L429.5 219.6L430.2 219.6L430.9 219.6L431.6 219.6L432.3 219.6L433.0 219.6L433.7 219.6L434.4 219.6L435.2 219.6L435.9 219.8L436.6 219.8L437.3 219.8L438.0 219.8L438.7 219.6L439.4 219.6L440.2 219.6L440.9 219.6L441.6 219.6L442.3 219.5L443.0 219.3L443.7 218.6L444.4 218.6L445.1 218.6L445.8 218.6L446.5 218.6L447.2 218.6L447.9 218.6L448.7 218.6L449.4 218.6L450.1 218.6L450.8 218.6L451.5 218.6L452.2 218.6L452.9 218.6L453.6 218.6L454.3 218.6L455.0 218.6L455.7 218.6L456.5 218.6L457.2 218.6L457.9 218.6L458.6 218.6L459.3 218.6L460.0 218.6L460.7 218.6L461.4 218.6L462.2 218.6L462.8 218.6L463.5 218.6L464.2 218.6L464.9 218.6L465.6 218.6L466.3 218.6L467.1 218.6L467.8 218.6L468.5 218.6L469.2 218.6L469.9 218.6L470.6 218.6L471.3 218.6L472.1 218.6L472.8 218.6L473.5 218.6L474.2 218.6L474.9 218.6L475.6 218.6L476.3 218.6L477.0 218.6L477.7 218.6L478.4 218.6L479.1 218.6L479.8 218.6L480.5 218.6L481.2 218.6L482.0 218.6L482.7 218.6L483.4 218.6L484.1 218.6L484.8 218.6L485.5 218.6L486.2 218.6L486.9 218.6L487.6 218.6L488.3 218.6L489.0 218.6L489.8 218.6L490.5 218.6L491.2 218.6L491.9 218.6L492.6 218.6L493.3 218.6L494.1 218.6L494.8 218.6L495.5 218.6L496.2 218.6L496.9 218.6L497.5 218.6L498.3 218.6L499.0 218.6L499.7 218.6L500.4 218.6L501.1 218.6L501.8 218.6L502.5 218.6L503.3 218.6L504.0 218.6L504.7 218.6L505.4 218.6L506.1 218.6L506.8 218.6L507.5 218.6L508.2 218.6L508.9 218.6L509.6 218.6L510.3 218.6L511.0 218.6L511.8 218.6L512.5 218.6L513.2 218.6L513.9 218.6L514.6 218.6L515.3 218.6L516.0 218.6L516.7 218.6L517.4 218.6L518.1 218.6L518.8 218.6L519.5 218.6L520.2 218.6L521.0 218.6L521.7 218.6L522.4 218.6L523.1 218.6L523.8 218.6L524.5 218.6L525.3 218.6L526.0 218.6L526.7 218.6L527.4 218.6L528.1 218.6L528.8 218.6L529.5 218.6L530.2 218.6L530.9 218.6L531.6 218.6L532.3 218.6L533.0 218.6L533.8 218.6L534.5 218.6L535.2 218.6L535.9 218.6L536.6 218.6L537.3 218.6L538.0 218.6L538.7 218.6L539.4 218.6L540.1 218.6L540.8 218.6L541.5 218.6L542.2 218.6L543.0 218.6L543.7 218.6L544.4 218.6L545.1 218.6L545.8 218.6L546.5 218.6L547.3 218.6L548.0 218.6L548.7 218.6L549.4 218.6L550.1 218.6L550.7 218.6L551.5 218.6L552.2 218.6L552.9 218.6L553.6 218.6L554.3 218.6L555.1 218.6L555.8 218.6L556.5 218.6L557.2 218.6L557.9 218.6L558.6 218.6L559.3 218.6L560.0 218.6L560.7 218.6L561.4 218.6L562.1 218.6L562.9 218.6L563.6 218.6L564.3 218.6L565.0 218.6L565.7 218.6L566.4 218.6L567.2 218.6L567.9 218.6L568.6 218.6L569.3 218.6L570.0 218.6L570.7 218.6L571.4 218.6L572.1 218.6L572.8 218.6L573.5 218.6L574.3 218.6L575.0 218.6L575.7 218.6L576.4 218.6L577.1 218.6L577.8 218.6L578.5 218.6L579.2 218.6L579.9 218.6L580.6 218.6L581.3 218.6L582.0 218.6L582.8 218.6L583.5 218.6L584.2 218.6L584.9 218.6L585.6 218.6L586.3 218.6L587.0 218.6L587.8 218.6L588.5 218.6L589.1 218.6L589.8 218.6L590.5 218.6L591.2 218.6L591.9 218.6L592.6 218.6L593.4 218.6L594.1 218.6L594.8 218.6L595.5 218.6L596.2 218.6L596.9 218.6L597.7 218.6L598.4 218.6L599.1 218.6L599.8 218.6L600.5 218.6L601.2 218.6L601.9 218.6L602.6 218.6L603.3 218.6L604.0 218.7L604.7 218.7L605.5 218.7L606.2 218.7L606.9 218.7L607.6 218.7L608.3 218.7L609.0 218.7L609.7 218.7L610.4 218.7L611.1 218.7L611.8 218.7L612.5 218.7L613.2 218.7L614.0 218.7L614.7 218.7L615.4 218.7L616.1 218.7L616.8 218.7L617.5 218.7L618.2 218.7L619.0 218.7L619.7 218.7L620.4 218.7L621.1 218.7L621.8 218.7L622.5 218.7L623.2 218.7L623.9 218.7L624.6 218.7L625.3 218.7L626.0 218.7L626.7 218.7L627.4 218.7L628.2 218.7L628.9 218.7L629.6 218.7L630.3 218.7L631.0 218.7L631.7 218.7L632.4 218.7L633.1 218.7L633.8 218.7L634.5 218.7L635.2 218.7L635.9 218.7L636.7 218.7L637.4 218.7L638.1 218.7L638.8 218.7L639.5 218.7L640.2 218.7L640.9 218.7L641.6 218.7L642.4 218.7L643.0 218.7L643.7 218.7L644.4 218.7L645.1 218.7L645.8 218.7L646.5 218.7L647.2 218.7L648.0 218.7L648.7 218.7L649.4 218.7L650.1 218.7L650.8 218.7L651.5 218.7L652.2 218.7L652.9 218.7L653.7 218.7L654.4 218.7L655.1 218.7L655.8 218.7L656.5 218.7L657.2 218.7L657.9 218.7L658.5 218.7L659.3 218.7L660.0 218.7L660.7 218.7L661.4 218.7L662.1 218.7L662.8 218.7L663.5 218.7L664.2 218.7L665.0 218.7L665.7 218.7L666.4 218.7L667.1 218.7L667.8 218.7L668.5 218.7L669.2 218.7L669.9 218.7L670.6 218.7L671.3 218.7L672.0 218.7L672.7 218.7L673.5 218.7L674.2 218.7L674.9 218.7L675.6 218.7L676.3 218.7L677.0 218.7L677.7 218.7L678.4 218.7L679.1 218.7L679.8 218.7L680.5 218.7L681.2 218.7L681.9 218.7L682.6 218.7L683.4 218.7L684.1 218.7L684.8 218.7L685.5 218.7L686.2 218.7L686.9 218.7L687.6 218.7L688.3 218.7L689.1 218.7L689.8 218.7L690.5 218.7L691.2 218.7L691.9 218.7L692.5 218.0L693.2 217.7L694.0 217.7L694.7 218.1L695.4 217.9L696.1 217.9L696.8 217.8L697.6 217.8L698.3 218.1L699.0 218.1L699.7 218.1L700.4 218.2L701.1 218.2L701.8 218.2L702.5 218.2L703.2 218.2L704.0 218.2" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
-<path d="M60.0 305.3L60.7 301.8L61.5 297.5L62.2 293.5L62.9 291.3L63.6 284.7L64.3 282.4L65.0 280.1L65.7 279.7L66.4 276.1L67.1 273.9L67.8 273.0L68.5 270.8L69.2 268.9L69.9 267.0L70.6 266.4L71.4 265.4L72.1 263.3L72.8 262.5L73.5 261.9L74.2 261.8L74.9 261.8L75.6 261.7L76.3 261.7L77.0 261.3L77.7 258.6L78.4 258.2L79.1 258.1L79.9 257.9L80.6 257.8L81.3 257.7L82.0 257.5L82.7 257.3L83.4 257.3L84.1 255.2L84.9 255.1L85.6 254.9L86.3 254.9L86.9 254.8L87.6 254.8L88.3 254.7L89.0 254.7L89.8 254.7L90.5 254.6L91.2 254.6L91.9 252.9L92.6 253.0L93.3 252.9L94.0 250.3L94.8 246.6L95.5 245.9L96.2 247.1L96.9 244.9L97.6 244.6L98.3 244.6L99.0 244.6L99.7 244.5L100.4 244.4L101.1 244.3L101.8 244.1L102.6 244.1L103.3 244.1L104.0 244.1L104.7 244.1L105.4 244.1L106.1 244.1L106.8 244.0L107.5 243.9L108.2 243.9L108.9 243.9L109.6 243.9L110.4 243.9L111.1 243.8L111.8 243.6L112.5 243.6L113.2 243.6L113.9 243.5L114.7 243.5L115.4 243.5L116.1 243.5L116.8 241.7L117.5 241.7L118.2 241.6L118.9 241.5L119.6 241.4L120.3 241.1L121.0 240.8L121.7 240.8L122.4 240.7L123.1 239.8L123.8 238.9L124.6 239.2L125.3 239.1L126.0 240.4L126.7 240.3L127.4 240.3L128.1 240.3L128.8 240.3L129.5 240.5L130.2 240.5L130.9 240.5L131.6 240.5L132.3 240.5L133.0 240.5L133.7 240.5L134.5 240.5L135.2 240.5L135.9 240.5L136.6 240.5L137.3 240.5L138.0 239.1L138.7 237.6L139.5 235.9L140.2 233.5L140.8 233.5L141.5 239.0L142.2 237.4L142.9 236.9L143.7 239.0L144.4 237.5L145.1 236.9L145.8 236.9L146.5 236.4L147.2 236.4L148.0 236.4L148.7 237.9L149.4 237.1L150.1 237.1L150.8 237.1L151.5 237.1L152.2 237.1L152.9 237.1L153.6 237.1L154.3 237.1L155.1 238.8L155.8 238.8L156.5 238.8L157.2 238.8L157.9 237.6L158.6 237.6L159.4 237.6L160.0 237.6L160.7 237.6L161.4 237.6L162.1 237.6L162.8 237.6L163.6 237.6L164.3 237.6L165.0 237.6L165.7 237.6L166.4 237.6L167.1 237.6L167.9 237.6L168.6 237.6L169.3 237.6L170.0 237.6L170.7 237.6L171.4 237.6L172.1 237.6L172.8 237.6L173.5 237.6L174.2 237.6L174.9 237.6L175.6 237.6L176.4 237.6L177.1 237.6L177.8 237.6L178.5 239.5L179.2 238.0L179.9 237.9L180.6 237.9L181.3 237.9L182.0 237.9L182.7 237.8L183.4 237.8L184.1 237.6L184.8 237.6L185.6 237.6L186.3 237.6L187.0 237.6L187.7 237.5L188.4 237.4L189.1 237.4L189.9 237.4L190.6 237.4L191.3 237.4L192.0 237.4L192.7 237.4L193.4 237.5L194.1 237.5L194.8 237.5L195.5 237.5L196.2 237.5L196.9 237.5L197.7 237.5L198.4 237.5L199.1 237.5L199.8 237.5L200.5 237.5L201.2 237.5L201.9 237.4L202.6 237.3L203.3 236.5L204.0 236.2L204.7 235.7L205.4 235.6L206.1 234.5L206.8 233.8L207.5 233.6L208.3 233.5L209.0 231.8L209.7 231.7L210.4 231.3L211.1 231.2L211.8 231.1L212.5 231.1L213.2 227.6L213.9 227.5L214.6 227.3L215.3 227.3L216.0 227.3L216.7 227.3L217.4 227.1L218.2 223.3L218.9 222.1L219.6 220.1L220.3 214.6L221.0 214.1L221.7 214.0L222.4 220.8L223.2 214.6L223.9 210.1L224.6 210.1L225.3 210.1L226.0 210.1L226.7 210.1L227.4 210.1L228.1 210.1L228.8 210.1L229.5 210.1L230.2 210.0L230.9 210.0L231.7 209.9L232.4 209.9L233.1 209.9L233.8 209.9L234.5 209.9L235.2 209.9L235.9 209.9L236.6 209.9L237.3 209.9L238.0 209.9L238.7 209.9L239.4 209.9L240.2 209.9L240.9 209.6L241.6 209.6L242.3 209.6L243.0 209.5L243.7 209.4L244.4 209.4L245.1 209.4L245.9 208.9L246.6 208.9L247.3 208.9L247.9 208.9L248.6 208.5L249.3 208.4L250.0 208.4L250.8 208.4L251.5 208.4L252.2 208.4L252.9 208.4L253.6 208.3L254.3 208.3L255.1 208.3L255.8 208.3L256.5 208.2L257.2 207.6L257.9 207.6L258.6 207.5L259.3 207.4L260.0 207.4L260.7 207.3L261.4 207.3L262.1 207.8L262.8 207.8L263.6 207.8L264.3 207.8L265.0 207.7L265.7 207.7L266.4 207.7L267.1 207.7L267.8 207.7L268.5 207.7L269.2 207.7L269.9 207.7L270.6 207.7L271.3 207.7L272.1 207.7L272.8 207.7L273.5 207.7L274.2 207.7L274.9 207.7L275.6 207.7L276.3 207.7L277.1 207.7L277.8 207.7L278.5 207.6L279.2 207.9L279.9 207.7L280.6 207.4L281.3 207.4L282.0 207.4L282.7 207.4L283.4 207.4L284.1 207.2L284.8 206.7L285.5 206.7L286.3 206.7L287.0 206.7L287.7 206.7L288.4 206.7L289.1 206.7L289.8 206.7L290.5 206.7L291.2 206.7L291.9 206.7L292.6 206.7L293.3 206.7L294.0 206.7L294.7 206.7L295.5 206.7L296.2 206.7L296.9 206.7L297.6 206.7L298.3 206.7L299.1 206.7L299.8 206.7L300.5 206.7L301.2 201.2L301.8 201.1L302.5 201.1L303.2 201.1L304.0 201.1L304.7 201.1L305.4 200.3L306.1 200.3L306.8 200.3L307.5 200.3L308.3 200.3L309.0 200.2L309.7 200.0L310.4 199.7L311.1 199.6L311.8 199.4L312.5 199.2L313.2 198.9L313.9 198.5L314.6 198.5L315.3 198.5L316.0 198.4L316.8 198.4L317.5 198.4L318.2 198.4L318.9 198.4L319.6 201.0L320.3 200.9L321.0 200.9L321.7 200.9L322.4 200.7L323.1 200.6L323.8 200.5L324.5 200.5L325.3 200.5L326.0 200.5L326.7 200.4L327.4 200.4L328.1 200.4L328.9 200.4L329.6 200.4L330.3 200.4L331.0 200.4L331.7 200.4L332.4 200.4L333.1 200.4L333.8 200.4L334.5 200.4L335.2 200.4L335.9 200.8L336.6 200.8L337.3 200.7L338.1 200.7L338.8 200.7L339.5 200.4L340.2 200.4L340.9 200.2L341.6 199.9L342.3 199.9L343.0 199.8L343.7 199.7L344.4 199.9L345.1 199.8L345.8 199.7L346.6 199.5L347.3 199.5L348.0 199.1L348.7 199.0L349.4 198.9L350.2 198.7L350.9 198.5L351.6 198.2L352.3 198.1L353.0 197.9L353.7 197.9L354.4 197.9L355.1 197.9L355.8 197.9L356.5 197.7L357.2 197.2L357.9 197.2L358.7 197.2L359.4 196.9L360.1 196.4L360.8 196.3L361.5 196.3L362.2 196.3L362.9 196.3L363.6 196.1L364.3 196.1L365.0 196.0L365.7 195.9L366.4 195.7L367.2 195.5L367.9 195.5L368.6 195.5L369.3 195.5L370.0 195.4L370.7 195.0L371.5 194.6L372.2 194.5L372.9 192.9L373.6 192.8L374.3 192.7L375.0 192.7L375.7 192.7L376.4 192.7L377.1 192.4L377.8 192.3L378.5 192.3L379.2 192.3L380.0 192.3L380.7 192.3L381.4 192.3L382.1 192.3L382.8 192.3L383.5 192.3L384.2 192.2L384.9 192.2L385.6 192.1L386.3 191.5L387.0 190.6L387.8 190.6L388.5 190.5L389.2 189.1L389.9 189.1L390.6 188.9L391.4 188.1L392.1 188.1L392.8 187.9L393.5 187.9L394.1 187.9L394.8 187.9L395.6 187.9L396.3 187.9L397.0 187.9L397.7 187.9L398.4 187.9L399.1 187.9L399.9 187.9L400.6 187.9L401.3 187.9L402.0 187.9L402.7 187.9L403.4 187.9L404.1 186.7L404.8 186.7L405.5 186.3L406.2 186.3L406.9 186.3L407.6 186.3L408.3 186.3L409.1 186.3L409.8 186.3L410.5 186.3L411.2 186.3L411.9 186.3L412.6 186.3L413.3 186.3L414.0 186.3L414.7 186.3L415.4 186.3L416.1 186.3L416.8 186.3L417.5 186.3L418.3 186.3L419.0 186.3L419.7 186.3L420.4 186.3L421.1 186.3L421.8 186.3L422.6 186.3L423.3 186.3L424.0 186.3L424.7 186.3L425.4 186.3L426.1 186.3L426.8 186.3L427.5 186.3L428.2 186.3L428.9 186.3L429.6 186.3L430.3 186.3L431.0 186.3L431.8 186.3L432.5 186.3L433.2 186.3L433.9 186.3L434.6 186.3L435.3 186.3L436.0 186.3L436.7 186.3L437.4 186.3L438.1 186.3L438.8 186.3L439.5 186.3L440.2 186.3L441.0 186.3L441.7 186.3L442.4 186.3L443.1 186.3L443.8 186.3L444.5 186.3L445.2 186.3L445.9 186.3L446.7 186.3L447.3 186.3L448.0 186.3L448.7 186.3L449.4 186.3L450.2 186.3L450.9 186.3L451.6 186.3L452.3 186.3L453.0 186.3L453.8 186.3L454.5 186.3L455.2 186.3L455.9 186.3L456.6 186.3L457.3 186.3L458.0 186.3L458.7 186.3L459.4 186.3L460.1 186.3L460.8 186.4L461.5 185.6L462.3 185.6L463.0 185.6L463.7 185.6L464.4 185.6L465.1 185.6L465.9 185.6L466.5 185.6L467.2 185.6L467.9 185.6L468.6 185.6L469.3 185.6L470.0 185.6L470.8 185.6L471.5 185.6L472.2 185.6L472.9 185.6L473.6 185.6L474.4 185.6L475.1 185.6L475.8 185.6L476.5 185.6L477.2 185.6L477.9 185.6L478.6 185.6L479.3 185.6L480.0 185.6L480.7 185.6L481.4 185.6L482.2 185.6L482.9 185.6L483.6 185.6L484.3 185.6L485.0 185.6L485.7 185.6L486.4 185.6L487.1 185.6L487.8 185.6L488.5 185.6L489.2 185.6L489.9 185.6L490.7 185.6L491.4 185.6L492.1 185.6L492.8 185.6L493.5 185.6L494.2 185.6L495.0 185.6L495.7 185.6L496.4 185.6L497.1 185.6L497.8 185.6L498.5 185.6L499.2 185.6L499.9 185.6L500.6 185.6L501.3 185.6L502.1 185.6L502.8 185.6L503.5 185.6L504.2 185.6L504.9 186.0L505.6 186.0L506.3 186.0L507.0 186.0L507.7 186.0L508.4 185.7L509.1 185.7L509.8 185.7L510.5 185.7L511.3 185.5L512.0 185.4L512.7 185.4L513.4 185.4L514.1 185.4L514.8 185.0L515.6 184.3L516.3 184.0L517.0 184.0L517.7 183.9L518.4 183.9L519.1 183.9L519.8 183.9L520.5 183.1L521.2 183.1L521.9 182.6L522.7 182.5L523.4 181.6L524.1 181.3L524.8 181.2L525.5 181.2L526.2 181.2L526.9 181.2L527.6 181.2L528.3 180.3L529.0 177.2L529.8 173.8L530.5 173.8L531.2 173.1L531.9 171.8L532.6 181.5L533.4 181.7L534.1 181.7L534.8 181.7L535.5 181.7L536.2 181.7L536.9 181.7L537.6 181.7L538.3 181.7L539.0 181.7L539.7 181.7L540.4 181.7L541.1 181.7L541.8 182.7L542.6 182.7L543.3 182.7L544.0 182.7L544.7 182.7L545.4 187.8L546.1 188.7L546.8 188.7" fill="none" stroke="var(--cg-rest-soft, #d0ccd9)" stroke-width="1.5" stroke-dasharray="4 3"/>
-</svg>
-</div>
-<section id="many-cores-workers">
-<span id="id1"></span><span id="many-cores---workers"></span><h3>Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#many-cores-workers" title="Link to this heading">¶</a></h3>
-<p>The options and how they fit together are on <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a>.</p>
-<p>Threads help only the compiled kernels (1.85x on 4 cores on the MTC region, 50,000 households). The rest of
-a run is NumPy, Polars and Python that runs one call at a time, so threads stop near 1.6x however many cores
-there are. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks of households at the same time instead, so it is the
-same thing as the blocks below: <code class="docutils literal notranslate"><span class="pre">--workers</span></code> says how many run at once, <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> says how many blocks there are,
-and <code class="docutils literal notranslate"><span class="pre">--memory</span></code> bounds the run. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">auto</span></code> takes what the memory budget picks.</p>
-<div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 366" role="img" aria-label="A run with four workers. In the shared phase four processes each hold a quarter of the households and add up zone counts every shadow price round. In the blocks phase each of four blocks loads its quarter and runs the steps left. Combine puts the blocks together into one saved run.">
-  <defs><marker id="cg-wkhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-  <text class="cg-code" x="424" y="22" text-anchor="middle">choicegraph run --workers 4</text>
-  <text class="cg-name" x="24" y="74" text-anchor="start">Shared</text>
-  <rect class="cg-cmd" x="120" y="40" width="140" height="56" rx="10"/>
-  <text class="cg-name" x="190.0" y="65" text-anchor="middle">process 0</text>
-  <text class="cg-sub" x="190.0" y="84" text-anchor="middle">25% of households</text>
-  <rect class="cg-cmd" x="276" y="40" width="140" height="56" rx="10"/>
-  <text class="cg-name" x="346.0" y="65" text-anchor="middle">process 1</text>
-  <text class="cg-sub" x="346.0" y="84" text-anchor="middle">25% of households</text>
-  <rect class="cg-cmd" x="432" y="40" width="140" height="56" rx="10"/>
-  <text class="cg-name" x="502.0" y="65" text-anchor="middle">process 2</text>
-  <text class="cg-sub" x="502.0" y="84" text-anchor="middle">25% of households</text>
-  <rect class="cg-cmd" x="588" y="40" width="140" height="56" rx="10"/>
-  <text class="cg-name" x="658.0" y="65" text-anchor="middle">process 3</text>
-  <text class="cg-sub" x="658.0" y="84" text-anchor="middle">25% of households</text>
-  <text class="cg-sub" x="120" y="114" text-anchor="start">each process holds a quarter of the households; together they add up zone counts every shadow price round</text>
-  <text class="cg-name" x="24" y="184" text-anchor="start">Blocks</text>
-  <rect class="cg-cmd" x="120" y="150" width="140" height="56" rx="10"/>
-  <text class="cg-name" x="190.0" y="175" text-anchor="middle">block 0</text>
-  <text class="cg-sub" x="190.0" y="194" text-anchor="middle">25% of households</text>
-  <rect class="cg-cmd" x="276" y="150" width="140" height="56" rx="10"/>
-  <text class="cg-name" x="346.0" y="175" text-anchor="middle">block 1</text>
-  <text class="cg-sub" x="346.0" y="194" text-anchor="middle">25% of households</text>
-  <rect class="cg-cmd" x="432" y="150" width="140" height="56" rx="10"/>
-  <text class="cg-name" x="502.0" y="175" text-anchor="middle">block 2</text>
-  <text class="cg-sub" x="502.0" y="194" text-anchor="middle">25% of households</text>
-  <rect class="cg-cmd" x="588" y="150" width="140" height="56" rx="10"/>
-  <text class="cg-name" x="658.0" y="175" text-anchor="middle">block 3</text>
-  <text class="cg-sub" x="658.0" y="194" text-anchor="middle">25% of households</text>
-  <text class="cg-sub" x="120" y="224" text-anchor="start">each block loads its quarter of the households and runs every step left on it</text>
-  <path class="cg-arrow" d="M424,122 L424,146" marker-end="url(#cg-wkhead)"/>
-  <path class="cg-arrow" d="M424,232 L424,256" marker-end="url(#cg-wkhead)"/>
-  <text class="cg-name" x="24" y="294" text-anchor="start">Combine</text>
-  <rect class="cg-box" x="120" y="260" width="608" height="56" rx="10"/>
-  <text class="cg-name" x="134" y="285" text-anchor="start">One process</text>
-  <text class="cg-sub" x="134" y="304" text-anchor="start">puts the blocks' files together, adds up trip matrices, runs the steps that run once</text>
-  <path class="cg-arrow" d="M424,318 L424,338" marker-end="url(#cg-wkhead)"/>
-  <text class="cg-sub" x="424" y="356" text-anchor="middle">one saved run, as from one process</text>
-</svg>
-</div>
-<p>A household goes to a block by a keyed draw, so the split is the same in every run, and every draw in a run
-depends only on the seed, the step and the chooser: <strong>the choices are the same whatever the number of blocks and
-how many run at once</strong> (on 50,000 MTC households, 0 of 3,026,371 choices differ between one piece and 4 workers).
-The memory-mapped skim store is shared through the page cache, so each block costs about 0.5 GB beyond its own
-households. The blocks share the cores for their threads. With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> the run goes in blocks even when one piece
-would fit, because you asked for the cores; the number of blocks is the smallest one that is at least N and keeps the
-run inside the memory budget, and if N blocks at once do not fit the budget, fewer run at once and the run says so.</p>
-<p>Where households meet inside a step, the step runs in the shared phase. With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code>, the shared phase runs on N
-processes, as ActivitySim's multiprocessing does: each process holds the keyed share of the households that a block
-would, chooses for them, and every shadow price round adds up the zone counts of all N (a few small arrays), so each
-process works out the same prices, and the choices are those of one process (as are the saved shadow prices, but for
-rounding). Each process
-saves its share, and a block loads from the save of the one process that holds its households, so the number of blocks
-is a multiple of N (the run rounds it up when the memory budget picks it; with <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> you give, the shared phase
-uses the most processes up to N that divide your blocks). In a <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> the shared
-phase of every pass runs on the N processes the same way, and each pass reads the shadow prices that the pass before
-saved (every process saved the same ones). The shared phase runs in one process, and the plan says why, when it has a
-step where households meet that processes cannot add up yet (<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities or for choosers of no household, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>), or a python step that
-writes skims or reads household tables and writes whole ones.
-A project whose every step has households meet cannot be split, so <code class="docutils literal notranslate"><span class="pre">--workers</span></code> runs it in one piece and says so. A step that changes nothing in the
-world, such as the trip matrices file, runs once in the combine phase. In a <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> each pass
-runs the three phases again (see below). <code class="docutils literal notranslate"><span class="pre">--workers</span></code> is not for checkpoints (<code class="docutils literal notranslate"><span class="pre">--until</span></code>, <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>, <code class="docutils literal notranslate"><span class="pre">--from</span></code>).</p>
+<p>0 of 3,026,371 choices differ between the two runs of 50,000 households. The gain is less than four times because some work does not
+split, such as writing the trip matrices.</p>
 </section>
 <section id="less-memory-say-how-much-you-have">
-<span id="id2"></span><h3>Less memory: say how much you have<a class="headerlink" href="#less-memory-say-how-much-you-have" title="Link to this heading">¶</a></h3>
-<p>A run's peak memory grows with the number of households, because every step holds its tables. Tell choicegraph how
-much memory the run may use and it works out how to stay under it:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># local.yaml</span>
-<span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span><span class="w">          </span><span class="c1"># GB of the run's own memory (16, 16GB, or a percent of the machine's: 80%); the skims, which every process shares, are not counted</span>
-</pre></div>
-</div>
-<p>or <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">PROJECT</span> <span class="pre">--memory</span> <span class="pre">16</span></code> (also <code class="docutils literal notranslate"><span class="pre">16GB</span></code> or <code class="docutils literal notranslate"><span class="pre">80%</span></code>). With neither, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's memory; the run prints the figure and how it was worked out. If the whole
-run fits in one process it runs in one piece, as always. If it does not, the households are divided into blocks and
-only a few blocks are alive at a time, so the peak is set by the size of a block and not by the size of the region.
-A run has three phases: <strong>shared</strong>, <strong>blocks</strong> and <strong>combine</strong>.</p>
-<div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="How a run is split. Phase 1, shared: one process with every household runs the steps where households meet. Phase 2, blocks: households are split into B blocks, each a process, and N run at a time. Phase 3, combine: the blocks' files are merged and trip matrices added up. Inside a block, each step works through its choosers one chunk at a time, each chunk kept within chunk_mb. A run that fits the memory budget is one block, one process.">
-  <defs><marker id="cg-wmchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-  <rect class="cg-box" x="24" y="40" width="168" height="136" rx="10"/>
-  <text class="cg-name" x="38" y="66" text-anchor="start">1  Shared</text>
-  <text class="cg-sub" x="38" y="88" text-anchor="start">one process,</text>
-  <text class="cg-sub" x="38" y="104" text-anchor="start">every household</text>
-  <text class="cg-sub" x="38" y="128" text-anchor="start">steps where households</text>
-  <text class="cg-sub" x="38" y="144" text-anchor="start">meet: shadow prices,</text>
-  <text class="cg-sub" x="38" y="160" text-anchor="start">capacity, match</text>
-  <path class="cg-arrow" d="M194,108 L214,108" marker-end="url(#cg-wmchead)"/>
-  <rect class="cg-zone" x="216" y="24" width="330" height="216" rx="14"/>
-  <text class="cg-name" x="232" y="50" text-anchor="start">2  Blocks</text>
-  <text class="cg-sub" x="530" y="50" text-anchor="end">each block is a process</text>
-  <rect class="cg-cmd" x="226" y="98" width="56" height="64" rx="8"/>
-  <text class="cg-sub cg-strong" x="254.0" y="126" text-anchor="middle">block 0</text>
-  <text class="cg-sub" x="254.0" y="144" text-anchor="middle">runs</text>
-  <rect class="cg-cmd" x="290" y="98" width="56" height="64" rx="8"/>
-  <text class="cg-sub cg-strong" x="318.0" y="126" text-anchor="middle">block 1</text>
-  <text class="cg-sub" x="318.0" y="144" text-anchor="middle">runs</text>
-  <rect class="cg-cmd" x="354" y="98" width="56" height="64" rx="8"/>
-  <text class="cg-sub cg-strong" x="382.0" y="126" text-anchor="middle">block 2</text>
-  <text class="cg-sub" x="382.0" y="144" text-anchor="middle">runs</text>
-  <rect class="cg-wait" x="418" y="98" width="56" height="64" rx="8"/>
-  <text class="cg-sub cg-strong" x="446.0" y="126" text-anchor="middle">block 3</text>
-  <text class="cg-sub" x="446.0" y="144" text-anchor="middle">waits</text>
-  <rect class="cg-wait" x="482" y="98" width="56" height="64" rx="8"/>
-  <text class="cg-sub cg-strong" x="510.0" y="126" text-anchor="middle">block 4</text>
-  <text class="cg-sub" x="510.0" y="144" text-anchor="middle">waits</text>
-  <path class="cg-bracket" d="M226,88 L226,80 L410,80 L410,88"/>
-  <text class="cg-sub" x="318.0" y="74" text-anchor="middle">N at a time: --workers</text>
-  <text class="cg-sub" x="232" y="228" text-anchor="start">B blocks in all: --memory picks B</text>
-  <path class="cg-arrow" d="M548,108 L566,108" marker-end="url(#cg-wmchead)"/>
-  <rect class="cg-box" x="568" y="40" width="168" height="136" rx="10"/>
-  <text class="cg-name" x="582" y="66" text-anchor="start">3  Combine</text>
-  <text class="cg-sub" x="582" y="88" text-anchor="start">one process</text>
-  <text class="cg-sub" x="582" y="112" text-anchor="start">merge the blocks' files,</text>
-  <text class="cg-sub" x="582" y="128" text-anchor="start">add up trip matrices,</text>
-  <text class="cg-sub" x="582" y="144" text-anchor="start">run steps that run once,</text>
-  <text class="cg-sub" x="582" y="160" text-anchor="start">such as road assignment</text>
-  <path class="cg-zoomline" d="M226,162 L24,272"/>
-  <path class="cg-zoomline" d="M282,162 L736,272"/>
-  <rect class="cg-zone" x="24" y="272" width="712" height="150" rx="14"/>
-  <text class="cg-name" x="40" y="298" text-anchor="start">Inside a block: each step works through its choosers a chunk at a time</text>
-  <rect class="cg-done" x="40" y="330" width="80" height="46" rx="6"/>
-  <text class="cg-sub" x="80.0" y="358" text-anchor="middle">done</text>
-  <rect class="cg-done" x="124" y="330" width="80" height="46" rx="6"/>
-  <text class="cg-sub" x="164.0" y="358" text-anchor="middle">done</text>
-  <rect class="cg-done" x="208" y="330" width="80" height="46" rx="6"/>
-  <text class="cg-sub" x="248.0" y="358" text-anchor="middle">done</text>
-  <rect class="cg-cmd" x="292" y="330" width="80" height="46" rx="6"/>
-  <text class="cg-sub" x="332.0" y="358" text-anchor="middle">now</text>
-  <rect class="cg-box" x="376" y="330" width="80" height="46" rx="6"/>
-  <text class="cg-sub" x="416.0" y="358" text-anchor="middle">next</text>
-  <rect class="cg-box" x="460" y="330" width="80" height="46" rx="6"/>
-  <text class="cg-sub" x="500.0" y="358" text-anchor="middle">next</text>
-  <rect class="cg-box" x="544" y="330" width="80" height="46" rx="6"/>
-  <text class="cg-sub" x="584.0" y="358" text-anchor="middle">next</text>
-  <rect class="cg-box" x="628" y="330" width="80" height="46" rx="6"/>
-  <text class="cg-sub" x="668.0" y="358" text-anchor="middle">next</text>
-  <path class="cg-bracket" d="M292,384 L292,390 L372,390 L372,384"/>
-  <text class="cg-sub" x="332.0" y="406" text-anchor="middle">one chunk: its arrays stay within chunk_mb (256 MB)</text>
-  <text class="cg-sub" x="40" y="316" text-anchor="start">the choosers of one step, such as every tour for tour mode choice</text>
-</svg>
-</div>
-<p>The picker prefers one piece when its estimate fits. When it does not, it runs as many blocks at once as the cores
-(up to 8) and 85% of the budget allow, with at least 100,000 households in each block (each block pays a fixed cost
-to load its share and start its kernels); with no such pick it runs one block at a time, in the fewest blocks that
-fit. It counts all three phases, not only the blocks. Measured on the MTC region's 2,875,192 households with shadow
-pricing on, in an earlier measurement before the v0.1.0 benchmark (the MTC starter, no summaries, an 11-core Mac, memory summed over every live process; the v0.1.0 whole-region runs are in the table at the top):</p>
+<span id="less-memory-memory"></span><span id="less-memory---memory"></span><h2>Less memory: <code class="docutils literal notranslate"><span class="pre">--memory</span></code><a class="headerlink" href="#less-memory-say-how-much-you-have" title="Link to this heading">¶</a></h2>
+<p>A run's peak grows with the number of households, until it goes in blocks: then the size of a block sets it
+(<a class="reference internal" href="workers-memory-chunks.html#memory-memory"><span class="std std-ref">how it works</span></a>). All 2,875,192 households of the MTC region, with shadow pricing on, on
+an 11-core Mac (memory without the skims, added up over every process):</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1061,235 +841,19 @@ pricing on, in an earlier measurement before the v0.1.0 benchmark (the MTC start
 </tbody>
 </table>
 </div>
-<p>The choices, tables and shadow prices were the same as in one piece in every row.</p>
-<p>Below about 6 GB more blocks cannot help: the shared phase holds every household while location choice with shadow prices
-runs on one process, and the run prints that the shared phase alone is over the budget instead of refusing to start. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code> prints the pick without running anything, and after a run in blocks <code class="docutils literal notranslate"><span class="pre">run</span></code> prints each phase's real peak
-beside its estimate, which phase set the peak, and the memory a household took in the busiest block, so that a
-budget can be set with the real figure.</p>
-<p>The estimates are lines through measured runs of the MTC region (<code class="docutils literal notranslate"><span class="pre">FIGURES</span></code> in <code class="docutils literal notranslate"><span class="pre">core/parallel/budget.py</span></code>: a block costs 0.45 GB
-and 12 KB a household until its steps fill their chunks, then 1.7 GB and 5 KB a household). They are meant to be a
-little high, and a project whose steps are bigger or smaller than MTC's will see the real figures differ.</p>
-<p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> sets how many blocks run at once and <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">B</span></code> sets how many there are, whatever the budget picks:
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--blocks</span> <span class="pre">4</span> <span class="pre">--workers</span> <span class="pre">2</span></code> runs in four blocks, two at a time. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--blocks</span> <span class="pre">4</span></code> prints the plan first: which steps run together,
-which in blocks and which once. A step where households meet (shadow pricing, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>) ends the shared phase; if the shared phase makes tour or trip rows, the plan says that blocks will not bound the peak and which
-step does it, and the picker keeps the run in one piece.</p>
-<p>The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
-off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
-zones, set the peak: at 100,000 households two blocks at once are no better than one piece. Each block adds up its
-share of the summaries, and the combine phase puts the shares together. A python summary that reads a household table
-keeps the columns it reads whole in the combine phase: have it take other summaries instead (<code class="docutils literal notranslate"><span class="pre">summaries:</span> <span class="pre">[trips_by_zone]</span></code>,
-<a class="reference internal" href="models/summaries.html"><span class="std std-doc">Summaries</span></a>), or name the columns it needs (<code class="docutils literal notranslate"><span class="pre">reads:</span> <span class="pre">[trips.auto_distance]</span></code>) so that the combine
-phase loads only those. Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
-<p>The households are counted before the run from the file <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> names for <code class="docutils literal notranslate"><span class="pre">households</span></code> and <code class="docutils literal notranslate"><span class="pre">sample:</span></code>. A project
-whose households come from a python adapter or a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function cannot be counted, so a budget picks nothing for
-it: give <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>.</p>
-</section>
-<section id="a-demand-and-supply-loop-in-blocks">
-<h3>A demand and supply loop in blocks<a class="headerlink" href="#a-demand-and-supply-loop-in-blocks" title="Link to this heading">¶</a></h3>
-<p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> runs in blocks pass by pass. Each pass repeats the shared and blocks phases, and only what the next pass needs
-is carried from one to the next:</p>
-<div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" role="img" aria-label="A loop in blocks. Steps before the loop run once, together. Each pass runs the shared phase, then blocks K at a time, then the steps that run once, such as road assignment, and the next pass starts again from the same tables. After the last pass the blocks phase runs the steps after the loop, then combine makes one saved run.">
-  <defs><marker id="cg-lphead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-  <rect class="cg-box" x="24" y="40" width="150" height="92" rx="10"/>
-  <text class="cg-name" x="38" y="65" text-anchor="start">Before the loop</text>
-  <text class="cg-sub" x="38" y="84" text-anchor="start">steps before the loop,</text>
-  <text class="cg-sub" x="38" y="100" text-anchor="start">together, once</text>
-  <rect class="cg-zone" x="196" y="24" width="368" height="168" rx="14"/>
-  <text class="cg-name" x="212" y="46" text-anchor="start">Each pass of the loop</text>
-  <rect class="cg-cmd" x="212" y="62" width="104" height="64" rx="10"/>
-  <text class="cg-name" x="264.0" y="87" text-anchor="middle">Shared</text>
-  <text class="cg-sub" x="264.0" y="106" text-anchor="middle">together</text>
-  <rect class="cg-cmd" x="336" y="62" width="104" height="64" rx="10"/>
-  <text class="cg-name" x="388.0" y="87" text-anchor="middle">Blocks</text>
-  <text class="cg-sub" x="388.0" y="106" text-anchor="middle">K at a time</text>
-  <rect class="cg-box" x="460" y="62" width="92" height="64" rx="10"/>
-  <text class="cg-name" x="506.0" y="87" text-anchor="middle">Once-steps</text>
-  <text class="cg-sub" x="506.0" y="106" text-anchor="middle">assign roads</text>
-  <path class="cg-arrow" d="M318,94 L334,94" marker-end="url(#cg-lphead)"/>
-  <path class="cg-arrow" d="M442,94 L458,94" marker-end="url(#cg-lphead)"/>
-  <path class="cg-arrow" d="M506,128 C506,170 264,170 264,130" marker-end="url(#cg-lphead)"/>
-  <text class="cg-sub" x="385" y="182" text-anchor="middle">pass 2, 3 ... from the same tables as before the loop</text>
-  <rect class="cg-box" x="586" y="40" width="150" height="92" rx="10"/>
-  <text class="cg-name" x="600" y="65" text-anchor="start">After the last pass</text>
-  <text class="cg-sub" x="600" y="84" text-anchor="start">blocks for the steps</text>
-  <text class="cg-sub" x="600" y="100" text-anchor="start">after the loop, then</text>
-  <text class="cg-sub" x="600" y="116" text-anchor="start">combine</text>
-  <path class="cg-arrow" d="M176,86 L194,86" marker-end="url(#cg-lphead)"/>
-  <path class="cg-arrow" d="M566,86 L584,86" marker-end="url(#cg-lphead)"/>
-  <text class="cg-sub" x="661" y="152" text-anchor="middle">one saved run</text>
-</svg>
-</div>
-<p>The steps before the loop run once. In a pass, the shared phase runs the loop's steps up to the last step where households
-meet, the blocks run the household steps (each loads its share of the shared phase's save and leaves, so a pass needs the memory
-of a block, never of the region), and one more process adds up the trip matrices of the blocks, averages them with the
-earlier passes and runs the steps that run once a pass (the road assignment). It holds no household table. The run
-decides in the main process whether to go round again, and the blocks' saves of the last pass are put together once: the steps
-that come after the loop run in blocks from the last pass's save, so they see the roads of the last pass.</p>
-<p>What passes between the passes is only the skim versions, the averaged matrices, the shared phase's shadow prices, what the
-once-a-pass steps keep (the road assignment's last volumes) and the households skipped so far. Every pass starts from the tables as they were before the loop, and the draws belong to the
-step and the household, so each pass's <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> and the final tables are what one process makes (the sums of
-trips differ in the last digit, the order in which blocks are added). The saved blocks of a pass are replaced by those of
-the next, so a run keeps the blocks of one pass on disk at a time. A step that asks in a block for a result that only
-the shared phase holds (<code class="docutils literal notranslate"><span class="pre">iteration_before</span></code>) is refused, and so is a loop whose household steps come after a step that runs
-once a pass, or a project with two loops that both run after the shared phase. <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--blocks</span></code> says which.</p>
-</section>
-<section id="time-by-stage">
-<h3>Time by stage<a class="headerlink" href="#time-by-stage" title="Link to this heading">¶</a></h3>
-<div class="cg-figure">
-<svg role="img" aria-label="Seconds in each model stage. choicegraph is quicker than both ActivitySim setups at every stage except start-up, where both are quicker." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 730" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="730" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Seconds by model stage</text>
-<rect x="16" y="40" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="34.0" y="51.0" text-anchor="start">choicegraph</text>
-<rect x="226" y="40" width="12" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="244.0" y="51.0" text-anchor="start">ActivitySim</text>
-<rect x="436" y="40" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="454.0" y="51.0" text-anchor="start">ActivitySim with sharrow</text>
-<text x="232.0" y="97.0" text-anchor="end">Start-up and loading</text>
-<rect x="240" y="74" width="102.9" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="348.9" y="84" font-size="11">7.8</text>
-<rect x="240" y="88" width="42.1" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="288.1" y="98" font-size="11">3.2</text>
-<rect x="240" y="102" width="32.0" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="278.0" y="112" font-size="11">2.4</text>
-<text x="232.0" y="151.0" text-anchor="end">Accessibility</text>
-<rect x="240" y="128" width="1.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="246.8" y="138" font-size="11">0.1</text>
-<rect x="240" y="142" width="18.9" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="264.9" y="152" font-size="11">1.4</text>
-<rect x="240" y="156" width="36.9" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="282.9" y="166" font-size="11">2.8</text>
-<text x="232.0" y="205.0" text-anchor="end">Long-term choices</text>
-<rect x="240" y="182" width="28.3" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="274.3" y="192" font-size="11">2.1</text>
-<rect x="240" y="196" width="188.7" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="434.7" y="206" font-size="11">14.3</text>
-<rect x="240" y="210" width="149.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="395.4" y="220" font-size="11">11.3</text>
-<text x="232.0" y="259.0" text-anchor="end">Vehicles</text>
-<rect x="240" y="236" width="13.5" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="259.5" y="246" font-size="11">1.0</text>
-<rect x="240" y="250" width="42.4" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="288.4" y="260" font-size="11">3.2</text>
-<rect x="240" y="264" width="14.1" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="260.1" y="274" font-size="11">1.1</text>
-<text x="232.0" y="313.0" text-anchor="end">Daily pattern and mandatory tours</text>
-<rect x="240" y="290" width="29.5" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="275.5" y="300" font-size="11">2.2</text>
-<rect x="240" y="304" width="176.6" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="422.6" y="314" font-size="11">13.4</text>
-<rect x="240" y="318" width="113.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="359.4" y="328" font-size="11">8.6</text>
-<text x="232.0" y="367.0" text-anchor="end">School escorting</text>
-<rect x="240" y="344" width="14.8" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="260.8" y="354" font-size="11">1.1</text>
-<rect x="240" y="358" width="30.5" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="276.5" y="368" font-size="11">2.3</text>
-<rect x="240" y="372" width="26.6" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="272.6" y="382" font-size="11">2.0</text>
-<text x="232.0" y="421.0" text-anchor="end">Joint tours</text>
-<rect x="240" y="398" width="10.6" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="256.6" y="408" font-size="11">0.8</text>
-<rect x="240" y="412" width="51.8" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="297.8" y="422" font-size="11">3.9</text>
-<rect x="240" y="426" width="45.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="291.2" y="436" font-size="11">3.4</text>
-<text x="232.0" y="475.0" text-anchor="end">Non-mandatory tours</text>
-<rect x="240" y="452" width="30.3" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="276.3" y="462" font-size="11">2.3</text>
-<rect x="240" y="466" width="102.4" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="348.4" y="476" font-size="11">7.8</text>
-<rect x="240" y="480" width="60.4" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="306.4" y="490" font-size="11">4.6</text>
-<text x="232.0" y="529.0" text-anchor="end">Tour mode</text>
-<rect x="240" y="506" width="10.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="256.0" y="516" font-size="11">0.8</text>
-<rect x="240" y="520" width="63.0" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="309.0" y="530" font-size="11">4.8</text>
-<rect x="240" y="534" width="51.1" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="297.1" y="544" font-size="11">3.9</text>
-<text x="232.0" y="583.0" text-anchor="end">At-work subtours</text>
-<rect x="240" y="560" width="11.9" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="257.9" y="570" font-size="11">0.9</text>
-<rect x="240" y="574" width="19.8" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="265.8" y="584" font-size="11">1.5</text>
-<rect x="240" y="588" width="25.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="271.2" y="598" font-size="11">1.9</text>
-<text x="232.0" y="637.0" text-anchor="end">Trips</text>
-<rect x="240" y="614" width="79.0" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="325.0" y="624" font-size="11">6.0</text>
-<rect x="240" y="628" width="420.0" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="666.0" y="638" font-size="11">31.8</text>
-<rect x="240" y="642" width="328.2" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="574.2" y="652" font-size="11">24.8</text>
-<text x="232.0" y="691.0" text-anchor="end">Writing outputs</text>
-<rect x="240" y="668" width="4.8" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
-<text x="250.8" y="678" font-size="11">0.4</text>
-<rect x="240" y="682" width="17.7" height="12" rx="2" fill="var(--cg-rest, #9a96a6)"/>
-<text x="263.7" y="692" font-size="11">1.3</text>
-<rect x="240" y="696" width="19.3" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="265.3" y="706" font-size="11">1.5</text>
-</svg>
-</div>
-<p>The two engines split the work into different steps, so the stages group them.
-choicegraph takes about 8 s to start, against 2 to 3 s for ActivitySim.</p>
-</section>
-<section id="sharrow-s-first-run">
-<span id="sharrows-first-run"></span><h3>Sharrow's first run<a class="headerlink" href="#sharrow-s-first-run" title="Link to this heading">¶</a></h3>
-<p>The sharrow figures are for runs with its code already compiled. Compiling took about
-32 minutes over two runs. The first ran out of memory at 14.3 GB after 21 minutes. The
-second finished in 11 minutes and peaked at 6.7 GB.</p>
-</section>
-<section id="memory-on-macos">
-<h3>Memory on macOS<a class="headerlink" href="#memory-on-macos" title="Link to this heading">¶</a></h3>
-<p>On a Mac, the footprint that Activity Monitor shows includes large freed blocks that
-macOS keeps cached for reuse. In a run of the earlier commit <code class="docutils literal notranslate"><span class="pre">319700d</span></code> on an Apple M3 Pro
-it peaked at 0.76 GB, and at 0.38 GB with that cache off:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">MallocLargeCache</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>PROJECT
-</pre></div>
-</div>
-</section>
-<section id="memory-that-polars-has-freed-but-not-returned">
-<h3>Memory that Polars has freed but not returned<a class="headerlink" href="#memory-that-polars-has-freed-but-not-returned" title="Link to this heading">¶</a></h3>
-<p>On Linux too, and on macOS as far as the wheel shows, the step table's memory counts memory
-that Polars' allocator (jemalloc) has freed but not yet given back to the system. At 50,000
-households about a third of the table's figure between steps is this slack, so the table
-overstates what a run holds. <code class="docutils literal notranslate"><span class="pre">benchmarks/memory/</span></code> reports what is really held, table by
-table. The slack does not raise the run's peak.</p>
-<p>Setting the variable before Python starts makes jemalloc return it at once:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">_RJEM_MALLOC_CONF</span><span class="o">=</span>dirty_decay_ms:0,muzzy_decay_ms:0<span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>PROJECT
-</pre></div>
-</div>
-<p>At 50,000 households this took memory at <code class="docutils literal notranslate"><span class="pre">trip_modes</span></code> from 1.25 to 0.86 GB, for about 7%
-more run time, and it did not lower the peak. It is worth it only when several scenarios
-share a machine that is short of memory. choicegraph does not set it. The effect on macOS
-has not been measured.</p>
-</section>
-<section id="how-it-was-measured">
-<h3>How it was measured<a class="headerlink" href="#how-it-was-measured" title="Link to this heading">¶</a></h3>
+<p>The choices, tables and shadow prices were the same as in one piece in every row. The commit is older than the benchmark's above, so
+compare the rows with each other and not with that table.</p>
+<details>
+<summary>Memory that macOS and Polars hold but do not use</summary>
 <ul class="simple">
-<li><p><strong>Machine:</strong> Intel Xeon (model 173) at 2.3 GHz, 4 vCPU, 15.6 GB RAM, no swap,
-Linux, with nothing else running.</p></li>
-<li><p><strong>Versions:</strong> Python 3.13 and numba 0.68.1 for both; ActivitySim 1.6.0 with sharrow
-2.16.2 and openmatrix 0.3.5. openmatrix 0.4.0 breaks sharrow, and ActivitySim 1.6.0
-needs <code class="docutils literal notranslate"><span class="pre">numpy.NaN</span></code> put back under numpy 2.</p></li>
-<li><p><strong>Models:</strong> ActivitySim ran prototype_mtc's specs plus the models the starter project
-takes from prototype_mtc_extended, written by
-<code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/mtc_reference_configs.py</span></code>. Neither engine ran
-disaggregate accessibility, since no model reads it.</p></li>
-<li><p><strong>Settings:</strong> one process, one thread, shadow pricing on. choicegraph ran with its
-default settings, which give each step a 256 MB memory budget, and ActivitySim with
-chunking off. The three setups took turns, one run at a time.</p></li>
-<li><p><strong>Timing:</strong> the whole process, from launch to exit. Memory is resident memory (RSS).</p></li>
-<li><p><strong>Outputs:</strong> choicegraph logs every choice (reasons only when a run asks for them) and saves the world.
-ActivitySim saves checkpoints and writes CSV tables. With 25 zones
-the <a class="reference internal" href="skims.html"><span class="std std-doc">skims</span></a> are tiny, so a real region would change both time and memory.
-The outputs of the timed runs were not compared; parity is checked separately.</p></li>
+<li><p><strong>macOS</strong> keeps large freed blocks for reuse, and Activity Monitor counts them: a run of 5,000 households showed 0.76 GB, and
+0.38 GB with that cache off (<code class="docutils literal notranslate"><span class="pre">MallocLargeCache=0</span> <span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">PROJECT</span></code>).</p></li>
+<li><p><strong>Polars</strong> frees memory that its allocator has not yet given back to the system, so between steps the memory that a run prints is
+about a third too high at 50,000 households. The peak is right. To give it back at once, set
+<code class="docutils literal notranslate"><span class="pre">_RJEM_MALLOC_CONF=dirty_decay_ms:0,muzzy_decay_ms:0</span></code> before the command: a run then takes about 7% longer. That is worth it only
+when several scenarios share a machine that is short of memory. <code class="docutils literal notranslate"><span class="pre">benchmarks/memory/</span></code> reports what is really held, table by table.</p></li>
 </ul>
-<p>The figures, with ranges, stage times and memory samples, are in
-<a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_time_memory.json"><code class="docutils literal notranslate"><span class="pre">mtc_time_memory.json</span></code></a>.</p>
-</section>
+</details>
 </section>
 <section id="parity-with-activitysim">
 <h2>Parity with ActivitySim<a class="headerlink" href="#parity-with-activitysim" title="Link to this heading">¶</a></h2>
@@ -1716,17 +1280,8 @@ says how to rerun it.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#compiled-kernels">Compiled kernels</a></li>
-<li><a class="reference internal" href="#a-small-test-5-000-households-on-a-cloud-machine">A small test: 5,000 households on a cloud machine</a><ul>
 <li><a class="reference internal" href="#many-cores-workers">Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code></a></li>
-<li><a class="reference internal" href="#less-memory-say-how-much-you-have">Less memory: say how much you have</a></li>
-<li><a class="reference internal" href="#a-demand-and-supply-loop-in-blocks">A demand and supply loop in blocks</a></li>
-<li><a class="reference internal" href="#time-by-stage">Time by stage</a></li>
-<li><a class="reference internal" href="#sharrow-s-first-run">Sharrow's first run</a></li>
-<li><a class="reference internal" href="#memory-on-macos">Memory on macOS</a></li>
-<li><a class="reference internal" href="#memory-that-polars-has-freed-but-not-returned">Memory that Polars has freed but not returned</a></li>
-<li><a class="reference internal" href="#how-it-was-measured">How it was measured</a></li>
-</ul>
-</li>
+<li><a class="reference internal" href="#less-memory-say-how-much-you-have">Less memory: <code class="docutils literal notranslate"><span class="pre">--memory</span></code></a></li>
 <li><a class="reference internal" href="#parity-with-activitysim">Parity with ActivitySim</a><ul>
 <li><a class="reference internal" href="#same-random-draws-every-step">Same random draws, every step</a></li>
 <li><a class="reference internal" href="#the-whole-region">The whole region</a></li>
