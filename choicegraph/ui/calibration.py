@@ -76,6 +76,7 @@ def view(run: Path, loaded: "_Loaded | None") -> dict | None:
     keep = ("name", "description", "method", "reason", "kept", "notes", "apart", "few")
     return {
         **{k: about[k] for k in keep},
+        "loose": about.get("loose", []),  # a run saved before 0.3 has none
         "standing": _standing(about, run, loaded),
         "rows": len(every),
         "met": sum(r["met"] for r in every),
@@ -222,6 +223,7 @@ def _shifts(folder: Path, words: Words, loaded: "_Loaded | None") -> list[dict]:
             "lowest": float(s["lowest"]),
             "highest": float(s["highest"]),
             "at_limit": s["at_limit"] == "true",
+            "could_be_off": _number(s.get("could_be_off") or ""),
             "cells": cells.get(s["shift"], []),
         }
         for s in _rows(folder / "shifts.csv")
