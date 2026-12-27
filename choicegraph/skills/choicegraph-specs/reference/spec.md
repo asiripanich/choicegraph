@@ -430,6 +430,8 @@ utilities:
 - A key is a data reference of the chooser (`chooser.x`, or a linked entity's
   `hh.x`). Its name stands for it inside a parameter's `[...]`, in utilities, nest
   scales and `shadow_pricing:`, and nowhere else.
+- So `p.b[dest.area_type]` is refused in a destination model: the zone is what the chooser
+  picks. Write a term per value: `p.b_cbd * (dest.area_type == 'cbd')`.
 - With `values:`, the list of every value the data takes, `choicegraph lint` checks
   the coefficients file before any data is read: each value needs a matching row,
   with a cell for every alternative that has the term, and no row may name another

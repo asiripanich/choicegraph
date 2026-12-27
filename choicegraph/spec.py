@@ -68,6 +68,7 @@ from .spec_tree import (
     Ref,
     Term,
     attribute_tree,
+    by_alternative,
     is_constant_name,
     is_zero,
     one_line,
@@ -1471,6 +1472,14 @@ def _check_structure(model: ChoiceModel) -> None:
         raise SpecError(f"{model.name}: shadow_pricing: needs a destination model (alternatives_from)")
     if model.sample and not model.alternatives_from:
         raise SpecError(f"{model.name}: sample needs a destination model (alternatives_from)")
+    for read in model.param_reads if model.alternatives_from else ():
+        for key in read.index:
+            if isinstance(key, Ref) and by_alternative(key, model.od):
+                one = f"{'' if is_constant_name(read.name) else 'p.'}{read.name}_x"
+                raise SpecError(
+                    f"{model.name}: {read.text}: {key} differs by alternative, and a key of a coefficient or a constant "
+                    f"is one value per chooser; give each value a term, e.g. {one} * ({key} == 'x')"
+                )
     seen: set[str] = set()
     nest_names = {n.name for n in model.nests}
     for nest in model.nests:

@@ -22,6 +22,8 @@ can change between releases, and no compatibility shims are kept.
 - **A spec under `logsums:` that has a `sample:` of its own is refused by `choicegraph lint` and before the run**, with what
   to do. It passed lint and stopped in the middle of the run. A logsum that another model reads is worked out over
   every alternative.
+- **A coefficient or a constant indexed by a column of the alternative is refused by `choicegraph lint`**, such as `p.b[dest.area_type]`
+  in a destination model, and the message shows how to write it. It passed lint and stopped the run with an error from Python.
 
 ## 0.3.1 (2026-12-27)
 
