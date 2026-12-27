@@ -117,7 +117,8 @@ can change between releases, and no compatibility shims are kept.
   number of passes too.
 - **Codes that start with a zero show as they are in the Results tab.** A summary by county showed `06075` as 6,075; the saved CSV was right.
 - **A number typed over one that was just put in a blank cell is saved whole.** In the browser app's tables, `-0.7` typed while the number before was
-  still being saved could end in the file as `-0`. The same happened over a cell that was just emptied.
+  still being saved could end in the file as `-0`. The same happened over a cell that was just emptied, and in a row whose
+  numbers had just become equal, which the table then drew as one.
 
 ## 0.3.1 (2026-12-27)
 

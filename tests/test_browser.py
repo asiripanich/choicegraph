@@ -315,14 +315,12 @@ def type_over(page, written, box, typed: list[str], first_saved: str) -> None:
     assert box.input_value() == typed[-1]
 
 
-@pytest.mark.parametrize("was, typed", [("", "5"), ("-0.35", "")])
-def test_a_number_typed_while_its_blank_cell_is_filled_or_emptied_is_the_one_kept(
-    app, page, city, monkeypatch, was, typed
-):
+def types_over(app, page, city, monkeypatch, label: str, was: str, typed: str) -> None:
+    """Type a number in a cell of the table, and -0.7 over it while the first is being saved: -0.7 is the one kept."""
     go_on, edit = threading.Event(), app.workspace.edit
     monkeypatch.setattr(app.workspace, "edit", lambda *a: go_on.wait(10) and edit(*a))
     go(page, app, "travel.tour_mode")
-    cell = page.get_by_label(re.compile("^B bike dist, " + ("Bike" if was else "Walk")))
+    cell = page.get_by_label(re.compile(f"^{label}"))
     cell.click()
     assert cell.input_value() == was
     page.keyboard.press("Delete")
@@ -334,9 +332,25 @@ def test_a_number_typed_while_its_blank_cell_is_filled_or_emptied_is_the_one_kep
     sees(page, "1 number changed", ".savebar")
     page.keyboard.type(".7")
     page.keyboard.press("Enter")
-    page.wait_for_timeout(500)
-    row = next(line for line in (city / CSV).read_text().splitlines() if line.startswith("b_bike_dist"))
-    assert "-0.7" in row and cell.input_value() == "-0.7"
+    for _ in range(100):
+        if ",-0.7," in (city / CSV).read_text(encoding="utf-8"):
+            break
+        page.wait_for_timeout(50)
+    assert ",-0.7," in (city / CSV).read_text(encoding="utf-8") and cell.input_value() == "-0.7"
+
+
+@pytest.mark.parametrize("option, was, typed", [("Walk", "", "5"), ("Bike", "-0.35", "")])
+def test_a_number_typed_while_its_blank_cell_is_filled_or_emptied_is_the_one_kept(
+    app, page, city, monkeypatch, option, was, typed
+):
+    types_over(app, page, city, monkeypatch, f"B bike dist, {option}", was, typed)
+
+
+def test_a_number_typed_while_the_one_before_makes_its_row_all_equal_is_the_one_kept(app, page, city, monkeypatch):
+    csv = city / CSV
+    text = csv.read_text(encoding="utf-8")
+    csv.write_text(text.replace("b_one_car,,,-0.4,,,,,,,", "b_one_car,,,1,1,1,1,1,1,2,"), encoding="utf-8")
+    types_over(app, page, city, monkeypatch, "B one car, Bike", "2", "1")
 
 
 @pytest.mark.parametrize("typed", [["7", "20"], ["7", "5"], ["7", "6", "7"]])

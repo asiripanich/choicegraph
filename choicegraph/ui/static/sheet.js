@@ -237,7 +237,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const number = (ids, label, more) => html`<${Num} key=${boxOf(ids)} cells=${ids.map(numbers.at)} label=${label} edit=${edit} locked=${locked} ...${more || {}} />`;
   // whether the term does anything for one of a head's options: what it is multiplied by may be 0 there
   const touches = (ref, h) => sheet.columns.slice(h.from, h.from + h.count).some((c) => !ref.off.includes(c.id));
-  const td = (ids, h, ref, name) => {
+  const td = (ids, h, ref, name, save = edit) => {
     const real = ids.filter((c) => c >= 0);
     const on = touches(ref, h);
     const some = real.length && real.length < ids.length;  // a nest where only some options have a number
@@ -245,11 +245,11 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const colour = (v) => on ? shade(v, ref, numbers.scale) : "transparent";
     const of = some ? html`<span class="of">${real.length} of ${ids.length}</span>` : null;
     const blank = ids.filter((c) => c < NO_CELL);
-    if (!real.length) return blank.length ? html`<span class="td">${number(blank, label, { narrow })}</span>` : html`<${Empty} />`;
+    if (!real.length) return blank.length ? html`<span class="td">${number(blank, label, { narrow, edit: save })}</span>` : html`<${Empty} />`;
     const values = real.map((c) => numbers.at(c).value);
     const lo = Math.min(...values);
     const hi = Math.max(...values);
-    if (lo === hi || real.length === 1) return html`<span class=${`td${of ? " part" : ""}`} style=${`background: ${colour(values[0])}`}>${number(real, label, { narrow })}${of}</span>`;
+    if (lo === hi || real.length === 1) return html`<span class=${`td${of ? " part" : ""}`} style=${`background: ${colour(values[0])}`}>${number(real, label, { narrow, edit: save })}${of}</span>`;
     return html`<span class=${`td${of ? " part" : ""}`} style=${`background: ${lo * hi < 0 ? "transparent" : colour((lo + hi) / 2)}`}><button class="many" title="They differ inside this group: click to see each" onClick=${h.flip}>${fmt(lo, 1)} to ${fmt(hi, 1)}</button>${of}</span>`;
   };
   // the options that a row of one number holds for, in a few words, and all of their names
@@ -275,7 +275,9 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     }
     if (ref.span === "first") return html`${td([cells[0]], heads[0], ref, label)}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
     const each = heads.map((h) => ({ h, cells: cells.slice(h.from, h.from + h.count) }));
-    const cell = ({ h, cells: some }) => td(some, h, ref, label);
+    // a row stays as it is while its cells are edited: joined at once, it would take away the box that is typed in
+    const save = (...its) => { setSplit((s) => ({ ...s, [id]: true })); return edit(...its); };
+    const cell = ({ h, cells: some }) => td(some, h, ref, label, save);
     // a run of columns that hold one value is one number, unless the row was split
     const real = cells.filter((c) => c >= 0);
     const full = each.map((e) => e.cells.every((c) => c >= 0));
