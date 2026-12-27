@@ -38,9 +38,8 @@ loop cannot go on to another step; open it again.
 A model with named alternatives, nested or not, works. So does a destination model, a
 choice among entities (households choosing a zone to live in), and a model of one
 of those that reads another model's logsum. So does a step whose model kind is one plain
-choice underneath (see [model kinds](#model-kinds)). A model of another shape, such as CDAP,
-a kind that does not say it is one choice per chooser (it makes rows, or draws in rounds),
-raises an error naming the kind instead of a wrong answer.
+choice underneath, or that says how to give one chooser's part of a larger choice, such as CDAP
+(see [model kinds](#model-kinds)). Any other kind raises an error that names it, instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
 with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and
