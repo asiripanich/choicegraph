@@ -1,5 +1,5 @@
-"""examples/brisbane: its models read as they should, who counts as having travelled together, a synthetic population and jobs that add
-up to what is known, and a build that says so when a publisher has replaced a file. The data are downloads, so the build itself is not
+"""examples/brisbane: its models read as they should, who counts as having travelled together, people and jobs that add up to what
+the census knows, and a build that says so when a publisher has replaced a file. The data are downloads, so the build itself is not
 run here (docs/brisbane-reproduce.md)."""
 
 import shutil
@@ -65,33 +65,96 @@ def test_the_fitted_values_belong_to_the_models_of_a_run(name, tmp_path, capsys)
     assert "no problems" in capsys.readouterr().out
 
 
-def test_a_synthetic_population_adds_up_to_what_is_known(scripts):
+def test_the_people_add_up_to_the_census_of_each_zone(scripts):
     import population
 
     at = {"zone_id": [1, 2], "x": [0.0, 5000.0], "y": [0.0, 0.0]}
-    zones = pl.DataFrame(at | {"sa2": [10, 10], "council": ["Here"] * 2, "residents": [900, 300]})
-    area = pl.DataFrame(at | {"sa1": [11, 21]})
-    # who lives in the six households that the survey asked, by age; the third has no first person
-    ages = {1: [70], 2: [40, 38], 3: [35, 33, 8, 4], 4: [30], 5: [50, 48, 20, 19], 6: [72, 70]}
+    # who lives in the seven households that the survey asked, by age; the third has no first person, the seventh one parent
+    ages = {1: [77], 2: [40, 38], 3: [37, 32, 7, 2], 4: [32], 5: [52, 47, 22, 17], 6: [72, 77], 7: [42, 12]}
     homes = pl.DataFrame(
-        {"household_id": list(ages), "home_sa1": [11, 11, 21, 21, 11, 21], "hhsize": [1, 2, 4, 1, 4, 2]}
+        {
+            "household_id": list(ages),
+            "home_sa1": [11, 11, 21, 21, 11, 21, 11],
+            "hhsize": [len(a) for a in ages.values()],
+        }
     )
     homes = homes.with_columns(num_workers=pl.lit(1), bikes=pl.lit(0), weight=pl.lit(10.0))
-    rows = [(h, n + (h == 3), age) for h, who in ages.items() for n, age in enumerate(who, 1)]
-    same = [pl.lit(1).alias(c) for c in ("sex", "licence", "pemploy", "ptype", "school_segment", "industry")]
-    people = pl.DataFrame(rows, schema=["household_id", "PNUM", "age"], orient="row").with_columns(same)
-    share = pl.DataFrame({"sa2": [10], "children": [0.2], "working_age": [0.7], "older": [0.1]})
+    rows = [(h, n + (h == 3), age, 1 if n == 1 else 3) for h, who in ages.items() for n, age in enumerate(who, 1)]
+    same = [pl.lit(1).alias(c) for c in ("sex", "licence", "ptype", "school_segment", "industry")]
+    people = pl.DataFrame(rows, schema=["household_id", "PNUM", "age", "pemploy"], orient="row").with_columns(same)
+    # a region that these households can make: so many of each in the first zone and in the second
+    each = population.members(homes, people).sort("household_id").select(population.KNOWN).to_numpy()
+    many = [[300, 100, 50, 60, 40, 80, 120], [20, 90, 150, 100, 60, 10, 5]]
+    known = pl.DataFrame(many @ each, schema=population.KNOWN).select(
+        pl.lit(pl.Series([1, 2])).alias("zone_id"), pl.all()
+    )
 
-    h, p = population.make(zones, area, homes, people, share)
-    lives = p.join(h, on="household_id").group_by("home_zone_id").len().sort("home_zone_id")["len"].to_list()
-    assert lives == pytest.approx([900, 300], abs=5)
-    assert (p["age"] < 15).mean() == pytest.approx(0.2, abs=0.01)
-    assert (p["age"] >= 65).mean() == pytest.approx(0.1, abs=0.01)
+    h, p = population.make(pl.DataFrame(at), pl.DataFrame(at | {"sa1": [11, 21]}), homes, people, known)
+    made = population.members(h, p).group_by(zone_id="home_zone_id").agg(pl.col(population.KNOWN).sum()).sort("zone_id")
+    off = made.select(population.KNOWN).to_numpy() - known.select(population.KNOWN).to_numpy()
+    assert abs(off).max() <= 12  # of up to 700 people
+    assert made["one_parent"].to_list() == pytest.approx([120, 5], abs=3)
     first = p.group_by("household_id").agg(pl.col("PNUM").min(), pl.col("PNUM").max().alias("last"), n=pl.len())
     assert first.filter((pl.col("PNUM") != 1) | (pl.col("last") != pl.col("n"))).is_empty()
     # the survey's rows in another order make the same people
-    again = population.make(zones, area, homes.sample(fraction=1, shuffle=True, seed=1), people, share)
+    mixed = homes.sample(fraction=1, shuffle=True, seed=1)
+    again = population.make(pl.DataFrame(at), pl.DataFrame(at | {"sa1": [11, 21]}), mixed, people, known)
     assert again[0].equals(h) and again[1].equals(p)
+
+
+def _counted(zone_id: int, ages: list[int], **more: int) -> dict[str, int]:
+    """What the census counts of a zone, as census.counts gives it: 100 homes of two people if nothing else is said."""
+    import census
+
+    sizes = dict.fromkeys(census.HOMES, 0) | {"size_2": 100}
+    rest = {"one_parent": 0, "workers": 100, "told": 200, "students": 10, "elsewhere": 0}
+    return {"zone_id": zone_id} | dict(zip(census.PEOPLE, ages, strict=True)) | sizes | rest | more
+
+
+def test_the_census_is_brought_to_the_people_of_today(scripts):
+    """Four zones of a suburb: a plain one, one with a prison, one where nobody lived in 2021, and one without anybody."""
+    import census
+
+    plain = [0, 0, 0, 0, 50, 50, 50, 50, 0, 0]
+    prison = [0, 0, 0, 0, 350, 350, 50, 50, 0, 0]
+    counted = pl.DataFrame(
+        [
+            _counted(1, plain),
+            _counted(2, prison, elsewhere=620),
+            _counted(3, [0] * 10, size_2=0, workers=0, told=0, students=0),
+            _counted(4, [0] * 10, size_2=0, workers=0, told=0, students=0),
+        ]
+    )
+    zones = pl.DataFrame({"zone_id": [1, 2, 3, 4], "sa2": [10] * 4, "residents": [220, 880, 500, 0]})
+    share = pl.DataFrame({"sa2": [10], "children": [0.0], "working_age": [1.0], "older": [0.0]})
+    known = census.now(zones, counted, share, students=0.05)
+    people = known.select(pl.sum_horizontal(census.PEOPLE)).to_series().to_list()
+    assert people[0] == pytest.approx(220) and people[3] == 0
+    assert (
+        220 <= people[1] < 600
+    )  # most of the 600 more than its homes have members are left out: at least those in the middle
+    assert known["age_25"][1] < 0.6 * people[1]  # and they are of the ages that the zone has too many of
+    assert people[2] > 0 and known["workers"][2] > 0  # like the rest of the suburb
+    assert known["students"].sum() == pytest.approx(0.05 * sum(people))
+    homes = known.select(pl.sum_horizontal(census.HOMES)).to_series()
+    assert homes[0] == pytest.approx(110)
+
+
+def test_people_leave_the_car_at_a_station_near_home(scripts):
+    """Home, a station 10 minutes from it, and one in the city, 30 minutes by car and 5 more on board from where they are going."""
+    pytest.importorskip("aequilibrae")
+    import numpy as np
+    import skims
+
+    home, near, city, work = range(4)
+    drive, ride = np.zeros((4, 4)), {k: np.zeros((4, 4)) for k in ("ride", "wait", "walk", "boards")}
+    drive[home, [near, city]] = 10, 30
+    ride["ride"][[near, city], work] = 35, 5
+    ride["boards"][[near, city], work] = 1
+    out = skims.through(drive, ride, np.array([near, city]), back=False)
+    assert (out["DRIVE"][home, work], out["RIDE"][home, work]) == (10, 35)
+    back = skims.through(drive.T, {k: m.T for k, m in ride.items()}, np.array([near, city]), back=True)
+    assert (back["DRIVE"][work, home], back["RIDE"][work, home]) == (10, 35)
 
 
 def test_the_jobs_add_up_to_the_census_and_the_council(scripts):

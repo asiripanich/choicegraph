@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 25 models on the years 2017 to 2024: 1,304 coefficients, in eight estimations that take 6 minutes together.
+fitted 25 models on the years 2017 to 2024: 1,303 coefficients, in eight estimations that take 7 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go and when they work, which read how easy each zone is to reach. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -30,11 +30,11 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 
 | For a tour to work | feels like | likely between |
 | --- | ---: | ---: |
-| a minute walking to a stop or waiting there | 1.6 minutes on board | 1.2 and 2.0 |
-| a minute walking the whole way | 2.3 minutes | 1.8 and 2.9 |
-| 10 km of driving, beside its time | 5 minutes | 4 and 7 |
-| transit since Covid, to someone who walks to the stop | 24 minutes **more** | 17 and 32 |
-| fares of 50 cents, since August 2024 | 14 minutes **less** | 4 and 25 |
+| a minute walking to a stop or waiting there | 1.8 minutes on board | 1.4 and 2.4 |
+| a minute walking the whole way | 3.1 minutes | 2.5 and 4.0 |
+| 10 km of driving, beside its time | 11 minutes | 9 and 14 |
+| transit since Covid, to someone who walks to the stop | 31 minutes **more** | 22 and 44 |
+| fares of 50 cents, since August 2024 | 21 minutes **less** | 7 and 37 |
 
 - **Some of these are uncertain.** The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year, which [the calibration](brisbane-calibration.md) uses, will tell more.
@@ -59,10 +59,10 @@ gets a high one easily, so compare it only between versions of the same model.
 | Adults, children or both | `days` | 6,415 | 24 | 0.60 |
 | Who comes along | `days` | 6,415 | 10 | 0.28 |
 | Other tours | `days` | 57,339 | 83 | 0.75 |
-| Mode of a tour, also from work | `modes` | 63,531 | 192 | 0.52 |
+| Mode of a tour, also from work | `modes` | 63,530 | 192 | 0.53 |
 | Mode of a trip | `modes` | 148,518 | 57 | 0.51 |
 | School | `destinations` | 12,269 | 24 | 0.56 |
-| Workplace | `destinations` | 17,248 | 16 | 0.30 |
+| Workplace | `destinations` | 17,248 | 15 | 0.33 |
 | Where other tours go, alone or together | `destinations` | 32,834 | 50 | 0.50 |
 | Where tours from work go | `destinations` | 884 | 16 | 0.57 |
 | Where stops are | `trips` | 22,665 | 41 | 0.42 |
@@ -86,12 +86,12 @@ gets a high one easily, so compare it only between versions of the same model.
 | A constant runs far below zero | almost nobody in the survey chose it | made it unavailable, or held it at a small share |
 | "Too few choices tell" | under 10 people chose it, or could have | left it at its starting value |
 | "Only moves together with others" | two terms say the same thing | took one out, or left it at its starting value |
+| A long way makes a workplace a little more attractive | past 25 km few people work, and other terms say how far they go | held it at 0 |
 | How easy a place is to reach counts more than 1, or less than 0 | the model would react the wrong way to a new road | held it at 1 |
 | A nest's scale is 0 or 1 | the options are the same, or have nothing in common | took the nest out |
 
 ## What is not right yet
 
-- **Waiting in the trip mode model.** It counts for less than a minute on board there, and in the tour mode model for more.
 - **Two terms of the stops model** say nothing: how much a stop adds to the way, on top of how far it is from both ends.
 
 ## What was left out
