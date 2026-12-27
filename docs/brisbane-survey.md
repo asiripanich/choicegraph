@@ -47,4 +47,6 @@ Every survey has traps like these. Count each thing in two ways before you trust
   the models that need the whole day.
 - **Which hour a tour ends in.** For the models it is the hour that the last trip home leaves, and not the one it gets there.
 - **An answer that the day contradicts.** 55 of the 35,000 people who drove alone answered that they have no licence. We believe the day.
+- **One answer in two spellings.** Where only the suburb was known, the file of 2020-21 writes `Suburb centroid`, and older ones
+  `Suburb Centroid`. Compare words without their capitals, or list every answer that a column has.
 - **A place that is only roughly known.** The tour counts for how often people travel, and not for where they go.

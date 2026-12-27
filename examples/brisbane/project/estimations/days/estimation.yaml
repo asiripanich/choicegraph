@@ -16,3 +16,6 @@ parameters:   # each coefficient by itself
 - {rows: {non_mandatory_tour_frequency: "*"}, group: each}
 fixed:
   cdap: ["share*", "asc[*/H]"]   # shares, not coefficients; and the base
+  # of the 104 students who had a workplace and a school that day, nobody only worked. So `student` has no best value: the higher
+  # the better, all together. One is held, high enough that the others fit within half a unit of log-likelihood of the best
+  mandatory_tour_frequency: ["student[school1]"]
