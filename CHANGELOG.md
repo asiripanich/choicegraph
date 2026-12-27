@@ -108,6 +108,8 @@ can change between releases, and no compatibility shims are kept.
   before, and a click on one of them could open that of the new run.
 - **Compare: the list of decisions no longer says "Nothing changed." when something did.** A change that rounds to 0.0 points, such as one tour of
   40,000, and one in the tables by zone alone, are now said to be that.
+- **A number like `1e-3` can be typed for a setting in the browser app.** It was refused ("the edit did not read back as meant"), though the
+  files take it.
 
 ## 0.3.1 (2026-12-27)
 
