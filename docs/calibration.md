@@ -259,7 +259,7 @@ In the [browser app](ui.md#a-calibration), the same is a button: **Carry on from
 
 - **The coefficients.** A shift goes on only if its cells hold the values it started from. When you accepted the result or edited
   the CSV since, a shift would count twice, so it starts from 0 again; when that is so for every shift, `--resume` is refused.
-- **The calibration.** If its targets, its method, its limits or the run's options are not as they were, the output names what changed, and what
+- **The calibration.** If its targets, its method, its limits, a summary under `watch:` or the run's options are not as they were, the output names what changed, and what
   the passes had shown is dropped. Only the shifts are taken over.
 - **Everything else.** The pass that is run once more must give the values it gave before. If it does not, the project or its
   data has changed, and the calibration starts over in the same way.

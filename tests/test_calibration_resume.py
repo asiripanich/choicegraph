@@ -168,6 +168,21 @@ def test_one_that_starts_over_keeps_its_own_values_before(two):
     assert before() == of_150
 
 
+def test_what_is_watched_since_has_its_values_before(city, capsys):
+    """The first pass stopped after the models that the target needs, so it has none for a summary named only now."""
+    _tighter(city)
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text(file.read_text().replace("watch: [modes_by_income]\n", ""))
+    assert main(["calibrate", "modes", str(city), "--passes", "1", *OPT]) == 0
+    file.write_text(file.read_text() + "watch: [modes_by_income]\n")
+    said = "what is only reported (modes_by_income)"
+    assert _stopped(city).changed == [said]
+    assert main(["calibrate", "modes", str(city), "--resume", "--passes", "2"]) == 0
+    assert f"changed since: {said}" in capsys.readouterr().out
+    watched = pl.read_csv(city / "runs" / "modes" / "calibration" / "watch" / "modes_by_income.csv")
+    assert watched["count_before"].sum() == watched["count_after"].sum() > 0
+
+
 def test_shifts_already_accepted_are_not_added_twice(two, capsys):
     assert main(["calibrate", "modes", str(two), "--accept"]) == 0
     said = "the coefficients its shifts move are not the ones it started from (accepted since, or edited)"
