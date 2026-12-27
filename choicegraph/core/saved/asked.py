@@ -44,7 +44,9 @@ class Asked:
         """The choices weighed, and what is not as the run had it."""
         found, call, priced = self._compute(choices, lambda call, some: call.weigh(some, self.inside, rivals, draws))
         notes = self._differs(found, choices, priced, call.warnings if self.detail else [])
-        if call.drawn_again and choices.height > EACH:
+        # of one choice, only where all its options are there and do not add up to 1: the rest is the chance to draw again
+        short = rivals is None and found.places["prob"].sum() < (1 - SAME) * choices.height
+        if call.drawn_again and (choices.height > EACH or short):
             notes.append(call.drawn_again)
         return found, notes
 

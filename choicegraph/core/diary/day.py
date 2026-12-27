@@ -29,6 +29,7 @@ from dataclasses import dataclass, field, replace
 
 import polars as pl
 
+from ...data import key_text
 from ..packages.decl import HOUSEHOLDS
 from ..project import Project
 from .minutes import Leg, Placed, placed
@@ -153,7 +154,7 @@ def _tours(run: OpenRun, part: Project) -> list[Tour]:
     out = []
     for row in rows.sort(rows.columns[0]).iter_rows(named=True):
         key = row[run.decl.entities[t.tours].key]
-        own = _int(row.get(person or ""))
+        own, over = _int(row.get(person or "")), _int(row.get(parent or ""))
         out.append(
             Tour(
                 key,
@@ -162,7 +163,7 @@ def _tours(run: OpenRun, part: Project) -> list[Tour]:
                 _text(row.get(CATEGORY)),
                 _text(row.get(TOUR_MODE)),
                 _int(row.get(zone or "")),
-                _int(row.get(parent or "")),
+                None if over == key else over,  # as some files say of a tour that has none
                 _int(row.get(START)),
                 _int(row.get(END)),
             )
@@ -203,7 +204,7 @@ def _trips(run: OpenRun, part: Project, tours: Mapping[int, Tour], notes: list[s
             minutes,
             _text(row.get(MODE)),
             _text(row.get(PURPOSE)),
-            row.get(OUTBOUND) is not False,
+            row.get(OUTBOUND) is None or bool(row[OUTBOUND]),  # 0 and 1 in some files
             i if row.get(NUMBER) is None else int(row[NUMBER]),
             row.get(USES_CAR),
             None if hour is None else run.hours.get(hour),
@@ -311,4 +312,4 @@ def _named(trips: Collection[int]) -> str:
 
 
 def _text(value: object) -> str | None:
-    return None if value is None else str(value)
+    return None if value is None else key_text(value)

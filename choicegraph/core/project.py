@@ -34,7 +34,7 @@ import time
 import weakref
 from collections.abc import Callable
 from dataclasses import replace
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -903,13 +903,22 @@ class Project:
         part._held = self._held.part(lambda entity: part._keys(entity) if entity in rows else None)
         return part
 
+    @cached_property
+    def _of_no_household(self) -> World:
+        """The tables of the saved run that belong to no household, read once for all that `_of_household` gives."""
+        assert self._saved_run is not None
+        others = dict.fromkeys(self.declarations.entities.keys() - partitioned_entities(self.declarations))
+        return World.load(Layout.of(self._saved_run).world, self.declarations, only=others, streams=self.streams)
+
     def _of_household(self, key: int) -> "Project":
         """The saved run that this project was loaded from, with the rows of one household and what belongs to it, read from
         the run's folder now; the tables that belong to no household are whole. A copy that shares everything else, so
         a project loaded without its tables (`_load(only={})`) gives one household after another."""
         assert self._saved_run is not None and self._read_back is not None, "a saved run, loaded to be read"
         here, part = Layout.of(self._saved_run), copy.copy(self)
-        part.world = World.load(here.world, self.declarations, households=[key], streams=self.streams)
+        mine = dict.fromkeys(partitioned_entities(self.declarations))
+        part.world = World.load(here.world, self.declarations, households=[key], only=mine, streams=self.streams)
+        part.world.borrow(self._of_no_household)
         part.world.skim_catalog, part.world.zones = self.world.skim_catalog, self.world.zones
         made = {
             "extra": [],

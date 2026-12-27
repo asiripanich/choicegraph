@@ -49,7 +49,7 @@ def nearest(block: dict, folders: Sequence[Path]) -> dict:
     zones = block.get("zones")
     if not isinstance(zones, str):
         return block
-    path = Path(zones).expanduser()
+    path = Path(os.path.expanduser(zones))
     at = next((folder for folder in folders if (folder / path).is_file()), folders[0])
     if at == folders[0] or path.is_absolute():
         return block
@@ -68,7 +68,7 @@ def parse(raw: Mapping[str, str | None] | None, folders: Sequence[Path], options
         return None
     if "zones" not in given:
         raise SpecError(f"{KEY}: needs zones:, the GeoJSON file with the shapes of the zones")
-    path = Path(given["zones"]).expanduser()
+    path = Path(os.path.expanduser(given["zones"]))
     own, *others = (Path(folder) / path for folder in folders)
     moved = [inputs_folder(folders[0], options).joinpath(*path.parts[1:])] if path.parts[:1] == ("inputs",) else []
     return ZoneMap(tuple(dict.fromkeys([own, *moved, *others])), given.get("id"), given.get("credit", ""))

@@ -58,7 +58,7 @@ class Households:
         runs = self._runs()
         if not runs:
             return {"run": None, "runs": [], "rows": [], "of": 0, "page": 0, "pages": 0, "sort": sort, "find": find}
-        run, sort, page = run or runs[0]["name"], sort or RARE, max(page, 0)
+        run, sort, page = run or runs[0]["name"], sort or RARE, min(max(page, 0), 10**9)
         if sort not in SORTS:
             raise SpecError(f"sort is one of {', '.join(SORTS)}, not {sort!r}")
         with self._run(run) as r:
@@ -140,7 +140,7 @@ class Households:
             step = r.options.step(c.model)
             took = took_in_words(words, r.places, r.options.of(c.model, c.option), step.label if step else c.model)
             below = r.rarity.below(c.model, c.chance)
-            title = asks(words, step.label if step else c.model)
+            title = asks(words, step.label if step else c.model, c.model)
             out["rare"] = {"model": c.model, "title": title, "took": took, "chance": c.chance, "below": below}
         return out
 
@@ -201,10 +201,9 @@ class OneRun:
 
     def found(self, text: str) -> list[int]:
         """The households that this finds: the one of this number, else those that live in a place of this name."""
-        homes = self.run.homes()
         if re.fullmatch(r"[0-9]{1,18}", text.strip()):
             return [int(text)]
-        return homes.filter(pl.col("zone").is_in(self.places.called(text)))["household"].to_list()
+        return self.run.homes().filter(pl.col("zone").is_in(self.places.called(text)))["household"].to_list()
 
 
 def _whole(values: Sequence[float | None]) -> list[int | None]:

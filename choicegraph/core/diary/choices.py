@@ -9,7 +9,7 @@ import polars as pl
 
 from ..packages.decl import HOUSEHOLDS
 from ..project import Project
-from .day import MODE, TOUR_MODE, Day, Trip
+from .day import HOME, MODE, TOUR_MODE, Day, Trip
 from .opened import OpenRun
 from .options import Option, Options
 from .rarity import Rarity
@@ -82,7 +82,9 @@ def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
             anybody.setdefault(c.took.zone, c)
 
     def where(trip: Trip) -> Choice | None:
-        if trip.destination is None or trip.destination == day.zone:
+        if trip.destination == day.zone and (trip.purpose is None or trip.purpose.lower() == HOME):
+            return None
+        if trip.destination is None:
             return None
         usual = (people.get((person, trip.destination)) for person in trip.who)
         its, of = own.get((WHERE, trip.id)), tours.get((WHERE, trip.tour))
@@ -94,10 +96,13 @@ def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
             of = None
         return its if its is not None and (its.chance < ONLY or of is None) else of
 
-    return {
-        k: Behind(where(trip), when(trip), own.get((HOW, k)) or tours.get((HOW, trip.tour)))
-        for k, trip in day.trips.items()
-    }
+    def how(trip: Trip) -> Choice | None:
+        found = own.get((HOW, trip.id)) or tours.get((HOW, trip.tour))
+        if found is not None and trip.mode not in (None, found.took.value):  # a later step gave the trip another
+            return None
+        return found
+
+    return {k: Behind(where(trip), when(trip), how(trip)) for k, trip in day.trips.items()}
 
 
 def _holds(c: Choice, trip: Trip) -> bool:

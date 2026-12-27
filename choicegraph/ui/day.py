@@ -9,6 +9,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
+from ..data import key_text
 from .dashboard import plain_value
 from .words import Words, plain_name
 from .workspace import shorter
@@ -134,7 +135,7 @@ class DayInWords:
                 {
                     "name": name,
                     "says": self.words.name(name),
-                    "value": said if not isinstance(value, float) else f"{value:,.4g}",
+                    "value": said if not isinstance(value, float) else number(value),
                     "unit": about.unit,
                     "description": about.description,
                 }
@@ -145,7 +146,9 @@ class DayInWords:
         """What the project says a value means."""
         entity = self.r.run.decl.entities.get(table)  # "" for the trips of a project that has none
         about = None if entity is None else entity.attrs.get(column)
-        return "" if about is None or value is None else str(about.codes.get(value) or "")
+        if about is None or value is None:
+            return ""
+        return str({key_text(code): said for code, said in about.codes.items()}.get(key_text(value)) or "")
 
     # ------------------------------------------------------------------ the day
     def _tour(self, tour: Any) -> dict:
@@ -158,7 +161,7 @@ class DayInWords:
             "category": tour.category,
             "zone": self._zone(tour.zone),
             "parent": tour.parent,
-            "mode": self._mode(tour.mode, "tour_mode"),
+            "mode": self._mode(t, tour.mode, "tour_mode"),
         }
 
     def _trip(self, trip: Trip) -> dict:
@@ -173,7 +176,7 @@ class DayInWords:
             "arrive": None if at is None else at.arrive,
             "late": at is not None and at.late,
             "minutes": None if trip.minutes is None else round(trip.minutes, 1),
-            "mode": self._mode(trip.mode, "trip_mode"),
+            "mode": self._mode(self.r.run.tables.trips or "", trip.mode, "trip_mode"),
             "for": self._purpose(self.r.run.tables.trips or "", "purpose", trip.purpose),
             "out": trip.outbound,
         }
@@ -188,10 +191,10 @@ class DayInWords:
             return ""
         return sentence(self._text(table, column, value)) or plain_value(self.words, value, value, column)
 
-    def _mode(self, value: str | None, column: str) -> dict | None:
+    def _mode(self, table: str, value: str | None, column: str) -> dict | None:
         if value is None:
             return None
-        says = plain_value(self.words, value, value, column)
+        says = self._purpose(table, column, value)
         return {"is": value, "says": says, "look": look_of(says)}
 
     def _zone(self, zone: int | None) -> int | None:
@@ -217,7 +220,7 @@ class DayInWords:
             "who": self._who(c.who),
             "tour": c.tour,
             "trip": c.trip,
-            "title": asks(self.words, label),
+            "title": asks(self.words, label, c.model),
             "sentence": self.words.steps.get(label, ""),
             "took": said,
             "zone": took.zone,
@@ -247,8 +250,9 @@ def ids_of(why: Behind) -> dict:
     }
 
 
-def asks(words: Words, step: str) -> str:
-    return words.asks.get(step) or plain_name(step)
+def asks(words: Words, step: str, model: str = "") -> str:
+    """The question that a step answers. model: its name in the choice log, for a step that asks several."""
+    return words.asks.get(model) or words.asks.get(step) or plain_name(step)
 
 
 def took_in_words(words: Words, places: Places, option: Option, step: str) -> str:
@@ -265,7 +269,14 @@ def took_in_words(words: Words, places: Places, option: Option, step: str) -> st
 def clock(hour: float) -> str:
     """7:30 for 7.5, as the timeline has it."""
     minutes = round(hour * 60)
+    if minutes > 24 * 60:  # after midnight
+        minutes -= 24 * 60
     return f"{minutes // 60}:{minutes % 60:02d}"
+
+
+def number(value: float) -> str:
+    """Four digits of a small number, and every whole one of a large one: 0.1668, 27,318."""
+    return f"{value:,.4g}" if abs(value) < 1000 else f"{value:,.0f}"
 
 
 def sentence(text: str) -> str:

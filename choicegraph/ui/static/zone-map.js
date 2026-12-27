@@ -30,7 +30,7 @@ export const VIOLET = ["#ffffff", "#e6dcfd", "#c4aef8", "#9a6cf0", "#5b21c9"];
 const INK = "#17171c", QUIET = "#5d5f6b", EDGE = "#cfd0d9", EDGE_STRONG = "#8d8f9d", WHITE = "#ffffff";
 const AWAY = "#eef0f3", LAND = "#fcfcfd", BORDER = "#dcdde5";  // with shapes: what is no zone, a zone, and the line between two
 const PLAIN = "#f9f9fb", SPOT = "#d3d4dd", RIM = "#cfd0d9";  // without: the ground, a zone that has no colour, and the line round a white one
-const NAME = "#747684", NAME_ON_SHADE = "#33343f";
+const NAME = "#686a77", NAME_ON_SHADE = "#33343f";
 const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
 const NAME_FONT = `500 11px ${SANS}`, PLAIN_FONT = `400 12px ${SANS}`, BOLD_FONT = `600 12px ${SANS}`, MAIN_FONT = `600 13px ${SANS}`;
 const PAD = { left: 60, top: 60, right: 60, bottom: 60 };

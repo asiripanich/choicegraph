@@ -17,10 +17,12 @@ from ...errors import DataError, SpecError
 from ...spec import ChoiceModel
 from ..choices.expected import by_simulation, saved_prices
 from ..choices.switch import turning_points
+from ..packages.depends import node_id, stored
 from ..project import Project
 from ..saved.asked import Asked
 from ..saved.why import CANNOT
 from ..tables import expr as cexpr
+from ..world.links import partitioned_entities
 from .opened import OpenRun
 from .options import Options
 
@@ -110,8 +112,26 @@ def _asked(part: Project, model: str, key: int, sample: str) -> tuple[Asked, pl.
     rows = log.choices(model).filter(pl.col("key") == key) if model in log.models else None
     if rows is None or not rows.height:
         raise DataError(f"{model}: the run has no choice of {key}")
+    if counted := _counted(part, model):
+        raise DataError(
+            f"{model}: it reads {', '.join(counted)}, which counts rows of every household, and only this one's are read "
+            "here. `choicegraph explain` has them all"
+        )
     choice = rows[-1:].select("key", "option", "prob", "weight", "margin")
     return Asked(part, model, log._names(model), choice, None, sample=sample), choice
+
+
+def _counted(part: Project, model: str) -> list[str]:
+    """The columns that the model reads of zones and other tables of no household, and that are worked out from the rows of
+    all households: one household's rows give another number."""
+    decl, mine = part.declarations, partitioned_entities(part.declarations)
+    call = part.model(model)
+    at = node_id(call.package.name, call.package.steps.index(call.step))
+    reads = next((touched.reads for touched in part.graph.touched if touched.step == at), set())
+    derived = ((t, c) for t, c in stored(decl, reads) if t in decl.entities and c in decl.entities[t].derived)
+    return sorted(
+        f"{t}.{c}" for t, c in derived if t not in mine and any(of in mine for of, _ in stored(decl, {(t, c)}))
+    )
 
 
 # --------------------------------------------------------------------------- the zones around a choice

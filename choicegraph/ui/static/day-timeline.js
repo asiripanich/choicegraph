@@ -20,7 +20,7 @@ export function hm(t) {
   const m = Math.floor(t);
   return m === 1440 ? "24:00" : `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, "0")}`;
 }
-export const ONLY = 0.9995;  // a chance above this: there was nothing else to choose
+export const ONLY = 0.9995;  // a chance above this is as good as certain, whatever else was open
 export const RARE = 0.99;  // in the least likely 1% of its kind: the share of the run's choices of that kind that were more likely
 export function chanceSays(p) {
   const q = p * 100;

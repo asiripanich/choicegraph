@@ -6,7 +6,7 @@ import { first } from "./common.js";
 import {
   amongSays, beside, classesOf, count, countsSays, half, halfSays, hourSays, levelsOf, nth, oddsSay, placeSays, rivalOf, shortly, spaceOf, turnsOf, zoneSays,
 } from "./choice-space.js";
-import { chanceSays, ended, goesHome, hm, Icon, iconOf, lower, notDrawn, ONLY, RARE, whoseSays } from "./day-timeline.js";
+import { chanceSays, ended, goesHome, hm, Icon, iconOf, lower, notDrawn, RARE, whoseSays } from "./day-timeline.js";
 import { MiniMap, VIOLET } from "./zone-map.js";
 
 const FEW = 6, SHORT = 10;  // options that are shown at first, and as many as are shown all
@@ -33,7 +33,7 @@ export function useChoice({ h, choice, got, places, drawing }) {
   const answer = choice && got.fresh ? got.answer : null, zoned = !!choice && choice.kind === "where";
   const index = useMemo(() => new Map(places ? places.ids.map((id, i) => [id, i]) : []), [places]);
   const space = useMemo(() => answer && spaceOf(answer, (zone) => (places && places.names[index.get(zone)]) || h.place(zone)), [answer, places]);
-  const known = space && space.looked ? space : null, wait = !!choice && choice.chance <= ONLY && !space && !got.error;
+  const known = space && space.looked ? space : null, wait = !!choice && !space && !got.error;
 
   const views = useMemo(() => known && known.zoned ? viewsOf(known, choice) : [], [known]);
   const view = views.find((v) => v.key === now.view) || views[0] || null;
@@ -90,17 +90,17 @@ function viewsOf({ all, every, looked, near, nouns, taken }, c) {
     key: "looked", name: `The ${n} the run looked at`, short: "Looked at", list: looked, says: odds(looked, "The run did not look at it"),
     line: `The run draws some zones for each choice, and chooses from these ${n}.`,
   });
-  if (near) views.push(neighboursOf(near, c, all.says[all.at(taken)]));
+  if (near) views.push(neighboursOf(near, c));
   return views;
 }
-// what the others chose who live in the same zone: one for each person, tour or trip. took: the name of the zone taken here
-function neighboursOf(near, c, took) {
+// what the others chose who live in the same zone: one for each person, tour or trip
+function neighboursOf(near, c) {
   const of = count(near.of), many = (at) => at < 0 ? "None" : count(near.counts[at]), each = c.trip !== null ? "trips" : c.tour !== null ? "outings" : "";
   const who = each ? `other ${each} of people who live in the same zone` : "others who live in the same zone";
   return {
     key: "near", name: each ? "What neighbours chose" : `What ${of} neighbours chose`, short: "Neighbours", list: near,
     says: (zone) => `${many(near.at(zone))} of the ${of} ${who}`,
-    line: `Half of the ${of} ${who} chose one of ${count(half(near.share))} zones. ${many(near.took)} of them chose ${took}${near.took < 0 ? "." : " too."}`,
+    line: `Half of the ${of} ${who} chose one of ${count(half(near.share))} zones. ${many(near.took)} of them chose the zone taken here.`,
   };
 }
 
@@ -198,12 +198,12 @@ const LEGENDS = {
   near: "Fewer to more of the neighbours.",
 };
 // what the shade of the zones says
-export function Legend({ seen: { layer, view, setLayer, fills } }) {
+export function Legend({ seen: { layer, view, setLayer, setView, fills } }) {
   if (!fills) return null;
   if (!layer) return html`<div class="hh-legend"><${Swatches} colours=${VIOLET.slice(1)} /><span>${LEGENDS[view.key]}</span></div>`;
   const says = layer.kind === "part" ? ["darker speaks more for the zone", "Show the chance"] : ["darker is more", "Take it off"];
   return html`<div class="hh-legend"><${Swatches} colours=${[2, 11, 20, 31].map((i) => SHADES[i])} />
-    <span><b>${layer.name}</b>: ${says[0]}. <button class="link" onClick=${() => setLayer(layer.key)}>${says[1]}</button></span></div>`;
+    <span><b>${layer.name}</b>: ${says[0]}. <button class="link" onClick=${() => layer.kind === "part" ? setView("all") : setLayer(layer.key)}>${says[1]}</button></span></div>`;
 }
 
 // ---------------------------------------------------------------------- the panel
@@ -252,16 +252,15 @@ function Taken({ h, c, seen: { known, wait } }) {
   if (known && zoned) SAMPLED.set(model, !!known.every);
   const some = known ? known.every : wait && zoned && SAMPLED.get(model) !== false;
   const odds = () => {
-    if (c.chance > ONLY) return "There was nothing else to choose";
+    if (known && known.all.keys.length === 1) return "There was nothing else to choose";
     if (!c.chance) return notDrawn(c);
-    if (drawn === 1) return `The only ${known.nouns[0]} that was open`;
     if (!known) return `${chanceSays(c.chance)} chance`;
     return oddsSay(known.every ? known.every.chance[known.every.took] : c.chance, known.all.took, known.all, known.nouns);
   };
   const seldom = c.below >= 0.5 && c.chance < 0.5 && c.chance > 0 && drawn !== 1, rare = c.below >= RARE;
   return html`<div class="hh-answer"><b>${first(c.took)}</b>
     ${wait && some ? html`<span class="hh-slow hh-ghost" aria-hidden="true">\u00a0</span>` : html`<span>${odds()}</span>`}
-    ${some ? html`<span class="mut">${chanceSays(c.chance)} among the ${drawn ? `${drawn} ` : ""}zones that the run looked at</span>` : null}
+    ${some ? html`<span class="mut">${chanceSays(c.chance)} among the ${drawn === 1 ? "one zone" : drawn ? `${drawn} zones` : "zones"} that the run looked at</span>` : null}
     ${seldom ? html`<span class=${rare ? "hh-bad" : "mut"}>${rare ? html`<i class="hh-rare"></i> ` : null}Less likely than ${shareSays(c.below)}
       ${" "}of such choices in this run</span>` : null}</div>`;
 }
@@ -313,7 +312,7 @@ function List({ seen, list }) {
       placeholder=${known.zoned ? "A place, or the number of a zone" : "A word of an option"} />` : null}
     <div class=${`hh-ops${open && many > 14 ? " hh-box" : ""}${list.look ? " hh-looks" : ""}`} ref=${box} role="listbox"
       aria-label="What was open. Choose one to compare it" onScroll=${open ? more : null} onKeyDown=${walk}
-      onPointerOver=${zone} onPointerLeave=${() => point(-1)} onFocusIn=${zone} onFocusOut=${() => point(-1)}>${rows.map(row)}</div>
+      onPointerOver=${zone} onPointerLeave=${() => point(-1)} onfocusin=${zone} onfocusout=${() => point(-1)}>${rows.map(row)}</div>
     ${short ? html`<button class="link" aria-expanded=${all} onClick=${() => { setAll(!all); setFind(""); }}>
       ${all ? "Show fewer" : `Show all ${count(many)}`}</button>` : null}`;
 }
@@ -358,7 +357,7 @@ function Hours({ seen: { known, rival, pick } }) {
   };
   const word = (e) => { const on = e.target.closest("[data-at]"); setOver(on ? Number(on.dataset.at) : -1); };
   return html`<table class="hh-grid2" role="grid" aria-label="When to leave, down, and when to come back, across. Choose a cell to compare it"
-      onKeyDown=${go} onPointerOver=${word} onPointerLeave=${() => setOver(-1)} onFocusIn=${word} onFocusOut=${() => setOver(-1)}>
+      onKeyDown=${go} onPointerOver=${word} onPointerLeave=${() => setOver(-1)} onfocusin=${word} onfocusout=${() => setOver(-1)}>
       <thead aria-hidden="true"><tr><td></td><td colspan=${back.length}>Come back at</td></tr>
         <tr><td>Leave</td>${back.map((b, i, all) => html`<td key=${b}>${tick(b, i, all)}</td>`)}</tr></thead>
       <tbody>${leave.map((a, i, all) => html`<tr key=${a} role="row"><td aria-hidden="true">${tick(a, i, all)}</td>${back.map((b) => cell(a, b))}</tr>`)}</tbody></table>
@@ -397,7 +396,7 @@ function Sum({ known, its: { looked, a, b, draw, parts, ahead }, taken, other })
   const bold = (says) => html`<b>${says}</b>`, [one, two, more, less] = a.chance >= b.chance ? [taken, other, a, b] : [other, taken, b, a];
   const odds = html`${timesSay(more.chance / less.chance)} ${bold(two)} (${chanceSays(more.chance)} against ${chanceSays(less.chance)})`;
   const drawn = known.looked.keys.length, about = drawn > 10 ? `about ${Math.round(drawn / 10) * 10}` : drawn;
-  if (!looked) return html`<p>The run never looked at ${bold(other)}: it draws ${about} of the ${count(known.every.keys.length)} zones for each choice.${" "}
+  if (!looked) return html`<p>The run never looked at ${bold(zoneSays(b.says, b.key))}: it draws ${about} of the ${count(known.every.keys.length)} zones for each choice.${" "}
     Had it looked at all of them, ${bold(one)} would have been ${odds}.</p>`;
   if (draw === null) return html`<p>${known.every ? html`Among the ${drawn} zones that the run looked at, ${bold(one)}` : bold(first(one))} was ${odds}.${" "}
     This model draws one random number for each choice, not one for each option, and ${more === a ? "it fell on the likelier of the two" : "chance did the rest"}.</p>`;

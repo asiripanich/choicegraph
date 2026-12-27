@@ -77,6 +77,9 @@ asks:
   non_mandatory_tour_destination: Where to go
   non_mandatory_tour_scheduling: When to go
   vehicle_allocation: Which car to take
+  vehicle_allocation_1: Which car to take when one goes alone
+  vehicle_allocation_2: Which car to take when two go
+  vehicle_allocation_3_5: Which car to take when three or more go
   tour_mode_choice: How to get there
   atwork_subtour_frequency: Go out during work, or not
   atwork_subtour_destination: Where to go from work

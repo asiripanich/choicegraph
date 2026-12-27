@@ -3,6 +3,7 @@ draw, worked out from the rows of one household; and what would have changed the
 
 import math
 import shutil
+import sys
 from pathlib import Path
 
 import polars as pl
@@ -240,6 +241,7 @@ def test_other_coefficients_give_another_chance_and_a_note(folder):
         space.turns(part, "trip_mode_choice", 103101)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows does not let go of the skims while they are open")
 def test_skims_that_are_gone_or_others_and_back(tmp_path):
     root = day_project.make(tmp_path / "project")
     here, away = root / "inputs" / "skims", root / "inputs" / "away"

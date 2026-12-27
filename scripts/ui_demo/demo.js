@@ -11,7 +11,8 @@ const realFetch = window.fetch.bind(window);
 const index = realFetch(new URL("index.json", document.baseURI)).then((r) => r.json());
 const files = new Map();
 const load = async (file) => {
-  if (!files.has(file)) files.set(file, realFetch(new URL(file, document.baseURI)).then((r) => { if (!r.ok) throw new Error("the demo could not read an answer; reload the page"); return r.text(); }));
+  if (!files.has(file)) files.set(file, realFetch(new URL(file, document.baseURI)).then((r) => { if (!r.ok) throw new Error(); return r.text(); })
+    .catch(() => { files.delete(file); throw new Error("the demo could not read an answer: look at your connection and try again"); }));
   return JSON.parse(await files.get(file));  // a copy of its own each time
 };
 const state = { edits: new Map(), reverted: null, runs: null, film: null };  // edits: "csv file|name|index|column" -> {csv, cell, now}

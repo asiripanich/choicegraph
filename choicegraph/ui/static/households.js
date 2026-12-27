@@ -24,18 +24,23 @@ const carsSay = (n) => n ? plural(n, "car") : "no car";
 function useAnswer(name, question, again) {
   const [last, setLast] = useKept(`households.${name}`, null);
   const [wrong, setWrong] = useState(null);
+  const [tries, setTries] = useState(0);
   const got = last && last.question === question ? last : recent.get(question) || last;
   useEffect(() => {
     if (!question) return;
-    let stop = false;
+    let stop = false, later = 0;
     api(question).then((answer) => {
       if (stop) return;
       const text = JSON.stringify(answer), before = recent.get(question);
       setLast(before && before.text === text ? before : remember({ question, text, answer }));
       setWrong(null);
-    }, (e) => { if (!stop && !e.stopped) setWrong({ question, text: String(e.message || e) }); });
-    return () => { stop = true; };
-  }, [question, again]);
+    }, (e) => {
+      if (stop) return;
+      if (e.stopped) later = setTimeout(() => setTries((n) => n + 1), 2000);  // it did not get through: the page above says so when that lasts
+      else setWrong({ question, text: String(e.message || e) });
+    });
+    return () => { stop = true; clearTimeout(later); };
+  }, [question, again, tries]);
   return { answer: got && got.answer, fresh: !!got && got.question === question, error: wrong && wrong.question === question ? wrong.text : null };
 }
 const recent = new Map();  // the last answers by their questions: what was open a moment ago is there at once, while it is asked again
@@ -53,7 +58,7 @@ const asks = (route, query) => `${route}?${new URLSearchParams(query)}`;
 export function HouseholdsScreen({ place, visit, toRun, signature }) {
   const [finder, setFinder] = useKept("households.finder", { sort: "rare", page: 0, find: "" });
   const [back, setBack] = useState(0);
-  const [moving, setMoving] = useState(false);  // on the way to another run
+  const [moving, setMoving] = useState(null);  // the run that is gone to
   const [lacks, setLacks] = useState(null);  // {run, id}: the household that was looked for in this run, and is not in it
   const again = `${back}|${signature}`;
   const { run, id } = place;
@@ -82,6 +87,8 @@ export function HouseholdsScreen({ place, visit, toRun, signature }) {
     else if (all.rows.length) visit({ run: all.run, id: String(all.rows[0].id) }, true);
     else if (finder.find) setFinder({ ...finder, find: "" });  // this run has nothing of what was looked for in another
   }, [all, list.fresh, run, id]);
+  const picked = useRef(null);  // the run that was picked last in the menu, until the address changes or the screen goes
+  useEffect(() => () => { picked.current = null; }, [run, id, place.n, place.choice]);
   useEffect(() => () => clock.stop(), [clock]);
   useEffect(() => {
     if (!h) return;
@@ -97,25 +104,29 @@ export function HouseholdsScreen({ place, visit, toRun, signature }) {
 
   // goes to a household, a person or a choice of the one that is shown; what stands after it in the address goes
   const open = (to) => {
-    const c = to.choice && shown.current.h.choice(to.choice);
+    const { h: its } = shown.current || {}, c = to.choice && its.choice(to.choice);
     if (to.id !== undefined) setLacks(null);
     if (to.id !== undefined) visit({ run, id: String(to.id) });
-    else visit({ run, id, n: c ? dayOf(c, n) : to.n, choice: c && c.id });
+    else visit({ run: its.run, id: String(its.id), n: c ? dayOf(c, n) : to.n, choice: c && c.id });  // of the one that is seen, also while the next is on its way
   };
-  // the same household in another run, or its first one when it is not in that run
+  // the same day or choice in another run, or its first household when it does not have this one
   const rerun = async (name) => {
-    setMoving(true);
-    const there = await api(asks("households", { run: name, sort: "id", page: 0, find: id })).then((its) => its.rows.length > 0, () => false);
+    picked.current = name;
+    setMoving(name);
+    // after an error the household's own question says what is wrong
+    const there = await api(asks("households", { run: name, sort: "id", page: 0, find: id })).then((its) => its.rows.length > 0, () => true);
+    if (picked.current && picked.current !== name) return;  // another run was picked since
+    setMoving(null);
+    if (!picked.current) return;  // the person went somewhere else
     if (!there) setFinder({ ...finder, page: 0, find: "" });
     setLacks(there ? null : { run: name, id });
-    visit(there ? { run: name, id, n: place.n } : { run: name });
-    setMoving(false);
+    visit(there ? { ...place, run: name } : { run: name });
   };
   // an error about what is shown stands over it; one about another household or run comes with a way out
   const gone = failed && !(h && home.fresh), here = home.error && !list.error;
   const out = () => { setFinder({ ...finder, page: 0, find: "" }); visit(here ? { run } : {}); };
-  return html`<main class="hh" aria-busy=${moving || !home.fresh && !failed}>
-    <${Bar} place=${place} h=${gone ? null : shown.current.h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} />
+  return html`<main class="hh" aria-busy=${!!moving || !home.fresh && !failed}>
+    <${Bar} place=${place} h=${gone ? null : shown.current.h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} moving=${moving} />
     <div role="status">${lacks && lacks.run === run && !failed ? html`<p class="hh-note"><span class="mono">${run}</span> has no household ${lacks.id}.${" "}
       This is the first of its list. <button class="link" onClick=${() => setLacks(null)}>Close</button></p>` : null}</div>
     ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>
@@ -128,7 +139,7 @@ export function HouseholdsScreen({ place, visit, toRun, signature }) {
 const dayOf = (c, n) => c.who.length === 1 ? c.who[0] : c.who.includes(n) ? n : 0;
 
 // ---------------------------------------------------------------------- the bar
-function Bar({ place, h, n, list, finder, setFinder, open, rerun }) {
+function Bar({ place, h, n, list, finder, setFinder, open, rerun, moving }) {
   const all = list.answer;
   const chips = useRef(null);
   const over = useRef(0);  // 1 or -1: gone over the end of the page, so the first or last household of the next one is wanted
@@ -161,7 +172,7 @@ function Bar({ place, h, n, list, finder, setFinder, open, rerun }) {
     <div class="hh-chips" role="group" aria-label="Whose day" ref=${chips} onWheel=${(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
       ${h && h.people.length ? html`${chip(0, "Everyone")}${h.people.map((p) => chip(p.n, html`<${Disc} n=${p.n} /> ${p.name}`))}` : null}</div>
     <div class="hh-right">
-      ${runs.length > 1 ? html`<select class="mono" aria-label="The run" title=${its && its.about} value=${place.run} onChange=${(e) => rerun(e.target.value)}>
+      ${runs.length > 1 ? html`<select class="mono" aria-label="The run" title=${its && its.about} value=${moving || place.run} onChange=${(e) => rerun(e.target.value)}>
         ${its ? null : html`<option value=${place.run}>${place.run} (gone)</option>`}${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select>` : null}
       <${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} /></div>
   </div>`;
@@ -177,7 +188,7 @@ function Finder({ place, list, finder, setFinder, open }) {
   return html`<div ref=${box}>
     <button class="btn" ref=${button} aria-expanded=${on} aria-haspopup="dialog" aria-label="Find a household" onClick=${() => setOn(!on)}>
       <${Icon} is="find" /><span class="hh-word">Find a household</span></button>
-    ${on ? html`<${Homes} place=${place} list=${list} finder=${finder} setFinder=${setFinder} pick=${(id) => { close(); open({ id }); }} />` : null}</div>`;
+    ${on ? html`<${Homes} place=${place} list=${list} finder=${finder} setFinder=${setFinder} pick=${(id) => { close(); if (/^\s*\d+\s*$/.test(finder.find)) setFinder({ ...finder, page: 0, find: "" }); open({ id }); }} />` : null}</div>`;
 }
 
 function Homes({ place, list, finder, setFinder, pick }) {
@@ -200,7 +211,7 @@ function Homes({ place, list, finder, setFinder, pick }) {
       value=${text} onInput=${(e) => setText(e.target.value)} />
     <div class="hh-sorts"><div class="segs" role="group" aria-label="Which first">${Object.keys(SORTS).map(sort)}</div>${rare ? html`<span class="mut">Of each kind of choice in turn</span>` : null}</div>
     <div class="hh-homes" aria-busy=${!list.fresh && !list.error}>
-      ${none || rows.map((r) => html`<button key=${r.id} aria-current=${String(r.id) === place.id ? "true" : null} onClick=${() => pick(r.id)}>
+      ${none || rows.map((r) => html`<button key=${r.id} aria-current=${String(r.id) === place.id ? "true" : null} aria-disabled=${!list.fresh} onClick=${() => { if (list.fresh) pick(r.id); }}>
         <span><b>${people(r.people)}${r.home ? ` in ${r.home}` : ""}</b><br /><span class="mut">${r.rare ? rareSays(r.rare) : `Number ${r.id}`}</span></span>
         <span class="mut hh-of">${tripsSay(r.trips)}${r.cars === null ? null : html`<br />${carsSay(r.cars)}`}</span></button>`)}</div>
     <div class="hh-pages"><button class="btn" disabled=${finder.page < 1} onClick=${() => turn(finder.page - 1)}>‹ Earlier</button>
@@ -209,8 +220,8 @@ function Homes({ place, list, finder, setFinder, pick }) {
   </div>`;
 }
 
-// the choice that a household is listed for: "How to get there: walk, 0.02%". The name of a place keeps its capital
-const rareSays = ({ title, took, chance }) => `${title}: ${/^where\b/i.test(title) ? took : lower(took)}, ${chanceSays(chance)}`;
+// the choice that a household is listed for: "How to get there: Walk, 0.02%"
+const rareSays = ({ title, took, chance }) => `${title}: ${took}, ${chanceSays(chance)}`;
 
 // ---------------------------------------------------------------------- the map, the timeline and the panel
 function Day({ h, n, choice, zones, clock, open, again }) {
@@ -233,8 +244,8 @@ function Day({ h, n, choice, zones, clock, open, again }) {
   const person = n ? h.people[n - 1] : null, there = zones.fresh || !zones.error ? zones.answer : null;  // the last map stays until the next is there
   const none = !h.trips.length ? h.timed ? "Nobody left home on this day." : "There are no trips to draw." : person && !person.trips.length ? `${person.name} stayed at home.` : null;
   const drawing = useMemo(() => there && there.points ? drawingOf(h, n, choice, there, (to) => go.current(to)) : null, [h, n, choice, there]);
-  // what else was open is asked for once a choice is open, but not when there was nothing else
-  const got = useAnswer("choice", choice && choice.chance <= ONLY ? asks("choice", { run: h.run, id: h.id, choice: choice.id }) : null, again);
+  // what else was open is asked for once a choice is open
+  const got = useAnswer("choice", choice ? asks("choice", { run: h.run, id: h.id, choice: choice.id }) : null, again);
   const seen = useChoice({ h, choice, got, places: there, drawing }), its = { h, n, choice, clock, open, seen };
   const map = () => {
     if (there && !there.points) return html`<p class="hh-why mut">There is no map. ${sentence(there.why || "the run does not say where its zones are")}</p>${none ? html`<p class="hh-why">${none}</p>` : null}`;
@@ -414,13 +425,13 @@ function Facts({ list }) {
   return list.length ? html`<details class="hh-facts"><summary>What the run knows about them</summary><dl>${list.map(fact)}</dl></details>` : null;
 }
 
-// a group of choices; those with nothing else to choose are in one folded line at its end
+// a group of choices; those with a chance near 100% are in one folded line at its end
 function Choices({ h, name, list, open }) {
   const some = list.filter((c) => c.chance <= ONLY), only = list.filter((c) => c.chance > ONLY);
   const line = (c) => html`<${Choice} key=${c.id} h=${h} c=${c} open=${open} />`;
   if (!list.length) return null;
   return html`<section><h2>${name}</h2>${some.map(line)}
-    ${only.length ? html`<details class="hh-only"><summary>${only.length} with only one option</summary>${only.map(line)}</details>` : null}</section>`;
+    ${only.length ? html`<details class="hh-only"><summary>${only.length} that were as good as certain</summary>${only.map(line)}</details>` : null}</section>`;
 }
 
 const KINDS = { where: "where", when: "when", how: "bus" };

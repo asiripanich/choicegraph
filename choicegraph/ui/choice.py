@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from ..no_alternative import NoAlternative
 from .dashboard import plain_value
-from .day import id_of, look_of, sentence, took_in_words
+from .day import id_of, look_of, number, sentence, took_in_words
 from .words import Words, plain_name
 from .workspace import shorter
 
@@ -136,7 +136,7 @@ class ChoiceInWords:
                     "unit": "" if about is None else about.unit,
                     "description": "" if about is None else about.description,
                     "zone": known.zone,
-                    "value": None if there is None else plain_value(self.words, there, f"{there:,.4g}", known.column),
+                    "value": None if there is None else plain_value(self.words, there, number(there), known.column),
                     "higher": _short(lower),
                     "values": _shorts(values),
                 }

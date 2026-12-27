@@ -54,8 +54,10 @@ class Options:
     def step(self, model: str) -> ModelStep | None:
         """The step that logs its choices under this name: its own, one that a step makes of its name for each of several
         rounds (vehicle_allocation_1), or the `model:` of its spec."""
-        found = [label for label in self._steps if model == label or model.startswith((f"{label}_", f"{label}."))]
-        return self._steps.get(max(found, key=len) if found else self._named.get(model, ""))
+        if model in self._steps:
+            return self._steps[model]
+        begins = [label for label in self._steps if model.startswith((f"{label}_", f"{label}."))]
+        return self._steps.get(self._named.get(model) or max(begins, key=len, default=""))
 
     @cached_property
     def _named(self) -> dict[str, str]:
