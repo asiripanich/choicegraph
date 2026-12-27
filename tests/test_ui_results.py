@@ -32,6 +32,11 @@ def test_a_summary_csv_keeps_inf_as_text_so_the_page_gets_json(tmp_path):
     json.dumps(got, allow_nan=False)
 
 
+def test_codes_that_start_with_a_zero_are_shown_as_the_file_has_them(tmp_path):
+    (tmp_path / "s.csv").write_text("county,late,count\n06075,0,3\n36001,0.5,0\n")
+    assert read_csv(tmp_path / "s.csv")["rows"] == [["06075", 0, 3], ["36001", 0.5, 0]]
+
+
 def test_one_run_has_its_steps_summaries_and_what_an_edit_made_stale(two):
     v = two.run("base")
     assert v["meta"]["status"] == "finished" and v["steps"][0]["name"] == "make_tours"
