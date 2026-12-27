@@ -19,8 +19,9 @@ The survey asked how long each trip took. That is a free test of the network, an
 ![Minutes of a car trip as people said it and on the network, by distance. They differ by at most two minutes](_static/brisbane/car-times.svg)
 
 **One number for each period came from the survey.** The map knows speed limits and no traffic. So we multiply the time on an empty road by
-what people took over it, 1.14 times at night to 1.37 in the evening peak, and add 3 minutes to get in and out. How the time grows with
-distance was not fitted, and it agrees.
+what people took over it, 1.14 times at night to 1.37 in the evening peak. The chart adds the 3 minutes that people take to get in and out.
+The model's travel times leave them out, as the constants of its modes stand for them. How the time grows with distance was not fitted, and
+it agrees.
 
 This holds until the model is calibrated. Then its own trips go on these roads and make the traffic, as in
 [the Bay Area](mtc-loop.md).
