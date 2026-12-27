@@ -426,6 +426,7 @@
     <span class="n">attribute_tree</span><span class="p">,</span>
     <span class="n">is_constant_name</span><span class="p">,</span>
     <span class="n">is_zero</span><span class="p">,</span>
+    <span class="n">one_line</span><span class="p">,</span>
     <span class="n">own_destination</span><span class="p">,</span>
     <span class="n">parse_expr</span><span class="p">,</span>
     <span class="n">reads_coefficients</span><span class="p">,</span>
@@ -1743,7 +1744,7 @@
             <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">.columns.</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2"> are not grid columns"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">cexpr</span><span class="o">.</span><span class="n">constants_read</span><span class="p">(</span><span class="n">tree</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">.columns.</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">: a grid column cannot read constants (c.name); write the number"</span><span class="p">)</span>
-        <span class="n">table</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">cexpr</span><span class="o">.</span><span class="n">to_polars</span><span class="p">(</span><span class="n">tree</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">col</span><span class="p">)))</span>
+        <span class="n">table</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">cexpr</span><span class="o">.</span><span class="n">to_polars</span><span class="p">(</span><span class="n">tree</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">col</span><span class="p">)))</span>
     <span class="k">return</span> <span class="n">table</span>
 
 
@@ -1771,7 +1772,7 @@
 <span class="sd">    - gets the minus). Text that does not parse comes back whole."""</span>
     <span class="k">if</span> <span class="s2">"+"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">and</span> <span class="s2">"-"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[</span><span class="n">text</span><span class="p">]</span>
-    <span class="n">flat</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="n">flat</span> <span class="o">=</span> <span class="n">one_line</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">node</span> <span class="o">=</span> <span class="n">ast</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">flat</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"eval"</span><span class="p">)</span><span class="o">.</span><span class="n">body</span>
     <span class="k">except</span> <span class="ne">SyntaxError</span><span class="p">:</span>

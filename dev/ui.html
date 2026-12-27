@@ -617,7 +617,8 @@ that runs keeps its settings, and a step you added by hand stays. A step taken o
 package.yaml again as it was before you changed it in the app; <strong>Put back</strong> keeps what you set in it. When you put a step in another stage by
 hand on or beside the lines that the app moved, or anywhere in a list by stage once the app has written it, the stages and the order are listed as one change, and go back together. The order of the terms does not change the utility, so a
 term deleted and typed again elsewhere is no change. <strong>Revert this model</strong> and <strong>Revert all</strong> put what the list leaves out back as well:
-the term where it stood, with the comment that names it. <strong>Revert this model</strong> leaves the lines of other steps in project.yaml as they are.</p>
+the term where it stood, with the comment that names it, and what you had changed in a step before you took it out. <strong>Revert this model</strong>
+leaves the lines of other steps in project.yaml as they are.</p>
 <p>A revert asks before it takes back what was changed by hand or before the app started. <strong>Revert only what changed since</strong> leaves those, and a
 number that was changed before and again since goes back to what it was when the app started. A step taken out that had changed settings
 before goes back with them or without. What you had already put back as the starter has it is in no list, and stays so. A revert does what it says or nothing:
@@ -691,7 +692,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p><img alt="school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order" src="_images/ui-steps.png" /></p>
 <ul class="simple">
 <li><p><strong>Settings</strong> are the step's <code class="docutils literal notranslate"><span class="pre">with:</span></code>, and <code class="docutils literal notranslate"><span class="pre">shadow_pricing</span></code> for a step that finds shadow prices. Change a value (written as YAML: <code class="docutils literal notranslate"><span class="pre">10</span></code>, <code class="docutils literal notranslate"><span class="pre">[1,</span> <span class="pre">2]</span></code>),
-empty it to take it out, or <strong>Add a setting</strong>. One the extension fills in says <strong>standard value</strong>. A setting the step does not
+empty it to take it out, or <strong>Add a setting</strong>. As with a number, you can type over one that is still being saved. One the extension fills in says <strong>standard value</strong>. A setting the step does not
 take, or a misspelt one, shows under <strong>Does not fit</strong>, as in <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</p></li>
 <li><p><strong>Drag a step</strong> to another place in its package, or use <strong>Move up</strong>, <strong>Move down</strong> and <strong>Take out</strong> in its <strong>⋯</strong> menu.
 A line shows where it lands, and the steps it cannot go beside fade.
@@ -730,7 +731,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </figure>
 <p><img alt="The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits" src="_images/ui-loop.png" /></p>
 <p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> has its own page. Click the loop in the run order to open it. The loop ends at the first of
-its two limits, and each has a box on that page. Type a number and press Enter.</p>
+its two limits, and each has a box on that page. Type a number and press Enter. You can type over one that is still being saved.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -813,7 +814,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 (marked in the run order), and the target rows it <strong>compares</strong> with. Open a line under them for each target with its sample, how far
 each number may move, and the warnings about targets that rest on few observations. When something in the file is wrong, it says what, and the
 button waits. For a quick try, type a number of households.
-Targets <a class="reference internal" href="calibration.html#targets-from-a-survey"><span class="std std-ref">from a survey</span></a> show as they were worked out last, or are worked out as you pick the calibration.</p>
+Targets <a class="reference internal" href="calibration.html#targets-from-a-survey"><span class="std std-ref">from a survey</span></a> show as they were worked out last. They are worked out as you pick the calibration when there are none yet, or when their summary has other columns since.</p>
 <p><img alt="a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></p>
 <p><strong>While it runs</strong>, each pass has a bar with how many target rows it met. The pass that it keeps at the end is marked. <strong>See the report</strong>
 opens <a class="reference internal" href="#the-report-of-a-calibration">its report</a> once it is done. Your project does not change until you accept the result, with the command that the report shows.</p>
@@ -927,7 +928,8 @@ result goes when that input goes from low to high, and its share of the ups and 
 <p><img alt="the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it" src="_images/ui-compare-runs.png" /></p>
 <p>A run of other households or another seed than the base is not shown until you press <strong>Compare anyway</strong>, and then a warning stays.
 What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
-everyone. The page's address holds all you picked, so a reload and the back button show the same, and so does a
+everyone. A run that is made again under its name shows its new numbers here a few seconds after it has finished.
+The page's address holds all you picked, so a reload and the back button show the same, and so does a
 copy of the address while this app runs. Its token is new at each start.</p>
 </section>
 </section>

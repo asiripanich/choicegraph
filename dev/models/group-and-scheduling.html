@@ -515,8 +515,11 @@ alternatives, and reads each owner's free time windows under <code class="docuti
 <span class="w">  </span><span class="nt">rounds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_num</span><span class="w">                  </span><span class="c1"># first tours for everyone, then second tours</span>
 <span class="w">  </span><span class="nt">timetable</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person</span><span class="w">                 </span><span class="c1"># whose windows each choice fills</span>
 <span class="w">  </span><span class="nt">carry</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">start</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">end</span><span class="p p-Indicator">]</span><span class="w">               </span><span class="c1"># seen by the next round as start_previous, end_previous</span>
+<span class="w">  </span><span class="nt">keep</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">start</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">end</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">duration</span><span class="p p-Indicator">]</span><span class="w">      </span><span class="c1"># written to the tours, for the models after this one</span>
 </pre></div>
 </div>
+<p>Without <code class="docutils literal notranslate"><span class="pre">keep:</span></code>, only the choice log and the person's windows know what was chosen: the tours' own columns stay
+as they were, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> says so in a note when tours declares any of them.</p>
 <p>Each choice changes the windows the next one sees, so scheduling and group choices
 run as micro simulation.</p>
 <div class="admonition note">

@@ -565,7 +565,8 @@ tour): the parent's key, this step's digit and the row's number under its parent
 (core.world.store.child_keys). A row keeps its key from run to run whatever other rows
 are made, so a scenario's tours draw the random numbers the base run's did.
 ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered
-in the order given.</p>
+in the order given. A key that a row of the table has stops the run, unless the step
+made that row when it ran before (a loop's last pass).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>entity</strong> (<em>str</em>)</p>
@@ -1190,9 +1191,10 @@ before saved and a step did not replace is linked to its file, not written again
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.world.store.World.load">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decl</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">slice</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">links</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.load" title="Link to this definition">¶</a></dt>
-<dd><p>A saved world. slice=(rank, blocks): only that block's households and what belongs to them
-(the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">decl</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">slice</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">saves</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">links</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/world/store.html#World.load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.world.store.World.load" title="Link to this definition">¶</a></dt>
+<dd><p>A saved world. slice=(rank, blocks): only that block's households and what belongs to them, and in the first
+block what belongs to no household; the other tables whole. saves: the folders of the worlds the blocks divide
+between them, when there are several (core.world.share). only: the tables
 to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
 are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
 read when it is among the columns wanted (<cite>depends.stored</cite> names it for a column that counts over it). links: False
@@ -1204,6 +1206,7 @@ leaves out the links to one row that are not among them either.</p>
 <li><p><strong>decl</strong> (<em>Declarations</em>)</p></li>
 <li><p><strong>skims</strong> (<em>Skims</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>slice</strong> (<em>tuple</em><em>[</em><em>int</em><em>, </em><em>int</em><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>saves</strong> (<em>Sequence</em><em>[</em><em>Path</em><em>]</em>)</p></li>
 <li><p><strong>streams</strong> (<a class="reference internal" href="engine.html#choicegraph.rng.RandomStreams" title="choicegraph.rng.RandomStreams"><em>RandomStreams</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>only</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>set</em><em>[</em><em>str</em><em>] </em><em>| </em><em>None</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>links</strong> (<em>bool</em>)</p></li>
@@ -1364,6 +1367,8 @@ may end at one of them.</p>
 <p><cite>table(name)</cite> supplies every table (default: this snapshot's); a project
 passes its view, so columns a choice or step made are
 seen through links too (person.household.cars).</p>
+<p><cite>choosers</cite>: the rows that choose (a chunk of them), which <cite>context.table(chooser)</cite> then gives. A link that leads
+back to their table, and zones that choose among the zones, find every row that <cite>table(chooser)</cite> gives.</p>
 <p><cite>positions</cite>: a dict the context keeps the row positions of its tables' keys in; contexts that
 share one (the chunks of a step) work out the positions in a related table once.</p>
 <p><cite>also</cite>: a table that no link reaches, whose rows a model's alternatives are (vehicle_types).</p>

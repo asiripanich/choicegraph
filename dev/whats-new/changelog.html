@@ -431,6 +431,85 @@ saw, not on those that the later tours left. In a run of 30,000 households of Br
 <li><p><strong>A <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> column with the name of a column that the table has hides it from that model</strong>, in <code class="docutils literal notranslate"><span class="pre">lint</span></code>, the run and the saved run alike. The saved run
 refused it. A name of the key, a link or the weight, and a formula that reads the column it hides, are errors that <code class="docutils literal notranslate"><span class="pre">lint</span></code> reports.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code> also skips a household whose trip destination or origin has blank utilities. It stopped the run.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> sees an edit wherever a column is declared</strong>: a derived column, a link or a <code class="docutils literal notranslate"><span class="pre">draw:</span></code> in another package's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, or
+in a <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>. It lists the steps that read the column, and what follows them. It called such a run up to date, or listed every step
+of the package that held the file. A step with a <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python:</span></code> function, or one that runs the models of other steps, counts as reading every
+table: an edit to what any table declares makes it stale, and so does any stale step before it that writes something. A comment, a unit, limits or
+a check there no longer makes anything stale. A run saved by 0.2.0 has one hash of each <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>: after an edit to one, <code class="docutils literal notranslate"><span class="pre">status</span></code> lists every step
+of that package and every step that reads a table the file declares. What such a run kept nothing of, <code class="docutils literal notranslate"><span class="pre">status</span></code> names as <code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">checked</span></code>, also after
+<code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span></code> carried it on.</p></li>
+<li><p><strong>A step that runs the models of other steps</strong> (<code class="docutils literal notranslate"><span class="pre">step.sandbox()</span></code>, <code class="docutils literal notranslate"><span class="pre">step.other_step()</span></code>, <code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code>) is stale when a spec, a
+coefficients file or a constant of those models changes. <code class="docutils literal notranslate"><span class="pre">status</span></code> called it up to date and <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span></code> kept its old result. A calibration that moves
+such a coefficient starts its passes at that step, so it may give other shifts than in 0.2. The models that count are those the code names in
+<code class="docutils literal notranslate"><span class="pre">sandbox.model</span></code> or <code class="docutils literal notranslate"><span class="pre">step.other_step</span></code>, itself, by a constant or a loop, or from its <code class="docutils literal notranslate"><span class="pre">with:</span></code>, and every model when it does not say which.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">status</span></code> sees a package added to <code class="docutils literal notranslate"><span class="pre">run:</span></code></strong> and lists its steps as <code class="docutils literal notranslate"><span class="pre">new</span> <span class="pre">step</span></code>, and <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--from</span></code> runs them, or says to run the project from its start when the
+package declares a table or a column that the checkpoint lacks. They said <code class="docutils literal notranslate"><span class="pre">up</span> <span class="pre">to</span> <span class="pre">date</span></code> and <code class="docutils literal notranslate"><span class="pre">nothing</span> <span class="pre">to</span> <span class="pre">rerun</span></code>. <code class="docutils literal notranslate"><span class="pre">status</span></code> also works after a package was
+taken out and its folder deleted, and no longer lists the steps of another flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code> as new.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> also lists the steps that read a column that an edited step no longer writes, as after a change of its <code class="docutils literal notranslate"><span class="pre">as:</span></code>.</p></li>
+<li><p><strong>A run carried on with <code class="docutils literal notranslate"><span class="pre">--from</span></code> is refused</strong> when a constant changed that a step already run reads through a derived column, or when a loop was
+put over steps that already ran. It mixed the old value with the new one, or finished without the loop. <code class="docutils literal notranslate"><span class="pre">--seed</span> <span class="pre">0</span></code> with <code class="docutils literal notranslate"><span class="pre">--from</span></code> is refused too, as
+any other seed is: it was ignored.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">trace</span> <span class="pre">households.income</span></code> also names the steps that read the column through a derived one, and says through which.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">draw=007</span></code> keeps the value as it is typed, and so does <code class="docutils literal notranslate"><span class="pre">2020_10</span></code>, so an input file with such a name is found. They became 7 and 202010.</p></li>
+<li><p>A study can vary a coefficient that its scenario changes with one row for several keys (<code class="docutils literal notranslate"><span class="pre">low|high/bus</span></code>). It was refused as &quot;changed twice&quot;.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> and the Compare tab match a summary's rows when one run has a label more</strong>, such as 2+ beside 0 and 1, or 2.5 beside 1
+and 2. They could show a row twice or compare it with the wrong one. <code class="docutils literal notranslate"><span class="pre">compare</span></code> no longer stops when nobody is in a table of shares in
+one of the runs, and says which run that is.</p></li>
+<li><p><strong>An empty link stops the run.</strong> A person with no household, or a tour with no person, went on without a word: the inputs check now names the rows
+before the first model. Where a link may be empty, such as the work zone of who doesn't work, write <code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code> at it in entities.yaml. The tables of the
+ActivitySim extension say so already; <strong>a project with links of its own may have to add it.</strong> A link that no row has a value for is one that a model fills, except the
+link to the household.</p></li>
+<li><p><strong>A run in blocks keeps the rows that belong to no household.</strong> Where <code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code> allows a person with an empty household, that person was missing from a run with <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>,
+<code class="docutils literal notranslate"><span class="pre">--workers</span></code> or <code class="docutils literal notranslate"><span class="pre">--memory</span></code>, with all tours and trips. They are in the first block now. A trip that names its tour and no person goes with the tour's
+household, where it was missing too, also when <code class="docutils literal notranslate"><span class="pre">skip_failed_households:</span></code> skips the household or <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{reasons:</span> <span class="pre">...}</span></code> keeps its reasons.</p></li>
+<li><p><strong>Firms with shadow prices choose the same with <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> as in one piece.</strong> Their demand was counted once for every process, so the prices, and the
+zones they chose, were others. Such a step now runs in one process, and the plan says so.</p></li>
+<li><p><strong>New households, tours and trips no longer get one key in two blocks.</strong> <code class="docutils literal notranslate"><span class="pre">step.world.new_keys</span></code> counts on from the last key, and each block has its own, so the
+first new household of every block was one household. A run in blocks now refuses it for a table that the blocks divide, and stops when two blocks gave
+a row the same key in another way. Make the key from the row it is for, with <code class="docutils literal notranslate"><span class="pre">step.new_keys</span></code>, or as <code class="docutils literal notranslate"><span class="pre">10**9</span> <span class="pre">+</span> <span class="pre">person_id</span></code> for a person who moves out.
+New persons that a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function numbers with <code class="docutils literal notranslate"><span class="pre">world.new_keys</span></code> have the keys of one piece with <code class="docutils literal notranslate"><span class="pre">--workers</span></code> too, or the run stops as the tables load.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">step.new_keys</span></code> stops the run when a row of the table has one of the keys</strong>, such as a household of the file with the number that a new household would get. The new row
+took its place without a word. Use <code class="docutils literal notranslate"><span class="pre">10**9</span> <span class="pre">+</span> <span class="pre">person_id</span></code> there.</p></li>
+<li><p><strong>Rows that a step makes from the zones, such as the trips of trucks, count once in a run in blocks.</strong> Every block made them all, and the run held each once
+per block. Make them in a step of their own: one that also reads persons, tours or trips now stops such a run at its end.
+The tours that a model of firms makes count once too, and tours that a step adds for persons it knows are in the block of the person.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, a household that a step makes before the blocks is no longer lost, with its persons, and a column or link that only a few rows
+have a value of no longer stops the run. When persons of several households move to one new household before the blocks, the run stops and names it, where it
+lost them: <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> runs it, as it now does any project that blocks cannot run.</p></li>
+<li><p><strong>A <code class="docutils literal notranslate"><span class="pre">data:</span></code> function may add persons to the households of a file, also with <code class="docutils literal notranslate"><span class="pre">--workers</span></code> and <code class="docutils literal notranslate"><span class="pre">--sample</span></code>.</strong> Both stopped the run. The persons of households
+that are not in the run, or in another process, go.</p></li>
+<li><p><strong>A sample holds every member of its households.</strong> A person of a file whose other link leads to a household or a person out of the sample was left out. That
+person now stays, with that link empty. A row of another table that links to two households or persons, such as a lift, is in the sample only when both are,
+as before.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">write_tables</span></code> counts the homes or the people of a zone over all households.</strong> It works through the households a chunk at a time, and counted those of the
+chunk only, without a word: with the default settings, in a run of 1.4 million persons. The same for a column of the zone that <code class="docutils literal notranslate"><span class="pre">columns:</span></code> reaches by a path.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status</span></code> lists <code class="docutils literal notranslate"><span class="pre">write_tables</span></code> when the end of a path in its file changes, such as <code class="docutils literal notranslate"><span class="pre">household.home_zone</span></code>. It called the step up to date when the file wrote no
+table of households.</p></li>
+<li><p>A table with <code class="docutils literal notranslate"><span class="pre">only:</span> <span class="pre">true</span></code> has the same rule for its columns whether or not a path or a logsum is among them: a column that no input and no step fills is
+refused before the run. Beside a path it was written empty. In runs saved before this, <code class="docutils literal notranslate"><span class="pre">status</span></code> lists such a <code class="docutils literal notranslate"><span class="pre">write_tables</span></code> step as changed.</p></li>
+<li><p><strong>A key that an input file has twice stops a run with <code class="docutils literal notranslate"><span class="pre">--workers</span></code> as the tables load</strong>, with the message of a run in one piece. The run went on when two
+processes held the two rows.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">FILE</span></code> works in a project whose <code class="docutils literal notranslate"><span class="pre">data:</span></code> function takes <code class="docutils literal notranslate"><span class="pre">sample</span></code></strong>: the function gets the list of the ids in the file. It got the file's name, and the
+run stopped. The ids may be written <code class="docutils literal notranslate"><span class="pre">3.0</span></code>, as pandas writes a column with a gap, and a blank row is left out.</p></li>
+<li><p>A Python step that reads the choices of a model from the shared phase is refused in blocks however it names the model: in a constant at the top of
+<code class="docutils literal notranslate"><span class="pre">steps.py</span></code>, in a function that it calls, or in a loop over <code class="docutils literal notranslate"><span class="pre">step.log.models</span></code>, and also when it takes the log whole (<code class="docutils literal notranslate"><span class="pre">step.log.choices()</span></code>,
+<code class="docutils literal notranslate"><span class="pre">step.log.frame</span></code>) and picks no model. It could read no choices, or one block's, without a word. Any ordinary filter on <code class="docutils literal notranslate"><span class="pre">model</span></code> counts as picking
+one, and the message says what to write. <code class="docutils literal notranslate"><span class="pre">status</span></code> lists such a step when any model changes.</p></li>
+<li><p><strong>A sample of households takes everything below its persons along.</strong> A table in <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> that links to persons, and not to households, stopped every run
+with <code class="docutils literal notranslate"><span class="pre">--sample</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">skip_failed_households:</span> <span class="pre">5%</span></code> is 5% of the households by weight.</strong> With household weights the skipped ones were counted, and then compared with the
+weight of all, so a run went on far past its limit. A limit given as a number still counts households.</p></li>
+<li><p>Ids that a file holds as <code class="docutils literal notranslate"><span class="pre">1.0,</span> <span class="pre">2.0</span></code>, as pandas writes a column with one missing, load like whole numbers. An id with a fraction is an error that names
+the table and the column.</p></li>
+<li><p>A CSV may have a hundred whole numbers before its first decimal: a scenario's coefficients, the probabilities of <code class="docutils literal notranslate"><span class="pre">extend:</span></code>, a links file and the pairs of
+a two-zone store were refused. A changed row of coefficients with an empty value is an error that names the row, not a Python traceback.</p></li>
+<li><p><strong>In a container with a memory limit, the cache of files counts as free.</strong> After one run little looked free, and the next was cut into many small
+blocks: 50,000 households took 9 minutes in a test, now 40 seconds, with the same choices.</p></li>
+<li><p><strong>A run held to some of the cores uses those</strong>, on Linux: <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">auto</span></code> under <code class="docutils literal notranslate"><span class="pre">taskset</span></code>, a batch scheduler or a container's set of cores
+(<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span> <span class="pre">--cpuset-cpus</span></code>) started a block for every core of the machine. A container's limit on processor time (<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span> <span class="pre">--cpus</span> <span class="pre">2</span></code>) is not
+seen: give <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">2</span></code> there.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">check(by=)</span></code>, <code class="docutils literal notranslate"><span class="pre">shares(by=)</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span> <span class="pre">--by</span></code></strong> take any column of the choosers, also one that the model does not read. The choosers with an
+empty cell are a group of their own. A column with the name of one of the result's own, such as <code class="docutils literal notranslate"><span class="pre">alternative</span></code>, is refused with a message that says what to do.</p></li>
 </ul>
 </section>
 <section id="python-steps">
@@ -444,6 +523,10 @@ a step or a <code class="docutils literal notranslate"><span class="pre">then:</
 probabilities.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">log.choices(&quot;tour_mod&quot;)</span></code> and <code class="docutils literal notranslate"><span class="pre">log.reasons_for</span></code> refuse a model that has no choices, with the nearest name. They gave an empty table.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">save_coefficients</span></code> makes the folder it writes to. Rows with a weight can be added to a table that stores none, whatever the order of their columns.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">step.team.divide(name,</span> <span class="pre">n,</span> <span class="pre">fn)</span></code> in a Python step or a kind of model works out an array for <code class="docutils literal notranslate"><span class="pre">n</span></code> zones, a share in each process.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">np.log(x)</span></code>, <code class="docutils literal notranslate"><span class="pre">math.log(x)</span></code> and <code class="docutils literal notranslate"><span class="pre">pl.col(&quot;x&quot;).log()</span></code> in a step are a logarithm. A name before <code class="docutils literal notranslate"><span class="pre">.log</span></code> made lint and the check before a run ask for <code class="docutils literal notranslate"><span class="pre">log</span></code> under <code class="docutils literal notranslate"><span class="pre">reads:</span></code>.</p></li>
+<li><p>For kinds of your own: <code class="docutils literal notranslate"><span class="pre">ctx.every_row(table)</span></code> gives every row of the choosers' table where <code class="docutils literal notranslate"><span class="pre">ctx.table(table)</span></code> gives the chunk's, and <code class="docutils literal notranslate"><span class="pre">ctx.with_choosers(...)</span></code>
+puts other rows of the choosers in a context.</p></li>
 </ul>
 </section>
 <section id="calibration">
@@ -476,6 +559,29 @@ process, and ends in the same coefficients as one that never stopped. With <code
 has changed since, it starts from the best shifts so far.</p></li>
 <li><p>A calibration that stopped at one of its <code class="docutils literal notranslate"><span class="pre">bounds:</span></code> can be run again after <code class="docutils literal notranslate"><span class="pre">--accept</span></code>. The rounding of the shift could leave a coefficient less than
 a millionth over the bound, and the next <code class="docutils literal notranslate"><span class="pre">lint</span></code> or <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> then refused it.</p></li>
+<li><p><strong>A calibration whose shifts reach their limits gets nearer its targets.</strong> When some shifts ended at the limits of <code class="docutils literal notranslate"><span class="pre">move:</span></code>, the others could stop
+well short of the best result within them. Such a calibration may give other shifts than before, and takes some more model calls.</p></li>
+<li><p><strong>A calibration keeps the pass that met every target.</strong> It could keep an earlier pass with a row still outside.</p></li>
+<li><p><strong>Several shifts for numbers counted from each rerun work together.</strong> A higher constant for the train takes trips from the bus, and each pass now
+learns that too. Such a calibration could drift away from its targets.</p></li>
+<li><p>A calibration to a Python summary goes on when nobody chooses a rare alternative in a later pass: that row is then 0, when the target's
+<code class="docutils literal notranslate"><span class="pre">value:</span></code> is a column named <code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">sum</span></code> or <code class="docutils literal notranslate"><span class="pre">share</span></code>. It stopped with an error.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, the counts and sums of a target with <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code> are compared with the sample's share of the target, as the calibrated ones
+are. They looked far outside. The line on a target also names the rows that the run has no value for.</p></li>
+<li><p><strong>A target for bins of equal width finds its bins</strong>, in every pass. With <code class="docutils literal notranslate"><span class="pre">bins:</span> <span class="pre">{start:</span> <span class="pre">0,</span> <span class="pre">width:</span> <span class="pre">0.1}</span></code>, a target row written <code class="docutils literal notranslate"><span class="pre">0.2,0.3</span></code> was set beside 0, since the
+computer's edge is 0.30000000000000004. A calibration to such a target may give other shifts than in 0.2.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">--resume</span></code> that starts over, because a target has changed, reports the values from before its own first pass, not those of the calibration
+that stopped.</p></li>
+</ul>
+</section>
+<section id="estimation">
+<h3>Estimation<a class="headerlink" href="#estimation" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>A nest that holds every alternative is fitted rightly in any order.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> gave the probabilities to the wrong alternatives when
+such a nest listed them in another order than <code class="docutils literal notranslate"><span class="pre">alternatives:</span></code>, and reported wrong coefficients as settled. Fit such a model again.</p></li>
+<li><p><strong>Coefficients that settle a choice between them are no longer reported as fitted.</strong> When everyone below some distance walks and no one above it
+does, the constant and the distance came out in the thousands with a t of 30. One of them is now held at its value, and the report
+says why (<a class="reference internal" href="../estimation.html#what-is-held"><span class="std std-ref">What is held</span></a>).</p></li>
 </ul>
 </section>
 <section id="settings-files">
@@ -534,6 +640,25 @@ off, draws every row before and after beside its target, and shows what the cali
 by how much. The sample behind each target is beside it, marked where it is small.</p></li>
 <li><p><strong>Compare uncertainty studies</strong> on the Compare tab: a card says what each study takes as uncertain, side by side, and the Values view shows
 the range of every value, over the draws of a study or over seeds. Click a row of an open decision to see each run as a dot, and what moves it.</p></li>
+<li><p><strong>What you type is what is kept.</strong> A setting typed over while the one before was being saved could write a number nobody typed (7 and then 20 gave 70), and
+going back to the old value was lost. A skim and its multiplier typed one after the other lost the first of them, and a mode just added to a class of trip
+matrices got no people per vehicle.</p></li>
+<li><p><strong>Compare and Results keep up.</strong> A run made again under its name shows its new numbers in an open Compare page a few seconds after it has finished, and an
+open Results page says so when an edit makes its run stale. A filter in Compare keeps its <code class="docutils literal notranslate"><span class="pre">&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;</span></code> when its other end is changed.</p></li>
+<li><p><strong>Revert all</strong> and <strong>Revert this model</strong> also put back what was changed in a step before it was taken out.</p></li>
+<li><p>The app opens and edits a YAML file with a tab before a comment, and a CSV of coefficients whose notes have a line break. <code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">--accept</span></code> and
+<code class="docutils literal notranslate"><span class="pre">estimate</span> <span class="pre">--accept</span></code> could cut such a note and leave a CSV that did not load.</p></li>
+<li><p>The app starts and carries on a calibration after the summary of a target from a survey was edited, such as with another <code class="docutils literal notranslate"><span class="pre">within:</span></code>. It refused the target's
+old CSV, though the command worked it out again. When the survey itself fails, the app names the step that failed.</p></li>
+</ul>
+</section>
+<section id="transit">
+<h3>Transit<a class="headerlink" href="#transit" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Riders ride a line before they get off it.</strong> Between zones that share a stop, the transit skims could show a trip with no minute on board, and riders whom
+no line serves were assigned all the same. Such riders now ride a line or are counted as having no transit. <strong>Transit skims can differ from those of 0.2.</strong></p></li>
+<li><p>Transit takes networks that stopped it or gave a skim of 0 before: zones in any order in the skim store, a walk to a stop that goes one way only, and a
+period in which none of a class's lines run. Of two walk links between the same nodes, riders take the shorter, not both.</p></li>
 </ul>
 </section>
 <section id="coming-from-activitysim">
@@ -553,13 +678,32 @@ the matrices are the same as ActivitySim's, but for its evening ones, which hold
 value and its file, and shows an expression that it cannot read as it is written.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code> no longer counts it as a difference when neither side makes a choice for someone with nothing open to them, such as
 a trip with no parking zone in reach.</p></li>
+<li><p><strong>Import a folder again to get these fixes</strong>: a project that an earlier version imported keeps its old specs.</p></li>
+<li><p><strong>The import reads blanks as pandas does in more places.</strong> A comparison with a blank is false also inside another comparison and in a test of four or more
+conditions, and a person with a blank is among the others that a row counts. The import now sees <code class="docutils literal notranslate"><span class="pre">pd.isna(x)</span></code>, <code class="docutils literal notranslate"><span class="pre">np.isnan(x)</span></code> and <code class="docutils literal notranslate"><span class="pre">df['x']</span></code>, follows
+the columns that it names itself and those that a row makes from one with blanks, and looks for empty cells in the data files in the <code class="docutils literal notranslate"><span class="pre">data</span></code> folder next to
+the configs. All of this holds for -999 rows too, also those of CDAP and those on a column that a mode choice's own preprocessor makes: such a row
+stopped the run at the first blank. The report names the files that are not there.</p></li>
+<li><p><strong>A yes or no that a model gives its choosers only is a no for everyone else</strong>, as in ActivitySim: <code class="docutils literal notranslate"><span class="pre">as:</span> <span class="pre">{work_from_home:</span> <span class="pre">work_at_home}</span></code> leaves no blank in a column
+that entities.yaml declares, as it already did in one that it does not. An annotate file, a spec or a final table that asked for the no left those persons out.</p></li>
+<li><p>A -999 row that fills a blank (<code class="docutils literal notranslate"><span class="pre">df.m.fillna(0)</span> <span class="pre">&lt;</span> <span class="pre">30</span></code>, where a preprocessor makes <code class="docutils literal notranslate"><span class="pre">m</span></code>) closes the alternative to those with a blank. It stayed open to them.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&amp;</span></code> and <code class="docutils literal notranslate"><span class="pre">|</span></code> in a spec's row without <code class="docutils literal notranslate"><span class="pre">&#64;</span></code> join whole comparisons inside every pair of brackets, as in pandas: <code class="docutils literal notranslate"><span class="pre">time</span> <span class="pre">*</span> <span class="pre">(a</span> <span class="pre">&gt;</span> <span class="pre">1</span> <span class="pre">&amp;</span> <span class="pre">b</span> <span class="pre">&gt;</span> <span class="pre">2)</span></code> became another term.</p></li>
+<li><p>A row that one segment's spec has twice adds twice. It counted once. Columns of 0 and 1 made with <code class="docutils literal notranslate"><span class="pre">isin</span></code> or with several conditions add up: the sum of two was
+at most 1.</p></li>
+<li><p>A label with two spaces in a row keeps them. It matched nothing in the data.</p></li>
+<li><p><strong>A short <code class="docutils literal notranslate"><span class="pre">models:</span></code> list imports a project that loads.</strong> The mode choice that a <code class="docutils literal notranslate"><span class="pre">LOGSUM_SETTINGS</span></code> names is imported as a spec without a step when
+<code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code> does not run it. The location models named a file that was not there, and the report did not say so.</p></li>
+<li><p>A destination choice with a blank <code class="docutils literal notranslate"><span class="pre">LOGSUM_SETTINGS</span></code>, or none, is imported without logsums, and a row that reads one reads 0. The model could not load.</p></li>
+<li><p>A row that gives a value to the keys a constants table lacks (<code class="docutils literal notranslate"><span class="pre">df.area_type.map(WAIT).fillna(0)</span></code>) gives that value, a size-term segment whose weights are all
+0 has no zone to choose, and any number can be a coefficient in a segment's spec. The first two stopped the run, and the last the import of the model.</p></li>
 </ul>
 </section>
 <section id="model-specs">
 <h3>Model specs<a class="headerlink" href="#model-specs" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p><strong>Numbers in formulas are float64 everywhere.</strong> <code class="docutils literal notranslate"><span class="pre">//</span></code> and <code class="docutils literal notranslate"><span class="pre">%</span></code> by zero, products past 9e18, and <code class="docutils literal notranslate"><span class="pre">exp</span></code>, <code class="docutils literal notranslate"><span class="pre">log</span></code>, <code class="docutils literal notranslate"><span class="pre">sqrt</span></code>, <code class="docutils literal notranslate"><span class="pre">sin</span></code>, <code class="docutils literal notranslate"><span class="pre">cos</span></code> and <code class="docutils literal notranslate"><span class="pre">log1p</span></code> of a true/false
-value could differ between a small run and a large one, or were right to a few digits only.</p></li>
+<li><p><strong>Numbers in a spec's utilities, attributes and availability rules are float64.</strong> <code class="docutils literal notranslate"><span class="pre">//</span></code> and <code class="docutils literal notranslate"><span class="pre">%</span></code> by zero, products past 9e18, and <code class="docutils literal notranslate"><span class="pre">exp</span></code>, <code class="docutils literal notranslate"><span class="pre">log</span></code>, <code class="docutils literal notranslate"><span class="pre">sqrt</span></code>, <code class="docutils literal notranslate"><span class="pre">sin</span></code>,
+<code class="docutils literal notranslate"><span class="pre">cos</span></code> and <code class="docutils literal notranslate"><span class="pre">log1p</span></code> of a true/false value could differ between a small run and a large one, or were right to a few digits only. Columns under <code class="docutils literal notranslate"><span class="pre">derived:</span></code> and
+<code class="docutils literal notranslate"><span class="pre">prepare:</span></code> keep whole numbers whole.</p></li>
 <li><p>A <code class="docutils literal notranslate"><span class="pre">grid:</span></code> of alternatives keeps decimals (1.5) that come after 100 rows of whole numbers. They were cut to whole numbers.</p></li>
 <li><p>The error of a model behind a logsum says that <code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code> and <code class="docutils literal notranslate"><span class="pre">allow_zero_probs</span></code> do not reach into it.</p></li>
 <li><p><strong>Errors that name the mistake.</strong> Text where a number belongs is said with the term, the column and the text. An empty CSV of coefficients, a row
@@ -570,6 +714,35 @@ sample spec is said with the model that names it, also from Python. Constants an
 <li><p><code class="docutils literal notranslate"><span class="pre">logsum_via:</span> <span class="pre">lots.yaml</span></code> in a mode choice spec: where another model reads its logsum, a lot is drawn for each destination with that spec, and
 the logsum goes through it. So destination choice sees how near a lot makes a place. <code class="docutils literal notranslate"><span class="pre">via.X</span></code> reads a column of the lot.</p></li>
 <li><p>In a spec with <code class="docutils literal notranslate"><span class="pre">od:</span> <span class="pre">{via:</span> <span class="pre">alt}</span></code>, <code class="docutils literal notranslate"><span class="pre">od.</span></code>, <code class="docutils literal notranslate"><span class="pre">do.</span></code> and <code class="docutils literal notranslate"><span class="pre">dest.</span></code> now read the chooser's own trip. Before, lint refused them.</p></li>
+<li><p><strong>A true/false column counts as 1 and 0 in every formula.</strong> Under <code class="docutils literal notranslate"><span class="pre">derived:</span></code> and <code class="docutils literal notranslate"><span class="pre">prepare:</span></code>, a sum of flags minus a flag could give 4294967295, and a
+product, a difference, a minimum or the negative of flags stopped the run. <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">in</span> <span class="pre">[1,</span> <span class="pre">2]</span></code> works there on a column of any kind of number too.</p></li>
+<li><p>An empty cell of a true/false column that a formula adds or multiplies stops the run with the message about blank utilities, which names the model, the
+choosers and the term. A comparison by size (<code class="docutils literal notranslate"><span class="pre">chooser.flag</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>) is false for it and the run goes on, as for a column of numbers. Both were a Python error.</p></li>
+<li><p><strong>Two empty cells of a text or a true/false column are not equal in a spec.</strong> <code class="docutils literal notranslate"><span class="pre">chooser.a</span> <span class="pre">==</span> <span class="pre">chooser.b</span></code> held for a person with neither value, and <code class="docutils literal notranslate"><span class="pre">!=</span></code> did not. It
+is now as for columns of numbers and as in pandas, so a term with such a comparison can change its results. <code class="docutils literal notranslate"><span class="pre">isnull(chooser.a)</span></code> asks for an empty cell.
+The first letters of an empty cell, <code class="docutils literal notranslate"><span class="pre">left(x,</span> <span class="pre">2)</span></code>, are an empty cell too: they were an empty text, equal to each other. <code class="docutils literal notranslate"><span class="pre">&lt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&gt;</span></code> of a text column are
+false for an empty cell, where the run stopped.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">left(x,</span> <span class="pre">2)</span></code> and <code class="docutils literal notranslate"><span class="pre">to_number(x)</span></code> work in a model that chooses among the rows of a table</strong> (<code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code>), and on a text column whose first cell is
+empty. Both stopped the run with an error of Polars that named no term.</p></li>
+<li><p><strong>A difference of two columns of unsigned 64-bit integers may be below 0.</strong> It came out as about 18 quintillion and gave wrong choices.</p></li>
+<li><p><strong>Text in quotes is compared as it is written</strong>, also with two spaces in a row, such as <code class="docutils literal notranslate"><span class="pre">'20</span>&#160; <span class="pre">to</span> <span class="pre">30'</span></code>, in a spec, in <code class="docutils literal notranslate"><span class="pre">checks:</span></code> and in a choice among the
+rows of a table, and the browser app writes it back so. It was read with one space and never matched.</p></li>
+<li><p><strong>Two rows of a coefficients file that match equally well are an error</strong> also when the file has a row with a lone <code class="docutils literal notranslate"><span class="pre">*</span></code>. One of them was taken without a word.</p></li>
+<li><p>A row with a lone <code class="docutils literal notranslate"><span class="pre">*</span></code> and a value for each alternative covers a coefficient with several keys, such as <code class="docutils literal notranslate"><span class="pre">p.asc[income,</span> <span class="pre">purpose,</span> <span class="pre">alt]</span></code>. The run asked for
+the very row that was there.</p></li>
+<li><p>In a choice among entities, a filter can read through a link (<code class="docutils literal notranslate"><span class="pre">chooser:</span> <span class="pre">firms[home.cbd</span> <span class="pre">==</span> <span class="pre">1]</span></code>); it passed lint and stopped the run. <code class="docutils literal notranslate"><span class="pre">status</span></code> and <code class="docutils literal notranslate"><span class="pre">trace</span></code>
+know what it reads, and lint names a path that leads nowhere and a filter that counts other rows. A missing demand or supply in <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code>
+stops with its column and ids.</p></li>
+<li><p><strong>A sample of zones on the way (<code class="docutils literal notranslate"><span class="pre">via:</span> <span class="pre">alt</span></code>) in a two-zone project</strong> read the alternative's zone where the spec names the chooser's own destination,
+<code class="docutils literal notranslate"><span class="pre">dest.</span></code>, so it was drawn with wrong weights. <strong>Such a model gives other results than in 0.2.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> no longer takes such a term for
+the size of a zone.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">availability:</span></code> works in a spec of the ActivitySim <code class="docutils literal notranslate"><span class="pre">accessibility</span></code> kind: a destination it rules out adds nothing to the column, and a zone with no
+destination left has 0. The column was not a number before, or the run stopped.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">isnull(x)</span></code> in a spec takes a column of text too, and whole-number alternatives are written in <code class="docutils literal notranslate"><span class="pre">nests:</span></code> as in <code class="docutils literal notranslate"><span class="pre">alternatives:</span></code>, without quotes.</p></li>
+<li><p><strong>A spec can read a column through a link from a table to itself</strong> (<code class="docutils literal notranslate"><span class="pre">friend.age</span></code>, <code class="docutils literal notranslate"><span class="pre">parent_tour.mode</span></code>), whatever <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> is. The run stopped with
+&quot;keys have no match&quot;.</p></li>
+<li><p><strong>Zones that choose among the zones see all of them.</strong> A model with <code class="docutils literal notranslate"><span class="pre">unit:</span> <span class="pre">zones</span></code> and <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span> <span class="pre">zones</span></code> that ran in more than one chunk chose, without
+a word, among the zones of each chunk only. Its results change where it did.</p></li>
 </ul>
 </section>
 <section id="what-lint-finds">
@@ -587,6 +760,8 @@ a top-level key of an extension's <code class="docutils literal notranslate"><sp
 <li><p>In other settings of the extensions: a vehicle allocation <code class="docutils literal notranslate"><span class="pre">column:</span></code> that the spec's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> does not make, unknown settings inside
 <code class="docutils literal notranslate"><span class="pre">disaggregate_accessibility</span></code> (and a run warns when its <code class="docutils literal notranslate"><span class="pre">where:</span></code> matches nothing), person types of the daily pattern that are not lists of
 whole numbers, and a road assignment's <code class="docutils literal notranslate"><span class="pre">scale:</span></code>, <code class="docutils literal notranslate"><span class="pre">gap:</span></code>, <code class="docutils literal notranslate"><span class="pre">algorithm:</span></code>, <code class="docutils literal notranslate"><span class="pre">periods:</span></code>, <code class="docutils literal notranslate"><span class="pre">max_iterations:</span></code>, <code class="docutils literal notranslate"><span class="pre">cores:</span></code> and <code class="docutils literal notranslate"><span class="pre">pce:</span></code>.</p></li>
+<li><p>A scheduling model that stores nothing: its <code class="docutils literal notranslate"><span class="pre">sequence:</span></code> has a <code class="docutils literal notranslate"><span class="pre">timetable:</span></code> and no <code class="docutils literal notranslate"><span class="pre">keep:</span></code>, though its tours have columns for the start and the end. Those
+columns stayed empty and later models read blanks. The example in the docs had this mistake.</p></li>
 </ul>
 <p>Its messages improved too. A mistake in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">run:</span></code>, <code class="docutils literal notranslate"><span class="pre">sample:</span></code> or <code class="docutils literal notranslate"><span class="pre">steps:</span></code> has the file and line of the key to change, in the project that wrote it
 when that is a parent, and the nearest name. A <code class="docutils literal notranslate"><span class="pre">steps.py</span></code> that is not Python, and an extension whose code fails, are one line with the place in place of a
@@ -601,6 +776,16 @@ for every pair of periods. Models choose as before.</p></li>
 <li><p>School and workplace location with <code class="docutils literal notranslate"><span class="pre">ctramp</span></code> or <code class="docutils literal notranslate"><span class="pre">daysim</span></code> shadow prices read the mode choice logsum of a zone that a person draws again from the
 round before. Over 10 rounds for 500,000 MTC households the two steps took 132 s in place of 190 s, and 141 s in place of 160 s with
 <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code>. The choices are the same. An extension's kind that runs its model in rounds can do so too, with <code class="docutils literal notranslate"><span class="pre">KeptLogsums</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> fits a scheduling model in about a quarter less time and a vehicle type model in about a sixth less, with the same estimates.</p></li>
+<li><p>With Numba before 0.68, compiled kernels are kept for the next run too. Each run compiled them again.</p></li>
+<li><p><strong>Less work in every run</strong>, with the same choices. A step works out only the counts and sums of a table that it reads, the check for missing values in
+<code class="docutils literal notranslate"><span class="pre">availability:</span></code> works out only the rules that one may decide, and a model is not measured again for each round to cut its chunks. On 50,000 households of
+the MTC project, the counts and sums take 1.5 s in place of 2.9 s, and the check 0.7 s in place of 1.8 s, of a run of about 30 s.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--workers</span></code> takes less work.</strong> The processes of the shared phase divide the zones of an ActivitySim <code class="docutils literal notranslate"><span class="pre">accessibility</span></code> step, where each worked out all of
+them, and the blocks of a project opened by a relative path (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">.</span></code>) no longer read every spec again: about 2 s of processor time a
+block for the ActivitySim starter.</p></li>
+<li><p>In the browser app, a click on a saved run of the MTC starter takes about 0.22 s of processor time in place of 0.56 s, and typing a number 10 to 20% less.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> takes 16 to 27% less processor time on three of ActivitySim's examples.</p></li>
 <li><p>A project that changes thousands of coefficient rows, as an accepted estimation can, loads and lints at once: with 12,000 changed rows <code class="docutils literal notranslate"><span class="pre">lint</span></code>
 took 18 seconds, now 2. The time went with the square of the rows.</p></li>
 </ul>
@@ -951,6 +1136,7 @@ With <code class="docutils literal notranslate"><span class="pre">--workers</spa
 <ul class="simple">
 <li><p>A project's own Python file (<code class="docutils literal notranslate"><span class="pre">steps.py</span></code>, an adapter of <code class="docutils literal notranslate"><span class="pre">data:</span></code>) that two threads load at once reaches both whole. The second
 could get half a module, and say that it had no such function.</p></li>
+<li><p>Ctrl-C, and the browser app's Stop, end the step that runs also when they come as Python clears an object away. Now and then the run went on to the end of the step.</p></li>
 <li><p>Ctrl-C is no longer lost in a run after a step used AequilibraE: a library that comes with it answers Ctrl-C in its own way.</p></li>
 <li><p>Where two models read one coefficients CSV, a scenario's changed rows could be overridden without a word by the project's
 rows under the other model, and a child's by its parent's. The nearest now wins.</p></li>
@@ -1214,8 +1400,10 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#runs">Runs</a></li>
 <li><a class="reference internal" href="#python-steps">Python steps</a></li>
 <li><a class="reference internal" href="#calibration">Calibration</a></li>
+<li><a class="reference internal" href="#estimation">Estimation</a></li>
 <li><a class="reference internal" href="#settings-files">Settings files</a></li>
 <li><a class="reference internal" href="#the-browser-app">The browser app</a></li>
+<li><a class="reference internal" href="#transit">Transit</a></li>
 <li><a class="reference internal" href="#coming-from-activitysim">Coming from ActivitySim</a></li>
 <li><a class="reference internal" href="#model-specs">Model specs</a></li>
 <li><a class="reference internal" href="#what-lint-finds">What <code class="docutils literal notranslate"><span class="pre">lint</span></code> finds</a></li>

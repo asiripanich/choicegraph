@@ -1423,6 +1423,14 @@ their tour, walk and bike with a shift each. More where one shift moves several 
 given.</p></li>
 <li><p><strong>One shift for one number works best.</strong> With several shifts linked to a number, or several numbers to a shift, the
 passes have to tell their effects apart.</p></li>
+<li><p><strong>Shifts that take from each other are fine.</strong> More tours by train leave fewer by bus, so the shift of one moves the
+number of the other too. <code class="docutils literal notranslate"><span class="pre">link:</span></code> need not say so: the passes show it.</p></li>
+<li><p><strong>A row that nobody chose is 0.</strong> A summary by mode has no row for a mode without a trip. In a later pass that row is
+taken as 0 when the target's <code class="docutils literal notranslate"><span class="pre">value:</span></code> is a column named <code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">sum</span></code> or <code class="docutils literal notranslate"><span class="pre">share</span></code>. The line on the saved run at the end
+says <code class="docutils literal notranslate"><span class="pre">no</span> <span class="pre">value</span> <span class="pre">for</span> <span class="pre">train</span></code>, as a run cannot tell such a row from a misspelt name. In the first pass a missing row stops
+the calibration for that reason.</p></li>
+<li><p><strong>Two things still stop a later pass:</strong> a missing row when the column has another name, such as <code class="docutils literal notranslate"><span class="pre">trips</span></code> (call it
+<code class="docutils literal notranslate"><span class="pre">count</span></code>), and a row that is there with an empty value, as a share of nobody is.</p></li>
 <li><p><strong>The link says which way.</strong> If the number goes the other way than the link says, by more than its tolerance, the
 output names it. Check <code class="docutils literal notranslate"><span class="pre">direction:</span></code>, or whether something else moves the number.</p></li>
 <li><p><strong>A model inside a loop</strong> still cannot be calibrated: use a flow without the loop, <code class="docutils literal notranslate"><span class="pre">run:</span> <span class="pre">{flow:</span> <span class="pre">NAME}</span></code>.</p></li>
@@ -1885,7 +1893,8 @@ also <code class="docutils literal notranslate"><span class="pre">atwork_subtour
 </section>
 <section id="where-a-pass-stops">
 <h3>Where a pass stops<a class="headerlink" href="#where-a-pass-stops" title="Link to this heading">¶</a></h3>
-<p>A pass starts at the first step that reads a coefficients file the shifts change, and stops after the last step a
+<p>A pass starts at the first step that reads a coefficients file the shifts change (a step whose code runs
+<a class="reference internal" href="models/steps.html#steps-that-use-other-models"><span class="std std-ref">the models of other steps</span></a> reads theirs), and stops after the last step a
 calibrated target needs. The pass that is kept runs on to the end, and that full run is the one saved.</p>
 <details>
 <summary>Stop it later, and what makes the first pass run to the end</summary>

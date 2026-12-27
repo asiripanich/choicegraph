@@ -373,7 +373,8 @@ compute_accessibility writes them: for each zone, log(1 + the sum over destinati
 of each column's expression. The project's spec uses the usual grammar. Each option
 is a column, and its utility is the expression for one origin and destination, with
 <code class="docutils literal notranslate"><span class="pre">od.X</span></code> out at <code class="docutils literal notranslate"><span class="pre">period</span></code>, <code class="docutils literal notranslate"><span class="pre">do.X</span></code> back at <code class="docutils literal notranslate"><span class="pre">back_period</span></code> and <code class="docutils literal notranslate"><span class="pre">dest.X</span></code> the destination's
-columns. Columns at other periods go in a second spec:</p>
+columns. A destination that <code class="docutils literal notranslate"><span class="pre">availability:</span></code> rules out for a column adds nothing to it, and a zone with no
+destination left has 0. Columns at other periods go in a second spec:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/accessibility_peak.yaml</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zones</span>
 <span class="nt">od</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">orig</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.zone_id</span><span class="p p-Indicator">,</span><span class="nt"> period</span><span class="p">:</span><span class="w"> </span><span class="nv">AM</span><span class="p p-Indicator">,</span><span class="nt"> back_period</span><span class="p">:</span><span class="w"> </span><span class="nv">PM</span><span class="p p-Indicator">}</span>

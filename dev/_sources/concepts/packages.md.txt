@@ -416,7 +416,7 @@ called `activitysim` lists `school_location` and gets [the extension's model](#e
 A model step logs its choices and can then:
 
 - `as: moving` make the choice a column of the chooser for the rest of the run
-  (`as: {moving: move}` makes it true or false instead; alternatives named by whole
+  (`as: {moving: move}` makes it true or false instead, and false for whom the model did not choose; alternatives named by whole
   numbers, `alternatives: [0, 1, 2, 3, 4]`, make a number column that later specs can
   count and compare with),
 - `link: home_zone` move the chooser to the chosen entity, as a link that overwrites the one the chooser has (a
@@ -487,7 +487,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and i
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
 | `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
-| `summed` | `True` when `run` adds up what they meet over with `step.team`, so that several processes can run the step together (default `False`: one process runs it) |
+| `summed` | `True` when `run` adds up what they meet over with `step.team`, so that several processes can run the step together (default `False`: one process runs it, as it does when the choosers have no households, such as firms) |
 | `micro` | why the kind needs one choice for each chooser, or `(model, options)` to it (`""` when it doesn't): `run --mode fractional` refuses the step before anything runs |
 
 ```python

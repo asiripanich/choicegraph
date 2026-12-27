@@ -1,6 +1,6 @@
-// What every screen uses: the calls to the server, the text that is being written, what the page remembers of a step,
-// and how a number shows.
-import { createContext, useEffect, useState } from "./vendor/preact-htm.js";
+// What every screen uses: the calls to the server, the text that is being written, a box to write in, what the page
+// remembers of a step, and how a number shows.
+import { createContext, html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
 
@@ -35,6 +35,28 @@ addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefa
 export function useDraft(text, what = "term") {
   useEffect(() => { Object.assign(draft, { text, what }); }, [text]);
   useEffect(() => () => { draft.text = null; }, []);
+}
+
+// A box of text: Enter, or leaving it, saves what is typed, and Escape drops it. As a number of the sheet (Num): what is typed
+// stays there when an answer or another's edit of the file comes in. begins: told when the typing starts
+export function Box({ value, save, begins, ...more }) {
+  const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
+  const [sent, setSent] = useState(null);  // what is confirmed and not in the file yet
+  const own = useRef(null);
+  const saves = useRef(0);
+  const locked = useContext(Stopped);
+  const now = sent === null ? value : sent;
+  const type = (e) => { if (text === null && begins) begins(); setText(e.target.value); };
+  const put = async () => {
+    setText(null);
+    if (text === null || text.trim() === now) return;
+    const mine = ++saves.current;
+    setSent(text.trim());
+    await save(text.trim());
+    if (saves.current === mine) setSent(null);
+  };
+  return html`<input ref=${own} spellcheck="false" readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
+    onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(null); requestAnimationFrame(() => own.current && own.current.blur()); } }} ...${more} />`;
 }
 
 // state that is still there when the page of the step is opened again: its tab, the row that is open, ...

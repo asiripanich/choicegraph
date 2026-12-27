@@ -400,7 +400,7 @@ an entry says only where the rows are and how the file differs from the table:</
 <td><p><code class="docutils literal notranslate"><span class="pre">{name</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">file:</span> <span class="pre">name</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">table}</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">links</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">{link:</span> <span class="pre">column}</span></code>: the column holding the target's key. The default is the column named like the link, or like it with <code class="docutils literal notranslate"><span class="pre">_id</span></code> (<code class="docutils literal notranslate"><span class="pre">household_id</span></code> fills <code class="docutils literal notranslate"><span class="pre">household</span></code>). A null leaves that row's link unset</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{link:</span> <span class="pre">column}</span></code>: the column holding the target's key. The default is the column named like the link, or like it with <code class="docutils literal notranslate"><span class="pre">_id</span></code> (<code class="docutils literal notranslate"><span class="pre">household_id</span></code> fills <code class="docutils literal notranslate"><span class="pre">household</span></code>). A null stops the run, unless entities.yaml says <code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code> at the link</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">comment</span></code>, <code class="docutils literal notranslate"><span class="pre">number_rows</span></code></p></td>
 <td><p>For a CSV: lines that start with this are comments; a file with no key column gets its row numbers from 0</p></td>
@@ -413,10 +413,14 @@ an entry says only where the rows are and how the file differs from the table:</
 </div>
 <p>Tables load in the order written, so list the tables that others link to first. A table
 that links to the households, or to a table with <code class="docutils literal notranslate"><span class="pre">python:</span></code>, keeps only the rows that point to a kept
-row, so a <a class="reference internal" href="#run-on-a-sample">sample</a> of households takes its persons along. A row that points to one
-the file never had, as a person whose household is missing, stops the run. A column the file has and the
-table doesn't declare is left out. A declared column the file lacks starts empty (the
-columns models choose).</p>
+row, and so do the tables that link to it: a <a class="reference internal" href="#run-on-a-sample">sample</a> of households takes along its
+persons, and their tours. Where a row links to several households or persons, as a lift does to its driver and its rider,
+it is in the sample only when all of them are. The <code class="docutils literal notranslate"><span class="pre">persons</span></code> always come with their household: another link of a person
+that leads out of the sample, such as <code class="docutils literal notranslate"><span class="pre">parents</span></code>, is unset, and so is a link from a table to itself, such as a person's
+<code class="docutils literal notranslate"><span class="pre">friend</span></code>. A model that reads through such a link leaves out the persons who have none (<code class="docutils literal notranslate"><span class="pre">filter:</span> <span class="pre">1</span> <span class="pre">-</span> <span class="pre">isnull(parents)</span></code>). A person
+who points to a row that a <code class="docutils literal notranslate"><span class="pre">python:</span></code> function left out goes with it, and one whom a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function makes stops the run. A row
+that points to one the file never had, as a person whose household is missing, stops the run too. A column the file has and
+the table doesn't declare is left out. A declared column the file lacks starts empty (the columns models choose).</p>
 <p>Skims are not inputs here: <code class="docutils literal notranslate"><span class="pre">skims:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names the run's store
 (see <a class="reference internal" href="../skims.html"><span class="std std-doc">the skims catalog</span></a>).</p>
 <section id="say-where-the-files-come-from">
@@ -499,7 +503,11 @@ unusual shape, names a Python function, <code class="docutils literal notranslat
 use, which is checked like any other. A function that reads files of its own takes an argument named <code class="docutils literal notranslate"><span class="pre">inputs_dir</span></code>, <code class="docutils literal notranslate"><span class="pre">skims_dir</span></code>
 or <code class="docutils literal notranslate"><span class="pre">project</span></code>, and gets that folder. With no <code class="docutils literal notranslate"><span class="pre">file:</span></code>, <code class="docutils literal notranslate"><span class="pre">table</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> and the function
 makes the table. The project's <a class="reference internal" href="../concepts/packages.html#projects"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">data:</span></code></span></a> function, if it
-has one, runs after <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>.</p>
+has one, runs after <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>. It may add rows for every household of a file: those of a household that
+the run's <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, or a process of <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, does not hold are left out, as the rows of a file are.
+A row that it makes for some households only, such as the lodger of a household, takes its key from the row it is for, above
+every key of the file: <code class="docutils literal notranslate"><span class="pre">10**9</span> <span class="pre">+</span> <span class="pre">household_id</span></code>. With <code class="docutils literal notranslate"><span class="pre">world.new_keys</span></code>, which counts on from the file's last key, two processes
+of <code class="docutils literal notranslate"><span class="pre">--workers</span></code> that each number the lodgers of their own households would give one key twice, and the run stops.</p>
 <p id="random-inputs">Some inputs are random draws, such as ActivitySim's value of time, drawn per
 household around its income group's median. A column says so where it is declared, in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">households</span><span class="p">:</span>
@@ -537,7 +545,7 @@ draw.</p>
 <td><p>these two</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mine.csv</span></code></p></td>
-<td><p>those whose ids the file lists, in a column named like the households' key</p></td>
+<td><p>those whose ids the file lists, in a column named like the households' key (a blank row is left out)</p></td>
 </tr>
 </tbody>
 </table>
@@ -545,8 +553,8 @@ draw.</p>
 <p>The draw depends on the project's <code class="docutils literal notranslate"><span class="pre">seed</span></code> and each household's id, so runs with the same
 seed use the same households, whatever the file's order, and a bigger sample holds every
 household of a smaller one. It works the same in a project whose <code class="docutils literal notranslate"><span class="pre">data:</span></code> function makes the households: a function
-with an argument named <code class="docutils literal notranslate"><span class="pre">sample</span></code> gets the setting and draws by itself (<code class="docutils literal notranslate"><span class="pre">world.sample(&quot;households&quot;,</span> <span class="pre">hh,</span> <span class="pre">sample)</span></code>, which
-saves loading the others), and for any other the households are drawn once it has run. <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> divides trips by the sampled share, so an
+with an argument named <code class="docutils literal notranslate"><span class="pre">sample</span></code> gets the setting (for a file, the list of its ids) and draws by itself
+(<code class="docutils literal notranslate"><span class="pre">world.sample(&quot;households&quot;,</span> <span class="pre">hh,</span> <span class="pre">sample)</span></code>, which saves loading the others), and for any other the households are drawn once it has run. <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> divides trips by the sampled share, so an
 assignment gets everyone's demand
 (<a class="reference internal" href="loops.html#od-matrices"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">expand:</span> <span class="pre">false</span></code></span></a> turns that off). Households picked by id are
 not scaled up.</p>
@@ -564,7 +572,8 @@ One report lists every problem:</p>
 </pre></div>
 </div>
 <p>It covers types, ranges, codes, missing values and the <code class="docutils literal notranslate"><span class="pre">checks:</span></code> formulas. Links need no
-declaration: each one must join rows that exist. An error stops the run. Problems
+declaration: each row must have a value for each of its links, unless the link says <a class="reference internal" href="../concepts/entities.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code></span></a>, and it must
+lead to a row that exists. An error stops the run. Problems
 found only by <code class="docutils literal notranslate"><span class="pre">level:</span> <span class="pre">warn</span></code> checks are printed, and the run goes on.</p>
 <p>The checks don't change the data. They cover the tables that <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> fills, not the rows and columns that models make later.</p>
 </section>
@@ -597,8 +606,8 @@ given twice the nearest project wins; of a table, for a key. A project that hold
 its parent.</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> lists every constant with the file it came from, and a saved run keeps the resolved
 <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> in its <code class="docutils literal notranslate"><span class="pre">config/</span></code>. A Python step reads one as <code class="docutils literal notranslate"><span class="pre">step.declarations.constants.values[&quot;costPerMile&quot;]</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> reports a <code class="docutils literal notranslate"><span class="pre">c.name</span></code> that doesn't exist, with the
-nearest name, and a constant nothing reads. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> marks stale only the steps that read
-a constant whose value changed; a constant a table's formula reads marks every step. In Python,
+nearest name, and a constant nothing reads. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> marks stale the steps that read
+a constant whose value changed, also in the formula of a derived column, and what depends on them. In Python,
 <code class="docutils literal notranslate"><span class="pre">m.with_constants({&quot;costPerMile&quot;:</span> <span class="pre">25})</span></code> gives the same call with another value, and works out
 again only what reads it.</p>
 </section>

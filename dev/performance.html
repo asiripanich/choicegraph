@@ -932,7 +932,7 @@ is a multiple of N (the run rounds it up when the memory budget picks it; with <
 uses the most processes up to N that divide your blocks). In a <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> the shared
 phase of every pass runs on the N processes the same way, and each pass reads the shadow prices that the pass before
 saved (every process saved the same ones). The shared phase runs in one process, and the plan says why, when it has a
-step where households meet that processes cannot add up yet (<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>), or a python step that
+step where households meet that processes cannot add up yet (<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities or for choosers of no household, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>), or a python step that
 writes skims or reads household tables and writes whole ones.
 A project whose every step has households meet cannot be split, so <code class="docutils literal notranslate"><span class="pre">--workers</span></code> runs it in one piece and says so. A step that changes nothing in the
 world, such as the trip matrices file, runs once in the combine phase. In a <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> each pass

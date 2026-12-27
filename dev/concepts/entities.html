@@ -478,7 +478,7 @@ merged.</p>
 <span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person_id</span>
 <span class="w">    </span><span class="nt">links</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">household</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="nv">households</span><span class="p p-Indicator">}</span>
-<span class="w">      </span><span class="nt">work_zone</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="nv">zones</span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="nt">work_zone</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="nv">zones</span><span class="p p-Indicator">,</span><span class="nt"> missing</span><span class="p">:</span><span class="w"> </span><span class="nv">ok</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># only who works has one</span>
 <span class="w">  </span><span class="nt">tours</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_id</span>
 <span class="w">    </span><span class="nt">links</span><span class="p">:</span>
@@ -519,6 +519,12 @@ so persons and vehicles can each have a <code class="docutils literal notranslat
 entity point at the same table, the name says the role (<code class="docutils literal notranslate"><span class="pre">home_zone</span></code>, <code class="docutils literal notranslate"><span class="pre">work_zone</span></code>).
 A link to many rows takes a plural (<code class="docutils literal notranslate"><span class="pre">participants</span></code>). A link's name can't clash with
 an attribute of its entity, because it reads as a column there.</p>
+<p>Every row needs a value for each of its links: a person with an empty household stops the run before the first model,
+which names the rows. Write <code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code> at a link that may be empty, as <code class="docutils literal notranslate"><span class="pre">work_zone</span></code> above. A link that is empty in
+every row counts as one that a model fills in later, except the link that says whose household the row belongs to.</p>
+<p>A link may lead back to its own table (<code class="docutils literal notranslate"><span class="pre">persons.friend</span></code>, <code class="docutils literal notranslate"><span class="pre">tours.parent_tour</span></code>): a spec for persons reads <code class="docutils literal notranslate"><span class="pre">friend.age</span></code>
+like any other linked column, whichever rows choose together. It reads the stored and derived columns and those a step
+made, not the <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> columns of the model.</p>
 </section>
 <section id="where-does-this-formula-go">
 <h2>Where does this formula go?<a class="headerlink" href="#where-does-this-formula-go" title="Link to this heading">¶</a></h2>

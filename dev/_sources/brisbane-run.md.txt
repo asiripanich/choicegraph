@@ -102,4 +102,4 @@ early.
 
 ## What the census can still test
 
-It counts the cars of each household, and nothing here was given that number. It showed something. See [the calibration](brisbane-calibration.md#on-the-census-suburb-by-suburb).
+It counts the cars of each household, and no model was given those of a suburb. The test found a fault in the calibration. See [the calibration](brisbane-calibration.md#on-the-census-suburb-by-suburb).

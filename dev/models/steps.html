@@ -524,7 +524,7 @@ measures, the function takes a <code class="docutils literal notranslate"><span 
 <td><p>keys for new rows made from parent rows, one per parent key</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.world.new_keys(name,</span> <span class="pre">n)</span></code></p></td>
-<td><p>the next unused keys, for new rows with no parent</p></td>
+<td><p>the next unused keys, for new rows of a table that no household has a part in, such as firms</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.draw(name,</span> <span class="pre">keys)</span></code></p></td>
 <td><p>keyed random numbers, one per key</p></td>
@@ -592,7 +592,13 @@ order package.yaml lists them. Ten steps may make rows of one table this way.</p
 up to ten million (tours, their subtours, their trips).</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">step.world.new_keys(name,</span> <span class="pre">n)</span></code> gives the next unused keys. They depend on how many rows
-came before, so use them only for rows with no parent, such as a new household.</p>
+came before, so use them only for a table that is not linked to households, such as a new firm.
+A run in blocks refuses them for households, persons, tours and trips: each block would count on
+from its own last key, and the first new row of two blocks would be one. The run then goes in
+one piece, unless you ask for blocks.</p>
+<p>A new household takes its key from the person who starts it, above every key of the file:
+<code class="docutils literal notranslate"><span class="pre">10**9</span> <span class="pre">+</span> <span class="pre">persons[&quot;person_id&quot;]</span></code>. <code class="docutils literal notranslate"><span class="pre">step.new_keys(&quot;households&quot;,</span> <span class="pre">...)</span></code> could give it the key of a
+household that is there, and stops the run when it does.</p>
 <p>choicegraph tells the two forms apart by the first argument's name: a table under
 <code class="docutils literal notranslate"><span class="pre">reads:</span></code> makes a table step, anything else (<code class="docutils literal notranslate"><span class="pre">step</span></code>) a step-object step.</p>
 <p><code class="docutils literal notranslate"><span class="pre">step.project</span></code> reaches past <code class="docutils literal notranslate"><span class="pre">reads:</span></code> and <code class="docutils literal notranslate"><span class="pre">writes:</span></code>, so do not read or write this run's tables through it.</p>
@@ -642,7 +648,7 @@ escorting steps, <code class="docutils literal notranslate"><span class="pre">wr
 <td><p>a project with the same packages, seed and skims and an empty world: add made-up rows to <code class="docutils literal notranslate"><span class="pre">sandbox.world</span></code> and call its models, leaving this run's tables and log alone</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">step.team</span></code></p></td>
-<td><p>the processes that share the households of a <a class="reference internal" href="../workers-memory-chunks.html"><span class="std std-doc">large run</span></a>: <code class="docutils literal notranslate"><span class="pre">step.team.sum(&quot;demand&quot;,</span> <span class="pre">array)</span></code> adds an array up over all of them, and gives it back when there is one</p></td>
+<td><p>the processes that share the households of a <a class="reference internal" href="../workers-memory-chunks.html"><span class="std std-doc">large run</span></a>: <code class="docutils literal notranslate"><span class="pre">step.team.sum(&quot;demand&quot;,</span> <span class="pre">array)</span></code> adds an array up over all of them, and gives it back when there is one. <code class="docutils literal notranslate"><span class="pre">step.team.divide(&quot;access&quot;,</span> <span class="pre">zones.height,</span> <span class="pre">fn)</span></code> is <code class="docutils literal notranslate"><span class="pre">fn(rows)</span></code>, an array for a slice of the zones, for every zone: each process works out a share</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">step.streams</span></code></p></td>
 <td><p>the run's random numbers by name: <code class="docutils literal notranslate"><span class="pre">step.streams.step(&quot;my_model&quot;).uniform(keys)</span></code>, for a model kind that draws itself</p></td>

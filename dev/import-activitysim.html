@@ -498,40 +498,43 @@ folder next to the configs. If yours are elsewhere, name them under <code class=
 <tr class="row-even"><td><p>a model's YAML, spec CSV and coefficients CSV</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">packages/activitysim/models/&lt;model&gt;.yaml</span></code> and its CSV (<a class="reference internal" href="#how-a-spec-is-converted">below</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">annotate_persons.csv</span></code> and the other annotate files</p></td>
+<tr class="row-odd"><td><p>the mode choice that a <code class="docutils literal notranslate"><span class="pre">LOGSUM_SETTINGS</span></code> names, when <code class="docutils literal notranslate"><span class="pre">models:</span></code> does not run it</p></td>
+<td><p>its spec, which the logsums read, without a step</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">annotate_persons.csv</span></code> and the other annotate files</p></td>
 <td><p>derived columns in the package's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>a model's preprocessor</p></td>
+<tr class="row-odd"><td><p>a model's preprocessor</p></td>
 <td><p>that spec's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> block</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">school_escorting.yaml</span></code> and its specs</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">school_escorting.yaml</span></code> and its specs</p></td>
 <td><p>a model for each of its three choices, and the MTC starter's steps that give the tours their escorts</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">park_and_ride_lot_choice.yaml</span></code>, and what <code class="docutils literal notranslate"><span class="pre">tour_mode_choice.yaml</span></code> says of lots</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">park_and_ride_lot_choice.yaml</span></code>, and what <code class="docutils literal notranslate"><span class="pre">tour_mode_choice.yaml</span></code> says of lots</p></td>
 <td><p>the lot choice, its step for tours from work, the rounds at full lots, and the lots in the logsums (<a class="reference internal" href="extensions/activitysim/park-and-ride.html#from-activitysim-s-configs"><span class="std std-ref">park and ride</span></a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">disaggregate_accessibility.yaml</span></code> and the made-up households</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">disaggregate_accessibility.yaml</span></code> and the made-up households</p></td>
 <td><p>the step <code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code> and its template files</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p>a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block in the spec of each location model (<a class="reference internal" href="#shadow-prices">below</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">parking_location_choice.yaml</span></code> and its spec</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parking_location_choice.yaml</span></code> and its spec</p></td>
 <td><p>a choice among the parking zones, with the coefficients of each segment (<a class="reference internal" href="#where-a-trip-parks">below</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, read as <code class="docutils literal notranslate"><span class="pre">c.name</span></code> (<a class="reference internal" href="#constants">below</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>: the <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc">final tables</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/trip_matrices.yaml</span></code>: the same OMX files with the same matrix names</p></td>
 </tr>
-<tr class="row-odd"><td><p>(none)</p></td>
+<tr class="row-even"><td><p>(none)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>: the MTC starter's summaries whose columns the project has, for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
 <td><p>not converted: write the summaries you need in <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code></p></td>
 </tr>
 </tbody>
@@ -792,9 +795,17 @@ Import again with the folder that has it (<code class="docutils literal notransl
 <li><p><strong>The size of a destination</strong> (<code class="docutils literal notranslate"><span class="pre">size_term</span></code>, or <code class="docutils literal notranslate"><span class="pre">size_terms.get(...)</span></code> in trip destination) becomes the sum of land
 use columns that <code class="docutils literal notranslate"><span class="pre">destination_choice_size_terms.csv</span></code> gives, with the row's own coefficient. A zone with no size
 is not available.</p></li>
+<li><p><strong>A destination choice with no <code class="docutils literal notranslate"><span class="pre">LOGSUM_SETTINGS</span></code></strong>, or a blank one, has no <code class="docutils literal notranslate"><span class="pre">logsums:</span></code>, and a row that reads a logsum reads
+0, as in ActivitySim. The notes name it.</p></li>
 <li><p><strong>Blanks</strong> are made and filled where pandas does it: <code class="docutils literal notranslate"><span class="pre">fillna(0)</span></code>, a <code class="docutils literal notranslate"><span class="pre">map</span></code> with no value for a key, <code class="docutils literal notranslate"><span class="pre">pd.cut</span></code>
 outside its bins, a person whose household has no row in a <code class="docutils literal notranslate"><span class="pre">groupby</span></code>. A comparison with a blank is false, as
-in pandas.</p></li>
+in pandas, and <code class="docutils literal notranslate"><span class="pre">!=</span></code> is true. The import does this for the columns that may be blank: those that a row of the configs
+tests or fills (<code class="docutils literal notranslate"><span class="pre">.isna()</span></code>, <code class="docutils literal notranslate"><span class="pre">.fillna(0)</span></code>), those with an empty cell in the data file, and those that a row makes from one
+of them, such as a row of a mode choice's preprocessor. It does so in a -999 row too. It looks for the data files in the
+<code class="docutils literal notranslate"><span class="pre">data</span></code> folder next to the configs, and the notes of the report name those that are not there.</p></li>
+<li><p><strong>A yes or no that a model gives its choosers only</strong> (<code class="docutils literal notranslate"><span class="pre">work_from_home</span></code>, <code class="docutils literal notranslate"><span class="pre">free_parking_at_work</span></code>) is false for everyone else
+once the model has run, as in ActivitySim. In configs without the model, a column of your data with such a name is read as
+it is.</p></li>
 <li><p><strong>A division of whole numbers by 0</strong> (<code class="docutils literal notranslate"><span class="pre">df.cars</span> <span class="pre">//</span> <span class="pre">df.workers</span></code>, <code class="docutils literal notranslate"><span class="pre">%</span></code>) is infinite or a blank in a row that starts with
 <code class="docutils literal notranslate"><span class="pre">&#64;</span></code> or makes a column, and 0 in the other rows of a spec, as in ActivitySim. A utility that comes out infinite or
 blank stops the run, here too.</p></li>
@@ -1487,6 +1498,7 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
 <li><p>the configs folder's own <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> (<code class="docutils literal notranslate"><span class="pre">PTYPE_FULL</span></code> and other codes),</p></li>
 <li><p>lists, text, and tables of whole numbers named <code class="docutils literal notranslate"><span class="pre">*_MAP</span></code> (a mode name to its code),</p></li>
 <li><p>a table indexed by a computed value,</p></li>
+<li><p>a table in a row that gives a value to the keys it lacks (<code class="docutils literal notranslate"><span class="pre">df.area_type.map(WAIT).fillna(0)</span></code>), or asks for them (<code class="docutils literal notranslate"><span class="pre">.notna()</span></code>),</p></li>
 <li><p>a number the accessibility step reads (that step does not read <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> yet),</p></li>
 <li><p>a constant a spec only compares with <code class="docutils literal notranslate"><span class="pre">==</span></code>, <code class="docutils literal notranslate"><span class="pre">!=</span></code> or <code class="docutils literal notranslate"><span class="pre">in</span></code> (<code class="docutils literal notranslate"><span class="pre">ID_SAN_FRANCISCO</span></code>).</p></li>
 </ul>

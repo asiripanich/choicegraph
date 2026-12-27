@@ -698,6 +698,10 @@ drew, from the run's own choice log:</p>
 <span class="n">m</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">by</span><span class="o">=</span><span class="s2">"period"</span><span class="p">)</span>  <span class="c1"># period, alternative, analytic, simulated, z</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">by</span></code> takes any column of the chooser table, also one that the model does not read, such as the income that a mode
+choice leaves out. The choosers with an empty cell are a group of their own. Only a column with the name of one of the
+result's own is refused: <code class="docutils literal notranslate"><span class="pre">alternative</span></code>, <code class="docutils literal notranslate"><span class="pre">analytic</span></code>, <code class="docutils literal notranslate"><span class="pre">simulated</span></code> or <code class="docutils literal notranslate"><span class="pre">z</span></code> here, <code class="docutils literal notranslate"><span class="pre">alternative</span></code>, <code class="docutils literal notranslate"><span class="pre">weight</span></code> or <code class="docutils literal notranslate"><span class="pre">share</span></code> in
+<code class="docutils literal notranslate"><span class="pre">shares()</span></code>. Group by a <a class="reference internal" href="../concepts/entities.html"><span class="std std-doc">derived column</span></a> with the same values instead.</p>
 <p>A micro run draws one alternative per chooser, so the count an alternative gets in a
 group is a sum of independent draws, with variance the sum of weight² × p × (1 − p). <code class="docutils literal notranslate"><span class="pre">z</span></code>
 is the simulated share minus the analytic one, over that spread: about 1 in size for a
@@ -832,18 +836,21 @@ writes its own skim versions under <code class="docutils literal notranslate"><s
 so one checkpoint can be resumed again and again, for example with
 another coefficient file for the steps still to run. Without <code class="docutils literal notranslate"><span class="pre">into</span></code> the rest goes to a
 temporary folder.</p></li>
-<li><p><strong>Only <code class="docutils literal notranslate"><span class="pre">resume</span></code> runs on.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph.load</span></code> reads a checkpoint without the checks below, so what it
-gives can be looked at and called, not run.</p></li>
+<li><p><strong>Only <code class="docutils literal notranslate"><span class="pre">resume</span></code> runs on.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph.load</span></code> reads a checkpoint without the checks below, with the packages that
+the run had, so what it gives can be looked at and called, not run.</p></li>
 <li><p><strong>What the saved steps read must be as it was.</strong> A checkpoint records a hash of each
 file a step it holds the result of read: the spec, the coefficient CSV of the model and
-of every model it reads (<code class="docutils literal notranslate"><span class="pre">logsums:</span></code>, <code class="docutils literal notranslate"><span class="pre">sample:</span></code>), and the Python modules it names
-(<code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python</span></code>, <code class="docutils literal notranslate"><span class="pre">then:</span></code>, a python step). It records the step's settings and the constants its
-models read as well. A resume refuses when one changed or is
+of every model it reads (<code class="docutils literal notranslate"><span class="pre">logsums:</span></code>, <code class="docutils literal notranslate"><span class="pre">sample:</span></code>) or runs (<code class="docutils literal notranslate"><span class="pre">step.sandbox()</span></code>, <code class="docutils literal notranslate"><span class="pre">step.other_step()</span></code>), and the Python modules
+it names (<code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python</span></code>, <code class="docutils literal notranslate"><span class="pre">then:</span></code>, a python step). It records the step's settings and the constants it
+reads as well, in its models and in the formulas of the derived columns they read (for a step with a <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python</span></code>
+function, which may read any column, those in the formulas of every table). A resume refuses when one changed or is
 gone, and names the file and the step. Files only steps still to run read may change:
 that is what a checkpoint is for. A run order or step list that changed before the
-checkpoint is refused too, and so is a setting of the whole run in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, such as <code class="docutils literal notranslate"><span class="pre">seed:</span></code>,
+checkpoint is refused too, and so is a package added to <code class="docutils literal notranslate"><span class="pre">run:</span></code> that declares a table or a column the checkpoint does
+not have, as a run reads its tables when it starts (one that declares none runs with the rest), and a setting of the whole run in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, such as <code class="docutils literal notranslate"><span class="pre">seed:</span></code>,
 <code class="docutils literal notranslate"><span class="pre">method:</span></code>, <code class="docutils literal notranslate"><span class="pre">options:</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> or <code class="docutils literal notranslate"><span class="pre">skims:</span></code>, unless the command gave it.</p></li>
-<li><p><strong>Not covered:</strong> <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, and what is in the input data. A skim store that was changed or made again, and a
+<li><p><strong>Not covered:</strong> what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares, and what is in the input data. After an edit to a derived column the
+resume runs, and <a class="reference internal" href="../cli.html#status"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code></span></a> lists the saved steps that read the column as it was, or may have. A skim store that was changed or made again, and a
 skim version that the run wrote and that is gone or differs, are a warning, not a refusal.</p></li>
 <li><p><strong>What the run keeps</strong> is up to <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> as it is now (<a class="reference internal" href="../concepts/packages.html#what-a-run-keeps"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span></code></span></a>),
 where the command did not say. A checkpoint itself always has its tables and choices, also with

@@ -441,11 +441,11 @@ models: yours come from your own survey.</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">has_in_home_work_activity</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">telework_arrangement</span></code></p></td>
-<td><p>true for a worker who chose <code class="docutils literal notranslate"><span class="pre">has_in_home</span></code>, false for one who didn't, blank for others</p></td>
+<td><p>true for a worker who chose <code class="docutils literal notranslate"><span class="pre">has_in_home</span></code>, false for everyone else.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">telework_duration_category</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">telework_duration</span></code></p></td>
-<td><p>the range of hours, by its name in your spec</p></td>
+<td><p>the range of hours, by its name in your spec, blank for everyone else</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">telework_duration_hours</span></code></p></td>
 <td><p>a derived column, which you or the import write</p></td>
@@ -484,10 +484,16 @@ logit instead, with <code class="docutils literal notranslate"><span class="pre"
 <span class="w">  </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">ptype</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
-<p>The hours are a derived column of persons in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">derived</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">telework_duration_hours</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;</span>
-<span class="w">    </span><span class="no">where(telework_duration_category == 'short', 4, where(telework_duration_category == 'long', 8, 0))</span>
+<p>The hours are a derived column of persons, in your package's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>. A derived column reads only what its table
+declares, so <code class="docutils literal notranslate"><span class="pre">attrs:</span></code> names the category that the second model writes:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># entities.yaml</span>
+<span class="nt">entities</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person_id</span>
+<span class="w">    </span><span class="nt">attrs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">telework_duration_category</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">derived</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">telework_duration_hours</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;</span>
+<span class="w">        </span><span class="no">where(telework_duration_category == 'short', 4, where(telework_duration_category == 'long', 8, 0))</span>
 </pre></div>
 </div>
 </section>

@@ -641,17 +641,26 @@ or side by side. A step of your own meets that in three ways:</p>
 <tr class="row-odd"><td><p>a step that reads a table the blocks divide, or <code class="docutils literal notranslate"><span class="pre">log</span></code>, and writes a whole table (<code class="docutils literal notranslate"><span class="pre">zones</span></code>) or a measure</p></td>
 <td><p><strong>refused</strong>, with the step named: each block would count its own households only. Write the count as a <a class="reference internal" href="summaries.html"><span class="std std-doc">summary</span></a> instead: it runs once on every household</p></td>
 </tr>
-<tr class="row-even"><td><p>a <code class="docutils literal notranslate"><span class="pre">then:</span></code> hook that writes a whole table or a measure</p></td>
+<tr class="row-even"><td><p>a step that adds rows of trips (or of another table the blocks divide) and reads whole tables only, such as truck trips made from <code class="docutils literal notranslate"><span class="pre">zones</span></code>, or a model that makes the tours of firms</p></td>
+<td><p>runs in every block, and each row stays in one of them: with the person, tour or household it links to, or in the first when it links to none. (A row of a person that the run does not hold, such as one left out by <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, is in no block.) Make such rows in a step of their own: one that also reads persons gives every block's copy of a row of no household, and the run stops when it puts the blocks together</p></td>
+</tr>
+<tr class="row-odd"><td><p>a <code class="docutils literal notranslate"><span class="pre">then:</span></code> hook that writes a whole table or a measure</p></td>
 <td><p><strong>refused</strong> in the same way, as a block hands it only its own households' choices</p></td>
 </tr>
-<tr class="row-odd"><td><p>a step that reads a table the blocks divide and writes nothing</p></td>
+<tr class="row-even"><td><p>a step that reads a table the blocks divide and writes nothing</p></td>
 <td><p><strong>refused</strong>, for the same reason</p></td>
+</tr>
+<tr class="row-odd"><td><p>a step that writes columns of tours and reads from <code class="docutils literal notranslate"><span class="pre">log</span></code> the choices of a model that chose before the households were divided, such as a workplace with shadow prices</p></td>
+<td><p><strong>refused</strong>: a block's log holds only what the block chose. A step reads the models that its code or its <code class="docutils literal notranslate"><span class="pre">with:</span></code> names, and every model when it takes the log whole (<code class="docutils literal notranslate"><span class="pre">step.log.count()</span></code>, <code class="docutils literal notranslate"><span class="pre">step.log.choices()</span></code> with no filter on <code class="docutils literal notranslate"><span class="pre">model</span></code>) or puts a name together (<code class="docutils literal notranslate"><span class="pre">f&quot;{purpose}_mode&quot;</span></code>). Name the one it needs: <code class="docutils literal notranslate"><span class="pre">step.log.choices(&quot;tour_mode&quot;)</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>a step that reads only <code class="docutils literal notranslate"><span class="pre">log</span></code> and whole tables, and writes nothing</p></td>
 <td><p>runs once, in the combine phase, on the whole log. In a <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> it is refused</p></td>
 </tr>
 <tr class="row-odd"><td><p>a step or a <code class="docutils literal notranslate"><span class="pre">then:</span></code> hook that runs in every block and writes a file to <code class="docutils literal notranslate"><span class="pre">step.outputs</span></code>, or gives a loop's pass a number with <code class="docutils literal notranslate"><span class="pre">step.report</span></code></p></td>
 <td><p><strong>refused</strong>: the run would keep one block's file or number, or none. Do that in a step of its own with <code class="docutils literal notranslate"><span class="pre">writes:</span> <span class="pre">[]</span></code>, which runs once after the blocks</p></td>
+</tr>
+<tr class="row-even"><td><p>a step or a <code class="docutils literal notranslate"><span class="pre">then:</span></code> hook that asks <code class="docutils literal notranslate"><span class="pre">step.world.new_keys</span></code> for the keys of new households, persons, tours or trips</p></td>
+<td><p><strong>refused</strong>: each block counts on from its own last key, so two would give the same one. Make a key <a class="reference internal" href="steps.html#keys-of-new-rows"><span class="std std-ref">from the row it is for</span></a></p></td>
 </tr>
 </tbody>
 </table>

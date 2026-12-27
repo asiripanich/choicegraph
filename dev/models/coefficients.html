@@ -584,7 +584,8 @@ explicit <code class="docutils literal notranslate"><span class="pre">0</span></
 <p>In an index:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">*</span></code> matches any value of its key: <code class="docutils literal notranslate"><span class="pre">*/work</span></code> is work at every income. A lone <code class="docutils literal notranslate"><span class="pre">*</span></code>
-matches any index.</p></li>
+matches any index, however many keys it has, and is the last to be used: every other
+row that matches wins over it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">a|b</span></code> matches either value: <code class="docutils literal notranslate"><span class="pre">work|school</span></code> is two rows in one.</p></li>
 <li><p>When several rows match, the most specific one wins: the one with the fewest
 <code class="docutils literal notranslate"><span class="pre">*</span></code>. So <code class="docutils literal notranslate"><span class="pre">asc,low</span></code> overrides <code class="docutils literal notranslate"><span class="pre">asc,*</span></code> for low-income households.</p></li>

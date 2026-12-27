@@ -387,10 +387,13 @@ of the file writes CSV, and <code class="docutils literal notranslate"><span cla
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person_id</span><span class="w">                </span><span class="c1"># a column: stored, derived, or made by a step</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">household</span><span class="w">                </span><span class="c1"># a link: written as household_id</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">age_16_p</span><span class="w">                 </span><span class="c1"># a derived column, by name</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">household_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person.household</span><span class="w">           </span><span class="c1"># a link hop: the person's household</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">workplace_location_logsum</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">logsum(workplace_location)</span><span class="w">   </span><span class="c1"># a model's logsum, from the choice log</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">origin_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">origin</span><span class="w">        </span><span class="c1"># a link under the name the file gives (zone links are written with _id)</span>
 <span class="w">  </span><span class="nt">only</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">                   </span><span class="c1"># write just the columns listed (default false: every other column follows)</span>
+<span class="nt">trips</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">columns</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trip_id</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">household_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person.household</span><span class="w">           </span><span class="c1"># a link hop: the household of the trip's person</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">origin_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">origin</span><span class="w">        </span><span class="c1"># a link under the name the file gives (zone links are written with _id)</span>
 </pre></div>
 </div>
 <ul class="simple">
@@ -408,6 +411,9 @@ workplace or school, where the link is empty.</p></li>
 <h2>Memory<a class="headerlink" href="#memory" title="Link to this heading">¶</a></h2>
 <p>The households are dealt out in chunks of <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> (default 256 MB of working memory), the derived columns and link hops are
 worked out for one chunk at a time, and each chunk is written before the next is made, so a table is never held whole.
+The exception is a table with a column worked out from the rows of other households, such as the number of homes in the
+zone: it is worked out whole, as those may be in another chunk. What a row reads of a person of another household, through a link
+such as <code class="docutils literal notranslate"><span class="pre">persons.friend</span></code>, is empty when that household is in another chunk: a <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> that holds every household at once fills it.
 In a run in blocks (<code class="docutils literal notranslate"><span class="pre">--blocks</span></code>, <code class="docutils literal notranslate"><span class="pre">--workers</span></code>) every block writes its own households' files in the blocks phase, and the combine phase puts the files one
 after another; a table of no household (zones) is written once. Rows are in key order within a block, not across blocks.</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> reports a table that is not declared, a column the table does not have and a link hop that does not follow the links.</p>

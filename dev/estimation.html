@@ -1845,7 +1845,7 @@ much. The log-likelihoods are weighted sums, so do not test one model against an
 <td><p></p></td>
 </tr>
 <tr class="row-even"><td><p>only moves together with others</p></td>
-<td><p>the choices give their sum or their ratio, not each. The last one is held; name another in <code class="docutils literal notranslate"><span class="pre">fixed:</span></code> to hold that one</p></td>
+<td><p>the choices give their sum or their ratio, not each. One is held, as a rule the last; name another in <code class="docutils literal notranslate"><span class="pre">fixed:</span></code> to hold that one</p></td>
 </tr>
 <tr class="row-odd"><td><p>inside a term</p></td>
 <td><p>a power, such as a Box-Cox one</p></td>
@@ -1857,8 +1857,9 @@ much. The log-likelihoods are weighted sums, so do not test one model against an
 </table>
 </div>
 <p>What is held is judged where the fit starts, and again where it settles. If the choices tell a number by then, such as a
-value of time when the cost started at 0, the fit goes on with it. If two run away together, such as a constant and a
-column that is the same for nearly everyone, one goes back to its value and is held.</p>
+value of time when the cost started at 0, the fit goes on with it. If two or more run away together, one goes back to its
+value and is held. A constant and a column do that when the column is the same for nearly everyone, or when it settles the
+choice: everyone below some distance walks and no one above it does, which larger and larger values fit better and better.</p>
 <p><strong>Standard errors</strong> are robust and take the choices of a household together, because one household's choices
 are not independent. They take what is held as known.</p>
 </section>

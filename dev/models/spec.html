@@ -736,6 +736,10 @@ the first term that is blank for them, for example
 A blank term of an unavailable alternative is not an error. The file holds every blank
 chooser and term. A division by 0 gives a utility of plus infinity, which has no
 probability, and stops the run the same way.</p>
+<p>Only a blank that reaches the utility as a number is found this way. A comparison with a blank is
+false, and <code class="docutils literal notranslate"><span class="pre">!=</span></code> is true, also between two blanks, so <code class="docutils literal notranslate"><span class="pre">p.b</span> <span class="pre">*</span> <span class="pre">(chooser.wage</span> <span class="pre">&lt;</span> <span class="pre">12)</span></code> is 0 for a person
+with no wage and the run goes on. Where a blank matters, give it a term of its own:
+<code class="docutils literal notranslate"><span class="pre">p.b_no_wage</span> <span class="pre">*</span> <span class="pre">isnull(chooser.wage)</span></code>.</p>
 <p><strong>Blank values in <code class="docutils literal notranslate"><span class="pre">availability:</span></code>.</strong> A rule that needs a value the chooser (or the zone)
 doesn't have can't say yes or no, so it stops the run. Say what a blank means and it
 doesn't: <code class="docutils literal notranslate"><span class="pre">isnull(chooser.x)</span> <span class="pre">or</span> <span class="pre">chooser.x</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, or <code class="docutils literal notranslate"><span class="pre">chooser.has_x</span> <span class="pre">and</span> <span class="pre">chooser.x</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>,
@@ -757,7 +761,7 @@ and a command that runs the household alone.</p></li>
 <li><p>A run that would skip more than the limit stops with the error above, checked after
 every chunk.</p></li>
 <li><p>Nothing is scaled up for the missing households. The run's last line and <code class="docutils literal notranslate"><span class="pre">run.json</span></code>
-say how many were skipped and their share. A comparison of two scenarios should leave
+say how many were skipped and their share by weight. A comparison of two scenarios should leave
 out the households either one skipped.</p></li>
 <li><p>The skipped households are not a random sample (they have tight schedules), so a share
 above a few hundredths of a percent says the spec needs fixing, not a bigger limit.</p></li>
@@ -841,14 +845,16 @@ A name the utilities do not read is an error.</p>
 </tbody>
 </table>
 </div>
-<p>Functions: <code class="docutils literal notranslate"><span class="pre">log</span></code>, <code class="docutils literal notranslate"><span class="pre">exp</span></code>, <code class="docutils literal notranslate"><span class="pre">log1p</span></code>, <code class="docutils literal notranslate"><span class="pre">isnull</span></code> (a missing number), <code class="docutils literal notranslate"><span class="pre">sin</span></code>, <code class="docutils literal notranslate"><span class="pre">cos</span></code>, <code class="docutils literal notranslate"><span class="pre">abs</span></code>, <code class="docutils literal notranslate"><span class="pre">sqrt</span></code>, <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>,
+<p>Functions: <code class="docutils literal notranslate"><span class="pre">log</span></code>, <code class="docutils literal notranslate"><span class="pre">exp</span></code>, <code class="docutils literal notranslate"><span class="pre">log1p</span></code>, <code class="docutils literal notranslate"><span class="pre">isnull</span></code> (a missing value), <code class="docutils literal notranslate"><span class="pre">sin</span></code>, <code class="docutils literal notranslate"><span class="pre">cos</span></code>, <code class="docutils literal notranslate"><span class="pre">abs</span></code>, <code class="docutils literal notranslate"><span class="pre">sqrt</span></code>, <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>,
 <code class="docutils literal notranslate"><span class="pre">clip</span></code>, <code class="docutils literal notranslate"><span class="pre">where</span></code> and <code class="docutils literal notranslate"><span class="pre">boxcox</span></code>; <code class="docutils literal notranslate"><span class="pre">min</span></code> and <code class="docutils literal notranslate"><span class="pre">max</span></code> take any number of values. Of a text code, <code class="docutils literal notranslate"><span class="pre">left(x,</span> <span class="pre">2)</span></code> is the
-first two letters and <code class="docutils literal notranslate"><span class="pre">to_number(x)</span></code> the number it is (missing when it is none); a compiled kernel reads neither,
-so make them columns in <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> or <code class="docutils literal notranslate"><span class="pre">derived:</span></code>. The same functions work in entity
+first two letters and <code class="docutils literal notranslate"><span class="pre">to_number(x)</span></code> the number it is (missing when it is none). Both are missing for an empty
+cell. A compiled kernel reads neither, so make them columns in <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> or <code class="docutils literal notranslate"><span class="pre">derived:</span></code>. The same functions work in entity
 expressions (<code class="docutils literal notranslate"><span class="pre">prepare:</span></code>, filters, derived attributes) and in the compiled kernels; they
 are one table, <code class="docutils literal notranslate"><span class="pre">choicegraph/expressions.py</span></code>, and a test runs each through every evaluator.
 Arithmetic is <code class="docutils literal notranslate"><span class="pre">+</span> <span class="pre">-</span> <span class="pre">*</span> <span class="pre">/</span> <span class="pre">**</span> <span class="pre">//</span> <span class="pre">%</span></code>. Use <code class="docutils literal notranslate"><span class="pre">and</span></code>, <code class="docutils literal notranslate"><span class="pre">or</span></code> and <code class="docutils literal notranslate"><span class="pre">not</span></code> for conditions; a comparison such as
-<code class="docutils literal notranslate"><span class="pre">hh.cars</span> <span class="pre">==</span> <span class="pre">1</span></code> counts as 1 or 0 in a utility. <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">in</span> <span class="pre">[6,</span> <span class="pre">7,</span> <span class="pre">8]</span></code> and <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">not</span> <span class="pre">in</span> <span class="pre">[...]</span></code>
+<code class="docutils literal notranslate"><span class="pre">hh.cars</span> <span class="pre">==</span> <span class="pre">1</span></code> counts as 1 or 0 in a utility. So does a column of true and false in arithmetic,
+in <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">clip</span></code> and <code class="docutils literal notranslate"><span class="pre">abs</span></code>, and beside a number: <code class="docutils literal notranslate"><span class="pre">person.worker</span> <span class="pre">+</span> <span class="pre">person.student</span> <span class="pre">-</span> <span class="pre">person.retired</span></code>
+goes from -1 to 2. <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">in</span> <span class="pre">[6,</span> <span class="pre">7,</span> <span class="pre">8]</span></code> and <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">not</span> <span class="pre">in</span> <span class="pre">[...]</span></code>
 test a list of values: <code class="docutils literal notranslate"><span class="pre">p.b_child</span> <span class="pre">*</span> <span class="pre">(person.ptype</span> <span class="pre">in</span> <span class="pre">[6,</span> <span class="pre">7,</span> <span class="pre">8])</span></code>.</p>
 </section>
 <section id="for-alt-in">
@@ -1359,6 +1365,8 @@ utility that uses <code class="docutils literal notranslate"><span class="pre">p
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.size   * log(dwellings)</span>
 </pre></div>
 </div>
+<p>A filter reads the columns of its table and, through links, those of others (<code class="docutils literal notranslate"><span class="pre">households[home_zone.is_cbd</span> <span class="pre">==</span> <span class="pre">1]</span></code>). A count
+or a sum of other rows is a <a class="reference internal" href="../concepts/entities.html#links-to-many-rows"><span class="std std-ref">derived column</span></a> first.</p>
 <p>Such a model takes a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block too
 (<a class="reference internal" href="shadow-pricing.html#choices-among-other-entities"><span class="std std-ref">shadow pricing</span></a>).</p>
 <p><code class="docutils literal notranslate"><span class="pre">available:</span></code> keeps only the alternatives a chooser can take, in the same words as

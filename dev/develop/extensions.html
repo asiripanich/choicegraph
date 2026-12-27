@@ -576,10 +576,13 @@ road assignment. It runs as a Python step:</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summed</span></code></p></td>
 <td><p>as a kind's: <code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> adds up its mean, share or total with <code class="docutils literal notranslate"><span class="pre">step.team.sum</span></code>, so that several processes can run it together</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">micro</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runs_models</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">run</span></code> calls the models of other steps in a <code class="docutils literal notranslate"><span class="pre">step.sandbox()</span></code>: they read columns that <code class="docutils literal notranslate"><span class="pre">reads</span></code> does not name, so <a class="reference internal" href="../cli.html#status"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code></span></a> counts the step as reading every table, and the files of the models of the steps that its <code class="docutils literal notranslate"><span class="pre">with:</span></code> names (of every model when it names none)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">micro</span></code></p></td>
 <td><p>as a kind's, a text: why the step needs one choice for each chooser</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rest</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rest</span></code></p></td>
 <td><p>the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: <code class="docutils literal notranslate"><span class="pre">write_tables.yaml</span></code> is its <code class="docutils literal notranslate"><span class="pre">tables</span></code></p></td>
 </tr>
 </tbody>
