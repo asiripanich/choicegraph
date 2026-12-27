@@ -8,7 +8,8 @@ This page shows how to find your way, change a model, and what the app writes to
 **Coming from ActivitySim:** a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
 coefficient's value and not its name.
 
-**[Try it in this browser](https://cg.amarin.dev/stable/demo.html)**, without installing anything. The app is experimental: its screens and what they write may still change.
+**[Try it in this browser](https://cg.amarin.dev/stable/demo.html)**, without installing anything, or [run a model in your browser](https://cg.amarin.dev/stable/in-your-browser.html): the app itself, inside a
+page. The app is experimental: its screens and what they write may still change.
 
 
 ## Open it

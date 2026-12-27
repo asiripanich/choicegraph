@@ -380,6 +380,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "in-your-browser",
+        "Run a model in your browser",
+        "1:14",
+        "in-your-browser",
+        "One page holds the app, a project and Python: change a number, run the 45 steps and compare, with nothing to install.",
+        commit="fe367e586fdb5038b45c4389e983153175f28774",
+        group="videos-app",
+    ),
+    Video(
         "zone-map",
         "Bring your own map",
         "1:00",
