@@ -68,6 +68,19 @@ class Finder:
         each = (about[key] for key in keys if key in about)
         return [Row(x[ROOT], x["people"], x["trips"], x["cars"], rare.get(x[ROOT])) for x in each]
 
+    def neighbours(self, model: str, zone: int) -> tuple[dict[int, int], int]:
+        """What those who live in this zone took of a model, by the choice log: option -> how many, the most first; and how many
+        they are."""
+        log, run = self.run.project.log, self.run.project.run_id
+        scan = log._scan("choices", model, run)
+        if scan is None:
+            return {}, 0
+        near = self.run.homes().filter(pl.col("zone") == zone)["household"].implode()
+        keys = self._roots(log.models[model].chooser).filter(pl.col(ROOT).is_in(near))[KEY].implode()
+        took = scan.filter(pl.col(KEY).is_in(keys)).select(KEY, "option").collect().unique(KEY, keep="last")
+        by = took.group_by("option").len().sort("len", "option", descending=[True, False])
+        return dict(by.iter_rows()), took.height
+
     # ------------------------------------------------------------------ what is read once
     @cached_property
     def _counts(self) -> pl.DataFrame:

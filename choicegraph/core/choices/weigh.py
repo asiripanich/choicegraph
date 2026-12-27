@@ -67,10 +67,11 @@ def weigh(
     b: BoundModel,
     asked: pl.DataFrame,
     inside: np.ndarray | None = None,
-    rivals: int = 1,
+    rivals: int | None = 1,
     stream: StepStream | None = None,
 ) -> Weighed:
-    """The logged choices in asked (key, option, prob, margin, weight) that `b` holds, each with as many `rivals`.
+    """The logged choices in asked (key, option, prob, margin, weight) that `b` holds, each with as many `rivals`; None: with
+    every other option it had.
 
     inside: the options asked about, when they are not each chooser's own choice: a chooser that took none of them gets
     its likeliest one as place 0. stream: the draws of a run with explicit error terms, to make again."""
@@ -93,7 +94,10 @@ def weigh(
     own = took & of
     cols = [np.where(own.any(axis=1), own.argmax(axis=1), likeliest(of))]
     left = has & ~of
-    for _ in range(rivals):
+    if rivals is None:
+        order = np.argsort(np.where(left, -P, np.inf), axis=1, kind="stable")
+        cols.extend(np.where(np.take_along_axis(left, order, axis=1), order, -1).T)
+    for _ in range(rivals or 0):
         cols.append(likeliest(left))
         left[rows, cols[-1]] &= cols[-1] < 0
     at = np.stack(cols, axis=1)

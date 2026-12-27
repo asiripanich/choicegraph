@@ -774,11 +774,11 @@ class ModelCall:
         return pl.concat(self._each(lambda b: reasons_of(b, asked), asked["key"].implode()))
 
     def weigh(
-        self, choices: pl.DataFrame, inside: np.ndarray | None = None, rivals: int = 1, draws: bool = False
+        self, choices: pl.DataFrame, inside: np.ndarray | None = None, rivals: int | None = 1, draws: bool = False
     ) -> Weighed:
         """These choices of the log (key, option, prob, margin, weight), each beside its likeliest rivals
-        (core.choices.weigh). inside: the options asked about, else each chooser's own; draws: also the random draws a
-        run with explicit error terms made."""
+        (core.choices.weigh), or beside every other option (rivals=None). inside: the options asked about, else each
+        chooser's own; draws: also the random draws a run with explicit error terms made."""
         if self.entity is not None:
             raise SpecError(f"{self.spec.name}: a choice among entities keeps its reasons only as it runs")
         eet = self.project.decl.method == "eet"

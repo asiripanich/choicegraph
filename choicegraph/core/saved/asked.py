@@ -37,9 +37,10 @@ class Asked:
     names: Names
     choices: pl.DataFrame  # key, option, prob, weight, margin of the choosers asked about, whatever they took
     inside: np.ndarray | None  # the options asked about (None: each chooser's own)
-    detail: bool  # a table of every term, rather than sentences
+    detail: bool = False  # a table of every term, rather than sentences
+    sample: str = "run"  # of zones: those that the run drew, or "all"
 
-    def weigh(self, choices: pl.DataFrame, rivals: int = 1, draws: bool = False) -> tuple[Weighed, list[str]]:
+    def weigh(self, choices: pl.DataFrame, rivals: int | None = 1, draws: bool = False) -> tuple[Weighed, list[str]]:
         """The choices weighed, and what is not as the run had it."""
         found, call, priced = self._compute(choices, lambda call, some: call.weigh(some, self.inside, rivals, draws))
         notes = self._differs(found, choices, priced, call.warnings if self.detail else [])
@@ -59,7 +60,7 @@ class Asked:
             warnings.simplefilter("ignore")  # the answer says what differs, and only when something does
             left = choices
             while True:
-                call = self.project.model(self.model, sample="run", shadow="run" if priced else None)
+                call = self.project.model(self.model, sample=self.sample, shadow="run" if priced else None)
                 call.only = left["key"]
                 try:
                     return how(call, left), call, priced
