@@ -93,6 +93,7 @@ def test_a_run_in_blocks_prints_the_phases_and_blocks_and_with_verbose_every_ste
     assert main(["run", str(project), "--blocks", "2", "--no-compile", *([flag] if flag else [])]) == 0
     said = capfd.readouterr().out  # what the blocks print, too
     assert "-> pass 1, blocks" in said and "pass 1, block 2 of 2 done" in said and "peak memory by phase" in said
+    assert "pass 1 done in" in said and "the demand has settled" in said and "in 2 blocks, 2 at once" not in said
     steps = re.findall(r"^\d\d:\d\d:\d\d  (b\d|\S+( \d+, \w+| the loop)?)  +(\d+)/(\d+)  ", said, re.M)
     assert bool(steps) == bool(flag) == ("block 1 of 2 started" in said) == ("was set by" in said)
     assert all(int(n) <= int(of) for *_, n, of in steps)

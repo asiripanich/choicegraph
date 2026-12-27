@@ -89,7 +89,7 @@ def assign(step):
 
 @pytest.mark.slow
 def test_trips_of_a_whole_table_are_counted_once(tmp_path):
-    project = copy_loop(tmp_path / "city")
+    project = copy_loop(tmp_path / "city", passes=2)
     travel = project / "packages" / "travel"
     trucks = "  trucks: {key: truck_id, attrs: [period, kind], links: {from_zone: {to: zones}, to_zone: {to: zones}}}\n"
     edit(travel / "entities.yaml", more=trucks)
@@ -153,7 +153,7 @@ FEES_STEP = """  - stage: demand_supply
 
 @pytest.mark.slow
 def test_the_step_that_runs_once_a_pass_reads_the_zones_as_the_pass_left_them(tmp_path):
-    project = copy_loop(tmp_path / "city")
+    project = copy_loop(tmp_path / "city", passes=2)
     travel = project / "packages" / "travel"
     edit(
         travel / "package.yaml",
@@ -477,10 +477,14 @@ def truck_tours(step):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("blocks_at_once", [(3, 1), (4, 2)])
 @pytest.mark.parametrize(
-    "late, reads",
-    [(False, "zones"), (True, "zones"), (True, "zones, persons")],  # late: before the shadow pricing, which is shared
+    "late, reads, blocks_at_once",
+    [
+        (False, "zones", (3, 2)),
+        (True, "zones", (3, 1)),  # late: before the shadow pricing, which is shared: by one process, or by two
+        (True, "zones", (4, 2)),
+        (True, "zones, persons", (4, 2)),
+    ],
 )
 def test_tours_that_a_step_makes_from_the_zones_are_in_the_run_once(tmp_path, blocks_at_once, late, reads):
     project = shadow_with_tours(tmp_path / "project", "ctramp", late=late)
@@ -618,7 +622,7 @@ def count(step):
 
 @pytest.mark.slow
 def test_a_measure_of_the_pass_before_stands_until_it_is_published_again(tmp_path):
-    project = copy_loop(tmp_path / "city")
+    project = copy_loop(tmp_path / "city", passes=3)
     travel = project / "packages" / "travel"
     count = "    python: steps.count\n    reads: [zones, travel.passes]\n    writes: [travel.passes]\n"
     model = "model: models/tour_mode.yaml"

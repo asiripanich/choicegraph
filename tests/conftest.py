@@ -35,12 +35,16 @@ module fixture which takes long to make, such as a run of the whole MTC starter,
 import contextlib
 import gc
 import os
+import pickle
+import shutil
 import sys
 import tempfile
 import time
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -57,6 +61,10 @@ os.environ.setdefault("PYTHONWARNDEFAULTENCODING", "1")
 
 # the asserts of the helper modules say what differed too
 pytest.register_assert_rewrite("citydata", "kerneldata", "pnr_capacity_project")
+
+import forked  # after the environment above, which numpy and choicegraph read as they are imported
+
+forked.use()
 
 QUICK_LIMIT = 3.0  # CPU seconds, for the setup and call phases of an unmarked test
 QUICK_TOGETHER = 10  # quick tests of a module that a core takes at a time, as they share its fixtures
@@ -197,6 +205,12 @@ def _quick_limit(config) -> float:
 
 
 @pytest.fixture
+def spawned(monkeypatch) -> None:
+    """The processes of a run in blocks start as a user's do, with nothing imported (tests/forked.py)."""
+    monkeypatch.setattr(forked.spawn._Context, "Process", forked.spawn._Process)
+
+
+@pytest.fixture
 def quick_limit(request) -> float:
     """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles when a run is traced, on Windows and on macOS)."""
     return _quick_limit(request.config)
@@ -329,6 +343,45 @@ def nan_is_compared(monkeypatch):
     from choicegraph import no_alternative
 
     monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
+
+
+@pytest.fixture(scope="session")
+def once(tmp_path_factory):
+    """once(name, make): the folder `name` that `make(folder)` fills, and what that gave back. The first test that asks has it
+    made, and every test of every process of this test run reads the same one, so change nothing in it: copy it."""
+    from choicegraph.machine.locks import lock_file
+
+    base = tmp_path_factory.getbasetemp()
+    shared = (base.parent if "PYTEST_XDIST_WORKER" in os.environ else base) / "once"
+    shared.mkdir(exist_ok=True)
+
+    def get(name: str, make: Callable[[Path], object]) -> tuple[Path, Any]:
+        folder, gave = shared / name, shared / f"{name}.pickle"
+        with lock_file(shared / f"{name}.lock"):
+            if not gave.exists():
+                shutil.rmtree(folder, ignore_errors=True)  # of one that failed
+                folder.mkdir()
+                gave.write_bytes(pickle.dumps(make(folder)))
+        return folder, pickle.loads(gave.read_bytes())
+
+    return get
+
+
+@pytest.fixture(scope="session")
+def starter_run(once) -> Path:
+    """The MTC starter after a run of it in one piece on the slice (the run `base`), to read."""
+    from mtcdata import run_starter
+
+    return once("starter", run_starter)[0] / "mtc"
+
+
+@pytest.fixture(scope="session")
+def imported_example(once):
+    """imported_example("prototype_mtc"): the project that ActivitySim's configs of this name become, to read, and the report."""
+    from choicegraph.extensions.activitysim.importer.project import import_project
+    from mtcdata import asim_configs
+
+    return lambda example: once(example, lambda folder: import_project([asim_configs(example)], folder))
 
 
 @pytest.fixture

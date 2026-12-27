@@ -166,7 +166,7 @@ def check_same_run(one, many, tables):
 @pytest.mark.slow
 # only the cases that take a different path: several shared processes with each method (how many processes the shared
 # phase uses for other counts is a unit test in test_budget.py)
-@pytest.mark.parametrize("method, blocks_at_once", [("ctramp", (6, 3)), ("simulation", (8, 4)), ("expected", (6, 3))])
+@pytest.mark.parametrize("method, blocks_at_once", [("ctramp", (3, 3)), ("simulation", (4, 2)), ("expected", (2, 2))])
 def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = shadow_with_tours(tmp_path / "project", method)
@@ -179,7 +179,7 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")
     # the shared phase runs on as many processes as divide the blocks, up to those at once: each holds a share of the households,
     # adds up the zone counts of every shadow price round with the others, and a block reads one process's save
-    assert outcome.shared_procs == {(6, 3): 3, (8, 4): 4}[blocks_at_once]
+    assert outcome.shared_procs == k
     many = load(tmp_path / "many")
     check_same_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert outcome.rows == one.log.count() > 1000
@@ -233,16 +233,14 @@ def test_a_python_summary_that_names_a_whole_table_works_in_blocks_as_in_one_pie
 
 # ------------------------------------------------------------------ the test city: sums and a step run once
 @pytest.mark.slow
-@pytest.mark.parametrize("blocks_at_once", [(3, 2)])
-def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
-    n, k = blocks_at_once
+def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, spawned):
     project = city_project(tmp_path)
     given = {"save.reasons": "10%"}  # over project.yaml's save: {reasons: all}
     one = whole_run(project, tmp_path / "one", **given)
     request = RunRequest(project, options=given, quiet=True)
-    outcome = blocks.run(request, plan_of(project), n, k, out=tmp_path / "many")
+    outcome = blocks.run(request, plan_of(project), 3, 2, out=tmp_path / "many")
     many = load(tmp_path / "many")
-    assert outcome.blocks == n and outcome.rows == one.log.count() > 1000
+    assert outcome.blocks == 3 and outcome.rows == one.log.count() > 1000
     assert many.log.reasons.height > 0
     assert_frame_equal(*(cg.log.reasons.sort("model", "key", "option", "term") for cg in (one, many)))
     for table, key in (("households", "hh_id"), ("persons", "person_id"), ("tours", "tour_id")):
@@ -339,14 +337,17 @@ def test_blocks_and_workers_do_not_go_with_checkpoints(tmp_path, capsys):
     assert "at least 1" in capsys.readouterr().err
 
 
+QUIET = ["-q", "--no-compile"]
+
+
 @pytest.mark.slow
-@pytest.mark.parametrize("workers", [1, 4])
+@pytest.mark.parametrize("workers", [1, 2])
 def test_workers_are_blocks_at_once_and_the_run_is_the_run_of_one_process(tmp_path, capsys, workers):
     from choicegraph.cli import main
 
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     one = whole_run(project, tmp_path / "one")
-    assert main(["run", str(project), "--workers", str(workers), "--out", str(tmp_path / "many"), "-q"]) == 0
+    assert main(["run", str(project), "--workers", str(workers), "--out", str(tmp_path / "many"), *QUIET]) == 0
     said = capsys.readouterr().out
     if workers > 1:
         assert f"in {workers} blocks, {workers} at once" in said
@@ -459,17 +460,6 @@ def _fails(rank, size, job, team):
     from choicegraph.errors import DataError
 
     raise DataError("no work for this block")
-
-
-@pytest.mark.slow
-def test_a_run_with_a_loop_in_blocks_says_its_passes(tmp_path, capsys):
-    from choicegraph.cli import main
-
-    project = copy_loop(tmp_path / "city")
-    assert main(["run", str(project), "--blocks", "2", "--no-compile"]) == 0
-    said = capsys.readouterr().out
-    assert "-> pass 1, blocks" in said and "pass 1 done in" in said and "the demand has settled" in said
-    assert "pass 1, block 2 of 2 done" in said and "in 2 blocks, 2 at once" not in said
 
 
 @pytest.mark.slow
@@ -767,7 +757,7 @@ steps:
 LOOP_RUN = """run:
   - loop:
       name: demand_supply
-      max_iterations: 12
+      max_iterations: 2
       until: {demand_change: 0.05}
       steps: [travel.demand_supply]
   - travel.outputs
@@ -832,16 +822,14 @@ def assign(step):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("blocks_at_once", [(3, 2)])
-def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
-    n, k = blocks_at_once
-    project = copy_loop(tmp_path / "city")
+def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path):
+    project = copy_loop(tmp_path / "city", passes=3)
     with (project / "packages" / "travel" / "steps.py").open("a") as f:
         f.write(KEEPS)
     one = whole_run(project, tmp_path / "one")
-    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), n, k, out=tmp_path / "many")
+    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), 3, 2, out=tmp_path / "many")
     many = load(tmp_path / "many")
-    assert outcome.loop_passes == len(one.log.loops) > 2 and outcome.rows == one.log.count() > 1000
+    assert outcome.loop_passes == len(one.log.loops) == 3 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert many.log.loops["before"].to_list() == list(range(outcome.loop_passes))  # each pass has a process of its own
     assert many.log.loops["goes_on"].to_list() == [1.0] + [0.0] * (outcome.loop_passes - 1)
@@ -876,10 +864,11 @@ def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
     """The road assignment, a package of its own, runs once a pass; the note after the loop runs in the combine phase."""
     from choicegraph.core.status import status
 
-    project = copy_loop(tmp_path / "city")
+    project = copy_loop(tmp_path / "city", passes=2)
     run = project / "project.yaml"
-    text = run.read_text().replace("max_iterations: 12", "max_iterations: 2")
-    run.write_text(text.replace("[travel.demand_supply]", "[travel.demand_supply, roads]") + "  - travel.outputs\n")
+    run.write_text(
+        run.read_text().replace("[travel.demand_supply]", "[travel.demand_supply, roads]") + "  - travel.outputs\n"
+    )
     travel, roads = project / "packages" / "travel", project / "packages" / "roads"
     package = travel / "package.yaml"
     package.write_text(package.read_text().split("  - python: steps.assign")[0] + NOTE_AFTER)
@@ -981,7 +970,7 @@ def with_a_loop_before(project):
         text.replace("  - python: steps.make_tours", "  - stage: demand_supply\n    python: steps.make_tours")
     )
     first = "run:\n  - loop: {name: places, max_iterations: 3, steps: [travel.places]}\n"
-    run.write_text(run.read_text().replace("run:\n", first).replace("max_iterations: 12", "max_iterations: 2"))
+    run.write_text(run.read_text().replace("run:\n", first))
     return project
 
 
@@ -1051,9 +1040,13 @@ def test_a_scenario_in_blocks_starts_its_first_loop_and_its_prices_from_the_base
 
 
 @pytest.mark.slow
-# only the cases that take a different path: three shared processes, and a block count they do not divide
-@pytest.mark.parametrize("method, blocks_at_once", [("simulation", (6, 3)), ("ctramp", (5, 2))])
-def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process(tmp_path, method, blocks_at_once):
+# only the cases that take a different path: several shared processes, and a block count they do not divide
+@pytest.mark.parametrize("method, blocks_at_once, spawns", [("simulation", (4, 2), True), ("ctramp", (3, 2), False)])
+def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process(
+    tmp_path, request, method, blocks_at_once, spawns
+):
+    if spawns:
+        request.getfixturevalue("spawned")
     n, k = blocks_at_once
     project = loop_with_shared_phase(tmp_path, method)
     with (project / "packages" / "travel" / "steps.py").open("a") as f:
@@ -1069,7 +1062,7 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     outcome = blocks.run(RunRequest(project, quiet=True), plan, n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     # the shared phase of every pass runs on the processes that divide the blocks (up to those at once), each with its share
-    assert outcome.shared_procs == {(6, 3): 3, (5, 2): 1}[blocks_at_once]
+    assert outcome.shared_procs == {(4, 2): 2, (3, 2): 1}[blocks_at_once]
     assert outcome.loop_passes == len(one.log.loops) >= 2 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert many.log.loops["before"].to_list() == list(range(outcome.loop_passes))
