@@ -102,12 +102,8 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 
 ## Known faults
 
-One fault is known to be open and to give no message. It changes no result of a run, only what the browser app says of one. Version 0.4 is for
+The faults that are known to be open when a version is released are listed here, each with what to do meanwhile. Version 0.4 is for
 repairs.
-
-- **A link to a person of another household, in the browser app.** [Households](ui.md#households) and
-  [What people could choose](ui.md#what-people-could-choose) read some households of a run at a time. A column of `entities.yaml` that reads through a link
-  to a person of another household, such as a friend, can be empty there, and so the reasons that go by it are wrong. `choicegraph explain` reads every household.
 
 ## Not yet
 
