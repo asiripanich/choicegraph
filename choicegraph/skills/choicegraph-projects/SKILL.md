@@ -56,9 +56,9 @@ Read a reference page when you need its rules, not all of them first:
    --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
    key=ID`, it says why, from the saved run (no rerun needed); `--detail` adds a table of every term. `--what-if` says
    what would have changed the choices, but only for a run made with `method: eet` (the default): the ActivitySim starters
-   set `monte_carlo`, so set `method: eet` in `project.yaml` and run again first, and say that you did. The reasons of joint
-   tour participation, trip destination and choices among entities need a run with `--option save.reasons=all`; `cdap`,
-   trip scheduling, vehicle allocation and origin-destination choices keep none (`reference/explain.md`).
+   set `monte_carlo`, so set `method: eet` in `project.yaml` and run again first, and say that you did. Choices among
+   entities need a run with `--option save.reasons=all` for their reasons; origin-destination choices and leg departures keep
+   none (`reference/explain.md`).
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
    (`--checkpoint all`, or `save: {checkpoints: all}` in `project.yaml`; the default is none). Then
