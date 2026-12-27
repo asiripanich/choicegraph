@@ -81,6 +81,8 @@ can change between releases, and no compatibility shims are kept.
   has no attribute 'select'".
 - **Import from ActivitySim: a row that changes a column counts, also where an earlier row of the same file copies that column** (`age, persons.age`, then
   `age, np.where(...)`). The project kept the data file's values and said nothing. Import such configs again.
+- **Import from ActivitySim: `pd.cut(...).astype(float)` of a blank stays a blank**, as in pandas. Where the last bin has no upper end, the project gave it the
+  last bin's label.
 
 ## 0.3.1 (2026-12-27)
 
