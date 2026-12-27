@@ -254,6 +254,7 @@ class _FakeBound:
     def __init__(self, n, terms):
         import numpy as np
 
+        self.n = n
         # a per-chooser term and a constant, both broadcast to n choosers like the engine does
         self._cache = {f"t{i}": np.arange(n, dtype=float) for i in range(terms)}
         self._cache["const"] = np.broadcast_to(np.float64(1.0), (n,))
@@ -272,3 +273,33 @@ def test_chunk_rows_counts_per_chooser_terms_and_falls_as_terms_are_added():
     rows = [chunks.chunk_rows(_FakeCompiled(t), None, people, 1.0) for t in (1, 10, 100)]
     assert rows[0] > rows[1] > rows[2]
     assert chunks.chunk_rows(_FakeCompiled(10), None, people.head(1), 1.0) >= 1  # one chooser alone still works
+
+
+def test_a_step_measures_a_model_once(monkeypatch):
+    """The rounds and segments of a step that run one model bind their first two choosers once in the step, not each."""
+    people, bound = pl.DataFrame({"x": range(10)}), []
+    bind = _FakeCompiled.bind
+    monkeypatch.setattr(_FakeCompiled, "bind", lambda self, *a, **k: (bound.append(self.terms), bind(self, *a, **k))[1])
+    one, other = _FakeCompiled(1), _FakeCompiled(300)
+    cut = lambda compiled, rows=people, **k: [
+        c.height for c in chunks.chunk_slices(compiled, lambda rows: (rows, None), rows, **k)
+    ]
+    for _ in range(2):  # two steps
+        with chunks.chunked(0.01):
+            assert cut(one) == [10] and cut(one, people.head(7)) == [7]
+            assert cut(other) == [4, 4, 2] == cut(other)
+            assert cut(one, people.with_columns(y=1)) == [10] and cut(one, shadow=1, terms=False) == [10]
+    assert bound == [1, 300, 1, 1] * 2  # again with other columns, or bound in another way
+
+
+def test_a_measure_on_rows_that_the_filter_leaves_out_is_not_kept(monkeypatch):
+    """A model that leaves out the first rows of one round is measured again on the next, whose rows hold its terms."""
+    bind = _FakeCompiled.bind
+    monkeypatch.setattr(_FakeCompiled, "bind", lambda self, ctx, rows, **_: bind(self, ctx, rows.filter("on")))
+    model, rounds = _FakeCompiled(300), [[False] * 10, [True, False] * 5, [True] * 10, [False] * 10]
+    with chunks.chunked(0.01):
+        cuts = [
+            [c.height for c in chunks.chunk_slices(model, lambda rows: (rows, None), pl.DataFrame({"on": on}))]
+            for on in rounds
+        ]
+    assert cuts == [[10], [10], [4, 4, 2], [4, 4, 2]]

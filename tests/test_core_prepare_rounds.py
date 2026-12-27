@@ -15,8 +15,8 @@ entities:
     key: tour_id
     attrs: [kind, tour_num]
     links:
-      person: {to: persons}
-      tour_household: {to: households}
+      person: {to: persons, missing: ok}
+      tour_household: {to: households, missing: ok}
       participants: {to: persons, many: true}
   vehicles:
     key: vehicle_id

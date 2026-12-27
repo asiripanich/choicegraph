@@ -42,7 +42,7 @@ entities:
   households:
     key: household_id
     attrs: {income: {unit: dollars a year}, has: {}}
-    links: {home_zone: {to: zones}}
+    links: {home_zone: {to: zones, missing: ok}}
   persons:
     key: person_id
     as: person
@@ -60,7 +60,7 @@ entities:
       person: {to: persons}
       participants: {to: persons, many: true}
       destination: {to: zones}
-      parent_tour: {to: tours}
+      parent_tour: {to: tours, missing: ok}
   trips:
     key: trip_id
     attrs:

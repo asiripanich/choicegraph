@@ -522,7 +522,7 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
     path = step.file(ext["probs"])  # of whichever folder holds it: a project may overlay only package.yaml
     if path is None:
         raise SpecError(f"{where} probs file {ext['probs']} is not in the package, beside the file that names it")
-    probs = pl.read_csv(path, comment_prefix="#")
+    probs = pl.read_csv(path, comment_prefix="#", infer_schema_length=None)
     by = list(ext["by"])
     missing = [c for c in [*by, "nonmandatory_tour_type", *_EXTEND] if c not in probs.columns]
     if missing:

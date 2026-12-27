@@ -12,6 +12,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+import sequence_project
 import shadow_project
 from choicegraph.core.project import Project
 from choicegraph.core.saved import runs, seeds
@@ -31,6 +32,19 @@ def test_a_resumed_run_equals_one_that_never_stopped(city, tmp_path):
     resumed = choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest").finish()
     assert resumed._upto is None
     assert_same(resumed, whole)
+
+
+def test_a_checkpoint_of_0_2_0_goes_on_with_its_chains(tmp_path):
+    """It has the last choice of each chain, but not who made it."""
+    project = sequence_project.make(tmp_path)
+    whole = choicegraph.open(project)
+    whole.simulate()
+    choicegraph.open(project).run_until("other_schedule", save=tmp_path / "ck")
+    (chain,) = tmp_path.glob("ck/state/chains/*.parquet")
+    pl.read_parquet(chain).drop("chooser").write_parquet(chain)
+    resumed = choicegraph.resume(tmp_path / "ck").finish()
+    assert_same(resumed, whole)
+    resumed.save(tmp_path / "done")
 
 
 def test_a_resumed_run_keeps_what_the_command_set_for_the_run(city, tmp_path):
@@ -584,6 +598,8 @@ def test_the_command_says_what_cannot_go_together(city, tmp_path, capsys):
     assert run_cli("--from", tmp_path / "ck", "--mode", "fractional", "--no-save") == 2
     out = capsys.readouterr().err
     assert "--mode cannot go with --from" in out
+    assert run_cli("--from", tmp_path / "ck", "--seed", "0", "--no-save") == 2  # 0 is a seed as any other
+    assert "--seed cannot go with --from" in capsys.readouterr().err
     coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
     choicegraph.open(city, options={"households": 30}).run_until("accessibility", save=tmp_path / "ck2")
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
@@ -625,7 +641,7 @@ def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
     steps = [s.label for p in project.declarations.packages.values() for s in p.steps]
     assert {k.split(".", 1)[1] for k in state["reads"]} == set(steps)
     assert any(files for files in state["reads"].values())
-    assert any(name.endswith("entities.yaml") for name in state["declared"])
+    assert {"households", "persons", "tours", "zones"} <= set(state["declared"])
     plan = project.plan
     ids = [f"{p}.{project.declarations.packages[p].steps[i].label}" for p, i in plan.steps]
     assert state["plan"] == {"steps": ids, "stages": list(plan.stages), "loops": {}}

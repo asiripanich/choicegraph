@@ -102,7 +102,7 @@ class Hub:
             self.job.blocks,
             self.job.at_once,
             rows,
-            skipped=skipped_share(len(carried.skipped), carried.skip_total),
+            skipped=skipped_share(carried.skipped, carried.skip_total),
             phase_peaks_gb={kind: peak / 1e9 for kind, peak in self._peaks.items()},
             block_peaks_gb=[None if b.peak is None else b.peak / 1e9 for b in self._blocks],
             block_households=[b.households for b in self._blocks],

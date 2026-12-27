@@ -281,6 +281,15 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
     assert t.filter(pl.col("person") == 1)["tour_type_num"].to_list() == [1, 2, 3]
 
 
+def test_the_probabilities_of_extend_may_be_whole_numbers_in_a_hundred_rows_before_one_that_is_not(tmp_path):
+    root = extend_project(tmp_path)
+    with (root / "packages" / "travel" / "probs.csv").open("a") as f:
+        f.write("".join(f"{w},1,0,0,1\n" for w in range(2, 102)) + "102,1,0.5,0.25,0.25\n")
+    cg = choicegraph.open(root)
+    cg.simulate()
+    assert cg.view("tours").height == 9  # as without these rows, which no person is in
+
+
 def test_extend_finds_its_file_in_the_parent_project_when_the_child_overlays_only_package_yaml(tmp_path):
     base = extend_project(tmp_path / "base")
     child = tmp_path / "child"

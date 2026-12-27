@@ -79,6 +79,12 @@ def own_destination(od: dict) -> bool:
     return od.get("via") == ALT and od.get("dest") is not None
 
 
+def of_alternative(ref: Ref, od: dict) -> bool:
+    """Whether `ref` is a column of the alternative, in a model over a table: dest.X is the chooser's own there when it
+    has an `own_destination`."""
+    return ref.ns == ALT or (ref.ns == "dest" and not own_destination(od))
+
+
 def is_constant_name(parameter_name: str) -> bool:
     """Whether a model's parameter is a constant (c.name) rather than a coefficient."""
     return parameter_name.startswith(CONSTANT_PREFIX)
@@ -145,6 +151,10 @@ class Expr:
     @functools.cached_property  # was recomputed per call (slow on big specs)
     def refs(self) -> frozenset[Ref]:
         return frozenset(_refs(self.tree))
+
+    @functools.cached_property
+    def values_read(self) -> frozenset[tuple[Ref, bool]]:
+        return frozenset(values_read_in(self.tree))
 
     @functools.cached_property
     def params(self) -> frozenset[str]:
@@ -221,6 +231,14 @@ class Names(Protocol):
         """What od[name].X (leg: od) puts before _X."""
 
 
+_SPACES = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\s+""", re.DOTALL)
+
+
+def one_line(text: object) -> str:
+    """A formula with one space where it has several, or starts a new line; what stands in quotes keeps its own."""
+    return _SPACES.sub(lambda m: re.sub(r"\s*\n\s*", " ", m[1]) if m[1] else " ", str(text)).strip()
+
+
 def parse_expr(
     source: object,
     where: str,
@@ -231,7 +249,7 @@ def parse_expr(
 ) -> ast.AST:
     """source as a checked tree, with the attributes in names put in, and the value of the loop variable (loop: its
     name and value). terms: an item of utilities:, where alt only indexes a coefficient. keys: what may index one."""
-    text = " ".join(str(source).split())
+    text = one_line(source)
     try:
         tree = ast.parse(text, mode="eval")
     except SyntaxError as exc:
@@ -783,7 +801,25 @@ def _param_names(node) -> set[str]:
 
 
 def _refs(node: ast.AST):
-    return iter(_walk_cached(node, "_ref_cache", _ref_leaf))
+    return iter(_walk_cached(node, "_ref_cache", ref_of))
+
+
+def values_read_in(tree: ast.AST) -> set[tuple[Ref, bool]]:
+    """What an expression needs the value of, not only whether there is one, as isnull(x) does; and for each, whether
+    a comparison reads it as it stands (x > 0, not x + 1 > 0)."""
+    out: set[tuple[Ref, bool]] = set()
+    seen: set[tuple[int, bool]] = set()  # an attribute read twice is one tree
+    todo = [(tree, False)]
+    while todo:
+        n, compared = todo.pop()
+        if (id(n), compared) in seen:
+            continue
+        seen.add((id(n), compared))
+        if (ref := ref_of(n)) is not None:
+            out.add((ref, compared))
+        elif not (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "isnull"):
+            todo += [(c, isinstance(n, ast.Compare)) for c in child_nodes(n)]
+    return out
 
 
 def names_read(tree: ast.AST) -> set[str]:
@@ -824,7 +860,8 @@ def _param_leaf_name(n):
     return None
 
 
-def _ref_leaf(n):
+def ref_of(n: ast.AST) -> Ref | None:
+    """The data a node reads itself (chooser.age); None: it is another kind of node, or a coefficient."""
     if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id != PARAM:
         return Ref(n.value.id, n.attr)
     return None

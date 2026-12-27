@@ -71,13 +71,13 @@ def trips(**cells) -> np.ndarray:
     return m
 
 
-def graph(headway_b: float = 30.0) -> Graph:
-    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+def graph(headway_b: float = 30.0, paths: pl.DataFrame = WALKS) -> Graph:
+    near = walks(paths, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
     return transit_graph(segments(headway_b), "AM", near, ZONES, wait=0.5)
 
 
-def assign(demand: dict, headway_b: float = 30.0):
-    g = graph(headway_b)
+def assign(demand: dict, **network):
+    g = graph(**network)
     done = {name: assign_class(g, m, g.usable(lines), {}, cores=1) for name, (m, lines) in demand.items()}
     by_segment: dict = {}
     for name, (riders, _) in done.items():
@@ -99,6 +99,16 @@ def test_walks_reach_stops_within_the_distance_and_a_stop_reaches_itself():
         (20, 20),
         (30, 30),
     ]  # the stops are more than half a mile apart
+
+
+def test_of_two_paths_between_the_same_nodes_riders_walk_the_shorter():
+    longer = WALKS.with_columns(pl.col("distance") + 0.1)  # beside each street, a path
+    alone, both = (
+        walks(paths, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+        for paths in (WALKS, pl.concat([longer, WALKS, longer]))
+    )
+    for one, other in ((alone.access, both.access), (alone.egress, both.egress), (alone.transfer, both.transfer)):
+        assert [x.tolist() for x in one] == [x.tolist() for x in other]
 
 
 def test_a_graphs_edges_are_the_walks_and_then_each_pieces_in_the_lines_order():
@@ -206,14 +216,14 @@ MEASURES = ["total", "in_vehicle", "in_vehicle on heavy_rail", "first_wait", "tr
 MEASURES += ["access", "egress", "transfer_walk", "boardings"]
 
 
-def skims(classes: dict, seg: pl.DataFrame | None = None, **more) -> dict:
+def skims(classes: dict, paths: pl.DataFrame = WALKS, **more) -> dict:
     """classes: the lines of each, or more of its settings."""
     walk = {"speed": 3, "access": 0.5, "transfer": 0.5}
-    near = walks(WALKS, ZONES, np.array([10, 20, 30]), **walk)
+    near = walks(paths, ZONES, np.array([10, 20, 30]), **walk)
     given = {k: v if isinstance(v, dict) else {"lines": v} for k, v in classes.items()}
     given = {k: {**c, "skims": {m: f"{k} {m}" for m in MEASURES}} for k, c in given.items()}
     settings = check_skims("p.assign", {"classes": given, "walk": walk, **more})
-    return dict(skim_transit(segments() if seg is None else seg, "AM", near, ZONES, settings, cores=2))
+    return dict(skim_transit(segments(), "AM", near, ZONES, settings, cores=2))
 
 
 @needs_aequilibrae
@@ -242,6 +252,65 @@ def test_skims_add_up_the_walks_waits_and_rides_a_rider_expects():
         {"total": 43.75, "in_vehicle": 20, "first_wait": 3.75, "transfer_wait": 10, "boardings": 2}
     )
     assert got["total"][0, 0] == 0 and got["total"][0, 3] == 0 and got["total"][3, 0] == 0  # within, and no stop
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_riders_ride_a_line_between_getting_on_and_off():
+    """A runs 10 -> 20 -> 30 and zones 1 and 2 both walk to stop 20, 4 to stop 10 and 3 to stop 30: no line joins 1 and 2."""
+    links = {(1, 20): 0.25, (2, 20): 0.3, (3, 30): 0.2, (4, 10): 0.2}
+    links |= {(b, a): miles for (a, b), miles in links.items()}
+    paths = pl.DataFrame([(*k, v) for k, v in links.items()], ["from_node", "to_node", "distance"], orient="row")
+    line = segments().filter(pl.col("segment_id") < 3)
+    line = line.with_columns(line=pl.lit("A"), seq=pl.Series([0, 1]), from_node=pl.Series([10, 20]))
+    line = line.with_columns(to_node=pl.Series([20, 30]), headway_AM=pl.lit(10.0))
+    near = walks(paths, ZONES, np.array([10, 20, 30]), speed=3, access=0.75, transfer=0.1)
+    g = transit_graph(line, "AM", near, ZONES, wait=0.5)
+    got, _ = transit_skims(g, Riding(), ["total", "in_vehicle", "boardings"])
+    assert got["total"][0, 1] == got["boardings"][0, 1] == got["total"][1, 0] == 0
+    assert got["in_vehicle"][0, 2] == pytest.approx(15) and got["total"][0, 2] == pytest.approx(5 + 5 + 15 + 4)
+    assert got["in_vehicle"][3, 2] == pytest.approx(30) and got["boardings"][3, 2] == pytest.approx(1)  # stays on
+    riders, stranded = assign_class(g, trips(t12=100, t43=10), g.usable(None), {}, cores=1)
+    boarded = dict(g.edges.with_columns(n=pl.Series(riders)).group_by("kind").agg(pl.col("n").sum()).iter_rows())
+    assert stranded == 100 and boarded["board"] == boarded["alight"] == pytest.approx(10)
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_the_zones_may_be_in_any_order():
+    def found(order: list[int]) -> tuple[np.ndarray, list, float]:
+        zones, at = ZONES[order], np.ix_(order, order)
+        near = walks(WALKS, zones, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+        g = transit_graph(segments(), "AM", near, zones, wait=0.5)
+        riders, stranded = assign_class(g, trips(t12=5, t13=100, t41=3)[at], g.usable(None), {}, cores=1)
+        rides = g.edges.with_columns(n=pl.Series(riders).round(6)).filter(pl.col("kind") == "ride")
+        total = transit_skims(g, Riding(), ["total"])[0]["total"]
+        back = np.argsort(order)
+        return total[np.ix_(back, back)], rides["n"].to_list(), stranded
+
+    by_number, others = found([0, 1, 2, 3]), found([2, 0, 3, 1])
+    assert np.array_equal(by_number[0], others[0]) and by_number[0][0, 2] == pytest.approx(43.75)
+    assert by_number[1:] == others[1:] and by_number[2] == 3
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+@pytest.mark.parametrize("one_way", [(2, 20), (10, 1)])
+def test_a_walk_in_one_direction_only_loses_the_trips_that_need_the_other(one_way):
+    """Riders from zone 1 to 2 walk 1 -> 10 and 20 -> 2: without the walks back they ride as before."""
+    paths = WALKS.filter((pl.col("from_node") != one_way[0]) | (pl.col("to_node") != one_way[1]))
+    assert skims({"all": ["local"]}, paths)["all"]["total"][0, 1] == pytest.approx(30)
+    assert assign({"all": (trips(t12=100, t21=5), ["local"])}, paths=paths)[1] == {"all": 5}
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_class_whose_lines_do_not_run_strands_its_trips():
+    riders, stranded = assign({"all": (trips(t14=7, t12=2), ["ferry"])})
+    assert stranded == {"all": 9} and not any(riders["all"].values())
+    nowhere = tuple(np.array([], dtype=np.int64) for _ in range(3))
+    g = transit_graph(segments(), "AM", Walks(nowhere, nowhere, nowhere), ZONES, wait=0.5)
+    assert assign_class(g, trips(t12=2), g.usable(["ferry"]), {}, cores=1)[1] == 2  # no edge at all
 
 
 @needs_aequilibrae

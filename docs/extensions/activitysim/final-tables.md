@@ -26,10 +26,13 @@ persons:
     - person_id                # a column: stored, derived, or made by a step
     - household                # a link: written as household_id
     - age_16_p                 # a derived column, by name
-    - household_id: person.household           # a link hop: the person's household
     - workplace_location_logsum: logsum(workplace_location)   # a model's logsum, from the choice log
-    - origin_id: origin        # a link under the name the file gives (zone links are written with _id)
   only: true                   # write just the columns listed (default false: every other column follows)
+trips:
+  columns:
+    - trip_id
+    - household_id: person.household           # a link hop: the household of the trip's person
+    - origin_id: origin        # a link under the name the file gives (zone links are written with _id)
 ```
 
 - **Id columns come first.** A table's own key goes first, then its parent keys nearest to farthest (a trip: its tour, its person, its household), then any other id column such as a zone. The other columns follow.
@@ -45,6 +48,9 @@ persons:
 
 The households are dealt out in chunks of `chunk_mb` (default 256 MB of working memory), the derived columns and link hops are
 worked out for one chunk at a time, and each chunk is written before the next is made, so a table is never held whole.
+The exception is a table with a column worked out from the rows of other households, such as the number of homes in the
+zone: it is worked out whole, as those may be in another chunk. What a row reads of a person of another household, through a link
+such as `persons.friend`, is empty when that household is in another chunk: a `chunk_mb` that holds every household at once fills it.
 In a run in blocks (`--blocks`, `--workers`) every block writes its own households' files in the blocks phase, and the combine phase puts the files one
 after another; a table of no household (zones) is written once. Rows are in key order within a block, not across blocks.
 

@@ -26,7 +26,6 @@ result bends or jumps.
 from __future__ import annotations
 
 import json
-import re
 from collections import Counter
 from collections.abc import Container, Mapping
 from dataclasses import dataclass
@@ -36,6 +35,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from .beside import code
 from .results import ZERO_WHEN_MISSING, Results, key_columns, value_shown
 
 TOTALS, TOTAL = "totals", "total"  # the table of the one-number results, and the name of their value
@@ -49,7 +49,6 @@ HALF = 0.5  # with less than this explained, no input is said to move the result
 NAMED = 0.05  # an input with a smaller share is not named
 SAME = 1e-9  # a difference this small beside the number itself is the rounding of a sum
 
-_NUMBER = re.compile(r"-?\d+(\.\d+)?")
 SUMS = [*ZERO_WHEN_MISSING, "vehicle_distance", "vehicle_hours", "boardings", "passenger_hours", "passenger_distance"]
 ORDER = ["project", "low", "middle", "high", "mean", "sd", "moved_by", "share", "explained", "runs"]
 
@@ -135,25 +134,13 @@ def _row_names(df: pl.DataFrame, keys: list[str]) -> list[str]:
     """The group columns of each row as JSON, with the row's number among those that they don't tell apart."""
     out, seen = [], Counter[str]()
     for row in df.select(keys).iter_rows(named=True) if keys else [{}] * df.height:
-        row = {k: _code(v) for k, v in row.items()}
+        row = {k: code(v) for k, v in row.items()}
         name = json.dumps(row, ensure_ascii=False, default=str)
         seen[name] += 1
         if not keys or seen[name] > 1:
             name = json.dumps({**row, ROW: seen[name]}, ensure_ascii=False, default=str)
         out.append(name)
     return out
-
-
-def _code(value: object) -> object:
-    """A group's value whatever else its column has in this run: a CSV column of 1 and 2 is read as whole numbers, as
-    text beside "unknown" and as fractions beside 0.5, and 1 is one group in all of them."""
-    if isinstance(value, str):
-        if value in ("true", "false"):
-            return value == "true"
-        if not _NUMBER.fullmatch(value):
-            return value
-        value = float(value) if "." in value else int(value)
-    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _measures(name: str, df: pl.DataFrame) -> pl.DataFrame:

@@ -58,7 +58,7 @@ from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..world.links import partitioned_entities
 from ..world.log import choice_column
-from .step_checks import BAD_SPEC, MODELS, read_code
+from .step_checks import BAD_SPEC, MODELS, SETTINGS, Code, read_code, steps_named
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
@@ -71,6 +71,13 @@ SUMMARY_HINT = (
 ONE_FOR_ALL = (
     "and every block runs it for its own households, so the run would keep one block's or none. Do that in a python "
     "step of its own with `writes: []`, which runs once after the blocks"
+)
+
+# why it may not count on from the last key of a table that blocks divide, either
+OWN_LAST_KEY = (
+    "from the last key (step.world.new_keys), and every process of a run in blocks has a last key of its own, so rows of "
+    "two of them would get one key. Make each key from the row it is for: with step.new_keys, or above every key of the "
+    "file, as 10**9 + person_id for the household that a person starts"
 )
 
 if TYPE_CHECKING:
@@ -88,6 +95,12 @@ def _divided(c: Contract, partitioned: frozenset[str], given: Iterable[str] = ()
     return ", ".join(sorted((c.reads | set(given)) & (partitioned | {LOG}))), ", ".join(whole)
 
 
+def _made_alike(c: Contract, split: str, partitioned: frozenset[str]) -> frozenset[str]:
+    """The tables that blocks divide to which a step's Python, or a model's kind, adds the same rows in every block, as it
+    reads none of what they divide (split, of `_divided`)."""
+    return frozenset() if split else c.rows & partitioned
+
+
 def _changed(c: Contract) -> str:
     return ", ".join([*c.written(), *sorted(c.measures)])
 
@@ -99,6 +112,12 @@ def _for_the_run(project: Project, step: StepDecl, python: str) -> str:
     if code.writes_files:
         return "writes files (step.outputs)"
     return "gives numbers for the pass (step.report)" if code.reports else ""
+
+
+def _counts_keys(project: Project, step: StepDecl, python: str, partitioned: frozenset[str]) -> str:
+    """That the step's Python numbers rows of tables that blocks divide on from the last key; '' when it does not."""
+    own = read_code(project.declarations.packages[step.package], python).counts_keys & partitioned
+    return f"numbers new rows of {', '.join(sorted(own))} {OWN_LAST_KEY}" if own else ""
 
 
 def _partial_answer(split: str, whole: str) -> str:
@@ -197,16 +216,18 @@ class ModelStep(StepDecl):
 
     def meets(self, decl: Declarations, partitioned: frozenset[str]) -> Meets:
         model, name = self.load(), self.options.get("kind")
+        # each process holds the whole of a table with no households (firms), so its choices would be added up N times
+        divided = self._chooses(partitioned)[0] in partitioned
         if name:
             kind = find_kind(name)
             said = kind.why_meet(model, self.own_options(decl))
             if said:
-                return Meets(said, kind.summed)
+                return Meets(said, kind.summed and divided)
         if isinstance(model, EntityChoice) and model.chooser in partitioned:
             if model.shadow_pricing is not None:
                 return Meets("capacity")
         elif not name and "shadow_pricing" in self.options:
-            return Meets("shadow pricing", summed=True)  # the expected method adds up every chooser's demand
+            return Meets("shadow pricing", summed=divided)  # the expected method adds up every chooser's demand
         return Meets()
 
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
@@ -219,8 +240,11 @@ class ModelStep(StepDecl):
         split, whole = self._hook_divided(project, partitioned)
         if split and whole:
             return InBlocks(refused=f"has a then: hook that {_partial_answer(split, whole)}")
-        gives = _for_the_run(project, self, self.options["then"]) if "then" in self.options else ""
-        return InBlocks(refused=f"has a then: hook that {gives}, {ONE_FOR_ALL}" if gives else "")
+        if "then" not in self.options:
+            return InBlocks()
+        gives = _for_the_run(project, self, self.options["then"])
+        wrong = f"{gives}, {ONE_FOR_ALL}" if gives else _counts_keys(project, self, self.options["then"], partitioned)
+        return InBlocks(refused=f"has a then: hook that {wrong}" if wrong else "")
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         chooser, alternatives = self._chooses(partitioned)
@@ -232,6 +256,10 @@ class ModelStep(StepDecl):
                 f"has a then: hook that reads {split} (a share in each process) and writes {whole} (which every process "
                 "holds whole)"
             )
+        if "then" not in self.options:
+            return ""
+        if counts := _counts_keys(project, self, self.options["then"], partitioned):
+            return f"has a then: hook that {counts}"
         gives = _for_the_run(project, self, self.options["then"]) if split else ""
         return f"has a then: hook that {gives} and reads {split}, which each process holds a share of" if gives else ""
 
@@ -434,6 +462,9 @@ class ModelStep(StepDecl):
             checks.check_attrs(spec.name, alts, reads["alternatives"], "alternatives")
         if chooser in checks.decl.entities:
             checks.check_attrs(spec.name, chooser, reads["chooser"], "chooser")
+        for entity, keep in ((chooser, model.chooser_filter), (alts, model.alt_filter)):
+            if keep is not None and entity in checks.decl.entities:
+                checks.check_filter(spec.name, entity, keep)
         for ref in model.measures:
             if ref.measure not in checks.decl.measures:
                 checks.report(f"{where} {spec.name}: reads {ref.measure}, which no loaded package publishes")
@@ -490,6 +521,7 @@ class ModelStep(StepDecl):
             checks.made.setdefault(chooser, set()).update(seq.keep)
             detail.append("keeps " + ", ".join(seq.keep))
             t.write(chooser, seq.keep)
+        checks.note_unkept_schedule(model)
         columns = checks.known(chooser) if chooser in decl.entities else None
         named = [c for c in dict.fromkeys((seq.rounds, seq.previous_by, seq.timetable)) if c is not None]
         for col in named:
@@ -527,7 +559,9 @@ class ModelStep(StepDecl):
                     self._keep(ctx, result)
                     if "then" in self.options:
                         hook = project._contract(self)
-                        given = ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
+                        divided = partitioned_entities(project.declarations)
+                        with project._made_alike(_made_alike(hook, self._hook_divided(project, divided)[0], divided)):
+                            given = ctx.package.function(self.options["then"])(replace(ctx, contract=hook), result)
                         _gives_nothing(given, hook.where, f"then: {self.options['then']}")
             except NoAlternative as exc:
                 raise project._explain_stop(exc, self._out_of_reach(project, exc)) from None
@@ -560,7 +594,8 @@ class ModelStep(StepDecl):
         model, compiled = project._compiled(self)
         if "kind" in self.options:  # an extension's model kind runs the project's spec
             self.own_options(project.declarations)  # a bad setting stops the step here, whatever the kind reads
-            return find_kind(self.options["kind"]).run(ctx, model, compiled)
+            with project._made_alike(self._kind_alike(project.declarations, model)):
+                return find_kind(self.options["kind"]).run(ctx, model, compiled)
         if isinstance(model, ExtensionModel):
             raise SpecError(f"{model.name}: {self.target} is run by a model kind; name one with kind: in the step")
         if isinstance(model, EntityChoice):
@@ -575,6 +610,15 @@ class ModelStep(StepDecl):
         if model.sequence is not None:
             return rounds.choose(ctx, model, compiled)
         return ctx.run(model, compiled)
+
+    def _kind_alike(self, decl: Declarations, model: Any) -> frozenset[str]:
+        """The tables that blocks divide to which its kind adds the same rows in every block: the choosers (firms) are a
+        table that each block holds whole, and it reads none that they divide."""
+        partitioned = partitioned_entities(decl)
+        if (model.chooser if isinstance(model, EntityChoice) else model.choosers) in partitioned:
+            return frozenset()
+        says = self.of_kind(decl)[0]
+        return _made_alike(says, _divided(says, partitioned)[0], partitioned)
 
     def _keep(self, ctx: StepContext, result: ChoiceResult) -> None:
         """Log what was chosen, then as: and link:."""
@@ -598,6 +642,8 @@ class ModelStep(StepDecl):
         v = v.rename({"key": e.key})
         if column in e.attrs:  # a declared column is stored, so formulas over it see it
             project.world.update(result.chooser, v)
+            if label is not None:  # as in a column that is not declared: no for whom the model did not choose
+                project.world._no_for_blanks(result.chooser, column)
         else:
             project._held.attach_choice(result.chooser, column, v, result.model, label, project._keys)
 
@@ -734,8 +780,9 @@ class PythonStep(StepDecl):
             return InBlocks(COMBINE, "runs once, after every block")
         if whole and split:
             return InBlocks(refused=_partial_answer(split, whole))
-        gives = _for_the_run(project, self, self.target)
-        return InBlocks(refused=f"{gives} and changes {_changed(c)}, {ONE_FOR_ALL}" if gives else "")
+        if gives := _for_the_run(project, self, self.target):
+            return InBlocks(refused=f"{gives} and changes {_changed(c)}, {ONE_FOR_ALL}")
+        return InBlocks(refused=_counts_keys(project, self, self.target, partitioned))
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
         c = project._contract(self)
@@ -746,6 +793,8 @@ class PythonStep(StepDecl):
             return f"changes nothing in the world and reads {split}, which each process holds a share of"
         if split and whole:
             return f"reads {split} (a share in each process) and writes {whole} (which every process holds whole)"
+        if counts := _counts_keys(project, self, self.target, partitioned):
+            return counts
         gives = _for_the_run(project, self, self.target) if split else ""
         return f"{gives} and reads {split}, which each process holds a share of" if gives else ""
 
@@ -754,10 +803,11 @@ class PythonStep(StepDecl):
 
     def run(self, ctx: StepContext) -> None:
         c = ctx.project._contract(self)
-        ctx = replace(ctx, contract=c)
+        ctx, divided = replace(ctx, contract=c), partitioned_entities(ctx.project.declarations)
         try:
             if ctx.team.alone or not self._runs_once(c):
-                self.call(ctx)
+                with ctx.project._made_alike(_made_alike(c, _divided(c, divided)[0], divided)):
+                    self.call(ctx)
             else:
                 ctx.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
@@ -857,6 +907,24 @@ class PythonStep(StepDecl):
         return named
 
 
+def models_run(models: Models, step: StepDecl) -> list[ModelStep]:
+    """The steps whose models this one's own code runs, in a step.sandbox() or as step.other_step(): those that it names
+    there, itself or through its with:, or all of them where it does not say which."""
+    packages = models.declarations.packages
+    if isinstance(step, ShippedStep):
+        code = Code(runs_models=step.shipped.runs_models, model_names={SETTINGS})
+    else:
+        function = step.target if isinstance(step, PythonStep) else step.options.get("then")
+        code = read_code(packages[step.package], function) if function else Code()
+    if not code.runs_models:
+        return []
+    # a model may go by another name than its step's, as in Project._step
+    names = [
+        (s, {s.label, f"{s.package}.{s.label}", models.of(s)[0].name}) for p in packages.values() for s in p.models
+    ]
+    return steps_named(code.model_names, step.options.get("with"), names)
+
+
 @dataclass
 class ShippedStep(PythonStep):
     """`use:` with a step an extension ships: the extension's code, with the settings under with:."""
@@ -869,6 +937,7 @@ class ShippedStep(PythonStep):
 
     def before(self, checks: StepChecks) -> None:
         StepDecl.before(self, checks)  # what it reads and writes comes from its settings, not from its code
+        checks.code.runs_models = self.shipped.runs_models
 
     def contract(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
         found, problems = super().contract(decl, where)

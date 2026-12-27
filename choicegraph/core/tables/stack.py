@@ -12,7 +12,7 @@ from pathlib import Path
 import polars as pl
 
 from ...errors import DataError
-from ...narrow import WEIGHT
+from ...narrow import WEIGHT, is_mixed, mixed_type
 
 
 def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
@@ -27,7 +27,7 @@ def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
     schemas = [pl.read_parquet_schema(f) for f in files]
     names = list(dict.fromkeys(c for sc in schemas for c in sc))
     weighted = WEIGHT in names
-    types: dict[str, pl.DataType] = {}
+    types: dict[str, pl.DataType | type[pl.DataType]] = {}
     for c in names:
         found = [(f, sc[c]) for f, sc in zip(files, schemas) if c in sc]
         if len({sort_of(t) for _, t in found}) > 1:
@@ -49,6 +49,8 @@ def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
                 )
                 labels += [x for x in names_ if x not in labels]
             types[c] = pl.Enum(labels)
+        elif is_mixed(kinds):
+            types[c] = mixed_type(pl.read_parquet(f, columns=[c])[c].min() for f, _ in found)
         else:  # the wider of two integer types, a float for an integer and a float: as stacking would give
             empty = [pl.DataFrame(schema={c: t}) for _, t in found]
             types[c] = pl.concat(empty, how="vertical_relaxed")[c].dtype

@@ -5,6 +5,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.team import _Member
 from citydata import copy_city
 
 SPEC = """model: access
@@ -48,6 +49,44 @@ def test_columns_are_log_one_plus_the_sum_over_destinations(project):
     assert np.allclose(zones["parking_access"].to_numpy(), expected)
     assert np.allclose(zones["near_parking"].to_numpy(), np.log1p((m("dist", "AM") <= 5.0) @ cost))
     assert cg.log.frame.filter(cg.log.frame["model"] == "access").height == 0
+
+
+def test_a_destination_that_is_not_available_adds_nothing(project):
+    spec = project / "packages" / "travel" / "models" / "access.yaml"
+    text = SPEC.replace("(dest.parking_cost * (od.dist <= p.near))", "dest.parking_cost")
+    rule = "availability: {near_parking: (od.dist <= 5) and (dest.parking_cost > 0)}"
+    spec.write_text(text.replace("alternatives:", f"{rule}\nalternatives:"))
+    cg = choicegraph.open(project, options={"households": 50})
+    cg.run_package("travel")
+    zones, skims = cg.view("zones"), cg.world.current_skims()
+    pos = skims.positions(zones["zone_id"].to_numpy())
+    cost = zones["parking_cost"].to_numpy()
+    left = (np.asarray(skims.matrix("dist", "AM"))[np.ix_(pos, pos)] <= 5) & (cost > 0)
+    assert set(left.any(axis=1)) == {True, False} and not left.all(axis=1).any()  # some zones have none left
+    assert np.allclose(zones["near_parking"].to_numpy(), np.log1p(left @ cost))
+
+
+@pytest.mark.parametrize("size", [4, 30])  # 30: more processes than zones
+def test_the_processes_of_the_shared_phase_work_out_a_share_of_the_zones_each(project, size):
+    """Every process holds all the zones, and would work out all of them."""
+    asked: list[tuple[str, np.ndarray]] = []
+
+    class Process(_Member):
+        def gather(self, what, value):
+            asked.append((what, value))
+            raise InterruptedError  # the other processes are not here to answer
+
+    cg = choicegraph.open(project, options={"households": 50})
+    for rank in range(size):
+        cg._team = Process(rank, size, None, None)
+        with pytest.raises(InterruptedError):
+            cg.run_package("travel")
+    assert {what for what, _ in asked} == {"accessibility access"} and len(asked) == size
+    assert sorted({part.shape[0] for _, part in asked}) == ([6, 7] if size == 4 else [0, 1])
+    whole = choicegraph.open(project, options={"households": 50})
+    whole.run_package("travel")
+    columns = whole.view("zones").select("parking_access", "near_parking").to_numpy()
+    assert np.array_equal(np.concatenate([part for _, part in asked]), columns)
 
 
 def test_graph_shows_the_columns_it_writes(project):

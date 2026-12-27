@@ -7,17 +7,21 @@ and a study checks with it that no run of its own was made by another version of
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import polars as pl
 
+from ...data import key_text
 from ...errors import SpecError
+from ..reporting.words import and_
 from ..settings import scenarios
 from ..settings.extends import Layer
 from ..tables import constants as constants_file
 from . import runs, seeds
-from .results import ZERO_WHEN_MISSING, Results, value_shown
+from .results import VALUES, ZERO_WHEN_MISSING, Results, value_shown
 from .resume import sha256_of
 
 if TYPE_CHECKING:
@@ -84,6 +88,19 @@ def told_differently(a: Results, b: Results) -> list[str]:
     if edits:
         more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
         out.append(f"{EDITED}{', '.join(edits[:SHOWN])}{more}")
+    kept = [(s, s.meta.get("state") or {}) for s in (a, b)]
+    without = [(s.name, state) for s, state in kept if "project" in state and _early(state)]
+    for name, state in without if len(without) == 1 or any("tables" in state for _, state in without) else ():
+        saved = "carried on from a run that was saved" if "tables" in state else "saved"
+        reads = [(side.get("reads") or {}).get(step, {}) for _, side in kept for step in _early(state)]
+        others = sorted(
+            {f for files in reads for f in _by_name(files)}
+            - {f for step in _early(state) for f in _by_name(state["reads"][step])}
+        )
+        out.append(
+            f"{name} was {saved} before runs kept a record of what the tables declare (entities.yaml), so an edit to that"
+            f"{f', or to {and_(others)},' if others else ''} between the two runs is not known"
+        )
     if _other_skims(a, b):
         out.append("the skims changed between the two runs, so part of the change is theirs")
     made = [str(s.meta.get("choicegraph")) for s in (a, b)]
@@ -101,6 +118,17 @@ def _other_skims(a: Results, b: Results) -> bool:
     return all(s is None or s.skims is None for s in (scenario_ran(a), scenario_ran(b)))
 
 
+def _by_name(files: dict[str, str]) -> dict[str, str]:
+    """{file: hash} by the file's name alone: the scenario's project may read its own copy of one."""
+    return {Path(f).name: digest for f, digest in files.items()}
+
+
+def _early(state: dict) -> set[str]:
+    """The steps that choicegraph 0.2.0 ran, which kept of a step that runs the models of others its own files and settings
+    alone (resume.as_kept), and nothing of what the tables declare: all steps of its runs, or those before a checkpoint."""
+    return state["reads"].keys() - (state.get("tables") or {}).keys()
+
+
 def edited_between(a: Results, b: Results) -> list[str]:
     """What the two runs read that is not the same and that no scenario changes: files, constants, the settings of a
     step and those of the whole run, from the record each run keeps (core.saved.resume). The data itself is not in
@@ -110,20 +138,25 @@ def edited_between(a: Results, b: Results) -> list[str]:
         return []  # a run from before these were kept
     own = [s for s in (scenario_ran(a), scenario_ran(b)) if s is not None]
     out: list[str] = []
-    # by name: the scenario's project may read its own copy of a file
-    read = {
-        step: unlike(*({Path(f).name: digest for f, digest in side["reads"][step].items()} for side in (was, now)))
-        for step in was["reads"]
-        if step in now["reads"]
-    }
+    read, settings = {}, {}
+    for step in [s for s in was["reads"] if s in now["reads"]]:
+        sides = [_by_name(side["reads"][step]) for side in (was, now)]
+        told = [side["settings"].get(step, "") for side in (was, now)]
+        early = [step in _early(side) for side in (was, now)]
+        read[step] = unlike(*sides)
+        if early[0] != early[1]:
+            read[step] = [f for f in read[step] if f in sides[early.index(True)]]
+            told = [t.partition("\n")[0] for t in told]
+        settings[step] = told[0] != told[1]
     # the coefficients files that a scenario changes rows of, which every model that reads one reads changed
     changed = list(dict.fromkeys(f for side in (was, now) for f in side.get("changed", ())))
     out += [Path(f).name for f in changed if _differ(_copy(a, f), _copy(b, f))]
     for step, files in read.items():
         out += [f for f in files if f not in {Path(c).name for c in changed}]
-        if was["settings"].get(step) != now["settings"].get(step):
+        if settings[step]:
             out.append(f"the settings of {step}")
-    out += ["/".join(Path(f).parts[-2:]) for f in unlike(was["declared"], now["declared"])]
+    tables = [side["declared"] for side in (was, now)]
+    out += [f"the declaration of {t}" for t in unlike(*tables) if all(t in declared for declared in tables)]
     mine = {name for s in own for name in s.constants}
     x, y = (_constants(side) for side in (was, now))
     out += [f"c.{n}" for n in unlike(x, y) if n in x and n in y and n not in mine]
@@ -179,6 +212,57 @@ def scenario_ran(side: Results) -> Scenario | None:
 
 
 # --------------------------------------------------------------------------- tables side by side
+def types_in_all(tables: Iterable[pl.DataFrame]) -> dict[str, pl.DataType]:
+    """The columns that are not of one type in these tables, which are one table of several runs -> the type each takes in
+    all of them. A CSV does not say its types: the labels 0, 1 and 2+ are read as text, and as whole numbers in a run that
+    has nobody at 2+; a table without rows is all text. Whole numbers beside fractions are fractions, and what else
+    differs is text."""
+    tables, out = list(tables), dict[str, pl.DataType]()
+    for c in dict.fromkeys(c for df in tables for c in df.columns):
+        every = [df[c] for df in tables if c in df.columns]
+        if len({column.dtype for column in every}) == 1:
+            continue
+        # an empty column says nothing
+        own = {column.dtype for column in every if column.null_count() < len(column)} or {every[0].dtype}
+        if len(own) == 1:
+            out[c] = own.pop()
+        elif all(dtype.is_numeric() for dtype in own):
+            out[c] = pl.Float64() if any(dtype.is_float() for dtype in own) else pl.Int64()
+        elif c not in VALUES:
+            out[c] = pl.String()
+    return out
+
+
+def retyped(table: pl.DataFrame, types: Mapping[str, pl.DataType]) -> pl.DataFrame:
+    """The table with these types (types_in_all). A label that becomes text is written as `code` has it: 05 is read as 5
+    where all the labels are numbers."""
+    return table.with_columns(
+        _labels(table[c]) if dtype == pl.String else table[c].cast(dtype)
+        for c, dtype in types.items()
+        if c in table.columns
+    )
+
+
+def _labels(column: pl.Series) -> pl.Series:
+    text = column.cast(pl.String)
+    return text.replace({label: key_text(code(label)) for label in text.drop_nulls().unique()})
+
+
+_NUMBER = re.compile(r"-?\d+(\.\d+)?")
+
+
+def code(value: object) -> object:
+    """A group's value whatever else its column has in this run: a CSV column of 1 and 2 is read as whole numbers, as
+    text beside "unknown" and as fractions beside 0.5, and 1 is one group in all of them."""
+    if isinstance(value, str):
+        if value in ("true", "false"):
+            return value == "true"
+        if not _NUMBER.fullmatch(value):
+            return value
+        value = float(value) if "." in value else int(value)
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
 def side_by_side(base: pl.DataFrame, scenario: pl.DataFrame, keys: list[str], *, zero: bool = True) -> pl.DataFrame:
     """One table: the key columns, then <value>_base, <value>_scenario and <value>_change for each other column.
     With no keys the rows are matched in order. zero: a row only one table has counts 0 in the other."""
@@ -186,9 +270,8 @@ def side_by_side(base: pl.DataFrame, scenario: pl.DataFrame, keys: list[str], *,
     if positional:
         base, scenario = (df.with_row_index("__row") for df in (base, scenario))
         keys = ["__row"]
-    scenario = scenario.with_columns(
-        pl.col(k).cast(base[k].dtype, strict=False) for k in keys if k in scenario.columns and k in base.columns
-    )
+    types = types_in_all([base, scenario])
+    base, scenario = retyped(base, types), retyped(scenario, types)
     values = [c for c in base.columns if c not in keys and base[c].dtype.is_numeric()]
     values += [c for c in scenario.columns if c not in keys and c not in values and scenario[c].dtype.is_numeric()]
     a = base.select(*keys, *(pl.col(v).cast(pl.Float64).alias(f"{v}_base") for v in values if v in base.columns))

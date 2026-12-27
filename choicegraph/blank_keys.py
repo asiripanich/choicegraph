@@ -63,7 +63,7 @@ def blank_keys(
         at = np.zeros(len(has), np.int64)
         at[has] = ctx.positions(table, wide_numpy(keys.filter(pl.Series(has))))
         rows = pl.select(pl.when(pl.lit(pl.Series(has))).then(pl.lit(pl.Series(at)))).to_series()
-        return ctx.table(table)[ref.name].gather(rows)
+        return ctx.every_row(table)[ref.name].gather(rows)
 
     def is_given(ref: Ref) -> bool:
         return ref.ns == "chooser" and ref.name in given

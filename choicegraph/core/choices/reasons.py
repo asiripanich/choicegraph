@@ -42,7 +42,7 @@ from ..._yaml import load_yaml
 from ...errors import SpecError
 from ...rng import StepStream, _key
 from ..packages.decl import HOUSEHOLDS
-from ..world.links import link_path, linked_keys, reached
+from ..world.links import linked_keys, reached
 
 if TYPE_CHECKING:
     from ..world.store import World
@@ -137,12 +137,11 @@ class Scope:
 
     def _resolve(self, entity: str) -> np.ndarray | None:
         """The keys of entity that get reasons (None: sample the choosers' own keys)."""
-        decl = self.world.decl
         if self.setting.mode == "sample":
-            hops = link_path(decl, entity, HOUSEHOLDS) if {HOUSEHOLDS, entity} <= decl.entities.keys() else None
-            if not hops:  # households themselves, or no link to them
+            homes = reached(self.world, entity, HOUSEHOLDS) if entity != HOUSEHOLDS else None
+            if homes is None:  # households themselves, or no link to them
                 return None
-            keys, roots = reached(self.world, entity, hops)
+            keys, roots = homes
             linked = roots.is_not_null().to_numpy()
             picked = self._draw(roots.fill_null(0).to_numpy()) < self.setting.share
             return keys[linked & picked]

@@ -30,11 +30,13 @@ from choicegraph.core.launch import RunRequest
 from choicegraph.core.packages.decl import Declarations, EntityDecl
 from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
 from choicegraph.core.parallel import blocks, combine
+from choicegraph.core.parallel.merge import _each_key_once, _world
 from choicegraph.core.parallel.phase_work import Block
 from choicegraph.core.project import load
 from choicegraph.core.saved import state
 from choicegraph.core.saved.state import Held
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.errors import DataError
 from choicegraph.machine.files import insist
 from choicegraph.timetable import Timetable
 from citydata import copy_city, copy_loop
@@ -425,7 +427,7 @@ def test_a_team_of_processes_adds_up_gathers_and_runs_once_and_stops_on_differen
     got = run_team(3, job, _meet)
     assert [g["sum"] for g in got] == [[3.0, 6.0]] * 3 and [g["gather"] for g in got] == [[0, 10, 20]] * 3
     assert [g["once"] for g in got] == ["from 0"] * 3
-    assert max(g["skipped"] for g in got) == 6  # one counter (1 + 2 + 3): the last add sees the total
+    assert max(g["skipped"] for g in got) == (6, 1.5)  # one counter (1 + 2 + 3): the last add sees the total
     with pytest.raises(TeamError, match="different calls"):
         run_team(2, job, _disagree)
     with pytest.raises(TeamError, match=r"process 0 finished while processes \[1\] waited at 'late'"):
@@ -437,7 +439,7 @@ def _meet(rank, size, job, team):
         "sum": team.sum("x", np.array([1.0, 2.0]) * (rank + 1) / 2).tolist(),
         "gather": team.gather("g", rank * 10),
         "once": team.once("o", lambda: f"from {rank}"),
-        "skipped": team.add_skipped(rank + 1),
+        "skipped": team.add_skipped(rank + 1, 0.5),
     }
 
 
@@ -535,7 +537,6 @@ def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_pa
 )
 def test_a_column_has_one_sort_of_values_in_every_block(tmp_path, first, second, said):
     from choicegraph.core.tables.stack import stack_files
-    from choicegraph.errors import DataError
 
     files = [tmp_path / "0.parquet", tmp_path / "1.parquet"]
     for file, values in zip(files, (first, second)):
@@ -549,17 +550,47 @@ def test_a_column_has_one_sort_of_values_in_every_block(tmp_path, first, second,
 
 
 def test_a_table_that_only_some_blocks_made_is_stacked_from_those(tmp_path):
-    from choicegraph.core.parallel.merge import _world
-
     saves = [tmp_path / "0", tmp_path / "1"]
     for k, save in enumerate(saves):
         (save / "entity").mkdir(parents=True)
         (save / "keys.json").write_text("{}")
-        pl.DataFrame({"household_id": [k]}).write_parquet(save / "entity" / "household.parquet")
-    pl.DataFrame({"tour_id": [7]}).write_parquet(saves[1] / "entity" / "joint_tour.parquet")  # block 0 has none
-    _world(saves, tmp_path / "out", Declarations(), frozenset({"household", "joint_tour"}))
-    assert pl.read_parquet(tmp_path / "out/entity/joint_tour.parquet")["tour_id"].to_list() == [7]
-    assert pl.read_parquet(tmp_path / "out/entity/household.parquet")["household_id"].to_list() == [0, 1]
+        pl.DataFrame({"household_id": [k]}).write_parquet(save / "entity" / "households.parquet")
+    pl.DataFrame({"tour_id": [7]}).write_parquet(saves[1] / "entity" / "tours.parquet")  # block 0 has none
+    _world(saves, tmp_path / "out", DECL, frozenset({"households", "tours"}))
+    assert pl.read_parquet(tmp_path / "out/entity/tours.parquet")["tour_id"].to_list() == [7]
+    assert pl.read_parquet(tmp_path / "out/entity/households.parquet")["household_id"].to_list() == [0, 1]
+
+
+def test_a_key_that_two_blocks_gave_stops_the_run(tmp_path):
+    """A step that numbers its new rows by hand gives the first ones of every block the same keys."""
+    saves = [tmp_path / "0", tmp_path / "1"]
+    for k, save in enumerate(saves):
+        (save / "entity").mkdir(parents=True)
+        (save / "keys.json").write_text("{}")
+        for table, ids in {"zones": [1, 2], "tours": [10 + k, 31, 30]}.items():
+            pl.DataFrame({KEYS[table]: ids}).write_parquet(save / "entity" / f"{table}.parquet")
+    with pytest.raises(DataError, match=r"^tours: two blocks gave 2 rows the same tour_id, e\.g\. 30, 31\."):
+        _world(saves, tmp_path / "out", DECL, frozenset({"tours"}))
+    pl.DataFrame({"tour_id": [12]}).write_parquet(saves[0] / "entity" / "tours.parquet")
+    _world(saves, tmp_path / "out", DECL, frozenset({"tours"}))
+    assert pl.read_parquet(tmp_path / "out/entity/tours.parquet")["tour_id"].to_list() == [12, 11, 31, 30]
+
+
+@pytest.mark.parametrize(
+    "table, data, says",
+    [
+        ("tours", "data.py:build", "that add rows of tours: work.make_tours. "),
+        ("persons", "data.py:build", "so data: data.py:build gave them"),
+        ("persons", None, "so its input is not the same each time it is read"),
+    ],
+)
+def test_the_run_that_stops_at_a_key_of_two_blocks_says_who_gave_it(tmp_path, table, data, says):
+    decl = ProjectDecl.load(shadow_with_tours(tmp_path / "project", "ctramp")).declarations()
+    files = [tmp_path / "0.parquet", tmp_path / "1.parquet"]
+    for file in files:
+        pl.DataFrame({decl.entities[table].key: [7]}).write_parquet(file)
+    with pytest.raises(DataError, match=says):
+        _each_key_once(table, files, decl, data)
 
 
 KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id", "tours": "tour_id"}
@@ -635,14 +666,14 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
     from choicegraph.core.tables.matrices import Cells, OdMatrices
     from choicegraph.errors import TeamError
 
-    team = BlockTeam(1, 3, tmp_path / "block", mp.get_context("spawn").Value("q", 5))
+    team = BlockTeam(1, 3, tmp_path / "block", mp.get_context("spawn").Array("d", (5, 9.5)))
     assert not team.alone and team.rank == 1 and team.size == 3
     m = OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.array([0], dtype=np.int32), np.array([1.0]))})
     assert team.sum("od_matrices demand", m) is m  # its own share, and the share is on disk for the combine phase
     assert OdMatrices.load(tmp_path / "block" / "sums" / "demand.npz").total() == 1.0
     with pytest.raises(TeamError, match="'write it': a block cannot run what runs once for every household"):
         team.once("write it", lambda: pytest.fail("a block runs nothing once"))
-    assert team.add_skipped(2) == 7 and team.add_skipped(1) == 8
+    assert team.add_skipped(2, 0.5) == (7, 10.0) and team.add_skipped(1, 2.0) == (8, 12.0)
     with pytest.raises(TeamError, match="households meet in this step"):
         team.sum("shadow: modelled", 1)
 
@@ -870,7 +901,7 @@ def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
         "roads.assign",
         "travel.note",
     ]
-    for told in ("reads", "settings", "constants", "ran", "plan"):
+    for told in ("reads", "settings", "constants", "tables", "writes", "ran", "plan"):
         assert many[told] == one[told], told
     ran = [pl.read_csv(tmp_path / k / "steps.csv").select("name", "loop", "iteration") for k in ("one", "many")]
     assert_frame_equal(*ran)  # every step once in each pass, and the note after the loop once

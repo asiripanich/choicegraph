@@ -126,7 +126,8 @@ def by_model(rows: Rows) -> dict[str, Rows]:
 def read(path: Path, where: str) -> pl.DataFrame:
     """A CSV of changed rows, in the columns name, index (optional) and value."""
     try:
-        table = pl.read_csv(path, schema_overrides={"name": pl.String, "index": pl.String}, comment_prefix="#")
+        text = {"name": pl.String, "index": pl.String}
+        table = pl.read_csv(path, schema_overrides=text, comment_prefix="#", infer_schema_length=None)
     except (pl.exceptions.PolarsError, OSError) as exc:
         raise SpecError(f"{where}: cannot read {path.name}: {exc}") from None
     missing = [c for c in ("name", "value") if c not in table.columns]
@@ -295,6 +296,21 @@ def written(rows: Rows, pkg: PackageDecl, by: str) -> dict[str, dict[tuple[str, 
     return out
 
 
+def csv_lines(text: str) -> list[str]:
+    """The lines of a CSV with their ends, a row of several (a line break in a quoted cell) as one: a run reads it so."""
+    lines, out = list(io.StringIO(text)), []
+    at = 0
+    while at < len(lines):
+        size = 1
+        if '"' in lines[at] and not lines[at].lstrip().startswith("#"):
+            reader = csv.reader(lines[n] for n in range(at, len(lines)))
+            next(reader)
+            size = reader.line_num
+        out.append("".join(lines[at : at + size]))
+        at += size
+    return out
+
+
 def edited(text: str, values: dict[tuple[Row, str], float], more: list[tuple[str, str, float]]) -> str:
     """The text of a CSV of coefficients with new values for some cells, by their row and the column they are in (`value`,
     or an alternative), and more rows (name, index, value) at its end. Every other line stays as it is."""
@@ -302,16 +318,18 @@ def edited(text: str, values: dict[tuple[Row, str], float], more: list[tuple[str
     def line(cells: list) -> str:
         out = io.StringIO()
         csv.writer(out, lineterminator="").writerow(cells)
-        return out.getvalue()
+        return out.getvalue() + end
 
     end = "\r\n" if "\r\n" in text else "\n"
-    lines = text.removesuffix(end).split(end)
+    lines = csv_lines(text)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += end
     head, *body = [i for i, x in enumerate(lines) if x.strip() and not x.lstrip().startswith("#")]
     columns = [c.strip() for c in next(csv.reader([lines[head]]))]
     if "index" not in columns and any(index for _, index, _ in more):
         columns.append("index")
         for i in (head, *body):
-            lines[i] += ",index" if i == head else ","
+            lines[i] = lines[i].rstrip("\r\n") + (",index" if i == head else ",") + end
     of: dict[Row, dict[str, float]] = {}
     for (at, column), value in values.items():
         of.setdefault(at, {})[column] = value
@@ -327,7 +345,7 @@ def edited(text: str, values: dict[tuple[Row, str], float], more: list[tuple[str
     for name, index, value in more:
         have = {"name": name, "index": index, "value": format(value, ".10g")}
         lines.append(line([have.get(c, "") for c in columns]))
-    return end.join(lines) + end
+    return "".join(lines)
 
 
 def named(text: str, model: str, file: str) -> str:

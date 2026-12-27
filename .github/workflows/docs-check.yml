@@ -53,4 +53,4 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
-          uv run pytest -q tests/test_docs_examples.py tests/test_docs_examples_list.py tests/test_skills.py
+          uv run pytest -q --runslow tests/test_docs_examples.py tests/test_docs_examples_list.py tests/test_skills.py

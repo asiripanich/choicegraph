@@ -71,6 +71,16 @@ def test_a_whole_number_with_a_decimal_point_is_the_same_key_as_in_a_run():
     assert (cells.at("asc", ("1",), None), cells.at("asc", ("2.0",), None)) == (0, 1)
 
 
+def test_a_lone_star_is_the_row_of_every_key_as_in_a_run():
+    rows = [
+        Row("1", "asc", "*", 0, {"car": "0.5", "bus": "0.1"}, "", []),
+        Row("2", "asc", "work/*", 1, {"car": "", "bus": "0.2"}, "", []),
+    ]
+    cells = _Cells(ModelView("a.yaml", "a.yaml", None, [], None, None, ["car", "bus"], rows, []))
+    assert [cells.at("asc", ("work", "am"), alt) for alt in ("car", "bus")] == [0, 3]
+    assert [cells.at("asc", ("shop", "am"), alt) for alt in ("car", "bus")] == [0, 1]
+
+
 def test_the_tree_of_nests_has_a_scale_for_each_and_the_scales_are_not_called_unused(model):
     tree = model["tree"]
     assert [c["code"] for c in tree["children"]] == ["auto", "pt", "walk", "bike"]

@@ -89,6 +89,7 @@ def walks(
 
     nodes = np.unique(np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy(), zones, stops]))
     at = {int(n): i for i, n in enumerate(nodes)}
+    links = links.group_by("from_node", "to_node").agg(pl.col("distance").min())  # csr_matrix adds up repeated pairs
     a = np.searchsorted(nodes, links["from_node"].to_numpy())
     b = np.searchsorted(nodes, links["to_node"].to_numpy())
     graph = csr_matrix((links["distance"].to_numpy().astype(np.float64) + 1e-9, (a, b)), shape=(len(nodes),) * 2)
@@ -151,7 +152,8 @@ def transit_graph(segments: pl.DataFrame, period: str, walk: Walks, zones: np.nd
     off -> stop where riders get off -> walk -> zone (another number) or the next stop where riders board.
     Stops have three nodes (riders from a zone board at one, riders who changed lines at another, riders
     get off at the third), so that no trip walks from zone to zone without boarding and the first wait
-    is told from the waits to change."""
+    is told from the waits to change. Where riders get both on and off a line, those who arrive on it are
+    at a node before the one where others board, so that no one boards without riding."""
     live = segments.filter(pl.col(f"headway_{period}") > 0).sort("line", "seq")
     starts, ends, m = live["from_node"].to_numpy(), live["to_node"].to_numpy(), live.height
     stops = np.unique(np.concatenate([walk.access[1], walk.egress[0], *walk.transfer[:2], starts, ends]))
@@ -173,9 +175,12 @@ def transit_graph(segments: pl.DataFrame, period: str, walk: Walks, zones: np.nd
         return pl.DataFrame(dict(zip(_EDGE, columns, strict=True)), schema=_EDGE)
 
     here = on_line + np.arange(m)
-    # the line at the piece's last node is the next piece's first, or a node of its own at the line's end
+    # the line at the piece's last node is the next piece's first, or a node of its own at the line's end and where riders
+    # both get off and on (those who stay on go from it to the next piece's first)
     goes_on = (pl.col("line") == pl.col("line").shift(-1)) & (pl.col("seq") + 1 == pl.col("seq").shift(-1))
-    there = np.where(live.select(goes_on.fill_null(False)).to_series().to_numpy(), here + 1, here + m)
+    off_and_on = (pl.col("alight") & pl.col("board").shift(-1)).fill_null(False)
+    stays, joined = live.select(stays=goes_on & off_and_on, joined=goes_on & ~off_and_on).fill_null(False)
+    there = np.where(joined.to_numpy(), here + 1, here + m)
     of = {"segment_id": live["segment_id"], "type": live["type"], "piece": np.arange(1, m + 1)}
     board, alight = live["board"], live["alight"]
     freq = 1.0 / (wait * live[f"headway_{period}"].to_numpy().astype(np.float64))
@@ -188,6 +193,7 @@ def transit_graph(segments: pl.DataFrame, period: str, walk: Walks, zones: np.nd
             edges("board again", waits_again(starts), here, freq=freq, **of).filter(board),
             edges("ride", here, there, live["minutes"], **of),
             edges("alight", there, gets_off(ends), **of).filter(alight),
+            edges("stay", there, here + 1, **of).filter(stays),
         ]
     ).sort("piece", maintain_order=True)  # the walks, then each piece's edges in the order above
     return Graph(every.drop("piece").with_columns(pl.int_range(1, pl.len() + 1).alias("link_id")), dest_node, zones)
@@ -277,14 +283,20 @@ def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.nd
     from aequilibrae.transit.transit_assignment import TransitAssignment
     from aequilibrae.transit.transit_class import TransitClass
 
+    order = np.argsort(zones)  # AequilibraE takes the zones in the order of their numbers
+    zones, dest, trips = zones[order], dest[order], trips[np.ix_(order, order)]
+    # AequilibraE leaves out a zone, as an origin and as a destination, when its node or its end is on no edge: two edges
+    # for each zone that nobody can use, to its end from a node that nothing reaches and from it to a node with no way on
+    n, link_id, head, tail = len(zones), *(mine[c].to_numpy() for c in ("link_id", "head", "tail"))
+    beyond = 1 + max(int(nodes.max(initial=0)) for nodes in (dest, head, tail))
     network = pd.DataFrame(
         {
-            "link_id": mine["link_id"].to_numpy(),
-            "a_node": mine["head"].to_numpy(),  # AequilibraE's transit graph: a_node is the head
-            "b_node": mine["tail"].to_numpy(),
-            "direction": np.ones(mine.height, np.int8),
-            "freq": mine["pfreq"].to_numpy(),
-            **fields,
+            "link_id": np.append(link_id, link_id.max(initial=0) + np.arange(1, 2 * n + 1)),
+            "a_node": np.concatenate([head, dest, np.full(n, beyond)]),  # a_node is the head in a transit graph
+            "b_node": np.concatenate([tail, np.full(n, beyond + 1), zones]),
+            "direction": np.ones(mine.height + 2 * n, np.int8),
+            "freq": np.append(mine["pfreq"].to_numpy(), np.full(2 * n, np.inf)),
+            **{k: np.append(v, np.zeros(2 * n)) for k, v in fields.items()},
         }
     )
     z = zones.astype(np.int64)
@@ -309,6 +321,9 @@ def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.nd
         with _at_once():
             a.execute(log_specification=False)
     skims = {k: np.asarray(cls.results.skims[k], np.float64) for k in fields}
+    if (np.diff(order) < 0).any():  # in the order they were given in
+        back = np.ix_(np.argsort(order), np.argsort(order))
+        skims = {k: m[back] for k, m in skims.items()}
     return cls.results.get_load_results()["volume"], skims
 
 
@@ -444,7 +459,9 @@ def _best_strategy(graph: Graph, how: Riding, usable: np.ndarray, measures: list
     shape = (len(graph.zones),) * 2
     found = {m: np.zeros(shape) for m in measures}
     out = _Strategy(found, np.zeros(shape, bool), np.full(shape, np.inf), np.zeros(shape))
-    present = np.isin(graph.zones, mine["tail"].to_numpy())  # zones with a stop in reach (others have no skims)
+    # zones with a walk to a stop or from one (others have no skims)
+    present = np.isin(graph.zones, mine["tail"].to_numpy())
+    present |= np.isin(graph.dest_node + np.arange(len(graph.zones)), mine["head"].to_numpy())
     if not present.any():
         return out
     z, ends = graph.zones[present], graph.dest_node + np.flatnonzero(present)

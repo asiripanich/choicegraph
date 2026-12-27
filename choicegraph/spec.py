@@ -70,6 +70,7 @@ from .spec_tree import (
     attribute_tree,
     is_constant_name,
     is_zero,
+    one_line,
     own_destination,
     parse_expr,
     reads_coefficients,
@@ -1375,7 +1376,7 @@ def build_grid(raw: dict, id_name: str, where: str):
             raise SpecError(f"{where}.columns.{col}: {sorted(missing)} are not grid columns")
         if cexpr.constants_read(tree):
             raise SpecError(f"{where}.columns.{col}: a grid column cannot read constants (c.name); write the number")
-        table = table.with_columns(cexpr.to_polars(tree).alias(str(col)))
+        table = table.with_columns(cexpr.to_polars(tree, schema=table.schema).alias(str(col)))
     return table
 
 
@@ -1403,7 +1404,7 @@ def split_terms(text: str) -> list[str]:
     - gets the minus). Text that does not parse comes back whole."""
     if "+" not in text and "-" not in text:
         return [text]
-    flat = " ".join(text.split())
+    flat = one_line(text)
     try:
         node = ast.parse(flat, mode="eval").body
     except SyntaxError:

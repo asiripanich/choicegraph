@@ -212,6 +212,8 @@ def test_a_blank_value_that_decides_an_availability_leaves_the_chooser_out(ran, 
 def test_choosers_without_a_link_or_a_period_are_left_out(ran, tours, tmp_path, capsys):
     """A run stops at them, and so did the estimation."""
     city = make_city(tmp_path / "city")
+    entities = city / "packages/travel/entities.yaml"
+    entities.write_text(entities.read_text().replace("person: {to: persons}", "person: {to: persons, missing: ok}"))
     keys = tours["tour_id"]
     gone = {"person": keys[1], "period": keys[3]}
     more = tours.with_columns(pl.when(pl.col("tour_id") != k).then(pl.col(c)).alias(c) for c, k in gone.items())

@@ -186,7 +186,8 @@ that runs keeps its settings, and a step you added by hand stays. A step taken o
 package.yaml again as it was before you changed it in the app; **Put back** keeps what you set in it. When you put a step in another stage by
 hand on or beside the lines that the app moved, or anywhere in a list by stage once the app has written it, the stages and the order are listed as one change, and go back together. The order of the terms does not change the utility, so a
 term deleted and typed again elsewhere is no change. **Revert this model** and **Revert all** put what the list leaves out back as well:
-the term where it stood, with the comment that names it. **Revert this model** leaves the lines of other steps in project.yaml as they are.
+the term where it stood, with the comment that names it, and what you had changed in a step before you took it out. **Revert this model**
+leaves the lines of other steps in project.yaml as they are.
 
 A revert asks before it takes back what was changed by hand or before the app started. **Revert only what changed since** leaves those, and a
 number that was changed before and again since goes back to what it was when the app started. A step taken out that had changed settings
@@ -224,7 +225,7 @@ project. When a revert leaves the copy the same as the starter's file, the copy 
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](ui-steps.png)
 
 - **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`),
-  empty it to take it out, or **Add a setting**. One the extension fills in says **standard value**. A setting the step does not
+  empty it to take it out, or **Add a setting**. As with a number, you can type over one that is still being saved. One the extension fills in says **standard value**. A setting the step does not
   take, or a misspelt one, shows under **Does not fit**, as in `choicegraph lint`.
 - **Drag a step** to another place in its package, or use **Move up**, **Move down** and **Take out** in its **⋯** menu.
   A line shows where it lands, and the steps it cannot go beside fade.
@@ -262,7 +263,7 @@ move past the starter's place, where it needs no line, has them again on its nex
 ![The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits](ui-loop.png)
 
 A [demand and supply loop](models/loops.md) has its own page. Click the loop in the run order to open it. The loop ends at the first of
-its two limits, and each has a box on that page. Type a number and press Enter.
+its two limits, and each has a box on that page. Type a number and press Enter. You can type over one that is still being saved.
 
 | box | in project.yaml | what it does |
 |---|---|---|
@@ -336,7 +337,7 @@ A [study](studies.md) made by `choicegraph study` is listed too; it opens on the
 (marked in the run order), and the target rows it **compares** with. Open a line under them for each target with its sample, how far
 each number may move, and the warnings about targets that rest on few observations. When something in the file is wrong, it says what, and the
 button waits. For a quick try, type a number of households.
-Targets [from a survey](calibration.md#targets-from-a-survey) show as they were worked out last, or are worked out as you pick the calibration.
+Targets [from a survey](calibration.md#targets-from-a-survey) show as they were worked out last. They are worked out as you pick the calibration when there are none yet, or when their summary has other columns since.
 
 ![a calibration while it runs: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running](ui-calibrate.png)
 
@@ -467,7 +468,8 @@ result goes when that input goes from low to high, and its share of the ups and 
 
 A run of other households or another seed than the base is not shown until you press **Compare anyway**, and then a warning stays.
 What no filter reaches (roads, transit, the trips in the matrices, time and memory) is at the foot of the page, for
-everyone. The page's address holds all you picked, so a reload and the back button show the same, and so does a
+everyone. A run that is made again under its name shows its new numbers here a few seconds after it has finished.
+The page's address holds all you picked, so a reload and the back button show the same, and so does a
 copy of the address while this app runs. Its token is new at each start.
 
 ## Households

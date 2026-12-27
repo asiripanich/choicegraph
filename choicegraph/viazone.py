@@ -48,7 +48,7 @@ def with_via(
     spec, column = lots.spec, mode.spec.od["via"].name
     lots.check_data(ctx, rows.head(0))
     zones = str(spec.alternatives_from)
-    ids = np.asarray(ctx.table(zones)[ctx.id_column(zones)].to_numpy())
+    ids = np.asarray(ctx.every_row(zones)[ctx.id_column(zones)].to_numpy())
     chosen = np.full(rows.height, -1, dtype=np.int64)  # the row of the lot in its table
     if rows.height:
         alike, of = _alike(rows, _reads(ctx, spec))
@@ -97,7 +97,7 @@ def _probabilities(
 def _lots(lots: CompiledModel, ctx: DataContext, one: pl.DataFrame, unit: str | None) -> np.ndarray:
     """The rows of the table that can be a lot: those not closed to everyone by a condition of the availability that
     reads the table alone (`alt.pnr_spaces > 0`)."""
-    table = ctx.table(str(lots.spec.alternatives_from))
+    table = ctx.every_row(str(lots.spec.alternatives_from))
     is_open = np.ones(table.height, dtype=bool)
     rule = lots.spec.alternatives[0].available
     each = Evaluator(lots, ctx, one, unit)

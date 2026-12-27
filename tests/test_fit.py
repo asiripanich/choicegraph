@@ -140,6 +140,20 @@ def test_the_likelihood_and_its_derivatives(monkeypatch, nests, n, chunk):
     np.testing.assert_allclose(np.linalg.eigvalsh(middle) > 0, True)
 
 
+def test_a_nest_of_every_alternative_may_list_them_in_any_order():
+    b, x = bundle(300, []), np.array([0.1, 0.2, -0.3, 0.1, 0.5, -0.5, 12.0, 0.6])
+
+    def at(members: list):
+        b.about["nests"] = [{"name": "every", "scale": "mu_motor", "members": members}]
+        return fit.Data(b, takes(8), 8).evaluate(x, second=True)
+
+    want, got = at(ALTS), at(["walk", "bus", "car", "train"])
+    assert got.value == pytest.approx(want.value, rel=1e-12)
+    for name in ("gradient", "information", "curvature"):
+        np.testing.assert_allclose(getattr(got, name), getattr(want, name), rtol=1e-9, atol=1e-9)
+    np.testing.assert_allclose(got.shares[0], want.shares[0], rtol=1e-9)
+
+
 @pytest.mark.parametrize("n", [FREE, ALL])
 def test_the_expected_information_is_the_mean_of_the_squared_scores(n):
     """Over the choices each chooser might have made, by their probabilities."""
@@ -186,6 +200,23 @@ def test_known_coefficients_are_found(nests):
     z = (found.x - TRUTH) / found.se
     assert np.abs(z).max() < 3 and (found.se < [0.2] * 6 + [2.0]).all()
     assert found.value > found.start
+
+
+@pytest.mark.parametrize("nests, free", [([], range(5)), (NESTS, [0, 1, 2, 3, 4, 5, 7, 8])], ids=["plain", "scales"])
+def test_the_likelihood_is_not_worked_out_twice_at_the_same_values(monkeypatch, nests, free):
+    """The errors come from the last step's own look. A nested logit takes one more, for the second derivatives where it
+    first needs them."""
+    b, looks = bundle(1500, nests, household=1), []
+    at = fit.Data.evaluate
+    monkeypatch.setattr(fit.Data, "evaluate", lambda self, x, *how: looks.append(x.tobytes()) or at(self, x, *how))
+    x, those = np.array(list(VALUES.values())) / 2, np.isin(np.arange(ALL), free)
+    data = [fit.Data(b, np.where(those, np.arange(ALL), -1), ALL)]
+    found = fit.fit(data, x, np.full(ALL, -np.inf), WIDE, those, at=fit.evaluate(data, x))
+    assert found.converged and found.steps > 1 and len(looks) == len(set(looks)) + (1 if nests else 0)
+    monkeypatch.undo()
+    one = fit.evaluate(data, found.x, second=True)
+    assert found.value == one.value and (found.shares[0] == one.shares[0]).all()
+    assert nests or (one.curvature == one.information).all()
 
 
 def test_a_weight_counts_a_chooser_that_often_and_its_scale_changes_nothing():
@@ -377,6 +408,41 @@ def test_a_coefficient_that_grows_for_ever_is_named():
     b.choosers, b.parameters = b.choosers.filter(keep), b.parameters.filter(keep)
     found = solve(b, x=START)
     assert found.x[4] < -8 and 4 in [*found.loose, *found.flat]
+
+
+@pytest.mark.parametrize("weight", [1.0, 1e-9])
+@pytest.mark.parametrize("nests", [NESTS, []], ids=["nested", "plain"])
+def test_coefficients_that_grow_for_ever_together_are_named(nests, weight):
+    """Everyone takes the cheapest and walks above a price: the constant and the cost settle that between them, and either
+    has its peak while the other stays. A few who choose otherwise give the two a peak as well."""
+    b = bundle(400, nests, weight=np.full(400, weight))
+    X, _, can, _, _ = b.dense
+    cost, parts = np.where(can[:, :3], X[:, :3, 3], np.inf), list(b.parts())
+
+    def found(others: int) -> fit.Fitted:
+        way = np.where((cost.min(axis=1) > 3.5) != (np.arange(400) < others), 3, cost.argmin(axis=1))
+        chose = pl.DataFrame({"id": np.arange(400), "way": np.array(ALTS)[way]})
+        b.parts = lambda: (
+            p.join(chose, on="id").with_columns(chosen=pl.col("way") == pl.col("alternative")).drop("way")
+            for p in parts
+        )
+        return solve(b, x=START)
+
+    (grows, those), *more = found(0).flat.items()
+    assert {grows, those[0]} == {4, 5} and not more
+    told = found(10)
+    assert told.converged and not told.flat and not told.loose and np.abs(told.x).max() < 20
+
+
+@pytest.mark.parametrize("weight", [1.0, 1000.0])
+def test_columns_that_are_nearly_one_are_both_fitted(weight):
+    """They differ by one part in 10,000: their coefficients are large, with large errors, but do not grow for ever."""
+    b = bundle(400, seed=1, weight=np.full(400, weight))
+    rng = np.random.default_rng(1)
+    parts = [p.with_columns(asc_walk=p["b_cost"] * (1 + 1e-4 * rng.normal(size=p.height))) for p in b.parts()]
+    b.parts = lambda: iter(parts)
+    found = solve(b, x=START)
+    assert found.converged and not found.flat and set(found.weak) == {4, 5}
 
 
 # ---------------------------------------------------------------- the nests' scales

@@ -32,7 +32,7 @@ import shutil
 import tempfile
 import time
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from functools import cached_property, partial
 from pathlib import Path
@@ -90,10 +90,19 @@ from .tables.matrices import OdMatrices
 from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
-from .world.checks import check_inputs, check_needed
-from .world.inputs import SAMPLE_OPTION, adapter, load_inputs, sample_after
+from .world.checks import check_inputs, check_needed, empty_links
+from .world.inputs import (
+    SAMPLE_OPTION,
+    LeftOut,
+    adapter,
+    check_numbered,
+    keep_share,
+    load_inputs,
+    read_sample,
+    sample_after,
+)
 from .world.layout import Layout
-from .world.links import end_households, households_of, link_path, partitioned_entities
+from .world.links import end_others, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
 from .world.model_files import model_files, read_model_files
 from .world.store import World
@@ -173,7 +182,10 @@ class Project:
         self._still_there: Callable[[], None] = lambda: None  # raises once run_dir is another run's (_take)
         self.warm = warm.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
         self._clean_up: weakref.finalize | None = None  # removes that folder
-        self.packages = [packages] if isinstance(packages, str) else packages or decl.packages
+        named = [packages] if isinstance(packages, str) else packages
+        self._packages_named = named or None  # those the command named (--packages); None: all of the project's
+        self._packages_told = True  # False: carried on from a run of choicegraph 0.2.0, which kept no record of that
+        self.packages = named or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
@@ -196,7 +208,6 @@ class Project:
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.saved.resume)
-        self._declared = saved_resume.declared_files(self._models)
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
         self._loop: LoopState | None = None  # the loop running now
@@ -242,45 +253,44 @@ class Project:
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
                 self.world.skim_catalog.refresh()
             whole = set(self.packages) == set(decl.packages)
+            left = LeftOut()
             if decl.inputs:
-                load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole, folders=decl.folders)
+                left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders)
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
-            self._fill(self.world)
+            self.world._numbered = None if team.alone else {}
+            self._fill(self.world, left)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
-            if not team.alone:
-                self._keep_share()
+            empty = empty_links(self.world)
+            elsewhere = keep_share(self.world, left)
+            if decl.data and not team.alone:
+                check_numbered(self.world, decl.data, team.gather)
+                self.world._numbered = None
+            if not team.alone:  # the limit is one for the whole run: a share of every process's households
+                self._skip.share_total(team)
             if decl.inputs or decl.data:
-                check_inputs(self.world)
+                check_inputs(self.world, elsewhere, empty)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
-                check_needed(self.world, self.graph)
+                check_needed(self.world, self.graph, self._team.gather)
 
-    def _fill(self, world: World) -> None:
-        """Fill `world` with what the project's data: function makes, if it names one."""
+    def _fill(self, world: World, left: LeftOut) -> None:
+        """Fill `world` with what the project's data: function makes, if it names one. left: gets the households that the
+        sample leaves out, where the function knows of none."""
         if not self.decl.data:
             return
         function = adapter(self.decl.folders, self.decl.data, "data")
         takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
         given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
+        if SAMPLE_OPTION in given and HOUSEHOLDS in self.declarations.entities:  # a file as the ids it lists
+            key = self.declarations.entities[HOUSEHOLDS].key
+            given[SAMPLE_OPTION] = read_sample(self.options, self.decl.root, key)
         fill = partial(function, world, packages=self.packages, **given)
         picks = self.options.get(SAMPLE_OPTION) not in (None, "all")
         if picks and SAMPLE_OPTION not in takes and HOUSEHOLDS not in self.decl.inputs:
-            sample_after(world, fill, self.options, self.decl.root)
+            sample_after(world, fill, self.options, self.decl.root, left)
         else:
             fill()
-
-    def _keep_share(self) -> None:
-        """In the shared phase on several processes: keep this process's households and what belongs to them, for an input
-        adapter that did not take its share through world.sample, and make the skipped-households limit one for the
-        whole run: its total is the households' weight over every process."""
-        world = self.world
-        if HOUSEHOLDS in world._rows:
-            table = world._rows[HOUSEHOLDS]
-            mine = world._in_slice(table[self.declarations.entities[HOUSEHOLDS].key])
-            if not mine.all():
-                end_households(world, table.filter(pl.Series(~mine))[self.declarations.entities[HOUSEHOLDS].key])
-        self._skip.share_total(self._team)
 
     # ---------------------------------------------------------------- the described system
     @property
@@ -354,14 +364,18 @@ class Project:
             )
         return self._solo[package]
 
+    def _described(self) -> "SystemGraph | None":
+        """`graph`, or None when the project does not describe cleanly: a run goes on without it."""
+        try:
+            return self.graph
+        except (SpecError, DataError, OSError, KeyError, ValueError):
+            return None
+
     @property
     def _step_reads(self) -> StepReads:
         """What each step reads of the tables; every column when the project does not describe cleanly."""
         if self._step_reads_made is None:
-            try:
-                g = self.graph
-            except (SpecError, DataError, OSError, KeyError, ValueError):
-                g = None
+            g = self._described()
             self._step_reads_made = StepReads(self.declarations, () if g is None or g.problems else g.touched)
         return self._step_reads_made
 
@@ -961,6 +975,15 @@ class Project:
             f"step names {entity} under writes:, and a model kind in what its writes() returns"
         )
 
+    def _ran_before(self, step: StepDecl) -> bool:
+        """Whether the step has run on these tables: in an earlier pass of its loop, in this process, or in the run that
+        they were read from."""
+        if self._loop is not None and self._loop.iteration > 1:
+            return True
+        return any((r["package"], r["name"]) == (step.package, step.label) for r in self.progress.rows) or bool(
+            self.progress.before.filter(package=step.package, name=step.label).height
+        )
+
     def _contract(self, step: StepDecl) -> Contract:
         """What a python step or a then: hook may touch, from its reads: and writes:."""
         pkg = self.declarations.packages[step.package]
@@ -1000,6 +1023,21 @@ class Project:
         """Columns a python step works out for this run only (vacant floorspace):
         later steps see them, nothing is stored in the world."""
         self._held.attach(entity, df, self._keys)
+
+    @contextlib.contextmanager
+    def _made_alike(self, tables: frozenset[str]) -> Iterator[None]:
+        """Around what adds the same rows to these tables in every process of a run in blocks: each keeps its share."""
+        share = self.world._slice
+        if share is None or share[1] == 1 or not tables:
+            yield
+            return
+        divided = partitioned_entities(self.declarations) & self.world._rows.keys()
+        before = {table: self._keys(table) for table in divided}
+        yield
+        end_others(self.world, before)
+        for table in tables:
+            if table in self.world._rows:
+                self._held.only_rows_of(table, self._keys(table))
 
     def _keys(self, entity: str) -> pl.Series:
         """The keys of the rows a table has now."""
@@ -1344,6 +1382,7 @@ class Project:
         into: str | Path | None = None,
         *,
         team: Team = ALONE,
+        saves: Sequence[Path] = (),
         shared: bool = False,
         keep_log: bool = False,
         carried: Carried | None = None,
@@ -1356,6 +1395,7 @@ class Project:
 
         team: a block of a run in blocks (core.steps.team.BlockTeam): the project then holds the block's share of the
         households only, and its log starts empty (the choices before the checkpoint stay in the checkpoint's log).
+        saves: the saves the blocks go on from, this one and those beside it (World.load).
 
         shared: the same for a project that holds every household (the shared phase of a pass, core.parallel.passes):
         its log starts empty. keep_log: a block whose log carries on from the checkpoint's (hard links to its files),
@@ -1373,6 +1413,7 @@ class Project:
                 into,
                 Layout(into).log,
                 team=team,
+                saves=saves,
                 shared=shared,
                 keep_log=keep_log,
                 carried=carried,
@@ -1391,6 +1432,7 @@ class Project:
                     f"resume that: the loop then runs from its start"
                 )
             saved_resume.check(project, meta["state"], folder)
+            saved_resume.check_packages(project, meta["packages"], folder)
         except Exception:
             if temporary:
                 discard(into)
@@ -1418,6 +1460,7 @@ class Project:
         team: Team = ALONE,
         only: dict[str, set[str] | None] | None = None,
         links: bool = True,
+        saves: Sequence[Path] = (),
         shared: bool = False,
         keep_log: bool = False,
         carried: Carried | None = None,
@@ -1439,6 +1482,7 @@ class Project:
         use = kept if kept.is_dir() and not Layout.of(folder).flat else None
         saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
         root = Path(inputs) if inputs else runs.project_of(folder, meta)
+        named = (saved or {}).get("packages", meta["packages"])
         project = cls(
             ProjectDecl.load(
                 root,
@@ -1447,13 +1491,14 @@ class Project:
                 scenario=scenario or (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
-            meta["packages"],
+            meta["packages"] if use or log_to is None else named,  # today's are for the steps still to run
             {**meta["options"], **(saved or {}).get("given", {})},
             run_id=meta["run_id"],
             build=False,
             run_dir=run_dir,
             team=team,
         )
+        project._packages_named, project._packages_told = named, saved is None or "packages" in saved
         project._option_sources = meta["option_sources"]
         if saved is not None:
             project.settings = saved.get("project", project.settings)
@@ -1464,13 +1509,19 @@ class Project:
         here = Layout.of(folder)
         share = project.world._slice  # a block's share of the households, as the team made it
         project.world = World.load(
-            here.world, project.declarations, slice=share, streams=project.streams, only=only, links=links
+            here.world,
+            project.declarations,
+            slice=share,
+            saves=[Layout.of(save).world for save in saves],
+            streams=project.streams,
+            only=only,
+            links=links,
         )
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
             scratch._slice = share
-            project._fill(scratch)
+            project._fill(scratch, LeftOut())
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         if (not team.alone or shared) and not keep_log:

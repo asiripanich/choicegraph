@@ -122,7 +122,7 @@ class Evaluator:
         self.every_alt_id: Any = None  # the ids of the whole table
         self.alt_names: tuple = self.spec.alternative_names
         if self.spec.alternatives_from:
-            table = ctx.table(self.spec.alternatives_from)
+            table = ctx.every_row(self.spec.alternatives_from)
             self.alt_ids = self.every_alt_id = table[ctx.id_column(self.spec.alternatives_from)].to_numpy()
             if drawn is None:
                 self.alt_names = tuple(self.alt_ids.tolist())
@@ -278,7 +278,7 @@ class Evaluator:
         elif ref.ns == "alt":  # a column of the alternatives table
             if not self.spec.alternatives_from:
                 raise SpecError(f"{ref} needs alternatives_from")
-            vals = ctx.table(self.spec.alternatives_from)[ref.name].to_numpy()
+            vals = ctx.every_row(self.spec.alternatives_from)[ref.name].to_numpy()
             vals = vals[None, :] if self.drawn is None else vals[self.drawn]
             out = vals if template else np.broadcast_to(vals, (self.n, self.J))
         elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
@@ -369,7 +369,7 @@ class Evaluator:
         e.g. tour mode logsums per (out_period, in_period) of a departure-duration choice.
         With a sample: it sees each chooser once per drawn alternative."""
         assert self.spec.alternatives_from is not None
-        alts = self.ctx.table(self.spec.alternatives_from)
+        alts = self.ctx.every_row(self.spec.alternatives_from)
         if self.picks is not None:
             out, pairs = np.zeros((self.n, self.J)), np.nonzero(self.picks)
             rows, at = pairs[0], self._table_rows(*pairs)

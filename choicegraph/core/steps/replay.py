@@ -73,7 +73,7 @@ def _same_rounds(call: ModelCall, rows: pl.DataFrame) -> None:
     p, model = call.project, call.spec
     assert model.sequence is not None
     by = model.sequence.rounds
-    if p._skip.ids:
+    if p._skip.skipped:
         return  # a household skipped since has left the table, and the marks no longer say anything
     later, column = call._written_later(), f"{model.choosers}.{by}"
     if p.log.part:  # nor do they of one household: the run kept its numbers if a later step was to write them again

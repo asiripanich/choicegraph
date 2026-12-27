@@ -104,7 +104,7 @@ entities:
   trips:
     key: trip_id
     attrs: [outbound, trip_num, trip_mode]
-    links: {tour: {to: tours}, origin: {to: zones}, destination: {to: zones}, parking_zone: {to: zones}}
+    links: {tour: {to: tours}, origin: {to: zones}, destination: {to: zones}, parking_zone: {to: zones, missing: ok}}
 """
 DATA = """
 import numpy as np

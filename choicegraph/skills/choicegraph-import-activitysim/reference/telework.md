@@ -24,8 +24,8 @@ They are not the only models of work at home. Each answers another question:
 
 | Column of persons | From | Holds |
 | --- | --- | --- |
-| `has_in_home_work_activity` | `telework_arrangement` | true for a worker who chose `has_in_home`, false for one who didn't, blank for others |
-| `telework_duration_category` | `telework_duration` | the range of hours, by its name in your spec |
+| `has_in_home_work_activity` | `telework_arrangement` | true for a worker who chose `has_in_home`, false for everyone else. |
+| `telework_duration_category` | `telework_duration` | the range of hours, by its name in your spec, blank for everyone else |
 | `telework_duration_hours` | a derived column, which you or the import write | the hours that the range stands for, 0 for everyone else |
 
 **No other model reads them by itself**, as in ActivitySim. For fewer trips to work, add a term to a later model, such as
@@ -64,12 +64,18 @@ probabilities:
   match: [ptype]
 ```
 
-The hours are a derived column of persons in `entities.yaml`:
+The hours are a derived column of persons, in your package's `entities.yaml`. A derived column reads only what its table
+declares, so `attrs:` names the category that the second model writes:
 
 ```yaml
-derived:
-  telework_duration_hours: >
-    where(telework_duration_category == 'short', 4, where(telework_duration_category == 'long', 8, 0))
+# entities.yaml
+entities:
+  persons:
+    key: person_id
+    attrs: [telework_duration_category]
+    derived:
+      telework_duration_hours: >
+        where(telework_duration_category == 'short', 4, where(telework_duration_category == 'long', 8, 0))
 ```
 
 ## From ActivitySim's configs

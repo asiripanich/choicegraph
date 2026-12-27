@@ -244,7 +244,8 @@ def write_two_zone_store(
         with SmallZonesWriter(folder / "small", zones, large_zones, overwrite=True) as w:
             w.source = file_records(files)
             for path, names in pairs.items():
-                df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names]).with_columns(
+                floats = dict.fromkeys(names, pl.Float64)  # polars goes by the first rows, which may be whole numbers
+                df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names], schema_overrides=floats).with_columns(
                     pl.col("OMAZ", "DMAZ").cast(pl.Int64)  # a file that writes its zone numbers as 22635.0 (SEMCOG's)
                 )
                 df = df.filter(pl.col("OMAZ").is_in(zones.tolist()) & pl.col("DMAZ").is_in(zones.tolist()))

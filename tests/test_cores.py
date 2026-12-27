@@ -4,6 +4,7 @@ blocks."""
 import json
 import os
 import subprocess
+import sys
 import time
 
 import pytest
@@ -58,6 +59,18 @@ def test_a_cap_sizes_every_thread_pool_and_is_never_above_the_machine(capped, un
     assert cores.available() == cores.machine()
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="only Linux holds a process to some of the cores")
+def test_a_process_held_to_some_of_the_cores_counts_those(uncapped):
+    """As taskset, a container's set of cores and a batch scheduler do."""
+    code = (
+        "import os; os.sched_setaffinity(0, list(os.sched_getaffinity(0))[:1]); "
+        "from choicegraph.machine import cores; print(cores.machine(), cores.available(), cores.capped()); "
+        "cores.apply(1, None); print(cores.capped())"  # --cores 1, which --workers must keep to
+    )
+    held = subprocess.run(python("-c", code), capture_output=True, encoding="utf-8", check=True)
+    assert held.stdout.split() == ["1", "1", "False", str((os.cpu_count() or 1) > 1)]
+
+
 def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeypatch, uncapped):
     if cores.machine() < 2:
         pytest.skip("one core: there is nothing to cap")
@@ -75,6 +88,7 @@ def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeyp
 def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped):
     monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setattr(cores, "_start_over", lambda argv: pytest.fail("restarted"))
+    monkeypatch.setattr(cores, "machine", os.cpu_count)  # also where the tests are held to some of them
     assert cores.apply(None, ["run", "p"]) == (None, None)
     assert cores.apply(cores.machine(), ["run", "p"]) == (None, None)
     assert cores.ENV not in os.environ
@@ -83,6 +97,7 @@ def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped
 def test_more_cores_than_the_machine_has_use_the_machines_and_say_so(monkeypatch, uncapped):
     monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setattr(cores, "_start_over", lambda argv: pytest.fail("restarted"))
+    monkeypatch.setattr(cores, "machine", os.cpu_count)
     code, note = cores.apply(cores.machine() + 7, ["run", "p"])
     assert code is None and f"this machine has {cores.machine()}" in note
 
@@ -172,6 +187,7 @@ def test_the_command_line_wins_over_local_yaml(tmp_path):
 def test_workers_above_the_cores_are_cut_to_them_and_said(tmp_path, monkeypatch, capsys, capped, uncapped):
     from choicegraph.cli import main
 
+    monkeypatch.setattr(cores, "machine", lambda: 8)
     capped(2)
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     asked = fake_blocks(monkeypatch)

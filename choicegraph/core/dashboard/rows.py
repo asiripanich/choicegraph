@@ -35,6 +35,7 @@ from ...errors import SpecError
 from ..panels.index import Table
 from ..panels.panels import Panel
 from ..saved import seeds
+from ..saved.beside import retyped
 from ..saved.results import ZERO_WHEN_MISSING, key_columns, value_shown
 from .about import About
 
@@ -95,10 +96,13 @@ class _Numbers:
         return away if self.change is None else away & (self.change != 0)  # a study's draws can move what it does not
 
 
-def usable(table: Table | None, narrowed: bool) -> Table | None:
+def usable(table: Table | None, narrowed: bool, types: Mapping[str, pl.DataType]) -> Table | None:
     """The table, or None where there is none. narrowed: whether the filters reach the panel in any run: a run whose
-    Python summary could not be worked out for the rows kept has that of everyone, which can't stand beside the others."""
-    return None if table is None or (narrowed and not table.narrowed) or not table.frame.width else table
+    Python summary could not be worked out for the rows kept has that of everyone, which can't stand beside the others.
+    types: those that columns take which are not of one type in every run (core.saved.beside.types_in_all)."""
+    if table is None or (narrowed and not table.narrowed) or not table.frame.width:
+        return None
+    return replace(table, frame=retyped(table.frame, types))
 
 
 def alike(a: Panel, b: Panel) -> bool:

@@ -144,7 +144,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
     decl = job.request.decl()
     declarations = decl.declarations(job.request.packages)
     save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
-    meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
+    meta = merge(saves, folder, declarations, partitioned_entities(declarations), before, decl.data)
     if looped is None:
         skipped, steps = read_skipped([*before, *saves]), [read_steps(before), read_steps(saves)]
     else:  # the passes before the last are gone, and no block saw the last skim version
@@ -152,7 +152,7 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
         meta["state"]["skim_versions"] = state.rebase(carried.versions, folder, folder)
     write_skipped(skipped, folder)
-    meta["skipped"] = skipped_share(len(carried.skipped), carried.skip_total)
+    meta["skipped"] = skipped_share(carried.skipped, carried.skip_total)
     meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
     if not (folder / runs.CONFIG).exists():
         runs.write_config(decl, folder)
@@ -196,7 +196,8 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
             step.join_blocks(saves, folder, partitioned_entities(declarations))
         if looped is not None or later:  # what no block ran
             told = resume.record(project)
-            meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
+            of_steps = ("reads", "settings", "constants", "tables", "writes")
+            meta["state"].update(ran=project._ran, **{k: told[k] for k in of_steps})
         # everything but the summaries is there: when one of them stops the run, it can be read back
         runs.write(folder, {**meta, "status": "running", "saved_run": save_state})
         summaries = project._write_results(folder, sums)

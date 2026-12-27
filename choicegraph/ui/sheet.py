@@ -126,6 +126,8 @@ class _Cells:
         cell = self.exact.get((name, full))
         if cell is None:
             cell = self._best(self.wild.get(name, []), full)
+        if cell is None and alternative is not None:  # the row of a lone *, which is for any number of keys
+            cell = self._best(self.wild.get(name, []), (ANY, key_text(alternative)))
         if cell is not None:
             return cell
         row = self._best(self.index.get(name, []), key)  # its blank cell, which an edit can fill

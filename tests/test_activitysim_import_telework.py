@@ -69,7 +69,7 @@ def test_a_worker_draws_the_hours_of_a_range_from_the_table_of_shares(tmp_path):
     got = cg.load(out / "runs/base").world.snapshot().table("persons")
     seen = got.group_by("ptype", "has_in_home_work_activity", "telework_duration_category", "telework_duration_hours")
     rows = {tuple(row[:4]) for row in seen.len().iter_rows()}
-    assert rows == {(1, True, "long", 8.5), (2, True, "short", 4.0), (3, None, None, 0.0)} | {
+    assert rows == {(1, True, "long", 8.5), (2, True, "short", 4.0), (3, False, None, 0.0)} | {
         (ptype, False, None, 0.0) for ptype in (1, 2)
     }
 
