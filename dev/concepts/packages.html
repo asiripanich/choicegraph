@@ -436,7 +436,10 @@ packages run and which files the data is in:</p>
 <tr class="row-odd"><td><p>a value that your own Python reads</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">options:</span> <span class="pre">{limit:</span> <span class="pre">3}</span></code>, and <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">limit=5</span></code> for one run</p></td>
 </tr>
-<tr class="row-even"><td><p>this machine's folders, memory and cores</p></td>
+<tr class="row-even"><td><p>the zones with their shapes, on the maps of the browser app</p></td>
+<td><p><a class="reference internal" href="../models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">map:</span> <span class="pre">{zones:</span> <span class="pre">inputs/zones.geojson,</span> <span class="pre">id:</span> <span class="pre">TAZ}</span></code></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>this machine's folders, memory and cores</p></td>
 <td><p><a class="reference internal" href="../cli.html#local-yaml"><span class="std std-ref">local.yaml</span></a>, not project.yaml</p></td>
 </tr>
 </tbody>
@@ -720,9 +723,10 @@ folders named on the command line. Without a <code class="docutils literal notra
 </svg>
 </div>
 <ul class="simple">
-<li><p><strong>project.yaml.</strong> Five keys hold only what the child changes, and the rest of the parent's stays: <code class="docutils literal notranslate"><span class="pre">options:</span></code>,
+<li><p><strong>project.yaml.</strong> Six keys hold only what the child changes, and the rest of the parent's stays: <code class="docutils literal notranslate"><span class="pre">options:</span></code>,
 <a class="reference internal" href="../models/inputs.html#over-another-project"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">inputs:</span></code></span></a>, <a class="reference internal" href="../models/inputs.html#say-where-the-files-come-from"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></span></a>,
-<a class="reference internal" href="#changing-one-step"><code class="docutils literal notranslate"><span class="pre">steps:</span></code></a> and <a class="reference internal" href="#changing-a-few-coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></a>. In <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> and <code class="docutils literal notranslate"><span class="pre">steps:</span></code> that goes for
+<a class="reference internal" href="../models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">map:</span></code></span></a>, <a class="reference internal" href="#changing-one-step"><code class="docutils literal notranslate"><span class="pre">steps:</span></code></a> and
+<a class="reference internal" href="#changing-a-few-coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></a>. In <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> and <code class="docutils literal notranslate"><span class="pre">steps:</span></code> that goes for
 the keys inside an entry too, and <code class="docutils literal notranslate"><span class="pre">null</span></code> takes a key or a whole entry out. Any other key the child writes replaces the
 parent's whole, and a key no loader reads is still an error.</p></li>
 <li><p><strong>Package files.</strong> A file is looked up in the project's <code class="docutils literal notranslate"><span class="pre">packages/&lt;name&gt;/</span></code>, then in each

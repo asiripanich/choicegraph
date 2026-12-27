@@ -73,6 +73,10 @@ b, strong { font-weight: 600; }
 .tabs { display: flex; gap: 2px; margin-left: 18px; }
 .tab { border: 0; background: transparent; border-radius: 7px; padding: 6px 13px; color: var(--mut); }
 .tab[aria-current="page"] { background: var(--hover); color: var(--ink); font-weight: 500; }
+@media (max-width: 560px) {  /* a phone: all six stay in sight, on a line of their own */
+  .tabs { order: 1; flex-wrap: wrap; margin-left: 0; }
+  .tab { padding: 6px; font-size: 13px; }
+}
 .fits { color: var(--good); font-size: 13px; }
 .nofit { color: var(--bad); font-size: 13px; font-weight: 600; border: 0; background: transparent; padding: 0; }
 button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }

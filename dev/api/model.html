@@ -590,14 +590,14 @@ term at the option less its expected value over all options, as a run with <cite
 <dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall.weigh">
 <span class="sig-name descname"><span class="pre">weigh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">choices</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rivals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.weigh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.weigh" title="Link to this definition">¶</a></dt>
 <dd><p>These choices of the log (key, option, prob, margin, weight), each beside its likeliest rivals
-(core.choices.weigh). inside: the options asked about, else each chooser's own; draws: also the random draws a
-run with explicit error terms made.</p>
+(core.choices.weigh), or beside every other option (rivals=None). inside: the options asked about, else each
+chooser's own; draws: also the random draws a run with explicit error terms made.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>choices</strong> (<em>DataFrame</em>)</p></li>
 <li><p><strong>inside</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
-<li><p><strong>rivals</strong> (<em>int</em>)</p></li>
+<li><p><strong>rivals</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>draws</strong> (<em>bool</em>)</p></li>
 </ul>
 </dd>

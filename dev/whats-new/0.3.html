@@ -379,34 +379,37 @@ yet: what is on this page is on the main branch, and the <a class="reference int
 <tr class="row-even"><td><p><a class="reference internal" href="#build-a-model-of-your-city-from-open-data">Brisbane from open data</a></p></td>
 <td><p>copy each step for a city of your own</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#read-and-change-a-project-with-less-to-learn">Simpler settings files</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#see-a-household-s-day-on-a-map"><span class="xref myst">A household's day</span></a></p></td>
+<td><p>follow a family through its day on a map, and ask why</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#read-and-change-a-project-with-less-to-learn">Simpler settings files</a></p></td>
 <td><p>find every model and its numbers in your own folder</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#calibrate-to-your-survey">Targets from a survey</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate-to-your-survey">Targets from a survey</a></p></td>
 <td><p>calibrate with no target file to prepare</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate-to-any-number">Any number as a target</a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#calibrate-to-any-number">Any number as a target</a></p></td>
 <td><p>calibrate to what no model's probabilities give</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#see-how-far-to-trust-a-calibration">How sure is it?</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#see-how-far-to-trust-a-calibration">How sure is it?</a></p></td>
 <td><p>see which targets and which results rest on little</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on</a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on</a></p></td>
 <td><p>lose nothing when a calibration stops</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#calibrate-in-the-browser">Calibrate in the browser</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate-in-the-browser">Calibrate in the browser</a></p></td>
 <td><p>start one, follow it and read its report</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#compare-studies-in-the-browser">Studies side by side</a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#compare-studies-in-the-browser">Studies side by side</a></p></td>
 <td><p>see which decision is the surer one</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#set-how-long-a-loop-runs">Limits of a loop</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#set-how-long-a-loop-runs">Limits of a loop</a></p></td>
 <td><p>change them in the browser app</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ask-why-about-choices-that-hang-together">More of <code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ask-why-about-choices-that-hang-together">More of <code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>ask why someone stays at home, or stops where they do</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#park-and-ride">Park and ride</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#park-and-ride">Park and ride</a></p></td>
 <td><p>import it from ActivitySim, and let destinations see the lots</p></td>
 </tr>
 </tbody>
@@ -423,6 +426,20 @@ timetable and the census. Its pages say what we did at each step and why, so tha
 <figcaption><strong>A model of Brisbane, from open data</strong> <span>2:54</span></figcaption></figure>
 </div>
 <p><strong>Try it:</strong> <a class="reference internal" href="../brisbane.html"><span class="std std-doc">Brisbane, step by step</span></a> has the commands. It takes 3 GB of disk and 16 GB of memory.</p>
+</section>
+<section id="see-a-household-s-day-on-a-map">
+<span id="see-a-households-day-on-a-map"></span><h2>See a household's day on a map<a class="headerlink" href="#see-a-household-s-day-on-a-map" title="Link to this heading">¶</a></h2>
+<p>Open one household of a run and follow its people through the day, on a map and a timeline. Click a trip or a place to see why it was
+chosen: how likely it was, what else was open, and what would have changed it. So you can see whether a day makes sense before you trust
+the totals.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui.html#households" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/ebdedee83a9df23195578d6fd577073ba7cd82d5/videos/households.mp4" aria-label="Play the video: Follow a household through its day, 1:44">
+<img src="../_static/video/households.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Follow a household through its day</strong> <span>1:44</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> click through <a class="reference internal" href="../demo.html"><span class="std std-doc">the demo</span></a>, with nothing to install. For a run of your own, open the project with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>
+and choose the tab <strong>Households</strong> (<a class="reference internal" href="../ui.html#households"><span class="std std-ref">how to read it</span></a>).</p>
 </section>
 <section id="read-and-change-a-project-with-less-to-learn">
 <h2>Read and change a project with less to learn<a class="headerlink" href="#read-and-change-a-project-with-less-to-learn" title="Link to this heading">¶</a></h2>
@@ -664,6 +681,7 @@ sends tours elsewhere. On ActivitySim's example with made-up lots, all 5,000 hou
             <ul>
 <li><a class="reference internal" href="#">What's new in 0.3</a><ul>
 <li><a class="reference internal" href="#build-a-model-of-your-city-from-open-data">Build a model of your city from open data</a></li>
+<li><a class="reference internal" href="#see-a-household-s-day-on-a-map">See a household's day on a map</a></li>
 <li><a class="reference internal" href="#read-and-change-a-project-with-less-to-learn">Read and change a project with less to learn</a></li>
 <li><a class="reference internal" href="#calibrate-to-your-survey">Calibrate to your survey</a></li>
 <li><a class="reference internal" href="#calibrate-to-any-number">Calibrate to any number</a></li>

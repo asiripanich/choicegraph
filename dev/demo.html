@@ -370,7 +370,7 @@
 model computed beforehand.</p>
 <p><a class="reference external" href="demo/index.html"><b>Open the demo</b></a></p>
 <p><a href="demo/index.html"><img src="_static/ui-demo.png" width="100%"
-  alt="The demo after a change was run: the Compare screen shows 2.8 points more tours by bike than in the project as it was, under a black bar that says this is a demo"></a></p>
+  alt="The demo after a change was run: the Compare screen shows 2.6 points more tours by bike than in the project as it was, under a black bar that says this is a demo"></a></p>
 <section id="a-change-start-to-finish">
 <h2>A change, start to finish<a class="headerlink" href="#a-change-start-to-finish" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -385,6 +385,9 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>Run it.</strong> The steps go by at the speed they had on the machine that ran them.</p></li>
 <li><p><strong>Compare.</strong> The new run stands beside the project as it was: how many more tours go by bike, and which modes lose them.</p></li>
 </ol>
+<p>The strip then leads to <strong>one household's day</strong>, of somebody who now goes by bike. A map and a timeline show where they are at each
+minute. Click a trip or a place to see why it was chosen, and what else was open. The menu at the top right shows the same day
+without your change.</p>
 <p>Then look around: every step under <strong>Models</strong>, the whole model on one page under <strong>Graph</strong>, dearer driving and free transit as
 scenarios under <strong>Run</strong>, and people on a low income, without a car or going to work as segments under <strong>Compare</strong>.</p>
 </section>
@@ -407,6 +410,12 @@ scenarios under <strong>Run</strong>, and people on a low income, without a car 
 <tr class="row-even"><td><p>start a run after any other change</p></td>
 <td><p>is refused, because no result was prepared for it; the message says which one there is</p></td>
 </tr>
+<tr class="row-odd"><td><p>look at a household under Households</p></td>
+<td><p>works as in the app, for a few of the 5,000 households, the same ones in every run</p></td>
+</tr>
+<tr class="row-even"><td><p>look for any other household</p></td>
+<td><p>is refused; the message says which ones there are</p></td>
+</tr>
 <tr class="row-odd"><td><p>add a term, move a step, write your own filter, save a table</p></td>
 <td><p>is refused, and the message says so</p></td>
 </tr>
@@ -423,12 +432,13 @@ of yours, <a class="reference internal" href="install.html"><span class="std std
 </pre></div>
 </div>
 <p>The model is ActivitySim's example for the San Francisco Bay Area, cut to 25 zones and 5,000 made-up households. It shows
-how the app works and says nothing about the real region.</p>
+how the app works and says nothing about the real region. The shapes of the zones are those of the
+<a class="reference external" href="https://github.com/BayAreaMetro/travel-model-one">Metropolitan Transportation Commission</a>.</p>
 <details>
 <summary>How the demo is made</summary>
 <p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/ui_demo/record.py</span></code> runs the app on that project, asks it all that a visitor of the demo can ask, and keeps the
 answers as files. The pages are the app's own, so the demo changes with the app. The docs site records it again at every build, in about
-three minutes. A test holds the demo's answers to those of the running app.</p>
+four minutes. A test holds the demo's answers to those of the running app.</p>
 </details>
 </section>
 </section>

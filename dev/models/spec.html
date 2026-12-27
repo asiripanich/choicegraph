@@ -519,7 +519,7 @@ such as a CSV that two models share.</p>
 <td><p>draw from a table of probabilities in place of <code class="docutils literal notranslate"><span class="pre">utilities:</span></code> (see below)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">labels</span></code></p></td>
-<td><p>what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> calls the parts of the utility (<a class="reference internal" href="#labels">below</a>)</p></td>
+<td><p>what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> and the Households tab of the browser app call the parts of the utility (<a class="reference internal" href="#labels">below</a>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reasons</span></code></p></td>
 <td><p>whose reasons this model's choice log keeps, over <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">reasons:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>: <code class="docutils literal notranslate"><span class="pre">all</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, a percent such as <code class="docutils literal notranslate"><span class="pre">1%</span></code>, or <code class="docutils literal notranslate"><span class="pre">{households:</span> <span class="pre">[1001]}</span></code> (see <a class="reference internal" href="../concepts/choice-log.html#whose-reasons-are-kept"><span class="std std-ref">the choice log</span></a>)</p></td>
@@ -780,7 +780,8 @@ by each alternative's coefficient. Explain output names a term at each alternati
 </section>
 <section id="labels">
 <h3>Labels<a class="headerlink" href="#labels" title="Link to this heading">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> names a part of the utility by its coefficient, such as <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>. <code class="docutils literal notranslate"><span class="pre">labels:</span></code> gives it plain words:</p>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> and the <a class="reference internal" href="../ui.html#households"><span class="std std-ref">Households tab</span></a> name a part of the utility by its coefficient, such as <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>. <code class="docutils literal notranslate"><span class="pre">labels:</span></code>
+gives it plain words:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">labels</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">parking</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">daily_parking_cost</span><span class="p p-Indicator">]</span><span class="w">                    </span><span class="c1"># a column</span>
 <span class="w">  </span><span class="nt">fare</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">FAR</span><span class="p p-Indicator">]</span><span class="w">                                      </span><span class="c1"># a skim, or the end of its name: WLK_LRF_WLK_FAR</span>
@@ -792,7 +793,7 @@ by each alternative's coefficient. Explain output names a term at each alternati
 one term adds up several things, as a generalised cost adds time, fare and parking, each of them finds its own label, so
 <code class="docutils literal notranslate"><span class="pre">explain</span></code> can tell parking from time although both share <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>. The first label that fits wins, so put the
 special ones first. They are also the names that
-<code class="docutils literal notranslate"><span class="pre">explain</span> <span class="pre">--what-if</span> <span class="pre">parking=2</span></code> takes. Labels are read only by <code class="docutils literal notranslate"><span class="pre">explain</span></code>: they change no utility and cost a run nothing.
+<code class="docutils literal notranslate"><span class="pre">explain</span> <span class="pre">--what-if</span> <span class="pre">parking=2</span></code> takes. Labels are read only by these two: they change no utility and cost a run nothing.
 A name the utilities do not read is an error.</p>
 </section>
 </section>

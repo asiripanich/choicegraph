@@ -90,7 +90,7 @@ in that table and on no page of What's new. A new release's page goes first in t
 
 The [demo of the browser app](../demo.md) is recorded by `uv run python scripts/ui_demo/record.py` into `docs/_generated/demo`, which the site
 serves at `demo/`. `docs.yml` does that before it builds the site; a build without it is complete but for the demo, whose links then lead nowhere.
-It takes about three minutes and downloads ActivitySim's example data (18 MB). `tests/test_browser.py` holds the demo to the app.
+It takes about four minutes and downloads ActivitySim's example data (18 MB) and the shapes of its zones (7 MB). `tests/test_browser.py` holds the demo to the app.
 
 </details>
 
