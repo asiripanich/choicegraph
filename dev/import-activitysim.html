@@ -531,7 +531,7 @@ folder next to the configs. If yours are elsewhere, name them under <code class=
 </table>
 </div>
 <p>The import also sets <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, so that the project draws its choices as
-ActivitySim does.</p>
+ActivitySim does. The end of that file lists, as comments, a few settings that people often add, such as <code class="docutils literal notranslate"><span class="pre">sample:</span> <span class="pre">10%</span></code>.</p>
 </section>
 <section id="shadow-prices">
 <h2>Shadow prices<a class="headerlink" href="#shadow-prices" title="Link to this heading">¶</a></h2>
@@ -688,7 +688,7 @@ Switch it on (<code class="docutils literal notranslate"><span class="pre">-</sp
 <td><p><code class="docutils literal notranslate"><span class="pre">filter:</span> <span class="pre">chooser.is_park_eligible</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ALTERNATIVE_FILTER_COLUMN_NAME:</span> <span class="pre">is_parking_zone</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">availability:</span> <span class="pre">{zone:</span> <span class="pre">alt.is_parking_zone}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">availability:</span> <span class="pre">alt.is_parking_zone</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PROPFREE</span></code>, a column of both the trip and the zones</p></td>
 <td><p>the parking zone's, <code class="docutils literal notranslate"><span class="pre">alt.PROPFREE</span></code>, as ActivitySim reads it</p></td>
@@ -1429,8 +1429,11 @@ copy, and the report names them. To keep a coefficient one number, list both mod
 entry of <code class="docutils literal notranslate"><span class="pre">parameters:</span></code>. That takes the place of both models' files, so name every other coefficient to fit there too.</p>
 <p>A coefficient in a segment's own coefficients file is a coefficient of that file. The import checks that each
 pattern picks exactly its cells, and the report lists how many coefficients and cells each model has.</p>
-<p>A model that first draws a sample of zones has a second spec and CSV for that, <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;_sample</span></code>, so a coefficient that both
-of ActivitySim's sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.</p>
+<p>A model that first draws a sample of zones draws it by <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">its own spec without the logsum</span></a>,
+as long as ActivitySim's <code class="docutils literal notranslate"><span class="pre">SAMPLE_SPEC</span></code> has the same terms with the same values; rows that the sample lacks are named under
+<code class="docutils literal notranslate"><span class="pre">leave_out:</span></code>. Where that sheet has a term or a value of its own, it becomes a second spec and CSV, <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;_sample</span></code>, so a
+coefficient that both sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.
+The report's note on the model says which.</p>
 <p>For one spec on its own, <code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/asim_spec.py</span></code> does the same conversion.</p>
 <details>
 <summary>How annotate files and preprocessors are converted</summary>

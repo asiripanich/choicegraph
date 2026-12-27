@@ -393,7 +393,7 @@ compiling the models' kernels.</p>
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/getting-started.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/getting-started.mp4" aria-label="Video: Getting started, 3:02"></video>
 <figcaption><strong>Video, 3:02.</strong> Install it, run a model, read the results and try a change. Recorded with choicegraph 0.1.0; the voice is computer-generated,
-and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+and every sentence is also on screen. <strong>Since then:</strong> a new project has every file of the starter in it, for you to change. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p>You need Python 3.11 or newer (see <a class="reference internal" href="install.html"><span class="std std-doc">Install</span></a>).</p>
 <section id="install-and-make-a-project">
@@ -403,8 +403,19 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <span class="gp">$ </span><span class="k">cd</span> myregion
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">myregion</span></code> is a project that extends the MTC starter and its 33 models. Its <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> has one setting,
-<code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mtc</span></code>, and from there on holds only <a class="reference internal" href="#make-it-yours">what you change</a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">myregion</span></code> is a copy of the MTC starter with its 33 models, and every file in it is yours to change:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>myregion/
+  README.md                 where to find what
+  project.yaml              the input files, and the settings of a run
+  constants.yaml            fixed numbers, such as a cost per mile
+  packages/activitysim/
+    package.yaml            which steps run, in order
+    entities.yaml           the columns of the tables
+    models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
+  inputs/                   your data goes here
+  runs/                     each run is saved here
+</pre></div>
+</div>
 </section>
 <section id="bring-the-data">
 <span id="2-bring-the-data"></span><h2>2. Bring the data<a class="headerlink" href="#bring-the-data" title="Link to this heading">¶</a></h2>
@@ -451,36 +462,40 @@ writes some: ActivitySim's final tables (<code class="docutils literal notransla
 </section>
 <section id="make-it-yours">
 <span id="5-make-it-yours"></span><h2>5. Make it yours<a class="headerlink" href="#make-it-yours" title="Link to this heading">¶</a></h2>
-<p>Start small, and go down the table only when you need to:</p>
+<p>Edit the files, and run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> after each change: it checks them all in a few seconds, and names the file and the
+line of a mistake. Put the project in Git first, and <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span></code> shows what you changed.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>to change</p></th>
-<th class="head"><p>do</p></th>
-<th class="head"><p>your project then holds</p></th>
+<th class="head"><p>edit</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>a setting of a step</p></td>
-<td><p><a class="reference internal" href="concepts/packages.html#id1"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">steps:</span></code></span></a> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></p></td>
-<td><p>one line</p></td>
+<tr class="row-even"><td><p>a coefficient</p></td>
+<td><p>the CSV beside the model, such as <code class="docutils literal notranslate"><span class="pre">packages/activitysim/models/tour_mode_choice.csv</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>a few coefficients</p></td>
-<td><p><a class="reference internal" href="concepts/packages.html#id2"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></p></td>
-<td><p>a CSV of the changed rows</p></td>
+<tr class="row-odd"><td><p>a term of a model</p></td>
+<td><p><a class="reference internal" href="models/index.html"><span class="std std-doc">the model</span></a>, <code class="docutils literal notranslate"><span class="pre">tour_mode_choice.yaml</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>a model</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">tour_mode_choice</span></code>, then edit the <a class="reference internal" href="models/index.html"><span class="std std-doc">spec</span></a></p></td>
-<td><p>that model's files</p></td>
+<tr class="row-even"><td><p>a fixed number, such as a cost per mile</p></td>
+<td><p><a class="reference internal" href="models/inputs.html#constants"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code></span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>most of it</p></td>
-<td><p>start again with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--copy</span></code></p></td>
-<td><p>every file</p></td>
+<tr class="row-odd"><td><p>which models run</p></td>
+<td><p>the names in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/package.yaml</span></code> (<a class="reference internal" href="concepts/packages.html#a-model-that-your-region-does-not-have"><span class="std std-ref">a model that your region does not have</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p>the input files, and how a run goes</p></td>
+<td><p><a class="reference internal" href="concepts/packages.html#projects"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></span></a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> shows every setting and the file it comes from.</p>
+<p>To try something and leave the models as they are, write it in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>:
+<a class="reference internal" href="concepts/packages.html#id1"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">steps:</span></code></span></a> changes one step, and
+<a class="reference internal" href="concepts/packages.html#id2"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a> a few values. The comments at the end of the file show both.
+Take the <code class="docutils literal notranslate"><span class="pre">#</span> </code> off a line to use it, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> says what it goes over.</p>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--extends</span> <span class="pre">mtc</span></code> makes the other kind of project: it holds only what you change and reads the rest from
+the starter each time, with its later fixes (<a class="reference internal" href="cli.html#hold-only-what-you-change"><span class="std std-ref">which one to use</span></a>).</p>
 </section>
 <section id="bigger-runs">
 <h2>Bigger runs<a class="headerlink" href="#bigger-runs" title="Link to this heading">¶</a></h2>

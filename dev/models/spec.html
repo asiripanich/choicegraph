@@ -370,7 +370,7 @@ An <code class="docutils literal notranslate"><span class="pre">availability:</s
 <video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/read-a-model.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/read-a-model.mp4" aria-label="Video: Read and change a model, 2:15"></video>
 <figcaption><strong>Video, 2:15.</strong> Open the car ownership model, read one line of it, and change a few numbers. Recorded with the development version, December 2026; the voice is computer-generated,
-and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+and every sentence is also on screen. <strong>Since then:</strong> a new project has every model in it already, so there is nothing to copy first. <a href="../videos.html">All videos</a></figcaption>
 </figure>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 250" role="img" aria-label="How a spec turns into a choice for one chooser. attributes give each alternative its values; availability drops the alternatives the chooser cannot take; utilities add up terms times coefficients from the CSV for the rest; probabilities come from a logit or nested logit; the choice is drawn and written to the choice log.">
@@ -437,11 +437,10 @@ and every sentence is also on screen. <a href="../videos.html">All videos</a></f
 alternatives the chooser cannot take, <code class="docutils literal notranslate"><span class="pre">utilities:</span></code> (with the coefficients CSV) adds up the terms
 for the rest, <code class="docutils literal notranslate"><span class="pre">type:</span></code> and <code class="docutils literal notranslate"><span class="pre">nests:</span></code> turn utilities into probabilities, and the project's <code class="docutils literal notranslate"><span class="pre">method:</span></code>
 draws the choice. The sections below take them in turn.</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_mode</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># tour_mode.yaml, with its coefficients in tour_mode.csv</span>
 <span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nested_logit</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span>
 <span class="nt">od</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">orig</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.home_zone</span><span class="p p-Indicator">,</span><span class="nt"> dest</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.dest_zone</span><span class="p p-Indicator">,</span><span class="nt"> period</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.period</span><span class="p p-Indicator">}</span>
-<span class="nt">coefficients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_mode.csv</span>
 
 <span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">drive_alone</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">shared_ride</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">train</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">bus</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ferry</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">walk</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">bike</span><span class="p p-Indicator">]</span>
 <span class="nt">sets</span><span class="p">:</span>
@@ -471,6 +470,9 @@ draws the choice. The sections below take them in turn.</p>
 </div>
 <section id="the-header">
 <h2>The header<a class="headerlink" href="#the-header" title="Link to this heading">¶</a></h2>
+<p><strong>The file's name is the model's.</strong> <code class="docutils literal notranslate"><span class="pre">tour_mode.yaml</span></code> holds the model <code class="docutils literal notranslate"><span class="pre">tour_mode</span></code>, and its coefficients are in
+<code class="docutils literal notranslate"><span class="pre">tour_mode.csv</span></code> beside it, so a spec says neither. It has <code class="docutils literal notranslate"><span class="pre">model:</span></code> or <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> only where the name is another one,
+such as a CSV that two models share.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -479,17 +481,17 @@ draws the choice. The sections below take them in turn.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">model</span></code></p></td>
-<td><p>the model's name, used in the choice log and by other models' logsums</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">unit</span></code></p></td>
+<td><p>the entity that chooses; every spec has it</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">type</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">mnl</span></code>, <code class="docutils literal notranslate"><span class="pre">nested_logit</span></code> or an extension's own type such as <code class="docutils literal notranslate"><span class="pre">activitysim.joint</span></code> (see <a class="reference internal" href="group-and-scheduling.html"><span class="std std-doc">group choices</span></a>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mnl</span></code> (when left out), <code class="docutils literal notranslate"><span class="pre">nested_logit</span></code> or an extension's own type such as <code class="docutils literal notranslate"><span class="pre">activitysim.joint</span></code> (see <a class="reference internal" href="group-and-scheduling.html"><span class="std std-doc">group choices</span></a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">unit</span></code></p></td>
-<td><p>the entity that chooses</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">model</span></code></p></td>
+<td><p>the model's name, used in the choice log and by other models' logsums; the file's name when left out</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></p></td>
-<td><p>the CSV of parameter values, beside the spec</p></td>
+<td><p>the CSV of parameter values, beside the spec; the one of the file's name when left out</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">od</span></code></p></td>
 <td><p>which chooser columns hold the origin, destination and periods for skim lookups</p></td>
@@ -504,7 +506,7 @@ draws the choice. The sections below take them in turn.</p>
 <td><p>tables the model reads from files beside the spec, each read into its table before the run: <code class="docutils literal notranslate"><span class="pre">files:</span> <span class="pre">{tdd_alts:</span> <span class="pre">tour_departure_and_duration_alternatives.csv}</span></code>; models that read one table name the same file</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sample</span></code></p></td>
-<td><p>in a model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code>, choose among a sample of alternatives: <code class="docutils literal notranslate"><span class="pre">sample:</span> <span class="pre">{size:</span> <span class="pre">30,</span> <span class="pre">spec:</span> <span class="pre">work_sample.yaml}</span></code> (see below)</p></td>
+<td><p>in a model with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code>, choose among a sample of alternatives: <code class="docutils literal notranslate"><span class="pre">sample:</span> <span class="pre">{size:</span> <span class="pre">30}</span></code> (<a class="reference internal" href="#sampling-alternatives">below</a>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">probabilities</span></code></p></td>
 <td><p>draw from a table of probabilities in place of <code class="docutils literal notranslate"><span class="pre">utilities:</span></code> (see below)</p></td>
@@ -1072,8 +1074,8 @@ fixed when the model is bound to data.</p>
 <h2>Sampling alternatives<a class="headerlink" href="#sampling-alternatives" title="Link to this heading">¶</a></h2>
 <p>With many zones, computing a mode logsum for every zone and every chooser is the slow
 part of a destination model. <code class="docutils literal notranslate"><span class="pre">sample:</span></code> has each chooser draw a few zones from a simpler
-model (usually the same utility without the logsum) and choose among those, as
-ActivitySim does.</p>
+model and choose among those, as ActivitySim does. The simpler model is this one without
+its logsums, so there is nothing more to write.</p>
 <div class="cg-figure">
 <svg role="img" aria-label="Each chooser draws a few zones from a cheap model, then chooses among those" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" font-family="Inter, system-ui, sans-serif" font-size="13">
   <text class="cg-title" x="10" y="18">Each chooser draws a few zones from a cheap model, then chooses among those</text>
@@ -1112,15 +1114,14 @@ ActivitySim does.</p>
   <defs><marker id="sampling-s" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--cg-rest, #9a96a6)"/></marker></defs>
 </svg>
 </div>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">work_location</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># work_location.yaml</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">persons</span>
 <span class="nt">alternatives_from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zones</span>
 <span class="nt">logsums</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_mode.yaml</span><span class="p p-Indicator">}</span>
-<span class="nt">sample</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="nv">30</span><span class="p p-Indicator">,</span><span class="nt"> spec</span><span class="p">:</span><span class="w"> </span><span class="nv">work_location_sample.yaml</span><span class="p p-Indicator">}</span>
-<span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">zone</span><span class="p p-Indicator">]</span>
+<span class="nt">sample</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="nv">30</span><span class="p p-Indicator">}</span>
 <span class="nt">utilities</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.dist * od.DIST</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.mode_logsum * logsum.tour_mode</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.dist * od.DIST</span><span class="w">                       </span><span class="c1"># draws the 30 zones</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.mode_logsum * logsum.tour_mode</span><span class="w">       </span><span class="c1"># is added to choose among them</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1134,16 +1135,19 @@ ActivitySim does.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">size</span></code></p></td>
 <td><p>Draws a chooser makes. Never more than there are alternatives.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">spec</span></code></p></td>
-<td><p>The sample model. Same choosers and alternatives, reads the columns this model's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> makes, has no <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> or <code class="docutils literal notranslate"><span class="pre">sample:</span></code> of its own, and can share this model's coefficients file.</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">leave_out</span></code></p></td>
+<td><p>More terms that the draws do without: each term that reads one of these coefficients. They still count in the choice among the drawn alternatives. <code class="docutils literal notranslate"><span class="pre">leave_out:</span> <span class="pre">[calib_*]</span></code> keeps the constants of a calibration, which <code class="docutils literal notranslate"><span class="pre">*</span></code> finds by their name, out of the draws.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cap_at_available:</span> <span class="pre">true</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">spec</span></code></p></td>
+<td><p>Another spec to draw with, <code class="docutils literal notranslate"><span class="pre">spec:</span> <span class="pre">work_location_sample.yaml</span></code>, where the draws need terms of their own. Same choosers and alternatives, reads the columns this model's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> makes, has no <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> or <code class="docutils literal notranslate"><span class="pre">sample:</span></code> of its own, and can share this model's coefficients file.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cap_at_available:</span> <span class="pre">true</span></code></p></td>
 <td><p>No more draws than the alternatives the sample model makes available, as ActivitySim does: a student with two high schools draws twice, whatever <code class="docutils literal notranslate"><span class="pre">size</span></code> says. Few draws can then differ from a choice among every alternative, so use it to match ActivitySim.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">correction:</span> <span class="pre">false</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">correction:</span> <span class="pre">false</span></code></p></td>
 <td><p>Leaves out the correction for sampling. The sample model's preferences then count twice, so use it only to match an ActivitySim spec that has no such row.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">method</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">method</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">replacement</span></code> or <code class="docutils literal notranslate"><span class="pre">poisson</span></code> (below). Left out, a micro model step in a project with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> takes <code class="docutils literal notranslate"><span class="pre">poisson</span></code>, and every other step <code class="docutils literal notranslate"><span class="pre">replacement</span></code>.</p></td>
 </tr>
 </tbody>
@@ -1249,7 +1253,7 @@ sample model the same way.</p></li>
 <p>Some models are tables of observed shares, not logits: the purpose of a stop by tour
 purpose, direction and person type, say. <code class="docutils literal notranslate"><span class="pre">probabilities:</span></code> takes the place of
 <code class="docutils literal notranslate"><span class="pre">utilities:</span></code> and <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code>:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trip_purpose</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># trip_purpose.yaml</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
 <span class="nt">prepare</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">derived</span><span class="p">:</span>
@@ -1277,31 +1281,30 @@ keeps need a row in the table.</p>
 <p>When the alternatives are rows of a table, such as zones, the model names the table
 with <code class="docutils literal notranslate"><span class="pre">alternatives_from:</span></code> and has one utility for every row. ActivitySim's workplace
 location on MTC, with most of its terms left out and its availability shortened:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">workplace_location</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># workplace_location.yaml, with its coefficients in workplace_location.csv</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">persons</span>
 <span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.is_worker</span>
 <span class="nt">alternatives_from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zones</span>
 <span class="nt">od</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">orig</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.home_zone_id</span><span class="p p-Indicator">,</span><span class="nt"> period</span><span class="p">:</span><span class="w"> </span><span class="nv">MD</span><span class="p p-Indicator">}</span>
-<span class="nt">coefficients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">workplace_location.csv</span>
 <span class="nt">logsums</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_mode_choice.yaml</span><span class="p p-Indicator">}</span>
-<span class="nt">sample</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="nv">30</span><span class="p p-Indicator">,</span><span class="nt"> spec</span><span class="p">:</span><span class="w"> </span><span class="nv">workplace_location_sample.yaml</span><span class="p p-Indicator">,</span><span class="nt"> cap_at_available</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">}</span>
+<span class="nt">sample</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="nv">30</span><span class="p p-Indicator">,</span><span class="nt"> cap_at_available</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">}</span>
 <span class="nt">shadow_pricing</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">segment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.income_segment</span>
 <span class="w">  </span><span class="nt">supply</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dest.TOTEMP * 0.9</span>
 
-<span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">zone</span><span class="p p-Indicator">]</span>
 <span class="nt">utilities</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.dist_0_1 * clip(od.DIST, 0, 1)</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.dist_5_15 * clip(od.DIST - 5, 0, 10)</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.mode_logsum * logsum.tour_mode_choice</span>
-<span class="nt">availability</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">zone</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dest.TOTEMP &gt; 0</span>
+<span class="nt">availability</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dest.TOTEMP &gt; 0</span>
 </pre></div>
 </div>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">dest.x</span></code> is a column of the zone being looked at, <code class="docutils literal notranslate"><span class="pre">od.x</span></code> a skim from the worker's
 home to it, and <code class="docutils literal notranslate"><span class="pre">logsum.tour_mode_choice</span></code> the mode choice logsum to it.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">sample:</span></code> has each worker choose among 30 zones drawn from a simpler model
+<li><p><code class="docutils literal notranslate"><span class="pre">utilities:</span></code> is the same list for every zone, and <code class="docutils literal notranslate"><span class="pre">availability:</span></code> one condition for them all, so the
+spec has no <code class="docutils literal notranslate"><span class="pre">alternatives:</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sample:</span></code> has each worker choose among 30 zones drawn without the logsum
 (<a class="reference internal" href="#sampling-alternatives">Sampling alternatives</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> balances the workers each zone gets against its jobs
 (<a class="reference internal" href="shadow-pricing.html"><span class="std std-doc">shadow pricing</span></a>); the income segments share the jobs. It says what each zone
@@ -1310,7 +1313,7 @@ share of the workers; <code class="docutils literal notranslate"><span class="pr
 how to find the prices: <code class="docutils literal notranslate"><span class="pre">simulation</span></code> or another of ActivitySim's methods in its location
 models, or the core's <code class="docutils literal notranslate"><span class="pre">expected</span></code>. With no <code class="docutils literal notranslate"><span class="pre">method:</span></code> the model has no shadow prices.</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> names a CSV beside the spec, as for any other model. The model has one
+<p>The coefficients are in a CSV beside the spec, as for any other model. The model has one
 utility for every zone, so the CSV has one <code class="docutils literal notranslate"><span class="pre">value</span></code> column and no alternative columns:</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -1336,18 +1339,17 @@ utility for every zone, so the CSV has one <code class="docutils literal notrans
 </tbody>
 </table>
 </div>
-<p>Values are never written in the spec itself (there is no <code class="docutils literal notranslate"><span class="pre">parameters:</span></code> key); a
-utility that uses <code class="docutils literal notranslate"><span class="pre">p.</span></code> names without a <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> file is an error.</p>
+<p>Values are never written in the spec itself (there is no <code class="docutils literal notranslate"><span class="pre">parameters:</span></code> key), and a
+utility that uses <code class="docutils literal notranslate"><span class="pre">p.</span></code> names without a CSV is an error.</p>
 <details>
 <summary>Choosers and alternatives from any entity</summary>
 <p>A model can also name its chooser and its alternatives as entities with filters:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">residential_location</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># residential_location.yaml, with its coefficients in residential_location.csv</span>
 <span class="nt">chooser</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">households[moving]</span>
 <span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zones[vacant_dwellings &gt; 0]</span>
 <span class="nt">utility</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.access * travel.logsum(zone, purpose=work)</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.size   * log(dwellings)</span>
-<span class="nt">coefficients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">residential_location.csv</span>
 </pre></div>
 </div>
 <p>Such a model takes a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block too

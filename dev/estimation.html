@@ -720,13 +720,13 @@ survey's own tables, with the choices as columns:</p>
 <span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../my_project</span>
 <span class="nt">skims</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../my_project/inputs/skims.omx</span><span class="w">    </span><span class="c1"># from the survey's inputs/ folder</span>
 <span class="nt">inputs</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">zones</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">land_use</span><span class="p p-Indicator">,</span><span class="nt"> rename</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">TAZ</span><span class="p">:</span><span class="w"> </span><span class="nv">zone_id</span><span class="p p-Indicator">,</span><span class="nt"> COUNTY</span><span class="p">:</span><span class="w"> </span><span class="nv">county_id</span><span class="p p-Indicator">}}</span><span class="w">    </span><span class="c1"># an entry replaces your project's whole</span>
-<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">households</span><span class="p p-Indicator">}</span>
-<span class="w">  </span><span class="nt">persons</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">persons</span><span class="p p-Indicator">,</span><span class="nt"> links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">household</span><span class="p">:</span><span class="w"> </span><span class="nv">household_id</span><span class="p p-Indicator">}}</span>
-<span class="w">  </span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">tours</span><span class="p p-Indicator">,</span><span class="nt"> links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">person</span><span class="p">:</span><span class="w"> </span><span class="nv">person_id</span><span class="p p-Indicator">,</span><span class="nt"> parent_tour</span><span class="p">:</span><span class="w"> </span><span class="nv">parent_tour_id</span><span class="p p-Indicator">}}</span>
-<span class="w">  </span><span class="nt">trips</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">trips</span><span class="p p-Indicator">,</span><span class="nt"> links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_id</span><span class="p p-Indicator">,</span><span class="nt"> person</span><span class="p">:</span><span class="w"> </span><span class="nv">person_id</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="nt">tours</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span><span class="w">               </span><span class="c1"># a run makes these two tables; the survey observed them</span>
+<span class="w">  </span><span class="nt">trips</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">survey_persons</span><span class="w">    </span><span class="c1"># a file that has another name than your project's</span>
 </pre></div>
 </div>
+<p>The files are in the survey's own <code class="docutils literal notranslate"><span class="pre">inputs/</span></code> folder. <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> holds <a class="reference internal" href="models/inputs.html#over-another-project"><span class="std std-ref">only what differs</span></a> from your
+project's, so households and zones are read as your project reads them, from files of the same names.</p>
 <p>A column that your project does not declare, such as an observed choice under another name or a weight, goes in an
 entities.yaml of the survey's own:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># survey/packages/activitysim/entities.yaml</span>
@@ -970,10 +970,32 @@ first when a constant is fixed, held or shared:</p>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--accept</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">--accept</span></code> makes them the project's own. A row your project already changes gets its new value where it stands, and the
-rest go to a CSV under <code class="docutils literal notranslate"><span class="pre">coefficients/</span></code> that project.yaml then names. It does not fit again. It refuses, and writes nothing,
-when the last fit did not settle, or when a fitted model has changed since: a coefficient, a constant, its spec or a
-logsum it reads.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--accept</span></code> makes them the project's own, each where the value it replaces stands, so the numbers beside a model are the ones it
+uses:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>the value stands in</p></th>
+<th class="head"><p>what <code class="docutils literal notranslate"><span class="pre">--accept</span></code> does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a CSV of your project, as in one made with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span></code> or by the import</p></td>
+<td><p>writes it there and leaves every other character as it was</p></td>
+</tr>
+<tr class="row-odd"><td><p>a CSV of the project that yours <code class="docutils literal notranslate"><span class="pre">extends:</span></code>, or of an extension</p></td>
+<td><p>writes a row to <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, and names that file under <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a> in project.yaml</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml, or a CSV of changed rows that it names already</p></td>
+<td><p>writes it there</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>It does not fit again. When you changed a value in the scenario's CSV by hand, that one is written, and <code class="docutils literal notranslate"><span class="pre">--accept</span></code> says so.
+It refuses, and writes nothing, when the last fit did not settle, or when a fitted model has changed since: a coefficient, a
+constant, its spec or a logsum it reads. It refuses too when one line of project.yaml, as <code class="docutils literal notranslate"><span class="pre">asc[*/walk]:</span> <span class="pre">0.5</span></code>, stands for
+numbers that the fit tells apart.</p>
 </section>
 <section id="what-is-fitted">
 <h2>What is fitted<a class="headerlink" href="#what-is-fitted" title="Link to this heading">¶</a></h2>

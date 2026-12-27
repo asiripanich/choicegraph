@@ -622,7 +622,9 @@ reason, and nothing is written. So is a change of a file that is read only. An e
 the project again when you pause.</p>
 <section id="which-file-an-edit-goes-to">
 <h3>Which file an edit goes to<a class="headerlink" href="#which-file-an-edit-goes-to" title="Link to this heading">¶</a></h3>
-<p>In a project that extends a starter, the starter's files are never written:</p>
+<p>In a project with models of its own, as <a class="reference internal" href="cli.html#new"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span></code></span></a> makes it, an edit changes the number, the term or the
+setting in the file where it stands. In a project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> a starter, the
+starter's files are never written:</p>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 292" role="img" aria-label="Where an edit goes in a project that extends a starter. A number goes to the project's own copy of the model's CSV. A term or a Match by source goes to its own copy of the model's YAML file. A setting, or a step moved or taken out, is a line in project.yaml. The starter's files are never changed.">
   <defs><marker id="cg-uwhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -817,7 +819,7 @@ saved under its own name; for one with another name, use the command line.</p>
 A calibration started from a shell shows here too.</p>
 <p>After <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code>, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml names. The app does not change the numbers of such a model
-yet: a line over the table says which file to edit.</p>
+yet, nor of one that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> gives values itself: a line over the table says which file to edit.</p>
 </section>
 </section>
 <section id="results">

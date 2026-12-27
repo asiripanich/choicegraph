@@ -1010,7 +1010,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares tour_purpose, origin, destination, out_period, in_period, duration, auto_ownership, hhsize, num_workers, density_index, number_of_participants, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, escortees_in_car, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from school_location_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: school_zone_id",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1033,7 +1033,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares income_segment, tour_purpose, origin, destination, out_period, in_period, duration, auto_ownership, hhsize, num_workers, density_index, number_of_participants, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, escortees_in_car, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from workplace_location_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: workplace_zone_id",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1392,7 +1392,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares tour_purpose, origin, out_period, in_period, age, value_of_time, auto_ownership, hhsize, num_workers, density_index, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from non_mandatory_tour_destination_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: destination",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1481,7 +1481,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares tour_purpose, origin, out_period, in_period, age, value_of_time, auto_ownership, hhsize, num_workers, density_index, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from non_mandatory_tour_destination_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: destination",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1610,7 +1610,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares tour_purpose, origin, out_period, in_period, age, value_of_time, auto_ownership, hhsize, num_workers, density_index, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from atwork_subtour_destination_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: destination",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1738,7 +1738,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "prepares trip_period",
     "logsum of trip_mode_out",
     "logsum of trip_mode_back",
-    "draws 30 zones from trip_destination_sample",
+    "draws 30 zones from trip_destination_sample.yaml",
     "link: destination",
     "writes trips.failed, trips.origin",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"

@@ -21,7 +21,7 @@ opens the report.
 
 ## How to
 
-The example is a project made with `choicegraph new myregion`, so it extends the MTC starter, with 5,000 households of
+The example is a project made with `choicegraph new myregion`, a copy of the MTC starter, with 5,000 households of
 the MTC region. Its work tours share rides and take transit less than the targets say. The targets are invented.
 
 ### 1. Write the calibration
@@ -171,30 +171,23 @@ $ choicegraph compare work_modes                      # what else moved
 $ choicegraph calibrate work_modes --accept           # make it the project's own
 ```
 
-`--accept` runs nothing. Where it writes depends on whose coefficients CSV it is:
-
-| the CSV that was calibrated | what `--accept` does |
-| --- | --- |
-| comes from the project this one `extends:`, as after `choicegraph new`, or from an extension | writes only the moved rows to `coefficients/<model>.csv`, and names it under [`coefficients:`](concepts/packages.md#extending-another-project) in `project.yaml`. The parent's file is not copied and not changed |
-| is in the project's own folder, as after `choicegraph copy tour_mode_choice` or `choicegraph new --copy` | writes the moved cells where they stand and leaves every other character as it was |
-
-In the example:
+`--accept` runs nothing. It writes the moved numbers into the model's own CSV, where they stand, and leaves every other
+character as it was:
 
 ```console
 $ choicegraph calibrate work_modes --accept
-project.yaml: coefficients: names coefficients/tour_mode_choice.csv for tour_mode_choice
-coefficients/tour_mode_choice.csv: 41 rows added
+packages/activitysim/models/tour_mode_choice.csv: 41 cells written
 scenarios/work_modes.yaml taken away: the project itself is calibrated now
 ```
 
-```yaml
-# project.yaml, after it
-extends: activitysim/mtc
-coefficients:
-  tour_mode_choice: coefficients/tour_mode_choice.csv
-```
+Two cases are different:
 
-A later calibration of the same cells writes into that CSV again. To drop a result instead, delete
+| the number stands in | what `--accept` does |
+| --- | --- |
+| [`coefficients:`](concepts/packages.md#changing-a-few-coefficients) in `project.yaml`, as `coef_ivt[work]: -0.02`, or a CSV of changed rows that it names | writes it there |
+| a CSV of the project that yours [extends](concepts/packages.md#extending-another-project), or of an extension | writes only the moved rows to `coefficients/<model>.csv`, and names that file under `coefficients:` in `project.yaml`. The parent's file does not change |
+
+A later calibration of the same cells writes into the same places again. To drop a result instead, delete
 `scenarios/work_modes.yaml` and its CSVs, or calibrate again: it starts over from the project's own coefficients.
 A calibration that is stopped (Ctrl-C) or fails puts the last result, its scenario and its saved run, back as it
 was. While it runs, the last saved run waits in `runs/NAME.before`, as for any run, with its scenario beside it; one
@@ -211,6 +204,9 @@ calibration of a name that is still running is refused. A stopped one [can be ca
 - When `--name` gives another run than the one the scenario came from.
 - When the rows go to a new CSV and `project.yaml` says the model takes no changed rows (`tour_mode_choice: null` under
   `coefficients:`). Name the changed rows yourself.
+- When one line of `project.yaml` gives several of the numbers, as `asc[*/walk]: 0.5`, and they are no longer the same.
+  Write a line for each.
+- When the scenario itself gives values. `--accept` reads the CSVs that the calibration wrote beside it.
 
 Nothing is written when any cell is refused. If the project does not read as it should with the new files, or one can't be
 written, `--accept` puts every file back and keeps the scenario.
@@ -836,7 +832,8 @@ the calibration's own runs; to have every run of the project report it, the loop
 
 ## The calibration file
 
-The file is in the project's folder. A project that `extends:` another can run its parent's.
+The file is in the project's folder. A project that `extends:` another can run its parent's. `choicegraph schema --vscode`
+makes VS Code check it as you type.
 
 | key | what it says |
 | --- | --- |

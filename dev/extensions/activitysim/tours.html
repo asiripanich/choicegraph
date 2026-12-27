@@ -475,7 +475,7 @@ of observed shares (ActivitySim's tour_scheduling_probs.csv, one row per purpose
 one column per <code class="docutils literal notranslate"><span class="pre">&lt;start&gt;_&lt;end&gt;</span></code>). The project's spec is that file, unchanged, as a
 <code class="docutils literal notranslate"><span class="pre">probabilities:</span></code> spec; the <a class="reference internal" href="kinds.html#start-end"><span class="std std-ref">start_end kind</span></a> sets the tours' start, end and
 duration.</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_scheduling_probabilistic</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/tour_scheduling_probabilistic.yaml</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span>
 <span class="nt">probabilities</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">table</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_scheduling_probs.csv</span><span class="p p-Indicator">,</span><span class="nt"> match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">purpose_id</span><span class="p p-Indicator">]}</span><span class="w">   </span><span class="c1"># PROBS_JOIN_COLS</span>
 </pre></div>
@@ -488,13 +488,12 @@ origin and the tour chooses among all the pairs. The project marks the origins w
 zones column, its version of <code class="docutils literal notranslate"><span class="pre">ORIG_FILTER:</span> <span class="pre">original_MAZ</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, and its own package
 declares the tours link <code class="docutils literal notranslate"><span class="pre">origin</span></code> (<code class="docutils literal notranslate"><span class="pre">tours:</span> <span class="pre">{links:</span> <span class="pre">{origin:</span> <span class="pre">{to:</span> <span class="pre">zones}}}</span></code>), which the
 household models leave out because they start every tour from home:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_od_choice</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/tour_od_choice.yaml</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span>
 <span class="nt">alternatives_from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zones</span>
 <span class="nt">od</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">orig</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.origin</span><span class="p p-Indicator">,</span><span class="nt"> period</span><span class="p">:</span><span class="w"> </span><span class="nv">AM</span><span class="p p-Indicator">}</span>
 <span class="nt">logsums</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_mode_choice.yaml</span><span class="p p-Indicator">}</span>
-<span class="nt">sample</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="nv">30</span><span class="p p-Indicator">,</span><span class="nt"> spec</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_od_choice_sample.yaml</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># SAMPLE_SIZE, SAMPLE_SPEC</span>
-<span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">zone</span><span class="p p-Indicator">]</span>
+<span class="nt">sample</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="nv">30</span><span class="p p-Indicator">}</span><span class="w">                          </span><span class="c1"># SAMPLE_SIZE</span>
 <span class="nt">utilities</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">log(1 + dest.size_term)</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orig.colonia_pop_accessibility</span>
@@ -569,8 +568,8 @@ ActivitySim; for each household size the mixed tours took the same number of peo
 <p><code class="docutils literal notranslate"><span class="pre">activitysim.joint_tour_destination</span></code> then picks each joint tour's destination zone and
 sets <code class="docutils literal notranslate"><span class="pre">tours.destination</span></code>. ActivitySim runs its non-mandatory destination spec here, one
 segment per tour type, so the MTC spec indexes the distance and size coefficients by
-<code class="docutils literal notranslate"><span class="pre">chooser.tour_type</span></code> (<code class="docutils literal notranslate"><span class="pre">non_mandatory_tour_destination.csv</span></code>) and draws 30 zones from
-<code class="docutils literal notranslate"><span class="pre">non_mandatory_tour_destination_sample.yaml</span></code>. ActivitySim's mode choice logsum sees only
+<code class="docutils literal notranslate"><span class="pre">chooser.tour_type</span></code> (<code class="docutils literal notranslate"><span class="pre">non_mandatory_tour_destination.csv</span></code>) and draws 30 zones with the
+same utility without its logsum. ActivitySim's mode choice logsum sees only
 the tour person's columns, not the tour, so it is worked out for a tour that is not
 joint, has one participant, leaves and returns in the midday period and lasts no time;
 the spec fixes the last two with <code class="docutils literal notranslate"><span class="pre">logsum_inputs</span></code>. Over 4 seeds the mean distance from
@@ -625,8 +624,8 @@ ActivitySim's (no subtours 80.4% here and 80.3% there, one eat subtour 15.7% and
 all |z| &lt; 1.2).</p>
 <p><code class="docutils literal notranslate"><span class="pre">activitysim.atwork_subtour_destination</span></code> then picks each subtour's zone from the
 person's workplace with <code class="docutils literal notranslate"><span class="pre">atwork_subtour_destination.yaml</span></code>: distance, the atwork size term
-(0.742 RETEMPN + 0.258 HEREMPN) and the tour mode logsum, among 30 zones drawn from the
-sample spec. As in ActivitySim, the logsum's choosers carry the person's columns and the
+(0.742 RETEMPN + 0.258 HEREMPN) and the tour mode logsum, among 30 zones drawn without
+the logsum. As in ActivitySim, the logsum's choosers carry the person's columns and the
 atwork purpose but no parent tour. Over 4 seeds the mean distance from the workplace was
 0.70 miles here and 0.71 in ActivitySim (1.4 se), with 11.9% and 11.2% in the workplace
 zone.</p>

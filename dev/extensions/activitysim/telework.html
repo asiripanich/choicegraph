@@ -458,12 +458,9 @@ models: yours come from your own survey.</p>
 </pre></div>
 </div>
 <p>The first is a logit. Its alternative for work at home must be called <code class="docutils literal notranslate"><span class="pre">has_in_home</span></code>:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/telework_arrangement.yaml</span>
-<span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">telework_arrangement</span>
-<span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mnl</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/telework_arrangement.yaml, with its coefficients in telework_arrangement.csv</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">persons</span>
 <span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.is_worker</span>
-<span class="nt">coefficients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">telework_arrangement.csv</span>
 <span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">has_in_home</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">no_in_home</span><span class="p p-Indicator">]</span>
 <span class="nt">utilities</span><span class="p">:</span>
 <span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.coef_asc[alt]</span>
@@ -473,7 +470,6 @@ models: yours come from your own survey.</p>
 <p>The second draws from a table of shares, one row for each group of people and one column for each range of hours. It can be a
 logit instead, with <code class="docutils literal notranslate"><span class="pre">utilities:</span></code> like the first:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/telework_duration.yaml</span>
-<span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">telework_duration</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">persons</span>
 <span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.has_in_home_work_activity</span>
 <span class="nt">probabilities</span><span class="p">:</span>

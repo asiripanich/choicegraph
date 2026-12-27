@@ -377,13 +377,13 @@ and every sentence is also on screen. <a href="../videos.html">All videos</a></f
 </pre></div>
 </div>
 <p>Sections 1 and 2 add a step and a summary to <code class="docutils literal notranslate"><span class="pre">myregion</span></code>, the project that <a class="reference internal" href="../quickstart.html"><span class="std std-doc">Quickstart</span></a> makes. Any
-project that extends the MTC starter works the same way. The code is quoted from
+project with the MTC starter's models works the same way. The code is quoted from
 <a class="reference internal" href="../examples.html#own-code"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">examples/own_code</span></code></span></a>, which has the finished files and the model of
 <a class="reference internal" href="#a-kind-of-your-own-av-ownership">section 4</a> too.</p>
 <section id="a-python-step">
 <span id="1-a-python-step"></span><h2>1. A Python step<a class="headerlink" href="#a-python-step" title="Link to this heading">¶</a></h2>
 <p>In <code class="docutils literal notranslate"><span class="pre">myregion</span></code>, make the folder <code class="docutils literal notranslate"><span class="pre">packages/mysteps/models/</span></code> and write the three files below into <code class="docutils literal notranslate"><span class="pre">packages/mysteps/</span></code>.
-Then add one line to <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
+Then change one line of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">steps.py</span></code> is plain Polars. This function reads the households and gives each one a new column:</p>
 <div class="literal-block-wrapper docutils container" id="id1">
 <div class="code-block-caption"><span class="caption-text">packages/mysteps/steps.py</span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
@@ -421,8 +421,7 @@ Then add one line to <code class="docutils literal notranslate"><span class="pre
 <p><code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> then names the package in <code class="docutils literal notranslate"><span class="pre">run:</span></code>. Here it runs after ActivitySim's models, whose car ownership it reads,
 and before <code class="docutils literal notranslate"><span class="pre">activitysim.outputs</span></code>, which writes the final tables:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml</span>
-<span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activitysim/mtc</span>
-<span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">activitysim</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">mysteps</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">activitysim.outputs</span><span class="p p-Indicator">]</span>
+<span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">activitysim</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">mysteps</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">activitysim.outputs</span><span class="p p-Indicator">]</span><span class="w">    </span><span class="c1"># it was run: [activitysim]</span>
 </pre></div>
 </div>
 <div class="admonition important">
@@ -559,9 +558,7 @@ share 10%, and then chooses once, with the run's own draws.</p>
 <span class="c1"># configs/resident/av_ownership.yaml; ActivitySim 1.6.0 has neither). Low and high income raise or lower the chance of</span>
 <span class="c1"># owning one, and coef_av_target_share is the constant that the kind av.target_share moves until the share of</span>
 <span class="c1"># households that own one is the step's target.</span>
-<span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">av_ownership</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">households</span>
-<span class="nt">coefficients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">av_ownership.csv</span>
 <span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">owns_av</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">does_not_own_av</span><span class="p p-Indicator">]</span>
 <span class="nt">utilities</span><span class="p">:</span>
 <span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.coef_low_income[alt] * (chooser.income &lt; 50000)</span>

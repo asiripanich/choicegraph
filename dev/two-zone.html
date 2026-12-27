@@ -507,10 +507,10 @@ reads a few origins at a time with <code class="docutils literal notranslate"><s
 is 25,000 numbers a chooser, most of them the same: zones in one large zone have the same
 large-zone skims.</p>
 <p>ActivitySim draws a large zone from a model with summed sizes, then a small zone inside it
-in proportion to size. That is a different model from the sample spec applied to small
+in proportion to size. That is a different model from the sample model applied to small
 zones whenever the size enters as anything but <code class="docutils literal notranslate"><span class="pre">log(size)</span></code>; SANDAG's is <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">size)</span></code>.
 The sampling correction uses the probability it really drew with, so it remains valid.</p>
-<p>choicegraph draws from the sample spec itself. When every term reads either large-zone
+<p>choicegraph draws from the sample model itself. When every term reads either large-zone
 skims or columns of the destination, never both, the utility of small zone <span class="math notranslate nohighlight">\(j\)</span> in large
 zone <span class="math notranslate nohighlight">\(T\)</span> is <span class="math notranslate nohighlight">\(A(\text{chooser}, T) + B(\text{group}, j)\)</span>. <span class="math notranslate nohighlight">\(B\)</span> varies only with the few chooser values its
 terms read (a purpose, a shadow price segment). Then</p>
@@ -523,11 +523,11 @@ P(j \mid T) &amp;= \frac{e^{B(\text{group},\,j)}}{S(\text{group},\,T)} \\
 P(j) &amp;= P(T)\, P(j \mid T)
 \end{aligned}\end{split}\]</div>
 </div>
-<p>which is exactly the probability the sample spec gives <span class="math notranslate nohighlight">\(j\)</span>, found from 5,000 numbers a
+<p>which is exactly the probability the sample model gives <span class="math notranslate nohighlight">\(j\)</span>, found from 5,000 numbers a
 chooser in place of 25,000. One uniform number makes each draw: it picks the large zone, and
 what is left of it picks the small zone.</p>
 <p>The main model then computes utilities for only the zones drawn: 30 numbers a chooser and term, not 25,000.</p>
-<p>A sample spec that doesn't split this way (a pair skim, or a term that multiplies a
+<p>A sample model that doesn't split this way (a pair skim, or a term that multiplies a
 destination column by a skim) has its utilities computed in full, as with one zone level, and says so in a
 warning. At a region's size that is too slow, so the spec should be changed.</p>
 <p>Where each large zone's small zones are next to each other in the zones table, the draws are

@@ -429,6 +429,22 @@ and <code class="docutils literal notranslate"><span class="pre">{python}</span>
 Every other brace stays as you wrote it. A project that extends another keeps its commands, also for the files that it reads from the
 other's <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, and <code class="docutils literal notranslate"><span class="pre">NAME:</span> <span class="pre">null</span></code> takes one out.</p>
 </section>
+<section id="over-another-project">
+<span id="over-another-project-s-inputs"></span><span id="over-another-projects-inputs"></span><h3>Over another project's inputs<a class="headerlink" href="#over-another-project" title="Link to this heading">¶</a></h3>
+<p>A <a class="reference internal" href="../scenarios.html"><span class="std std-doc">scenario</span></a>, and a project that <a class="reference internal" href="../concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> another, write
+only what differs from the entry below. The keys they do not name stay:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">inputs</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">land_use</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">land_use_2030</span><span class="w">                  </span><span class="c1"># another file; its rename:, links: and python: stay</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">args</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">above</span><span class="p">:</span><span class="w"> </span><span class="nv">21</span><span class="p p-Indicator">}}</span><span class="w">             </span><span class="c1"># one argument of the adapter</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">python</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}</span><span class="w">               </span><span class="c1"># null takes a key out: no adapter here</span>
+<span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span><span class="w">                              </span><span class="c1"># or the whole entry</span>
+</pre></div>
+</div>
+<p>The other file may have other column names. A <code class="docutils literal notranslate"><span class="pre">rename:</span></code> for a column that it does not have is left out when the file has the
+table's own name for it, or when another <code class="docutils literal notranslate"><span class="pre">rename:</span></code> gives it. Otherwise <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so, with the closest column of the file or
+all of them.
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span></code> shows each entry as the run reads it, and which file gave which part.</p>
+</section>
 <section id="what-the-models-need-from-inputs">
 <h3>What the models need from inputs<a class="headerlink" href="#what-the-models-need-from-inputs" title="Link to this heading">¶</a></h3>
 <p>You don't list the columns a project needs. The graph already knows what every step reads and
@@ -570,7 +586,8 @@ a value for each key the data or the alternatives take; one with no value is an 
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.</p>
 <p>A project that <a class="reference internal" href="../concepts/packages.html"><span class="std std-doc">extends</span></a> another uses every <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> of the chain, and for a name
-given twice the nearest project wins. A project that holds only <code class="docutils literal notranslate"><span class="pre">costPerMile:</span> <span class="pre">25</span></code> is a variant of its parent.</p>
+given twice the nearest project wins; of a table, for a key. A project that holds only <code class="docutils literal notranslate"><span class="pre">costPerMile:</span> <span class="pre">25</span></code> is a variant of
+its parent.</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> lists every constant with the file it came from, and a saved run keeps the resolved
 <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> in its <code class="docutils literal notranslate"><span class="pre">config/</span></code>. A Python step reads one as <code class="docutils literal notranslate"><span class="pre">step.declarations.constants.values[&quot;costPerMile&quot;]</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> reports a <code class="docutils literal notranslate"><span class="pre">c.name</span></code> that doesn't exist, with the
 nearest name, and a constant nothing reads. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> marks stale only the steps that read
@@ -585,7 +602,7 @@ again only what reads it.</p>
 <span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Bus fares removed</span>
 <span class="nt">constants</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">fare_factor</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">bus</span><span class="p">:</span><span class="w"> </span><span class="nv">0.0</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># a table may give only the keys it changes</span>
-<span class="c1"># also: coefficients (a CSV of the changed rows), inputs (an entry replaced whole), skims, options</span>
+<span class="c1"># also: coefficients (a CSV of the changed rows), inputs (another file, or the keys that change), skims, options</span>
 </pre></div>
 </div>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> free_bus
@@ -657,6 +674,7 @@ has the whole page.</p>
 <li><a class="reference internal" href="#">Inputs and constants</a><ul>
 <li><a class="reference internal" href="#inputs">Inputs</a><ul>
 <li><a class="reference internal" href="#say-where-the-files-come-from">Say where the files come from</a></li>
+<li><a class="reference internal" href="#over-another-project">Over another project's inputs</a></li>
 <li><a class="reference internal" href="#what-the-models-need-from-inputs">What the models need from inputs</a></li>
 <li><a class="reference internal" href="#adapters">Adapters</a></li>
 <li><a class="reference internal" href="#run-on-a-sample">Run on a sample</a></li>

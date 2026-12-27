@@ -468,20 +468,17 @@ and every sentence is also on screen. <a href="../../videos.html">All videos</a>
 </table>
 </div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/park_and_ride_lot_choice.yaml</span>
-<span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">park_and_ride_lot_choice</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span>
 <span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.has_car and dest.near_rail</span><span class="w">         </span><span class="c1"># who chooses a lot</span>
 <span class="nt">alternatives_from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zones</span>
 <span class="nt">od</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">orig</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.origin</span><span class="p p-Indicator">,</span><span class="nt"> dest</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.destination</span><span class="p p-Indicator">,</span><span class="nt"> via</span><span class="p">:</span><span class="w"> </span><span class="nv">alt</span><span class="p p-Indicator">,</span>
 <span class="nt">     period</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.out_period</span><span class="p p-Indicator">,</span><span class="nt"> back_period</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.in_period</span><span class="p p-Indicator">}</span>
-<span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">lot</span><span class="p p-Indicator">]</span>
 <span class="nt">utilities</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.cost * alt.lot_fee</span>
-<span class="nt">availability</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">lot</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">alt.pnr_spaces &gt; 0 and alt.pnr_lot_full == 0</span><span class="w">  </span><span class="c1"># a zone with a lot that has room</span>
-<span class="nt">allow_zero_probs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">                               </span><span class="c1"># a tour that no lot suits gets none</span>
+<span class="nt">availability</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">alt.pnr_spaces &gt; 0 and alt.pnr_lot_full == 0</span><span class="w">  </span><span class="c1"># a zone with a lot that has room</span>
+<span class="nt">allow_zero_probs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">                                      </span><span class="c1"># a tour that no lot suits gets none</span>
 </pre></div>
 </div>
 <p>List the step before the tour mode choice, and <code class="docutils literal notranslate"><span class="pre">atwork_park_and_ride_lot_choice</span></code> before the at-work mode choice if tours from

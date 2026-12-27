@@ -522,8 +522,8 @@ settings takes them from its own file, and <code class="docutils literal notrans
 </tbody>
 </table>
 </div>
-<p>A project that extends a starter changes one of them, or any step, with <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in its <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>
-(<a class="reference internal" href="../../concepts/packages.html#extending-another-project"><span class="std std-ref">changing one step</span></a>), not a copy of <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>.</p>
+<p>To change one of them, or any step, edit its file, or use <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>
+(<a class="reference internal" href="../../concepts/packages.html#id1"><span class="std std-ref">changing one step</span></a>).</p>
 </section>
 <section id="models-that-share-a-spec">
 <h2>Models that share a spec<a class="headerlink" href="#models-that-share-a-spec" title="Link to this heading">¶</a></h2>
@@ -536,7 +536,7 @@ in ActivitySim.</p>
 <section id="the-starters">
 <h2>The starters<a class="headerlink" href="#the-starters" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">projects/mtc</span></code> in the extension is a starter project on ActivitySim's prototype_mtc
-data, which <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> extends (or copies, with <code class="docutils literal notranslate"><span class="pre">--copy</span></code>).
+data, which <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> copies (<code class="docutils literal notranslate"><span class="pre">--extends</span> <span class="pre">mtc</span></code> makes a project that extends it).
 <code class="docutils literal notranslate"><span class="pre">projects/sandag</span></code> is SANDAG's ABM3 resident model on its small sample. They are
 demonstrations and parity checks, not the scope: the extension covers every model
 ActivitySim 1.6.0 registers. For another of ActivitySim's examples, such as

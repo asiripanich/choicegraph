@@ -362,9 +362,10 @@
 <p><strong>Coming from ActivitySim:</strong> this one CSV holds what ActivitySim splits between a coefficients file and a
 template: a row for each parameter, a column for each alternative, and an <code class="docutils literal notranslate"><span class="pre">index</span></code> for segments such as
 purpose or income group.</p>
-<p>Estimated values live in a CSV beside each spec, named by the spec's
-<code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> key. These are for a tour mode spec like the one on
-<a class="reference internal" href="spec.html"><span class="std std-doc">the specs page</span></a>, where <code class="docutils literal notranslate"><span class="pre">drive_alone</span></code> is the base:</p>
+<p>Estimated values live in a CSV beside each spec, with the spec's file name: <code class="docutils literal notranslate"><span class="pre">tour_mode.csv</span></code> for
+<code class="docutils literal notranslate"><span class="pre">tour_mode.yaml</span></code>. A spec that shares the CSV of another names it with <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code>. A project or a scenario can
+<a class="reference internal" href="../concepts/packages.html#id2"><span class="std std-ref">change a few of them</span></a> without a copy of the CSV. These are for
+a tour mode spec like the one on <a class="reference internal" href="spec.html"><span class="std std-doc">the specs page</span></a>, where <code class="docutils literal notranslate"><span class="pre">drive_alone</span></code> is the base:</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>

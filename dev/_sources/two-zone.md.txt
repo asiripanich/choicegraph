@@ -107,11 +107,11 @@ is 25,000 numbers a chooser, most of them the same: zones in one large zone have
 large-zone skims.
 
 ActivitySim draws a large zone from a model with summed sizes, then a small zone inside it
-in proportion to size. That is a different model from the sample spec applied to small
+in proportion to size. That is a different model from the sample model applied to small
 zones whenever the size enters as anything but `log(size)`; SANDAG's is `log(1 + size)`.
 The sampling correction uses the probability it really drew with, so it remains valid.
 
-choicegraph draws from the sample spec itself. When every term reads either large-zone
+choicegraph draws from the sample model itself. When every term reads either large-zone
 skims or columns of the destination, never both, the utility of small zone $j$ in large
 zone $T$ is $A(\text{chooser}, T) + B(\text{group}, j)$. $B$ varies only with the few chooser values its
 terms read (a purpose, a shadow price segment). Then
@@ -125,13 +125,13 @@ P(j) &= P(T)\, P(j \mid T)
 \end{aligned}
 $$
 
-which is exactly the probability the sample spec gives $j$, found from 5,000 numbers a
+which is exactly the probability the sample model gives $j$, found from 5,000 numbers a
 chooser in place of 25,000. One uniform number makes each draw: it picks the large zone, and
 what is left of it picks the small zone.
 
 The main model then computes utilities for only the zones drawn: 30 numbers a chooser and term, not 25,000.
 
-A sample spec that doesn't split this way (a pair skim, or a term that multiplies a
+A sample model that doesn't split this way (a pair skim, or a term that multiplies a
 destination column by a skim) has its utilities computed in full, as with one zone level, and says so in a
 warning. At a region's size that is too slow, so the spec should be changed.
 

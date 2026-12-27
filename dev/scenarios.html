@@ -460,12 +460,12 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <td><p>the new value; a table may give only the keys it changes, as <code class="docutils literal notranslate"><span class="pre">fare_factor:</span> <span class="pre">{bus:</span> <span class="pre">0.0}</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></p></td>
-<td><p>coefficient rows of a model</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">model:</span> <span class="pre">file.csv</span></code>: a CSV beside the scenario file with only the changed rows</p></td>
+<td><p>coefficients of a model</p></td>
+<td><p>a few values, as <code class="docutils literal notranslate"><span class="pre">workplace_location:</span> <span class="pre">{mode_logsum:</span> <span class="pre">0.4}</span></code>, or <code class="docutils literal notranslate"><span class="pre">model:</span> <span class="pre">file.csv</span></code>: a CSV beside the scenario file with only the changed rows</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">inputs:</span></code></p></td>
 <td><p>an input file</p></td>
-<td><p>an <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> entry, which replaces the base's entry for that table whole</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">table:</span> <span class="pre">file</span></code>, or <a class="reference internal" href="models/inputs.html#over-another-project"><span class="std std-ref">the keys of the entry that change</span></a>, as <code class="docutils literal notranslate"><span class="pre">persons:</span> <span class="pre">{args:</span> <span class="pre">{above:</span> <span class="pre">21}}</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">skims:</span></code></p></td>
 <td><p>the skims</p></td>
@@ -482,24 +482,27 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </tbody>
 </table>
 </div>
-<p>A coefficient CSV has the columns <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code> and <code class="docutils literal notranslate"><span class="pre">value</span></code>, and names a row the way the model's own CSV does,
-with the alternative last in the slash form of the index:</p>
+<p>A coefficient is named by its index in brackets, with the alternative last:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/dearer_driving.yaml</span>
+<span class="nt">constants</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">25</span>
+<span class="nt">coefficients</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tour_mode_choice</span><span class="p">:</span>
+<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">coef_ivt[work]</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-0.03</span>
+<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">walk_light_rail_ASC[work/WALK_LRF]</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.2</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">*</span></code> in the brackets is any key and <code class="docutils literal notranslate"><span class="pre">a|b</span></code> either. For many values, name a CSV beside the scenario file,
+<code class="docutils literal notranslate"><span class="pre">tour_mode_choice:</span> <span class="pre">dearer_driving.csv</span></code>:</p>
 <div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># scenarios/dearer_driving.csv: the rows that change, nothing else</span>
 <span class="nt">name,index,value</span>
 coef_ivt,work,<span class="m">-0.03</span>
 walk_light_rail_ASC,work/WALK_LRF,<span class="m">1.2</span>
 </pre></div>
 </div>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/dearer_driving.yaml</span>
-<span class="nt">constants</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">25</span>
-<span class="nt">coefficients</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dearer_driving.csv</span>
-</pre></div>
-</div>
-<p>The rows change the model's CSV itself, so every step that reads it gets them: with a new <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code> in tour mode
-choice, the logsum that work location takes from tour mode choice changes too. They go over the rows that
-<code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml changes.</p>
+<p>Both change the model's CSV itself, so every step that reads it gets them: with a new <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code> in tour mode
+choice, the logsum that work location takes from tour mode choice changes too. They go over what <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in
+project.yaml changes, which <a class="reference internal" href="concepts/packages.html#id2"><span class="std std-ref">works the same way</span></a>.</p>
 <p><a class="reference internal" href="calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code></span></a> keeps what it finds as a scenario of the calibration's name. Run and compare it
 like any other. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code> makes its rows the project's own and takes the scenario away.</p>
 <section id="scale-skims">
@@ -539,11 +542,11 @@ the command's own flags. A project that <code class="docutils literal notranslat
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">status</span> dearer_driving
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the changes, the coefficient rows too. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file it came from. <code class="docutils literal notranslate"><span class="pre">status</span></code>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the changes, the coefficients too. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file it came from. <code class="docutils literal notranslate"><span class="pre">status</span></code>
 says which steps an edit to the scenario made stale.</p>
 <p>The run is saved to <code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/</span></code> unless <code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another name. Its <code class="docutils literal notranslate"><span class="pre">run.json</span></code> names the scenario,
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> shows it in the scenario column, and its <code class="docutils literal notranslate"><span class="pre">config/</span></code> keeps a copy of the scenario file and its
-CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficient rows for
+CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficients for
 it change, as when its own CSV changes.</p>
 <p>In Python, <code class="docutils literal notranslate"><span class="pre">choicegraph.run(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> runs it the same way, and
 <code class="docutils literal notranslate"><span class="pre">choicegraph.open(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> opens the project with the scenario applied, whose <code class="docutils literal notranslate"><span class="pre">save()</span></code> writes <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving</span></code>, as the command does.</p>

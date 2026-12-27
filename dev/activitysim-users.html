@@ -382,51 +382,55 @@ differently&quot;.</p>
 <td><p>a project folder: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, and <code class="docutils literal notranslate"><span class="pre">packages/</span></code> with the models</p></td>
 <td><p><a class="reference internal" href="concepts/packages.html"><span class="std std-doc">Projects and packages</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim</span> <span class="pre">create</span></code>, a copy of an example to start from</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">NAME</span> <span class="pre">--from</span> <span class="pre">mtc</span></code>, a copy of a starter</p></td>
+<td><p><a class="reference internal" href="cli.html#new"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">new</span></code></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> for what runs and which files to read; <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> for this machine's folders, memory and cores</p></td>
 <td><p><a class="reference internal" href="cli.html#local-yaml"><span class="std std-ref">local.yaml</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">models:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">models:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p>the steps in <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, put in order by <code class="docutils literal notranslate"><span class="pre">run:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></p></td>
 <td><p><a class="reference internal" href="concepts/packages.html#the-order-of-the-run"><span class="std std-ref">The order of the run</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">input_table_list</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">input_table_list</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">inputs:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></p></td>
 <td><p><a class="reference internal" href="models/inputs.html#inputs"><span class="std std-ref">Inputs</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>a model's settings YAML, spec CSV and coefficients CSV</p></td>
+<tr class="row-odd"><td><p>a model's settings YAML, spec CSV and coefficients CSV</p></td>
 <td><p>one spec YAML (settings and terms) and one coefficients CSV beside it</p></td>
 <td><p><a class="reference internal" href="models/spec.html"><span class="std std-doc">Choice model specs</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>a coefficient of -999 to switch an alternative off</p></td>
+<tr class="row-even"><td><p>a coefficient of -999 to switch an alternative off</p></td>
 <td><p>an <code class="docutils literal notranslate"><span class="pre">availability:</span></code> rule: the alternative is not computed at all</p></td>
 <td><p><a class="reference internal" href="models/spec.html#when-a-chooser-can-t-choose"><span class="std std-ref">When a chooser can't choose</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">annotate_*.csv</span></code> and preprocessors</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">annotate_*.csv</span></code> and preprocessors</p></td>
 <td><p>derived columns in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, or a model's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> block</p></td>
 <td><p><a class="reference internal" href="models/prepare.html"><span class="std std-doc">Preparing data for a model</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> at the top of the project, read as <code class="docutils literal notranslate"><span class="pre">c.name</span></code></p></td>
 <td><p><a class="reference internal" href="models/inputs.html#constants"><span class="std std-ref">Constants</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code></p></td>
 <td><p>a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block in the location model's spec</p></td>
 <td><p><a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">Shadow pricing</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>several <code class="docutils literal notranslate"><span class="pre">-c</span></code> configs folders laid over each other</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">extends:</span></code> one parent project; your project holds only the files you change</p></td>
+<tr class="row-even"><td><p>several <code class="docutils literal notranslate"><span class="pre">-c</span></code> configs folders laid over each other</p></td>
+<td><p>a project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> another and holds only the files that differ</p></td>
 <td><p><a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">Extending another project</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>a copy of the configs for each scenario</p></td>
+<tr class="row-odd"><td><p>a copy of the configs for each scenario</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code> with only the changes, run with <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code></p></td>
 <td><p><a class="reference internal" href="scenarios.html"><span class="std std-doc">Scenarios</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>many runs by hand to see how sure a result is</p></td>
+<tr class="row-even"><td><p>many runs by hand to see how sure a result is</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">studies/NAME.yaml</span></code> with the ranges of the uncertain numbers, run with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">study</span> <span class="pre">NAME</span></code></p></td>
 <td><p><a class="reference internal" href="studies.html"><span class="std std-doc">Studies</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> with <code class="docutils literal notranslate"><span class="pre">&#64;workflow.step</span></code></p></td>
+<tr class="row-odd"><td><p>Python in <code class="docutils literal notranslate"><span class="pre">extensions/</span></code> with <code class="docutils literal notranslate"><span class="pre">&#64;workflow.step</span></code></p></td>
 <td><p>a Python step in a package, which says what it reads and writes</p></td>
 <td><p><a class="reference internal" href="models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a></p></td>
 </tr>
@@ -549,8 +553,8 @@ does, and the starters set it so that their runs compare with ActivitySim's.</p>
 <li><p><strong>Every choice goes into one log.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> tells you why a chooser chose what they chose,
 term by term, from a saved run, for most models without tracing set up in advance
 (<a class="reference internal" href="explain.html#what-explain-cannot-say"><span class="std std-ref">which need it</span></a>).</p></li>
-<li><p><strong>Your project holds only what you change.</strong> It <code class="docutils literal notranslate"><span class="pre">extends:</span></code> a starter, and changes one step or a few
-coefficient rows in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. You don't copy a whole configs folder to change one number.</p></li>
+<li><p><strong>A second version of your model holds only what is different.</strong> A scenario, a survey to estimate on, or a project that
+<code class="docutils literal notranslate"><span class="pre">extends:</span></code> yours can change one step or a few coefficients. You don't copy a whole configs folder to change one number.</p></li>
 <li><p><strong>The demand and supply loop is part of a run.</strong> <code class="docutils literal notranslate"><span class="pre">run:</span></code> can repeat the models and a road assignment until
 trips settle (<a class="reference internal" href="models/loops.html"><span class="std std-doc">loops</span></a>), with no outside script.</p></li>
 <li><p><strong>Tables are Polars, not pandas.</strong> Your own Python steps get Polars tables.</p></li>

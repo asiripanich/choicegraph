@@ -416,7 +416,7 @@ the step names <code class="docutils literal notranslate"><span class="pre">kind
   <text class="cg-sub" x="10" y="250">max_members take theirs from the overflow model.</text>
 </svg>
 </div>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cdap</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># cdap.yaml, with its coefficients in cdap.csv</span>
 <span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activitysim.joint</span>
 <span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">household_id</span>
 <span class="nt">member</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person_id</span>
@@ -426,7 +426,6 @@ the step names <code class="docutils literal notranslate"><span class="pre">kind
 <span class="nt">max_members</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
 <span class="nt">member_model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cdap_indiv</span><span class="w">        </span><span class="c1"># utilities of each member on their own</span>
 <span class="nt">overflow_model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cdap_extra</span><span class="w">      </span><span class="c1"># members beyond max_members</span>
-<span class="nt">coefficients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cdap.csv</span>
 <span class="nt">interactions</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">alt</span><span class="p">:</span><span class="w"> </span><span class="nv">H</span><span class="p p-Indicator">,</span><span class="nt"> types</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">],</span><span class="nt"> coef</span><span class="p">:</span><span class="w"> </span><span class="nv">coef_H_11</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">alt</span><span class="p">:</span><span class="w"> </span><span class="nv">M</span><span class="p p-Indicator">,</span><span class="nt"> types</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">],</span><span class="nt"> coef</span><span class="p">:</span><span class="w"> </span><span class="nv">coef_M_12</span><span class="p p-Indicator">}</span>
@@ -495,7 +494,7 @@ alternatives, and reads each owner's free time windows under <code class="docuti
 </table>
 </div>
 <p>Joint tours read the union of their members' windows and write to all of them.</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">work_tour_schedule</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># work_tour_schedule.yaml</span>
 <span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span>
 <span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">tdd</span><span class="p p-Indicator">]</span>
 <span class="nt">alternatives_from</span><span class="p">:</span>
@@ -504,8 +503,7 @@ alternatives, and reads each owner's free time windows under <code class="docuti
 <span class="nt">utilities</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.duration * alt.duration</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.adjacent * tt.adjacent_before</span>
-<span class="nt">availability</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tdd</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tt.fits</span>
+<span class="nt">availability</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tt.fits</span>
 <span class="nt">sequence</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">rounds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_num</span><span class="w">                  </span><span class="c1"># first tours for everyone, then second tours</span>
 <span class="w">  </span><span class="nt">timetable</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person</span><span class="w">                 </span><span class="c1"># whose windows each choice fills</span>

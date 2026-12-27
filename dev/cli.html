@@ -401,11 +401,11 @@ data), <code class="docutils literal notranslate"><span class="pre">run</span></
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#new"><code class="docutils literal notranslate"><span class="pre">new</span></code></a></p></td>
 <td><p>a starter</p></td>
-<td><p>makes a project folder that extends a starter (or copies it)</p></td>
+<td><p>makes a project folder with every file of a starter, yours to change</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#copy"><code class="docutils literal notranslate"><span class="pre">copy</span></code></a></p></td>
 <td><p>YAML only</p></td>
-<td><p>brings one model's files from the starter into the project, to edit there</p></td>
+<td><p>in a project that extends another, brings one model's files into it, to edit there</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
 <td><p>another tool's configs</p></td>
@@ -633,7 +633,8 @@ also checks <code class="docutils literal notranslate"><span class="pre">calibra
 hold, and what each model's <a class="reference internal" href="models/spec.html"><span class="std std-doc">compiled kernel</span></a> is given from NumPy, or why it has no kernel, so you
 see before a run that NumPy will compute its utilities.</p>
 <p>Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code>
-runs is a problem, and a coefficient row that no term reads is a note.</p>
+runs is a problem, and a coefficient row that no term reads is a note. So is a spec that no step reads in a project that
+<code class="docutils literal notranslate"><span class="pre">extends:</span></code> another, such as a copy with a misspelt name.</p>
 <p>A project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> another starts with the chain, and with <code class="docutils literal notranslate"><span class="pre">--verbose</span></code> the files it replaces and adds
 (<code class="docutils literal notranslate"><span class="pre">packages/activitysim:</span> <span class="pre">replaces</span> <span class="pre">1</span> <span class="pre">file</span> <span class="pre">of</span> <span class="pre">activitysim/mtc:</span> <span class="pre">package.yaml;</span> <span class="pre">adds</span> <span class="pre">2</span> <span class="pre">files:</span> <span class="pre">...</span></code>). An <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> replaces nothing: it adds
 columns to the tables of the one below it, and lint lists them by table (<code class="docutils literal notranslate"><span class="pre">adds</span> <span class="pre">columns</span> <span class="pre">to</span> <span class="pre">activitysim</span> <span class="pre">extension's</span> <span class="pre">tables:</span> <span class="pre">zones</span> <span class="pre">+25</span> <span class="pre">(...)</span></code>).
@@ -703,17 +704,78 @@ it changes named as <code class="docutils literal notranslate"><span class="pre"
 <section id="new">
 <h2>new<a class="headerlink" href="#new" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc <span class="na">--copy</span>
+<span class="go">made my_city: a copy of mtc; its models and their coefficients are in my_city/packages</span>
+<span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint</span>
 </pre></div>
 </div>
-<p>Makes the folder <code class="docutils literal notranslate"><span class="pre">my_city</span></code>, a project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> the starter: its
-project.yaml holds only <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mtc</span></code> (a project folder is extended by path), so it keeps what you change
-and gets every fix to the starter. It also gets <code class="docutils literal notranslate"><span class="pre">inputs/</span></code> (its README.md says which files go there), <code class="docutils literal notranslate"><span class="pre">runs/</span></code>, <code class="docutils literal notranslate"><span class="pre">README.md</span></code> and a
-<code class="docutils literal notranslate"><span class="pre">.gitignore</span></code> for <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, <code class="docutils literal notranslate"><span class="pre">runs/</span></code>, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>. The folder must not exist or be empty. <code class="docutils literal notranslate"><span class="pre">new</span></code> also prints the line to run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">skills</span> <span class="pre">install</span></code> for the agents that write specs. <code class="docutils literal notranslate"><span class="pre">--from</span></code> is a
-starter (<code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">sandag</span></code>, or <code class="docutils literal notranslate"><span class="pre">extension/starter</span></code>) or a project folder.</p>
-<p>With <code class="docutils literal notranslate"><span class="pre">--copy</span></code> the folder gets every file of the starter instead, yours to edit: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, its adapters and its
-packages, with every spec and coefficients file under <code class="docutils literal notranslate"><span class="pre">packages/&lt;name&gt;/models/</span></code>, resolved as a run's <code class="docutils literal notranslate"><span class="pre">config/</span></code> is. Later
-fixes to the starter don't reach it.</p>
+<p>Makes the folder <code class="docutils literal notranslate"><span class="pre">my_city</span></code>, a project with every file of the starter, yours to change:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>my_city/
+  README.md                 where to find what
+  project.yaml              the input files, and the settings of a run
+  constants.yaml            fixed numbers, such as a cost per mile
+  packages/activitysim/
+    package.yaml            which steps run, in order
+    entities.yaml           the columns of the tables
+    models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
+  inputs/                   your data goes here (README.md says which files)
+  runs/                     each run is saved here
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--from</span></code> is a starter (<code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">sandag</span></code>, or <code class="docutils literal notranslate"><span class="pre">extension/starter</span></code>; <code class="docutils literal notranslate"><span class="pre">mtc</span></code> when left out) or a project folder. A copy of a project
+folder has its segments, scenarios, studies, calibrations and estimations too, and leaves its data, its runs and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>
+behind. When that project <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> another, the copy is one project with the
+files of both.</p>
+<p>At its end, <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> lists the settings that people change most and that it doesn't have yet, as comments. Take the
+<code class="docutils literal notranslate"><span class="pre">#</span> </code> off a line to use it:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># sample: 10%                      # run on some of the households: a percent, or how many</span>
+
+<span class="c1"># steps:                           # one step: a setting of it, or null to take it out</span>
+<span class="c1">#   write_trip_matrices: null</span>
+</pre></div>
+</div>
+<p>A project that others start from can add lines to that list: write them in <code class="docutils literal notranslate"><span class="pre">new.yaml</span></code> beside its <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, as a project
+that extends it would. The starters list their input files and a step this way.</p>
+<p>The folder must not exist, or be empty. Its <code class="docutils literal notranslate"><span class="pre">.gitignore</span></code> keeps <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, <code class="docutils literal notranslate"><span class="pre">runs/</span></code> and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> out of Git. <code class="docutils literal notranslate"><span class="pre">new</span></code> also prints
+the line to run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">skills</span> <span class="pre">install</span></code> for the agents that write specs.</p>
+<section id="hold-only-what-you-change">
+<h3>Hold only what you change<a class="headerlink" href="#hold-only-what-you-change" title="Link to this heading">¶</a></h3>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--extends</span> mtc
+<span class="go">made my_city: extends mtc, and holds only what you change</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--extends</span></code> in place of <code class="docutils literal notranslate"><span class="pre">--from</span></code> makes a project that reads the starter (or a project folder) each time and holds only your
+changes. Its <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mtc</span></code>, with the same settings below it as comments.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">--from</span> <span class="pre">mtc</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">--extends</span> <span class="pre">mtc</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the folder has</p></td>
+<td><p>every model and its coefficients</p></td>
+<td><p>only what you change</p></td>
+</tr>
+<tr class="row-odd"><td><p>to change a model</p></td>
+<td><p>edit its files</p></td>
+<td><p><a class="reference internal" href="#copy"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">MODEL</span></code></a>, then edit its files</p></td>
+</tr>
+<tr class="row-even"><td><p>later fixes to the starter</p></td>
+<td><p>don't reach it</p></td>
+<td><p>reach it</p></td>
+</tr>
+<tr class="row-odd"><td><p>made for</p></td>
+<td><p>your own model</p></td>
+<td><p>a variant of a model, or a survey to <a class="reference internal" href="estimation.html#estimate-a-model"><span class="std std-ref">estimate</span></a> it on</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The README.md of a copy names the version of choicegraph that it began from. To see what a later version changed in the
+starter, make a new copy with it and compare the two: <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span> <span class="pre">--no-index</span> <span class="pre">my_city</span> <span class="pre">newer_copy</span></code>.</p>
+</section>
 </section>
 <section id="copy">
 <h2>copy<a class="headerlink" href="#copy" title="Link to this heading">¶</a></h2>
@@ -722,10 +784,11 @@ fixes to the starter don't reach it.</p>
 <span class="go">copied packages/activitysim/models/tour_mode_choice.csv (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)</span>
 </pre></div>
 </div>
-<p>Copies the files of a step into the project's own <code class="docutils literal notranslate"><span class="pre">packages/</span></code>, to edit them there: <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code> and the CSV with
+<p>For a project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> another: copies the files of a step into the
+project's own <code class="docutils literal notranslate"><span class="pre">packages/</span></code>, to edit them there: <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code> and the CSV with
 its coefficients. The project then reads its own copy in place of its parent's, for every step that reads the file. The
 other files the spec names, such as the spec that draws its sample, stay the parent's; copy one of those by its own name
-(<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">school_location_sample</span></code>). A file that is already there is left as it is. Delete the copies to go back
+(<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">trip_destination_sample</span></code>). A file that is already there is left as it is. Delete the copies to go back
 to the parent's. It takes several steps at once, and <code class="docutils literal notranslate"><span class="pre">--project</span> <span class="pre">FOLDER</span></code> for a project elsewhere.</p>
 <p>Often less will do: <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml <a class="reference internal" href="concepts/packages.html#id1"><span class="std std-ref">changes a step's settings</span></a>, and
 <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> <a class="reference internal" href="concepts/packages.html#id2"><span class="std std-ref">a few coefficients</span></a>.</p>
@@ -1354,7 +1417,7 @@ result as the <a class="reference internal" href="scenarios.html"><span class="s
 <td><p>the most cores to use</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
-<td><p>run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> then names. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from</p></td>
+<td><p>run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> then names. A value that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> gives already changes there. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from</p></td>
 </tr>
 </tbody>
 </table>
@@ -1587,14 +1650,15 @@ that reads each first. Without <code class="docutils literal notranslate"><span 
 <section id="schema">
 <h2>schema<a class="headerlink" href="#schema" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">schema</span> examples/mtc_small <span class="na">--vscode</span>
-<span class="go">wrote 12 schemas to examples/mtc_small/.choicegraph/schemas</span>
+<span class="go">wrote 14 schemas to examples/mtc_small/.choicegraph/schemas</span>
 <span class="go">set yaml.schemas in examples/mtc_small/.vscode/settings.json</span>
 </pre></div>
 </div>
 <p>Writes a JSON Schema for each kind of YAML file into <code class="docutils literal notranslate"><span class="pre">.choicegraph/schemas/</span></code> (or
-<code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">FOLDER</span></code>): <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>,
-<code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">scenarios/*.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">studies/*.yaml</span></code>, model specs, an extension's <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code>, and for
-<a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;spec&gt;.parameters.yaml</span></code>. With <code class="docutils literal notranslate"><span class="pre">--vscode</span></code> it also adds the files to VS Code's
+<code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">FOLDER</span></code>): <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>,
+<code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">scenarios/*.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">studies/*.yaml</span></code>, model specs, an extension's <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code>,
+<code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code> for a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a>, and for <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&lt;spec&gt;.parameters.yaml</span></code>. With <code class="docutils literal notranslate"><span class="pre">--vscode</span></code> it also adds the files to VS Code's
 <code class="docutils literal notranslate"><span class="pre">yaml.schemas</span></code> setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.
@@ -1694,7 +1758,10 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
 <li><a class="reference internal" href="#colours">Colours</a></li>
 <li><a class="reference internal" href="#lint">lint</a></li>
 <li><a class="reference internal" href="#config">config</a></li>
-<li><a class="reference internal" href="#new">new</a></li>
+<li><a class="reference internal" href="#new">new</a><ul>
+<li><a class="reference internal" href="#hold-only-what-you-change">Hold only what you change</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#copy">copy</a></li>
 <li><a class="reference internal" href="#import">import</a></li>
 <li><a class="reference internal" href="#compare">compare</a></li>

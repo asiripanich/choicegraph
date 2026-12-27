@@ -366,7 +366,7 @@ files, and <code class="docutils literal notranslate"><span class="pre">choicegr
 <section id="a-project-s-files">
 <span id="a-projects-files"></span><h2>A project's files<a class="headerlink" href="#a-project-s-files" title="Link to this heading">¶</a></h2>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>myregion/
-  project.yaml            what runs, and which files fill the tables (or extends: a starter)
+  project.yaml            what runs, and which files fill the tables
   inputs/                 input files: households, persons, zones, skims
   packages/travel/
     package.yaml          the names of the steps, in order
@@ -378,10 +378,9 @@ files, and <code class="docutils literal notranslate"><span class="pre">choicegr
   runs/base/              a saved run: outputs/&lt;package&gt;/ to open, state/ for choicegraph
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> starts such a folder: a project.yaml that extends the MTC
-starter, <code class="docutils literal notranslate"><span class="pre">inputs/</span></code> and <code class="docutils literal notranslate"><span class="pre">runs/</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">tour_mode_choice</span></code> brings one model's files into its <code class="docutils literal notranslate"><span class="pre">packages/</span></code>, to edit
-there. A package of your own, such as
-<code class="docutils literal notranslate"><span class="pre">packages/travel/</span></code> above, holds only the models you add or change.</p>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> starts such a folder, with the models of the MTC starter in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/</span></code> for
+you to change. Models that you add go there too, or in a package of your own, such as <code class="docutils literal notranslate"><span class="pre">packages/travel/</span></code> above. (A project
+can also <a class="reference internal" href="../concepts/packages.html#extending-another-project"><span class="std std-ref">extend</span></a> another and hold only what it changes.)</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>A project may hold more, each for one command:</p>

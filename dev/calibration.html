@@ -415,7 +415,7 @@ opens the report.</p>
 <p><a class="reference internal" href="ui.html#a-calibration"><span class="std std-ref"><img alt="A calibration running in the browser app: a bar for each pass, with 16, 24 and 25 of 27 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></span></a></p>
 <section id="how-to">
 <h2>How to<a class="headerlink" href="#how-to" title="Link to this heading">¶</a></h2>
-<p>The example is a project made with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span></code>, so it extends the MTC starter, with 5,000 households of
+<p>The example is a project made with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span></code>, a copy of the MTC starter, with 5,000 households of
 the MTC region. Its work tours share rides and take transit less than the targets say. The targets are invented.</p>
 <section id="write-the-calibration">
 <span id="1-write-the-calibration"></span><h3>1. Write the calibration<a class="headerlink" href="#write-the-calibration" title="Link to this heading">¶</a></h3>
@@ -577,38 +577,32 @@ and compare it as any scenario:</p>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>           <span class="c"># make it the project's own</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">--accept</span></code> runs nothing. Where it writes depends on whose coefficients CSV it is:</p>
+<p><code class="docutils literal notranslate"><span class="pre">--accept</span></code> runs nothing. It writes the moved numbers into the model's own CSV, where they stand, and leaves every other
+character as it was:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>
+<span class="go">packages/activitysim/models/tour_mode_choice.csv: 41 cells written</span>
+<span class="go">scenarios/work_modes.yaml taken away: the project itself is calibrated now</span>
+</pre></div>
+</div>
+<p>Two cases are different:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>the CSV that was calibrated</p></th>
+<tr class="row-odd"><th class="head"><p>the number stands in</p></th>
 <th class="head"><p>what <code class="docutils literal notranslate"><span class="pre">--accept</span></code> does</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>comes from the project this one <code class="docutils literal notranslate"><span class="pre">extends:</span></code>, as after <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span></code>, or from an extension</p></td>
-<td><p>writes only the moved rows to <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, and names it under <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. The parent's file is not copied and not changed</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="concepts/packages.html#id2"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, as <code class="docutils literal notranslate"><span class="pre">coef_ivt[work]:</span> <span class="pre">-0.02</span></code>, or a CSV of changed rows that it names</p></td>
+<td><p>writes it there</p></td>
 </tr>
-<tr class="row-odd"><td><p>is in the project's own folder, as after <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">tour_mode_choice</span></code> or <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">--copy</span></code></p></td>
-<td><p>writes the moved cells where they stand and leaves every other character as it was</p></td>
+<tr class="row-odd"><td><p>a CSV of the project that yours <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a>, or of an extension</p></td>
+<td><p>writes only the moved rows to <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, and names that file under <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>. The parent's file does not change</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>In the example:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>
-<span class="go">project.yaml: coefficients: names coefficients/tour_mode_choice.csv for tour_mode_choice</span>
-<span class="go">coefficients/tour_mode_choice.csv: 41 rows added</span>
-<span class="go">scenarios/work_modes.yaml taken away: the project itself is calibrated now</span>
-</pre></div>
-</div>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml, after it</span>
-<span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activitysim/mtc</span>
-<span class="nt">coefficients</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">coefficients/tour_mode_choice.csv</span>
-</pre></div>
-</div>
-<p>A later calibration of the same cells writes into that CSV again. To drop a result instead, delete
+<p>A later calibration of the same cells writes into the same places again. To drop a result instead, delete
 <code class="docutils literal notranslate"><span class="pre">scenarios/work_modes.yaml</span></code> and its CSVs, or calibrate again: it starts over from the project's own coefficients.
 A calibration that is stopped (Ctrl-C) or fails puts the last result, its scenario and its saved run, back as it
 was. While it runs, the last saved run waits in <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code>, as for any run, with its scenario beside it; one
@@ -624,6 +618,9 @@ hand, or a row you took out, is accepted as the scenario has it, and <code class
 <li><p>When <code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another run than the one the scenario came from.</p></li>
 <li><p>When the rows go to a new CSV and <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says the model takes no changed rows (<code class="docutils literal notranslate"><span class="pre">tour_mode_choice:</span> <span class="pre">null</span></code> under
 <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code>). Name the changed rows yourself.</p></li>
+<li><p>When one line of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> gives several of the numbers, as <code class="docutils literal notranslate"><span class="pre">asc[*/walk]:</span> <span class="pre">0.5</span></code>, and they are no longer the same.
+Write a line for each.</p></li>
+<li><p>When the scenario itself gives values. <code class="docutils literal notranslate"><span class="pre">--accept</span></code> reads the CSVs that the calibration wrote beside it.</p></li>
 </ul>
 <p>Nothing is written when any cell is refused. If the project does not read as it should with the new files, or one can't be
 written, <code class="docutils literal notranslate"><span class="pre">--accept</span></code> puts every file back and keeps the scenario.</p>
@@ -1616,7 +1613,8 @@ the calibration's own runs; to have every run of the project report it, the loop
 </section>
 <section id="the-calibration-file">
 <h2>The calibration file<a class="headerlink" href="#the-calibration-file" title="Link to this heading">¶</a></h2>
-<p>The file is in the project's folder. A project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> another can run its parent's.</p>
+<p>The file is in the project's folder. A project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> another can run its parent's. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">schema</span> <span class="pre">--vscode</span></code>
+makes VS Code check it as you type.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
