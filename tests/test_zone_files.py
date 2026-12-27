@@ -186,6 +186,23 @@ def test_the_bytes_of_a_shape_come_in_several_ways(how):
     assert [sign for _, sign in rings(wkb(its))] == [1, -1, 1]
 
 
+def test_a_shape_that_was_deleted_in_an_editor_is_not_drawn(tmp_path):
+    shapefile(file := tmp_path / "zones.shp", {1: [[square(10.0, 50.0, 0.1)]], 9: [[square(30.0, 50.0, 0.1)]]})
+    dbf = file.with_suffix(".dbf")
+    rows = dbf.read_bytes().replace(b" abcd     9", b"*abcd     1")  # the row stays, with a mark: zone 1, as it was
+    dbf.write_bytes(rows)
+    assert len(read(file, [1]).rings[0]) == 1 and 7000 < wide(read(file, [1]))[0] < 7300
+
+
+def test_the_columns_of_a_shapefile_may_be_named_in_the_letters_of_western_windows(tmp_path):
+    shapefile(file := tmp_path / "zones.shp", zones())
+    dbf = file.with_suffix(".dbf")
+    for code in ("utf-8", "cp1252"):
+        dbf.write_bytes(dbf.read_bytes().replace(b"TAZ".ljust(16, b"\0"), "NÚM".encode(code).ljust(16, b"\0")))
+        assert len(read(file, name="NÚM").rings) == 2 and "NÚM" in zone_files.look(file).names
+        dbf.write_bytes(dbf.read_bytes().replace("NÚM".encode(code).ljust(16, b"\0"), b"TAZ".ljust(16, b"\0")))
+
+
 def test_a_changed_table_of_a_shapefile_is_read_again(tmp_path):
     file = tmp_path / "zones.shp"
     shapefile(file, zones())

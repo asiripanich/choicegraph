@@ -91,6 +91,8 @@ can change between releases, and no compatibility shims are kept.
   none, as ActivitySim writes them. The tables were written without them, and the report did not say so.
 - **A GeoJSON file whose shapes are only numbered 0, 1, 2, ... no longer gives zones the shape of another zone.** With no `id:` under `map:`, the numbers that
   GeoPandas' `to_json` gives the rows were taken for the zones' own. The app now says which property has them.
+- **A zone that was deleted from a shapefile in an editor is no longer drawn.** The editor leaves its old shape in the file with a mark, which was not looked at. A
+  column with a name such as `NÚMERO` is found too when the file is not in UTF-8.
 
 ## 0.3.1 (2026-12-27)
 

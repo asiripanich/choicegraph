@@ -155,11 +155,13 @@ def _read_shapefile(file: Path, layer: str | None) -> ZoneFile:
     while at + 12 <= len(data):
         shapes.append(at + 8)
         at += 8 + 2 * struct.unpack_from(">I", data, at + 4)[0]  # a length in words of two bytes
-    columns = _dbf(file)
-    rows = len(next(iter(columns.values()), ()))
-    if rows != len(shapes):
+    columns, there = _dbf(file)
+    if len(there) != len(shapes):
         dbf = _beside(file, ".dbf")
-        raise DataError(f"{file} has {len(shapes)} shapes and {dbf.name} {rows} rows: they are not of one shapefile")
+        raise DataError(
+            f"{file} has {len(shapes)} shapes and {dbf.name} {len(there)} rows: they are not of one shapefile"
+        )
+    shapes = [shape for shape, stays in zip(shapes, there) if stays]
     return ZoneFile("shapefile", columns, lambda i: _of_record(file, data, shapes[i]), system=_of_prj(file))
 
 
@@ -186,8 +188,9 @@ def _turns(line: np.ndarray) -> float:
     return float(x[:-1] @ y[1:] - x[1:] @ y[:-1])
 
 
-def _dbf(file: Path, rows: bool = True) -> dict[str, list[str]]:
-    """The columns of a shapefile. rows: with what is in them."""
+def _dbf(file: Path, rows: bool = True) -> tuple[dict[str, list[str]], list[bool]]:
+    """The columns of a shapefile, and for each of its shapes whether it is still there: an editor marks the row of one that was
+    deleted, and leaves it in both files. The columns are without those. rows: with what is in them."""
     dbf = _beside(file, ".dbf")
     if not dbf.is_file():
         raise DataError(f"{dbf} is not there: a shapefile is several files, and this one has the zones' numbers")
@@ -197,16 +200,28 @@ def _dbf(file: Path, rows: bool = True) -> dict[str, list[str]]:
             count, begin, wide = struct.unpack_from("<IHH", head, 4)
             fields = f.read(begin - 32)
             # a row begins with a mark, and has no gaps
-            columns: list[tuple[str, str]] = [("", "S1")]
+            names: list[bytes] = []
+            wides = ["S1"]
             for k in range(0, len(fields) - 31, 32):
                 if fields[k] == 0x0D:
                     break
-                name = fields[k : k + 11].partition(b"\0")[0].decode("utf-8", "replace")
-                columns.append((name, f"S{fields[k + 16]}"))
+                names.append(fields[k : k + 11].partition(b"\0")[0])
+                wides.append(f"S{fields[k + 16]}")
+            columns = [("", wides[0]), *zip(_texts(names), wides[1:])]
             table = np.frombuffer(f.read(count * wide) if rows else b"", _row(columns, wide))
         except (struct.error, ValueError):
             raise DataError(f"{dbf} is no dBASE file, which is what a shapefile has its columns in") from None
-    return {name: [v.decode("utf-8", "replace").strip() for v in table[name].tolist()] for name, _ in columns[1:]}
+    there = table[table.dtype.names[0]] != b"*" if table.dtype.names else np.empty(0, bool)
+    table = table[there]
+    return {name: [v.strip() for v in _texts(table[name].tolist())] for name, _ in columns[1:]}, there.tolist()
+
+
+def _texts(values: list[bytes]) -> list[str]:
+    """Text of a dBASE file, which is UTF-8 or, in older files, the letters of Western Windows."""
+    try:
+        return [value.decode("utf-8") for value in values]
+    except UnicodeDecodeError:
+        return [value.decode("cp1252", "replace") for value in values]
 
 
 def _row(columns: list[tuple[str, str]], wide: int) -> np.dtype:
@@ -227,8 +242,8 @@ def _look_shapefile(file: Path, layer: str | None) -> Look:
     prj = _beside(file, ".prj").name
     without = "" if _of_prj(file) else f"{prj}, which says in which coordinates the shapes are, is not there"
     if not without or not _beside(file, ".prj").is_file():
-        return Look(list(_dbf(file, rows=False)), without=without)
-    return Look(list(_dbf(file, rows=False)), without=f"{prj} has no coordinate system that choicegraph knows")
+        return Look(list(_dbf(file, rows=False)[0]), without=without)
+    return Look(list(_dbf(file, rows=False)[0]), without=f"{prj} has no coordinate system that choicegraph knows")
 
 
 # ---------------------------------------------------------------------- GeoPackage
