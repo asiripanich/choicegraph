@@ -80,7 +80,7 @@ from .core.tables import targets
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
-from .kernels import cache
+from .kernels import cache, worth
 from .machine import cores, files, interrupt, limits
 from .machine.memory import memory
 from .spec_files import load_spec
@@ -1002,6 +1002,8 @@ def add_compile(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_compile(args) -> int:
+    if not worth.NUMBA:
+        raise NotRun(f"there is nothing to compile: {worth.WITHOUT}")
     from .core.compile_kernels import (
         Helper,
         Kernel,

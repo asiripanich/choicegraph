@@ -1,0 +1,119 @@
+"""What the app answers its page, however the question comes: over HTTP (server.py), or inside a browser tab.
+
+    GET project         the project: name, parents, flows, lint's problems
+    GET steps           the run order
+    GET graph           the model system as the Graph screen draws it (core.lint.render.as_dict)
+    GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
+    GET step?id=&file=  one step and its model (file: another spec the step reads)
+    GET calibrations    the calibrations the project can run, for the Run screen
+    GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
+    GET signature       changes when a file of the project changes; the page asks every two seconds
+    GET changes         what the project changes in its models and steps, one change at a time (history.py)
+    GET runs            the saved runs, the scenarios, and the run the app started (runner.py)
+    GET run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
+                             the report of a calibration (calibration.py)
+    GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Compare screen
+    GET dashboard/...   runs, reading, columns, values, rows, spread, beside: what else that screen asks (dashboard.py)
+    GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Households screen (households.py)
+    GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
+    GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
+    GET map?run=        where the run's zones are, and what they are called
+    POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
+    POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
+    POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
+    POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
+                             open: {step, file}: answers that step again too
+    POST run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
+                             saved run it may replace), or `choicegraph calibrate` ({calibration, name, sample, passes}; resume: carry on);
+                             POST stop stops it
+
+An answer is a status, as HTTP has them, and a text in JSON. 409 is a no: a run that cannot be read or an edit that cannot be made,
+with nothing written and the reason for the page to show.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from http import HTTPStatus
+
+from ..errors import ChoicegraphError
+from . import dashboard, households
+from .workspace import Workspace
+
+
+def error(status: int, why: str) -> tuple[int, str]:
+    return status, json.dumps({"error": why})
+
+
+class Answers:
+    def __init__(self, workspace: Workspace) -> None:
+        self.workspace = workspace
+        self.dashboard = dashboard.Dashboard(workspace)
+        self.households = households.Households(self.dashboard)
+
+    def to_question(self, route: str, query: Mapping[str, str]) -> tuple[int, str]:
+        """The answer to GET `route`."""
+        return self._said(self._asked, route, query)
+
+    def to_order(self, route: str, body: dict) -> tuple[int, str]:
+        """The answer to POST `route`, once it is done."""
+        return self._said(self._done, route, body)
+
+    @staticmethod
+    def _said(answer, route: str, given) -> tuple[int, str]:
+        try:
+            value = answer(route, given)
+            text = json.dumps(value, default=str)
+        except ChoicegraphError as exc:
+            return error(HTTPStatus.CONFLICT, str(exc))
+        except Exception as exc:
+            return error(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
+        if value is None:
+            return error(HTTPStatus.NOT_FOUND, f"no route {route}")
+        return HTTPStatus.OK, text
+
+    def _asked(self, route: str, query: Mapping[str, str]) -> object:
+        ws, name = self.workspace, query.get("name", "")
+        match route:
+            case "project":
+                return ws.project()
+            case "steps":
+                return ws.steps()
+            case "graph":
+                return ws.graph()
+            case "flow":
+                return ws.of_flow(name)
+            case "calibrations":
+                return ws.calibrations()
+            case "calibration":
+                return ws.calibration(name)
+            case "step":
+                return ws.step(query.get("id", ""), query.get("file") or None)
+            case "signature":
+                return {"signature": ws.signature()}
+            case "changes":
+                return {"changes": ws.changes()}
+            case "runs":
+                return ws.runs()
+            case "run":
+                return ws.run(name)
+        first, _, rest = route.partition("/")
+        if first == "dashboard":
+            return dashboard.ask(self.dashboard, rest, query)
+        return households.ask(self.households, route, query)
+
+    def _done(self, route: str, body: dict) -> object:
+        ws = self.workspace
+        match route:
+            case "edit":
+                args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
+                return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
+            case "undo":
+                return ws.undo(body)
+            case "run":
+                return ws.runner.start(body)
+            case "stop":
+                return ws.runner.stop()
+        first, _, rest = route.partition("/")
+        return dashboard.do(self.dashboard, rest, body) if first == "dashboard" else None

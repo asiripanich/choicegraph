@@ -106,6 +106,7 @@ def convert_omx(
       a time, to pick them from.
     * Reads each matrix straight into its float32 file: memory use stays at a
       few MB whatever the file size (with ``zones``: one matrix of the file).
+      Matrices of up to 128 zones stay in memory instead, at most 96 KB each.
     * ``codes="exact"`` keeps the matrices of a skim (all its periods) as integer codes and a
       table of each one's values when none has more than 65,536 distinct values
       (``SkimStoreWriter.encode``); every cell reads back the same float32. This is done once
@@ -265,16 +266,14 @@ def _convert_skims(w: SkimStoreWriter, skims: list[list[_Matrix]], rows: np.ndar
 
     for skim in skims:
         for m in skim:
-            with h5py.File(m.file, "r") as f:
-                given = f["data"][m.key]
-                kept = w.target(m.name, m.period, source=m.key)
-                w.entries[-1].note = _copy_matrix(given, kept, rows)
-                del kept
+            with h5py.File(m.file, "r") as f, w.filling(m.name, m.period, source=m.key) as kept:
+                w.entries[-1].note = _copy_matrix(f["data"][m.key], kept, rows)
+            del kept  # `encode` replaces the file of a big one, which Windows does not while it is mapped
         if encode:
             w.encode(skim[0].name)
 
 
-def _copy_matrix(given, kept: np.memmap, rows: np.ndarray | None) -> dict[str, Any]:
+def _copy_matrix(given, kept: np.ndarray, rows: np.ndarray | None) -> dict[str, Any]:
     """Fill `kept` with a matrix of an OMX file, a band at a time. Gives the manifest's note on it: its type in the
     file, the largest change that storing it as float32 made, and its attributes."""
     note: dict[str, Any] = {"source_dtype": given.dtype.name}
@@ -287,7 +286,6 @@ def _copy_matrix(given, kept: np.memmap, rows: np.ndarray | None) -> dict[str, A
         if block.dtype != np.float32:
             change, lost = _change(block, kept[r0 : r0 + band])
             worst, overflowed = max(worst, change), overflowed + lost
-    kept.flush()
     if (missing := given.attrs.get("NA")) is not None:
         note["na_value"] = float(missing)
     if given.dtype != np.float32:

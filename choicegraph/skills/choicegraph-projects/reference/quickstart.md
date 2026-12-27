@@ -55,7 +55,7 @@ project without loading data, and says which files and columns are missing. For 
 $ choicegraph run . --sample 1000
 ```
 
-The terminal shows which step the run is in, and its memory ([more](https://cg.amarin.dev/stable/cli.html#run)). The time and
+The terminal shows which step the run is in, and its memory ([more](run-output.md#the-time-and-memory-of-each-step)). The time and
 memory of every step are in `run.log`. The first run takes longer: it makes a
 float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
 later runs ([more](https://cg.amarin.dev/stable/performance.html#compiled-kernels)). Leave `--sample 1000` out
@@ -113,8 +113,8 @@ line of a mistake. Put the project in Git first, and `git diff` shows what you c
 | the input files, and how a run goes | [`project.yaml`](packages.md#projects) |
 
 To try something and leave the models as they are, write it in `project.yaml`:
-[`steps:`](packages.md#changing-one-step) changes one step, and
-[`coefficients:`](packages.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
+[`steps:`](changing-a-project.md#changing-one-step) changes one step, and
+[`coefficients:`](changing-a-project.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
 Take the `# ` off a line to use it, and `choicegraph lint` says what it goes over.
 
 `choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from

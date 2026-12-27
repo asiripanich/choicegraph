@@ -61,7 +61,7 @@ fetch:
     command: curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"
 ```
 
-While one of the files is not there, `choicegraph lint`, a run and [the browser app](ui.md#before-a-run) name it with this
+While one of the files is not there, `choicegraph lint`, a run and [the browser app](ui-run.md#when-the-button-is-grey) name it with this
 command. choicegraph only shows the command and never runs it.
 
 In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
@@ -71,7 +71,7 @@ other's `inputs/`, and `NAME: null` takes one out.
 
 ### Over another project's inputs
 
-A [scenario](scenarios.md), and a project that [extends](packages.md#extending-another-project) another, write
+A [scenario](scenarios.md), and a project that [extends](changing-a-project.md#extending-another-project) another, write
 only what differs from the entry below. The keys they do not name stay:
 
 ```yaml
@@ -272,7 +272,7 @@ A constant is not an estimate. Calibration changes coefficients, never a constan
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.
 
-A project that [extends](packages.md) another uses every `constants.yaml` of the chain, and for a name
+A project that [extends](changing-a-project.md#extending-another-project) another uses every `constants.yaml` of the chain, and for a name
 given twice the nearest project wins; of a table, for a key. A project that holds only `costPerMile: 25` is a variant of
 its parent.
 

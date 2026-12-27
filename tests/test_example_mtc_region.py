@@ -158,7 +158,7 @@ def test_project_lints_clean(tmp_path, transit):
     assert not d.problems, d.problems
 
 
-def test_sample_draws_households_and_their_people(tmp_path):
+def test_sample_draws_households_and_their_people(tmp_path, monkeypatch):
     files = {}
     for name, df in {
         "households.csv": pl.DataFrame(
@@ -182,6 +182,13 @@ def test_sample_draws_households_and_their_people(tmp_path):
     assert region.sample(files, out, 5, seed=1) == (5, 10)  # again, over the first
     assert region.sample(files, out, None)[0] == 20  # everyone
 
+    def refused(there, here):
+        raise OSError(1314, "a required privilege is not held by the client")
+
+    monkeypatch.setattr(region.os, "symlink", refused)  # as Windows does for most users
+    region.sample(files, out, None)
+    assert not (out / "skims.omx").is_symlink() and (out / "skims.omx").samefile(files["skims.omx"])
+
 
 def test_a_downloaded_file_that_fails_its_check_is_downloaded_again(tmp_path):
     import hashlib
@@ -203,6 +210,29 @@ def test_a_downloaded_file_that_fails_its_check_is_downloaded_again(tmp_path):
     (cache / "a.bin").unlink()
     with pytest.raises(SystemExit, match="Downloaded twice"):
         network.fetch(cache, source.as_uri(), want)
+
+
+def test_a_busy_server_is_asked_again_and_a_missing_file_is_not(monkeypatch):
+    import urllib.request
+    from urllib.error import HTTPError
+
+    import pytest
+
+    network, waited, answers = sys.modules["network"], [], [503, 429, None, 404]
+
+    def urlopen(request, timeout):
+        code = answers.pop(0)
+        if code is not None:
+            raise HTTPError(request.full_url, code, "no", None, None)
+        return "the file"
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(network.time, "sleep", waited.append)
+    request = urllib.request.Request("https://example.org/a.bin")
+    assert network._answer(request) == "the file" and waited == list(network.WAITS[:2])
+    with pytest.raises(HTTPError):
+        network._answer(request)
+    assert len(waited) == 2
 
 
 def test_other_traffic_joins_the_loops_own_classes(tmp_path):

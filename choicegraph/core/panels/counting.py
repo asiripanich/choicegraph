@@ -20,6 +20,7 @@ from typing import TypeVar
 
 import numpy as np
 
+from ...kernels.worth import pays
 from ...machine import cores
 
 FEW = 200_000  # a table of fewer rows is added up with NumPy, in less time than it takes to load the compiled loops
@@ -62,7 +63,7 @@ def counted(asked: Sequence[Asked], keep: np.ndarray | None = None, weight: np.n
 
     def block(first: int, last: int) -> list[Counted]:
         some = _Some(last - first, None if keep is None else keep[first:last])
-        return [_block(a, first, last, some, weight, n >= FEW) for a in asked]
+        return [_block(a, first, last, some, weight, pays(n, FEW)) for a in asked]
 
     blocks = in_blocks(block, n, max(BLOCK, 8 * max(a.groups for a in asked)))
     out = blocks[0]
@@ -201,7 +202,7 @@ def led(parent: np.ndarray, above: np.ndarray, own: np.ndarray | None = None) ->
 
 def taken(codes: np.ndarray, table: np.ndarray) -> np.ndarray:
     """table[codes], for a table of flags."""
-    if len(codes) < FEW:
+    if not pays(len(codes), FEW):
         return table[codes]
     from .kernel import take
 

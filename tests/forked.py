@@ -9,10 +9,8 @@ spawned.
 What it hides is a process that needs something it does not import itself. So Windows and macOS spawn in the tests too, and
 on Linux the tests that take the fixture `spawned` (conftest.py) do, and a command that a test starts in a new Python."""
 
-import multiprocessing.forkserver
 import os
 import sys
-from multiprocessing.reduction import DupFd
 
 from choicegraph.machine import spawn
 
@@ -21,6 +19,8 @@ IMPORTED = ["choicegraph.core.parallel.blocks", "choicegraph.extensions.activity
 
 class _Process(spawn._Process):
     def __getstate__(self):  # as it is sent; the fork server has the environment and the console of when it started
+        from multiprocessing.reduction import DupFd  # which Windows does not have
+
         return {**self.__dict__, "environment": dict(os.environ), "console": {n: DupFd(n) for n in (1, 2)}}
 
     @staticmethod
@@ -41,5 +41,7 @@ class _Process(spawn._Process):
 def use() -> None:
     """From now on, this process forks what it would spawn."""
     if sys.platform == "linux":
+        import multiprocessing.forkserver
+
         multiprocessing.forkserver.set_forkserver_preload(IMPORTED)
         spawn._Context.Process = _Process

@@ -196,6 +196,9 @@ STUDY = {
 }
 
 
+shares_the_studies = pytest.mark.xdist_group("dashboard study")  # so that `city` is made once
+
+
 @pytest.fixture(scope="module")
 def city(tmp_path_factory):
     """The city with a study of a constant and a scenario: `limits`, whose drawn runs keep no rows, and `whole`, the
@@ -255,6 +258,7 @@ def share(of: pl.DataFrame, mode: str) -> float:
 
 
 @pytest.mark.slow
+@shares_the_studies
 def test_a_studys_side_has_the_range_of_its_draws_and_a_scenarios_that_of_its_change(city):
     own, short = studies.sides(city / "runs" / "limits", LOW)
     assert (own.name, own.scenario, own.draws, own.note) == ("limits", None, 4, "")
@@ -276,6 +280,7 @@ def test_a_studys_side_has_the_range_of_its_draws_and_a_scenarios_that_of_its_ch
 
 
 @pytest.mark.slow
+@shares_the_studies
 def test_the_nests_of_a_model_have_ranges_of_their_own(city):
     own, short = studies.sides(city / "runs" / "limits", {})
     groups, table = own.tables["tour_mode/groups"], own.tables["tour_mode"]
@@ -297,6 +302,7 @@ def test_the_nests_of_a_model_have_ranges_of_their_own(city):
 
 
 @pytest.mark.slow
+@shares_the_studies
 def test_for_everyone_the_ranges_are_those_of_the_studys_own_files(city):
     own, short = studies.sides(city / "runs" / "limits", {})
     written = pl.read_csv(city / "runs" / "limits" / "ranges" / "tour_periods.csv").filter(value="share")
@@ -318,6 +324,7 @@ def assert_same_sides(some: list[studies.Side], others: list[studies.Side]) -> N
 
 
 @pytest.mark.slow
+@shares_the_studies
 def test_a_study_that_keeps_its_runs_answers_any_filter_and_the_same(city):
     limits, whole = city / "runs" / "limits", city / "runs" / "whole"
     assert not kept.left(whole / "runs" / "base_001") and kept.left(limits / "runs" / "base_001")
@@ -332,6 +339,7 @@ def test_a_study_that_keeps_its_runs_answers_any_filter_and_the_same(city):
 
 
 @pytest.mark.slow
+@shares_the_studies
 def test_a_studys_sides_are_kept_until_its_runs_change(copy, monkeypatch, capsys):
     folder = copy / "runs" / "limits"
     first = studies.sides(folder, LOW)
@@ -345,6 +353,7 @@ def test_a_studys_sides_are_kept_until_its_runs_change(copy, monkeypatch, capsys
 
 
 @pytest.mark.slow
+@shares_the_studies
 def test_a_segment_that_changed_since_is_told_from_the_one_the_runs_have(copy, capsys):
     folder, file = copy / "runs" / "limits", copy / "segments.yaml"
     assert [(s["name"], s["runs"]) for s in study_runs.read(folder)["segments"]] == [
@@ -376,6 +385,7 @@ def test_a_segment_that_changed_since_is_told_from_the_one_the_runs_have(copy, c
 
 
 @pytest.mark.slow
+@shares_the_studies
 def test_a_study_stops_at_a_segment_that_does_not_work_on_its_first_run(copy, capsys):
     file = copy / "segments.yaml"
     file.write_text(file.read_text() + "words:\n  tours: period == 1\n")
@@ -388,6 +398,7 @@ def test_a_study_stops_at_a_segment_that_does_not_work_on_its_first_run(copy, ca
 
 
 @pytest.mark.slow
+@shares_the_studies
 def test_a_study_made_before_its_runs_left_tables_shows_its_summaries(copy):
     folder = copy / "runs" / "limits"
     now = studies.sides(folder, {})

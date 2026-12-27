@@ -82,7 +82,7 @@ bringing one of them in would take others further from the survey. Most rest on 
 - **Tours by park-and-ride and ridehail.** Some of their trips are by another mode than in the survey. Few people in the survey go this way.
 - **More cars out than there are.** In 3% of the homes, at some hour more cars are away than the home has. In the survey it is under 1%. Each
   person chooses a mode alone, as in ActivitySim, and does not see that the car is taken.
-- **Numbers that the survey hardly holds.** `calibrate` warns of 31 of the 213 shifts, because the targets [would hardly show it](calibration.md#does-anything-hold-this-shift) if they
+- **Numbers that the survey hardly holds.** `calibrate` warns of 31 of the 213 shifts, because the targets [would hardly show it](calibration-targets.md#does-anything-hold-this-shift) if they
   were far off. Most are for hours when few tours leave or end, and for places within 2 km. School tours that leave after 17:00 are 0.2% of all in the survey, and in the model
   almost none.
 - **Transit by the hour**, as the tickets show. We left it as it is, because the tickets are for the test.
