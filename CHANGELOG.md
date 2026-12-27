@@ -110,6 +110,8 @@ can change between releases, and no compatibility shims are kept.
   40,000, and one in the tables by zone alone, are now said to be that.
 - **A number like `1e-3` can be typed for a setting in the browser app.** It was refused ("the edit did not read back as meant"), though the
   files take it.
+- **The browser app says what to do when a model's terms are written between `[` and `]`** (`utilities: [p.a * x, p.b * y]`): give each a line of its
+  own to change them there. Before, it showed a Python error.
 
 ## 0.3.1 (2026-12-27)
 
