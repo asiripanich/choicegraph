@@ -60,7 +60,15 @@ from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import Summary
 from ..world.catalog import held_periods, held_skims, store_folders
-from ..world.inputs import SAMPLE_OPTION, InputDecl, input_problems, need_notes, need_problems, sample_file
+from ..world.inputs import (
+    SAMPLE_OPTION,
+    InputDecl,
+    input_problems,
+    need_notes,
+    need_problems,
+    rename_problems,
+    sample_file,
+)
 from ..world.model_files import model_files
 from ..world.store import parse_sample
 from .problems import Problem
@@ -514,11 +522,13 @@ def _check_loops(g: SystemGraph) -> None:
 
 
 def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options: dict) -> None:
-    """Whether the inputs hold what the steps read before any step writes it (g.needs)."""
+    """Whether the inputs hold what the steps read before any step writes it (g.needs), under the names rename: gives."""
     entries = dict(pdecl.inputs)
     if entries:  # the files the specs name (files:) fill their tables too
         g.make_details.append(lambda: need_notes(g.needs))
         entries.update(_spec_files(g, decl))
+    renamed = rename_problems(entries, decl, pdecl.root, options, pdecl.input_places)
+    g.problems += [Problem(p).located() for p in renamed]
     at = (entries, decl, pdecl.root, options, bool(pdecl.data), pdecl.input_places)
     needs = g.needs
     if pdecl.estimated is not None and not g.not_loaded:

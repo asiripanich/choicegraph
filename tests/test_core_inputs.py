@@ -228,27 +228,35 @@ def test_a_project_and_a_scenario_change_only_the_keys_they_name(child):
     )
 
 
+def said_of_renames(root: Path) -> list[str]:
+    """What the run refuses, line by line without the folder, once lint has said the same."""
+    with pytest.raises(DataError) as refused:
+        choicegraph.open(root)
+    lines = [line.partition("people.csv ")[2] for line in str(refused.value).splitlines()]
+    assert [p.partition("inputs.persons.rename: people.csv ")[2] for p in describe(root).problems] == lines
+    return lines
+
+
 def test_a_file_with_other_names_than_the_parents(child):
     """The parent's rename is for a column that this file does not have: it is left out when the file fills the table's
-    column otherwise."""
+    column otherwise. Lint and the run take the same files."""
     root = child("inputs: {persons: {file: people, rename: {id: person_id}}}\n")
     files = root.parent / "parent" / "inputs"
     people = pl.read_csv(files / "persons.csv")
     for name in ("id", "person_id"):  # renamed by this project, and as the table has it
         people.rename({"PERID": name}).write_csv(files / "people.csv")
-        assert rows(choicegraph.open(root), "persons")["person_id"].min() == 32
+        assert describe(root).problems == [] and rows(choicegraph.open(root), "persons")["person_id"].min() == 32
     people.rename({"PERID": "nr"}).write_csv(files / "people.csv")
-    with pytest.raises(
-        DataError, match=r"no columns \['PERID', 'id'\] to rename; it has nr, .* the column that is person_id"
-    ):
-        choicegraph.open(root)
+    parents, own = said_of_renames(root)
+    assert parents.startswith("has no 'PERID'; it has nr, ") and "Name the column that is person_id under" in parents
+    assert own.startswith("has no 'id'; ")
+    people.with_columns(id=pl.col("PERID")).write_csv(files / "people.csv")
+    (twice,) = said_of_renames(root)
+    assert twice.startswith("has two columns for person_id, PERID and id; take one rename out (PERID: null, ")
     pl.read_parquet(files / "households.parquet").rename({"TAZ": "home_zone_id"}).write_csv(files / "homes.csv")
     child("inputs: {households: homes}\n")  # a link is filled by the column of its name with _id, too
+    assert describe(root).problems == []
     assert rows(choicegraph.open(root), "households")["home_zone"].to_list()[:4] == [1, 2, 3, 1]
-    child("inputs: {persons: {file: people, rename: {id: person_id}}}\n")
-    people.with_columns(id=pl.col("PERID")).write_csv(files / "people.csv")
-    with pytest.raises(DataError, match="people.csv has two columns for person_id, PERID and id; take one rename out"):
-        choicegraph.open(root)
 
 
 def test_a_mistake_in_a_scenarios_entry_names_its_file(child):
@@ -277,7 +285,7 @@ def test_a_mistyped_key_is_named(tmp_path):
 def test_a_missing_option_or_file_or_column_says_so(tmp_path):
     with pytest.raises(SpecError, match="options \\['data'\\]"):
         choicegraph.open(project(tmp_path, INPUTS.replace("file: zones", "file: '{data}/zones'")))
-    with pytest.raises(DataError, match="no columns \\['NOPE'\\] to rename"):
+    with pytest.raises(DataError, match="zones.csv has no 'NOPE'; it has TAZ, .* the column that is zone_id under"):
         choicegraph.open(project(tmp_path, INPUTS.replace("TAZ: zone_id", "NOPE: zone_id")))
     (tmp_path / "inputs" / "zones.csv").unlink()
     with pytest.raises(DataError, match="zones.csv: the input file is not there"):
@@ -355,5 +363,5 @@ def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsy
 
 def test_lint_names_a_renamed_column_that_the_file_does_not_have(tmp_path):
     root = project(tmp_path, INPUTS.replace("INC: income", "INCO: income"))
-    (problem,) = [p for p in describe(root).problems if "rename" in p]
+    (problem,) = describe(root).problems  # and not that the file has no income, too
     assert "inputs.households.rename: households.parquet has no 'INCO'; did you mean 'INC'?" in problem

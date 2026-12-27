@@ -79,7 +79,8 @@ inputs:
 ```
 
 The other file may have other column names. A `rename:` for a column that it does not have is left out when the file has the
-table's own name for it, or when another `rename:` gives it. Otherwise it is an error, which lists the columns of the file.
+table's own name for it, or when another `rename:` gives it. Otherwise `lint` says so, with the closest column of the file or
+all of them.
 `choicegraph config PROJECT` shows each entry as the run reads it, and which file gave which part.
 
 ### What the models need from inputs

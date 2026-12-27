@@ -270,8 +270,10 @@ def load_inputs(
             path = table_file(d, root, options)
             df = read_input(path, d.comment)
         if df is not None and d.rename:
-            one = {link.name for link in world.decl.one_links(table)}
-            df = df.rename(renames(d, df.columns, one, f"{at}: {path}"))
+            names, wrong = renames(d, df.columns, world.decl, path)
+            if wrong:
+                raise DataError("\n".join(f"{at}.rename: {what}" for what in wrong))
+            df = df.rename(names)
         if df is not None and d.number_rows and entity.key not in df.columns:
             df = df.with_row_index(entity.key)
         if df is not None and entity.key in df.columns:
@@ -301,33 +303,40 @@ def load_inputs(
             kept[table] = df[entity.key]
 
 
-def renames(d: InputDecl, columns: Collection[str], links: Collection[str], where: str) -> dict[str, str]:
-    """Those of an entry's renames that a file with these columns takes. One for a column that the file does not have is
-    left out when the file fills the table's column (or its link, one of `links`) otherwise: a project that extends
-    another, or a scenario, may name a file with other names than the one the rename was written for."""
+def renames(d: InputDecl, columns: Collection[str], decl, file: Path | str) -> tuple[dict[str, str], list[str]]:
+    """Those of an entry's renames that a file with these columns takes, and what is wrong with the rest. One for a
+    column that the file does not have is left out when the file fills the table's column (or its link) otherwise: a
+    project that extends another, or a scenario, may name a file with other names than the one the rename was written
+    for."""
     takes = {a: b for a, b in d.rename.items() if a in columns}
     names = [takes.get(c, c) for c in columns]
+    links = {link.name for link in decl.one_links(d.table)}
 
     def filled(column: str) -> bool:  # as link_column has it
         link = column.removesuffix("_id")
         return column in names or (link in links and (link in names or f"{link}_id" in names))
 
-    missing = [a for a, b in d.rename.items() if a not in columns and not filled(b)]
-    if missing:
-        has = ", ".join([*list(columns)[:12], *(["..."] if len(columns) > 12 else [])])
-        raise DataError(
-            f"{where} has no columns {missing} to rename; it has {has}. Name the column that is "
-            f"{d.rename[missing[0]]} under rename:, or take that rename out ({missing[0]}: null, when another "
-            f"project.yaml gives it)"
+    has = ", ".join([*list(columns)[:12], *(["..."] if len(columns) > 12 else [])])
+    wrong = [
+        f"{file} has no {a!r}"
+        + near(
+            a,
+            columns,
+            f"; it has {has}. Name the column that is {b} under rename:, or take that rename out ({a}: null, when "
+            f"another project.yaml gives it)",
         )
-    for a, b in takes.items():
+        for a, b in d.rename.items()
+        if a not in columns and not filled(b)
+    ]
+    for b in dict.fromkeys(takes.values()):
         if names.count(b) > 1:
+            a = next(a for a in takes if takes[a] == b)
             other = next(c for c in columns if c != a and takes.get(c, c) == b)
-            raise DataError(
-                f"{where} has two columns for {b}, {a} and {other}; take one rename out ({a}: null, when another "
+            wrong.append(
+                f"{file} has two columns for {b}, {a} and {other}; take one rename out ({a}: null, when another "
                 f"project.yaml gives it), or that column out of the file"
             )
-    return takes
+    return takes, wrong
 
 
 def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[str, str]:
@@ -414,6 +423,31 @@ def file_columns(path: Path, comment: str | None) -> list[str] | None:
         return None  # a file lint cannot read is for the run to report
 
 
+def _there(d: InputDecl | None, root: Path, options: dict) -> tuple[Path, list[str]] | None:
+    """An entry's file and its columns, None when lint cannot see them."""
+    if d is None or d.file is None:
+        return None
+    try:
+        path = table_file(d, root, options)
+    except SpecError:
+        return None  # an option that is not set is reported with the entry
+    columns = file_columns(path, d.comment) if path.exists() else None
+    return None if columns is None else (path, columns)
+
+
+def rename_problems(
+    entries: dict[str, InputDecl], decl, root: Path, options: dict, places: Mapping[str, str] | None = None
+) -> list[str]:
+    """What the run would say of the rename: of the entries whose file is there. places: as in `parse_inputs`."""
+    out = []
+    for table, d in entries.items():
+        there = _there(d, root, options) if d.rename and table in decl.entities else None
+        if there is not None:
+            at = f"{(places or {}).get(table, 'project.yaml')}: inputs.{table}"
+            out += [f"{at}.rename: {what}" for what in renames(d, there[1], decl, there[0].name)[1]]
+    return out
+
+
 def need_problems(
     needs,
     entries: dict[str, InputDecl],
@@ -437,25 +471,17 @@ def need_problems(
                 f"project.yaml: inputs: no entry fills {table}, whose {names} are read first by {found[0].first}"
             )
             continue
-        if d.python is not None or d.file is None:
-            continue  # an adapter makes columns lint cannot see
-        try:
-            path = table_file(d, root, options)
-        except SpecError:
-            continue  # an option that is not set is reported with the entry
-        columns = file_columns(path, d.comment) if path.exists() else None
-        if columns is None:
+        there = _there(d, root, options) if d.python is None else None  # an adapter makes columns lint cannot see
+        if there is None:
             continue
-        for name in d.rename:
-            if name not in columns:
-                out.append(f"{at}.rename: {path.name} has no {name!r}{near(name, columns)}")
+        path, columns = there
         have = {d.rename.get(c, c) for c in columns}
         entity = decl.entities[table]
         if d.number_rows:
             have.add(entity.key)
         for n in found:
             column = link_column(d, n.column, have) if n.link else n.column
-            if column not in have:
+            if column not in have and column not in d.rename.values():  # rename_problems says why that one is missing
                 close = difflib.get_close_matches(column, sorted(have), n=1)
                 out.append(
                     f"{at}: {path.name} has no {column!r}, which {n.first} reads"

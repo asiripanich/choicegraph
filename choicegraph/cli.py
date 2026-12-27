@@ -498,8 +498,7 @@ def add_new(commands: argparse._SubParsersAction) -> None:
     of.add_argument(
         "--from",
         dest="source",
-        metavar="STARTER",
-        default="mtc",
+        metavar="STARTER",  # no default=: Python 3.11 lets a value that is the default stand beside --extends
         help="copy every file of this starter (mtc, sandag) or project folder (default mtc)",
     )
     of.add_argument(
@@ -512,8 +511,9 @@ def add_new(commands: argparse._SubParsersAction) -> None:
 
 def cmd_new(args) -> int:
     if args.extends is None:
-        folder = new.make(args.name, args.source)
-        about = f"a copy of {args.source}"
+        source = args.source or "mtc"
+        folder = new.make(args.name, source)
+        about = f"a copy of {source}"
         if (folder / "packages").is_dir():
             about += f"; its models and their coefficients are in {folder / 'packages'}"
     else:
