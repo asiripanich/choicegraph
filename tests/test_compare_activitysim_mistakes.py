@@ -695,6 +695,9 @@ MISTAKES = {  # what is changed in the project -> (file of its package, old, new
 }
 
 
+shares_the_import = pytest.mark.xdist_group("mistakes")  # so that `told` is made once
+
+
 @pytest.fixture(scope="module")
 def told(tmp_path_factory) -> tuple[int, str]:
     """The exit code and the report of the import of prototype_mtc's configs with all these mistakes in it."""
@@ -718,6 +721,7 @@ def told(tmp_path_factory) -> tuple[int, str]:
 
 
 @pytest.mark.slow
+@shares_the_import
 @pytest.mark.parametrize("mistake", MISTAKES)
 def test_each_mistake_in_an_imported_project_is_told_where_it_was_made(told, mistake):
     exit_code, said = told
@@ -725,6 +729,7 @@ def test_each_mistake_in_an_imported_project_is_told_where_it_was_made(told, mis
 
 
 @pytest.mark.slow
+@shares_the_import
 def test_mistakes_show_nowhere_else(told):
     """The other models choose the same, and so are the other columns."""
     _, said = told
