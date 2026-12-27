@@ -20,6 +20,7 @@ from typing import Any
 
 RAW = "https://raw.githubusercontent.com/asiripanich/choicegraph/"
 DECEMBER = "eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc"  # the commit that holds the videos of December 2026
+REMADE = "8b123a9422e5c7336ec3f9d90b6ec69420333ff7"  # that holds getting-started and read-a-model
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,6 @@ class Video:
     commit: str = DECEMBER  # that holds the file
     section: str = ""  # of the page, where it does not play near the top
     group: str = "videos"  # the list on videos.md that it stands in: _generated/showcase/GROUP.html
-    note: str = ""  # that the video does not say, under the player
 
     @property
     def src(self) -> str:
@@ -54,11 +54,10 @@ VIDEOS = (
     Video(
         "getting-started",
         "Getting started",
-        "3:02",
+        "3:22",
         "quickstart",
-        "Install it, run a model, read the results and try a change.",
-        "Recorded with choicegraph 0.1.0",
-        note="a new project has every file of the starter in it, for you to change.",
+        "Install it, run a model, follow a household through its day on a map, and try a change.",
+        commit=REMADE,
     ),
     Video(
         "import",
@@ -85,10 +84,10 @@ VIDEOS = (
     Video(
         "read-a-model",
         "Read and change a model",
-        "2:15",
+        "2:21",
         "models/spec",
         "Open the car ownership model, read one line of it, and change a few numbers.",
-        note="a new project has every model in it, so you change a file where it stands.",
+        commit=REMADE,
     ),
     Video(
         "explain",
@@ -410,12 +409,11 @@ def build(out: Path) -> None:
     lists: dict[str, list[str]] = {}
     for v in VIDEOS:
         up = "../" * v.page.count("/")  # from the page to the top of the site
-        note = f"<strong>Note:</strong> {escape(v.note)} " if v.note else ""
         player = f"""<figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="{up}_static/video/{v.name}.jpg"
  src="{v.src}" aria-label="Video: {escape(v.title)}, {v.length}"></video>
 <figcaption><strong>Video, {v.length}.</strong> {escape(v.about)} {escape(v.recorded)}; the voice is computer-generated,
-and every sentence is also on screen. {note}<a href="{up}videos.html">All videos</a></figcaption>
+and every sentence is also on screen. <a href="{up}videos.html">All videos</a></figcaption>
 </figure>
 """
         (out / f"video-{v.name}.html").write_text(player, encoding="utf-8")
@@ -435,11 +433,10 @@ def clips(names: list[str], up: str) -> str:
     drawn = []
     for name in names:
         v = known[name]
-        note = f"<br><em>Note:</em> {escape(v.note)}" if v.note else ""
         drawn.append(f"""<figure class="cg-clip">
 <a href="{up}{v.page}.html{v.section}" data-video="{v.src}" aria-label="Play the video: {escape(v.title)}, {v.length}">
 <img src="{up}_static/video/{v.name}.jpg" alt="" width="1280" height="720" loading="lazy"></a>
-<figcaption><strong>{escape(v.title)}</strong> <span>{v.length}</span>{note}</figcaption></figure>
+<figcaption><strong>{escape(v.title)}</strong> <span>{v.length}</span></figcaption></figure>
 """)
     return f'<div class="cg-clips">\n{"".join(drawn)}</div>\n'
 
