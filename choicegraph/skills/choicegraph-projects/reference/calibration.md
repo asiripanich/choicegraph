@@ -116,6 +116,7 @@ $ choicegraph calibrate work_modes
 pass 1: 13 of 20 target rows inside, the furthest gap at 9.22 tolerances (8.5 s)
   solved in 1.9 s (14 model calls): expects the furthest gap at 0.19 tolerances
 pass 2: 20 of 20 target rows inside, the furthest gap at 0.21 tolerances (8.0 s)
+...
 pass 2 is kept and run to the end, the run that is saved (9.9 s)
 done in 32.9 s after 2 passes: 20 of 20 target rows inside (every calibrated target row is inside its tolerance)
   shared ride: +0.4011
@@ -147,13 +148,13 @@ In `runs/work_modes/calibration/`:
 | file | what it holds |
 | --- | --- |
 | `report.html` | the picture above, the shifts, the cells, the passes and the watched summaries |
-| `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves |
+| `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves, and [how far off it could be](#does-anything-hold-this-shift) (`newton` only) |
 | `cells.csv` | each cell: model, the CSV that gives its value, name, index, alternative, value before and after |
 | `parameters.csv` | the parameter table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
 | `targets.csv` | each target row: target, tolerance, the [observations behind it](#how-sure-is-a-target) and their error, value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew |
 | `progress/` | what [`--resume`](#carry-on-a-calibration-that-stopped) goes on from |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
-| `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
+| `sensitivity.csv` | what one unit of each shift does to each target row, measured at the shifts kept (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the full runs drew it |
 | `about.json` | how it ended and what each target counts, for `choicegraph ui` |
 
@@ -227,18 +228,18 @@ last pass:
 ```console
 $ choicegraph calibrate work_modes
 ...
-pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)
+pass 2: 13 of 14 target rows inside, the furthest gap at 1.04 tolerances (3.0 s)
 ^C
 its 2 passes are kept: choicegraph calibrate work_modes --resume carries on from there
 
 $ choicegraph calibrate work_modes --resume
 ...
   carries on after pass 2, which is run once more
-pass 2: 13 of 14 target rows inside, the furthest gap at 1.08 tolerances (3.0 s)
-  solved in 0.7 s (5 model calls): expects the furthest gap at 1.01 tolerances
-pass 3: 13 of 14 target rows inside, the furthest gap at 1.03 tolerances (3.0 s)
+pass 2: 13 of 14 target rows inside, the furthest gap at 1.04 tolerances (3.0 s)
+  solved in 2.0 s (12 model calls): expects the furthest gap at 0.96 tolerances
+pass 3: 14 of 14 target rows inside, the furthest gap at 0.94 tolerances (2.9 s)
 ...
-done in 15.4 s after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)
+done in 12.0 s after 3 passes: 14 of 14 target rows inside (every calibrated target row is inside its tolerance)
 ```
 
 
@@ -323,6 +324,10 @@ sees both effects, then moves all the shifts together to make one sum as small a
 ```text
 sum over all target rows of   weight x (gap / tolerance) squared
 ```
+
+When the smallest sum leaves a row outside its tolerance and other shifts have every row inside, it takes the ones of those with the smallest sum.
+Before 0.3 it kept the smallest sum, and it measured only once how the targets answer the shifts. So a calibration made before may give other shifts
+when you run it again, most of all where its targets cannot all be met.
 
 So three things decide who gives way when not all targets can be met:
 
@@ -413,6 +418,47 @@ So a rare choice needs a far larger survey than a common one:
 
 </details>
 
+## Does anything hold this shift?
+
+
+A calibration can meet every target and still find the wrong number, when the targets would be met as well with another one. So
+at the end `newton` measures how far each shift **could be off**: how far it could go, the other shifts making up for it, before
+the target rows came out one tolerance further off. The report and `shifts.csv` say it for every shift, and `calibrate` warns of
+one that could be off by a quarter or more of the way between its limits:
+
+```text
+warning: the targets barely hold 1 of the 3 shifts: logsum (+0.1315, could be 0.51 off). Such a shift could be that far from its value, the others making up for it, before the target rows came out one tolerance further off. ...
+```
+
+We tried it on 5,000 households of the MTC starter, with targets made by a run whose shifts were known. All the target rows were met each
+time, and each shift came as near the right one as its column says:
+
+| what was moved | right | found | could be off |
+| --- | --- | --- | --- |
+| the constant of walk to transit | +0.40 | +0.42 | 0.03 |
+| the scale of the nest of car modes | +0.25 | +0.24 | 0.14 |
+| time in the vehicle, per minute | −0.0050 | −0.0057 | 0.0010 |
+| the first two miles to work, per mile | −0.30 | −0.26 | 0.07 |
+| the mode choice logsum in workplace location | +0.30 | +0.13 | **0.51** |
+
+For a shift it warns of, do one of these:
+
+- **Add a target that tells it from the others**, such as mode shares by distance for a coefficient of time.
+- **Give its cells one shift with others** that do the same job, with `group:` or in one entry.
+- **Leave it out**, and keep the value it was estimated at.
+
+A narrower `move:` only limits how wrong the shift can be. The targets hold it no better, and the warning stays.
+
+<details>
+<summary>What it is not</summary>
+
+It is not a standard error of the coefficient. It says how much the targets, at the tolerances you wrote, leave open near the shifts found. It takes the targets
+as right, and looks only at what the models' probabilities say. A target that is
+[counted from each rerun](#any-number-a-run-gives) counts by what the reruns have shown of it. Two shifts that do the same job are both named,
+as either could take the place of the other, as far as its limits let it.
+
+</details>
+
 ## Targets from a survey
 
 
@@ -454,7 +500,7 @@ Together they say [how sure each row is](#how-sure-is-a-target): the 7 taxi tour
 
 Here are the work tours of 2,000 San Francisco households, from ActivitySim's estimation example (a survey made with a
 model run, so it checks the tool, not how San Francisco travels). Six constants moved. Of 14
-modes, 7 were inside the tolerance before and 13 are after four passes, in 20 seconds:
+modes, 7 were inside the tolerance before and all are after three passes, in 20 seconds:
 
 
 ```console
@@ -463,10 +509,11 @@ work_modes: its target is from 2,124 tours of the survey project survey
 ...
   target work_modes: 14 rows (n 2,124; 7 held to twice their sampling error, wider than the tolerance), ...
 ...
-done in 20.3 s after 4 passes: 13 of 14 target rows inside (no move of the shifts brings the values nearer)
+done in 19.6 s after 3 passes: 14 of 14 target rows inside (every calibrated target row is inside its tolerance)
 ```
 
-The one outside is driving to a local bus: 0.3% in the survey and 1.4% in the model. No shift was given to it.
+The last to come inside is driving to a local bus: 0.3% in the survey and 1.3% in the model. No shift was given to it, so the others
+move a little further than they would have, to make room for it.
 
 **Expansion weights** go under `survey:`, by table. A count or a sum needs them, since it is of everyone:
 
@@ -561,6 +608,50 @@ have the choice: they need fewer passes and have no drawing noise.
 - **The link says which way.** If the number goes the other way than the link says, by more than its tolerance, the
   output names it. Check `direction:`, or whether something else moves the number.
 - **A model inside a loop** still cannot be calibrated: use a flow without the loop, `run: {flow: NAME}`.
+
+</details>
+
+## Coefficients other than constants
+
+`rows:` takes any coefficient: a nest's scale, or what a mile, a minute or a logsum weighs. The solve treats them as it does a constant.
+But a constant moves only its own alternative. These change **how people react**, so they also change what the model says of
+a new line, a toll or another year. Move one only when a target speaks about it, and set its limits:
+
+| coefficient | a target that holds it | limits |
+| --- | --- | --- |
+| distance to work or school | the lengths of those trips, in `bins:` | `bounds: [null, 0]`, and `move:` of a few tenths a mile |
+| a nest's scale | the shares inside the nest, for groups that differ in cars or income | none needed: it stays above 0 and no larger than the scale of the nest around it |
+| the size of a zone, by kind of job | jobs or workers by zone group and segment | `keep_sign: true`, and `move:` of about the size of the coefficients |
+| a mode choice logsum in another model | hard to find: shares of places by how well transit serves them | `bounds: [0, 1]` |
+| time and cost | best left alone | |
+
+**Leave time and cost as they were estimated.** Together they say what an hour is worth, which decides what a project is worth. Shares of today's modes say little about
+it: a time coefficient that is too weak and a constant that is too low give nearly the same shares. When the values you have are wrong,
+[estimate them](estimation.md) on a survey of what people chose. When you must move them, move both by one ratio in a scenario, or keep time within a small `move:` and compare
+the value of time before and after.
+
+```yaml
+parameters:
+  - rows: {tour_mode_choice: "ASC_*[work/WALK_*]"}
+    name: walk to transit
+  - rows: {tour_mode_choice: "mu[AUTO]"}           # stays between 0 and 1 by itself
+    name: nest of car modes
+  - rows: {workplace_location: {re: "^dist_(0_1|1_2)$"}}
+    move: [-0.3, 0.3]                               # per mile
+    bounds: [null, 0]
+    name: a mile to work
+```
+
+Then read [how far each shift could be off](#does-anything-hold-this-shift).
+
+<details>
+<summary>Why the limits matter more here</summary>
+
+- **The default range is made for constants.** `move: [-5, 5]` is wide for a constant and has no meaning for a coefficient of minutes, where 0.01 is a lot. The
+  warning of a shift that nothing holds compares with the limits, so it is only as good as they are.
+- **Mind the unit.** A shift is written with six decimals. For a distance in metres that is too coarse: write the spec in kilometres or miles.
+- **Two nests, one inside the other,** that both move are kept apart: their scales can meet halfway between the values they have now. Lint says how far each may go.
+  With one entry and `group: one` they move together.
 
 </details>
 
@@ -802,7 +893,8 @@ first of them meets its limit.
 | `link:` | the target rows the entry's shifts move: needed for a target that is [counted from each rerun](#any-number-a-run-gives), and for `method: log_ratio` (below) |
 
 A shift moves all its cells by the same number, so its range is the tightest of what `move:`, `bounds:` and
-`keep_sign:` leave for any of its cells. A cell that is outside `bounds:` in its file is an error.
+`keep_sign:` leave for any of its cells. A cell that is outside `bounds:` in its file is an error. The scale of a nest (`mu[NEST]`) stays
+above 0 and no larger than that of the nest around it, whatever the entry says.
 
 </details>
 
@@ -936,7 +1028,7 @@ A file can keep a block for each method and switch `use:`. An option of a block 
 
 | `newton:` option | unless given | what it says |
 | --- | --- | --- |
-| `max_calls` | 60 | model calls the moves of a solve may take, after the one call for each shift that measures what it does |
+| `max_calls` | 60 | model calls the moves of a solve may take, besides the one call for each shift each time it measures what they do |
 
 | `log_ratio:` option | unless given | what it says |
 | --- | --- | --- |
@@ -1105,11 +1197,14 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
    has no drawing noise, and a new set of coefficients changes it in a fraction of a second, with no rerun.
 4. **The solve.** All shifts move together to bring all target rows as near as they get, counted in tolerances
    (a damped Gauss-Newton least squares, inside the limits). One model call for each shift measures what the
-   shift does to every row; a few more refine it. This is `newton`; [methods](#methods) has the other two.
+   shift does to every row; a few more refine it. When no move helps any more and a row is still outside its tolerance, it
+   measures once more from there, and goes on if that shows a better move. The closest fit on the whole may still leave a row just outside.
+   When other shifts have every row inside, it takes the closest of those. This is `newton`; [methods](#methods) has the other two.
 5. **The next pass** reruns with the solved shifts. What the rerun shows that the calls could not see (choices
    upstream of the models that moved too) is learned and allowed for in the next solve.
 6. **The end of the run.** The pass that is kept runs on from where it stopped to the end of the run, and is
-   saved. When an earlier pass is the one kept, its shifts are run once more from the checkpoint to the end.
+   saved. When an earlier pass is the one kept, its shifts are run once more from the checkpoint to the end. Before that, one
+   more call for each shift measures [how far the targets hold it](#does-anything-hold-this-shift).
 
 </details>
 
@@ -1119,7 +1214,7 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
   mode of their tour are [counted from each rerun](#any-number-a-run-gives), which needs a `link:`. Lint names such a target; `objective: false` only reports it.
 - **Road times are held.** There is no calibration to counts, vehicle distance or matrices yet.
 - **Not estimation.** The shifts are calibrated to aggregate targets, with no standard errors. Many shifts against few target
-  rows follow noise: keep shifts fewer than target rows, and set limits.
+  rows follow noise: keep shifts fewer than target rows, set limits, and read [how far each could be off](#does-anything-hold-this-shift).
 
 <details>
 <summary>The other limitations</summary>
