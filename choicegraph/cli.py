@@ -471,21 +471,23 @@ def cmd_calibrate(args) -> int:
             previous.restore()
             if kept:
                 print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
-            _say_resume(folder, cal.name, name, began)
+            _say_resume(folder, cal, name, began, args.passes)
         return 1
     finally:
         saved.close()
     return 0
 
 
-def _say_resume(folder: Path, name: str, run: str, began: str) -> None:
+def _say_resume(folder: Path, cal: calibration.Calibration, run: str, began: str, asked: int | None) -> None:
     """After a calibration that began then has stopped: how to carry on, when a pass of it was done."""
     try:
         done = Progress.read(folder)
     except SpecError:
         return
     if done is not None and done.reason in GOES_ON and done.when >= began:
-        how = f"choicegraph calibrate {name} --resume" + (f" --name {run}" if run != name else "")
+        how = f"choicegraph calibrate {cal.name} --resume" + (f" --name {run}" if run != cal.name else "")
+        if asked and done.passes >= cal.passes:  # without it, no pass would follow
+            how += f" --passes {asked}"
         passes = "1 pass is" if done.passes == 1 else f"{done.passes} passes are"
         show(f"its {passes} kept: {mark('next', how)} carries on from there")
 

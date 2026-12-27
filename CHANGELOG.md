@@ -112,6 +112,9 @@ can change between releases, and no compatibility shims are kept.
   files take it.
 - **The browser app says what to do when a model's terms are written between `[` and `]`** (`utilities: [p.a * x, p.b * y]`): give each a line of its
   own to change them there. Before, it showed a Python error.
+- **A calibration that was started with a larger `--passes` than its file allows, and stopped, carries on where it was.** `--resume` alone, which the
+  command and the app's "Carry on" button named, goes by the file's `passes:`, so it made no other pass when more than those were done. Both now give the
+  number of passes too.
 
 ## 0.3.1 (2026-12-27)
 

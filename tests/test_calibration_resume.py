@@ -92,6 +92,15 @@ def test_a_calibration_that_carries_on_ends_where_one_that_never_stopped_does(ci
     assert (_files(city), _passes(city)) == (files, passes)
 
 
+def test_one_stopped_past_the_passes_of_its_file_says_how_many_to_allow(city, capsys, monkeypatch):
+    _tighter(city)
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text(file.read_text() + SHORT["newton"] + "passes: 1\n")
+    _stop_after(monkeypatch, 2)
+    assert main(["calibrate", "modes", str(city), "--passes", "3", *OPT]) == 130
+    assert "choicegraph calibrate modes --resume --passes 3 carries on from there" in capsys.readouterr().out
+
+
 @pytest.fixture()
 def two(city, capsys):
     """A calibration that used up the two passes it was allowed."""

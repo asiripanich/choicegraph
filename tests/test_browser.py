@@ -21,6 +21,7 @@ import calibration_city
 import dashboard_city
 import day_project
 from choicegraph.cli import main
+from choicegraph.core.calibration import calibrate
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.ui.server import App
@@ -744,6 +745,26 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     page.get_by_role("button", name="Start the calibration").click()  # it asks before it replaces the result
     page.get_by_role("button", name="Replace runs/modes").wait_for()
     assert page.url.endswith("#run/calibrate/modes")
+
+
+def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(to_calibrate, page, monkeypatch):
+    city = to_calibrate.workspace.root
+    summaries = city / "packages" / "travel" / "models" / "summaries.yaml"
+    summaries.write_text(summaries.read_text().replace("tolerance: 0.005", "tolerance: 0.000001"))
+    with (city / "calibrations" / "modes" / "calibration.yaml").open("a") as f:
+        f.write("method: {use: newton, newton: {max_calls: 5}}\npasses: 1\n")
+    made = calibrate.Pass.__init__
+
+    def init(self, project, at, values, number=1):
+        if number > 2:
+            raise KeyboardInterrupt  # Ctrl-C as the third pass starts
+        made(self, project, at, values, number)
+
+    monkeypatch.setattr(calibrate.Pass, "__init__", init)
+    assert main(["calibrate", "modes", str(city), "--passes", "9"]) == 130
+    go(page, to_calibrate, "run/calibrate/modes")
+    page.get_by_role("button", name="Carry on from pass 2").click()
+    page.get_by_text("calibrate modes --resume --passes 4").first.wait_for()  # without --passes no pass would follow
 
 
 # ------------------------------------------------------------------ the demo of the docs site (scripts/ui_demo)
