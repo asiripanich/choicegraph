@@ -680,7 +680,7 @@ def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
 
 
 def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrated, page):
-    city, app = calibrated.workspace.root, calibrated
+    city, app = calibrated.answers.workspace.root, calibrated
     targets = pl.read_csv(city / "runs/tight/calibration/targets.csv").filter(pl.col("objective"))
     met = targets["inside"].sum()
     go(page, app, "results")
@@ -955,7 +955,7 @@ def looped(tmp_path):
 
 
 def test_the_limits_of_a_loop_are_typed_on_its_page(looped, page):
-    project = looped.workspace.root / "project.yaml"
+    project = looped.answers.workspace.root / "project.yaml"
     before = project.read_bytes()
     go(page, looped)
     head = page.locator(".loop-head")
@@ -990,13 +990,13 @@ def test_a_limit_of_a_loop_typed_while_the_one_before_is_saved_is_the_one_kept(l
     written = edits_of(looped, monkeypatch)
     go(page, looped, "loop:demand_supply")
     type_over(page, written, page.get_by_label("Most passes of loop demand_supply"), typed, "1 number changed")
-    project = looped.workspace.root / "project.yaml"
+    project = looped.answers.workspace.root / "project.yaml"
     assert f"max_iterations: {typed[-1]}\n" in project.read_text(encoding="utf-8")
 
 
 def test_a_limit_being_typed_stays_when_another_program_changes_it(looped, page, monkeypatch):
     """The page says what the number was when the typing began, by which the app refuses the edit (test_ui_loops.py)."""
-    ws, asked = looped.workspace, []
+    ws, asked = looped.answers.workspace, []
     monkeypatch.setattr(ws, "edit", lambda step, file, op, args: asked.append(args) or {"changes": ws.changes()})
     go(page, looped, "loop:demand_supply")
     box = page.get_by_label("Most passes of loop demand_supply")
@@ -1521,7 +1521,7 @@ def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody,
     page.get_by_role("heading", name="No finished runs yet").wait_for()
     page.get_by_role("button", name="Make the first run on the Run screen").click()
     page.get_by_role("heading", name="Run order").wait_for()
-    day_project.run(nobody.workspace.root)
+    day_project.run(nobody.answers.workspace.root)
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Households").click()
     page.get_by_role("heading", name="No households").wait_for()
     sees(page, "The run base has no households to look at.")
