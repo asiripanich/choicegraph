@@ -497,6 +497,7 @@ def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
     """The segment has income < 60000, which 60000 itself is not in."""
     go(page, app, "compare?base=base&runs=short_walks")
     page.get_by_label("Saved segment").select_option("low_income")
+    page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()  # the page is drawn again
     page.get_by_role("button", name="Change the filter income < 60000").click()
     page.get_by_role("textbox", name="From").fill("20000")
     page.get_by_text("income >= 20000 and income < 60000").wait_for()
