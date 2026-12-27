@@ -111,6 +111,7 @@ def test_memory_is_in_bytes():
     assert all(10e6 < n < 1e12 for n in m)
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS also counts memory that was freed and is kept for reuse")
 def test_memory_that_was_asked_for_and_never_touched_is_not_counted():
     before = memory()
     asked = np.zeros(200_000_000, dtype=np.uint8)

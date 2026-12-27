@@ -18,8 +18,8 @@ can change between releases, and no compatibility shims are kept.
 - **On Windows a run's memory is what it holds in RAM**, as on Linux. The memory columns, the `memory:` line and `run.log` also counted memory that
   libraries ask for and never use, about 0.3 GB for each process, so a small run seemed to need twice what it does on Linux. A Windows
   from before September 2023 cannot tell the two apart and still shows the larger figure.
-- **A whole region was run on Windows**: 2.9 million households in 25 minutes and 4.4 GB on 4 cores, with the choices of Linux
-  ([figures](docs/performance.md#windows)).
+- **A whole region was run on Windows**: 2.9 million households in 25 minutes and 4.4 GB on 4 cores, or 93 minutes and 6.0 GB
+  with the roads in three passes, with the choices of Linux ([figures](docs/performance.md#windows)).
 - **`examples/mtc_region/build.py` waits for a busy server** and asks it again for some minutes, where it stopped before, and on Windows it no longer
   needs the right to make symbolic links.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
@@ -211,7 +211,7 @@ can change between releases, and no compatibility shims are kept.
   pulls. These were refused before.
 - **How far off a shift could be.** At the end a calibration measures how far each shift could go, the others making up for it, before the
   targets showed it, writes it to `shifts.csv` and the report, and warns of a shift that the targets barely hold
-  ([Does anything hold this shift?](docs/calibration.md#does-anything-hold-this-shift)).
+  ([Does anything hold this shift?](docs/calibration-targets.md#does-anything-hold-this-shift)).
 - **A closer fit when targets pull apart.** While a row is outside its tolerance, the `newton` method measures again before it says that nothing helps
   any more. It measures with a nudge of 0.001 in place of 0.1, which was too large for a coefficient of minutes or miles. On 80 test problems with
   targets that cannot all be met, the sum it lowers ended up to 4.9% above the lowest there is, and now at most 0.3%. And when the smallest sum leaves a
@@ -219,7 +219,7 @@ can change between releases, and no compatibility shims are kept.
   most where its targets cannot all be met.
 - **A nest's scale stays valid by itself.** A shift of `mu[NEST]` goes no lower than 0.01 and no higher than the scale of the nest around it. Before, a calibration
   that went past stopped with an error unless the entry had limits. The docs now say
-  [which targets and limits](docs/calibration.md#coefficients-other-than-constants) coefficients other than constants need.
+  [which targets and limits](docs/calibration-targets.md#coefficients-other-than-constants) coefficients other than constants need.
 - **Carry on a calibration that stopped**: `choicegraph calibrate NAME --resume` goes on from the last pass, after Ctrl-C, a failure or a killed
   process, and ends in the same coefficients as one that never stopped. With `--passes` it gives more passes to one that used them up. When a target
   has changed since, it starts from the best shifts so far.
@@ -254,7 +254,7 @@ can change between releases, and no compatibility shims are kept.
 - **A model's file says less.** `model:`, `coefficients:` and `alternatives:` are needed only where they add something, and a sample of zones
   needs no spec of its own ([Sampling alternatives](docs/models/spec.md#sampling-alternatives)). Models choose as before.
 - **A few coefficients can stand in `project.yaml` or a scenario**, without a CSV
-  ([Changing a few coefficients](docs/concepts/packages.md#changing-a-few-coefficients)).
+  ([Changing a few coefficients](docs/concepts/changing-a-project.md#changing-a-few-coefficients)).
 - **`inputs:` and `constants.yaml` of a scenario, and of a project that extends another, hold only what changes.** The rest stays, and `null`
   takes a key or a table out.
 - **`estimate NAME --accept` writes the fitted values into the CSV beside the model** when that file is the project's own, as
@@ -267,14 +267,14 @@ can change between releases, and no compatibility shims are kept.
 
 - **The Households tab follows one household of a saved run through its day**, on a map and a timeline, with the chance of every choice. Open
   a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
-  likely choices of the run ([Households](docs/ui.md#households)). The demo in the docs has the tab too, with nine households.
+  likely choices of the run ([Households](docs/ui-results.md#households)). The demo in the docs has the tab too, with nine households.
 - **`map:` in `project.yaml` names a GeoJSON file with the shapes of the zones**, and the map of the tab draws them. Without it each zone is a dot.
   No run reads the file, and the runs that you have show the shapes too ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
 - **What a run needs for the tab:** its tables, so not `save: {state: false}`, and whole choices, so not `--mode fractional`. With
   `method: monte_carlo` the tab does not say what would have changed a choice. Three derived columns
   of the trips, which no model reads, tell it more: `minutes`, how long a trip takes; `uses_car`, whether it takes a car of the household; and
   `clock`, the hour at which a period begins that is not an hour long. The MTC starter now has `minutes` and `uses_car`, the SANDAG starter
-  `uses_car` and `clock` ([What a project can tell the page](docs/ui.md#what-a-project-can-tell-the-page)).
+  `uses_car` and `clock` ([What a project can tell the page](docs/ui-results.md#what-a-project-can-tell-the-page)).
 - **A loop has its own page**, opened by clicking it in the run order, where its two limits are edited: its most passes (`max_iterations`) and the share of demand it stops under
   (`until: {demand_change}`, typed in percent). The numbers are changed where they stand in `run:` of project.yaml, listed with your other
   changes, and undone like them.
@@ -287,7 +287,7 @@ can change between releases, and no compatibility shims are kept.
 - **What people could choose**, beside what they chose: a switch on the Compare tab shows, for each option of a decision and each group of its
   choosers, how many it was available to and how many chose it. Count only the options with a 5% chance or more, group by any column of
   the choosers, their person or their household, and narrow it with the filters of the tab
-  ([What people could choose](docs/ui.md#what-people-could-choose)). It is worked out from a saved run, so nothing has to be run again.
+  ([What people could choose](docs/ui-results.md#what-people-could-choose)). It is worked out from a saved run, so nothing has to be run again.
 - **Compare uncertainty studies** on the Compare tab: a card says what each study takes as uncertain, side by side, and the Values view shows
   the range of every value, over the draws of a study or over seeds. Click a row of an open decision to see each run as a dot, and what moves it.
 - **What you type is what is kept.** A setting typed over while the one before was being saved could write a number nobody typed (7 and then 20 gave 70), and
@@ -537,7 +537,7 @@ they refuse, as a setting of its school escorting changed. Import ActivitySim co
 - `choicegraph compare activitysim ASIM_OUTPUT PROJECT` lists every choice a project makes that ActivitySim did not, model by
   model. It runs each model from a finished ActivitySim 1.6 run's own tables with ActivitySim's random numbers, so no
   difference is chance, and it names ActivitySim's own faults where they are the cause
-  ([how](docs/import-activitysim.md#6-check-that-it-chooses-the-same)).
+  ([how](docs/import-check.md#check-that-it-chooses-the-same)).
 - It ends with 0 only when nothing is left to look into: all that was compared is the same, but for rounding and faults of ActivitySim's
   own, and the first lines say how many models were not compared. So a script can check an import after each change.
 - It ends with 1 also for a model that the project lacks, a step of the project's own that changes ActivitySim's columns or what a compared

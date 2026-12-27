@@ -10,7 +10,8 @@ Read them when a page uses a word you want to understand better. You don't need 
 | [Micro and fractional runs](micro-fractional.md) | a model runs on single households, or on weighted groups that get choice shares; the ActivitySim starters run on individuals only | micro simulation only |
 
 How a project is put together (`project.yaml`, packages and extensions) is on
-[Projects and packages](packages.md). Why the design makes runs faster is on
+[Projects and packages](packages.md), and how to change one without editing its models on
+[its own page](changing-a-project.md). Why the design makes runs faster is on
 [Why choicegraph is faster](../why-faster.md).
 
 ```{toctree}

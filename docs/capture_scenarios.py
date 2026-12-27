@@ -1,4 +1,4 @@
-"""Capture the output that docs/scenarios.md, docs/segments.md, docs/studies.md and docs/cli.md show of one project run many
+"""Capture the output that docs/scenarios.md, docs/segments.md, docs/studies.md, docs/cli.md and docs/run-output.md show of one project run many
 times: scenarios beside their base, seeds, and a study.
 
     python docs/capture_scenarios.py DATA OUT_DIR [--study]

@@ -12,18 +12,20 @@ state: there is no year anywhere.
 Read a reference page when you need its rules, not all of them first:
 
 - `reference/quickstart.md`: install, make a project, bring data, run, read the results (the MTC example, end to end).
-- `reference/packages.md`: every key of `project.yaml`, `extends:`, changing one step or a few coefficients, what a run keeps, `package.yaml` and step files.
+- `reference/packages.md`: every key of `project.yaml`, the run order, `package.yaml` and step files; `reference/changing-a-project.md`:
+  `steps:` for one step, `coefficients:` for a few values, `extends:` for another project's files.
+- `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
-- `reference/scenarios.md`: write a scenario, run it with several seeds, compare it with the base, warm starts.
-- `reference/segments.md`: name a part of the population, and compare runs for it.
-- `reference/studies.md`: how sure a result is: run the project many times with uncertain numbers drawn.
+- `reference/scenarios.md`: write a scenario, run it with several seeds, compare it, warm starts; `reference/segments.md`: compare
+  runs for a part of the population; `reference/studies.md`: how sure a result is, from many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
-- `reference/calibration.md`: targets, `calibrations/NAME/calibration.yaml`, `choicegraph calibrate`, examples and limits.
-- `reference/estimation.md`: fit coefficients to what a survey's people chose with `choicegraph estimate` (experimental).
+- `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
+  how sure one is, several models, a loop; `reference/calibration-file.md`: every key of `calibration.yaml`, and how it works.
+- `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
+  `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
-- `reference/ui.md`: the browser app, `choicegraph ui`: what it shows, what it writes and how to reach it (experimental).
-- `reference/commands.md`: every `choicegraph` command with its options.
+- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-run.md`, `reference/ui-results.md`: its tabs.
 
 ## Steps
 
@@ -214,18 +216,18 @@ were estimated. Lint names a target value no model can choose; fix it, as the ro
 own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models'
 choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour
 cannot be calibrated yet. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table, and a
-model inside a loop needs `run: {flow: NAME}` naming a flow without the loop (`reference/calibration.md`).
+model inside a loop needs `run: {flow: NAME}` naming a flow without the loop (`reference/calibration-targets.md`).
 
-In a project with a demand and supply loop, a pass holds the road and transit times fixed. Run the loop first and
-lay its newest skims over the project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of
-the skims), then calibrate with `run: {flow: NAME}`, a flow without the loop, and run the loop with the scenario.
+In a project with a demand and supply loop, a pass holds the road and transit times fixed. Run the loop first and lay its newest skims over the
+project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of the skims), then calibrate with `run: {flow: NAME}`, a
+flow without the loop, and run the loop with the scenario.
 
 ## An estimation
 
 `choicegraph estimate NAME` (experimental) finds the coefficients that make what a survey's people chose most likely:
 plain and nested logit, with nest scales, size weights and destinations, and also tour scheduling, `cdap`, joint tour
-participation, trip destination, vehicle type and vehicle allocation (`reference/estimation.md`; for tours, read "Tours in
-rounds" and "What it cannot do yet" first, and for vehicles "Vehicles").
+participation, trip destination, vehicle type and vehicle allocation. Read "What it cannot do yet" in `reference/estimation.md` first,
+and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estimation-models.md`.
 
 1. The survey is a small project of its own that `extends:` yours. Its `inputs:` name the survey's tables, with the
    observed choices as columns, and the columns that an earlier model would have chosen (a work zone, a tour's start).
@@ -273,26 +275,24 @@ The choices are the same in one piece, in blocks or on several workers.
 
 ## When a run fails
 
-- **Run `choicegraph lint PROJECT` first**, then read the error. `lint` loads no data, so it cannot see a wrong value or
-  threshold, and it checks skim names only once the skim store is there (the first run or `choicegraph compile` makes it).
-  The error names the step, and the file and line of a spec problem. A run stops before
-  any model runs when an input is wrong (a missing column, a code that is not declared, a link to a row that
-  does not exist): fix the data or `inputs:` (`rename:`), not the model.
-- **A chooser with no available alternative, or a blank utility,** stops the run and names the model and the
-  chooser (blank terms are also written to `blank_utilities/MODEL.parquet` in the run folder). Fix the
-  `availability:` rule or the missing data. Do not add a large negative constant to make it go away.
-- **`FAILED in block 1, step 28 of 46: ...`** names the step and, when the project's own Python raised it, the file and
-  line. `run.log` in the run's folder ends with the whole traceback and holds every step of every block.
+- **Run `choicegraph lint PROJECT` first**, then read the error. `lint` loads no data, so it cannot see a wrong value or threshold, and it
+  checks skim names only once the skim store is there (the first run or `choicegraph compile` makes it). The error names the step, and the
+  file and line of a spec problem. A run stops before any model runs when an input is wrong (a missing column, a code that is not declared,
+  a link to a row that does not exist): fix the data or `inputs:` (`rename:`), not the model.
+- **A chooser with no available alternative, or a blank utility,** stops the run and names the model and the chooser (blank terms are also
+  written to `blank_utilities/MODEL.parquet` in the run folder). Fix the `availability:` rule or the missing data. Do not add a large
+  negative constant to make it go away.
+- **`FAILED in block 1, step 28 of 46: ...`** names the step and, when the project's own Python raised it, the file and line. `run.log` in
+  the run's folder ends with the whole traceback and holds every step of every block.
 - **Out of memory** (`died (exit code -9)`). Run with `--memory` below what the machine has; look at the peak printed per step, and
   `reference/workers-memory-chunks.md`.
-- **A model that does not move when a coefficient changes** is usually read from a different file than
-  the one edited: `choicegraph lint PROJECT --verbose` lists the files the project replaces, and `choicegraph config PROJECT`
-  the coefficient rows, constants and settings it changes.
-- **Last resort:** `skip_failed_households` in `project.yaml` (or `--option skip_failed_households=0.01%`; a
-  count such as `10` also works) lets a run go on without the households whose chooser has no alternative or
-  blank utilities, up to that limit. Use it only when the user agrees. The run says how many it left out, and
-  `outputs/skipped_households.parquet` lists each with the clause that left nothing: report the count, and
-  say that the skipped households are not a random sample.
+- **A model that does not move when a coefficient changes** is usually read from a different file than the one edited: `choicegraph lint
+  PROJECT --verbose` lists the files the project replaces, and `choicegraph config PROJECT` the coefficient rows, constants and settings it
+  changes.
+- **Last resort:** `skip_failed_households` in `project.yaml` (or `--option skip_failed_households=0.01%`; a count such as `10` also works)
+  lets a run go on without the households whose chooser has no alternative or blank utilities, up to that limit. Use it only when the user
+  agrees. The run says how many it left out, and `outputs/skipped_households.parquet` lists each with the clause that left nothing: report
+  the count, and say that the skipped households are not a random sample.
 
 ## Tell the user
 

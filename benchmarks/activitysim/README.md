@@ -67,13 +67,6 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 - stmchoice timings exclude Python start-up. ActivitySim timings exclude its upstream models. The `process_wall_s` column in `summary.csv` includes start-up for both.
 - The full 23-mode model was only run in ActivitySim.
 
-## Run time and memory of every model
-
-`results/mtc_time_memory.json` holds the whole starter MTC project timed against
-ActivitySim 1.6.0 on an idle Linux machine, and the docs' performance page shows it.
-`scripts/mtc_time_memory_chart.py` redraws its charts. The script that ran the timings
-is not kept here.
-
 ## What is in this folder
 
 - `choicegraph_spec/`: the MTC-lite tour mode model for the `choicegraph` package (used by `scripts/bench_stm.sh`).
@@ -125,7 +118,7 @@ rerun them.
 
 `choicegraph compare activitysim ASIM_OUTPUT PROJECT` holds any project against a finished ActivitySim run, with
 ActivitySim's own tables and random numbers
-([how](../../docs/import-activitysim.md#6-check-that-it-chooses-the-same)). It needs no script from this folder.
+([how](../../docs/import-check.md#check-that-it-chooses-the-same)). It needs no script from this folder.
 
 `scripts/sandag_replay.py` does the same for the SANDAG starter alone, from the tables that SANDAG's example repository
 holds. It stays because the command cannot do two things that starter needs: draw the destination samples in

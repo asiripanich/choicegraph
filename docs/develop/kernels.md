@@ -126,3 +126,16 @@ is the memory the kernels exist to avoid. Reasons, which need term values, take 
 NumPy path for any chunk that holds a chooser whose reasons the run keeps.
 
 </details>
+
+## Where compiled kernels are kept
+
+In one folder that every project and every choicegraph version shares ([which](../performance.md#compiled-kernels)).
+
+A kernel written from a spec is named by its own text, so an upgrade or a
+scenario that does not change it does not compile it again, and one not loaded for 30 days is removed. Another model of CPU compiles
+its own. Scenarios that start together compile each kernel once: the others wait for it under a lock on a file
+beside the kernel's source. The hand-written kernels are there too, in `numba`.
+
+Only you can use the folder: it is made with mode 0700, and choicegraph refuses one that belongs to another user. Windows has no such
+mode: there the folder is private because it is in your user folder, so set `CHOICEGRAPH_CACHE` only to a folder that nobody else
+can write to. When the folder cannot be made, `choicegraph-<user id>` in the temporary folder is used.
