@@ -302,8 +302,8 @@ def type_over(page, written, box, typed: list[str], first_saved: str) -> None:
 
 def types_over(app, page, city, monkeypatch, label: str, was: str, typed: str) -> None:
     """Type a number in a cell of the table, and -0.7 over it while the first is being saved: -0.7 is the one kept."""
-    go_on, edit = threading.Event(), app.workspace.edit
-    monkeypatch.setattr(app.workspace, "edit", lambda *a: go_on.wait(10) and edit(*a))
+    go_on, edit = threading.Event(), app.answers.workspace.edit
+    monkeypatch.setattr(app.answers.workspace, "edit", lambda *a: go_on.wait(10) and edit(*a))
     go(page, app, "travel.tour_mode")
     cell = page.get_by_label(re.compile(f"^{label}"))
     cell.click()
@@ -771,7 +771,7 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
 
 
 def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(to_calibrate, page, monkeypatch):
-    city = to_calibrate.workspace.root
+    city = to_calibrate.answers.workspace.root
     summaries = city / "packages" / "travel" / "models" / "summaries.yaml"
     summaries.write_text(summaries.read_text().replace("tolerance: 0.005", "tolerance: 0.000001"))
     with (city / "calibrations" / "modes" / "calibration.yaml").open("a") as f:
