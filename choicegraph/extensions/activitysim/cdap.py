@@ -70,6 +70,18 @@ def marginals(step, model, compiled) -> tuple[np.ndarray, np.ndarray, list[str]]
     return got[sp.member].to_numpy().astype(np.int64), got.select(labels).to_numpy().astype(float), labels
 
 
+def again(step, model, compiled, keys):
+    """Each member's own model with what the rest of the household says of its patterns, of these members' households."""
+    sp = model.spec
+    members, data = _ranked(step, model)
+    if keys is not None:
+        asked = members.filter(pl.col(sp.member).is_in(keys.implode()))[sp.group]
+        members = members.filter(pl.col(sp.group).is_in(asked.implode()))
+    if members.height:
+        for part in row_chunks(members.sort(sp.group), _member_bytes(compiled), together=sp.group):
+            yield from compiled.bind(data, part).one_by_one()
+
+
 def group(model, decl) -> str:
     """The table whose rows choose: households."""
     link = decl.link(model.choosers, model.spec.group)
@@ -196,6 +208,7 @@ KIND = Kind(
     reads=reads,
     meets=never,
     marginals=marginals,
+    again=again,
     together=together,
     group=group,
 )

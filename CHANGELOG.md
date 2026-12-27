@@ -53,6 +53,17 @@ can change between releases, and no compatibility shims are kept.
 - **`status` of a run that failed or was stopped** compares its latest checkpoint. After `--until` a step inside a loop, `run` no longer offers a
   command that is then refused, and a run whose process died is said to have stopped, not to be running.
 - `steps.csv` of a run in blocks has the pairs that every block computed, and the engine of the block that had most.
+- **`explain` and `cg.model` answer for the scheduling models of every finished run**, also when a later step numbered the tours again or changed
+  the time windows, as school escorting does. The run keeps what these models read ([the choice log](docs/concepts/choice-log.md#on-disk)), 3% more log. Asked
+  about one household, a call goes through the rounds of that household only: 0.2 s, was 9 s, for work tours in a run of 100,000 households.
+- **`explain` and `cg.model` answer for five more kinds of model**: the daily activity pattern, joint tour participation, stops, trip scheduling and vehicle
+  allocation. A person's day is explained with [the rest of the household](docs/explain.md#choices-that-hang-together), a trip's hour among those that the
+  trips around it left open. They were refused. The other models of the day are now explained on the free hours they
+  saw, not on those that the later tours left. In a run of 30,000 households of Brisbane, all 27 models give back the logged chance of every choice.
+- `explain --where option=17` works for trip scheduling, whose options are hours.
+- **A saved run has the files that a spec names outside its package**, such as a `probabilities:` table in `inputs/`. `explain` stopped without them.
+- **A `prepare:` column with the name of a column that the table has hides it from that model**, in `lint`, the run and the saved run alike. The saved run
+  refused it. A name of the key, a link or the weight, and a formula that reads the column it hides, are errors that `lint` reports.
 - `skip_failed_households` also skips a household whose trip destination or origin has blank utilities. It stopped the run.
 - **`choicegraph status` sees an edit wherever a column is declared**: a derived column, a link or a `draw:` in another package's `entities.yaml`, or
   in a `package.yaml`. It lists the steps that read the column, and what follows them. It called such a run up to date, or listed every step
@@ -138,7 +149,8 @@ can change between releases, and no compatibility shims are kept.
 - **A table step sets a link** that it names under `writes:` and returns as a column. A changed link that it does not name is an error, as are a table that
   a step or a `then:` hook returns where nothing reads it, and text for some rows of a column of numbers.
 - **A model that a step made ready with `step.prepare` stops** when the step has changed a table that it reads, in place of mixing old and new values.
-- **A call on a scheduling model of a finished run stops** when a later step has numbered the tours again, and names that step. It gave wrong probabilities.
+- **A call on a scheduling model of a run that 0.2 saved stops** when a later step has numbered the tours again, and names that step. It gave wrong
+  probabilities.
 - `log.choices("tour_mod")` and `log.reasons_for` refuse a model that has no choices, with the nearest name. They gave an empty table.
 - `save_coefficients` makes the folder it writes to. Rows with a weight can be added to a table that stores none, whatever the order of their columns.
 - `step.team.divide(name, n, fn)` in a Python step or a kind of model works out an array for `n` zones, a share in each process.

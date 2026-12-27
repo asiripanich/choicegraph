@@ -10,7 +10,7 @@ import polars as pl
 
 from ...engine import BoundModel
 from ...labels import labelled
-from ...rng import StepStream, alt_keys, error_terms
+from ...rng import StepStream
 
 PARTS = {"key": pl.Int64, "place": pl.Int64, "label": pl.String, "value": pl.Float64}
 SAME = 1e-6  # how near a number of the choice log, which keeps seven digits, the same one worked out again is
@@ -45,14 +45,17 @@ def draw_again(
 ) -> tuple[np.ndarray, np.ndarray]:
     """The random draws of a run with explicit error terms, one for each chooser and alternative, and whether they are the
     run's: whether the logged choice wins again, by the margin that the run logged or, as a run keeps none unless it is
-    asked to, with the probability that it logged. logged: a row for each chooser of `b`; took: its choice."""
-    keys = alt_keys(b.alt_ids if b.spec.alternatives_from else b.alt_names)
-    draws = error_terms(b.ids.astype(np.int64), keys, stream, b._nest_keys())
-    U = b.utilities()
+    asked to, with the probability that it logged. logged: a row for each chooser of `b`; took: its choice. No draws and
+    nobody's choice won where the choice is not one with error terms."""
+    U, draws = b.utilities(), b.errors(stream)
+    if draws is None:
+        return np.zeros(U.shape), np.zeros(b.n, dtype=bool)
     total = np.where(np.isfinite(U), U + draws, -np.inf)
     rows, best = np.arange(b.n), total.argmax(axis=1)
     won_by = total[rows, best] - np.where(np.arange(b.J) == best[:, None], -np.inf, total).max(axis=1, initial=-np.inf)
     margin = logged["margin"].fill_null(np.nan).to_numpy()
+    if b.beside is not None:  # the run logged by how much the larger choice was won
+        margin = np.full(b.n, np.nan)
     same = np.isclose(won_by, margin, rtol=SAME, atol=SAME)  # inf where it had one option only
     if (none := np.isnan(margin)).any():
         prob = logged["prob"].fill_null(np.nan).to_numpy()
@@ -75,7 +78,7 @@ def weigh(
     logged = pl.DataFrame({"key": ids}).join(asked, on="key", how="left", maintain_order="left")
     rows = np.arange(b.n)
     U, P = b.utilities(), b.probabilities()
-    names = b.alt_ids.astype(np.int64) if b.spec.alternatives_from else np.arange(b.J)
+    names = b.option_values()
     named = np.broadcast_to(names, U.shape)
     has = np.isfinite(U)
     took = has & (named == logged["option"].fill_null(-1).to_numpy()[:, None])

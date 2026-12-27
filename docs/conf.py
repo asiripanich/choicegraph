@@ -100,11 +100,13 @@ sys.path.insert(0, str(DOCS))
 import _highlight  # these are found on the path set above
 import _showcase
 import _svg
+import _videos
 
 _showcase.build(DOCS, ROOT)
 
 
 def setup(app):
-    """Called by Sphinx: how code is coloured, and the SVG pictures of a page put into the page, where its colours reach them."""
+    """Called by Sphinx: how code is coloured, the videos of "What's new", and the SVG pictures of a page put into the page, where its colours reach them."""
     _highlight.setup(app)
+    _videos.setup(app)
     app.connect("doctree-resolved", _svg.inline)

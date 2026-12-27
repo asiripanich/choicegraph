@@ -35,7 +35,9 @@ joint_spec.py describes the spec (YAML, `type: activitysim.joint`), which the `a
 
 from __future__ import annotations
 
+import functools
 import itertools
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -46,12 +48,14 @@ from choicegraph.extend import (
     METHOD,
     TAP,
     WORKING_COPIES,
+    BoundModel,
     ChoiceModel,
     ChoiceResult,
     CompiledModel,
     DataContext,
     DataError,
     ExtensionModel,
+    Larger,
     Party,
     RandomStreams,
     SpecError,
@@ -61,6 +65,7 @@ from choicegraph.extend import (
     check_bind,
     combine,
     compile_model,
+    error_terms,
     key_texts,
     load_spec,
     logsumexp,
@@ -73,6 +78,7 @@ from choicegraph.extend import (
 from .joint_spec import SCHEMA, CountExpression, JointSpec, load_joint_spec
 
 UNAVAILABLE = -999.0
+THE_REST = "the rest of the household"  # what one_by_one() calls the part that is not a member's own
 MAX_JOINT_ALTERNATIVES = 1 << 16
 
 
@@ -89,7 +95,8 @@ class JointModel(ExtensionModel):
         overflow: ChoiceModel | None = None,
         option: ChoiceModel | None = None,
     ):
-        self.spec, self.member, self.overflow, self.option = spec, member, overflow, option
+        self.spec, self.overflow, self.option = spec, overflow, option
+        self.member: ChoiceModel = member
 
     @property
     def name(self) -> str:  # type: ignore[override]  # a property here, a plain attribute on the base class
@@ -557,6 +564,45 @@ class BoundJoint:
                 )
             )
         return pl.concat(frames).sort(sp.group, sp.member)
+
+    def one_by_one(self) -> Iterator[BoundModel]:
+        """The members' own models, with what the rest of the group adds to each alternative: the logsum of the combinations
+        in which the member takes it, over the member's own utility. The probabilities are then those of
+        member_probabilities(), and the draws those of the joint choice: a member takes the alternative of the
+        combination that is best with its error, so an alternative is worth the best combination it is in."""
+        if self.modelled.height:
+            rest = np.full(self.member_utilities.shape, -np.inf)
+            for s, i, a, has in self._takers():
+                whole, rows = logsumexp(self.utilities(s)[:, has]), self.classes[s]["rows"][:, i]
+                open_ = np.isfinite(whole)
+                rest[rows[open_], a] = whole[open_] - self.member_utilities[rows[open_], a]
+            yield self._member_bound.within(Larger(THE_REST, rest, functools.partial(self._errors_of, rest)))
+        if self.overflow_members.height:
+            alone = self._overflow_bound()
+            yield alone.within(Larger(errors=lambda stream: alone.errors(stream.apart())))
+
+    def _takers(self) -> Iterator[tuple[int, int, int, np.ndarray]]:
+        """(size class, member's position, alternative, the combinations in which that member takes it)."""
+        for s, c in self.classes.items():
+            for i in range(s):
+                for a in range(self.A):
+                    yield s, i, a, c["alts"][:, i] == a
+
+    def _errors_of(self, rest: np.ndarray, stream: StepStream) -> np.ndarray:
+        """How far the best combination with its error is above the logsum of the combinations, for each alternative of
+        each member: what one draw for each of them would have to be to give the same choice."""
+        total = {}
+        for s, c in self.classes.items():
+            keys = alt_keys(np.asarray(self.alternative_labels(s), dtype=object))
+            total[s] = self.utilities(s) + error_terms(c["groups"], keys, stream)
+        out = np.zeros(rest.shape)
+        for s, i, a, has in self._takers():
+            rows = self.classes[s]["rows"][:, i]
+            open_ = np.isfinite(rest[rows, a])
+            best = total[s][:, has].max(axis=1)[open_]
+            rows = rows[open_]
+            out[rows, a] = best - rest[rows, a] - self.member_utilities[rows, a]
+        return out
 
     def _overflow_bound(self):
         ov = self.compiled.overflow

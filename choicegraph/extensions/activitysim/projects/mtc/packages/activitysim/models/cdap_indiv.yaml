@@ -56,5 +56,12 @@ utilities:
 - p.coef_driving_age_child_who_is_in_school_interaction_with_income_more_than_100k_H[alt] * (chooser.ptype == 6 and household.income_in_thousands >= 100)
 - p.coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_between_50k_and_100k_H[alt] * ((chooser.ptype == 8 and household.income_in_thousands >= 50) and household.income_in_thousands <= 100)
 - p.coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_more_than_100k_H[alt] * (chooser.ptype == 8 and household.income_in_thousands >= 100)
+labels:
+  jobs and shops in reach: [auPkTotal, auOpRetail]
+  cars owned: [auto_ownership]
+  income: [income_in_thousands]
+  gender: [sex]
+  age: [age]
+  person type: [ptype]
 availability:
   M: not (chooser.ptype == 4) and not (chooser.ptype == 5)

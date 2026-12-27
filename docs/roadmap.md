@@ -14,7 +14,8 @@ file formats and names stop changing; a model is built from these docs alone](_s
 | [0.5](https://github.com/asiripanich/choicegraph/milestone/4) | Brisbane gets its jobs from the census, as its people are already, and its road times from its own trips, and is then tested on traffic counts it has not seen | A forecast comes with a range, and a map shows what a policy changes |
 | [1.0](https://github.com/asiripanich/choicegraph/milestone/5) | File formats and names stop changing, and [estimation](estimation.md) and the [browser app](ui.md) are no longer experimental | A project you write keeps working in every later 1.x version |
 
-Work on 0.5 can start before 0.4 is out. [Status](status.md) says what works today.
+Work on 0.5 can start before 0.4 is out. [Status](status.md) says what works today, and [What's new](whats-new/index.md) shows what each release
+brought, with videos.
 
 ## Not planned
 

@@ -139,6 +139,8 @@ class ChoiceLog:
 
         log/choices/iteration=0/model=tour_mode/part.parquet
         log/reasons/iteration=0/model=tour_mode/part.parquet
+        log/read/iteration=0/model=tour_scheduling/part.parquet     (columns that a later step writes again)
+        log/windows/iteration=0/model=travel.escort_tours/part.parquet  (time windows that a step of another kind writes)
         log/models.json, log/skims.parquet
 
     A run in blocks ends with the same files: those of its blocks are put together (_merge).
@@ -159,8 +161,8 @@ class ChoiceLog:
     keep_iterations: bool = False  # keep every iteration's choices, not just the final one
 
     def __post_init__(self) -> None:
-        # (run, iteration, model) -> choices, reasons (in memory, when not streaming)
-        self._parts: dict[tuple[str, int, str], tuple[pl.DataFrame, pl.DataFrame | None]] = {}
+        # (run, iteration, model) -> the frame of each of TABLES, or None (in memory, when not streaming)
+        self._parts: dict[tuple[str, int, str], tuple[pl.DataFrame | None, ...]] = {}
         self._frame: pl.DataFrame | None = None
         self._reason_frame: pl.DataFrame | None = None
         self._skims: dict[tuple[str, str], dict] = {}  # (run, model) -> skims read
@@ -235,25 +237,35 @@ class ChoiceLog:
                 .select(list(REASON_SCHEMA))
                 .cast(REASON_SCHEMA)  # type: ignore[arg-type]  # polars stub: invariant Mapping key union
             )
+        read = None if result.read is None else result.read.with_columns(run=pl.lit(run))
         used = self.world.skim_catalog.record() if self.world is not None else None
         iteration = int((used or {}).get("iteration") or 0)
-        # a re-run replaces the earlier record of the same run and model (and of
-        # earlier iterations too, unless keep_iterations)
-        for k in [k for k in self._parts if self._replaces(k, (run, iteration, model))]:
-            del self._parts[k]
-        if self.folder is None:
-            self._parts[(run, iteration, model)] = (part, why)
-        else:
-            self._drop_partitions(iteration, model)
-            _write(self.folder, "choices", iteration, model, part)
-            if why is not None:
-                _write(self.folder, "reasons", iteration, model, why)
+        self._put((run, iteration, model), (part, why, read, None))
         self._skims.pop((run, model), None)
         if used is not None:
             self._skims[(run, model)] = used
         if self.folder is not None:
             self._write_meta(models=changed)
         self._frame = self._reason_frame = None
+
+    def _put(self, at: tuple[str, int, str], frames: tuple[pl.DataFrame | None, ...]) -> None:
+        """Hold or write the frame of each of TABLES. A re-run replaces the earlier record of the same run and model (and of
+        earlier iterations too, unless keep_iterations)."""
+        for k in [k for k in self._parts if self._replaces(k, at)]:
+            del self._parts[k]
+        if self.folder is None:
+            self._parts[at] = frames
+        else:
+            self._drop_partitions(*at[1:])
+            _write(self.folder, *at[1:], frames)
+
+    def _record_windows(self, *, run: str, step: str, windows: list[pl.DataFrame]) -> None:
+        """The time windows that a step wrote itself, not as a model's choices: `of` (their owner's table),
+        `alternatives` (the table of hours), `key` (the owner) and `window`, its periods' states as the step left them."""
+        used = self.world.skim_catalog.record() if self.world is not None else None
+        wrote = pl.concat(windows).with_columns(run=pl.lit(run))
+        at = (run, int((used or {}).get("iteration") or 0), step)
+        self._put(at, (None, None, None, wrote if wrote.height else None))
 
     def _forget(self, run: str, model: str) -> None:
         """Drop a model's choices: a loop's last iteration did not run it. With
@@ -332,10 +344,8 @@ class ChoiceLog:
 
     def _write_all(self, folder: Path) -> None:
         """Write what is held in memory to folder, in the streamed layout."""
-        for (_, iteration, model), (part, why) in self._parts.items():
-            _write(folder, "choices", iteration, model, part)
-            if why is not None:
-                _write(folder, "reasons", iteration, model, why)
+        for (_, iteration, model), frames in self._parts.items():
+            _write(folder, iteration, model, frames)
 
     # ---------------------------------------------------------------- reads
     @property
@@ -410,17 +420,29 @@ class ChoiceLog:
         scan = self._scan("reasons", model)
         return pl.DataFrame(schema=REASON_SCHEMA) if scan is None else scan.collect()
 
+    def _read_by(self, model: str, run: str) -> pl.DataFrame | None:
+        """What a model that chooses in rounds read of its choosers and a later step writes again, such as their
+        numbers, with the key; None when there is no such column."""
+        scan = self._scan("read", model, run)
+        return None if scan is None else scan.drop("run").collect()
+
+    def _windows_of(self, step: str, run: str) -> pl.DataFrame | None:
+        """The time windows that a step which is no model wrote (`_record_windows`), as it left them; None when it
+        wrote none."""
+        scan = self._scan("windows", step, run)
+        return None if scan is None else scan.collect().unique(["of", "alternatives", "key"], keep="last")
+
     def count(self, choosers: Collection[str] | None = None) -> int:
         """How many choice rows the log holds, without reading them. choosers: the tables whose choices to count
         (None: every one)."""
         counted = {m for m, info in self.models.items() if choosers is None or info.chooser in choosers}
         if self.folder is None:
-            return sum(p.height for (_, _, m), (p, _) in self._parts.items() if m in counted)
+            return sum(p.height for (_, _, m), (p, *_) in self._parts.items() if m in counted and p is not None)
         files = [f for m in sorted(counted) for f in self._stored("choices", m)]
         return int(pl.scan_parquet(files).select(pl.len()).collect().item()) if files else 0
 
     def _scan(self, kind: str, model: str | None, run: str | None = None) -> pl.LazyFrame | None:
-        """The choices or reasons (`TABLES`) of one model in one run (None: all), as a scan of its partitions that reads
+        """The rows of one of `TABLES` of one model in one run (None: all), as a scan of its partitions that reads
         nothing until collected; None when there are none."""
         if self.folder is None:
             at = TABLES.index(kind)
@@ -434,7 +456,7 @@ class ChoiceLog:
         return scan if run is None else scan.filter(pl.col("run") == run)
 
     def _stored(self, kind: str, model: str | None) -> list[Path]:
-        """The files in `folder` of the choices or reasons of one model (None: all)."""
+        """The files in `folder` of one of `TABLES` of one model (None: all)."""
         assert self.folder is not None
         self._still_there()
         return _files(self.folder, kind, model)
@@ -459,9 +481,9 @@ class ChoiceLog:
             return [i for i, label in enumerate(info.labels) if str(label) == str(value)]
         if name == "option" and not _WHOLE.fullmatch(str(value)):
             return []
+        if name == "option" and (world is None or info.alternatives is None):
+            return [int(value)]  # a number of its own, such as the hour a trip leaves
         if world is None:
-            if name == "option":
-                return [int(value)]
             raise SpecError("chosen_<attribute> filters need the world; open the project instead of the log alone")
         if info.alternatives is None:
             raise SpecError(f"{model}: options are named alternatives, so {name} does not apply")
@@ -580,10 +602,12 @@ class ChoiceLog:
                         shared = info["chooser"] in partitioned
                         info["rounds"] = add_marks((have["rounds"], info["rounds"])) if shared else have["rounds"]
                 models[model] = info
-                for path in (p for kind in TABLES for p in _files(save, kind, model)):
+                for path in (p for kind in TABLES[:-1] for p in _files(save, kind, model)):
                     held = parts.setdefault(path.relative_to(save), [])
                     if not held or info["chooser"] in partitioned:
                         held.append(path)
+            for path in _files(save, "windows", None):  # of steps, which models.json does not list
+                parts.setdefault(path.relative_to(save), []).append(path)
         for file, paths in parts.items():
             if len(paths) == 1:
                 (folder / file).parent.mkdir(parents=True, exist_ok=True)
@@ -626,11 +650,11 @@ class ChoiceLog:
         return log
 
 
-TABLES = ("choices", "reasons")
+TABLES = ("choices", "reasons", "read", "windows")
 
 
 def drop_choices(folder: Path) -> None:
-    """Take the choices and reasons out of a log's folder, and leave its small tables."""
+    """Take what was logged of the choices out of a log's folder, and leave its small tables."""
     for kind in TABLES:
         if (folder / kind).exists():
             shutil.rmtree(folder / kind)
@@ -666,11 +690,15 @@ def choice_column(keys, options, labels, name: str) -> pl.DataFrame:
     return pl.DataFrame({"key": np.asarray(keys, np.int64), name: value})
 
 
-def _write(folder: Path, kind: str, iteration: int, model: str, df: pl.DataFrame) -> None:
-    d = folder / kind / f"iteration={iteration}" / f"model={model}"
-    d.mkdir(parents=True, exist_ok=True)
-    df.write_parquet(d / "part.tmp")  # then renamed: a checkpoint's hard link to the old file keeps its content
-    (d / "part.tmp").replace(d / "part.parquet")
+def _write(folder: Path, iteration: int, model: str, frames: Sequence[pl.DataFrame | None]) -> None:
+    """A model's frame of each of TABLES, or None, to its file."""
+    for kind, df in zip(TABLES, frames, strict=True):
+        if df is None:
+            continue
+        d = folder / kind / f"iteration={iteration}" / f"model={model}"
+        d.mkdir(parents=True, exist_ok=True)
+        df.write_parquet(d / "part.tmp")  # then renamed: a checkpoint's hard link to the old file keeps its content
+        (d / "part.tmp").replace(d / "part.parquet")
 
 
 def _wide(rows: pl.LazyFrame, kind: str) -> pl.LazyFrame:

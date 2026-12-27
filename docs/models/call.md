@@ -38,9 +38,8 @@ loop cannot go on to another step; open it again.
 A model with named alternatives, nested or not, works. So does a destination model, a
 choice among entities (households choosing a zone to live in), and a model of one
 of those that reads another model's logsum. So does a step whose model kind is one plain
-choice underneath (see [model kinds](#model-kinds)). A model of another shape, such as CDAP,
-a kind that does not say it is one choice per chooser (it makes rows, or draws in rounds),
-raises an error naming the kind instead of a wrong answer.
+choice underneath, or that says how to give one chooser's part of a larger choice, such as CDAP
+(see [model kinds](#model-kinds)). Any other kind raises an error that names it, instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
 with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and
@@ -94,9 +93,19 @@ given `shadow=` is an error.
 A kind with a hook, `Kind(call_inputs=hook)`, supplies what the call binds beyond the spec: the
 hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
 
-Kinds that make the rows they choose among or draw in rounds (participation, stops,
-departures, leg departures, allocation by occupancy, origin-destination pairs) still raise the
-"cannot be called on its own yet" error; stops, departures and leg departures wait until calibration needs them.
+A choice that is part of a larger one has hooks of its own, which work on a copy of the tables. The call gives each chooser the
+probability that the run logged:
+
+| kind | what the call computes |
+|---|---|
+| `activitysim.stops` | the stops, with each trip put back to the end of its leg first |
+| `activitysim.allocation` | one model for each number of people: `cg.model("vehicle_allocation_2")` |
+| `activitysim.participation` | every candidate, also those who stayed at home, whose rows the step removes |
+| `activitysim.cdap` | each person's own model, plus a part for what the rest of the household can get beside each of its patterns |
+| `activitysim.departures` | each trip's hour, among those that the trips around it left open; the alternatives are hours, as in the log |
+
+`with_coefficients` works on these too, but for `cdap`, whose coefficients are also in the interactions of the household. Origin-destination
+pairs and leg departures still raise the "cannot be called on its own yet" error.
 
 ### Models that choose in rounds
 
@@ -105,7 +114,8 @@ at-work subtours) chooses round by round, and each round sees the windows and th
 choice the rounds before filled. So its rounds cannot have its utilities computed one at a time from the
 tables. A call runs the step's own round loop on a copy of the windows and chains, takes
 each round's bound model, reads what was asked of it (utilities, probabilities, shares,
-logsums, terms) and lets it go. The project's windows, chains, tables and choice log are
+logsums, terms) and lets it go. Asked about some choosers (`keys=`), it goes through the rounds of only those whose choices
+theirs read: the other tours of the same person, of a joint tour's participants, or the other vehicles of the household. The project's windows, chains, tables and choice log are
 not touched, and calling twice gives the same answer.
 
 ![A call runs the round loop on a copy](call-rounds.svg)
@@ -117,9 +127,10 @@ not touched, and calling twice gives the same answer.
   is what calibrating one model needs: a second tour has no chance on hours its logged first
   tour fills. A project stopped before the step (`run_until`) is refused with a message that says so; drawing
   the earlier rounds on scratch state is not built.
-- **The choosers must still be in the rounds they chose in.** When a later step has numbered the tours again, the call
-  stops and names that step. Give the new numbers a column of their own, or stop the project before that step
-  (`run_until`) and call the model there.
+- **What later steps changed is put back.** The run [keeps](../concepts/choice-log.md#on-disk) the columns of its choosers that the model read
+  and that a later step writes again, such as `tour_num` once more tours are made, and the windows that a Python step wrote with
+  `step.timetable`, such as those of parents who take a child to school. A run saved by choicegraph 0.2 has none of these:
+  when its tours were numbered again, the call stops and names the step that did it.
 - **A `sequence:` without a timetable** (vehicle type: each vehicle's `prepare:` counts the household's
   vehicles chosen so far) keeps each round's choice on the chooser rows. The call empties the `keep:`
   columns of the logged choosers on scratch tables, runs the step's rounds, each taking its logged choice and

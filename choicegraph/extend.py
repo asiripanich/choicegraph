@@ -13,7 +13,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
   files are wrong), `DataError` (its data is), `Declarations` (the tables, links and packages of the project, which a check of settings is given).
 - Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `TAP`, `combine`,
   `extension_model`, `Layout` (a run's folder, or the save of a block of one).
-- Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
+- Draw: `RandomStreams`, `StepStream`, `alt_keys`, `error_terms`, `pick`, `pick_counts`, `pick_with_errors`.
 - Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `Evaluator`, `DataContext`, `check_bind`,
   `as_coef_table`, `logsumexp`, `softmax`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
@@ -21,6 +21,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 - Find rows by key: `positions`, and `key_text` and `key_texts` (a value and a column as the text that codes are compared by).
 - Be fitted to a survey where the members of a group choose together: `Party`, `LeftOut`, `NOT_OBSERVED`, `TOO_LARGE`,
   `MOST`, and `blank_keys` (the members a model has no utilities for).
+- Be called alone where a choice is part of a larger one (`Kind.again`): `BoundModel`, `Larger`.
 - Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`; `KeptLogsums` hands the
   logsums of one round of choices on to the next.
 - Write files: the module `outputs`, and `write_omx`.
@@ -47,7 +48,9 @@ from .core.world.store import KEY_ROWS
 from .data import DataContext, key_text, key_texts, positions
 from .engine import (
     SAMPLE_KEY,
+    BoundModel,
     CompiledModel,
+    Larger,
     as_coef_table,
     check_bind,
     compile_model,
@@ -60,7 +63,7 @@ from .expressions import apply_numpy
 from .kept_logsums import KeptLogsums
 from .narrow import widen
 from .omx import write_omx
-from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
+from .rng import RandomStreams, StepStream, alt_keys, error_terms, pick, pick_counts, pick_with_errors
 from .schema import BOOL, INT, STR, described, obj
 from .shadow import ShadowPrices
 from .spec import ChoiceModel
@@ -68,8 +71,10 @@ from .spec_files import load_spec, named_file
 
 __all__ = [
     "BOOL",
+    "BoundModel",
     "INT",
     "KEY_ROWS",
+    "Larger",
     "METHOD",
     "SAMPLE_KEY",
     "STR",
@@ -109,6 +114,7 @@ __all__ = [
     "combine",
     "compile_model",
     "described",
+    "error_terms",
     "expected",
     "extension_model",
     "key_text",

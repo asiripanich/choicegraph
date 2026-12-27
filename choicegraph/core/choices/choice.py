@@ -69,6 +69,7 @@ class ChoiceResult:
     rounds: int | None = (
         None  # a model that chooses in rounds: which round each chooser was in (core.world.log.round_mark)
     )
+    read: pl.DataFrame | None = None  # and the numbers it read that a later step writes again: the key and the columns
 
     @classmethod
     def empty(cls, model: str, chooser: str, kind: str = "micro", **fields: Any) -> ChoiceResult:
@@ -183,7 +184,7 @@ def _apart(bound: BoundModel) -> tuple[Any, dict]:
         correction = bound.sample_correction()
         fixed, extra["sample_correction"] = fixed - correction, (correction, True)
     if bound._sp_term is not None:
-        extra["shadow_price"] = (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)
+        extra[bound.beside or "shadow_price"] = (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)
     return fixed, extra
 
 
@@ -195,7 +196,7 @@ def reasons_of(bound, choices: pl.DataFrame) -> pl.DataFrame:
         pl.DataFrame({"key": ids, "__row": np.arange(len(ids))}), on="key", how="inner", maintain_order="left"
     )
     rows, option = here["__row"].to_numpy(), here["option"].to_numpy()
-    values = bound.alt_ids.astype(np.int64) if bound.spec.alternatives_from else np.arange(bound.J)
+    values = bound.option_values()
     is_it = (values[rows] if values.ndim == 2 else values[None, :]) == option[:, None]
     has = is_it.any(axis=1)  # an option the model does not have now is left out
     here, rows, cols = here.filter(pl.Series(has)), rows[has], is_it[has].argmax(axis=1)
