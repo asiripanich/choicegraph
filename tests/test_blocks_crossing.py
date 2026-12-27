@@ -95,28 +95,48 @@ def test_a_step_of_the_blocks_that_reads_of_a_friend_stops_the_run_before_its_fi
     [
         ('step.world.snapshot().formula("persons", "friend.seg > 1")', True),
         ('p.select("friend_seg")', True),
+        ('step.world.snapshot().formula("tours", "person.friend.seg")', True),
+        ('step.world.snapshot().path_values("tours", tours, ["person.friend_seg"])', True),
         ('p["friend"].is_not_null()', False),
-        (
-            'step.world.add_rows("tours", p.select(tour_id="person_id"), {"person": p["person_id"], "rider": friend})',
-            False,
-        ),
+        ('step.world.add_rows("tours", p.select(tour_id="person_id"), {"rider": p["friend"]})', False),
         ('np.where(p["seg"] > 1, "friend", "shop")', False),
         (
             'p.join(q, left_on="friend", right_on="person_id")',
             False,
-        ),  # finds no friend of another block: the note says so
+        ),  # finds no friend of another block, as the note says
+        ('step.world.snapshot().formula("persons", "count(fans)")', False),
+        ('pl.read_csv(step.file("friend.csv"))', False),
+        ('step.log.choices("commute_mode").join(p.select(key="friend"), on="key")', False),
     ],
 )
 def test_python_goes_by_a_link_when_it_has_a_path_through_it(tmp_path, code, goes):
     """The ids alone, which it may only carry or test, are noted."""
+    reads = "tours" if "person." in code else "persons"  # the table that the path starts from, alone
     work = with_friends(tmp_path, "nobody") / "packages/work"
     head = "import numpy as np\nimport polars as pl\n\n\ndef make_tours(step):\n"
-    lines = ['p = q = step.table("persons")', 'friend = p["friend"].to_numpy()', code]
-    (work / "steps.py").write_text(head + "".join(f"    {line}\n" for line in lines))
+    (work / "steps.py").write_text(f"{head}    p = q = tours = step.table({reads!r})\n    {code}\n")
+    steps = (work / "package.yaml").read_text()
+    if "step.log" in code:
+        steps = steps.replace("reads: [persons]", "reads: [persons, log]")
+    (work / "package.yaml").write_text(steps.replace("reads: [persons]", f"reads: [{reads}]"))
     graph = describe(tmp_path, None, None)
     step = next(t for t in graph.touched if t.step == node_id("work", 1))
     assert not graph.problems and step.links is not None
     assert (LINK in step.links, LINK in step.named) == (goes, not goes)
+
+
+@pytest.mark.parametrize("model", ["commute_mode", "workplace_location", "work.workplace_location", "which"])
+def test_a_step_that_runs_the_model_of_another_goes_by_the_links_of_that_one(tmp_path, model):
+    """Of any, where its code does not say which."""
+    work = with_friends(tmp_path, "the shared phase") / "packages/work"
+    named = model if model == "which" else repr(model)
+    with open(work / "steps.py", "a") as f:
+        f.write(f"\n\ndef again(step, which=None):\n    step.other_step({named})\n")
+    with open(work / "package.yaml", "a") as f:
+        f.write("  - python: steps.again\n    reads: [persons, tours]\n    writes: []\n")
+    graph = describe(tmp_path, None, None)
+    assert not graph.problems
+    assert (LINK in graph.touched[-1].links) == (model != "commute_mode")
 
 
 @pytest.mark.parametrize(

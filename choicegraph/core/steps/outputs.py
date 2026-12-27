@@ -25,7 +25,9 @@ writes just those.
 The households go through in chunks (`chunk_mb`): one copy of the world holds a chunk's households (their persons,
 tours and trips), every table's rows for them are worked out from it (derived columns, link hops, logsums read from the
 log for those rows alone) and appended to each file, and the copy is let go before the next chunk. So no table is ever
-held widened whole, and the step holds one chunk above the world, whatever the number of households. In a run in blocks, each block writes its own households' file and the combine phase puts them one after another.
+held widened whole, and the step holds one chunk above the world, whatever the number of households. A table that reads
+through a link to a row of another chunk (a friend's age) is the exception: it is written whole. In a run in blocks, each block
+writes its own households' file and the combine phase puts them one after another.
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ import polars as pl
 from ...errors import SpecError
 from ...narrow import wide_type
 from ..packages.decl import HOUSEHOLDS, STREAM_CHUNK_MB
+from ..packages.depends import followed
 from ..reporting.progress import counted
 from ..tables.stack import stack_files
 from ..world.layout import Layout
@@ -197,6 +200,29 @@ class Chunks:
             {name: ids == c for name, ids in self.ids.items()}, {name: ids == c for name, ids in self.links.items()}
         )
 
+    def of(self, project: Project, entity: str, keys: pl.Series) -> pl.Series:
+        """The chunk of the row of `entity` that each key names; null for none."""
+        rows = project.world.snapshot().columns(entity, set())
+        tags = pl.DataFrame({"key": rows[project.declarations.entities[entity].key], "chunk": self.ids[entity]})
+        return pl.DataFrame({"key": keys}).join(tags, on="key", how="left", maintain_order="left")["chunk"]
+
+    def hold(self, project: Project, spec: dict[str, Any]) -> bool:
+        """Whether a chunk has every row that the columns of its rows of a table are worked out from."""
+        decl, table = project.declarations, spec["table"]
+        written = [what for _, what in spec["columns"] or ()]
+        derived = decl.entities[table].derived.keys()
+        columns = {column_of(what) for what in written} & derived if spec["only"] else derived
+        paths = [(table, what) for what in written if path_of(what)]
+        whose = {links[0].id for links in household_links(decl).values()}  # they say whose a row is
+        for link in (decl.links[f"{at}.{name}"] for at, name in followed(decl, paths, [(table, c) for c in columns])):
+            if link.id in whose or not {link.source, link.target} <= self.ids.keys():
+                continue
+            pairs = project.world.snapshot().links(link.id)
+            here, there = self.of(project, link.source, pairs["source"]), self.of(project, link.target, pairs["target"])
+            if (here != there).any():
+                return False
+        return True
+
 
 def household_chunks(project: Project, chunk_mb: float) -> Chunks:
     """Deal the households into chunks that fit `chunk_mb` (each stored byte of a household, with its persons,
@@ -215,20 +241,15 @@ def household_chunks(project: Project, chunk_mb: float) -> Chunks:
     chunk[np.argsort(homes.to_numpy(), kind="stable")] = np.arange(homes.len()) // per
     out = Chunks(n, {HOUSEHOLDS: chunk})
 
-    def of_rows(entity: str, keys: pl.Series) -> pl.Series:
-        """The chunk of the row of `entity` that each key names; null for none."""
-        tags = pl.DataFrame({"key": snap.columns(entity, set())[decl.entities[entity].key], "chunk": out.ids[entity]})
-        return pl.DataFrame({"key": keys}).join(tags, on="key", how="left", maintain_order="left")["chunk"]
-
     for entity, whose in links.items():
         if f"entity:{entity}" in held:  # rows were added to it
             rows = snap.columns(entity, set())
-            found = [of_rows(link.target, rows[link.name]) for link in whose if link.target in out.ids]
+            found = [out.of(project, link.target, rows[link.name]) for link in whose if link.target in out.ids]
             first = pl.repeat(0, rows.height, dtype=pl.Int32)  # for a row of no household
             out.ids[entity] = pl.select(pl.coalesce(*found, first)).to_series().to_numpy()
     for name, link in decl.links.items():
         if link.many and link.source in out.ids:
-            out.links[name] = of_rows(link.source, snap.links(name)["source"]).fill_null(0).to_numpy()
+            out.links[name] = out.of(project, link.source, snap.links(name)["source"]).fill_null(0).to_numpy()
     return out
 
 
@@ -359,7 +380,7 @@ def write_tables(
         shutil.rmtree(scratch, ignore_errors=True)
         scratch.mkdir()
         files[spec["file"]] = []
-    split = [s for s in specs if s["table"] in chunks.ids and chunks.n > 1]
+    split = [s for s in specs if s["table"] in chunks.ids and chunks.n > 1 and chunks.hold(project, s)]
     for c in counted(range(chunks.n if split else 0)):
         part = chunks.project(project, c)
         for spec in split:

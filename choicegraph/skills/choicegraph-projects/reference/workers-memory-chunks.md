@@ -113,7 +113,8 @@ A step in Python, a model kind and a step of an extension stop the run when thei
 the link (`"friend.age"`) or names a derived column worked out from it. One that names the link alone runs, and once it has
 run a note names the step and the link: it may only carry the ids or test them, or it may look the friend up, as
 `join(ages, on="friend")` does, and in a block it then finds no row. If yours does, use `--blocks 1`. `write_tables` writes
-the ids that its rows hold, so it may list the link.
+the ids that its rows hold, so it may list the link. Neither the stop nor the note sees a link that a step of the blocks
+makes itself to a person of another block.
 
 With `--workers`, a run also stops when persons of several households move to one new household (a care home, say) before
 the blocks: each process holds some of the movers, and the household is in one block. `--blocks 1` runs the project in one

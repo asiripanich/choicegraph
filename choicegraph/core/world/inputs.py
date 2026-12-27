@@ -252,6 +252,7 @@ def load_inputs(
     listed: dict[str, pl.Series] = {}
     kept: dict[str, pl.Series] = {}
     left = LeftOut()
+    unsampled: dict[str, pl.Series] = {}  # of the rows left out, those that only the sample leaves out
     for table, d in entries.items():
         at = f"inputs.{table}"
         entity = world.decl.entities.get(table)
@@ -288,18 +289,24 @@ def load_inputs(
         had = df[entity.key]
         if table == HOUSEHOLDS:
             df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
+            unsampled[table] = had.filter(~had.is_in(df[entity.key].implode()))
         links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}
         before = df.height
         whose = [link.name for link in household_links(world.decl).get(table, ()) if link.name in links]
-        gone, unowned = pl.repeat(False, before, eager=True), pl.repeat(True, before, eager=True)
+        gone, apart, unowned = (pl.repeat(x, before, eager=True) for x in (False, False, True))
         for link in [*whose, *(link for link in links if link not in whose)]:
             ids, target = links[link], world.decl.links[f"{table}.{link}"].target
             if target in kept:
                 away = ids.is_not_null() & ~ids.is_in(kept[target].implode())
                 if target in listed:
                     away &= ids.is_in(listed[target].implode())
-                gone |= away & unowned if link in whose and table == PERSONS else away
-            unowned &= ids.is_null()  # the first of the links says whose member a person is
+                of_sample = away & ids.is_in(unsampled[target].implode())
+                gone |= away & ~of_sample
+                apart |= of_sample & unowned if table == PERSONS else of_sample
+            if link in whose:
+                unowned &= ids.is_null()  # the first of them says whose member a person is
+        unsampled.setdefault(table, df[entity.key].filter(apart & ~gone))
+        gone |= apart
         df, links = df.filter(~gone), {link: ids.filter(~gone) for link, ids in links.items()}
         if table == HOUSEHOLDS or d.python is not None or df.height < before:
             kept[table] = df[entity.key]

@@ -203,6 +203,34 @@ def test_a_trip_that_names_its_tour_alone_is_written_with_what_it_reads_of_the_t
     assert read(tmp_path / "out", "trips").sort("trip_id")["kind"].to_list() == list(range(1, 41))
 
 
+FRIENDS = """import polars as pl
+
+
+def build(world, households=None, **_):
+    keys = pl.Series(range(1, 41))
+    world.add("households", pl.DataFrame({"household_id": keys}))
+    world.add_rows("persons", pl.DataFrame({"person_id": keys, "age": keys}), {"household": keys, "friend": 41 - keys})
+"""
+
+
+@pytest.mark.parametrize("columns", ["{theirs: friend.household}", "{theirs: friend_age}", "{theirs: fans_age}"])
+def test_what_a_table_reads_of_a_row_of_another_chunk_is_written(tmp_path, columns):
+    """A person's friend lives in another household, which is in another chunk."""
+    people = """entities:
+  households: {key: household_id}
+  persons:
+    key: person_id
+    attrs: [age]
+    links: {household: {to: households}, friend: {to: persons, back: fans}}
+    derived: {friend_age: friend.age, fans_age: "sum(fans, age)"}
+"""
+    proj = write_project(tmp_path / "friends", FRIENDS, people, STEP.format(more=", chunk_mb: 0.0001"))
+    tables = f"persons: {{columns: [person_id, {columns}], only: true}}\n"
+    (proj / "packages" / "travel" / "tables.yaml").write_text(tables)
+    run(proj, tmp_path / "out")
+    assert read(tmp_path / "out", "persons").sort("person_id")["theirs"].to_list() == list(range(40, 0, -1))
+
+
 @pytest.mark.slow
 def test_a_run_in_blocks_writes_the_tables_a_run_of_one_process_writes(tmp_path):
     proj = with_tables(city_project(tmp_path), TABLES)

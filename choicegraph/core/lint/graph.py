@@ -447,12 +447,17 @@ def _describe_steps(
 
 
 def _note_links(checks: dict[str, StepChecks]) -> None:
-    """The links each step goes by to other rows: one whose code runs the models of other steps, by those of any step."""
+    """The links each step goes by to other rows: one whose code runs the models of other steps, by those of these steps
+    too, or of every step where it does not say which."""
     found = {sid: c.links_read() for sid, c in checks.items()}
-    every = set().union(*(links for links, _ in found.values()))
+    names = {sid: {c.step.label, f"{c.pkg.name}.{c.step.label}"} for sid, c in checks.items()}
     for sid, c in checks.items():
-        links, named = found[sid]
-        c.touched.links, c.touched.named = every if c.code.runs_models else links, named
+        c.touched.links, c.touched.named = found[sid]
+        if c.code.runs_models:
+            said = c.code.model_names or set()
+            known = said and said <= set().union(*names.values())
+            runs = [other for other in checks if not known or names[other] & said]
+            c.touched.links = c.touched.links.union(*(found[other][0] for other in runs))
 
 
 def _put_in_order(g: SystemGraph, checks: dict[str, StepChecks]) -> list[Touched]:

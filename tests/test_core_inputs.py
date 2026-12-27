@@ -189,6 +189,30 @@ def test_a_sample_holds_every_member_of_its_households(tmp_path, persons):
     ]
 
 
+@pytest.mark.parametrize("driver", ["", ", driver: {to: persons}"])
+@pytest.mark.parametrize("sample", [None, [4, 9]])
+def test_a_person_whose_car_an_adapter_leaves_out_goes_with_it(tmp_path, sample, driver):
+    """A car that only the sample leaves out is unset. Also when the cars link to persons, who are loaded after them."""
+    cars = "  cars: {file: cars.csv, python: 'adapters.py:new'}\n"
+    inputs = project(tmp_path, INPUTS.replace("  persons:\n", f"{cars}  persons:\n")) / "inputs"
+    (tmp_path / "adapters.py").write_text("def new(world, table):\n    return table.filter(table['year'] > 2000)\n")
+    link = "{household: {to: households, back: members}, car: {to: cars}, "
+    more = f"  cars: {{key: car_id, attrs: [year], links: {{owner: {{to: households}}{driver}}}}}\n"
+    entities = tmp_path / "packages" / "base" / "entities.yaml"
+    entities.write_text(ENTITIES.replace("{household: {to: households, back: members}, ", link) + more)
+    persons = pl.read_csv(inputs / "persons.csv")  # persons i and N + i live in household i, which owns car i
+    car = persons["PERID"].replace_strict({4: 4, N + 4: 50, 9: 9}, default=None)
+    persons.with_columns(car=car).write_csv(inputs / "persons.csv")
+    ids = pl.Series("car_id", range(1, N + 1))
+    columns = {"owner": ids, "driver": ids, "year": 2000 + ids % 9}  # car 9 is too old
+    pl.DataFrame({"car_id": ids, **columns}).write_csv(inputs / "cars.csv")
+    held = rows(choicegraph.open(tmp_path, sample=sample), "persons").drop("age").sort("person_id")
+    found = held.filter(pl.col("household").is_in([4, 9])).select("person_id", "car").rows()
+    assert found == [(4, 4), (N + 4, None if sample else 50), (N + 9, None)]
+    parts = pl.concat([rows(part, "persons").drop("age") for part in each_process(tmp_path, sample=sample)])
+    assert parts.sort("person_id").equals(held)
+
+
 def test_a_row_without_its_first_link_is_in_the_share_that_its_other_link_leads_to(tmp_path):
     """A lift with no driver is in the process that holds its rider, once."""
     with_two_links(tmp_path, range(2 * N, N, -1))
