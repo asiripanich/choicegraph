@@ -3,7 +3,7 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## 0.3.1 (unreleased)
+## 0.3.1 (2026-12-27)
 
 - **Compare, "What they could choose", always shows the numbers of the button that is pressed.** When a click was taken back just as its answer
   arrived, the table could take the answer of the other button and stay faded, until something else on the screen was changed. It was seen in WebKit, the
