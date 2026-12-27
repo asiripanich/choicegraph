@@ -39,6 +39,8 @@ can change between releases, and no compatibility shims are kept.
   as that number, so every run set its rows beside a model value of 0, and a calibration left them out as misspelt.
 - **A summary under a calibration's `watch:` that counts in whole numbers stands before beside after.** One in Python with `pl.len()` had its count taken
   for the name of the row, so the file and the report had two half empty rows for each group.
+- **A calibration to a mean leaves out a row for a group that the data has none of**, as the guide says and as it did for shares and counts. It stopped
+  at the first pass with "the run has no rows".
 
 ## 0.3.1 (2026-12-27)
 

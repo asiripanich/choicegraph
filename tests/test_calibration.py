@@ -1740,6 +1740,25 @@ def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(c
     assert (shifts["value"].abs() > 0.01).any()  # the rows that can be met moved the shifts
 
 
+def test_a_mean_of_a_group_the_data_has_none_of_is_left_out_too(city, capsys):
+    """A mean of nobody is no number: its row has no value, and the others are calibrated without it."""
+    _own_target(
+        city,
+        "income_group,tour_mode,target\nmid,train,3\nvery high,train,3\n",
+        "{from: tours, value: 10 * (period == 'AM'), stat: mean, by: [income_group, tour_mode]}",
+        "0.5",
+    )
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "target s: 1 of 2 rows is left out" in out and "very high, train" in out
+    assert " of 1 target rows inside, the furthest gap" in out and "of 2 target rows inside (" not in out
+    rows = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv").rows(named=True)
+    assert np.isnan([rows[1][c] for c in ("before", "after")]).all() and not rows[1]["objective"]
+    assert rows[0]["objective"] and rows[0]["before"] > rows[0]["after"] > 3
+    shown = view(city / "runs" / "modes", None)["targets"][0]
+    assert len(shown["rows"]) == len(shown["left_out"]) == 1
+
+
 def test_a_count_on_a_sample_is_held_to_the_samples_share_of_its_target(city, capsys, monkeypatch):
     # tours by mode as counts of every household, from a run of them all; the calibration runs "half" of them (the
     # test city makes its households itself, so the sample's share is given here)

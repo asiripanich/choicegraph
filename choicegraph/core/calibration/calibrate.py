@@ -1911,6 +1911,12 @@ class Pass:
             [np.zeros(m.rows.height) if m.rerun else self.views[m.name].level(p, m.values) for m in at.matched]
         )
         self.offset = self.level.copy()
+        # whether a choice can give each row; a counted one answers its link
+        self.reachable = np.concatenate(
+            [np.ones(m.rows.height, bool) if m.rerun else reachable(self.views[m.name], m) for m in at.matched]
+        )
+        # the mean of a group that the run has nobody in is no number. Its row is left out (_left_out)
+        self.empty = ~self.reachable & np.isnan(self._worked_out(self.x))
 
     @property
     def whole(self) -> bool:
@@ -1984,13 +1990,16 @@ class Pass:
         p = self.probabilities(np.asarray(x, float))
         return {name: view.table(p) for name, view in self.views.items()}
 
-    def values(self, x: np.ndarray) -> np.ndarray:
-        """The matched values at shift values x: every target row of every matched summary, in order. A target counted
-        from each rerun stays as the pass drew it: Replies says how it answers."""
+    def _worked_out(self, x: np.ndarray) -> np.ndarray:
         tables = self.tables(x)
         every = self.plan.matched
         out = np.concatenate([self.drawn_values(m) if m.rerun else m.values(tables[m.name]) for m in every])
-        out = out + self.offset
+        return out + self.offset
+
+    def values(self, x: np.ndarray) -> np.ndarray:
+        """The matched values at shift values x: every target row of every matched summary, in order. A target counted
+        from each rerun stays as the pass drew it: Replies says how it answers. A row that is `empty` counts 0."""
+        out = np.where(self.empty, 0.0, self._worked_out(x))
         if np.isnan(out).any():
             m = next(m for m in self.plan.matched if np.isnan(out[m.places]).any())
             row = m.labels[int(np.flatnonzero(np.isnan(out[m.places]))[0])]
@@ -2326,7 +2335,7 @@ def run(
         values = current.values(x)
     elif done is not None:
         start, values = None, done.values[-1]
-    before = values if done is None else done.values[0]
+    before, empty = values if done is None else done.values[0], current.empty
     replies = Replies.first(at, target, before)
     left_out = _left_out(at, current, replies, say) if done is None else done.left_out
     weight = np.where(left_out, 0.0, weight)
@@ -2562,8 +2571,8 @@ def run(
     return Result(
         at,
         best_x,
-        before,
-        best_values,
+        np.where(empty, np.nan, before),
+        np.where(empty, np.nan, best_values),
         answers,
         rows,
         reason,
@@ -2594,9 +2603,7 @@ def _carried(done: Progress) -> list[str]:
 def _left_out(at: Plan, current: Pass, replies: Replies | None, say: Callable[[str], None]) -> np.ndarray:
     """The target rows that hold no other back: not used, linked to no shift, or ones no choice can give, which stay
     where they are (their gap would swamp the others'). Those are said."""
-    out = np.concatenate(
-        [np.zeros(m.rows.height, bool) if m.rerun else ~reachable(current.views[m.name], m) for m in at.matched]
-    )
+    out = ~current.reachable
     for m in at.matched:
         rows = np.flatnonzero(out[m.places])
         if rows.size:
