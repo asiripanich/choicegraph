@@ -102,6 +102,8 @@ can change between releases, and no compatibility shims are kept.
   first new household of every block was one household. A run in blocks now refuses it for a table that the blocks divide, and stops when two blocks gave
   a row the same key in another way. Make the key from the row it is for, with `step.new_keys`, or as `10**9 + person_id` for a person who moves out.
   New persons that a `data:` function numbers with `world.new_keys` have the keys of one piece with `--workers` too, or the run stops as the tables load.
+- **`step.new_keys` stops the run when a row of the table has one of the keys**, such as a household of the file with the number that a new household would get. The new row
+  took its place without a word. Use `10**9 + person_id` there.
 - **Rows that a step makes from the zones, such as the trips of trucks, count once in a run in blocks.** Every block made them all, and the run held each once
   per block. Make them in a step of their own: one that also reads persons, tours or trips now stops such a run at its end.
   The tours that a model of firms makes count once too, and tours that a step adds for persons it knows are in the block of the person.
@@ -302,10 +304,8 @@ can change between releases, and no compatibility shims are kept.
   the columns that it names itself and those that a row makes from one with blanks, and looks for empty cells in the data files in the `data` folder next to
   the configs. All of this holds for -999 rows too, also those of CDAP and those on a column that a mode choice's own preprocessor makes: such a row
   stopped the run at the first blank. The report names the files that are not there.
-- **A yes or no that a model gives its choosers only is a no for everyone else**, as in ActivitySim. A row that asks `work_from_home == False` or `== 0` added
-  nothing for a person who does not work, and a -999 row that asks so stopped the run or left the alternative open to them. This holds in every spec and in the
-  preprocessor of a mode choice, also for `free_parking_at_work`, `transit_pass_subsidy` and the like. An annotate file and the preprocessor of another model
-  keep the blank: write `.fillna(False)` there.
+- **A yes or no that a model gives its choosers only is a no for everyone else**, as in ActivitySim: `as: {work_from_home: work_at_home}` leaves no blank in a column
+  that entities.yaml declares, as it already did in one that it does not. An annotate file, a spec or a final table that asked for the no left those persons out.
 - A -999 row that fills a blank (`df.m.fillna(0) < 30`, where a preprocessor makes `m`) closes the alternative to those with a blank. It stayed open to them.
 - `&` and `|` in a spec's row without `@` join whole comparisons inside every pair of brackets, as in pandas: `time * (a > 1 & b > 2)` became another term.
 - A row that one segment's spec has twice adds twice. It counted once. Columns of 0 and 1 made with `isin` or with several conditions add up: the sum of two was

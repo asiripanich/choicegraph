@@ -28,7 +28,7 @@ They are not the only models of work at home. Each answers another question:
 
 | Column of persons | From | Holds |
 | --- | --- | --- |
-| `has_in_home_work_activity` | `telework_arrangement` | true for a worker who chose `has_in_home`, false for everyone else. In an imported project it is blank for those who are not workers, as its `entities.yaml` lists the column under `attrs:` |
+| `has_in_home_work_activity` | `telework_arrangement` | true for a worker who chose `has_in_home`, false for everyone else. |
 | `telework_duration_category` | `telework_duration` | the range of hours, by its name in your spec, blank for everyone else |
 | `telework_duration_hours` | a derived column, which you or the import write | the hours that the range stands for, 0 for everyone else |
 

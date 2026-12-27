@@ -361,8 +361,8 @@ class Tables:
         return lookups | self.empty | self.blanks
 
     def chosen(self) -> set[str]:
-        """The persons columns that a model gives its choosers only, as a yes or no (work_from_home): a blank for the others,
-        for whom ActivitySim has False. Not one that no model has written and the input file has."""
+        """The persons columns that a model gives its choosers only, as a yes or no (work_from_home): False for the others
+        once the model has run, as in ActivitySim, and a blank before. Not one that no model has written and the input file has."""
         given = {
             str(column)
             for entry in extension_yaml("models.yaml")["models"].values()

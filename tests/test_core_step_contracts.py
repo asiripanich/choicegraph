@@ -8,7 +8,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.contract import Contract
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.steps.steps import PythonStep
-from choicegraph.errors import SpecError
+from choicegraph.errors import DataError, SpecError
 from citydata import CITY, add_step, copy_city
 from projects import write_project
 
@@ -481,3 +481,36 @@ def test_the_urban_example_names_what_its_steps_touch():
     assert not g.problems
     vacant = next(n.id for n in g.nodes.values() if n.label == "vacant_dwellings")
     assert {e.src for e in g.edges if e.kind == "uses" and e.dst == vacant} == {"e:households", "e:zones"}
+
+
+MOVED_OUT = """import polars as pl
+
+
+def move_out(step):
+    persons = step.table("persons").head(2)
+    keys = step.new_keys("households", persons["person_id"])
+    step.world.add("households", pl.DataFrame({"household_id": keys}))
+"""
+
+
+@pytest.mark.parametrize("file_has, stops", [(1001, True), (1004, False)])
+def test_new_keys_stops_at_a_key_that_a_row_of_the_table_has(tmp_path, file_has, stops):
+    """Person 1's first household is 1001. The step may run again, over the rows it made itself."""
+    build = (
+        "import polars as pl\n\n\ndef build(world, **_):\n"
+        f"    world.add('households', pl.DataFrame({{'household_id': [1, 2, {file_has}]}}))\n"
+        "    world.add_rows('persons', pl.DataFrame({'person_id': [1, 2, 3]}), {'household': [1, 2, 1]})\n"
+    )
+    step = "  - python: steps.move_out\n    reads: [persons]\n    writes: [households]\n"
+    tables = "entities:\n  households: {key: household_id}\n  persons: {key: person_id, links: {household: {to: households}}}\n"
+    root = write_project(tmp_path, build, tables, step, {}, code=MOVED_OUT)
+    cg = choicegraph.open(root)
+    if stops:
+        with pytest.raises(
+            DataError, match=r"step.new_keys gives 1 new row of households a key that a row has, such as 1001"
+        ):
+            cg.run_package("travel")
+        return
+    for _ in range(2):
+        cg.run_package("travel")
+        assert sorted(cg.view("households")["household_id"]) == [1, 2, 1001, 1004, 2001]

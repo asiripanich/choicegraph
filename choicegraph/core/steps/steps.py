@@ -642,6 +642,8 @@ class ModelStep(StepDecl):
         v = v.rename({"key": e.key})
         if column in e.attrs:  # a declared column is stored, so formulas over it see it
             project.world.update(result.chooser, v)
+            if label is not None:  # as in a column that is not declared: no for whom the model did not choose
+                project.world._no_for_blanks(result.chooser, column)
         else:
             project._held.attach_choice(result.chooser, column, v, result.model, label, project._keys)
 

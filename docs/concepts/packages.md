@@ -416,7 +416,7 @@ called `activitysim` lists `school_location` and gets [the extension's model](#e
 A model step logs its choices and can then:
 
 - `as: moving` make the choice a column of the chooser for the rest of the run
-  (`as: {moving: move}` makes it true or false instead; alternatives named by whole
+  (`as: {moving: move}` makes it true or false instead, and false for whom the model did not choose; alternatives named by whole
   numbers, `alternatives: [0, 1, 2, 3, 4]`, make a number column that later specs can
   count and compare with),
 - `link: home_zone` move the chooser to the chosen entity, as a link that overwrites the one the chooser has (a

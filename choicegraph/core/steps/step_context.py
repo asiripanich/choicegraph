@@ -517,11 +517,19 @@ class StepContext:
         (core.world.store.child_keys). A row keeps its key from run to run whatever other rows
         are made, so a scenario's tours draw the random numbers the base run's did.
         ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered
-        in the order given."""
+        in the order given. A key that a row of the table has stops the run, unless the step
+        made that row when it ran before (a loop's last pass)."""
         if self.contract is not None:
             self.contract.rows_of(entity, "makes keys for")
-        maker = self.project._key_maker(self.step, entity)
-        return self.project.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=maker)
+        p = self.project
+        keys = p.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=p._key_maker(self.step, entity))
+        if not p._ran_before(self.step) and len(taken := p.world._keys_there(entity, keys)):
+            raise DataError(
+                f"{self.step.package}.{self.step.label}: step.new_keys gives {len(taken):,} new row"
+                f"{'s' if len(taken) > 1 else ''} of {entity} a key that a row has, such as {taken[0]}, whose place it would "
+                f"take. Use keys above every key of the table, such as 10**9 + the parent's key"
+            )
+        return keys
 
     # A kind computes utilities in chunks that fit the step's chunk_mb, through run(), model_chunks(),
     # chunks() or row_chunks(), or all at once with a reason (all_at_once()); it never binds a model to

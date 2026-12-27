@@ -174,8 +174,8 @@ from its own last key, and the first new row of two blocks would be one. The run
 one piece, unless you ask for blocks.
 
 A new household takes its key from the person who starts it, above every key of the file:
-`10**9 + persons["person_id"]`. (`step.new_keys("households", ...)` could give it the key of a
-household that is there, whose place it would take.)
+`10**9 + persons["person_id"]`. `step.new_keys("households", ...)` could give it the key of a
+household that is there, and stops the run when it does.
 
 choicegraph tells the two forms apart by the first argument's name: a table under
 `reads:` makes a table step, anything else (`step`) a step-object step.

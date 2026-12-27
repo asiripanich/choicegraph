@@ -487,6 +487,13 @@ class World:
             raise DataError(f"{name}: new_keys was asked for {n} keys and given {len(keys)} parents")
         return keys
 
+    def _keys_there(self, name: str, keys: np.ndarray) -> np.ndarray:
+        """Those of the keys that rows of the table have."""
+        rows = self._rows.get(name)
+        if rows is None or not len(keys) or int(keys.min()) > self._max_key.get(name, 0):
+            return keys[:0]
+        return keys[pl.Series(keys).is_in(rows[self._entity(name).key].implode()).to_numpy()]
+
     def _rows_of(self, name: str) -> Names:
         """What changes when an entity gains or loses rows: all of it, and the links to it."""
         return {(name, ALL), *((k.source, k.name) for k in self.decl.links.values() if k.target == name)}
@@ -546,6 +553,17 @@ class World:
             return
         self._put(name, df, "update")
         self._changed({(name, c) for c in df.columns if c != e.key})
+
+    def _no_for_blanks(self, name: str, column: str) -> None:
+        """False in the rows with no value, of a column of true and false (or of 0 and 1, or with no value at all)."""
+        rows = self._rows.get(name)
+        if rows is None or not rows[column].has_nulls():
+            return
+        held = rows[column]
+        if held.dtype != pl.Boolean and not held.dtype.is_numeric() and not is_empty(held):
+            return  # text that an input put there: no False belongs in it
+        key = self._entity(name).key
+        self.update(name, rows.filter(held.is_null()).select(key, pl.lit(False).alias(column)))
 
     def remove(self, name: str, keys) -> None:
         """Remove entities (a death, a demolition) and every link that touches them: the links

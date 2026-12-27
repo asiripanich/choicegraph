@@ -946,6 +946,15 @@ class Project:
             f"step names {entity} under writes:, and a model kind in what its writes() returns"
         )
 
+    def _ran_before(self, step: StepDecl) -> bool:
+        """Whether the step has run on these tables: in an earlier pass of its loop, in this process, or in the run that
+        they were read from."""
+        if self._loop is not None and self._loop.iteration > 1:
+            return True
+        return any((r["package"], r["name"]) == (step.package, step.label) for r in self.progress.rows) or bool(
+            self.progress.before.filter(package=step.package, name=step.label).height
+        )
+
     def _contract(self, step: StepDecl) -> Contract:
         """What a python step or a then: hook may touch, from its reads: and writes:."""
         pkg = self.declarations.packages[step.package]
