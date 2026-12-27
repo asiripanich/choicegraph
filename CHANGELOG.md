@@ -75,6 +75,8 @@ can change between releases, and no compatibility shims are kept.
   blocks. It said that a later step had changed the rounds, which none had. A run in blocks that you have needs to run again.
 - **A run of the SANDAG starter in which nobody makes a joint tour goes on**, such as one of a few households or a small block. It stopped at
   `joint_tour_scheduling` with "cannot write 'Object' datatype". So did any project whose step makes rows with `slots:`.
+- **`explain` names the options of a model that chooses in rounds, such as vehicle type choice, also when one block of the run had nobody to choose.** It
+  gave bare numbers (`took 8` for `took kind 8`), and in a loop a pass with no choosers beside one with some stopped the run.
 
 ## 0.3.1 (2026-12-27)
 
