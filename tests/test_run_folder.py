@@ -564,6 +564,25 @@ def test_a_run_json_is_written_over_itself_on_a_full_disk(tmp_path, monkeypatch)
     assert json.loads(marker.read_text())["message"] == "x" * 200
 
 
+def test_a_new_run_json_is_never_seen_half_written(tmp_path, monkeypatch):
+    marker, there = tmp_path / "run.json", []
+    write = Path.write_bytes
+
+    def look(path, text):
+        write(path, text[:10])  # where a reader could come by
+        there.append(marker.exists())
+        return write(path, text)
+
+    monkeypatch.setattr(Path, "write_bytes", look)
+    runs.put(marker, {"status": "running"})
+    assert there == [False] and runs.said(marker) == {"status": "running"}
+
+
+def test_a_first_write_cut_short_does_not_block_the_next_run(tmp_path):
+    (tmp_path / "run.json.new").write_text("{")
+    assert runs.replaceable(tmp_path) is None
+
+
 class SmallDisk(io.BytesIO):
     """A file on a disk that has room for ten bytes."""
 

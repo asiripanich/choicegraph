@@ -311,14 +311,14 @@ def _dump(folder: Path, meta: dict) -> None:
 def put(marker: Path, meta: dict) -> None:
     """Write a run.json or seeds.json in one step: when that fails the old one is still whole, and a copy of the run
     made with hard links keeps its own."""
-    new = marker.with_name(marker.name + ".new") if marker.exists() else marker
+    new = marker.with_name(marker.name + ".new")  # also for the first write: a reader never sees half of one
     text = json.dumps(meta, indent=1, default=str).encode()
     try:
         new.write_bytes(text)
     except OSError:
-        if new == marker:
-            raise
         new.unlink(missing_ok=True)
+        if not marker.exists():
+            raise
         _put_in_place(marker, text)
         return
     insist(lambda: new.replace(marker), marker.parent)
@@ -810,7 +810,7 @@ def replaceable(folder: Path, protect: tuple[Path, ...] = (), study: bool = Fals
         return None
     if not folder.is_dir():
         raise SpecError(f"{folder} is a file, not a folder: a run is saved to a folder")
-    if not any(folder.iterdir()):
+    if all(p.name in {m + ".new" for m in MARKERS} for p in folder.iterdir()):  # empty, or a first write cut short
         return None
     marker = next((m for m in MARKERS if (folder / m).exists()), None)
     if marker is None:
