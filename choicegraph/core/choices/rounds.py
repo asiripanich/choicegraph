@@ -35,6 +35,8 @@ import polars as pl
 from ...errors import SpecError
 from ...spec import ChoiceModel, Sequence as SequenceSpec
 from ...timetable import Timetable
+from ..packages.decl import HOUSEHOLDS
+from ..world.links import link_path, partitioned_entities, reached
 from ..world.log import add_marks, round_mark
 from .choice import ChoiceResult, combine, run_prepared
 
@@ -167,15 +169,57 @@ def choose(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFrame | 
     return (_on_windows if seq.timetable else _on_the_table)(ctx, model, compiled, rows)
 
 
+def sharing(ctx: StepContext, model: ChoiceModel, rows: pl.DataFrame, asked: pl.Series) -> pl.DataFrame:
+    """The choosers among `rows` whose choices the rounds of the `asked` ones (their keys) read, with these: those that
+    share the owner of the windows or the chain with one of them, or without a timetable those of the same households.
+    All of them where that is not known, as for a python function of prepare:, which may look at every row."""
+    if model.prepare is not None and model.prepare.python:
+        return rows
+    seq = _sequence(model)
+    key = pl.col(ctx.project.declarations.entities[model.choosers].key)
+    is_asked = key.is_in(asked.implode())
+    if seq.timetable is None:
+        home = _homes(ctx, model)
+        return rows if home is None else rows.filter(is_asked | key.is_in(_beside(home, asked).implode()))
+    members, chain = _members(ctx, model), str(seq.previous_by)
+    whose = [chain] if members is not None else list(dict.fromkeys([chain, str(seq.timetable)]))
+    have = rows if set(whose) <= set(rows.columns) else ctx.prepare(model, rows).columns(whose)
+    mine = have.filter(is_asked)
+    near = have.filter(pl.any_horizontal(pl.col(c).is_in(mine[c].drop_nulls().implode()) for c in whose))
+    beside = near.get_column(key.meta.output_name())
+    if members is not None:
+        beside = pl.concat([beside, _beside(members, asked)])
+    return rows.filter(is_asked | key.is_in(beside.implode()))
+
+
+def _beside(whose: pl.DataFrame, asked: pl.Series) -> pl.Series:
+    """The keys that share an owner with one of the asked ones, of (key, owner) rows."""
+    owners = whose.filter(pl.col("key").is_in(asked.implode()))["owner"].drop_nulls()
+    return whose.filter(pl.col("owner").is_in(owners.implode()))["key"]
+
+
+def _homes(ctx: StepContext, model: ChoiceModel) -> pl.DataFrame | None:
+    """(key, owner) rows: the household of each chooser. None when the choosers belong to none, or when the model reads
+    something of a zone, say, that is worked out from what it keeps, where households meet."""
+    decl = ctx.project.declarations
+    hops = link_path(decl, model.choosers, HOUSEHOLDS) if HOUSEHOLDS in decl.entities else None
+    kept = {(model.choosers, c) for c in _sequence(model).keep}
+    if hops is None or not ctx.project._step_reads.follows(ctx.step, kept) <= partitioned_entities(decl):
+        return None
+    keys, homes = reached(ctx.project.world, model.choosers, hops)
+    return pl.DataFrame({"key": keys, "owner": homes})
+
+
 def rewind(
     ctx: StepContext,
     model: ChoiceModel,
-    before: Iterable[ChoiceModel],
+    before: Iterable[ChoiceModel | pl.DataFrame],
     chose: Callable[[ChoiceModel], pl.DataFrame | None] | None = None,
 ) -> None:
     """Set what choose() reads back to what it was when the model's step ran: the windows and chains hold the choices of
     the models `before` it, and the columns the model keeps are empty. chose(model): the key and the option of each of
     its choices, in the order they were made, None for a model that made none; the ones the run logged when left out.
+    A step of another kind that wrote windows stands among the models with those it left (ChoiceLog._windows_of).
     This changes what the project holds, so it is for a copy (Project._scratch)."""
     seq = _sequence(model)
     log, run = ctx.project.log, ctx.project.run_id
@@ -192,6 +236,12 @@ def rewind(
         tt = _windows(ctx, model)
         tt.windows[:] = 0
     for m in before:
+        if isinstance(m, pl.DataFrame):
+            if windows is not None:
+                left = m.filter(of=windows[0], alternatives=windows[1]).filter(pl.col("key").is_in(tt.owners))
+                if left.height:
+                    tt.set_windows(left["key"].to_numpy(), np.stack(left["window"].to_list()))
+            continue
         filled = windows is not None and _windows_key(m, decl) == windows
         continued = _chain_key(m) == _chain_key(model)
         if not (filled or continued):
@@ -364,7 +414,7 @@ def _on_windows(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFra
         parts.append(res)
         marks.append(round_mark(res.keys, r))
     result = combine(parts, model, labels=[str(a) for a in w.tt.alt_ids])
-    result.rounds = add_marks(marks)
+    result.rounds, result.read = add_marks(marks), _read(ctx, model, rows, result)
     if seq.keep and len(result.keys):  # the chosen times, on the chooser rows
         ctx.keep_columns(model, result.keys, {c: w.alts[c].to_numpy()[result.options] for c in seq.keep})
     return result
@@ -384,6 +434,7 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
     if seq.rounds not in first.columns:
         raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
     values = sorted(first[seq.rounds].drop_nulls().unique().to_list())
+    read = first.select(key, *_written_again(ctx, model, first))
     del first
     parts, marks = [], []
     for r in values:  # a round's rows are cut out of the table, and only they are prepared
@@ -401,8 +452,27 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
         parts.append(res)
         marks.append(round_mark(res.keys, r))
     result = combine(parts, model)
-    result.rounds = add_marks(marks)
+    result.rounds, result.read = add_marks(marks), _read(ctx, model, read, result)
     return result
+
+
+def _written_again(ctx: StepContext, model: ChoiceModel, rows: pl.DataFrame) -> list[str]:
+    """The columns of the choosers that the model reads and that a later step writes again, but for those it writes itself:
+    the round of each chooser first."""
+    seq, entity = _sequence(model), ctx.project.declarations.entities[model.choosers]
+    found = ctx.project._step_reads.written_again(ctx.step, model.choosers)
+    names = {seq.rounds} if found is None else found - set(seq.keep)
+    own = {entity.key, *entity.derived, *(link.name for link in ctx.project.declarations.one_links(model.choosers))}
+    return sorted((c for c in names - own if c in rows.columns), key=lambda c: (c != seq.rounds, c))
+
+
+def _read(ctx: StepContext, model: ChoiceModel, rows: pl.DataFrame, result: ChoiceResult) -> pl.DataFrame | None:
+    """These columns of those that chose, for the log: a call on the finished run puts them back (core.steps.replay)."""
+    key = ctx.project.declarations.entities[model.choosers].key
+    names = _written_again(ctx, model, rows)
+    if not names:
+        return None
+    return rows.select(key, *names).filter(pl.col(key).is_in(pl.Series(result.keys).implode()))
 
 
 def _empty(ctx: StepContext, model: ChoiceModel, keys: pl.Series) -> None:

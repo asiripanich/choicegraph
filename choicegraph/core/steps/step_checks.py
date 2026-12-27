@@ -22,6 +22,7 @@ from ...engine import compile_model, load_coefficients
 from ...errors import SpecError
 from ...kernels.plan import NotPlanned
 from ...kernels.utility_plan import GIVEN_NS
+from ...narrow import WEIGHT
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
 from ...spec_tree import SKIM_NS, ZONE_NS, Ref
@@ -193,6 +194,18 @@ def known(decl: Declarations, made: dict[str, set[str]], entity: str) -> set[str
         | made.get(entity, set())
         | made.get("*", set())
     )
+
+
+def not_to_hide(decl: Declarations, model: ChoiceModel) -> str | None:
+    """What is wrong with the names of the model's prepare: columns, or None. One that a column of the table has hides that
+    column from the model. The key, the links and the weight are read by more than the model's formulas."""
+    if model.prepare is None:
+        return None
+    own = {decl.entities[model.choosers].key, WEIGHT, *(link.name for link in decl.one_links(model.choosers))}
+    clash = [c for c in model.prepare.columns if c in own]
+    if not clash:
+        return None
+    return f"{model.name}: prepare: makes {', '.join(clash)}, the name of the key, a link or the weight of {model.choosers}"
 
 
 def read_at(text: str, files) -> str:
@@ -548,27 +561,34 @@ class StepChecks:
         reads = Touched(self.sid, self.pkg.name)
         if chooser not in self.decl.entities:
             return reads.reads
-        known = self.known(chooser)
+        if (taken := not_to_hide(self.decl, model)) is not None:
+            self.report(f"{self.where} {taken}")
+        columns = self.known(chooser)
         made = {**self.made, chooser: self.made.get(chooser, set()) | self.own.get(chooser, set())}
         for n, src in prep.derived.items():
             tree = cexpr.parse(src)
-            mine = {(chooser, c) for c in prep.columns if c != n}  # n may redefine a column it reads
+            mine = {(chooser, c) for c in prep.columns}
+            if n in cexpr.names(tree):
+                self.report(
+                    f"{self.where} {model.name}: {self._line(n)}prepare {n} reads itself: it hides a column of "
+                    f"{chooser} of that name, so give it another one"
+                )
             reads.reads |= read_by(self.decl, chooser, tree) - mine
             reads.read("skims", [name for name, _ in cexpr.skims_used(tree)])
             self.report(
                 *[f"{self.where} {model.name}: prepare {n} {p}" for p in self.decl.unknown_codes(chooser, tree)]
             )
-            for name in sorted(cexpr.names(tree) - known):
+            for name in sorted(cexpr.names(tree) - columns):
                 self.report(
                     f"{self.where} {model.name}: {self._line(name)}prepare {n} reads {name!r}, "
-                    f"which {chooser} does not declare{near(name, known)}"
+                    f"which {chooser} does not declare{near(name, columns)}"
                 )
             for path in sorted(cexpr.paths(tree)):
                 if self.decl.resolve_path(chooser, path, made) is None:
                     self.report(f"{self.where} {model.name}: prepare {n}: link path {path!r} does not resolve")
         reads.read(chooser, set(prep.lookup.keys if prep.lookup else ()) - set(prep.columns))
         for col in prep.lookup.keys if prep.lookup else ():
-            if col not in known:
+            if col not in columns:
                 self.report(
                     f"{self.where} {model.name}: probabilities match on {col!r}, which {chooser} does not declare"
                 )

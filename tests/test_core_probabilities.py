@@ -1,5 +1,7 @@
 """probabilities: a model that draws from a table of probabilities instead of a logit."""
 
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pytest
@@ -154,3 +156,42 @@ def test_every_chooser_matches_one_row(tmp_path, table, message):
 def test_probabilities_syntax(tmp_path, model, table, message):
     with pytest.raises(SpecError, match=message):
         load_spec(make(tmp_path, model, table) / "packages/travel/models/purpose.yaml")
+
+
+@pytest.mark.parametrize("place", ["inputs/purpose.csv", "../shared/purpose.csv", "/shared"])
+def test_a_saved_run_has_a_table_that_lies_outside_the_package(tmp_path, place):
+    root = make(tmp_path / "project")
+    models = root / "packages" / "travel" / "models"
+    file = tmp_path / "far" / "purpose.csv" if place == "/shared" else (root / place).resolve()
+    named = file.as_posix() if place == "/shared" else f"../../../{place}"
+    file.parent.mkdir(parents=True)
+    (models / "purpose.csv").rename(file)
+    (models / "purpose.yaml").write_text(MODEL.replace("table: purpose.csv", f"table: {named}   # from the survey"))
+    cg = choicegraph.open(root)
+    cg.simulate()
+    out = cg.save(tmp_path / "out")
+    file.unlink()
+    saved = choicegraph.load(out)
+    assert not saved.graph.problems
+    assert saved.model("purpose").probabilities(keys=[4])["alternative"].to_list() == ["shop"]
+    assert "Note:" not in saved.explain("purpose", key=4).text
+
+
+def test_two_tables_of_one_name_outside_the_packages_are_both_saved(tmp_path):
+    """A project and the one it extends each have an inputs/purpose.csv, which their own specs name alike."""
+    outside = MODEL.replace("table: purpose.csv", "table: ../../../inputs/purpose.csv")
+    parent = make(tmp_path / "parent", outside, step="  - model: models/purpose.yaml\n  - model: models/again.yaml\n")
+    child = tmp_path / "child"
+    own = Path("packages") / "travel" / "models"
+    (child / own).mkdir(parents=True)
+    (parent / own / "again.yaml").write_text("model: again\n")
+    (child / own / "again.yaml").write_text(outside.replace("model: purpose", "model: again"))
+    (child / "project.yaml").write_text(f"extends: {parent.as_posix()}\n")
+    for root, table in ((parent, TABLE), (child, TABLE.replace("True,True,65,120,0,2,0", "True,True,65,120,0,0,1"))):
+        (root / "inputs").mkdir()
+        (root / "inputs" / "purpose.csv").write_text(table)
+    cg = choicegraph.open(child)
+    cg.simulate()
+    saved = choicegraph.load(cg.save(tmp_path / "out"))
+    took = [saved.model(m).probabilities(keys=[4])["alternative"].to_list() for m in ("purpose", "again")]
+    assert took == [["shop"], ["school"]]

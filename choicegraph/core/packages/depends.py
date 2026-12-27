@@ -193,7 +193,7 @@ class StepReads:
     them every answer is None: every column."""
 
     def __init__(self, decl: Declarations, touched: Sequence[Touched] = ()):
-        self._decl = decl
+        self._decl, self._touched = decl, touched
         self._places = {t.step: k for k, t in enumerate(touched)}
         # of each step: entity -> the columns it names, a derived one with those it is worked out from (ALL: the table)
         self._names: list[dict[str, set[str]]] = []
@@ -250,6 +250,25 @@ class StepReads:
         soon = self._names[here + after] if here + after < len(self._names) else {}
         whole = [e for e, names in soon.items() if ALL in names]
         return self._later[at] | {(e, d) for e in whole for d in self._decl.entities[e].derived}
+
+    def written_again(self, step: StepDecl, entity: str) -> set[str] | None:
+        """The columns of the entity that the step reads and that a later step writes: by name, or any of them where it
+        writes whole rows. None for a step that is not known here."""
+        at = self._place(step.package, self._index(step))
+        if at is None:
+            return None
+        wrote = {name for later in self._touched[at + 1 :] for where, name in later.writes if where == entity}
+        mine = self._names[at].get(entity, set()) - {ALL}
+        return mine if ALL in wrote else mine & wrote
+
+    def follows(self, step: StepDecl, columns: Names) -> set[str]:
+        """The tables with a derived column that the step reads, itself or behind another, and that is worked out from one
+        of these columns; every table for a step that is not known here."""
+        at = self._place(step.package, self._index(step))
+        if at is None:
+            return set(self._decl.entities)
+        named = ((entity, name) for entity, names in self._names[at].items() for name in names)
+        return {pair[0] for pair in named if pair not in columns and stored(self._decl, {pair}) & columns}
 
     def left_out(self, step: StepDecl, exc: Exception) -> Exception:
         """A model step is given the columns describe lists for it (stored and derived) and no others.
