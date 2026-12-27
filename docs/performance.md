@@ -349,8 +349,8 @@ machines, which have 4 cores and 16 GB, with `--memory 12` for the whole region:
 
 - **The choices are the same.** Every whole number, name and yes or no in the final tables is equal in every row: 302 columns, and 27.4 million trips for
   the whole region.
-- **The times are not a race between the two systems.** GitHub gives a run any of several processors, and those of the Linux runs at 50,000
-  households and more were newer.
+- **The times do not say how much slower Windows is.** GitHub gives each run one of several processors, and no pair here had the same one. In
+  the slower runs every step was slower, not a few.
 - **Memory is what the run holds in RAM**, all its processes together, without the skims.
 
 "Commit size" in Windows' Task Manager is larger, 5.7 GB for the whole region. It also counts memory that a program has asked for and never
