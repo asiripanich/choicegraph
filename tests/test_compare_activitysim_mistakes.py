@@ -324,7 +324,7 @@ def test_a_trip_back_that_draws_its_hour_again_is_a_known_fault_and_its_hour_is_
     )
     draws, rows = Draws(0, "trip_scheduling", lambda stream: "trips"), np.where(legs["fixed"], -1, 0)
     with known.CHOICES["trip_scheduling"].again(None):
-        hours, _ = schedule(legs, np.full((1, 6), 1 / 6), rows, np.arange(2, 8), 9, draws, "trip_scheduling")
+        hours = schedule(legs, np.full((1, 6), 1 / 6), rows, np.arange(2, 8), 9, draws, "trip_scheduling").hour
     persons = tours.select("person_id", "household_id")
     made = {
         "initialize_landuse": {"land_use": pl.DataFrame({"zone_id": [1]})},

@@ -1,5 +1,5 @@
-"""The pictures of docs/explain.md, drawn from the answers that the page shows (docs/mtc_loop_output/explain-*.html), so that a
-picture and the text beside it have the same numbers. docs/_showcase.py calls `draw`."""
+"""The pictures of docs/explain.md, drawn from the answers that the page shows (docs/mtc_loop_output/explain-*.html,
+docs/explain_output), so that a picture and the text beside it have the same numbers. docs/_showcase.py calls `draw`."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from pathlib import Path
 from _svg import WIDE, bar, figure, rule, signed, svg, text  # beside this file
 
 
-def draw(answers: Path, out: Path) -> None:
-    """Every picture, from the folder of the answers into the folder a page takes them from."""
+def draw(answers: Path, larger: Path, out: Path) -> None:
+    """Every picture, from the folders of the answers into the folder a page takes them from."""
     detail = _Detail(_plain(answers / "explain-detail.html"))
     turn = re.search(r"if (.+) counted (\d+)% more", _plain(answers / "explain-what-if-tour.html"))
     assert turn, "the answer that docs/explain.md shows for --what-if has no part that counts for more"
@@ -20,9 +20,13 @@ def draw(answers: Path, out: Path) -> None:
         "explain-draw": _with_the_draw(detail),
         "explain-what-if": _lines(detail, turn[1], 1 + int(turn[2]) / 100),
         "explain-switch": _switch(_plain(answers / "explain-parking.html")),
+        "explain-household": _with_the_rest(_Detail(_plain(larger / "explain-day.html"))),
     }
     for name, drawn in pictures.items():
         figure(out, name, drawn)
+
+
+REST = "the rest of the household"  # as `explain` calls it
 
 
 def _plain(answer: Path) -> str:
@@ -101,6 +105,47 @@ def _with_the_draw(d: _Detail) -> str:
         ]
     said = "; ".join(f"{o}: utility {signed(u)}, total {signed(t)}" for o, u, t in zip(d.options, d.utility, d.total))
     return svg(bottom, f"The utility of each option and its total with the random draw. {said}", body)
+
+
+def _with_the_rest(d: _Detail) -> str:
+    """What a person gets from each kind of day alone, what the rest of the household adds to it, and the total."""
+    rest = d.parts[REST]
+    adds = [v - min(rest) for v in rest]  # above the day they add least to: only differences count
+    own = [u - v for u, v in zip(d.utility, rest)]
+    total = [a + b for a, b in zip(own, adds)]
+    low, high = min(*own, *total) - 0.35, max(*own, *total) + 0.35
+    left, right, top, row = 170, WIDE - 70, 62, 48
+    x = lambda v: left + (right - left) * (v - low) / (high - low)
+    won, alone, bottom = max(total), d.options[own.index(max(own))], top + len(own) * row
+    days = {"M": "work or school", "N": "other places", "H": "at home"}
+    body = [
+        '<defs><marker id="cg-rest" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        '<path class="cg-i-more" d="M0,0 L10,5 L0,10 z"/></marker></defs>',
+        text(0, 16, f"Alone this person would take {alone}. With the household, {d.options[0]} is ahead", "cg-title"),
+        f'<circle class="cg-i-dot" cx="{left + 6}" cy="38" r="5"/>',
+        text(left + 18, 42, "alone"),
+        f'<path class="cg-i-rest" d="M{left + 74},38 h34" marker-end="url(#cg-rest)"/>',
+        text(left + 118, 42, REST),
+        text(WIDE, 42, "together", anchor="end"),
+        rule(x(won), top - 8, x(won), bottom - 6, "cg-rule"),
+    ]
+    for i, option in enumerate(d.options):
+        y, style = top + i * row + 20, "cg-i-taken" if i == 0 else "cg-i-other"
+        body += [
+            text(0, y - 3, option, f"cg-label {style}"),
+            text(0, y + 13, days[option], "cg-tick"),
+            rule(left, y, right, y),
+            f'<circle class="cg-i-dot" cx="{x(own[i]):.1f}" cy="{y}" r="5"/>',
+            text(x(own[i]), y - 11, signed(own[i]), "cg-value", "middle"),
+            text(WIDE, y + 4, signed(total[i]), f"cg-value {style}", "end"),
+        ]
+        if adds[i] > 0.05:
+            line = (
+                f'<path class="cg-i-rest" d="M{x(own[i]):.1f},{y} L{x(total[i]):.1f},{y}" marker-end="url(#cg-rest)"/>'
+            )
+            body.insert(-2, line)
+    said = "; ".join(f"{o}: alone {signed(a)}, together {signed(t)}" for o, a, t in zip(d.options, own, total))
+    return svg(bottom, f"The utility of each kind of day, alone and with the rest of the household. {said}", body)
 
 
 def _lines(d: _Detail, part: str, turn: float) -> str:
