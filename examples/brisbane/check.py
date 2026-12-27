@@ -26,6 +26,7 @@ import targets
 HERE = Path(__file__).resolve().parent
 TABLES = "households", "persons", "tours", "trips"
 WEEKDAYS = 22  # in October 2025, less the King's Birthday
+WORKERS = pl.col("pemploy") <= 2  # who is asked whether they work at home
 
 
 class Side:
@@ -53,8 +54,8 @@ class Side:
     def people(self) -> float:
         return self.persons["weight"].sum()
 
-    def share(self, table: str, by: str) -> pl.DataFrame:
-        rows = getattr(self, table).filter(pl.col(by).is_not_null())
+    def share(self, table: str, by: str, of: pl.Expr | bool = True) -> pl.DataFrame:
+        rows = getattr(self, table).filter(pl.col(by).is_not_null() & of)
         rows = rows.group_by(pl.col(by).cast(pl.String).alias("group")).agg(n=pl.col("weight").sum())
         return rows.with_columns(pl.col("n") / pl.col("n").sum())
 
@@ -174,7 +175,7 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
     model = Side(ran | {"households": ran["households"].with_columns(weight=pl.lit(1.0))}, km)
     measures = {
         "cars of a household": lambda s: s.share("households", "auto_ownership"),
-        "works at home all week": lambda s: s.share("persons", "work_from_home"),
+        "works at home all week": lambda s: s.share("persons", "work_from_home", WORKERS),
         "days a week at home": lambda s: s.share("persons", "telecommute_frequency"),
         "kind of day": lambda s: s.share("persons", "cdap_activity"),
         "tours a person a day": lambda s: s.rate("tours"),

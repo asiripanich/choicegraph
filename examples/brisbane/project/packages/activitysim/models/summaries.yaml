@@ -2,7 +2,7 @@
 summaries:
   # who they are and where they work and study
   cars: {from: households, share_of: auto_ownership}
-  home_workers: {from: persons, where: not isnull(work_from_home), share_of: work_from_home}
+  home_workers: {from: persons, where: is_worker and not isnull(work_from_home), share_of: work_from_home}
   days_at_home: {from: persons, where: not isnull(telecommute_frequency), share_of: telecommute_frequency}
   km_to_work: {from: persons, where: went_to_work and workplace_zone_id >= 0, value: distance_to_work, bins: [0, 2, 5, 10, 15, 25, 40, .inf]}
   km_to_school: {from: persons, where: went_to_school and school_zone_id >= 0, value: distance_to_school, bins: [0, 2, 5, 10, 15, 25, 40, .inf], by: [school_segment]}
