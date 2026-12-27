@@ -1,6 +1,6 @@
 // The page of a step that is not a choice model: what it reads, what it writes, and its settings.
-import { html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { first, plural, Stopped, useDraft } from "./common.js";
+import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { Box, first, plural, useDraft } from "./common.js";
 import { Steps } from "./shares.js";
 
 export function Flow({ step, edit, open }) {
@@ -25,25 +25,37 @@ function Table({ t, open, how, many }) {
 }
 
 // ---------------------------------------------------------------------- settings
-const written = {  // what a cell's text is in the file
-  list: (text) => /^[[{]/.test(text) ? text : `[${text}]`,
-  each: (text, names) => text === "" || /^[[{]/.test(text) ? text : `{${names.map((n) => `${n}: ${text}`).join(", ")}}`,
-};
+// what the file gets for a cell, when the cells of its row have these texts
+function written(row, cell, texts) {
+  const text = texts[row.cells.indexOf(cell)];
+  if (row.pair) return texts[1] ? `[${texts[0]}, ${texts[1]}]` : texts[0];  // a name, and what it is multiplied by
+  if (text === "" || /^[[{]/.test(text)) return text;
+  if (cell.list) return `[${text}]`;
+  if (!cell.each) return text;
+  const names = texts[row.cells.findIndex((c) => c.list)].replace(/^\[|\]$/g, "").split(",").map((n) => n.trim()).filter(Boolean);
+  return `{${names.map((n) => `${n}: ${text}`).join(", ")}}`;
+}
 
 export function Settings({ step, edit }) {
   const { groups, goes_to: goes } = step.settings;
   const [adding, setAdding] = useState(false);
   const shown = step.kind === "model" ? groups.filter((g) => g.rows.some((r) => !r.fixed)) : groups;
-  const set = (row, cell, text) => {
-    const cells = row.cells;
-    let value = text.trim();
-    if (cell.list) value = value && written.list(value);
-    if (cell.each) value = written.each(value, cell.each);
-    if (row.pair) {  // two cells of one value: a name, and what it is multiplied by
-      const [a, b] = cells.map((c) => c === cell ? value : c.value);
-      value = b ? `[${a}, ${b}]` : a;
-    }
-    return edit(cell.op, { key: cell.key, path: cell.path, value });
+  // the rows on their way to the file. The next edit of one waits, and starts from what the one before left: the last that is
+  // typed is the one kept, and what a cell writes may be made of the others of its row
+  const going = useRef(new Map());
+  const set = async (row, cell, text) => {
+    const at = JSON.stringify([row.cells[0].key, row.cells[0].path]);
+    const save = async (before) => {
+      const had = await before;
+      const texts = had.texts.map((t, i) => row.cells[i] === cell ? text : t);
+      const ok = await edit(cell.op, { key: cell.key, path: cell.path, value: written(row, cell, texts) });
+      return { ok, texts: ok ? texts : had.texts };
+    };
+    const mine = save(going.current.get(at) || { texts: row.cells.map((c) => c.value) });
+    going.current.set(at, mine);
+    const { ok } = await mine;
+    if (going.current.get(at) === mine) going.current.delete(at);
+    return ok;
   };
   return html`${shown.length ? null : html`<div class="sett"><h2>Settings</h2><p class="mut">This step has no settings.</p></div>`}
     ${shown.map((g, i) => { const one = g.heads.length < 2;
@@ -60,17 +72,10 @@ export function Settings({ step, edit }) {
 }
 
 function SetCell({ cell, label, fixed, save }) {
-  const [text, setText] = useState(cell.value);
-  const own = useRef(null);
-  const locked = useContext(Stopped);
-  useEffect(() => { setText(cell.value); }, [cell.value]);
   if (fixed) return html`<span class="mono sm fixed" title="Set by the extension">${cell.value}</span>`;
   const changed = cell.value !== cell.was;
-  const put = async (e) => { const now = e.target.value; if (now.trim() !== cell.value && !await save(now)) setText(cell.value); };
   const title = `${label}${changed ? `, was ${cell.was === "" ? "not set" : cell.was}` : ""}`;
-  return html`<span><input ref=${own} class=${`txt${changed ? " edited" : ""}`} aria-label=${title} title=${title} spellcheck="false" readonly=${locked} placeholder=${cell.hint || ""} value=${text}
-    onInput=${(e) => setText(e.target.value)} onBlur=${put}
-    onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(cell.value); requestAnimationFrame(() => own.current && own.current.blur()); } }} /></span>`;
+  return html`<span><${Box} class=${`txt${changed ? " edited" : ""}`} aria-label=${title} title=${title} placeholder=${cell.hint || ""} value=${cell.value} save=${save} /></span>`;
 }
 
 function NewSetting({ edit, close, file }) {

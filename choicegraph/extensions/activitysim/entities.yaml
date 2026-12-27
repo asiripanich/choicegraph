@@ -1,6 +1,6 @@
 # The tables ActivitySim's models work on: keys and links only. A project's own
 # packages/activitysim/entities.yaml (projects/mtc has one) adds its region's columns to these tables.
-# Each link sits under the table that holds it.
+# Each link sits under the table that holds it. One that some rows rightly lack says missing: ok.
 entities:
   zones:      {key: zone_id, attrs: []}
   households:
@@ -10,21 +10,21 @@ entities:
       home_zone_id: {to: zones}
       # school escorting: the children to escort and the adults who could take them
       # (activitysim.school_escort_participants), then each stage's choice of escort_alts
-      child1: {to: persons}
-      child2: {to: persons}
-      child3: {to: persons}
-      chauf1: {to: persons}
-      chauf2: {to: persons}
-      school_escorting_outbound:      {to: escort_alts}
-      school_escorting_inbound:       {to: escort_alts}
-      school_escorting_outbound_cond: {to: escort_alts}
+      child1: {to: persons, missing: ok}
+      child2: {to: persons, missing: ok}
+      child3: {to: persons, missing: ok}
+      chauf1: {to: persons, missing: ok}
+      chauf2: {to: persons, missing: ok}
+      school_escorting_outbound:      {to: escort_alts, missing: ok}
+      school_escorting_inbound:       {to: escort_alts, missing: ok}
+      school_escorting_outbound_cond: {to: escort_alts, missing: ok}
   persons:
     key: person_id
     attrs: []
     links:
       household:   {to: households, back: members}
-      workplace_zone_id:   {to: zones}
-      school_zone_id: {to: zones}
+      workplace_zone_id:   {to: zones, missing: ok}
+      school_zone_id: {to: zones, missing: ok}
   vehicles:                                   # one per car a household owns (initialize_vehicles)
     key: vehicle_id
     attrs: {vehicle_num: {description: the car's number in the household}}
@@ -93,10 +93,10 @@ entities:
     links:
       person:       {to: persons, back: tours} # a joint tour's point person
       participants: {to: persons, many: true}  # joint tours
-      parent_tour:  {to: tours}                # at-work subtours
+      parent_tour:  {to: tours, missing: ok}   # at-work subtours
       destination:  {to: zones}
-      pnr_zone:     {to: zones}                # park_and_ride_lot_choice: the tour's lot
-      leg_schedule: {to: schedule_alts}  # trip_scheduling_choice: the hours out and back with stops
+      pnr_zone:     {to: zones, missing: ok}   # park_and_ride_lot_choice: the tour's lot
+      leg_schedule: {to: schedule_alts, missing: ok}  # trip_scheduling_choice: the hours out and back with stops
   joint_tour_participants:                          # who goes on each joint tour (joint_tour_participation)
     key: participant_id
     attrs: {participant_num: {description: "1, 2, ... among those on the tour"}}
@@ -123,8 +123,8 @@ entities:
       person:      {to: persons, back: trips}
       origin:      {to: zones}
       destination: {to: zones}
-      bundle:      {to: escort_bundles}         # a school escort trip's bundle
-      parking_zone: {to: zones}                # parking_location_choice: where a drive trip parks
+      bundle:      {to: escort_bundles, missing: ok}  # a school escort trip's bundle
+      parking_zone: {to: zones, missing: ok}   # parking_location_choice: where a drive trip parks
   # school escorting's bundles (activitysim.school_escort_tours, ActivitySim's escort_bundles): the children a
   # chauffeur takes to school or home together. The lists are in drop-off or pick-up order, joined with _
   escort_bundles:
@@ -142,4 +142,4 @@ entities:
     links:
       household:      {to: households}
       chauffeur:      {to: persons}
-      chauffeur_tour: {to: tours}            # the chauffeur's first mandatory tour (ride share) or the pure escort tour
+      chauffeur_tour: {to: tours, missing: ok}  # the chauffeur's first mandatory tour (ride share) or the pure escort tour

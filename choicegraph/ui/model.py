@@ -12,7 +12,6 @@ else in the spec is in `parts` and `nests` (parts.py).
 from __future__ import annotations
 
 import csv
-import io
 import re
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -20,7 +19,8 @@ from pathlib import Path
 import yaml
 
 from .._yaml import load_yaml, with_names
-from ..spec_tree import CONSTANT, PARAM
+from ..core.settings.coefficient_rows import csv_lines
+from ..spec_tree import CONSTANT, PARAM, one_line
 from ..yaml_lines import key_lines
 from .files import header_at, plain, read
 from .parts import Names, Part, alternatives_of, nest_tree, read_parts
@@ -170,7 +170,7 @@ def item_comment(lines: list[str], value: object) -> str:
         return block.group(1).rstrip()
     for m in re.finditer(r"\s+#", lines[-1]):
         try:
-            if yaml.safe_load("".join(lines[:-1]) + lines[-1][: m.start()]) == [value]:
+            if load_yaml("".join(lines[:-1]) + lines[-1][: m.start()]) == [value]:
                 return lines[-1][m.start() :].rstrip()
         except yaml.YAMLError:
             continue
@@ -179,14 +179,13 @@ def item_comment(lines: list[str], value: object) -> str:
 
 def read_rows(path: Path) -> tuple[list[str], list[Row]]:
     """The CSV's value columns (value, then alternatives) and its rows as written."""
-    text = plain(read(path))
-    lines = text.splitlines(keepends=True)
+    lines = csv_lines(plain(read(path)))
     top = header_at(lines) + 1
-    reader = csv.reader(io.StringIO("".join(lines[top - 1 :])))
-    header = next(reader, [])
+    header = next(csv.reader(lines[top - 1 : top]), [])
     columns = [c for c in header if c not in ("name", "index", NOTE)]
     rows = []
-    for n, cells in enumerate(reader, start=top + 1):
+    for n, line in enumerate(lines[top:], start=top + 1):
+        cells = next(csv.reader([line]))
         if not cells or not any(c.strip() for c in cells) or cells[0].lstrip().startswith("#"):
             continue  # a blank line or a comment
         got = dict(zip(header, cells))
@@ -222,7 +221,7 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
         items = raw[key]
         file_lines = text.splitlines(keepends=True)
         for i, (item, span) in enumerate(zip(items, _term_spans(text, key, len(items)))):
-            words = " ".join(str(item).split())
+            words = one_line(item)
             toks = tokens(words)
             coefs = list(dict.fromkeys(t.name for t in toks if t.kind == "coefficient" and t.name))
             written = file_lines[span[0] - 1 : span[1]]

@@ -5,6 +5,7 @@ everything around the steps (the run's folder, run.json, run.log, the kernels, t
 from __future__ import annotations
 
 import contextlib
+import re
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -46,8 +47,14 @@ def package_list(text: str | None) -> list[str] | None:
     return [p.strip() for p in text.split(",") if p.strip()] if text else None
 
 
-def option_value(text: str):
-    for cast in (int, float):
+# 007 and 2020_10, which Python reads as 7 and 202010: a zero in front, or a _ that does not part thousands (50_000)
+_NAME = re.compile(r"[+-]?(0[\d_]|\d{4,}_|.*_(?!\d{3}(?!\d)))")
+
+
+def option_value(text: str) -> int | float | bool | str:
+    """What name=value on the command line gives: a number, true or false, else the text as it is typed. A name that
+    only looks like a number is text, as it may be part of a file's name."""
+    for cast in () if _NAME.match(text) else (int, float):
         try:
             return cast(text)
         except ValueError:
@@ -140,9 +147,9 @@ class RunRequest:
         """Which of these the request sets, as flags; --checkpoint none, against project.yaml's, asks for nothing."""
         flags = {"resume_from": "--from", "options": "--option"}
         asked = {n: getattr(self, n) for n in names if (n, getattr(self, n)) != ("checkpoint", "none")}
-        return [
-            flags.get(n, f"--{n.replace('_', '-')}") for n, value in asked.items() if value not in (None, False, {})
-        ]
+        # by identity: a seed of 0 is given, and 0 == False
+        given = [n for n, value in asked.items() if value is not None and value is not False and value != {}]
+        return [flags.get(n, f"--{n.replace('_', '-')}") for n in given]
 
     def check(self) -> None:
         """Refuse what cannot go together, before anything is read."""
@@ -518,7 +525,7 @@ def _before_stale(run: Path) -> Path | None:
     st = status(run)
     show(format_text(st))
     if not st.stale:
-        show(mark("good", "nothing to rerun"))
+        show(mark("care", "nothing found to rerun") if st.unseen else mark("good", "nothing to rerun"))
         return None
     found = checkpoint_before_stale(run, st)
     first = st.stale[0]
@@ -633,6 +640,9 @@ def _divide(
         plan = make_plan(project, graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
+    if plan.problems and request.blocks == 1:
+        show(note("--blocks 1: blocks cannot run this project, so it runs in one piece"))
+        return None
     if plan.problems and (request.blocks is not None or workers is not None):
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
     asked = to_keep(decl, project.declarations, request.options) if request.save else None

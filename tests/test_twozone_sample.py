@@ -125,6 +125,20 @@ def test_availability_and_cap_at_available(skims):
         both(place(sampler=nowhere), skims)
 
 
+@pytest.mark.parametrize(
+    "utilities, rule", [([], "alt.zone_id != dest.zone_id"), (["alt.homes * (dest.jobs > 12)"], "dest.open")]
+)
+def test_a_choice_of_via_zone_reads_the_choosers_own_destination(skims, utilities, rule):
+    """With `via: alt` the zones drawn are those between the ends of the trip, and `dest.` is a column of the chooser."""
+    od = {**OD, "dest": "chooser.dest_zone", "via": "alt"}
+    utilities = ["log(1 + alt.jobs)", "p.b_dist * ov.DIST", *utilities]
+    more = {"od": od, "availability": {"zone": rule}}
+    sampler = compile_model(spec("lot_sample", utilities, **more), COEF[:1])
+    lot = spec("lot", utilities, sample={"size": 5, "spec": "lot_sample.yaml"}, **more)
+    two, full = both(compile_model(lot, COEF[:1], {SAMPLE_KEY: sampler}), skims, skip_stranded=True)
+    same(two, full)
+
+
 @pytest.mark.filterwarnings("ignore:divide by zero")  # computing utilities for every small zone warns
 def test_a_zone_worth_minus_infinity_counts_as_available(skims):
     # log of no jobs is never drawn, but the cap counts what availability: allows

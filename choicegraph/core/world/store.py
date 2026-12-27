@@ -26,7 +26,7 @@ from __future__ import annotations
 import copy
 import json
 import re
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +36,7 @@ import yaml
 
 from ...data import Skims
 from ...errors import DataError
-from ...narrow import WEIGHT, label_type, narrow, narrowable
+from ...narrow import WEIGHT, is_mixed, label_type, mixed_type, narrow, narrowable, stacked
 from ...rng import RandomStreams
 from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
 from ..packages.depends import ALL, Names, stored
@@ -132,7 +132,7 @@ def parse_sample(which, where: str) -> int | float | tuple[int, ...] | None:
 def _stack(frames: list[pl.DataFrame]) -> pl.DataFrame:
     """Stored rows one after another, in one chunk: a left join copies its left table when that
     has several chunks, and every step's view of a stored table is joined to its links."""
-    return pl.concat(frames, how="vertical_relaxed", rechunk=True)
+    return stacked(frames, rechunk=True)
 
 
 def _same_weight(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.DataFrame | None, pl.DataFrame]:
@@ -185,11 +185,13 @@ def _same_labels(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.Da
     return current, new
 
 
-def _wider(old: pl.Series, new: pl.Series) -> pl.DataType:
+def _wider(old: pl.Series, new: pl.Series) -> pl.DataType | type[pl.DataType]:
     """The type that holds both, as stacking the two columns would give (an all-null column
     takes the other's type; an integer and a float give a float)."""
     if old.dtype == new.dtype:
         return old.dtype
+    if is_mixed([old.dtype, new.dtype]):
+        return mixed_type([old.min(), new.min()])
     both = [pl.DataFrame({"x": old.head(0)}), pl.DataFrame({"x": new.head(0)})]
     return pl.concat(both, how="vertical_relaxed")["x"].dtype
 
@@ -224,6 +226,7 @@ class World:
         self._links: dict[str, pl.DataFrame] = {}
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
+        self._numbered: dict[str, list[np.ndarray]] | None = None  # the keys new_keys counted on to, where they matter
         self._snapshot: Snapshot | None = None
         self._skims = self.skim_catalog.copy()  # the skims that the snapshot and the derived columns kept read
         # Derived columns outlive a snapshot: each is kept until something it is worked out from is written.
@@ -267,15 +270,18 @@ class World:
         u1, u2 = self.draw(f"{name}_a", keys), self.draw(f"{name}_b", keys)
         return np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)
 
-    def _in_slice(self, keys) -> np.ndarray:
+    def _in_slice(self, keys, share: tuple[int, int] | None = None) -> np.ndarray:
         """Which of these household keys belong to this world's share of the households (all of them
-        when the world holds every household). A household's block is its keyed draw, so it is the
-        same whatever else is loaded, and in every run."""
-        keys = np.asarray(keys, np.int64)
-        if self._slice is None:
+        when the world holds every household), or to another `share`. A household's block is its keyed draw, so it is
+        the same whatever else is loaded, and in every run."""
+        keys, share = np.asarray(keys, np.int64), share or self._slice
+        if share is None:
             return np.ones(len(keys), dtype=bool)
-        rank, size = self._slice
-        return np.minimum((self.draw("slice", keys) * size).astype(np.int64), size - 1) == rank
+        return self._block_of(keys, share[1]) == share[0]
+
+    def _block_of(self, households: np.ndarray, blocks: int) -> np.ndarray:
+        """Which of this many blocks each of these households goes to."""
+        return np.minimum((self.draw("slice", households) * blocks).astype(np.int64), blocks - 1)
 
     def sample(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
         """The rows of an input table that a run uses, for an input adapter, and in a run in blocks
@@ -303,7 +309,7 @@ class World:
         if wanted is None:
             return df
         if isinstance(wanted, tuple):
-            kept = df.filter(pl.col(key).is_in(pl.Series(wanted, dtype=pl.Int64).implode()))
+            kept = df.filter(pl.col(key).cast(pl.Int64).is_in(pl.Series(wanted, dtype=pl.Int64).implode()))
             missing = sorted(set(wanted) - set(kept[key].to_list()))
             if missing:
                 raise DataError(f"sample of {name}: the input has no {key} {missing[:5]}")
@@ -401,10 +407,14 @@ class World:
             df = df.select(e.columns).with_columns(pl.col(WEIGHT).cast(pl.Float64))
             if (df[WEIGHT] < 0).any():
                 raise DataError(f"{name}: negative weights")
-        if not _all_different(df[e.key]):
-            raise DataError(f"{name}: key {e.key!r} has duplicates")
+        self._check_keys(name, df[e.key])
         df = df.with_columns(pl.col(e.key).cast(pl.Int64))
         return df.with_columns(narrow(df[c]) for c in df.columns if c != e.key and narrowable(df[c].dtype))
+
+    def _check_keys(self, name: str, keys: pl.Series) -> None:
+        """Raise DataError when a key is there twice."""
+        if not _all_different(keys):
+            raise DataError(f"{name}: key {keys.name!r} has duplicates")
 
     def _link_columns(self, name: str) -> list[str]:
         return [link.name for link in self.decl.one_links(name)]
@@ -468,12 +478,21 @@ class World:
         if parents is None:
             if n is None:
                 raise DataError(f"{name}: new_keys needs a count or parents")
-            start = self._max_key.get(name, 0) + 1
-            return np.arange(start, start + n, dtype=np.int64)
+            keys = np.arange(n, dtype=np.int64) + self._max_key.get(name, 0) + 1
+            if self._numbered is not None:
+                self._numbered.setdefault(name, []).append(keys)
+            return keys
         keys = child_keys(parents, ordinals, maker, where=name)
         if n is not None and n != len(keys):
             raise DataError(f"{name}: new_keys was asked for {n} keys and given {len(keys)} parents")
         return keys
+
+    def _keys_there(self, name: str, keys: np.ndarray) -> np.ndarray:
+        """Those of the keys that rows of the table have."""
+        rows = self._rows.get(name)
+        if rows is None or not len(keys) or int(keys.min()) > self._max_key.get(name, 0):
+            return keys[:0]
+        return keys[pl.Series(keys).is_in(rows[self._entity(name).key].implode()).to_numpy()]
 
     def _rows_of(self, name: str) -> Names:
         """What changes when an entity gains or loses rows: all of it, and the links to it."""
@@ -535,9 +554,24 @@ class World:
         self._put(name, df, "update")
         self._changed({(name, c) for c in df.columns if c != e.key})
 
+    def _no_for_blanks(self, name: str, column: str) -> None:
+        """False in the rows with no value, of a column of true and false (or of 0 and 1, or with no value at all)."""
+        rows = self._rows.get(name)
+        if rows is None or not rows[column].has_nulls():
+            return
+        held = rows[column]
+        if held.dtype != pl.Boolean and not held.dtype.is_numeric() and not is_empty(held):
+            return  # text that an input put there: no False belongs in it
+        key = self._entity(name).key
+        self.update(name, rows.filter(held.is_null()).select(key, pl.lit(False).alias(column)))
+
     def remove(self, name: str, keys) -> None:
         """Remove entities (a death, a demolition) and every link that touches them: the links
         to them from other rows become null, and pairs of links to many rows go."""
+        self._remove(name, keys)
+
+    def _remove(self, name: str, keys, unlink: bool = True) -> None:
+        """unlink: False for rows that another process holds, where the links to them lead."""
         e = self._entity(name)
         rows = self._rows.get(name)
         if rows is None:
@@ -548,27 +582,34 @@ class World:
             return
         dead = rows.filter(gone)[e.key]
         self._rows[name] = rows.filter(~gone)
+        if unlink:
+            self._unlink_from(name, dead)
         for lname, link in self.decl.links.items():
+            pairs = self._links.get(lname) if link.many and link.source == name else None
+            if pairs is not None and (drop := pairs["source"].is_in(dead.implode())).any():
+                self._links[lname] = pairs.filter(~drop)
+        self._changed(self._rows_of(name))
+
+    def _unlink_from(self, name: str, keys: pl.Series) -> None:
+        """Take away every link to these rows of an entity, which need not be there: a one-target link becomes null, and
+        pairs of a link to many rows go."""
+        if not len(keys):
+            return
+        for lname, link in self.decl.links.items():
+            if link.target != name:
+                continue
             if link.many:
                 pairs = self._links.get(lname)
-                if pairs is None:
-                    continue
-                drop = None
-                if link.source == name:
-                    drop = pairs["source"].is_in(dead.implode())
-                if link.target == name:
-                    t = pairs["target"].is_in(dead.implode())
-                    drop = t if drop is None else (drop | t)
-                if drop is not None and drop.any():
+                if pairs is not None and (drop := pairs["target"].is_in(keys.implode())).any():
                     self._links[lname] = pairs.filter(~drop)
-            elif link.target == name and link.source in self._rows:
+            elif link.source in self._rows:
                 table = self._rows[link.source]
-                pointing = table[link.name].is_in(dead.implode())
+                pointing = table[link.name].is_in(keys.implode())
                 if pointing.any():
                     self._rows[link.source] = table.with_columns(
                         pl.when(~pointing).then(table[link.name]).otherwise(None).alias(link.name)
                     )
-        self._changed(self._rows_of(name))
+        self._changed({(link.source, link.name) for link in self.decl.links.values() if link.target == name})
 
     def link(self, name: str, sources, targets) -> None:
         """Set links; `name` is the link's entity and name, persons.household. A one-target link
@@ -702,12 +743,14 @@ class World:
         skims: Skims | None = None,
         *,
         slice: tuple[int, int] | None = None,
+        saves: Sequence[Path] = (),
         streams: RandomStreams | None = None,
         only: dict[str, set[str] | None] | None = None,
         links: bool = True,
     ) -> "World":
-        """A saved world. slice=(rank, blocks): only that block's households and what belongs to them
-        (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
+        """A saved world. slice=(rank, blocks): only that block's households and what belongs to them, and in the first
+        block what belongs to no household; the other tables whole. saves: the folders of the worlds the blocks divide
+        between them, when there are several (core.world.share). only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
         read when it is among the columns wanted (`depends.stored` names it for a column that counts over it). links: False
@@ -719,7 +762,7 @@ class World:
             from .share import share_keys
 
             world._slice = slice
-            keep = world._share = share_keys(folder, decl, world._in_slice)
+            keep = world._share = share_keys(folder, decl, world._in_slice, slice, saves)
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
                 name = path.stem

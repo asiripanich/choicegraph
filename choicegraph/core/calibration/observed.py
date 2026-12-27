@@ -74,8 +74,9 @@ def worked_out(project: ProjectDecl, cal: Calibration, say: Callable[[str], None
     lacking = set(decl.inputs) - set(used)
     decl = replace(decl, inputs=used)
     unread = Project(decl, build=False, graph=graph)  # what the files say is checked before a table is read
-    asked = [_asked(unread, g, folder) for g in goals]
+    asked = [_asked(unread.declarations.packages, g, folder) for g in goals]
     steps = _steps_needed(unread, asked, cal.survey.weights, lacking)
+    csvs: dict[Path, bytes] = {}
     with TemporaryDirectory(prefix="choicegraph-", ignore_cleanup_errors=True) as scratch:
         survey = Project(decl, run_id=cal.name, run_dir=scratch, graph=graph)
         for k in range(steps):
@@ -83,18 +84,44 @@ def worked_out(project: ProjectDecl, cal: Calibration, say: Callable[[str], None
         made = {}
         for a in asked:
             try:
-                made[a.goal.name] = _write(survey, a, cal.survey, say)
+                made[a.goal.name], csvs[a.target.file] = _made(survey, a, cal.survey, say)
             except (SpecError, DataError) as exc:
                 said = str(exc)
                 raise type(exc)(said if said.startswith(cal.label) else f"{a.goal.where}: {said}") from None
+    # The browser app asks again when a file of the project changes. If one were written while another cannot be made, or
+    # again as it was, it would work them out without end.
+    for file, csv in csvs.items():
+        if not file.is_file() or file.read_bytes() != csv:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(csv)
     return replace(cal, targets=tuple(made.get(g.name, g) for g in cal.targets))
 
 
-def as_last(project: ProjectDecl, cal: Calibration) -> Calibration:
-    """The calibration with the targets its survey gave the last time, whose CSVs are there: nothing is read again."""
+def as_last(project: ProjectDecl, cal: Calibration) -> Calibration | None:
+    """The calibration with the targets its survey gave the last time; no data is read. None: a CSV of theirs is not there,
+    or is of a summary with other columns than the one asked for now."""
+    goals = [g for g in cal.targets if g.surveyed]
+    if not goals:
+        return cal
     folder = project.root / calibration.FOLDER / cal.name / SURVEY
+    packages = project.declarations().packages
+    if not all(_fits(_asked(packages, g, folder)) for g in goals):
+        return None
     given = (replace(g, file=str(folder / f"{g.name}.csv")) if g.surveyed else g for g in cal.targets)
     return replace(cal, targets=tuple(given))
+
+
+def _fits(a: _Asked) -> bool:
+    """Whether the target's CSV of the last time is there, with the columns that _made gives it now."""
+    try:
+        columns = pl.read_csv(a.target.file, comment_prefix="#", n_rows=0).columns
+    except (pl.exceptions.PolarsError, OSError):
+        return False
+    if a.summary.kind == "python":  # its table says which columns are its groups
+        return True
+    groups = a.target.groups(a.summary, columns)
+    counted = [COUNT] if a.target.column(a.summary) == "share" and COUNT not in groups else []
+    return set(columns) == {*groups, "target", *counted, "n"}
 
 
 def _read(project: ProjectDecl, survey: calibration.Survey, where: str) -> ProjectDecl:
@@ -113,10 +140,9 @@ def _read(project: ProjectDecl, survey: calibration.Survey, where: str) -> Proje
     return surveys.as_survey(decl, surveys.own_layers(decl, project))
 
 
-def _asked(survey: Project, goal: Goal, folder: Path) -> _Asked:
-    """The target's summary as the survey project reads it: the one written with the target, or the one of that name in
-    summaries.yaml."""
-    packages = survey.declarations.packages
+def _asked(packages: dict[str, "PackageDecl"], goal: Goal, folder: Path) -> _Asked:
+    """The target's summary as the project of these packages reads it: the one written with the target, or the one of that
+    name in summaries.yaml."""
     if goal.summary is not None:
         s = summaries._parse(goal.name, goal.summary, f"{goal.where}.summary")
         if s.kind == "python":
@@ -201,8 +227,8 @@ def _steps_needed(survey: Project, asked: list[_Asked], weights: dict[str, str |
     return max((k + 1 for k, does in enumerate(made) if does & read), default=0)
 
 
-def _write(survey: Project, a: _Asked, asked: calibration.Survey, say: Callable[[str], None]) -> Goal:
-    """Work out a target's rows and write its CSV. Returns the Goal with that file and where it is from."""
+def _made(survey: Project, a: _Asked, asked: calibration.Survey, say: Callable[[str], None]) -> tuple[Goal, bytes]:
+    """Work out a target's rows. Returns the Goal with its CSV as its file and where it is from, and what the CSV holds."""
     s, value = a.summary, a.target.column(a.summary)
     skims, constants = survey.world.current_skims(), survey.declarations.constants
     left: list[str] = []
@@ -250,26 +276,23 @@ def _write(survey: Project, a: _Asked, asked: calibration.Survey, say: Callable[
         seen = counted.height
     if not rows.height or not seen:
         raise DataError(f"{a.goal.where}: the survey has no rows that this summary counts, so it gives no target")
-    file = a.target.file
-    file.parent.mkdir(parents=True, exist_ok=True)
     what = "" if s.kind == "python" else f"{seen:,} {s.table} of "
     source = f"{what}the survey project {asked.project.name}"
     weight = None if s.kind == "python" else asked.weights.get(str(s.table))
     if weight is not None:
         source += f", weighted by {weight}"
-    with file.open("w", encoding="utf-8", newline="\n") as f:
-        f.write(f"# written by choicegraph from {source}\n")
-        if COUNT in rows.columns:
-            whole = f" in {', '.join(s.by)}" if s.by else ""
-            worth = ", as many as they are worth with their weights" if weight is not None else ""
-            f.write(f"# count: the {s.table} of the row; n: all the {s.table}{whole} its share is of{worth}\n")
-        f.write(f"# to change it, copy it beside {calibration.FILE} and name the copy with file:\n")
-        rows.write_csv(f)
+    text = f"# written by choicegraph from {source}\n"
+    if COUNT in rows.columns:
+        whole = f" in {', '.join(s.by)}" if s.by else ""
+        worth = ", as many as they are worth with their weights" if weight is not None else ""
+        text += f"# count: the {s.table} of the row; n: all the {s.table}{whole} its share is of{worth}\n"
+    text += f"# to change it, copy it beside {calibration.FILE} and name the copy with file:\n"
     say(
         f"{mark('strong', a.goal.name)}: its target is from {source}"
         + (f"; left out {', '.join(left)}" if left else "")
     )
-    return replace(a.goal, file=str(file), source=a.goal.source or source)
+    goal = replace(a.goal, file=str(a.target.file), source=a.goal.source or source)
+    return goal, (text + rows.write_csv()).encode()
 
 
 def _weighted(survey: Project, s: Summary, name: str, weight: str | float | None, where: str) -> pl.DataFrame:

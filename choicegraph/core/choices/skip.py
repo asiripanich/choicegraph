@@ -9,7 +9,7 @@ stops with the same error it would have stopped with.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from ...errors import SpecError
+from ...narrow import WEIGHT
 from ...no_alternative import NoAlternative
 from ..packages.decl import HOUSEHOLDS
 from ..world.layout import Layout
@@ -49,8 +50,8 @@ class SkipLimit:
     def on(self) -> bool:
         return self.count is not None or self.share is not None
 
-    def households(self, total: float) -> float:
-        """The most households (by weight) that may be skipped when `total` is their weight."""
+    def most(self, total: float) -> float:
+        """What may be skipped at most: a count of households, or for a share their weight, when all weigh `total`."""
         if self.count is not None:
             return float(self.count)
         assert self.share is not None
@@ -88,12 +89,12 @@ def parse_skip_limit(raw: object, where: str) -> SkipLimit:
     )
 
 
-def skipped_share(households: int, total: float) -> dict:
-    """What run.json and the run's last line say: how many households were skipped, and which share of `total`
-    (`Skipper.total`), which is kept beside them for a run that carries on from this one."""
-    if not households:
+def skipped_share(skipped: Mapping[int, float], total: float) -> dict:
+    """What run.json and the run's last line say of the households skipped (each with its weight): how many, and which
+    share of `total` (`Skipper.total`) they weigh, which is kept beside them for a run that carries on from this one."""
+    if not skipped:
         return {"households": 0, "share": 0.0}
-    return {"households": households, "share": households / total if total else 0.0, "total": total}
+    return {"households": len(skipped), "share": sum(skipped.values()) / total if total else 0.0, "total": total}
 
 
 class Skipper:
@@ -102,30 +103,32 @@ class Skipper:
     def __init__(self, project: "Project", limit: SkipLimit):
         self.project, self.limit = project, limit
         self.records: list[dict] = []
-        self._skipped: set[int] = set()
+        self._skipped: dict[int, float] = {}  # each household and its weight
         self._total: float | None = None
 
     @property
-    def ids(self) -> frozenset[int]:
-        """The households skipped."""
-        return frozenset(self._skipped)
+    def households(self) -> dict[int, float]:
+        """The households skipped, each with its weight."""
+        return dict(self._skipped)
 
     @property
     def skipped(self) -> int:
         return len(self._skipped)
 
-    def carry(self, total: float, skipped: Iterable[int]) -> None:
+    def carry(self, total: float, skipped: Mapping[int, float]) -> None:
         """Go on from what the phases of a run in blocks before this one counted: the weight of the whole region's
-        households, and the households skipped, which leave the tables if a save made before that still holds them."""
-        self._total, self._skipped = total, set(skipped)
+        households, and the households skipped with theirs, which leave the tables if a save made before that still
+        holds them."""
+        self._total, self._skipped = total, dict(skipped)
         self.remove()
 
     def read(self, saved: Layout, said: dict) -> None:
         """Go on from what a saved run skipped: its skipped_households.parquet, and what run.json says of it
-        (`summary`). Its tables hold none of these households."""
+        (`summary`), which is what they weigh together. Its tables hold none of these households."""
         if saved.skipped.exists():
             self.records = pl.read_parquet(saved.skipped).to_dicts()
-            self._skipped, self._total = {r["household"] for r in self.records}, said.get("total")
+            self._total, gone = said.get("total"), {r["household"] for r in self.records}
+            self._skipped = dict.fromkeys(gone, said["share"] * (self._total or 0.0) / len(gone))
 
     def total(self) -> float:
         """The households' weight (their count, with no weight column), over every household of the run."""
@@ -137,6 +140,14 @@ class Skipper:
         table = self.project.world.snapshot().raw(HOUSEHOLDS)
         return float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
 
+    def _weights(self, households: Collection[int]) -> dict[int, float]:
+        """What each of these households weighs."""
+        table = self.project.world.snapshot().raw(HOUSEHOLDS)
+        key = self.project.declarations.entities[HOUSEHOLDS].key
+        rows = table.filter(pl.col(key).is_in(list(households)))
+        found = dict(zip(rows[key].to_list(), rows[WEIGHT].to_list(), strict=True))
+        return {h: found.get(h, 0.0) for h in households}
+
     def share_total(self, team) -> None:
         """In the shared phase on several processes: add up the households' weight over them now, while every one is at
         this call, because skipping asks for it when one process finds a household to skip, and the others are not
@@ -144,7 +155,7 @@ class Skipper:
         self._total = float(team.sum("skip: weight of the households", self._weight()))
 
     def summary(self) -> dict:
-        return skipped_share(self.skipped, self.total() if self.skipped else 0.0)
+        return skipped_share(self._skipped, self.total() if self.skipped else 0.0)
 
     def skip(self, error: NoAlternative) -> None:
         """Take the households of the stranded choosers out of the step: record them, and stop with
@@ -152,19 +163,21 @@ class Skipper:
         households = households_of(self.project.world, error.unit, error.ids)
         if households is None or any(int(i) not in households for i in error.ids):
             raise self.project._explain_stop(error, reason="these choosers are not linked to a household")
-        fresh = {h for h in households.values() if h not in self._skipped}
-        already = self._skipped
-        limit = self.limit.households(self.total())
-        team = self.project._team
-        # the households skipped by every block so far, this step's included
-        so_far = len(already | fresh) if team.alone else team.add_skipped(len(fresh))
-        if so_far > limit:
+        fresh = self._weights({h for h in households.values() if h not in self._skipped})
+        after, team = self._skipped | fresh, self.project._team
+        # the households skipped by every block so far, this step's included, and what they weigh
+        so_far = len(after), sum(after.values())
+        if not team.alone:
+            so_far = team.add_skipped(len(fresh), sum(fresh.values()))
+        count, weight = so_far
+        counted, limit = count if self.limit.count is not None else weight, self.limit.most(self.total())
+        if counted > limit * (1 + 1e-9):  # weights add up with a rounding error
             reason = (
-                f"skipping their households would take the skipped households to {so_far}, "
-                f"over {OPTION}: {self.limit} ({limit:g})"
+                f"skipping their households would take the skipped households to {counted:.10g}"
+                f"{'' if counted == count else ' by weight'}, over {OPTION}: {self.limit} ({limit:g})"
             )
             raise self.project._explain_stop(error, reason=reason)
-        self._skipped = self._skipped | fresh
+        self._skipped = after
         root = str(self.project.decl.root)
         for cid in error.ids.tolist():
             h = households[int(cid)]

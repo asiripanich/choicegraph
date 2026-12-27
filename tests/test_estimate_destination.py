@@ -745,6 +745,14 @@ def test_the_terms_whose_weights_are_fitted(terms, found):
     assert [list(s.weights) for s in bundle.size_terms(spec)] == found
 
 
+def test_a_size_that_reads_the_choosers_own_destination_is_not_the_alternatives():
+    """With `via: alt` the alternatives are the zones on the way, and `dest.` is a zone of the chooser."""
+    raw = {"model": "m", "unit": "persons", "alternatives": ["zone"], "alternatives_from": "zones"}
+    raw |= {"utilities": ["log(p.a * alt.jobs)", "log(p.b * alt.homes * dest.area)"], "coefficients": "m.csv"}
+    spec = parse_spec(raw | {"od": {"orig": "chooser.home", "dest": "chooser.goal", "via": "alt"}})
+    assert [list(s.weights) for s in bundle.size_terms(spec)] == [["a"]]
+
+
 def test_the_order_is_the_files_and_a_wrong_one_is_refused(city, capsys):
     ask(city, body("tour_destination", "tour_mode"))
     assert main(["lint", str(city), "--estimation", "modes"]) == 1

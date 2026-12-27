@@ -868,8 +868,10 @@ class State:
             or (name not in have and name in self.columns.get(table, ()))
         ):
             name += "_"
-        have[name] = text
-        note_kind(self.kinds, name, ast.parse(text, mode="eval").body)
+        have[name], tree = text, ast.parse(text, mode="eval").body
+        note_kind(self.kinds, name, tree)
+        if may_be_blank(tree, self.blanks):
+            self.blanks.add(name)
         return name
 
     def aggregate(self, table: str, prefix: str, test: ast.AST | None, over: str = "members", fn: str = "count") -> str:
@@ -1025,8 +1027,7 @@ def translate_rows(rows: list[tuple[str, str]], table: str, state: State, into: 
             if again:  # x = f(x): the earlier definition is what the row reads
                 state.temps[target] = ast.parse(result.derived[target], mode="eval").body
             try:
-                tree = translator.visit(row)
-                translator.about_zones(tree)
+                tree = translator.read(row)
             finally:
                 if again:
                     state.temps.pop(target, None)

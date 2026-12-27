@@ -7,7 +7,8 @@ compute_accessibility writes them: for each zone, log(1 + the sum over destinati
 of each column's expression. The project's spec uses the usual grammar. Each option
 is a column, and its utility is the expression for one origin and destination, with
 `od.X` out at `period`, `do.X` back at `back_period` and `dest.X` the destination's
-columns. Columns at other periods go in a second spec:
+columns. A destination that `availability:` rules out for a column adds nothing to it, and a zone with no
+destination left has 0. Columns at other periods go in a second spec:
 
 ```yaml
 # models/accessibility_peak.yaml

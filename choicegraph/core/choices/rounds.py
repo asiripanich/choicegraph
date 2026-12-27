@@ -36,7 +36,7 @@ from ...errors import SpecError
 from ...spec import ChoiceModel, Sequence as SequenceSpec
 from ...timetable import Timetable
 from ..packages.decl import HOUSEHOLDS
-from ..world.links import link_path, partitioned_entities, reached
+from ..world.links import partitioned_entities, reached
 from ..world.log import add_marks, round_mark
 from .choice import ChoiceResult, combine, run_prepared
 
@@ -202,12 +202,11 @@ def _homes(ctx: StepContext, model: ChoiceModel) -> pl.DataFrame | None:
     """(key, owner) rows: the household of each chooser. None when the choosers belong to none, or when the model reads
     something of a zone, say, that is worked out from what it keeps, where households meet."""
     decl = ctx.project.declarations
-    hops = link_path(decl, model.choosers, HOUSEHOLDS) if HOUSEHOLDS in decl.entities else None
     kept = {(model.choosers, c) for c in _sequence(model).keep}
-    if hops is None or not ctx.project._step_reads.follows(ctx.step, kept) <= partitioned_entities(decl):
+    if not ctx.project._step_reads.follows(ctx.step, kept) <= partitioned_entities(decl):
         return None
-    keys, homes = reached(ctx.project.world, model.choosers, hops)
-    return pl.DataFrame({"key": keys, "owner": homes})
+    homes = reached(ctx.project.world, model.choosers, HOUSEHOLDS)
+    return None if homes is None else pl.DataFrame({"key": homes[0], "owner": homes[1]})
 
 
 def rewind(

@@ -260,8 +260,8 @@ export function Table({ t, changes }) {
     ${t.height > t.rows.length ? html`<p class="mut sm">the first ${t.rows.length} of ${t.height.toLocaleString()} rows</p>` : null}</div>`;
 }
 
-// picked: the name of the open run (empty: none), which the app keeps; part: "steps" for a calibration's run itself; compare(address): opens the Compare screen; calibrate(name): the Run screen with that calibration
-export function ResultsScreen({ open, picked, part, setPicked, compare, calibrate }) {
+// signature: changes with the project's files, and with it what is stale of the open run; picked: the name of the open run (empty: none), which the app keeps; part: "steps" for a calibration's run itself; compare(address): opens the Compare screen; calibrate(name): the Run screen with that calibration
+export function ResultsScreen({ signature, open, picked, part, setPicked, compare, calibrate }) {
   const [list, setList] = useState(null);
   const [whole, setWhole] = useState([]);  // the finished runs as the Compare screen has them
   const [view, setView] = useState(null);
@@ -293,7 +293,7 @@ export function ResultsScreen({ open, picked, part, setPicked, compare, calibrat
     api(`run?name=${encodeURIComponent(run)}`).then((v) => { if (!stop) { setView(v); setBusy(false); } },
       (e) => { if (!stop) { setError(String(e.message || e)); setView(null); setBusy(false); } });
     return () => { stop = true; };
-  }, [run, row && stampOf(row), !list]);
+  }, [run, row && stampOf(row), !list, signature]);
   const study = start(whole);  // where there is nothing to open: a study beside its own run
   return html`<div class="cols results-cols">
     <aside class="rail" aria-label="Saved runs">

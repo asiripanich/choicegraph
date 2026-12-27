@@ -110,7 +110,8 @@ see before a run that NumPy will compute its utilities.
 
 Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of `run:`
 runs is a problem, and a coefficient row that no term reads is a note. So is a spec that no step reads in a project that
-`extends:` another, such as a copy with a misspelt name.
+`extends:` another, such as a copy with a misspelt name, and a scheduling model with no
+[`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
 
 A project that `extends:` another starts with the chain, and with `--verbose` the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
@@ -382,21 +383,37 @@ runs/base: 2 of 3 steps stale against /work/city
 ```
 
 Says which steps of a saved run an edit made stale (`choicegraph status base` does the same). A run records a hash of the files each step
-read and of its settings; status works them out again, loads no data, and lists a step when they changed or a step it
-depends on is stale (the arrows of [`graph`](#graph)):
+read, of its settings and of what is declared of the columns it read; status works them out again, loads no data, and
+lists a step when they changed or a step it depends on is stale (the arrows of [`graph`](#graph)):
 
 | An edit to | makes stale |
 |---|---|
 | a step's spec, a CSV or another spec that it names (coefficients, probabilities, alternatives, logsums, a sample), its Python, its settings | the step, and what depends on it |
-| a constant | the steps that read it, also in their Python |
-| a package's `entities.yaml` | the package's steps |
+| a constant | the steps that read it: by name, in their Python, or in the formula of a derived column |
+| what a table declares, in the `entities.yaml` or `package.yaml` of any package: a derived column's formula, a link, a `draw:` | the steps of any package that read it, and a step with a `prepare: python:` function, which counts as reading every table |
+| `run:`, to add a package | each of its steps (`new step`), and the steps that read a whole table to which it adds a column. A run of `--packages` is compared with those packages alone, and the steps that only another flow runs are left out |
+| a column's unit, limits or description, a table's `checks:`, a comment in `entities.yaml` | nothing: they change no result |
 | project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:`, `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
 | the input data, the skims, `summaries.yaml` | nothing: status does not look at them |
 | choicegraph itself | nothing: status names the version that made the run when it is another |
 
+Nothing says which columns a [`prepare: python:`](models/prepare.md#the-prepare-block) function reads, so an edit to
+what any table declares, or to a constant in a formula there, makes its step stale, and so does a stale step before it that
+writes anything (a column, a model's choices, a published measure). The same goes for a step whose code runs
+[the models of other steps](models/steps.md#steps-that-use-other-models) (`step.sandbox()`, `step.other_step()`,
+`activitysim.disaggregate_accessibility`). An edit to the files of those models makes that step stale too: of the models
+that the code names there (`sandbox.model("workplace_location")`), itself, by a constant or a loop, or from its `with:`, and
+of every model when it does not say which, as with `f"{purpose}_location"`.
+
 A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
 from the first difference stale. Of a run that failed or was stopped, its latest checkpoint is compared, and the steps that it did not get to are
-stale (`did not run`); without a checkpoint there is nothing to compare.
+stale (`did not run`); without a checkpoint there is nothing to compare. A run that choicegraph 0.2.0 saved has a
+hash of each `entities.yaml`, and not what each step read of it. After any edit to one, status lists every step of that
+package and every step that reads a table the file declares. Of a step that runs the models of other steps it has the
+step's own files, and those of each model whose own step ran too. What a run has no record of, such as the constants that
+the Python of a step reads or a model whose own step had not run yet in a run of 0.2.0, status names as `not checked`, and it says
+`no edit found` in place of `up to date`. A run that `--from` carries on from a checkpoint of 0.2.0 has that for the steps before it too:
+status calls what their tables declare `not checked`, unless nothing was edited in between.
 It exits with 1 when anything is stale, and `--json` prints the list (a step is `activitysim.tour_mode_choice`). The project defaults to the
 one the run was made from; pass another folder after the run to compare against it. The flow and the scenario are the run's own too;
 `--flow NAME` and `--scenario NAME` compare it with another.
@@ -412,7 +429,7 @@ $ choicegraph trace tours.tour_mode examples/mtc_small
 Says where a column comes from and which steps use it: the steps that write it and the steps that
 read it, in run order, from what each step declares it reads and writes. No data is loaded. A step
 that adds rows to a table or reads all of it, and does not name the column too, is marked "(the whole
-table)", and a step in a loop says so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
+table)", one that reads a derived column worked out from it "(through households.income_group)", and a step in a loop says so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
 names is refused with the nearest names. `--json` prints the lists.
 `--packages a,b` looks at these packages only.
 In the [interactive page](#the-interactive-page), `graph.html#trace=tours.tour_mode` opens on the
@@ -557,7 +574,7 @@ and with `--verbose`, which keeps the colours, a run in one piece prints that ta
 | `--sample 1000` | the households the run uses: a number or a percent of them at random, ids (`"[12, 15]"`), a CSV or Parquet file of ids, or `all`. Default: [`sample:`](models/inputs.md#run-on-a-sample) in project.yaml, else all |
 | `--inputs-dir FOLDER` | the folder of the input files, instead of the project's `inputs/` |
 | `--skims-dir FOLDER` | the folder of the skim stores, instead of the inputs folder |
-| `--option name=value` | an option of the project's own, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. `--option save.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
+| `--option name=value` | an option of the project's own, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. A value that is a number is read as one; `007` and `2020_10` stay as they are typed, for the name of a file. `--option save.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run once it finishes: until then the old one is `runs/NAME.before`, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a `run.json` is ever replaced, and a run still being written is refused. A name does not end in `.before` |
 | `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries (unless [`save: {state: false}`](concepts/packages.md#what-a-run-keeps)), and the tables the run's [`write_tables`](extensions/activitysim/final-tables.md) step writes; skim versions a run writes go here too |
 | `--no-save` | keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in `runs/` |
@@ -568,8 +585,8 @@ and with `--verbose`, which keeps the colours, a run in one piece prints that ta
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file, a setting or a constant changed that a step of the checkpoint ran with |
 | `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in local.yaml, else 120; 0: never) the run says how far it is: the blocks done, and the step and the chunk each running block is in. [What a run in blocks prints](workers-memory-chunks.md#what-a-run-in-blocks-prints-verbose-heartbeat) |
 | `--verbose` | print what otherwise only goes to `run.log`: a line for every step of every block, what the project replaces of the extensions, and the plan of the phases. On a terminal, lines take the place of the screen |
-| `--cores N` | the cores the whole run may use, threads and processes (default: `cores:` in local.yaml, else every core). Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (`--workers`, blocks at once, the shared phase, kernel compiling) is held to N, so `--cores 1` is one process on one thread, on macOS too, which cannot pin cores. `--workers` above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). [Which option when](workers-memory-chunks.md#cores-cores) |
-| `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `shadow_pricing:` on a choice among entities, or `with: pnr`, they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
+| `--cores N` | the cores the whole run may use, threads and processes (default: `cores:` in local.yaml, else every core the machine has for the command: on Linux, those that `taskset`, a batch scheduler or a container's set of cores, `docker run --cpuset-cpus`, holds it to). A container's limit on processor time, `docker run --cpus 2` or a CPU limit in Kubernetes, is not seen: give `--cores 2` there. Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (`--workers`, blocks at once, the shared phase, kernel compiling) is held to N, so `--cores 1` is one process on one thread, on macOS too, which cannot pin cores. `--workers` above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). [Which option when](workers-memory-chunks.md#cores-cores) |
+| `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `shadow_pricing:` on a choice among entities or for choosers of no household (firms), or `with: pnr`, they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
 | `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the shared and blocks phases again in every pass. [Which option when](workers-memory-chunks.md) |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option save.state=false` | keep the results only, to save disk: once the run has finished, `state/` goes but for the shadow prices ([what a run keeps](concepts/packages.md#what-a-run-keeps)) |
@@ -752,7 +769,7 @@ Says why choosers chose what they chose. [Explain a choice](explain.md) shows ea
 | `--what-if part=times` | the choices when a part counts so many times as much, e.g. `parking=2`, or `fare=0` for nothing; repeat it to change several at once |
 | `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
 | `--analytic` | with `--shares`: the shares the model's probabilities give, next to the shares the run drew, and their `z` (see below) |
-| `--by column` | with `--analytic`: group by a chooser column, repeatable |
+| `--by column` | with `--analytic`: group by a column of the chooser table, also one that the model does not read, repeatable |
 
 Whether the draws agree with the probabilities is `--shares --analytic`, which computes utilities for the
 model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))

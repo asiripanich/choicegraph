@@ -240,7 +240,7 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "graph") return frame(html`<${GraphScreen} picked=${place.picked} pick=${(step) => visit(graphAddress(step))} open=${open} reads=${reads} />`);
-  if (place.screen === "results") return frame(html`<${ResultsScreen} open=${open} picked=${place.picked} part=${place.part}
+  if (place.screen === "results") return frame(html`<${ResultsScreen} signature=${signature} open=${open} picked=${place.picked} part=${place.part}
     setPicked=${(run, part) => visit(resultsAddress(run, part))} compare=${(to) => visit(to.slice(1))} calibrate=${(name) => visit(calibrateAddress(name))} />`);
   if (place.screen === "compare") return frame(html`<${CompareScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} open=${open} form=${form} setForm=${setForm}

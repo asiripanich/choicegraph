@@ -64,6 +64,7 @@ class _Loaded:
             from .history import files_of
 
             self._files = files_of(ws, self)
+            ws.session.steps_of.update(self._files)
         return self._files
 
     def writers(self) -> dict[str, list[str]]:
@@ -1300,8 +1301,10 @@ class Workspace:
         from . import calibration
         from .results import run_view, saved_folder
 
-        view = run_view(self.root, name)
-        return {**view, "calibration": calibration.view(saved_folder(self.root, name), self.state().loaded)}
+        state = self.state()
+        graph = state.loaded.graph if state.loaded is not None and state.checked else None  # else from before an edit
+        view = run_view(self.root, name, graph)
+        return {**view, "calibration": calibration.view(saved_folder(self.root, name), state.loaded)}
 
     def undo(self, args: dict) -> dict:
         """Take changes back: {items: [ids]}, {step: the changes of one step}, {all: true}; made_here: only those the

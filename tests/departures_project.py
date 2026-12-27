@@ -7,7 +7,7 @@ entities:
   tours:
     key: tour_id
     attrs: [tour_category, tour_num, tour_count, start, end]
-    links: {parent_tour: {to: tours}}
+    links: {parent_tour: {to: tours, missing: ok}}
   trips:
     key: trip_id
     attrs: [outbound, trip_num, trip_count, depart]

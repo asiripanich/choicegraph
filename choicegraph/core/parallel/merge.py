@@ -24,7 +24,8 @@ from pathlib import Path
 
 import polars as pl
 
-from ..packages.decl import Declarations
+from ...errors import DataError
+from ..packages.decl import HOUSEHOLDS, Declarations
 from ..reporting.progress import saved_steps
 from ..saved import runs, state
 from ..tables.stack import stack_files
@@ -33,15 +34,21 @@ from ..world.log import ChoiceLog
 
 
 def merge(
-    saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str], before: list[Path] | None = None
+    saves: list[Path],
+    out: Path,
+    decl: Declarations,
+    partitioned: frozenset[str],
+    before: list[Path] | None = None,
+    data: str | None = None,
 ) -> dict:
     """Write the saved run that `saves` (the folders the blocks saved to, in block order) make, into
     out, and return the first save's run.json, which the caller completes and writes.
     before: folders of choices made before the blocks began (the log of the shared phase of a run in blocks,
-    core.parallel.blocks), which the blocks do not repeat: their choices go in the merged log with the blocks'."""
+    core.parallel.blocks), which the blocks do not repeat: their choices go in the merged log with the blocks'.
+    data: the project's data: function."""
     out.mkdir(parents=True, exist_ok=True)
     where = Layout(out)
-    _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned)
+    _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned, data)
     logs = [Layout(p, flat=True).log for p in [*(before or []), *saves]]
     ChoiceLog._merge(logs, where.log, where.record, partitioned)
     metas = [runs.read(p) for p in saves]
@@ -56,7 +63,9 @@ def merge(
 
 
 # --------------------------------------------------------------------------- world
-def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> None:
+def _world(
+    saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str], data: str | None = None
+) -> None:
     for kind in ("entity", "link", "measure"):
         for file in sorted({f.name for p in saves for f in (p / kind).glob("*.parquet")}):
             (out / kind).mkdir(parents=True, exist_ok=True)  # a folder only when it holds a table
@@ -70,6 +79,8 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
             else:
                 split = False
             if split:
+                if kind == "entity":
+                    _each_key_once(name, files, decl, data)
                 stack_files(files, out / kind / path.name)
             else:
                 shutil.copy2(path, out / kind / path.name)
@@ -78,6 +89,37 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
         for name, k in json.loads((p / "keys.json").read_bytes()).items():
             keys[name] = max(keys.get(name, 0), int(k))
     (out / "keys.json").write_text(json.dumps(keys), encoding="utf-8")
+
+
+def _each_key_once(table: str, files: list[Path], decl: Declarations, data: str | None) -> None:
+    """Raise DataError when two blocks gave a row the same key: what they made is then in the run twice."""
+    key = decl.entities[table].key
+    keys = pl.concat([pl.read_parquet(f, columns=[key])[key].cast(pl.Int64) for f in files])
+    if keys.n_unique() == keys.len():
+        return
+    twice = keys.filter(keys.is_duplicated()).unique().sort()
+    steps = [f"{p.name}.{step.label}" for p in decl.packages.values() for step in p.steps if table in step.adds(decl)]
+    if steps:
+        by = (
+            f"The steps that add rows of {table}: {', '.join(steps)}. Every block runs a step for its own households, so a "
+            "step makes the key of a new row from the row it is for (step.new_keys) and does not count on from the last "
+            "one, and rows of no household come from a step of their own that reads no table of the households"
+        )
+    elif data is None:
+        by = (
+            f"No step adds rows of {table}, so its input is not the same each time it is read. Every process reads all of it: "
+            f"a python: in inputs.{table} that numbers the rows does so in an order that is always the same, as after a sort"
+        )
+    else:
+        by = (
+            f"No step adds rows of {table}, so data: {data} gave them. Every process runs it for its own "
+            f"households, so it makes the key of a new row from the row it is for, above every key of the file, as "
+            f"10**9 + {decl.entities[HOUSEHOLDS].key}, and does not count on from the last one"
+        )
+    raise DataError(
+        f"{table}: two blocks gave {twice.len():,} rows the same {key}, e.g. {', '.join(map(str, twice.head(5)))}. {by}. "
+        "Or run the project in one piece, with --blocks 1"
+    )
 
 
 # --------------------------------------------------------------------------- small files

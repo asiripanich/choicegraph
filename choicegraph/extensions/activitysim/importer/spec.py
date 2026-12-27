@@ -19,11 +19,23 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import polars as pl
-import yaml
+
+from choicegraph._yaml import Dumper, to_yaml
 
 from . import ties
 from .coefficients import Coefficients
-from .translator import ImportError_, Translator, guarded, inlined, note_kind, says
+from .configs import extension_yaml
+from .translator import (
+    ImportError_,
+    Translator,
+    guarded,
+    guarded_attributes,
+    inlined,
+    no_if_blank,
+    note_kind,
+    parsed,
+    says,
+)
 
 # The columns that say what a chooser of a tour mode choice is. A logsum has choosers that are no tours or have no hours
 OF_A_TOUR = ("is_tour", "has_hours")
@@ -89,12 +101,14 @@ class _Block(str):
     """A long string, which its YAML file has as a | block."""
 
 
-yaml.add_representer(_Block, lambda dumper, text: dumper.represent_scalar("tag:yaml.org,2002:str", text, style="|"))
+Dumper.add_representer(
+    _Block, lambda dumper, text: dumper.represent_scalar("tag:yaml.org,2002:str", str(text), style="|")
+)
 
 
 def dump_yaml(d: dict) -> str:
     blocks = change_strings(d, lambda text: _Block(text) if len(text) > 100 else text)
-    return yaml.dump(blocks, sort_keys=False, width=110, allow_unicode=True)
+    return to_yaml(blocks, allow_unicode=True)
 
 
 @dataclass
@@ -193,6 +207,7 @@ def import_spec(
     members: Callable[[ast.expr], str] | None = None,
     missing: Mapping[str, ast.expr] | None = None,
     blanks: Collection[str] = (),
+    chosen: Collection[str] = (),
     also: str = "",
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
@@ -203,6 +218,7 @@ def import_spec(
     kinds, members, missing: what the translator asks of the tables (Translator)
     also:      more text of the spec that reads the attributes `derived`
     blanks:    chooser columns that are a blank for some: a rule that compares one does not hold for them, as in pandas
+    chosen:    columns of a yes or no that a model gives its choosers only, and so a no for everyone else
 
     Each row is one term of `utilities:`. Its cells are one row of the coefficients CSV:
     `value` when every alternative reads the same coefficient, else a column per
@@ -213,7 +229,8 @@ def import_spec(
     one = next((c for c in columns if c.lower() == "coefficient"), None)  # the column of an interaction spec
     column_of = {"alt": one} if one else {a: a for a in alternatives or columns}
     alts = list(column_of)
-    derived = derived or {}
+    derived = {name: ast.unparse(no_if_blank(parsed(text), chosen)) for name, text in (derived or {}).items()}
+    blanks = {*blanks, *chosen}
     translator = Translator(
         constants or {},
         names,
@@ -227,6 +244,9 @@ def import_spec(
     translator.made = {name: ast.Name(name, ast.Load()) for name in derived}
     data: list[tuple[str, ast.expr, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
     unavailable: list[Unavailable] = []
+    tables = extension_yaml("entities.yaml")["entities"].values()
+    links = {link for table in tables for link in table.get("links", ())}
+    of_rules, blank = guarded_attributes(derived, blanks, links)
     skipped = []
     remarks: list[tuple[str, str]] = []
     if any(a.startswith("Unnamed: ") for a in alts):
@@ -246,6 +266,7 @@ def import_spec(
             continue  # a row with no coefficient in any column is no term, whatever its expression reads
         try:
             tree = translator.translate(temporary[2] if temporary else expr)
+            tree = no_if_blank(tree, chosen, kept=[*translator.missing.values()])
         except ImportError_ as exc:
             skipped.append((label, expr, str(exc)))
             continue
@@ -266,7 +287,8 @@ def import_spec(
             if where != ():
                 condition = tree if where is None else ast.BoolOp(ast.And(), [tree, coefs.in_segments(where)])
                 name = coef if isinstance(coef, str) else cell
-                unavailable.append(Unavailable(label, a, name, where, ast.unparse(guarded(condition, blanks))))
+                rule = ast.unparse(guarded(condition, blanks, links, blank))
+                unavailable.append(Unavailable(label, a, name, where, rule))
             if where is not None and coef != 0:  # the row is a term for the other segments
                 row[a] = coef, factor
         if row:
@@ -288,7 +310,9 @@ def import_spec(
     if coefs.segments and key != coefs.segment:
         out["keys"] = {key: {"from": coefs.segment, "values": coefs.segments}}
     if derived:
-        out["attributes"] = reached(derived, [*utilities, *(u.condition for u in unavailable), also])
+        conditions = [u.condition for u in unavailable]
+        derived = {**derived, **{name: of_rules[name] for name in reached(derived, conditions)}}
+        out["attributes"] = reached(derived, [*utilities, *conditions, also])
     out["alternatives"] = alts
     out["utilities"] = utilities or [0]
     if unavailable:

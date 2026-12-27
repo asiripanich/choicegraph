@@ -6,6 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph import cli
+from choicegraph.core.launch import option_pairs
 from choicegraph.core.settings import options
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -86,3 +87,16 @@ def test_what_a_data_function_reads(tmp_path, arguments, reads):
     (tmp_path / "data.py").write_text(f"def build({arguments}):\n{body}")
     assert options._arguments(tmp_path / "data.py", "build") == reads
     shutil.rmtree(tmp_path)
+
+
+@pytest.mark.parametrize("typed", ["007", "2020_10", "2020_100", "00", "-08", "0_5", "007.5"])
+def test_a_name_that_looks_like_a_number_stays_as_it_is_typed(typed):
+    """It may be part of a file's name: inputs: {households: {file: 'households_{draw}'}} with --option draw=007."""
+    assert option_pairs([f"draw={typed}"], "--option") == {"draw": typed}
+
+
+def test_a_number_on_the_command_line_is_a_number():
+    typed = {"30": 30, "0": 0, "-5": -5, "+5": 5, "0.10": 0.1, "50_000": 50000, "1_250_000": 1250000, "1e-3": 0.001}
+    for text, number in typed.items():
+        value = option_pairs([f"x={text}"], "--option")["x"]
+        assert value == number and type(value) is type(number), text

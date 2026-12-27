@@ -41,14 +41,31 @@ def accessibility(step, model, compiled):
     table = step.table(zones)
     key = step.key(zones)
     data = step.snapshot.context(zones, choosers=table, table=step.table)
-    out = {key: table[key]}
-    for alt in model.alternatives:
-        one = replace(model, alternatives=(alt,), alternatives_from=zones)
-        # in blocks of origin zones that fit the step's chunk_mb: zones x zones at once is the
-        # peak of a small run
-        each = CompiledModel(one, compiled.coefficients)
-        out[alt.name] = np.concatenate([np.log1p(b.utilities().sum(axis=1)) for b in step.chunks(each, data, table)])
-    step.attach(zones, pl.DataFrame(out))
+    names = [alt.name for alt in model.alternatives]
+    # one column at a time, each to every destination
+    ones = [replace(model, alternatives=(alt,), alternatives_from=zones) for alt in model.alternatives]
+
+    def columns(origins: slice) -> np.ndarray:
+        """The columns of these zones, side by side."""
+        out = np.empty((origins.stop - origins.start, len(ones)))
+        for i, one in enumerate(ones):
+            # in blocks of origin zones that fit the step's chunk_mb: zones x zones at once is the
+            # peak of a small run
+            each, done = CompiledModel(one, compiled.coefficients, allow_stranded=True), 0
+            for bound in step.chunks(each, data, table[origins]):
+                sums = _summed(bound.utilities())
+                out[done : done + len(sums), i] = sums
+                done += len(sums)
+        return np.log1p(out)
+
+    found = step.team.divide(f"accessibility {model.name}", table.height, columns)
+    step.attach(zones, pl.DataFrame({key: table[key], **dict(zip(names, found.T))}))
+
+
+def _summed(utilities: np.ndarray) -> np.ndarray:
+    """Each zone's sum over the destinations. One that `availability:` rules out has utility -inf and adds nothing; a zone
+    with none left has 0."""
+    return utilities.sum(axis=1, where=~np.isneginf(utilities))
 
 
 def writes(model, options) -> list[str]:

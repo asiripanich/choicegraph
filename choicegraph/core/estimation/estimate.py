@@ -572,12 +572,14 @@ def fit_lot(
         free()
     for g in range(N):
         why[g] = why[g] or _too_few(support, g, least)
-    left = free()
+    left, at_start = free(), None
     if left.any():
-        flat = dependent(evaluate(data, x).information, left)
-        for g, those in flat.items():
-            why[g] = f"{TOGETHER}: {_names(groups, those)}" if those else f"{NOTHING}, where the fit starts"
-        left = free()
+        at_start = evaluate(data, x)
+        at_start.scores = []  # a number for each chooser and coefficient: not kept while the fit runs
+        if flat := dependent(at_start.information, left):
+            for g, those in flat.items():
+                why[g] = f"{TOGETHER}: {_names(groups, those)}" if those else f"{NOTHING}, where the fit starts"
+            left, at_start = free(), None
 
     def judge_again(at: np.ndarray, left: np.ndarray) -> np.ndarray:
         """Which are fitted, with those that told nothing where the fit started and can be told at `at`, where it ended."""
@@ -608,7 +610,7 @@ def fit_lot(
     lot.worth = float(weight.sum() ** 2 / (weight**2).sum())
     if left.any():
         try:
-            done = fit(data, x, lo, hi, left, sizes, say=say)
+            done = fit(data, x, lo, hi, left, sizes, say=say, at=at_start)
             while done.converged and ((more := judge_again(done.x, left)) & ~left).any():
                 left, steps = more, done.steps
                 done = fit(data, done.x, lo, hi, left, sizes, say=say)
@@ -1057,7 +1059,8 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
                 "",
                 f"Higher and lower count the choices that ask for a higher value and for a lower one: for a mode's "
                 f"constant, who took the mode and who could have and did not. Each must be {est.min_choosers} or more "
-                f"(`min_choosers:`). Where coefficients only move together the last one is held; `fixed:` picks another.",
+                f"(`min_choosers:`). Where coefficients only move together one is held, as a rule the last; `fixed:` "
+                f"picks another.",
                 "",
                 "| Coefficient | Value | Higher | Lower | Why |",
                 "| --- | --- | --- | --- | --- |",

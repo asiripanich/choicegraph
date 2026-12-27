@@ -1,7 +1,8 @@
 """Where a column comes from and which steps use it: `choicegraph trace tours.cars`.
 
 Worked out from what each step reads and writes (core.packages.depends), with no data loaded. A step that
-adds rows to a table, or reads the whole table, meets every column of it and is listed as such.
+adds rows to a table, or reads the whole table, meets every column of it and is listed as such, and so is a step that
+reads the column through a derived one that is worked out from it.
 
     t = trace(describe("examples/mtc_small"), "tours.tour_mode", declarations)
     t.written   # the steps that write it, in run order
@@ -15,7 +16,7 @@ from dataclasses import dataclass, field
 
 from ...errors import SpecError
 from ..packages.decl import Declarations
-from ..packages.depends import ALL
+from ..packages.depends import ALL, stored
 from ..reporting.colour import mark
 from ..steps.step_checks import known
 from .graph import SystemGraph
@@ -27,6 +28,7 @@ class Use:
     number: int  # its place in its package
     loop: str | None
     whole: bool  # through the whole table (rows added, or all columns read), not this column alone
+    through: list[str] = field(default_factory=list)  # else the derived columns it reads that are worked out from it
 
 
 @dataclass
@@ -58,13 +60,20 @@ def trace(g: SystemGraph, target: str, decl: Declarations) -> Trace:
     chosen = {(chooser[t.step], c) for t in g.touched for w, c in t.writes if w == "log" and t.step in chooser}
     choices = {c for table, c in chosen if table == where}
     named = {f"{table}.{c}" for table, c in chosen}
+    from_it = {
+        (e.name, d) for e in decl.entities.values() for d in e.derived if (where, name) in stored(decl, {(e.name, d)})
+    }
     for t in g.touched:
         n = g.nodes[t.step]
         for pairs, into in ((t.writes, out.written), (t.reads, out.read)):
             named |= {f"{w}.{c}" for w, c in pairs}
             by_name = (where, name) in pairs or (name in choices and ("log", name) in pairs)
-            if by_name or (where, ALL) in pairs:
-                into.append(Use(f"{t.package}.{n.label}", n.order or 0, t.loop, whole=not by_name))
+            whole = not by_name and (where, ALL) in pairs
+            through: list[str] = []
+            if into is out.read and not by_name and not whole:
+                through = sorted(f"{e}.{d}" for e, d in from_it if (e, d) in pairs or (e, ALL) in pairs)
+            if by_name or whole or through:
+                into.append(Use(f"{t.package}.{n.label}", n.order or 0, t.loop, whole, through))
     if where in decl.entities:
         out.derived = decl.entities[where].derived.get(name)
     columns = named | {f"{table}.{c}" for table in decl.entities for c in known(decl, {}, table)}
@@ -82,9 +91,9 @@ def format_text(t: Trace) -> str:
     def rows(uses: list[Use]) -> list[str]:
         lines = []
         for u in uses:
-            how = mark("quiet", " (the whole table)" if u.whole else "")
+            how = " (the whole table)" if u.whole else f" (through {', '.join(u.through)})" if u.through else ""
             loop = mark("quiet", f", in loop {u.loop}" if u.loop else "")
-            lines.append(f"  {u.step}{how}{loop}")
+            lines.append(f"  {u.step}{mark('quiet', how)}{loop}")
         return lines or [f"  {mark('care', 'no step')}"]
 
     lines = [mark("strong", t.target)]

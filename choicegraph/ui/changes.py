@@ -28,7 +28,9 @@ from typing import Any, NamedTuple
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import compose, load_yaml
+from ..core.settings.coefficient_rows import csv_lines
+from ..spec_tree import one_line
 from ..yaml_lines import key_lines
 from .edits import EditError, _written
 from .files import carried, header_at, plain
@@ -213,7 +215,7 @@ class _Csv(NamedTuple):
 
 @lru_cache(maxsize=32)
 def _csv_rows(text: str) -> _Csv:
-    lines = text.splitlines(keepends=True)
+    lines = csv_lines(text)
     top = header_at(lines)
     header = next(csv.reader([lines[top]])) if top < len(lines) else []
     named = "name" in header
@@ -267,7 +269,7 @@ def _equal(x: str, y: str) -> bool:
 
 
 def _csv_without(base: str, now: str, back: list[Difference]) -> str:
-    lines, theirs = now.splitlines(keepends=True), base.splitlines(keepends=True)
+    lines, theirs = csv_lines(now), csv_lines(base)
     top_a, head_a, a = _csv_rows(base)
     top, header, b = _csv_rows(now)
     gone = {r.line for key, r in a.items() if key not in b}
@@ -330,7 +332,7 @@ def _entries(text: str) -> _Yaml:
     """Every entry of a spec, and its terms, each with the lines it is written on. An entry is a key whose value is
     not a mapping over several lines; such a mapping's own keys are entries."""
     raw = load_yaml(text) or {}
-    root = yaml.compose(text)
+    root = compose(text)
     if not isinstance(raw, dict) or not isinstance(root, yaml.MappingNode):
         return _Yaml({}, {}, [], None)
     lines = text.splitlines(keepends=True)
@@ -360,7 +362,7 @@ def _entries(text: str) -> _Yaml:
         spans = _term_spans(text, terms_key, len(raw[terms_key]))
         for i, (item, (first, last)) in enumerate(zip(raw[terms_key], spans)):
             written = tuple(s.strip() for s in lines[first - 1 : last])
-            terms.append(_Entry((terms_key, i), first - 1, last, " ".join(str(item).split()), written))
+            terms.append(_Entry((terms_key, i), first - 1, last, one_line(item), written))
     return _Yaml(raw, out, terms, terms_key)
 
 
@@ -555,7 +557,7 @@ def _dotted(path: Path_) -> str:
 def _flow(entry: _Entry | None) -> str | None:
     if entry is None:
         return None
-    return " ".join(entry.value.split()) if isinstance(entry.value, str) else flow(entry.value)
+    return one_line(entry.value) if isinstance(entry.value, str) else flow(entry.value)
 
 
 def _yaml_without(base: str, now: str, back: list[Difference], through: str | None) -> str:

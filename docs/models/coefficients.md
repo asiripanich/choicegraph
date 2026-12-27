@@ -127,7 +127,8 @@ explicit `0` keeps the term, with a coefficient of 0.
 In an index:
 
 - `*` matches any value of its key: `*/work` is work at every income. A lone `*`
-  matches any index.
+  matches any index, however many keys it has, and is the last to be used: every other
+  row that matches wins over it.
 - `a|b` matches either value: `work|school` is two rows in one.
 - When several rows match, the most specific one wins: the one with the fewest
   `*`. So `asc,low` overrides `asc,*` for low-income households.

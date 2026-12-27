@@ -31,16 +31,20 @@ Most entries need only `file` and `rename`. All the keys:
 | --- | --- |
 | `file` | The table's file, in the inputs folder. Without `.parquet` or `.csv`, the Parquet file when there is one, else the CSV |
 | `rename` | `{name in the file: name in the table}` |
-| `links` | `{link: column}`: the column holding the target's key. The default is the column named like the link, or like it with `_id` (`household_id` fills `household`). A null leaves that row's link unset |
+| `links` | `{link: column}`: the column holding the target's key. The default is the column named like the link, or like it with `_id` (`household_id` fills `household`). A null stops the run, unless entities.yaml says `missing: ok` at the link |
 | `comment`, `number_rows` | For a CSV: lines that start with this are comments; a file with no key column gets its row numbers from 0 |
 | `python`, `args` | One function for one table ([below](#adapters)) |
 
 Tables load in the order written, so list the tables that others link to first. A table
 that links to the households, or to a table with `python:`, keeps only the rows that point to a kept
-row, so a [sample](#run-on-a-sample) of households takes its persons along. A row that points to one
-the file never had, as a person whose household is missing, stops the run. A column the file has and the
-table doesn't declare is left out. A declared column the file lacks starts empty (the
-columns models choose).
+row, and so do the tables that link to it: a [sample](#run-on-a-sample) of households takes along its
+persons, and their tours. Where a row links to several households or persons, as a lift does to its driver and its rider,
+it is in the sample only when all of them are. The `persons` always come with their household: another link of a person
+that leads out of the sample, such as `parents`, is unset, and so is a link from a table to itself, such as a person's
+`friend`. A model that reads through such a link leaves out the persons who have none (`filter: 1 - isnull(parents)`). A person
+who points to a row that a `python:` function left out goes with it, and one whom a `data:` function makes stops the run. A row
+that points to one the file never had, as a person whose household is missing, stops the run too. A column the file has and
+the table doesn't declare is left out. A declared column the file lacks starts empty (the columns models choose).
 
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
 (see [the skims catalog](https://cg.amarin.dev/stable/skims.html)).
@@ -134,7 +138,11 @@ The function gets the table as read and renamed, and returns the table to
 use, which is checked like any other. A function that reads files of its own takes an argument named `inputs_dir`, `skims_dir`
 or `project`, and gets that folder. With no `file:`, `table` is `None` and the function
 makes the table. The project's [`data:`](packages.md#projects) function, if it
-has one, runs after `inputs:`.
+has one, runs after `inputs:`. It may add rows for every household of a file: those of a household that
+the run's `sample:`, or a process of `--workers`, does not hold are left out, as the rows of a file are.
+A row that it makes for some households only, such as the lodger of a household, takes its key from the row it is for, above
+every key of the file: `10**9 + household_id`. With `world.new_keys`, which counts on from the file's last key, two processes
+of `--workers` that each number the lodgers of their own households would give one key twice, and the run stops.
 
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
 household around its income group's median. A column says so where it is declared, in `entities.yaml`:
@@ -161,13 +169,13 @@ draw.
 | `5000` | 5,000 at random |
 | `10%` | a random tenth |
 | `"[12, 15]"` | these two |
-| `mine.csv` | those whose ids the file lists, in a column named like the households' key |
+| `mine.csv` | those whose ids the file lists, in a column named like the households' key (a blank row is left out) |
 
 The draw depends on the project's `seed` and each household's id, so runs with the same
 seed use the same households, whatever the file's order, and a bigger sample holds every
 household of a smaller one. It works the same in a project whose `data:` function makes the households: a function
-with an argument named `sample` gets the setting and draws by itself (`world.sample("households", hh, sample)`, which
-saves loading the others), and for any other the households are drawn once it has run. `od_matrices` divides trips by the sampled share, so an
+with an argument named `sample` gets the setting (for a file, the list of its ids) and draws by itself
+(`world.sample("households", hh, sample)`, which saves loading the others), and for any other the households are drawn once it has run. `od_matrices` divides trips by the sampled share, so an
 assignment gets everyone's demand
 ([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
 not scaled up.
@@ -186,7 +194,8 @@ input checks found 3 problems:
 ```
 
 It covers types, ranges, codes, missing values and the `checks:` formulas. Links need no
-declaration: each one must join rows that exist. An error stops the run. Problems
+declaration: each row must have a value for each of its links, unless the link says [`missing: ok`](https://cg.amarin.dev/stable/concepts/entities.html), and it must
+lead to a row that exists. An error stops the run. Problems
 found only by `level: warn` checks are printed, and the run goes on.
 
 The checks don't change the data. They cover the tables that `inputs:` fills, not the rows and columns that models make later.
@@ -227,8 +236,8 @@ its parent.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
 `constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
-nearest name, and a constant nothing reads. `choicegraph status` marks stale only the steps that read
-a constant whose value changed; a constant a table's formula reads marks every step. In Python,
+nearest name, and a constant nothing reads. `choicegraph status` marks stale the steps that read
+a constant whose value changed, also in the formula of a derived column, and what depends on them. In Python,
 `m.with_constants({"costPerMile": 25})` gives the same call with another value, and works out
 again only what reads it.
 

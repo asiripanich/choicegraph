@@ -16,14 +16,23 @@ from calibration_city import CALIBRATION
 from choicegraph import SpecError
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
-from choicegraph.core.calibration.solve import SpsaState, leeway, log_ratio, loss, measure, solve, spsa
+from choicegraph.core.calibration.solve import (
+    Solved,
+    SpsaState,
+    leeway,
+    log_ratio,
+    loss,
+    measure,
+    solve,
+    spsa,
+)
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.settings import calibration, coefficient_rows, fitted, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.tables import summaries
 from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
-from choicegraph.core.tables.targets import Target, against, lines_of, parse_targets, sample_scale
+from choicegraph.core.tables.targets import Target, against, lacking, lines_of, parse_targets, sample_scale
 from choicegraph.core.world.catalog import INPUTS_OPTION
 from choicegraph.engine import load_coefficients
 from choicegraph.ui.calibration import view
@@ -58,6 +67,23 @@ def test_a_summary_is_set_beside_its_target_row_by_row(tmp_path):
     assert [round(r["tolerance"], 6) for r in out] == [0.02, 0.02, 0.02]  # 10% of 0.2 is the row's own
     assert out[0]["gap"] == pytest.approx(0.05) and out[0]["noise"] == pytest.approx((0.75 * 0.25 / 100) ** 0.5)
     assert out[1]["note"] == "few"
+
+
+@pytest.mark.parametrize("start", [0, -0.3])
+def test_a_target_finds_the_equal_bins_that_its_edges_name(tmp_path, start):
+    """Three times 0.1 is 0.30000000000000004 on a computer; a person writes 0.3, or copies what the summary's file has."""
+    s = _summary({"from": "trips", "value": "miles", "bins": {"start": start, "width": 0.1}})
+    trips = pl.DataFrame({"miles": [start + 0.1 * k + 0.05 for k in range(8)]})
+    table = summaries.compute(s, SimpleNamespace(name="p"), lambda summary, name: trips)
+    target = Target("s", tmp_path / "t.csv", tolerance=0.01, relative=False)
+    edges = [round(start + k / 10, 1) for k in range(10)]
+    for lo, hi in ((edges[:-1], edges[1:]), (table["lo"], table["hi"])):
+        rows = pl.DataFrame({"lo": lo, "hi": hi}).with_columns(target=0.1)
+        rows.write_csv(target.file)
+        out = against(s, target, table)
+        assert out["model"].to_list() == [0.125] * 8 + [0.0] * (len(rows) - 8)  # nobody is in the bin after the last
+        assert out.select("lo", "hi").equals(rows.select("lo", "hi"))  # as the file has them
+        assert lacking(s, target, table, rows).tolist() == [False] * 8 + [True] * (len(rows) - 8)
 
 
 @pytest.mark.parametrize(
@@ -445,6 +471,22 @@ def test_the_solve_finds_shifts_that_meet_shares_and_stops_at_limits():
     assert np.abs(found.x - truth).max() < 0.05 and np.abs(found.values - shares(truth)).max() < 0.005
     held = solve(shares, np.zeros(5), -np.ones(5), np.ones(5), shares(truth), np.full(6, 0.005))
     assert held.reason == "limits" and held.x.max() == 1.0 and held.x.min() == -1.0
+
+
+@pytest.mark.parametrize("seed, least", [(11, 42.6), (5, 2.3)])
+def test_a_solve_that_ends_at_limits_leaves_no_shift_that_would_still_help(seed, least):
+    """In the first a shift held at a limit has to be let go again, as the others pull it back once they have moved. In
+    the second the table that the moves corrected says too early that nothing helps any more."""
+    rng = np.random.default_rng(seed)
+    utilities = rng.normal(size=(200, 6)) + 1.5 * rng.normal(size=6)
+    p = lambda x: np.exp(utilities + np.append(0.0, x))
+    shares = lambda x: (p(x) / p(x).sum(1, keepdims=True)).mean(0)
+    target, tolerance, one = shares(rng.normal(size=5)), np.full(6, 0.01), np.ones(5)
+    far = lambda x: loss(shares(x) - target, tolerance, np.ones(6))
+    found = solve(shares, np.zeros(5), -one, one, target, tolerance)
+    assert found.reason == "limits" and far(found.x) < least
+    nudged = [np.clip(found.x + h * np.eye(5)[k], -one, one) for k in range(5) for h in (-0.05, 0.05)]
+    assert min(far(x) for x in nudged) > 0.999 * far(found.x)
 
 
 def test_the_solve_has_its_moves_left_after_measuring_more_shifts_than_it_has_calls():
@@ -1071,6 +1113,30 @@ def test_a_target_whose_column_a_later_step_changes_is_fitted_as_the_run_ends_wi
     assert "would stop before lifts, which the target mode_shares is changed by" in capsys.readouterr().out
 
 
+# a step before the mode choice that runs its model, as activitysim.disaggregate_accessibility runs a destination model
+WORTH = """import polars as pl
+
+
+def worth(step):
+    sub, model, compiled = step.other_step("tour_mode")
+    mean = float(sub.run(model, compiled, sub.table("tours")).logsum.mean())
+    step.project.attach("zones", step.table("zones").select("zone_id", worth=pl.lit(mean)))
+"""
+
+
+def test_a_pass_starts_at_a_step_that_runs_a_model_the_shifts_change(city, capsys):
+    package = city / "packages" / "travel" / "package.yaml"
+    step = "  - python: worth.worth\n    reads: [zones, tours]\n    writes: [zones.worth]\n"
+    package.write_text(package.read_text().replace("  - model:", step + "  - model:", 1))
+    (city / "packages" / "travel" / "worth.py").write_text(WORTH)
+    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert "a pass reruns from worth and stops after tour_mode" in capsys.readouterr().out
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    assert main(["run", str(city), "--scenario", "modes", "--name", "again", *OPT, "-q", "--no-compile"]) == 0
+    saved, again = (choicegraph.load(city / "runs" / name).view("zones")["worth"][0] for name in ("modes", "again"))
+    assert saved == again
+
+
 @pytest.mark.parametrize("writes", ["tours.tour_mode", "tours"])
 def test_a_fitted_summary_reads_the_projects_constants(city, writes):
     _with_lifts(city, writes)
@@ -1116,6 +1182,26 @@ def test_an_earlier_pass_that_was_nearer_is_run_again_from_its_shifts(city, caps
     assert main(["run", str(city), "--scenario", "modes", "--name", "again", *OPT, "-q", "--no-compile"]) == 0
     both = [city / "runs" / n / "outputs" / "travel" / "summaries" / "mode_shares.csv" for n in ("modes", "again")]
     assert pl.read_csv(both[0]).equals(pl.read_csv(both[1]))
+
+
+@pytest.mark.parametrize("furthest", [[9.0, 1.2, 0.9], [9.0, 1.2, 1.3, 0.9]])
+def test_the_pass_that_finds_every_row_inside_is_the_one_kept(city, capsys, monkeypatch, furthest):
+    """Also when all its rows are a little off, which adds up to more than the one row outside of an earlier pass."""
+
+    def values(self, x):
+        rows, number = self.plan.matched[0].rows, round(float(x[0]) / 0.01)
+        gaps = np.full(rows.height, furthest[number])
+        gaps[1:] *= number + 1 == len(furthest)  # the first row alone is off, until the last pass
+        return rows["target"].to_numpy() + gaps * rows["tolerance"].to_numpy()
+
+    monkeypatch.setattr(calibrate.Pass, "values", values)
+    monkeypatch.setattr(
+        calibrate, "solve", lambda f, x, lo, hi, target, *_, **kw: Solved(x + 0.01, target, None, 1, "")
+    )
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out, last = capsys.readouterr().out, len(furthest)
+    assert f"pass {last} is kept" in out and f"after {last} passes: 7 of 7 target rows inside (every calibrated" in out
+    assert pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")["inside"].all()
 
 
 def test_a_mistake_leaves_the_earlier_calibrations_result_as_it_was(city, capsys):
@@ -1619,14 +1705,19 @@ def test_a_count_on_a_sample_is_held_to_the_samples_share_of_its_target(city, ca
     (folder / "calibration.yaml").write_text(
         "parameters: [{rows: {tour_mode: 'asc[*/train|bike|walk]'}, group: alt, move: [-2, 2], name: asc}]\n"
         "targets:\n  s: {summary: {from: tours, share_of: tour_mode}, value: count, file: s.csv, tolerance: 10%}\n"
+        "  seen: {summary: {from: tours, share_of: tour_mode}, value: count, file: s.csv, tolerance: 10%, objective: false}\n"
     )
     monkeypatch.setattr(Project, "sample_rate", lambda self, entity: 0.5)
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     out = capsys.readouterr().out
     assert "target s: the run has 50% of tours, so its counts are calibrated to 50% of the targets" in out
+    assert "target seen: the run has 50% of tours, so its counts are compared with 50% of the targets" in out
     targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
-    assert np.allclose(targets["target"].to_numpy(), counts["count"].to_numpy())
+    for name in ("s", "seen"):  # calibrated to, and only reported
+        rows = targets.filter(pl.col("summary") == name)
+        assert np.allclose(rows["target"].to_numpy(), counts["count"].to_numpy())
+        assert np.allclose(rows["tolerance"].to_numpy(), 0.1 * counts["count"].to_numpy())
 
 
 def test_a_targets_count_or_sum_is_scaled_by_a_samples_share_and_a_share_is_not():
@@ -2123,6 +2214,27 @@ def test_accept_reads_the_calibration_a_stopped_run_of_its_scenario_set_aside(ci
     assert not (city / "scenarios" / "modes.yaml").exists()
 
 
+def test_a_calibration_on_another_disk_is_looked_for_there_when_it_was_set_aside(city, tmp_path, capsys):
+    """runs/modes is a link: what a killed calibration, or a stopped run of its scenario, set aside is beside the folder
+    that the link leads to."""
+    run, disk = city / "runs" / "modes", tmp_path / "disk" / "modes"
+    run.parent.mkdir()
+    run.symlink_to(disk, target_is_directory=True)
+    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 0
+    aside = disk.rename(disk.with_name("modes.before"))
+    disk.mkdir()
+    (disk / "run.json").write_text(json.dumps({"status": "stopped"}))
+    (aside / "calibration" / "scenario_before").mkdir()  # as a calibration that is killed leaves it
+    capsys.readouterr()
+    for command in (["calibrate", "modes", str(city), "--accept"], ["run", str(city), *OPT, "--scenario", "modes"]):
+        assert main(command) == 2
+        said = capsys.readouterr().err
+        assert "calibration modes was stopped before it finished" in said and f"waits in {aside}. Run" in said
+    (aside / "calibration" / "scenario_before").rmdir()  # and as a run of its scenario does
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+    assert not (city / "scenarios" / "modes.yaml").exists()
+
+
 def test_the_same_calibration_started_again_while_it_runs_is_refused_and_changes_nothing(city, capsys):
     """A second terminal: the run being written, and the last result it set aside, are left as they are."""
     import subprocess
@@ -2176,6 +2288,99 @@ def test_a_python_summary_is_calibrated_by_counting_it_again_in_each_pass(city, 
     assert "Counted from each rerun instead, as drawn: low_train." in (folder / "report.html").read_text()
     off = dict(pl.read_csv(folder / "shifts.csv").select("shift", "could_be_off").iter_rows())
     assert off["low train"] < 0.5 and "low train (" not in out  # held by the count, which no probabilities give
+
+
+def _rare(city, body: str, csv: str, target: str) -> None:
+    """Calibrate the train constant of the test city to the Python summary `counted`, which this body makes of the tours."""
+    travel, folder = city / "packages" / "travel", city / "calibrations" / "modes"
+    (travel / "counts.py").write_text(f"import polars as pl\n\n\ndef counted(tours):\n    {body}\n")
+    file = travel / "models" / "summaries.yaml"
+    line = "{python: counts.counted, reads: [tours.tour_mode, tours.income_group]}\n"
+    file.write_text(file.read_text().replace("targets:\n", f"  counted: {line}  seen: {line}targets:\n"))
+    (folder / "counted.csv").write_text(csv)
+    (folder / "calibration.yaml").write_text(
+        f"targets:\n  counted: {{file: counted.csv, {target}}}\n"
+        "parameters:\n- {rows: {tour_mode: 'asc[*/train]'}, name: train, move: [-9, 9], link: counted}\n"
+    )
+
+
+def test_a_counted_row_that_a_later_pass_has_nobody_in_is_zero(city, capsys):
+    """A group-by has no row for a mode that nobody chose. In the first pass that is a misspelt name."""
+    shares = "return tours['tour_mode'].value_counts(name='share', normalize=True)"
+    _rare(city, shares, "tour_mode,target\ntrain,0\n", "value: share, tolerance: 0.002")
+    folder = city / "calibrations" / "modes"
+    (folder / "seen.csv").write_text("tour_mode,target\ntrain,0\nhelicopter,0\n")
+    seen = "  seen: {file: seen.csv, value: share, tolerance: 0.002, objective: false}\n"
+    file = folder / "calibration.yaml"
+    file.write_text(file.read_text().replace("parameters:\n", f"{seen}parameters:\n"))
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "pass 2: 1 of 1 target rows inside, the furthest gap at 0.00 tolerances" in out
+    assert "targets: counted: 0 of 1 target rows inside; no value for train\n" in out
+    run = city / "runs" / "modes"
+    table = pl.read_csv(run / "outputs" / "travel" / "summaries" / "counted.csv")
+    assert "train" not in table["tour_mode"].to_list()
+    rows = {(r["summary"], r["row"]): r for r in pl.read_csv(run / "calibration" / "targets.csv").iter_rows(named=True)}
+    for name in ("counted", "seen"):  # calibrated to, and only reported
+        row = rows[name, "train"]
+        assert row["before"] > 0.1 and row["after"] == row["saved_run"] == 0 and row["inside"]
+    never = rows["seen", "helicopter"]  # not in the first pass either
+    assert np.isnan(never["before"]) and np.isnan(never["after"]) and not never["inside"]
+    (folder / "counted.csv").write_text("tour_mode,target\ntrian,0\n")
+    assert main(["calibrate", "modes", str(city), *OPT]) == 1
+    assert "targets.counted: the run has no rows for the target row trian" in capsys.readouterr().err
+
+
+def test_equal_bins_keep_their_values_after_the_first_pass(city, capsys):
+    """Bins 0.1 wide, whose edge 0.30000000000000004 the target's file has as 0.3: counted from each rerun, and only reported."""
+    travel, folder = city / "packages" / "travel", city / "calibrations" / "modes"
+    (travel / "reach.py").write_text(
+        "import polars as pl\n\n\n"
+        "def reach(tours):\n"
+        "    train = pl.col('tour_mode') == 'train'\n"
+        "    return tours.select('tour_id', reach=pl.when(train).then(0.25).otherwise(0.05))\n"
+    )
+    package, model = travel / "package.yaml", "    as: tour_mode\n"
+    step = "  - python: reach.reach\n    reads: [tours.tour_mode]\n    writes: [tours.reach]\n"
+    package.write_text(package.read_text().replace(model, model + step))
+    (folder / "bins.csv").write_text("lo,hi,target\n0.2,0.3,0.4\n")
+    bins = "summary: {from: tours, value: reach, bins: {start: 0, width: 0.1}}, file: bins.csv, tolerance: 0.03"
+    (folder / "calibration.yaml").write_text(
+        f"targets:\n  counted: {{{bins}}}\n  seen: {{{bins}, objective: false}}\n"
+        "parameters:\n- {rows: {tour_mode: 'asc[*/train]'}, name: train, move: [-3, 3], link: counted}\n"
+    )
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    assert "the other way" not in capsys.readouterr().out
+    run = city / "runs" / "modes"
+    drawn = pl.read_csv(run / "outputs" / "travel" / "targets" / "counted.csv")["model"][0]
+    for row in pl.read_csv(run / "calibration" / "targets.csv").iter_rows(named=True):
+        assert row["before"] < 0.3 and row["inside"] and row["after"] == row["saved_run"] == pytest.approx(drawn)
+
+
+@pytest.mark.parametrize(
+    ("body", "csv", "target", "said"),
+    [
+        (  # the row is there, and nobody on the train leaves its share without a number
+            "return tours.filter(pl.col('tour_mode') == 'train').select(share=(pl.col('income_group') == 'high').mean())",
+            "target\n0.05\n",
+            "value: share, tolerance: 0.01",
+            "has an empty share for the target row counted, as a share of nobody is",
+        ),
+        (
+            "return tours.group_by('tour_mode').agg(trips=pl.len())",
+            "tour_mode,target\ntrain,0.4\n",
+            "value: trips, tolerance: 0.5",
+            "has no trips for the target row train, which the first pass had. A row that a pass lacks is 0 when value: is "
+            "a column named count, sum or share",
+        ),
+    ],
+    ids=["a share of nobody", "a column of another name"],
+)
+def test_a_counted_row_without_a_value_that_is_no_zero_stops_a_later_pass(city, capsys, body, csv, target, said):
+    _rare(city, body, csv, target)
+    assert main(["calibrate", "modes", str(city), *OPT]) == 1
+    err = capsys.readouterr().err
+    assert said in err and "targets.counted: calibration pass " in err
 
 
 def test_a_target_no_probabilities_give_says_to_link_a_shift_to_it(city):
@@ -2243,3 +2448,20 @@ def test_two_shifts_linked_to_one_counted_row_share_what_it_did():
     did = np.log(0.6 / 0.4) - np.log(0.4 / 0.6)
     assert r.slope[0].tolist() == pytest.approx([did / 0.4, did / 0.4, 0.0])
     assert r.slope[1].tolist() == [0.0, 0.0, 1.0]  # its own shift did not move
+
+
+def test_counted_shares_that_take_from_each_other_are_met():
+    """More trains leave fewer on the bus: what each shift does to the other's row is learned too, or the solve would
+    think that its own shift does too little there, or the opposite."""
+    e = lambda x: np.exp(np.array([0.0, -0.5, -0.5]) + np.append(0.0, x))
+    shares = lambda x: (e(x) / e(x).sum())[1:]
+    x, target, tolerance, five = np.zeros(2), shares([1.2, 0.4]), np.full(2, 0.01), np.full(2, 5.0)
+    at, first = _replies(target, np.eye(2), (False, False))
+    values, r = shares(x), first(shares(x))
+    for _ in range(4):
+        expected = lambda to, x=x, values=values: r.at(values, to - x)
+        x = solve(expected, x, -five, five, target, tolerance, table=r.table(values), at=values).x
+        values = shares(x)
+        assert r.learn(at, x, values, tolerance) == []
+    assert np.abs(values - target).max() < 0.1 * tolerance[0] and x.tolist() == pytest.approx([1.2, 0.4], abs=0.01)
+    assert (np.sign(r.slope) == [[1, -1], [-1, 1]]).all()

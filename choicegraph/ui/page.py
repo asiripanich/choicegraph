@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
+from ..spec_tree import one_line
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
@@ -74,7 +75,7 @@ def io_tables(
         formula = known.derived.get(column) if known else None
         if reading and not steps:
             if formula:
-                short = " ".join(str(formula).split())
+                short = one_line(formula)
                 note = f"Formula: {short}" if len(short) < 60 else "Worked out by a formula in entities.yaml"
             elif there.get(f"{table} {ROWS}"):
                 steps = there[f"{table} {ROWS}"]

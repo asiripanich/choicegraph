@@ -70,6 +70,21 @@ def test_stale_generated_kernels_go_with_their_machine_code(tmp_path, monkeypatc
     )
 
 
+def test_a_load_keeps_a_kernel_and_leaves_its_source_as_it_was_written(tmp_path, monkeypatch):
+    """Numba before 0.68 compiles again when the time its source was written has moved."""
+    monkeypatch.setattr(cache, "_FOLDER", tmp_path)
+    (tmp_path / "kernels").mkdir()
+    text = "def add(a, b):\n    return a + b\n"
+    path = runtime._kernel_path(text)
+    runtime._write(path, text)
+    os.utime(path, (10, 10))
+    monkeypatch.setattr(runtime, "_LOADED", {})
+    monkeypatch.setattr(cache, "_PRUNED", True)
+    assert runtime._load(text, "add")(1, 2) == 3
+    assert path.stat().st_mtime == 10
+    assert cache.prune_kernels() == [] and path.exists()
+
+
 def _cached_kernels(tree: ast.Module):
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef):

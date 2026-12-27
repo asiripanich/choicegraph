@@ -33,6 +33,15 @@ import polars as pl
 # ---------------------------------------------------------------- numpy forms
 
 
+def _blanks(v: Any) -> Any:
+    """A column of true and false with an empty cell comes as objects, None among them, and numpy has no arithmetic
+    of None: it is read as numbers here, NaN where it is empty, as a column of numbers with an empty cell is."""
+    a = np.asarray(v)
+    if a.dtype == object and all(x is None or isinstance(x, int | float) for x in a.flat):
+        return a.astype(float)
+    return v
+
+
 def _num(v: Any) -> Any:
     """Every number is a float64 in arithmetic, as in the compiled kernels. numpy would add booleans as "or"
     (True + True is True), so a sum of conditions would count only once; it takes a whole number // 0 to be 0, and
@@ -40,7 +49,7 @@ def _num(v: Any) -> Any:
     if isinstance(v, (bool, int)):
         return float(v)
     a = np.asarray(v)
-    return a.astype(float) if a.dtype.kind in "biu" else v
+    return a.astype(float) if a.dtype.kind in "biu" else _blanks(v)
 
 
 def _arith(op: Callable[..., Any]) -> Callable[[Any, Any], Any]:
@@ -65,17 +74,47 @@ def _of_number(op: np.ufunc) -> Callable[[Any], Any]:
     return lambda x: op(_num(x))
 
 
+def isnull(x: Any) -> np.ndarray:
+    """Which values are missing: NaN, or None in a column that holds no numbers."""
+    values = np.asarray(x)
+    if values.dtype.kind == "f":
+        return np.isnan(values)
+    if values.dtype.kind == "O":
+        return np.fromiter((v is None or v != v for v in values.ravel()), bool, values.size).reshape(values.shape)
+    return np.zeros(values.shape, dtype=bool)
+
+
 def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
     """== and != that also take a column with no values yet against text. Such a
     column (of a table no rows were added to, say) is read as NaN floats, which
-    numpy cannot compare with text."""
+    numpy cannot compare with text. Two empty cells are not equal, as two NaNs are
+    not, where None == None is true in Python. Only a None that a formula writes out
+    (its array has no dimension) is equal to an empty cell."""
 
     def compare(a: Any, b: Any) -> Any:
         x, y = np.asarray(a), np.asarray(b)
         for text, other in ((x, y), (y, x)):
             if text.dtype.kind == "U" and other.dtype.kind == "f" and np.isnan(other).all():
                 return op(x.astype(object), y.astype(object)).astype(bool)
+        if x.dtype.kind == y.dtype.kind == "O" and x.ndim and y.ndim:
+            empty = np.equal(x, np.array(None))
+            return op(x, y) | empty if op is np.not_equal else op(x, y) & ~empty
         return op(a, b)
+
+    return compare
+
+
+def _order(op: np.ufunc) -> Callable[[Any, Any], Any]:
+    """<, <=, > and >=, which hold for no empty cell. Of text an empty cell is a None, which Python cannot order."""
+
+    def compare(a: Any, b: Any) -> Any:
+        x, y = np.asarray(_blanks(a)), np.asarray(_blanks(b))
+        if not {x.dtype.kind, y.dtype.kind} & {"O", "U"}:
+            return op(x, y)
+        no_x, no_y = isnull(x), isnull(y)
+        x = np.where(no_x, "", x) if x.dtype.kind == "O" or no_x.all() else x  # numbers stay, and are an error
+        y = np.where(no_y, "", y) if y.dtype.kind == "O" or no_y.all() else y
+        return op(x, y) & ~(no_x | no_y)
 
     return compare
 
@@ -87,15 +126,22 @@ def _boxcox(x: Any, lam: Any) -> Any:
         return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
 
 
+def _cells(v: Any) -> pl.Series:
+    """The cells of a value of any shape (a row for each chooser, a column for each alternative), one after another. Objects
+    are given as a list: Polars tells the type of an array of them by its first cell, which may be empty."""
+    a = np.ravel(np.asarray(v))
+    return pl.Series(a.tolist() if a.dtype.kind == "O" else a, nan_to_null=True)
+
+
 def _left(text: Any, n: Any) -> Any:
-    """The first n letters of a text. A missing one reads as '', as every text does in an array."""
-    letters = pl.Series(np.atleast_1d(np.asarray(text))).cast(pl.String).fill_null("").str.head(int(np.max(n)))
-    return letters.to_numpy().astype(str).reshape(np.shape(text))
+    """The first n letters of a text, and None of a missing one, as a column of text has it."""
+    letters = _cells(text).cast(pl.String).str.head(int(np.max(n)))
+    out = letters.to_numpy()
+    return (out if letters.null_count() else out.astype(str)).reshape(np.shape(text))
 
 
 def _to_number(text: Any) -> Any:
-    numbers = pl.Series(np.atleast_1d(np.asarray(text))).cast(pl.Float64, strict=False)
-    return numbers.to_numpy().reshape(np.shape(text))
+    return _cells(text).cast(pl.Float64, strict=False).to_numpy().reshape(np.shape(text))
 
 
 def _of_any(op: np.ufunc) -> Callable[..., Any]:
@@ -140,7 +186,14 @@ _pl_min, _pl_max = _pl_extreme(pl.min_horizontal), _pl_extreme(pl.max_horizontal
 
 
 def _pl_in(left: pl.Expr, values: Sequence[Any]) -> pl.Expr:
-    return left.is_in(list(values))
+    """left == value for any of the values. Polars looks only for values of the column's own type, and a list may hold
+    whole numbers for a column of real ones or of flags, so all are compared as real numbers. (Beside an empty real
+    number a column of numbers or flags is real and one of text stays text, where a cast would read '1' as 1.) Past
+    2**53 real numbers are not exact: those values are compared one by one."""
+    if not values or not all(isinstance(v, int | float) for v in values):
+        return left.is_in(list(values))
+    found = pl.coalesce(left, pl.lit(None, pl.Float64)).is_in([float(v) for v in values if abs(v) < 2**53])
+    return functools.reduce(operator.or_, [left == v for v in values if abs(v) >= 2**53], found)
 
 
 def _pl_isnull(x: pl.Expr) -> pl.Expr:
@@ -173,6 +226,8 @@ class Op:
     own for it (clip is min and max); it takes the arguments and `make(name, *args)`.
     `scalar` is None where the operation has no form for one number (it needs text, or a
     list), which a compiled kernel then refuses.
+    `numbers` is False for a function that takes a value as it is; to the others a true or
+    false value is 1 or 0, and an empty one no number.
     """
 
     name: str
@@ -181,6 +236,7 @@ class Op:
     polars: Callable[..., pl.Expr]
     scalar: Callable[[Sequence[str]], str] | None = None
     lower: Callable[..., Any] | None = None
+    numbers: bool = True
 
     def takes(self, n: int) -> bool:
         low, high = self.args
@@ -213,17 +269,18 @@ FUNCTIONS: dict[str, Op] = {
         Op("sin", (1, 1), _of_number(np.sin), lambda x: x.sin(), _t("np.sin({0})")),
         Op("cos", (1, 1), _of_number(np.cos), lambda x: x.cos(), _t("np.cos({0})")),
         Op("log1p", (1, 1), _of_number(np.log1p), _pl_or_null(lambda x: x.log1p()), _t("np.log1p({0})")),
-        # a missing number: a NaN in an array, a null in a column
+        # a missing value: a NaN or a None in an array, a null in a column
         Op(
             "isnull",
             (1, 1),
-            lambda x: np.isnan(np.asarray(x, dtype=float)),
+            isnull,
             _pl_isnull,
             _t("np.float64({0} != {0})"),
+            numbers=False,
         ),
         # of text codes ('5617'): the first letters, and the number a text is (missing when it is none)
-        Op("left", (2, 2), _left, lambda x, n: x.cast(pl.String).str.head(n)),
-        Op("to_number", (1, 1), _to_number, lambda x: x.cast(pl.Float64, strict=False)),
+        Op("left", (2, 2), _left, lambda x, n: x.cast(pl.String).str.head(n), numbers=False),
+        Op("to_number", (1, 1), _to_number, lambda x: x.cast(pl.Float64, strict=False), numbers=False),
         # numpy's minimum and maximum: a NaN on either side gives NaN
         Op(
             "min",
@@ -252,6 +309,7 @@ FUNCTIONS: dict[str, Op] = {
             np.where,
             lambda c, a, b: pl.when(c.cast(pl.Boolean)).then(a).otherwise(b),
             _t("({1} if {0} != 0.0 else {2})"),
+            numbers=False,
         ),
         Op(
             "boxcox",
@@ -278,10 +336,10 @@ BINARY: dict[type, Op] = {
 COMPARE: dict[type, Op] = {
     ast.Eq: Op("eq", (2, 2), _equality(np.equal), operator.eq, _t("np.float64({0} == {1})")),
     ast.NotEq: Op("ne", (2, 2), _equality(np.not_equal), operator.ne, _t("np.float64({0} != {1})")),
-    ast.Lt: Op("lt", (2, 2), np.less, operator.lt, _t("np.float64({0} < {1})")),
-    ast.LtE: Op("le", (2, 2), np.less_equal, operator.le, _t("np.float64({0} <= {1})")),
-    ast.Gt: Op("gt", (2, 2), np.greater, operator.gt, _t("np.float64({0} > {1})")),
-    ast.GtE: Op("ge", (2, 2), np.greater_equal, operator.ge, _t("np.float64({0} >= {1})")),
+    ast.Lt: Op("lt", (2, 2), _order(np.less), operator.lt, _t("np.float64({0} < {1})")),
+    ast.LtE: Op("le", (2, 2), _order(np.less_equal), operator.le, _t("np.float64({0} <= {1})")),
+    ast.Gt: Op("gt", (2, 2), _order(np.greater), operator.gt, _t("np.float64({0} > {1})")),
+    ast.GtE: Op("ge", (2, 2), _order(np.greater_equal), operator.ge, _t("np.float64({0} >= {1})")),
     # in and not in take a written-out list; a kernel reads them as == joined by or
     ast.In: Op("in", (2, 2), np.isin, _pl_in),
     ast.NotIn: Op("not in", (2, 2), functools.partial(np.isin, invert=True), lambda a, v: ~_pl_in(a, v)),
@@ -344,21 +402,52 @@ def apply_numpy(node: ast.AST, ev: Callable[[ast.AST], Any]) -> Any:
     if isinstance(node, ast.Compare):
         return _chain(node, ev, lambda op, a, b: op.numpy(a, b), np.logical_and)
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
-        return FUNCTIONS[node.func.id].numpy(*[ev(a) for a in node.args])
+        function = FUNCTIONS[node.func.id]
+        return function.numpy(*[_blanks(ev(a)) if function.numbers else ev(a) for a in node.args])
     raise TypeError(f"{type(node).__name__} is not an operator or a function")
 
 
-def apply_polars(node: ast.AST, ev: Callable[[ast.AST], pl.Expr], literal: Callable[[ast.AST], Any]) -> pl.Expr:
-    """apply_numpy for Polars expressions. `literal` reads the list after in and not in."""
+def _is_flag(node: ast.AST, column: Callable[[ast.AST], bool]) -> bool:
+    """Whether an expression is true or false in Polars. `column` says it of one that is no operator or function."""
+    if isinstance(node, ast.Compare | ast.BoolOp):
+        return True
+    if isinstance(node, ast.UnaryOp):
+        return isinstance(node.op, ast.Not) or (isinstance(node.op, ast.UAdd) and _is_flag(node.operand, column))
+    if isinstance(node, ast.BinOp):
+        return False
+    if isinstance(node, ast.Constant):
+        return node.value is None or isinstance(node.value, bool)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
+        if node.func.id == "where":
+            return all(_is_flag(value, column) for value in node.args[1:])
+        return node.func.id == "isnull"
+    return column(node)
+
+
+def apply_polars(
+    node: ast.AST,
+    ev: Callable[[ast.AST], pl.Expr],
+    literal: Callable[[ast.AST], Any],
+    flag: Callable[[ast.AST], bool] = lambda leaf: False,
+) -> pl.Expr:
+    """apply_numpy for Polars expressions. `literal` reads the list after in and not in, and `flag` says whether a
+    column holds true and false."""
+
+    def number(n: ast.AST, dtype: type[pl.DataType] = pl.Int64) -> pl.Expr:
+        """n with 1 for true and 0 for false. Polars has no product, difference or minimum of two flags, and it adds
+        them in a type with no number below 0."""
+        return ev(n).cast(dtype) if _is_flag(n, flag) else ev(n)
+
     if isinstance(node, ast.BinOp):
 
-        def number(n: ast.AST) -> pl.Expr:  # a comparison is a flag; Polars does not multiply or add two flags
-            e = ev(n)
-            return e.cast(pl.Float64) if isinstance(n, (ast.Compare, ast.BoolOp)) else e
+        def operand(n: ast.AST) -> pl.Expr:  # Polars has no negative power of a whole number
+            real = isinstance(node.op, ast.Pow) or isinstance(n, ast.Compare | ast.BoolOp)
+            return number(n, pl.Float64 if real else pl.Int64)
 
-        return BINARY[type(node.op)].polars(number(node.left), number(node.right))
+        return BINARY[type(node.op)].polars(operand(node.left), operand(node.right))
     if isinstance(node, ast.UnaryOp):
-        return UNARY[type(node.op)].polars(ev(node.operand))
+        value = number(node.operand) if isinstance(node.op, ast.USub) else ev(node.operand)
+        return UNARY[type(node.op)].polars(value)
     if isinstance(node, ast.BoolOp):
         return BOOLEAN[type(node.op)].polars(*[ev(v) for v in node.values])
     if isinstance(node, ast.Compare):
@@ -371,5 +460,6 @@ def apply_polars(node: ast.AST, ev: Callable[[ast.AST], pl.Expr], literal: Calla
 
         return _chain(node, child, hold, operator.and_)
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
-        return FUNCTIONS[node.func.id].polars(*[ev(a) for a in node.args])
+        function = FUNCTIONS[node.func.id]
+        return function.polars(*[number(a) if function.numbers else ev(a) for a in node.args])
     raise TypeError(f"{type(node).__name__} is not an operator or a function")

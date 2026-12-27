@@ -321,7 +321,8 @@ def omx_files(tmp_path):
         base = np.arange(9, dtype=np.float32).reshape(3, 3)
         for name, m in {"TIME__AM": base, "BIKE": base + 100, "BIKE__AM": base}.items():
             f.create_dataset(f"data/{name}", data=m)
-    (tmp_path / "walk.csv").write_text("i,OMAZ,DMAZ,WALK\n0,40,10,0.5\n1,10,40,0.25\n2,99,10,1\n")
+    far = "".join(f"{i},99,{i},{i}\n" for i in range(100))  # whole numbers in the first rows, and then fractions
+    (tmp_path / "walk.csv").write_text(f"i,OMAZ,DMAZ,WALK\n{far}100,40,10,0.5\n101,10,40,0.25\n")
     (tmp_path / "bike.csv").write_text("OMAZ,DMAZ,BIKE\n20,30,-1.5\n")
     return tmp_path
 

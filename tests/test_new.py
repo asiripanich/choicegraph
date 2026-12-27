@@ -79,7 +79,8 @@ def test_what_new_refuses(tmp_path, capsys):
     assert not (tmp_path / "x").exists()
 
 
-@pytest.mark.parametrize("kind", [pytest.param("--from", marks=pytest.mark.slow), "--extends"])
+@pytest.mark.slow  # the lint of a whole starter
+@pytest.mark.parametrize("kind", ["--from", "--extends"])
 @pytest.mark.parametrize("starter", ["mtc", "sandag"])
 def test_the_settings_that_a_new_project_lists_as_comments_work(tmp_path, starter, kind):
     root = tmp_path / "mine"

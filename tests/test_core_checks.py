@@ -103,6 +103,18 @@ def test_a_warning_reports_and_carries_on(tmp_path):
     assert len(lines) == 3 and lines[2].endswith("(warning)")
 
 
+def test_a_check_and_the_page_of_tables_keep_the_spaces_of_a_label(tmp_path, capsys):
+    entities = ENTITIES.replace("size == count(members), says", "\"note is  not 'two  words'\", says")
+    entities = entities.replace("note is  not", "note  !=").replace(
+        "ptype == 2}", "ptype == 2, both: \"household.note  == 'M  N'\"}"
+    )
+    lines = report(tmp_path, households={"note": ["two words", "two  words"]}, entities=entities)
+    assert len(lines) == 2 and "households: 1 row not" in lines[1] and "hh_id 2" in lines[1]
+    assert cli(["tables", str(tmp_path)]) == 0
+    text = capsys.readouterr().out
+    assert "`note != 'two  words'`" in text and "| `both` | `household.note == 'M  N'` |" in text
+
+
 def test_a_formula_over_a_missing_value_is_not_a_second_problem(tmp_path):
     lines = report(tmp_path, persons={"age": [40, None, 30]})
     assert lines[1:] == ["  persons.age: 1 row with no value, e.g. person_id 2"]

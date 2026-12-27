@@ -6,9 +6,10 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from blockdata import ENTITIES, city_project, plan_of, whole_run, workplaces
+from blockdata import ENTITIES, city_project, plan_of, shadow_with_tours, whole_run, workplaces
+from choicegraph.cli import main
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.packages.phases import COMBINE, ONCE
+from choicegraph.core.packages.phases import COMBINE, ONCE, SHARED
 from choicegraph.core.parallel import blocks
 from choicegraph.core.project import load
 from choicegraph.core.world.layout import Layout
@@ -225,6 +226,56 @@ def test_the_choices_of_a_whole_table_are_logged_once(tmp_path):
     assert dict(steps.select("name", "rows").iter_rows())["zone_kind"] == many.view("zones").height
 
 
+FIRMS = "\n  firms: {key: firm_id, attrs: [seg], links: {workplace_zone_id: {to: zones}}}\n"
+
+
+def firms_choose(path: Path, method: str) -> Path:
+    """shadow_with_tours with 480 firms choosing a zone in the place of the persons, by shadow prices too."""
+    project = shadow_with_tours(path, method)
+    work = project / "packages" / "work"
+    edit(work / "entities.yaml", more=FIRMS)
+    edit(
+        project / "data.py", more='    world.add("firms", pl.DataFrame({"firm_id": range(1, 481), "seg": [1] * 480}))\n'
+    )
+    for spec in ("workplace_location.yaml", "workplace_location_sample.yaml"):
+        edit(work / "models" / spec, ("unit: persons", "unit: firms"))
+    return project
+
+
+@pytest.mark.parametrize("method", ["expected", "ctramp"])  # the core's way of finding the prices, and a kind's
+def test_firms_that_share_prices_choose_in_one_process(tmp_path, method):
+    """Each process would hold every firm, and the demand added up over them would count a firm once a process."""
+    plan = plan_of(firms_choose(tmp_path / "project", method))
+    assert not plan.problems and [s.why for s in plan.in_phase(SHARED)] == ["shadow pricing"]
+    assert plan.shared_processes(4) == 1 and "no step in it has households meet" in plan.shared_alone
+
+
+# ------------------------------------------------------------------ rows of no household
+@pytest.mark.slow
+@pytest.mark.parametrize("blocks_at_once", [(3, 1), (4, 2)])  # the shared phase on one process, and on two
+def test_persons_of_no_household_are_in_the_run_once(tmp_path, blocks_at_once):
+    """Every tenth person has none, and chooses a workplace beside the others, then the mode of the tour it makes."""
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    edit(
+        project / "data.py",
+        ("[(i + 1) // 2 for i in", "[(i + 1) // 2 if i % 10 else None for i in"),
+        (
+            'is_in(hh["household_id"].implode()))',
+            'is_in(hh["household_id"].implode()) | pl.col("household_id").is_null())',
+        ),
+        ('world.link("persons', 'persons = persons.drop_nulls()\n    world.link("persons'),
+    )
+    entities = project / "packages" / "work" / "entities.yaml"
+    edit(entities, ("household: {to: households}", "household: {to: households, missing: ok}"))
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", *blocks_at_once)
+    for run in (one, many):
+        assert run.view("persons")["household"].null_count() == 100 and run.view("tours").height == 1000
+    assert_same_choices(one, many)
+    prices = [pl.read_parquet(Layout(tmp_path / run).shadow / "workplace_location.parquet") for run in ("one", "many")]
+    assert prices[0].equals(prices[1])
+
+
 # ------------------------------------------------------------------ the choice log, and what a hook is handed
 CAR_TOURS = '''
 
@@ -258,6 +309,68 @@ def test_a_step_that_reads_the_log_alone_and_changes_nothing_waits_for_every_blo
     step = "  - python: steps.car_tours\n    reads: [log]\n    writes: []\n"
     plan = plan_of(with_step(tmp_path, step, "\n\ndef car_tours(step):\n    step.log.choices('tour_mode')\n"))
     assert not plan.problems and [s.label for s in plan.in_phase(COMBINE)] == ["car_tours"]
+
+
+KEEP = """
+
+{top}
+
+
+def keep(step):
+    chosen = {chosen}
+    drives = pl.col("commute_mode") == 0
+    step.attach("tours", step.table("tours").select("tour_id", drives=drives, chosen=pl.lit(chosen)))
+"""
+
+
+WORK, NAMES = "the choices of workplace_location", 'NAMES = {"commute_mode": "mode to work"}'
+READS_THE_LOG = {  # what is at the top of the file, what the step reads of the log, and what blocks say of it
+    "constant": ('OF = ["workplace_location"]', "sum(step.log.where(model=m).count() for m in OF)", WORK),
+    "constant of constants": ('A, B = "workplace_location", 1\nOF = [A]', "step.log.choices(OF[0]).height", WORK),
+    "function": ('def f(log):\n    return log.choices("workplace_location").height', "f(step.log)", WORK),
+    "every model": ("", "sum(step.log.where(model=m).count() for m in step.log.models)", "the choice log"),
+    "count": (NAMES, "step.log.count()", "the choice log"),
+    "all choices": (NAMES, 'step.log.choices().with_columns(pl.col("model").replace(NAMES)).height', "the choice log"),
+    "frame": (NAMES, 'step.log.frame.group_by("model").len()["model"].replace(NAMES).len()', "the choice log"),
+    "query of no model": (NAMES, "step.log.where(run=step.run).count()", "the choice log"),
+    "function given the log": ("def f(of):\n    return of.count()", "f(step.log)", "the choice log"),
+    "lambda given the log": ("", "(lambda of: of.choices().height)(of=step.log)", "the choice log"),
+    "name for the log": ("", "[of := step.log, of.reasons.height][1]", "the choice log"),
+    "name put together": ("", 'step.log.view(f"{step.run}_location").height', "the choice log"),
+    "all but one": ("", 'step.log.frame.filter(pl.col("model") != "commute_mode").height', "the choice log"),
+    "one put together": ("", 'step.log.frame.filter(pl.col("model").eq(f"{step.run}_mode")).height', "the choice log"),
+    "each of all": (
+        "",
+        'len([p.height for p in step.log.frame.partition_by("model", as_dict=True).values()])',
+        "the choice",
+    ),
+    "a block's own": ("", 'len(step.log.models["commute_mode"].labels)', None),
+    "a block's own, by a name": ('OF = "commute_mode"', "step.log.where(model=OF).frame.height", None),
+    "a block's own, of all": ("", 'step.log.frame.filter(pl.col("model") == "commute_mode").height', None),
+    "a block's own, of a run": ("", "step.log.where(run=step.run).where(model='commute_mode').count()", None),
+    "eq": ("", 'step.log.frame.filter(pl.col("model").eq("commute_mode")).height', None),
+    "bare col": ("from polars import col", 'step.log.frame.filter(col("model") == "commute_mode").height', None),
+    "attribute": ("", 'step.log.frame.filter(pl.col.model == "commute_mode").height', None),
+    "cast": ("", 'step.log.frame.filter(pl.col("model").cast(pl.String) == "commute_mode").height', None),
+    "name of the column": ('OF = "model"', 'step.log.frame.filter(pl.col(OF) == "commute_mode").height', None),
+    "partition_by": ("", 'step.log.frame.partition_by("model", as_dict=True)[("commute_mode",)].height', None),
+    "unpacked": ('OF = {"model": "commute_mode"}', "step.log.where(**OF).count()", None),
+    "query": ("", """pl.sql("from f where model = 'commute_mode'", f=step.log.frame).collect().height""", None),
+}
+
+
+@pytest.mark.parametrize("how", READS_THE_LOG)
+def test_a_step_that_reads_a_model_of_the_shared_phase_is_refused_however_it_names_it(tmp_path, how):
+    """The one name in the function itself is of a column, which has the name of the model that makes it."""
+    top, chosen, refused = READS_THE_LOG[how]
+    work = shadow_with_tours(tmp_path / "project", "ctramp") / "packages" / "work"
+    step = "  - python: steps.keep\n    reads: [log, tours]\n    writes: [tours.drives, tours.chosen]\n"
+    edit(work / "package.yaml", more=step)
+    edit(work / "steps.py", more=KEEP.format(top=top, chosen=chosen))
+    problems = plan_of(work.parent.parent).problems
+    assert len(problems) == (refused is not None), problems
+    assert all(f"work.keep reads {refused}" in p and "workplace_location" in p for p in problems), problems
+    assert ('step.log.choices("commute_mode")' in "".join(problems)) == (refused not in (None, WORK))
 
 
 COUNTS = """
@@ -353,6 +466,144 @@ def test_a_file_that_the_plan_does_not_see_stops_the_block_that_writes_it(tmp_pa
     step = "  - python: steps.car_tours\n    reads: [tours]\n    writes: [tours.late]\n"
     with pytest.raises(SpecError, match="travel.car_tours writes files .step.outputs., and every block runs it"):
         in_blocks(with_step(tmp_path, step, HELPER), tmp_path / "many", n=2)
+
+
+TRUCK_TOURS = """
+
+def truck_tours(step):
+    keys = 10**9 + step.table("zones")["zone_id"]
+    step.world.add_rows("tours", pl.DataFrame({"tour_id": keys, "period": "AM"}))
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("blocks_at_once", [(3, 1), (4, 2)])
+@pytest.mark.parametrize(
+    "late, reads",
+    [(False, "zones"), (True, "zones"), (True, "zones, persons")],  # late: before the shadow pricing, which is shared
+)
+def test_tours_that_a_step_makes_from_the_zones_are_in_the_run_once(tmp_path, blocks_at_once, late, reads):
+    project = shadow_with_tours(tmp_path / "project", "ctramp", late=late)
+    work = project / "packages" / "work"
+    made = "    writes: [tours]\n"
+    step = made + f"  - python: steps.truck_tours\n    reads: [{reads}]\n" + made
+    edit(work / "package.yaml", (made, step))
+    edit(work / "steps.py", ('.filter(pl.col("workplace_zone_id").is_not_null())', ""), more=TRUCK_TOURS)
+    edit(work / "models" / "commute_mode.yaml", ("  - p.b_seg[alt] * chooser.seg\n", ""))
+    edit(work / "models" / "commute_mode.csv", ("b_seg,,,,0.2,0.5\n", ""))
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", *blocks_at_once)
+    for run in (one, many):
+        assert run.view("tours").height == 1005 and run.view("tours")["person"].null_count() == 5
+    assert_same_choices(one, many)
+
+
+SURVEY_TOURS = """
+
+def survey_tours(step):
+    persons = pl.Series(range(10, 1001, 10))
+    tours = pl.DataFrame({"tour_id": 10**9 + persons, "period": "AM"})
+    step.world.add_rows("tours", tours, {"person": persons})
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "late", [False, True]
+)  # before the shadow pricing, which two processes share, or in the blocks
+def test_tours_that_a_step_adds_for_known_persons_are_where_the_persons_are(tmp_path, late):
+    """The step reads no table that the blocks divide: it takes the persons from a list of its own."""
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    after = "  - model: models/commute_mode.yaml\n" if late else ""
+    step = "  - python: steps.survey_tours\n    reads: [zones]\n    writes: [tours]\n"
+    edit(project / "packages/work/package.yaml", (after or "steps:\n", step + after if late else "steps:\n" + step))
+    edit(project / "packages/work/steps.py", more=SURVEY_TOURS)
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", 4, 2)
+    for run in (one, many):
+        assert run.view("tours").height == 1100 and run.view("tours")["person"].null_count() == 0
+    assert_same_choices(one, many)
+
+
+# ------------------------------------------------------------------ keys of new rows
+MOVE_OUT = """
+
+def car_tours(step):
+    movers = step.table("persons").filter(pl.col("age") < 30)
+    keys = step.world.new_keys("households", movers.height)
+    step.world.add_rows("households", pl.DataFrame({"hh_id": keys, "income": 30000, "cars": 0}))
+    step.world.link("persons.household", movers["person_id"], keys)
+"""
+MOVES = "    reads: [persons]\n    writes: [households, persons.household]\n"
+
+
+def test_a_step_that_numbers_new_households_from_the_last_key_is_refused(tmp_path):
+    """Each block would count from its own last key, and the first new household of two blocks would be one."""
+    [problem] = plan_of(with_step(tmp_path, "  - python: steps.car_tours\n" + MOVES, MOVE_OUT)).problems
+    assert "travel.car_tours numbers new rows of households from the last key (step.world.new_keys)" in problem
+    assert "step.new_keys" in problem
+
+
+def test_a_hook_that_numbers_new_households_from_the_last_key_is_refused(tmp_path):
+    project = with_step(tmp_path, "", MOVE_OUT.replace("(step)", "(step, result)"))
+    step = "  - model: models/tour_mode.yaml\n"
+    edit(project / "packages/travel/package.yaml", (step, step + "    then: steps.car_tours\n" + MOVES))
+    [problem] = plan_of(project).problems
+    assert "travel.tour_mode has a then: hook that numbers new rows of households from the last key" in problem
+
+
+def test_one_block_runs_in_one_piece_a_project_that_blocks_cannot_run(tmp_path, capsys):
+    """As every message says that refuses a run in blocks: one process of every household has one last key."""
+    project = with_step(tmp_path, "  - python: steps.car_tours\n" + MOVES, MOVE_OUT)
+    run = ["run", str(project), "--no-compile", "--out"]
+    assert main([*run, str(tmp_path / "two"), "--blocks", "2"]) == 2
+    assert "blocks cannot run this project, so nothing was run" in capsys.readouterr().err
+    for more in ([], ["--workers", "2"]):
+        assert main([*run, str(tmp_path / f"one{len(more)}"), "--blocks", "1", *more]) == 0
+        assert "--blocks 1: blocks cannot run this project, so it runs in one piece" in capsys.readouterr().out
+        households = load(tmp_path / f"one{len(more)}").view("households")
+        assert households["hh_id"].n_unique() == households.height > 0 and households.filter(income=30000).height
+
+
+def test_a_step_that_numbers_new_rows_from_the_last_key_keeps_the_shared_phase_in_one_process(tmp_path):
+    project = shadow_with_tours(tmp_path / "project", "expected", late=True)
+    assert plan_of(project).shared_processes(3) == 3
+    keys = 'step.new_keys("tours", p["person_id"])'
+    edit(project / "packages/work/steps.py", (keys, 'step.world.new_keys("tours", p.height)'))
+    plan = plan_of(project)
+    assert not plan.problems and plan.shared_processes(3) == 1
+    assert "work.make_tours numbers new rows of tours from the last key" in plan.shared_alone
+
+
+def test_a_table_that_every_block_holds_whole_may_number_its_new_rows(tmp_path):
+    step = "  - python: steps.car_tours\n    reads: [zones]\n    writes: [zones]\n"
+    code = '\n\ndef car_tours(step):\n    step.world.new_keys("zones", 1)\n'
+    assert not plan_of(with_step(tmp_path, step, code)).problems
+
+
+OWN_HOUSEHOLDS = """
+
+def start_households(step):
+    movers = step.table("persons").filter(pl.col("seg") == 2)
+    keys = 10**9 + movers["person_id"]
+    step.world.add_rows("households", pl.DataFrame({"household_id": keys}))
+    step.world.link("persons.household", movers["person_id"], keys)
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("blocks_at_once", [(3, 1), (4, 2)])  # the shared phase on one process, and on two
+def test_the_households_that_persons_start_in_the_shared_phase_are_in_the_run(tmp_path, blocks_at_once):
+    """The key of a new one is of another process as often as not, and each block goes on from one process's save."""
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    step = "steps:\n  - python: steps.start_households\n" + MOVES
+    edit(project / "packages/work/package.yaml", ("steps:\n", step))
+    edit(project / "packages/work/steps.py", more=OWN_HOUSEHOLDS)
+    one = whole_run(project, tmp_path / "one")
+    many, _ = in_blocks(project, tmp_path / "many", *blocks_at_once)
+    for run in (one, many):
+        assert run.view("households").height == 900 and run.view("persons").height == run.view("tours").height == 1000
+    assert_same_choices(one, many)
 
 
 # ------------------------------------------------------------------ measures from pass to pass

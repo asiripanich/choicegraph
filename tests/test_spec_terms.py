@@ -7,6 +7,7 @@ from choicegraph.core.choices.entity_choice import parse_entity_choice
 from choicegraph.schema import problems
 from choicegraph.spec import parse_spec, split_terms
 from choicegraph.spec_files import load_spec
+from choicegraph.spec_tree import unparse
 
 DESCRIBED = "one list of terms for every alternative; p.name[alt] is a CSV column per alternative"
 
@@ -50,6 +51,30 @@ def test_each_item_is_a_term_of_every_alternative():
     for a in m.alternatives:
         assert [t.coef for t in a.terms] == ["k", "k", "j"]
         assert a.utility.source == "p.k * chooser.x + p.k * chooser.y + p.j"
+
+
+def test_text_in_quotes_keeps_its_spaces():
+    """A label of two spaces is compared as the data has it, wherever a spec or a formula of a step reads it."""
+    is_band = "chooser.band  ==\n '20  to 30'"
+    raw = {
+        **_spec([f"p.k * ({is_band})", "p.k * in_band"]),
+        "attributes": {"in_band": is_band},
+        "availability": {"a": is_band},
+        "filter": is_band,
+    }
+    m = parse_spec(raw)
+    (first, second), rule = m.alternatives[0].terms, m.alternatives[0].available
+    assert "'20  to 30'" in first.source and "'20  to 30'" in unparse(second.expr.tree)
+    assert rule is not None and m.filter is not None
+    assert rule.source == m.filter.source == "chooser.band == '20  to 30'"
+    assert split_terms("p.a * (x  == 'b  c') + p.d") == ["p.a * (x == 'b  c')", "p.d"]
+    raw = {
+        "model": "m",
+        "chooser": "firms",
+        "alternatives": "buildings",
+        "utility": ["p.k * (kind  == 'semi  detached')"],
+    }
+    assert "'semi  detached'" in parse_entity_choice(raw).spec.alternatives[0].terms[0].source
 
 
 def test_an_item_with_two_terms_names_its_file_and_line(tmp_path):
