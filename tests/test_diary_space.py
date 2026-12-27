@@ -115,6 +115,7 @@ def test_which_models_draw_a_sample_of_the_zones(run):
 
 # --------------------------------------------------------------------------- what would have changed it
 @pytest.mark.parametrize("household", [FAMILY, TWO_TOURS, AT_HOME, MADE_UP + 13])
+@pytest.mark.slow
 def test_a_turn_changes_the_choice_and_nothing_nearer_does(run, household):
     part = lent(run, household)
     for c in chosen_by(run, household)[1]:

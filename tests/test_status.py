@@ -384,6 +384,7 @@ def test_an_edit_to_the_declarations_is_seen_in_a_run_that_0_2_0_saved(by_0_2_0,
     assert "before tour_mode" in capsys.readouterr().out
 
 
+@pytest.mark.slow
 def test_a_run_that_0_2_0_saved_with_a_step_that_runs_another_steps_model(tmp_path, capsys):
     """It kept the step's own files, and those of the model for the model's step alone, with none of who chooses."""
     proj = copy_city(tmp_path / "city")
@@ -421,6 +422,7 @@ def test_a_run_that_0_2_0_saved_with_a_step_that_runs_another_steps_model(tmp_pa
     assert f"carrying on from {first.name}" in capsys.readouterr().out
 
 
+@pytest.mark.slow
 def test_a_run_carried_on_from_a_checkpoint_of_0_2_0_says_what_its_first_steps_did_not_keep(by_0_2_0):
     proj, folder = by_0_2_0
     ck = next(folder.glob("state/checkpoints/*tour_mode"))

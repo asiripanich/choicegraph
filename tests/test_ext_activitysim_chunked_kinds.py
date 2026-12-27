@@ -41,6 +41,7 @@ def test_stops_choose_the_same_in_chunks_of_one_row(tmp_path, method):
     same_in_one_row_chunks(stops.make, tmp_path, method)
 
 
+@pytest.mark.slow
 def test_trips_trying_again_choose_the_same_in_chunks_of_one_row(tmp_path):
     same_in_one_row_chunks(trips.make, tmp_path, tries=6)
 

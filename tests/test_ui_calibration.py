@@ -30,6 +30,7 @@ def report(city, run):
     return Workspace(city).run(run)["calibration"]
 
 
+@pytest.mark.slow
 def test_a_calibration_shows_each_target_row_before_and_after_and_what_moved_it(made):
     c = report(made, "modes")
     json.dumps(c, allow_nan=False)

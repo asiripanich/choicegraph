@@ -1599,6 +1599,7 @@ def check_one_undo(ws: Workspace, r: random.Random, city: Path) -> None:
 
 # seeds whose walks have caught a term listed twice, an old value back unasked and a hand edit taken for the app's
 @pytest.mark.parametrize("seed, extending", [(6, True), (12, True), (18, True), (29, True), (35, True), (35, False)])
+@pytest.mark.slow
 def test_after_any_edits_by_the_app_and_by_hand_and_restarts_an_undo_is_exact(tmp_path, ws, seed, extending):
     city, r = tmp_path / "city", random.Random(seed)
     start = terms_of(ws)

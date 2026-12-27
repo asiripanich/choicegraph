@@ -393,6 +393,7 @@ def test_compare_does_not_name_an_option_the_scenario_sets(city):
 
 
 # --------------------------------------------------------------------------- several seeds
+@pytest.mark.slow
 def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path, capsys, monkeypatch):
     from choicegraph.core import side_by_side
     from choicegraph.core.saved import seeds

@@ -263,6 +263,7 @@ def passes(folder: Path) -> int:
     return choicegraph.load(folder).log.loops.height
 
 
+@pytest.mark.slow
 def test_a_scenario_loop_starts_from_the_base_run_final_road_times(loop, capsys):
     runs = loop / "runs"
     assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 0
@@ -321,6 +322,7 @@ def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
     assert "this run is saved over the base run, runs/base" in capsys.readouterr().out
 
 
+@pytest.mark.slow
 def test_runs_that_keep_their_results_only_start_from_a_base_that_has_its_road_times(loop, capsys):
     lean = [*OPT, "--option", "save.state=false"]
     assert main(["run", str(loop), *lean]) == 0
@@ -334,6 +336,7 @@ def test_runs_that_keep_their_results_only_start_from_a_base_that_has_its_road_t
         assert not (loop / "runs" / "dear" / "state").exists()
 
 
+@pytest.mark.slow
 def test_base_gives_the_run_that_a_scenario_starts_from(loop, capsys):
     """By its folder or its name, one run or several seeds; compare and a run that carries on use the same one."""
     runs = loop / "runs"

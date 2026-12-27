@@ -399,6 +399,7 @@ def test_two_that_open_a_run_at_once_work_it_out_once(own, monkeypatch):
         assert_frame_equal(second.tables({})[name].frame, table.frame)
 
 
+@pytest.mark.slow
 def test_runs_share_the_arrays_they_have_in_common(own, monkeypatch):
     """A scenario leaves the people as they were, so what is worked out of them is one file on disk."""
     run, other = own / "runs" / "base", own / "runs" / "other"

@@ -486,6 +486,7 @@ def test_values_are_not_accepted_into_another_model_than_was_fitted(city, capsys
     assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "fitted, rows",
     [(["b_cost", "b_pass"], None), (["b_cost"], "name,value\n# ours\nlogsum.tour_mode.b_cost,-0.2\n")],

@@ -259,6 +259,7 @@ def test_one_command_at_a_time(city, capsys):
     assert "runs of a study that was killed are still going" in capsys.readouterr().err
 
 
+@pytest.mark.slow
 def test_a_study_that_was_killed_reads_the_run_that_had_finished(city):
     assert city.study("--runs", "2") == 0
     meta = study_runs.read(city.folder)
@@ -299,6 +300,7 @@ def test_a_study_that_was_killed_before_the_new_one_had_a_run_comes_back(city, c
     assert "limits is as it was" in capsys.readouterr().out and not (city.root / "runs" / "limits.before").exists()
 
 
+@pytest.mark.slow
 def test_a_study_json_that_cannot_be_read_is_not_replaced(city, capsys, monkeypatch):
     assert city.study("--runs", "1") == 0
     file = city.folder / "study.json"

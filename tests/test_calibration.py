@@ -1036,6 +1036,7 @@ def _with_lifts(city, writes="tours.tour_mode"):
     (city / "packages" / "travel" / "lifting.py").write_text(LIFTS)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("writes", ["tours.tour_mode", "tours"])
 def test_a_target_whose_column_a_later_step_changes_is_fitted_as_the_run_ends_with_it(city, capsys, writes):
     """A step that changes the choice alone: what it did is added to the expected values. One that may change

@@ -116,6 +116,7 @@ def _refused(city, capsys, *more):
     return capsys.readouterr().err
 
 
+@pytest.mark.slow
 def test_more_passes_than_the_first_time(two, capsys):
     files = _files(two)
     assert "it has done 2 passes and is allowed 2; --passes 7 gives it five more" in _refused(two, capsys, "--passes=2")

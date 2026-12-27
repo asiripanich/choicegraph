@@ -134,6 +134,7 @@ def test_a_run_that_is_replaced_while_it_is_open(runs):
     assert answer(its, "households", run="base")["run"] is None  # there is none left
 
 
+@pytest.mark.slow
 def test_many_questions_at_once_of_more_runs_than_stay_open(runs, monkeypatch):
     monkeypatch.setattr("choicegraph.ui.households.OPEN", 2)
     names = ["base", *(another(runs / "runs" / "base", f"copy_{k}").name for k in range(2))]
