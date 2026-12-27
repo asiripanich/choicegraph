@@ -21,7 +21,6 @@ store before the expression runs, so they never reach this module.
 from __future__ import annotations
 
 import ast
-import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple, cast
 
@@ -33,7 +32,7 @@ from ...errors import SpecError
 from ...expressions import FUNCTIONS, apply_polars, function_names
 from ...narrow import wide_type
 from ...spec_files import until_forgotten
-from ...spec_tree import CONSTANT, child_nodes
+from ...spec_tree import CONSTANT, child_nodes, one_line
 
 if TYPE_CHECKING:
     from .constants import Constants
@@ -41,14 +40,6 @@ if TYPE_CHECKING:
 _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
 AGGREGATES = {"count", "sum", "any", "mean"}
-
-
-_SPACES = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\s+""", re.DOTALL)
-
-
-def one_line(text: object) -> str:
-    """A formula with one space where it has several, or starts a new line; what stands in quotes keeps its own."""
-    return _SPACES.sub(lambda m: re.sub(r"\s*\n\s*", " ", m[1]) if m[1] else " ", str(text)).strip()
 
 
 @until_forgotten
@@ -301,7 +292,8 @@ def to_polars(
     constants: "Constants | None" = None,
 ) -> pl.Expr:
     """The expression as a Polars expression. schema: the dtype of each column of the frame it will run on;
-    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type.
+    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type, and
+    a true/false column counts as 1 and 0 in arithmetic.
     constants: the project's, which c.name reads (`Declarations.constants`). They are always handed in, never kept in
     this module: two projects open at once, a base and its scenario, each have their own."""
 
@@ -309,6 +301,10 @@ def to_polars(
         c = pl.col(name)
         wide = None if schema is None or name not in schema else wide_type(schema[name])
         return c if wide is None else c.cast(wide)
+
+    def flag(n: ast.AST) -> bool:
+        """Whether a column, a link path or an aggregate holds true and false."""
+        return schema is not None and schema.get(ast.unparse(n)) == pl.Boolean
 
     def go(n):
         called = n.func.id if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) else None
@@ -331,11 +327,11 @@ def to_polars(
         if isinstance(n, ast.Attribute):
             return column(ast.unparse(n))  # link path, materialised by the store
         if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):
-            return apply_polars(n, go, ast.literal_eval)
+            return apply_polars(n, go, ast.literal_eval, flag)
         if called in AGGREGATES:
             return column(ast.unparse(n))  # aggregate, materialised by the store
         if isinstance(n, ast.Call):
-            return apply_polars(n, go, ast.literal_eval)
+            return apply_polars(n, go, ast.literal_eval, flag)
         raise SpecError(f"unsupported expression {ast.unparse(n)!r}")
 
     return go(tree)

@@ -8,8 +8,9 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.contract import Contract
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.steps.steps import PythonStep
-from choicegraph.errors import SpecError
+from choicegraph.errors import DataError, SpecError
 from citydata import CITY, add_step, copy_city
+from projects import write_project
 
 STEPS = '''
 
@@ -34,6 +35,11 @@ def second_tours(step):
     t = step.table("tours").unique("person", keep="first", maintain_order=True)
     keys = step.new_keys("tours", t["person"])
     step.world.add_rows("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"), {"person": t["person"]})
+
+
+def number_a_tour(step):
+    assert len(step.world.new_keys("zones", 1)) == 1
+    step.world.new_keys("tours", 1)
 
 
 def relink(step):
@@ -109,6 +115,16 @@ def attach_a_group(step):
 
 def attach_a_link(step):
     step.attach("households", step.table("households").select("hh_id", home_zone=pl.lit(1)))
+
+
+def logarithms(step):
+    import math
+
+    import numpy as np
+
+    age = pl.col("age")
+    ln = step.table("persons").select(a=age.log(), b=age.map_batches(np.log), c=age * math.log(2))
+    assert np.log(ln.height) > 0
 
 
 def forgets(step):
@@ -226,6 +242,12 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
         assert len(problems) == 1 and problems[0].endswith("; step.record(result, name) logs choices")
 
 
+def test_a_logarithm_is_not_the_choice_log(tmp_path):
+    proj = project(tmp_path, "logarithms", "[persons]", "[]")
+    assert not describe(proj).problems
+    run(proj)
+
+
 @pytest.mark.parametrize("bound", ["typed", "in_a_test", "under_an_if"])
 def test_a_sandbox_is_known_however_its_name_is_given(tmp_path, bound):
     assert not describe(project(tmp_path, f"try_out_{bound}", "[persons]", "[]")).problems
@@ -251,6 +273,123 @@ def test_a_step_that_names_what_it_touches_runs_and_draws(tmp_path):
     assert any(e.kind == "writes" and e.src == step and e.label == "period" for e in g.edges)
     make = next(n.id for n in g.nodes.values() if n.label == "make_tours")
     assert any(e.kind == "writes" and e.src == make and e.label == "rows" for e in g.edges)
+
+
+def test_a_block_does_not_number_new_rows_of_its_households_from_the_last_key(tmp_path):
+    """Its last key is not the run's. A run in one piece may, and a block a table that every block holds whole."""
+    proj = project(tmp_path, "number_a_tour", "[]", "[tours, zones]")
+    run(proj)
+    cg = choicegraph.open(proj, options={"households": 60})
+    cg.world._slice = 1, 3
+    with pytest.raises(SpecError, match=r"number_a_tour.* numbers new rows of tours from the last key .*step.new_keys"):
+        cg.run_package("travel")
+
+
+HOSTELS = '''
+import polars as pl
+
+
+def hostels(step, result=None):
+    """A hostel in every zone, its guest, the guest's trip and the trip of a truck, which is of no household."""
+    z = step.table("zones")["zone_id"]
+    guests, trucks = z + 1000, z + 2000
+    step.world.add_rows("households", pl.DataFrame({"household_id": guests}))
+    step.world.add_rows("persons", pl.DataFrame({"person_id": guests}))
+    step.world.link("persons.household", guests, guests)
+    trips = pl.DataFrame({"trip_id": pl.concat([guests, trucks])})
+    step.world.add_rows("trips", trips)
+    step.world.link("trips.person", guests, guests)
+    step.attach("trips", trips.with_columns(truck=pl.col("trip_id") > 2000))
+
+
+def nothing(step):
+    """Adds no row, so none may go."""
+
+
+nothing_either = nothing
+'''
+HOSTEL_TABLES = """entities:
+  zones: {key: zone_id}
+  households: {key: household_id}
+  persons: {key: person_id, links: {household: {to: households, missing: ok}}}
+  trips: {key: trip_id, links: {person: {to: persons, missing: ok}}}
+"""
+
+
+@pytest.mark.parametrize("runs", ["python: steps.hostels", "{model: models/kind.yaml, then: steps.hostels"])
+def test_rows_made_from_a_table_that_every_block_holds_whole_are_in_the_run_once(tmp_path, runs):
+    """Every block makes them all and keeps its share, as of the rows of a file; what was there stays."""
+    build = 'import polars as pl\n\n\ndef build(world, **_):\n    for table, n in {"zones": 12, "households": 30, "persons": 3}.items():\n'
+    build += '        world.add(table, pl.DataFrame({f"{table[:-1]}_id": range(1, n + 1)}))\n'
+    says = "    reads: [zones]\n    writes: [households, persons, trips]\n"
+    others = "  - python: steps.nothing\n    reads: [zones]\n    writes: [trips]\n"
+    others += "  - python: steps.nothing_either\n    reads: [persons]\n    writes: [trips]\n"
+    step = (
+        f"  - {runs}\n{says}"
+        if runs.startswith("python")
+        else (f"  - {runs}, reads: [zones], writes: [households, persons, trips]}}\n")
+    )
+    kind = "model: kind\nunit: zones\ncoefficients: kind.csv\nalternatives: [a, b]\nutilities:\n  - p.asc[alt]\n"
+    models = {"kind.yaml": kind, "kind.csv": "name,index,value,a,b\nasc,,,0,1\n"}
+    root = write_project(tmp_path, build, HOSTEL_TABLES, others + step, models, code=HOSTELS)
+    made = {"households": [], "persons": [], "trips": []}
+    for rank in range(3):
+        cg = choicegraph.open(root)
+        cg.world._slice = rank, 3
+        cg.run_package("travel")
+        new = {t: cg.view(t).filter(cg.view(t)[f"{t[:-1]}_id"] > 1000) for t in made}
+        assert new["persons"]["household"].sort().equals(new["households"]["household_id"].sort().alias("household"))
+        guests = new["trips"].drop_nulls("person")["trip_id"].to_list()
+        assert sorted(guests) == sorted(new["persons"]["person_id"])
+        assert new["trips"].filter("truck").height == (12 if rank == 0 else 0)
+        assert cg._held._frames["trips"].height == new["trips"].height
+        there = {t: cg.view(t).height - new[t].height for t in made}
+        assert there == {"households": 30, "persons": 3, "trips": 0}
+        for table, rows in new.items():
+            made[table] += rows[f"{table[:-1]}_id"].to_list()
+    assert sorted(made["households"]) == sorted(made["persons"]) == list(range(1001, 1013))
+    assert sorted(made["trips"]) == [*range(1001, 1013), *range(2001, 2013)]
+
+
+def test_rows_that_a_model_makes_of_a_table_that_every_block_holds_whole_are_in_the_run_once(tmp_path):
+    """A frequency model of the firms: every block has all of them choose, and makes the tours of all."""
+    build = """import polars as pl
+
+
+def build(world, **_):
+    world.add("firms", pl.DataFrame({"firm_id": range(1, 31)}))
+    world.add("counts", pl.DataFrame({"row_id": [1, 2], "alt": ["one", "two"], "truck": [1, 2]}))
+    world.add("households", pl.DataFrame({"household_id": range(1, 7)}))
+    world.add("tours", pl.DataFrame({"tour_id": range(1, 7), "kind": "own"}))
+    world.link("tours.household", range(1, 7), range(1, 7))
+"""
+    tables = """entities:
+  firms: {key: firm_id}
+  counts: {key: row_id, attrs: [alt, truck]}
+  households: {key: household_id}
+  tours: {key: tour_id, attrs: [kind], links: {household: {to: households}, firm: {to: firms}}}
+"""
+    step = "  - model: models/firm_tours.yaml\n    kind: activitysim.generation\n"
+    step += "    with: {makes: tours, link: firm, counts: counts, types: [truck], columns: {type: kind}}\n"
+    spec = "model: firm_tours\nunit: firms\ncoefficients: firm_tours.csv\nalternatives: [one, two]\nutilities:\n  - p.asc[alt]\n"
+    root = write_project(
+        tmp_path,
+        build,
+        tables,
+        step,
+        {"firm_tours.yaml": spec, "firm_tours.csv": "name,index,value,one,two\nasc,,,,1\n"},
+    )
+    whole = choicegraph.open(root)
+    whole.run_package("travel")
+    made = []
+    for rank in range(3):
+        cg = choicegraph.open(root)
+        cg.world._slice = rank, 3
+        cg.run_package("travel")
+        made.append(cg.view("tours").filter(kind="truck"))
+        assert cg.view("tours").filter(kind="own").height == 6  # what was there stays
+    assert made[0].height > 30 and made[0].equals(whole.view("tours").filter(kind="truck"))
+    assert made[1].height == made[2].height == 0
 
 
 def test_keys_made_from_parents_carry_the_steps_digit(tmp_path):
@@ -342,3 +481,36 @@ def test_the_urban_example_names_what_its_steps_touch():
     assert not g.problems
     vacant = next(n.id for n in g.nodes.values() if n.label == "vacant_dwellings")
     assert {e.src for e in g.edges if e.kind == "uses" and e.dst == vacant} == {"e:households", "e:zones"}
+
+
+MOVED_OUT = """import polars as pl
+
+
+def move_out(step):
+    persons = step.table("persons").head(2)
+    keys = step.new_keys("households", persons["person_id"])
+    step.world.add("households", pl.DataFrame({"household_id": keys}))
+"""
+
+
+@pytest.mark.parametrize("file_has, stops", [(1001, True), (1004, False)])
+def test_new_keys_stops_at_a_key_that_a_row_of_the_table_has(tmp_path, file_has, stops):
+    """Person 1's first household is 1001. The step may run again, over the rows it made itself."""
+    build = (
+        "import polars as pl\n\n\ndef build(world, **_):\n"
+        f"    world.add('households', pl.DataFrame({{'household_id': [1, 2, {file_has}]}}))\n"
+        "    world.add_rows('persons', pl.DataFrame({'person_id': [1, 2, 3]}), {'household': [1, 2, 1]})\n"
+    )
+    step = "  - python: steps.move_out\n    reads: [persons]\n    writes: [households]\n"
+    tables = "entities:\n  households: {key: household_id}\n  persons: {key: person_id, links: {household: {to: households}}}\n"
+    root = write_project(tmp_path, build, tables, step, {}, code=MOVED_OUT)
+    cg = choicegraph.open(root)
+    if stops:
+        with pytest.raises(
+            DataError, match=r"step.new_keys gives 1 new row of households a key that a row has, such as 1001"
+        ):
+            cg.run_package("travel")
+        return
+    for _ in range(2):
+        cg.run_package("travel")
+        assert sorted(cg.view("households")["household_id"]) == [1, 2, 1001, 1004, 2001]

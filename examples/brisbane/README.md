@@ -87,7 +87,7 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 | [census.py](census.py) | what the census says of each zone, brought to the people of 2025 |
 | [population.py](population.py) | the households and people, who add up to it |
 | [jobs.py](jobs.py) | the number of jobs in each zone |
-| [targets.py](targets.py) | what the survey of 2025 and 2026 says of the region, for the calibrations, and the households kept aside for the test |
+| [targets.py](targets.py) | what the survey of 2025 and 2026 says of the region, and the census of its cars, for the calibrations, and the households kept aside for the test |
 | [check.py](check.py) | a run beside the households kept aside, Translink's tickets and the census |
 | [project](project) | the models and their fitted values |
 | [calibrated](calibrated) | the same models with the constants that the calibrations moved |

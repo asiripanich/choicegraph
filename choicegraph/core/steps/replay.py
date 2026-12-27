@@ -73,7 +73,7 @@ def _same_rounds(call: ModelCall, rows: pl.DataFrame) -> None:
     p, model = call.project, call.spec
     assert model.sequence is not None
     by = model.sequence.rounds
-    if p._skip.ids or round_mark(rows[call._key], rows[by]) == p.log.models[model.name].rounds:
+    if p._skip.skipped or round_mark(rows[call._key], rows[by]) == p.log.models[model.name].rounds:
         return  # a household skipped since has left the table, and the marks no longer say anything
     later = call._written_later()
     column = f"{model.choosers}.{by}"

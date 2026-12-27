@@ -11,12 +11,14 @@ from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
 
 import calibration_city
 import dashboard_city
+from choicegraph.cli import main
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.ui.server import App
@@ -242,6 +244,148 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     assert spec.read_bytes() == was
 
 
+def with_settings(city: Path, settings: str) -> Path:
+    """Give the step travel.accessibility settings. Returns the file they are in."""
+    package = city / "packages/travel/package.yaml"
+    step, was = "  - python: steps.accessibility\n", package.read_text(encoding="utf-8")
+    assert step in was
+    package.write_text(was.replace(step, f"{step}    with: {settings}\n"), encoding="utf-8")
+    return package
+
+
+def edits_of(app, monkeypatch) -> SimpleNamespace:
+    """The values that the page has had written, in order. They wait for `go_on`, as they do for a busy machine."""
+    out, edit = SimpleNamespace(go_on=threading.Event(), values=[]), app.workspace.edit
+
+    def late(step, file, op, args):
+        assert out.go_on.wait(10)
+        answer = edit(step, file, op, args)
+        out.values.append(args["value"])
+        return answer
+
+    monkeypatch.setattr(app.workspace, "edit", late)
+    return out
+
+
+@pytest.fixture
+def written(app, monkeypatch):
+    return edits_of(app, monkeypatch)
+
+
+def settles(page, written, values: list[str]) -> None:
+    """Wait until these are written, and no more."""
+    for _ in range(100):
+        if len(written.values) >= len(values) and page.get_by_text("Saving").count() == 0:
+            break
+        page.wait_for_timeout(50)
+    assert written.values == values
+
+
+def type_over(page, written, box, typed: list[str], first_saved: str) -> None:
+    """Type each of these into the box and press Enter. The answer to the first comes while the last is typed."""
+    for k, text in enumerate(typed, 1):
+        box.click()
+        page.keyboard.press("ControlOrMeta+A")
+        page.keyboard.type(text[:1])
+        if k == len(typed):
+            written.go_on.set()
+            sees(page, first_saved, ".savebar")
+        page.keyboard.type(text[1:])
+        page.keyboard.press("Enter")
+    settles(page, written, typed)
+    assert box.input_value() == typed[-1]
+
+
+@pytest.mark.parametrize("typed", [["7", "20"], ["7", "5"], ["7", "6", "7"]])
+def test_a_setting_typed_while_the_one_before_is_saved_is_the_one_kept(app, page, city, written, typed):
+    file = with_settings(city, "{rounds: 5}")
+    go(page, app, "travel.accessibility")
+    type_over(page, written, page.get_by_label("rounds, Value"), typed, "1 thing changed")
+    assert f"with: {{rounds: {typed[-1]}}}" in file.read_text(encoding="utf-8")
+
+
+def test_the_two_cells_of_a_setting_may_be_typed_one_after_the_other(app, page, city, written):
+    """A name and what it is multiplied by are one value in the file."""
+    file = with_settings(city, "{roads: {car: [DIST, 0.01], bus: [BUS_DIST, 1]}}")
+    go(page, app, "travel.accessibility")
+    page.get_by_label("car, Value").fill("SHORT_DIST")
+    page.keyboard.press("Tab")
+    page.keyboard.type("0.5")
+    page.keyboard.press("Enter")
+    written.go_on.set()
+    settles(page, written, ["[SHORT_DIST, 0.01]", "[SHORT_DIST, 0.5]"])
+    assert page.get_by_label("car, Value").input_value() == "SHORT_DIST"
+    assert "car: [SHORT_DIST, 0.5]" in file.read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def child(tmp_path):
+    """A project of its own that extends the MTC starter."""
+    (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n", encoding="utf-8")
+    yield from served(tmp_path)
+
+
+def test_people_per_vehicle_are_of_the_modes_typed_just_before(child, page, monkeypatch):
+    written = edits_of(child, monkeypatch)
+    go(page, child, "activitysim.od_matrices.trip_matrices")
+    page.get_by_label("BIKE, Trip modes").fill("BIKE, WALK")
+    page.keyboard.press("Tab")
+    page.keyboard.type("2.5")
+    page.keyboard.press("Enter")
+    written.go_on.set()
+    settles(page, written, ["[BIKE, WALK]", "{BIKE: 2.5, WALK: 2.5}"])
+
+
+def formula(page, app):
+    """The box of the formula that a key of a table of shares is worked out with, tour.primary_purpose as it comes."""
+    go(page, app, "activitysim.trip_purpose")
+    page.get_by_role("button", name=re.compile("from tour.primary_purpose")).click()
+    return page.get_by_label("Take the value from")
+
+
+def test_a_formula_typed_while_the_one_before_is_saved_stays_in_its_box(child, page, monkeypatch):
+    written = edits_of(child, monkeypatch)
+    box = formula(page, child)
+    box.fill("lower(tour.primary_purpose)")
+    use = page.get_by_role("button", name="Use this")
+    use.click()
+    box.fill("upper(tour.primary_purpose)")
+    written.go_on.set()
+    sees(page, "1 thing changed", ".savebar")
+    assert box.input_value() == "upper(tour.primary_purpose)" and use.is_enabled()
+    page.get_by_role("button", name="Cancel").click()
+    assert box.input_value() == "lower(tour.primary_purpose)"
+    page.get_by_role("button", name="Undo this").click()
+    sees(page, "Everything is back as it was", ".savebar")
+    assert box.input_value() == "tour.primary_purpose"
+
+
+def test_a_saved_formula_shows_as_the_file_has_it(child, page):
+    """The file gets a formula of some lines on one. Then nothing is left to save, and the page can be left."""
+    box, use = formula(page, child), page.get_by_role("button", name="Use this")
+    box.fill("upper(\n  tour.primary_purpose\n)")
+    use.click()
+    page.get_by_role("button", name="Undo this").wait_for()
+    assert box.input_value() == "upper( tour.primary_purpose )" and use.count() == 0
+    box.fill("upper(tour.")  # not finished: one of the columns it may be is taken instead
+    page.get_by_role("button", name="tour.tour_type", exact=True).click()
+    page.get_by_text("+ primary_purpose: tour.tour_type").wait_for()
+    assert box.input_value() == "tour.tour_type" and use.count() == 0
+    page.get_by_role("button", name="Graph", exact=True).click()
+    page.wait_for_url(re.compile("#graph"))
+
+
+def test_a_column_taken_while_the_one_before_is_saved_is_the_one_kept(child, page, monkeypatch):
+    written = edits_of(child, monkeypatch)
+    box = formula(page, child)
+    page.get_by_role("button", name="tour.tour_type", exact=True).click()
+    page.get_by_role("button", name="tour.primary_purpose", exact=True).click()
+    written.go_on.set()
+    settles(page, written, ["tour.tour_type", ""])  # the second is the starter's own
+    sees(page, "No changes", ".savebar")
+    assert box.input_value() == "tour.primary_purpose"
+
+
 def test_a_comment_after_a_new_term_is_its_name(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     go(page, app, "travel.tour_mode")
@@ -254,6 +398,22 @@ def test_a_comment_after_a_new_term_is_its_name(app, page, city):
     save.click()
     sees(page, "Has a pass (p.or two", ".sheet .row.sel")
     assert "  - p.b_pass * transit_pass * 2  # Has a pass (p.or two\n" in spec.read_text(encoding="utf-8")
+
+
+def test_a_term_that_is_saved_stays_open_with_two_spaces_in_a_text(app, page, city):
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Add a term").click()
+    page.locator(".sheet textarea").fill("p.b_pass  * (chooser.band ==\n '20  to 30')  # Has a band")
+    page.get_by_role("button", name="Save", exact=True).click()
+    sees(page, "to 30", ".sheet .row.sel")
+    page.get_by_role("button", name=re.compile("^Edit term ")).click()
+    box = page.locator(".sheet textarea")
+    assert box.input_value() == "p.b_pass * (chooser.band == '20  to 30')"
+    box.fill("p.b_pass * (chooser.band == '20  to 35')")
+    page.get_by_role("button", name="Save", exact=True).click()
+    sees(page, "to 35", ".sheet .row.sel")
+    text = (city / "packages/travel/models/tour_mode.yaml").read_text(encoding="utf-8")
+    assert "  - p.b_pass * (chooser.band == '20  to 35')  # Has a band\n" in text
 
 
 def test_what_is_typed_as_the_box_of_a_term_opens_takes_the_place_of_what_was_selected(app, page):
@@ -331,6 +491,67 @@ def test_two_runs_are_compared_for_everyone_and_for_a_part(app, page, city):
     page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
     assert walks("income < 60000") in walk.inner_text() and walks("true") != walks("income < 60000")
     assert "f.households=income" in page.url
+
+
+def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
+    """The segment has income < 60000, which 60000 itself is not in."""
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_label("Saved segment").select_option("low_income")
+    page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()  # the page is drawn again
+    page.get_by_role("button", name="Change the filter income < 60000").click()
+    page.get_by_role("textbox", name="From").fill("20000")
+    page.get_by_text("income >= 20000 and income < 60000").wait_for()
+    page.get_by_role("textbox", name="to", exact=True).fill("50000")
+    page.get_by_role("button", name="Apply filter").click()
+    page.get_by_role("button", name="Change the filter income >= 20000 and income < 50000").wait_for()
+
+
+def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
+    """What is shown of it stays while it is made, though it is no finished run then."""
+    answers: list[str] = []
+    page.on("response", lambda r: answers.append(r.url.partition("/api/")[2].partition("?")[0]))
+
+    def answered(what: str) -> None:
+        """Wait until this question has an answer, since they were last cleared."""
+        for _ in range(100):
+            if what in answers:
+                break
+            page.wait_for_timeout(100)
+        assert what in answers
+        page.wait_for_timeout(200)  # it is drawn
+
+    def change() -> str:
+        """By how much more of short_walks walk, counted here from the tables the runs saved."""
+        a, b = (dashboard_city.shares(dashboard_city.tours(city / "runs" / r), "mode") for r in ("base", "short_walks"))
+        return f"{100 * (b.get('walk', 0) - a['walk']):+.1f}".replace("-", "\u2212")
+
+    go(page, app, "compare?base=base&runs=short_walks")
+    walk = page.locator("#panel-tour_mode").get_by_role("row", name=re.compile("^Walk"))
+    was = change()
+    walk.get_by_text(was).first.wait_for()
+    page.get_by_text("Roads, transit, time and memory").click()
+    page.get_by_text("peak memory (GB)").wait_for()
+    (city / "scenarios/short_walks.yaml").write_text("constants: {walk_limit: 4}\n")
+    answers.clear()
+    answered("dashboard")
+    dashboard_city.edit_meta(city / "runs/short_walks", status="running")
+    answers.clear()
+    answered("dashboard/runs")
+    assert "is gone" not in page.inner_text("body") and was in walk.inner_text()
+    answers.clear()
+    assert main(["run", str(city), "--scenario", "short_walks", *dashboard_city.OPT]) == 0
+    assert change() != was
+    walk.get_by_text(change()).first.wait_for()
+    answered("dashboard/beside")  # and so are the tables below, which stay open
+    page.get_by_text("peak memory (GB)").wait_for()
+
+
+def test_an_edit_that_makes_a_run_stale_shows_on_the_open_results(app, page, city):
+    go(page, app, "results/base")
+    sees(page, "Nothing changed since")
+    csv = city / CSV
+    csv.write_bytes(csv.read_bytes().replace(b"asc,low,,,-1.5,", b"asc,low,,,-1.25,"))
+    sees(page, "tour_mode coefficients changed")
 
 
 def test_a_row_of_a_study_opens_on_every_run_behind_it(app, page, city):
@@ -615,3 +836,30 @@ def test_the_limits_of_a_loop_are_typed_on_its_page(looped, page):
     sees(page, "Everything is back as it was.", ".savebar")
     page.wait_for_function("() => document.querySelector('.looppage input').value === '12'")
     assert under.input_value() == "5" and project.read_bytes() == before
+
+
+@pytest.mark.parametrize("typed", [["7", "20"], ["7", "6"], ["7", "12"], ["7", "8", "15"]])
+def test_a_limit_of_a_loop_typed_while_the_one_before_is_saved_is_the_one_kept(looped, page, monkeypatch, typed):
+    written = edits_of(looped, monkeypatch)
+    go(page, looped, "loop:demand_supply")
+    type_over(page, written, page.get_by_label("Most passes of loop demand_supply"), typed, "1 number changed")
+    project = looped.workspace.root / "project.yaml"
+    assert f"max_iterations: {typed[-1]}\n" in project.read_text(encoding="utf-8")
+
+
+def test_a_limit_being_typed_stays_when_another_program_changes_it(looped, page, monkeypatch):
+    """The page says what the number was when the typing began, by which the app refuses the edit (test_ui_loops.py)."""
+    ws, asked = looped.workspace, []
+    monkeypatch.setattr(ws, "edit", lambda step, file, op, args: asked.append(args) or {"changes": ws.changes()})
+    go(page, looped, "loop:demand_supply")
+    box = page.get_by_label("Most passes of loop demand_supply")
+    box.click()
+    page.keyboard.press("ControlOrMeta+A")
+    page.keyboard.type("3")
+    project = ws.root / "project.yaml"
+    project.write_text(project.read_text(encoding="utf-8").replace("max_iterations: 12", "max_iterations: 10"), "utf-8")
+    sees(page, "at most 10 passes", ".loop-head")
+    page.keyboard.type("0")
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => document.querySelector('.looppage input').value === '10'")  # what the file still has
+    assert [(a["value"], a["was"]) for a in asked] == [("30", "12")]

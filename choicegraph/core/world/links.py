@@ -3,6 +3,7 @@ belong to a household."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -12,41 +13,77 @@ from ...spec_tree import NAMESPACES, PARAM
 from ..packages.decl import HOUSEHOLDS, Declarations, LinkDecl
 
 if TYPE_CHECKING:
+    from .snapshot import Snapshot
     from .store import World
 
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 
 
-def reached(world: World, entity: str, hops: list[LinkDecl], ids=None) -> tuple[np.ndarray, pl.Series]:
-    """The key of every row of entity (ids: of these rows), with the key it reaches through the links in hops."""
+def reached(world: World, entity: str, target: str, ids=None) -> tuple[np.ndarray, pl.Series] | None:
+    """The key of every row of entity (ids: of these rows), with the key of the row of target that its links to one row
+    lead to, null for none: the household it belongs to (`household_links`), a row of another table by the shortest way.
+    None for an entity with no such links."""
+    decl = world.decl
+    hops = link_path(decl, entity, target) if {entity, target} <= decl.entities.keys() else None
+    if hops is None:
+        return None
     # columns(..., set()) has the links but no derived columns: those may read skims,
     # which a saved run does not have
-    snap, key = world.snapshot(), world.decl.entities[entity].key
+    snap, key = world.snapshot(), decl.entities[entity].key
     rows = snap.columns(entity, set())
     if ids is not None:
         rows = rows.filter(pl.col(key).is_in(pl.Series(np.asarray(ids, np.int64)).implode()))
-    path = ".".join(link.name for link in hops) or key
-    return rows[key].to_numpy(), snap.path_values(entity, rows, [path])[path]
+    if target == HOUSEHOLDS and hops:
+        end = _household(snap, household_links(decl), entity)
+    else:
+        end = pl.col(".".join(link.name for link in hops) or key)
+    values = snap.path_values(entity, rows, end.meta.root_names())
+    return rows[key].to_numpy(), pl.DataFrame(values).select(end).to_series()
+
+
+def _household(snap: Snapshot, links: dict[str, list[LinkDecl]], entity: str, at: str = "") -> pl.Expr:
+    """The household that a row of a table belongs to, from the values at the ends of its link paths: the one that the
+    first link it has leads to. at: the path that led to the table, `person.`"""
+    rows, out = snap.columns(entity, set()), pl.lit(None, dtype=pl.Int64)
+    for link in reversed(links[entity]):
+        path = f"{at}{link.name}"
+        end = pl.col(path) if link.target == HOUSEHOLDS else _household(snap, links, link.target, f"{path}.")
+        # a link that every row has leaves nothing to the ones after it
+        out = pl.when(pl.col(path).is_not_null()).then(end).otherwise(out) if rows[link.name].has_nulls() else end
+    return out
 
 
 def households_of(world: World, entity: str, ids) -> dict[int, int] | None:
     """The household of each of these rows of entity ({id: household id}), by the links
     the packages declare; None for an entity with no link path to households."""
-    decl = world.decl
-    if not {HOUSEHOLDS, entity} <= decl.entities.keys():
+    found = reached(world, entity, HOUSEHOLDS, ids)
+    if found is None:
         return None
-    hops = link_path(decl, entity, HOUSEHOLDS)
-    if hops is None:
-        return None
-    keys, roots = reached(world, entity, hops, ids)
-    return {i: h for i, h in zip(keys.tolist(), roots.to_list(), strict=True) if h is not None}
+    return {i: h for i, h in zip(found[0].tolist(), found[1].to_list(), strict=True) if h is not None}
 
 
-def household_links(decl: Declarations) -> dict[str, LinkDecl]:
-    """Every table linked to households (persons, tours, trips, vehicles), with its first link on the shortest way
-    there. A table comes after the one its link goes to, so one pass over them finds the rows of some households."""
+def household_links(decl: Declarations) -> dict[str, list[LinkDecl]]:
+    """Every table linked to households (persons, tours, trips, vehicles), with the links that say whose a row is: the
+    first on the shortest way there, then those a row goes by where it has none of the links before (a trip that names its
+    tour and no person). A table comes after the ones these links go to, so one pass over them finds the rows of some
+    households (`of_households`)."""
     paths = {e: link_path(decl, e, HOUSEHOLDS) for e in decl.entities if e != HOUSEHOLDS}
-    return {e: hops[0] for e, hops in sorted(paths.items(), key=lambda at: len(at[1] or ())) if hops}
+    first = {e: hops[0] for e, hops in sorted(paths.items(), key=lambda at: len(at[1] or ())) if hops}
+    out: dict[str, list[LinkDecl]] = {}
+    while left := [e for e in first if e not in out]:
+        waits = {e: {link.target for link in decl.one_links(e)}.intersection(left) - {e} for e in left}
+        e = next((e for e in left if not waits[e]), left[0])  # links in a circle: the nearest to households
+        others = [link for link in decl.one_links(e) if link.target in (HOUSEHOLDS, *out) and link != first[e]]
+        out[e] = [first[e], *others]
+    return out
+
+
+def of_households(links: list[LinkDecl], held: Mapping[str, pl.Series], no_link: bool = False) -> pl.Expr:
+    """Whether a row of a table belongs to some households. links: the table's (`household_links`); held: the keys of
+    those households and of the rows found to belong to them, by table; no_link: what to say of a row with no link."""
+    none = pl.Series([], dtype=pl.Int64)
+    of_link = [pl.col(link.name).is_in(held.get(link.target, none).implode()) for link in links]
+    return pl.coalesce(of_link).fill_null(no_link)
 
 
 def partitioned_entities(decl: Declarations) -> frozenset[str]:
@@ -62,12 +99,34 @@ def end_households(world: World, households) -> None:
         return
     snap = world.snapshot()
     found = {HOUSEHOLDS: pl.Series(list(households), dtype=pl.Int64)}
-    for entity, link in household_links(world.decl).items():  # find them all first: ending a row ends the links to it
+    for entity, links in household_links(world.decl).items():  # find them all first: ending a row ends the links to it
         rows = snap.columns(entity, set())
-        mine = rows[link.name].is_in(found[link.target].implode())
-        found[entity] = rows[world.decl.entities[entity].key].filter(mine)
+        found[entity] = rows.filter(of_households(links, found))[world.decl.entities[entity].key]
     for entity, keys in found.items():
         world.remove(entity, keys)
+
+
+def end_others(world: World, before: Mapping[str, pl.Series]) -> None:
+    """Of the rows added since, which every process of a run in blocks made alike, end those of the other shares: this one
+    keeps the households of its share and what links to a row it holds, the first also the rows that link to nothing.
+    before: the keys of the rows there were, by table."""
+    assert world._slice is not None
+    first = world._slice[0] == 0
+    held: dict[str, pl.Series] = {}
+    ends: dict[str, pl.Series] = {}
+    for table, links in {HOUSEHOLDS: [], **household_links(world.decl)}.items():
+        if table not in world._rows:
+            continue
+        rows, keys = world._rows[table], world._rows[table][world.decl.entities[table].key]
+        if table == HOUSEHOLDS:
+            mine = pl.Series(world._in_slice(keys))
+        else:
+            mine = rows.select(of_households(links, held, no_link=first)).to_series()
+        if table in before:
+            mine |= keys.is_in(before[table].implode())
+        held[table], ends[table] = keys.filter(mine), keys.filter(~mine)
+    for table, keys in ends.items():  # last: ending a row ends the links to it
+        world.remove(table, keys)
 
 
 def link_target(decl, name: str) -> str | None:
@@ -81,10 +140,10 @@ def link_target(decl, name: str) -> str | None:
 def linked_keys(world: World, entity: str, target: str, ids) -> np.ndarray | None:
     """Keys of entity that reach one of these target ids through links to one row
     (persons of household 165, tours of its persons). None when entity has no such path."""
-    hops = link_path(world.decl, entity, target) if entity in world.decl.entities else None
-    if hops is None:
+    found = reached(world, entity, target)
+    if found is None:
         return None
-    keys, roots = reached(world, entity, hops)
+    keys, roots = found
     hit = roots.is_in(pl.Series(list(ids), dtype=pl.Int64).implode()).fill_null(False).to_numpy()
     return keys[hit]
 

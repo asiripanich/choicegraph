@@ -5,11 +5,15 @@ import re
 from pathlib import Path
 
 import polars as pl
+import pytest
 import yaml
 
 from choicegraph.core.lint.graph import describe
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
 from choicegraph.extensions.activitysim.importer.project import import_project
 from choicegraph.extensions.activitysim.importer.report import Report
+from choicegraph.spec import parse_spec
 from mtcdata import asim_configs
 
 EXTENDED = ("prototype_mtc_extended", "prototype_mtc")
@@ -29,6 +33,12 @@ def model(folder: Path, name: str) -> dict:
     """A model's file in the project, the step's settings and the spec in one."""
     text = (folder / "out/packages/activitysim/models" / f"{name}.yaml").read_text(encoding="utf-8")
     return {k: v for part in yaml.safe_load_all(text) for k, v in part.items()}
+
+
+def left(report: Report) -> set[tuple[str, str]]:
+    """The rows that were not converted. Without those of the extended example's mode choice, which read vehicles that these
+    projects have no model for: it is imported for the logsums of school_location."""
+    return {(row.model, row.label) for row in report.rows if row.model != "tour_mode_choice"}
 
 
 def theirs(example: str, name: str) -> str:
@@ -58,10 +68,10 @@ def test_lint_names_the_rows_left_in_every_kind_of_file(tmp_path):
     files["cdap_indiv_and_hhsize1.csv"] += "left_c,persons.age.rank(),coef_full_time_worker_asc_M,,\n"
     models = ["initialize_households", "compute_disaggregate_accessibility", "school_location", "cdap"]
     report = variant(tmp_path, EXTENDED, models, files)
-    assert len(report.rows) == 3
+    assert {label for _, label in left(report)} == {"left_a", "left_b", "left_c"}
     problems = "\n".join(describe(tmp_path / "out").problems)
-    for left in ("persons: the ActivitySim import could not convert left_a of annotate_persons", "left_b of", "left_c"):
-        assert left in problems
+    for row in ("persons: the ActivitySim import could not convert left_a of annotate_persons", "left_b of", "left_c"):
+        assert row in problems
 
 
 def test_a_row_or_a_file_that_cannot_be_read_does_not_end_the_import(tmp_path):
@@ -76,7 +86,7 @@ def test_a_row_or_a_file_that_cannot_be_read_does_not_end_the_import(tmp_path):
     }
     models = ["initialize_landuse", "compute_disaggregate_accessibility", "school_location", "school_escorting"]
     report = variant(tmp_path, EXTENDED, models, files)
-    assert {(row.model, row.label) for row in report.rows} == {
+    assert left(report) == {
         ("annotate_proto_households", "urban"),
         ("annotate_landuse", "all of it"),
         ("annotate_persons_pupils", "all of it"),
@@ -196,6 +206,49 @@ def test_the_segments_of_a_location_model_are_those_with_an_id(tmp_path):
     assert "has nothing for the segment middle" in next(m.note for m in report.models if m.model == "school_location")
 
 
+def test_a_destination_without_logsum_settings_reads_its_logsums_as_0(tmp_path):
+    """LOGSUM_SETTINGS left blank: ActivitySim works out no logsum, and fills its columns with 0."""
+    destinations = ["workplace_location", "non_mandatory_tour_destination", "trip_destination"]
+    files = {f"{name}.yaml": theirs("prototype_mtc", f"{name}.yaml") for name in destinations}
+    files = {name: re.sub("LOGSUM_SETTINGS: .*", "LOGSUM_SETTINGS:", text) for name, text in files.items()}
+    report = variant(tmp_path, MTC, destinations, files)
+    for name in destinations:
+        made = model(tmp_path, name)
+        assert not {"logsums", "logsum_inputs"} & {*made} and "logsum." not in str(made)
+    assert "p.coef_mode_logsum * 0" in model(tmp_path, "workplace_location")["utilities"]
+    zeros = [note for note in report.notes if "without LOGSUM_SETTINGS (ActivitySim gives it 0): read as 0" in note]
+    assert [note.split(" without")[0] for note in zeros] == [
+        "workplace_location: reads mode_choice_logsum",
+        "non_mandatory_tour_destination: reads mode_choice_logsum",
+        "trip_destination: reads od_logsum",
+        "trip_destination: reads dp_logsum",
+    ]
+    assert not any("logsum" in str(problem) for problem in describe(tmp_path / "out").problems)
+
+
+@pytest.mark.slow
+def test_a_mode_choice_that_only_a_logsum_reads_is_a_spec_without_a_step(tmp_path):
+    """settings.yaml need not run it: ActivitySim reads the yaml that LOGSUM_SETTINGS names, whatever its name."""
+    work, school = (theirs("prototype_mtc", f"{name}_location.yaml") for name in ("workplace", "school"))
+    mode = theirs("prototype_mtc", "tour_mode_choice.yaml")
+    files = {
+        "workplace_location.yaml": work.replace("tour_mode_choice.yaml", "mode_to_work.yaml"),
+        "mode_to_work.yaml": mode.replace("walkThresh: 1.50", "walkThresh: 2.50"),
+        "school_location.yaml": school.replace("tour_mode_choice.yaml", "mode_to_school.yaml"),
+    }
+    report = variant(tmp_path, MTC, ["school_location", "workplace_location", "trip_destination"], files)
+    lines = {line.model: line for line in report.models}
+    for name in ("mode_to_work", "trip_mode_choice"):
+        assert model(tmp_path, name)["alternatives"] and lines[name].rows > 100 and lines[name].step == ""
+        assert lines[name].note.startswith("a spec that only logsums read")
+    package = yaml.safe_load((tmp_path / "out/packages/activitysim/package.yaml").read_text(encoding="utf-8"))
+    assert package["steps"]["models"] == ["school_location", "workplace_location", "trip_destination"]
+    constants = yaml.safe_load((tmp_path / "out/constants.yaml").read_text(encoding="utf-8"))
+    assert constants["walkThresh_mode_to_work"] == 2.5
+    assert report.not_imported == ["mode_to_school"] and "mode_to_school.yaml not found" in lines["mode_to_school"].note
+    assert not any("No such file" in str(problem) for problem in describe(tmp_path / "out").problems)
+
+
 def test_a_sample_keeps_its_own_coefficients(tmp_path):
     """A region may calibrate the sample's distance apart from the model's: the two were in one file, the model's."""
     name = "non_mandatory_tour_destination"
@@ -207,27 +260,26 @@ def test_a_sample_keeps_its_own_coefficients(tmp_path):
     assert [",-9.0" in file.read_text(encoding="utf-8") for file in files] == [False, True]
 
 
-def test_a_sample_with_the_models_terms_and_values_is_no_file_of_its_own(tmp_path):
+@pytest.mark.parametrize(
+    "less, more, sample",
+    [
+        ("", "", {}),
+        ("util_dist_2_5", "", {"leave_out": ["dist_2_5"]}),
+        ("", "left,,@df.age.rank(),1,1,1", {"spec": "school_location_sample.yaml"}),
+        ("", "near,,@_DIST<1,1,1,1", {"spec": "school_location_sample.yaml"}),
+    ],
+    ids=["the same rows", "a row less", "a row that could not be converted", "a row more"],
+)
+def test_a_sample_with_the_models_terms_and_values_is_no_file_of_its_own(tmp_path, less, more, sample):
     """The rows that it lacks are named under leave_out:, but for the logsum's. A row that could not be converted keeps
     the file, whose lint names it."""
-    head, *rows = theirs("prototype_mtc", "school_location_sample.csv").rstrip("\n").splitlines()
-    less = [row for row in rows if not row.startswith("util_dist_2_5")]
-    variants = {
-        "same": rows,
-        "less": less,
-        "bad": [*rows, "left,,@df.age.rank(),1,1,1"],
-        "more": [*rows, "near,,@_DIST<1,1,1,1"],
-    }
-    found = {}
-    for name, those in variants.items():
-        (tmp_path / name).mkdir()
-        text = "\n".join([head, *those])
-        report = variant(tmp_path / name, MTC, ["school_location"], {"school_location_sample.csv": text})
-        found[name] = {k: v for k, v in model(tmp_path / name, "school_location")["sample"].items() if k != "size"}
-        assert ("own spec" in report.models[-1].note) == ("spec" not in found[name])
-    draws = {"cap_at_available": True}
-    assert found["same"] == draws and found["less"] == {**draws, "leave_out": ["dist_2_5"]}
-    assert found["bad"] == found["more"] == {**draws, "spec": "school_location_sample.yaml"}
+    rows = theirs("prototype_mtc", "school_location_sample.csv").rstrip("\n").splitlines()
+    text = "\n".join([*(row for row in rows if not less or not row.startswith(less)), *([more] if more else [])])
+    report = variant(tmp_path, MTC, ["school_location"], {"school_location_sample.csv": text})
+    found = {k: v for k, v in model(tmp_path, "school_location")["sample"].items() if k != "size"}
+    assert found == {"cap_at_available": True, **sample}
+    line = next(m for m in report.models if m.model == "school_location")
+    assert ("own spec" in line.note) == ("spec" not in sample)
 
 
 def test_a_row_is_reported_under_the_file_that_it_is_in(tmp_path):
@@ -280,6 +332,77 @@ def test_an_interaction_of_cdap_keeps_its_number_where_a_term_has_its_name(tmp_p
     assert [e["rows"] for e in said["parameters"] if e["name"] == name] == [{"cdap": [f"{name}_interaction"]}]
 
 
+def test_a_term_of_cdap_reads_a_yes_or_no_as_a_no_for_those_a_model_did_not_choose_for(tmp_path):
+    """A blank here, and False in ActivitySim's table: each way to ask for it is one condition."""
+    spec = "cdap_indiv_and_hhsize1.csv"
+    asks = ["work_from_home == False", "work_from_home == 0", "~work_from_home", "@df.work_from_home < 1"]
+    asks += [
+        "@df.work_from_home.isin([0])",
+        "@~df.work_from_home.isna() & ~df.work_from_home",
+        "work_from_home != True",
+    ]
+    rows = "".join(f"\nAt work {i},{ask},,{i + 1},\n" for i, ask in enumerate(asks))
+    variant(
+        tmp_path, MTC, ["cdap"], {spec: theirs("prototype_mtc", spec) + rows + "\nAt home,work_from_home == True,,9,\n"}
+    )
+    terms = [u.partition(" * ")[2] for u in model(tmp_path, "cdap_indiv")["utilities"] if "work_from_home" in str(u)]
+    assert len(terms) == len(asks) + 1 and terms[-1] == "(chooser.work_from_home == True)"
+    m = {"model": "m", "unit": "persons", "alternatives": ["N"], "utilities": terms[:-1]}
+    persons = pl.DataFrame({"id": [1, 2, 3], "work_from_home": [True, False, None]})
+    got = compile_model(parse_spec(m), {}).bind(DataContext({"persons": persons}, {"persons": "id"}, {})).utilities()
+    assert got[:, 0].tolist() == [0, len(asks), len(asks)]
+
+
+@pytest.mark.parametrize("listed", [True, False], ids=["with keep_columns", "without"])
+def test_a_code_in_the_data_that_has_the_name_of_a_models_yes_or_no_stays_a_code(tmp_path, listed):
+    """No model of these configs writes transit_pass_ownership, so it is what persons.csv has. One writes free_parking_at_work."""
+    spec, settings = "cdap_indiv_and_hhsize1.csv", yaml.safe_load(theirs("prototype_mtc", "settings.yaml"))
+    persons = next(table for table in settings["input_table_list"] if table["tablename"] == "persons")
+    persons["keep_columns"].append("transit_pass_ownership")
+    if not listed:
+        del persons["keep_columns"]
+    files = {
+        "settings.yaml": yaml.dump({**settings, "models": ["free_parking", "cdap"]}),
+        spec: theirs("prototype_mtc", spec) + "\nA,transit_pass_ownership == 2,,7,\nB,free_parking_at_work == 0,,8,\n",
+    }
+    variant(tmp_path, MTC, [], files)
+    terms = [u.partition(" * ")[2] for u in model(tmp_path, "cdap_indiv")["utilities"][-2:]]
+    assert terms == ["(chooser.transit_pass_ownership == 2)", "((chooser.free_parking_at_work == True) == 0)"]
+
+
+def test_a_999_row_of_cdap_reads_a_blank_as_pandas_does(tmp_path):
+    spec, persons = "cdap_indiv_and_hhsize1.csv", "annotate_persons.csv"
+    files = {
+        spec: theirs("prototype_mtc", spec) + "\nOff,work_from_home != 1,,-999,\nOff,class_size < 20,-999,,\n",
+        persons: theirs("prototype_mtc", persons)
+        + '\n,class_size,"persons.ptype.map({6: 25, 7: 15})"\n,home,persons.work_from_home.fillna(0)\n',
+    }
+    variant(tmp_path, MTC, ["initialize_households", "cdap"], files)
+    rules = model(tmp_path, "cdap_indiv")["availability"]
+    assert rules["M"].endswith("not (not isnull(chooser.class_size) and chooser.class_size < 20)")
+    assert rules["N"] == "not ((not isnull(chooser.work_from_home) and chooser.work_from_home == True) != 1)"
+
+
+@pytest.mark.parametrize("filled", ["", ",home,persons.work_from_home.fillna(0)\n"], ids=["", "another row fills it"])
+@pytest.mark.parametrize("ask", ["work_from_home == 0", "~work_from_home", "@df.work_from_home < 1"])
+def test_a_999_row_of_cdap_closes_to_those_a_model_did_not_choose_for(tmp_path, ask, filled):
+    """ActivitySim has False for them. The rule left the alternative open, or stopped the run."""
+    spec, share, persons = "cdap_indiv_and_hhsize1.csv", "cdap_fixed_relative_proportions.csv", "annotate_persons.csv"
+    files = {
+        spec: theirs("prototype_mtc", spec) + f"\nOff,{ask},,-999,\n",
+        share: f"Description,Expression,M,N,H\nOut,{ask},1,0,1\nAt home,work_from_home,0,1,1\n",
+        persons: theirs("prototype_mtc", persons).rstrip("\n") + "\n" + filled,
+    }
+    variant(tmp_path, MTC, ["initialize_households", "cdap"], files)
+    people = pl.DataFrame({"id": [1, 2, 3], "ptype": [1, 1, 1], "work_from_home": [True, False, None]})
+    for name in ("cdap_indiv", "cdap_extra"):  # the members after the fifth have shares
+        rule = {"N": model(tmp_path, name)["availability"]["N"]}
+        m = {"model": "m", "unit": "persons", "alternatives": ["M", "N"], "utilities": ["0"], "availability": rule}
+        bound = compile_model(parse_spec(m), {}).bind(DataContext({"persons": people}, {"persons": "id"}, {}))
+        assert bound.avail[:, 1].tolist() == [True, False, False]
+
+
+@pytest.mark.slow  # the extended example's mode choices, for tours and for trips
 def test_the_modes_of_a_chauffeur_and_an_escortee_match_unless_the_mode_choice_says_not(tmp_path):
     yml = theirs("prototype_mtc_extended", "tour_mode_choice.yaml") + "FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH: False\n"
     models = ["school_escorting", "tour_mode_choice_simulate", "trip_mode_choice"]

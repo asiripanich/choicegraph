@@ -85,7 +85,9 @@ def _load(text: str, function: str) -> Callable:
     if (name, function) not in _LOADED:
         _cache.prune_once()
         _write(path, text)
-        os.utime(path)  # loaded now, for the pruning of kernels nobody loads
+        # Loaded now, for the pruning of kernels nobody loads. The time it was written stays: Numba before 0.68 compiles
+        # again when that moves.
+        os.utime(path, ns=(time.time_ns(), path.stat().st_mtime_ns))
         module = sys.modules.get(name)
         if module is None or getattr(module, "__file__", None) != str(path):  # one source may hold several functions
             found = importlib.util.spec_from_file_location(name, path)

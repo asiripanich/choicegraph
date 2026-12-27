@@ -32,7 +32,7 @@ def read_links(world, path: str | Path, zones=None, centroids: tuple[int, int] |
     zones' centroids are left out: no trip ends there, and paths would otherwise cut
     through them."""
     path = Path(path)
-    df = pl.read_parquet(path) if path.suffix == ".parquet" else pl.read_csv(path)
+    df = pl.read_parquet(path) if path.suffix == ".parquet" else pl.read_csv(path, infer_schema_length=None)
     columns = world.decl.entities["links"].columns
     missing = [c for c in columns if c not in df.columns and c != "weight"]
     if missing:

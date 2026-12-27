@@ -111,6 +111,24 @@ def test_the_first_change_is_where_the_saved_and_live_plans_part():
     assert runplan.first_change(was, {**was, "steps": ["p.a", "p.b", "p.c", "p.d"]}) is None  # a step added after
 
 
+def test_a_loop_put_over_steps_that_ran_is_a_change():
+    was = {"steps": ["p.a", "p.b", "p.c"], "loops": {}}
+    looped = {**was, "loops": {"l": _loop("p.b", "p.c")}}
+    assert runplan.compare(was, looped, 1) is None  # all of it is still to run
+    assert runplan.compare(was, looped, 2) == "loop l now goes over steps that already ran"
+    wider = {**was, "loops": {"l": _loop("p.a", "p.c")}}
+    assert runplan.compare(looped, wider, 1) == "loop l now goes over steps that already ran"
+
+
+def test_the_first_change_is_the_first_of_all_there_are():
+    steps = ["p.a", "p.b", "p.c", "p.d"]
+    was = {"steps": steps, "loops": {"late": _loop("p.c", "p.d")}}
+    both = {"early": _loop("p.a", "p.b"), "late": _loop("p.c", "p.d", 9)}
+    assert runplan.first_change(was, {"steps": steps, "loops": both}) == 0  # a new loop, before one that changed
+    settings = {"steps": [*steps[:3], "p.x"], "loops": {"early": _loop("p.a", "p.b", 9)}}
+    assert runplan.first_change({"steps": steps, "loops": {"early": _loop("p.a", "p.b")}}, settings) == 0
+
+
 def test_two_steps_of_a_package_may_not_share_a_label(tmp_path):
     pkg = tmp_path / "pkg"
     pkg.mkdir()

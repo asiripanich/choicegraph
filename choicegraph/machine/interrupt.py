@@ -4,7 +4,8 @@ Python turns Ctrl-C into a KeyboardInterrupt wherever the program is. When that 
 Python, the KeyboardInterrupt can come out as another error (its PanicException), or not at all. So while a command runs,
 `noted` keeps that Ctrl-C was pressed: the run stops at the next step (`check`), and whatever error ends it is read as
 the interrupt it was (`asked`). A library that AequilibraE brings along, cysignals, puts an answer to Ctrl-C of its own
-in place of Python's as it is imported: `check` puts ours back.
+in place of Python's as it is imported: `check` puts ours back. And when the program is in code that Python runs as it
+clears an object away, Python says that it ignored the KeyboardInterrupt and goes on: `noted` presses Ctrl-C again.
 
 The browser app stops a run that goes on in a process of its own (`apart`) or in another terminal (`stop`). Elsewhere than
 on Windows a signal does it. Windows has Ctrl-C for all the programs of one terminal only, so there a command that `noted`
@@ -18,6 +19,8 @@ import signal
 import subprocess
 import sys
 import threading
+import time
+from _thread import start_new_thread
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from functools import partial
@@ -38,6 +41,17 @@ def answer() -> Any:
     return signal.default_int_handler if _of_a_library() else signal.getsignal(signal.SIGINT)
 
 
+def _again() -> None:
+    """Press Ctrl-C again, from a thread of its own: by then the main thread is past what ignored the first."""
+    time.sleep(0.01)
+    if _note is None:
+        return  # the command is over
+    if sys.platform == "win32":
+        signal.raise_signal(signal.SIGINT)
+    else:  # to the main thread, which it wakes from a wait
+        signal.pthread_kill(threading.main_thread().ident or 0, signal.SIGINT)
+
+
 @contextmanager
 def noted() -> Iterator[None]:
     """Keep whether Ctrl-C is pressed in the block; what it did before, it still does."""
@@ -53,8 +67,17 @@ def noted() -> Iterator[None]:
         _asked = True
         before(number, frame)
 
+    told = sys.unraisablehook
+
+    def ignored(what: Any) -> None:
+        if issubclass(what.exc_type, KeyboardInterrupt):
+            start_new_thread(_again, ())  # no threading.Thread, whose locks the main thread may hold here
+        else:
+            told(what)
+
     _note = note
     signal.signal(signal.SIGINT, note)
+    sys.unraisablehook = ignored
     try:
         if sys.platform == "win32":
             from . import win32
@@ -65,6 +88,7 @@ def noted() -> Iterator[None]:
             yield
     finally:
         signal.signal(signal.SIGINT, before)
+        sys.unraisablehook = told
         _asked, _note = False, around
 
 

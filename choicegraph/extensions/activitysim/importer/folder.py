@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
-import yaml
+
+from choicegraph._yaml import to_yaml
 
 from ...._yaml import with_names
 from .annotate import LINKS
@@ -48,7 +49,7 @@ class _Yaml:
 
 
 def _folded(body: dict) -> str:
-    return yaml.dump(body, sort_keys=False, width=110)
+    return to_yaml(body)
 
 
 def _said_once(body: dict, name: str) -> dict:
@@ -109,6 +110,12 @@ class ModelsFolder:
                 content.write_csv(folder / name)
 
     # ---- what the specs need of each other
+    def missing_logsums(self) -> dict[str, str]:
+        """The mode choices that the specs compute logsums with and that no model has added -> the table of their choosers."""
+        bodies = [spec.body for spec in self._specs.values()]
+        asked = {Path(str(file)).stem: body["unit"] for body in bodies for file in (body.get("logsums") or {}).values()}
+        return {name: unit for name, unit in asked.items() if name not in self._specs}
+
     def complete(self, tables: Tables, steps: list[dict]) -> list[str]:
         """Finish the specs and the tables' columns, once every model is here, and put the settings of the steps with
         their files. Returns the names that package.yaml lists the steps by."""

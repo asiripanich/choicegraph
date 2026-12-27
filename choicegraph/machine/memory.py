@@ -173,6 +173,17 @@ def machine_gb() -> float | None:
     return total
 
 
+def _file_cache(stat: Path) -> int:
+    """Bytes of the container's use that are cache of files, which the system drops when a program needs the memory (not
+    shared memory, nor what is locked): of memory.stat, where version 1 of cgroups gives a container's as total_...; 0
+    when it does not say."""
+    try:
+        said = dict(line.split() for line in stat.read_text(encoding="utf-8").splitlines())
+        return sum(int(said.get(f"total_{name}", said.get(name, 0))) for name in ("inactive_file", "active_file"))
+    except (OSError, ValueError):
+        return 0
+
+
 def available_gb() -> float | None:
     """The memory free for new work right now, GB, as the OS reports it as available (page cache that can be
     dropped counts), and within the container's limit when there is one. None when it cannot be read."""
@@ -195,7 +206,9 @@ def available_gb() -> float | None:
             try:
                 cap = Path(limit).read_text(encoding="utf-8").strip()
                 if cap.isdigit() and int(cap) < 1 << 60:
-                    free = min(free, (int(cap) - int(Path(used).read_text(encoding="utf-8").strip())) / 1e9)
+                    held = int(Path(used).read_text(encoding="utf-8").strip())
+                    held -= min(held, _file_cache(Path(used).with_name("memory.stat")))
+                    free = min(free, (int(cap) - held) / 1e9)
             except (OSError, ValueError):
                 continue
         return max(free, 0.0)

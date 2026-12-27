@@ -206,6 +206,24 @@ def test_changes_made_before_the_app_started_are_listed_and_a_revert_can_leave_t
     assert listed(again) == {} and not (again.root / CSV).exists()
 
 
+def test_a_tab_before_a_comment_which_a_run_reads_is_no_trouble_to_the_app(ws):
+    """Lint and a run read YAML with libyaml, which takes a tab after a value; so does everything the app does."""
+    ws.edit(MODE, None, "set_term", {"index": 3, "text": "p.b_pass * transit_pass * 2"})
+    spec, project = ws.root / SPEC_FILE, ws.root / "project.yaml"
+    spec.write_text(spec.read_text().replace("  walk: od.dist <= 3\n", "  walk: od.dist <= 3\t# km\n"))
+    project.write_text("name: child\t\nextends: ../city\t# the starter\n")
+    again = Workspace(ws.root)
+    assert again.project()["problems"] == [] and "\t# km" in spec.read_text()
+
+    assert listed(again) == {MODE: ["term 4"]}
+    set_number(again, "b_cost", "-9")
+    again.edit(ACCESS, None, "set_setting", {"key": "purposes", "value": "[work]"})
+    again.edit(ACCESS, None, "take_out_step", {})
+    assert listed(again) == {MODE: ["term 4", "b_cost"], ACCESS: ["in the run"]}
+    again.undo({"all": True})
+    assert listed(again) == {} and project.read_text() == "name: child\t\nextends: ../city\t# the starter\n"
+
+
 def test_a_moved_step_in_the_projects_own_package_is_a_change_of_the_run_order(tmp_path):
     ws = Workspace(copy_city(tmp_path / "city"))
     ws.edit(ACCESS, None, "take_out_step", {})
@@ -698,6 +716,33 @@ def test_a_revert_of_everything_puts_back_what_is_in_no_list_too(tmp_path, ws, o
     assert files_in(ws.root) == before  # the comment is there, and a copy that says nothing of its own is not
     ws.undo({"bring_back": True})
     assert files_in(ws.root) == edited
+
+
+@pytest.mark.parametrize(
+    "own, what", [(own, w) for own in (False, True) for w in ({"all": True}, {"all": True, "made_here": True})]
+    + [(False, {"step": MODE})]
+)  # fmt: skip
+def test_a_revert_puts_back_the_numbers_of_a_step_that_was_taken_out_too(tmp_path, ws, own, what):
+    if own:
+        ws = Workspace(copy_city(tmp_path / "own"))
+    before = files_in(ws.root)
+    set_number(ws, "b_cost", "-9")
+    ws.edit(MODE, None, "take_out_step", {})
+    assert [c["kind"] for c in items_of(ws)] == ["place"]  # the list is of the steps in the run
+    edited = files_in(ws.root)
+    ws.undo(what)
+    assert items_of(ws) == [] and files_in(ws.root) == before
+    ws.undo({"bring_back": True})
+    assert files_in(ws.root) == edited
+
+
+def test_a_revert_leaves_what_a_step_that_was_taken_out_said_before_the_app_started(ws):
+    set_number(ws, "b_pass", "3")
+    again = Workspace(ws.root)
+    set_number(again, "b_cost", "-9")
+    again.edit(MODE, None, "take_out_step", {})
+    again.undo({"all": True})
+    assert listed(again) == {MODE: ["b_pass"]}
 
 
 def test_a_revert_of_everything_keeps_what_was_put_back_as_the_starter_has_it(ws):

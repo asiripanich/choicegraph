@@ -16,7 +16,7 @@ entities:
     as: person
     links:
       household: {to: households}
-      work_zone: {to: zones}
+      work_zone: {to: zones, missing: ok}  # who works
     derived:
       licensed_adult: age >= 17 and has_licence
       has_transit_pass: age < 26 or age >= 65

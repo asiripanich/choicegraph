@@ -5,10 +5,12 @@ import json
 import pytest
 
 from choicegraph.cli import main
+from choicegraph.core.lint import graph
+from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from choicegraph.ui.results import read_csv
 from choicegraph.ui.workspace import Workspace
-from citydata import copy_loop
+from citydata import copy_city, copy_loop
 
 OPT = ["--option", "households=300", "-q", "--no-compile"]
 
@@ -38,6 +40,31 @@ def test_one_run_has_its_steps_summaries_and_what_an_edit_made_stale(two):
     assert two.run("dearer")["stale"] == []
     with pytest.raises(SpecError, match="no saved run"):
         two.run("nothing")
+
+
+def test_a_run_is_compared_with_the_graph_of_its_own_flow_and_scenario(tmp_path, monkeypatch):
+    """The app holds the project's graph, and makes none for a run that it is the graph of: that takes the most time."""
+    root = copy_city(tmp_path / "city", "travel", "landuse")
+    project = root / "project.yaml"
+    flows = "run: {day: [travel], all: [travel, landuse]}"
+    project.write_text(project.read_text().replace("run: [travel, landuse]", flows))
+    (root / "scenarios").mkdir()
+    (root / "scenarios/dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
+    (root / "scenarios/dear.csv").write_text("name,value\nb_cost,-0.9\n")
+    for name, how in {"day": [], "all": ["--flow", "all"], "dear": ["--scenario", "dear"]}.items():
+        assert main(["run", str(root), "--name", name, *how, *OPT]) == 0
+    csv = root / "packages/travel/models/tour_mode.csv"
+    csv.write_text(csv.read_text().replace("b_cost,,-0.35,", "b_cost,,-0.7,"))
+    now = {name: [s.to_json() for s in status(root / "runs" / name).stale] for name in ("day", "all", "dear")}
+    assert "landuse.firm_location" in [s["step"] for s in now["all"]]  # a step that the flow of the app has not
+
+    ws, made = Workspace(root), []
+    ws.state()
+    describe = graph.describe
+    monkeypatch.setattr(graph, "describe", lambda *a, **k: made.append(k) or describe(*a, **k))
+    assert ws.run("day")["stale"] == now["day"] and made == []
+    assert ws.run("all")["stale"] == now["all"] and ws.run("dear")["stale"] == now["dear"]
+    assert [(k["flow"], k["scenario"]) for k in made] == [("all", None), ("day", "dear")]
 
 
 def test_a_run_that_was_killed_can_be_opened(two):

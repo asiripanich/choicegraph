@@ -173,7 +173,7 @@ def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, 
         path = ctx.file(rel)
         if path is None:
             raise SpecError(f"{where}: templates: {rel} is not in the package, beside the file that names it")
-        read[name] = pl.read_csv(Path(path), comment_prefix="#")
+        read[name] = pl.read_csv(Path(path), comment_prefix="#", infer_schema_length=None)
     order = _order(decl, read, link.source, where)
     owner: dict[str, pl.DataFrame] = {}
     new_key: dict[str, pl.DataFrame] = {}  # (origin, template key) -> new key

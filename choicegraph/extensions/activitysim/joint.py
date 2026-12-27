@@ -355,7 +355,7 @@ class BoundJoint:
         self.A = len(sp.member_alternatives)
         # member utilities (n_modelled x A), -inf where unavailable
         ids = {**ctx.ids}
-        mctx = ctx.with_table(
+        mctx = ctx.with_choosers(
             compiled.member.spec.choosers, self.modelled, ids.get(compiled.member.spec.choosers, sp.member)
         )
         self._member_bound = compiled.member.bind(
@@ -364,7 +364,7 @@ class BoundJoint:
         self.member_utilities = self._member_bound.utilities()
         self.option_utilities = None  # (n_modelled x A): the group option's member terms
         if compiled.option is not None:
-            octx = ctx.with_table(
+            octx = ctx.with_choosers(
                 compiled.option.spec.choosers, self.modelled, ids.get(compiled.option.spec.choosers, sp.member)
             )
             self.option_utilities = compiled.option.bind(
@@ -607,7 +607,7 @@ class BoundJoint:
     def _overflow_bound(self):
         ov = self.compiled.overflow
         assert ov is not None  # __init__ refuses overflow members without a model for them
-        octx = self.ctx.with_table(
+        octx = self.ctx.with_choosers(
             ov.spec.choosers, self.overflow_members, self.ctx.ids.get(ov.spec.choosers, self.spec.member)
         )
         return ov.bind(octx, self.overflow_members, apply_filter=False)

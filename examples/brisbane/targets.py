@@ -1,4 +1,5 @@
-"""What the models are calibrated to: the survey of 2025 and 2026, counted by the summaries that every run writes.
+"""What the models are calibrated to: the survey of 2025 and 2026, counted by the summaries that every run writes. Only the cars of
+a household are of the census: it counted them in every home, and the survey hears from too few homes with three cars or more.
 
     uv run --extra aequilibrae python examples/brisbane/targets.py [--work FOLDER]
 
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import census
 import polars as pl
 import yaml
 
@@ -65,15 +67,20 @@ def target(table: pl.DataFrame, per_record: float) -> pl.DataFrame:
     return out
 
 
-def write(kept: Path, home: Path) -> None:
+def write(work: Path, home: Path) -> None:
     """The two parts of the base year, and the target files of every calibration."""
-    split(kept, home / "survey")
+    split(work / "base_year", home / "survey")
     tables = counted(home / "survey", "calibrate")
     w = pl.read_parquet(home / "survey/calibrate/households.parquet")["weight"]
     per_record = (w**2).sum() / w.sum()  # more than the mean weight: a survey of uneven weights knows less
+    zones, homes = (pl.read_parquet(home / "project/inputs" / f"{name}.parquet") for name in ("zones", "households"))
+    cars = census.cars(zones, pl.read_parquet(work / "census.parquet"), homes)
+    cars = cars.with_columns((pl.col("target") * 1e5).floor() / 1e5)
     for file in sorted((home / "calibrated/calibrations").glob("*/calibration.yaml")):
         names = yaml.safe_load(file.read_text(encoding="utf-8"))["targets"]
         made = {name: target(tables[name], per_record) for name in names}
+        if "cars" in made:
+            made["cars"] = cars
         for name, table in made.items():
             table.write_csv(file.parent / f"{name}.csv")
         print(f"{file.parent.name}: {sum(map(len, made.values()))} numbers in {len(made)} files")
@@ -82,4 +89,4 @@ def write(kept: Path, home: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--work", type=Path, default=HERE / "work", help="the folder that build.py worked in")
-    write(parser.parse_args().work / "base_year", HERE)
+    write(parser.parse_args().work, HERE)

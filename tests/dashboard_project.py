@@ -23,7 +23,7 @@ entities:
     key: person_id
     as: person
     attrs: {age: {unit: years}, worker: {}, ptype: {codes: {1: works, 2: studies, 3: at home}}}
-    links: {household: {to: households, back: members}, work_zone: {to: zones}}
+    links: {household: {to: households, back: members}, work_zone: {to: zones, missing: ok}}
   tours:
     key: tour_id
     as: tour

@@ -103,8 +103,11 @@ def _split_target(text: str, where: str) -> tuple[str, str | None]:
     if not m:
         raise SpecError(f"{where}: expected entity or entity[filter], got {text!r}")
     f = m.group(2)
-    if f is not None:
-        cexpr.parse(f, where)
+    if f is not None and (counts := cexpr.aggregates(cexpr.parse(f, where))):
+        raise SpecError(
+            f"{where}: a filter cannot count or sum other rows: {ast.unparse(counts[0])!r}; make it a derived column of "
+            f"{m.group(1)} in entities.yaml and filter on that"
+        )
     return m.group(1), f
 
 
@@ -161,7 +164,7 @@ def _entity_spec(
 
     def rewritten(text: str, at: str) -> str:
         try:
-            tree = ast.parse(" ".join(text.split()), mode="eval").body
+            tree = ast.parse(cexpr.one_line(text), mode="eval").body
         except SyntaxError as exc:
             raise SpecError(f"{at}: cannot parse: {exc.msg}") from None
         return ast.unparse(rw.visit(tree))
@@ -239,6 +242,16 @@ def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world)
     return table
 
 
+def _passing(ctx: StepContext, entity: str, table: pl.DataFrame, keep: str | None) -> pl.DataFrame:
+    """The rows of the entity that pass a filter, which may read through links (home.cbd == 1)."""
+    if keep is None:
+        return table
+    world, tree = ctx.project.world, cexpr.parse(keep)
+    read = table.with_columns(world.snapshot().path_values(entity, table, cexpr.paths(tree), ctx.table).values())
+    kept = read.filter(cexpr.to_polars(tree, schema=read.schema, constants=world.decl.constants))
+    return kept.select(table.columns)
+
+
 def inputs(
     ctx: StepContext, model: EntityChoice, only: pl.DataFrame | None = None
 ) -> tuple[DataContext, pl.DataFrame, pl.DataFrame]:
@@ -250,12 +263,8 @@ def inputs(
     choosers, alternatives = ctx.table(model.chooser), ctx.table(model.alternatives)
     if only is not None:
         choosers = choosers.join(only, on=world.decl.entities[model.chooser].key, how="semi", maintain_order="left")
-    choosers, alternatives = (
-        table
-        if keep is None
-        else table.filter(cexpr.to_polars(cexpr.parse(keep), schema=table.schema, constants=world.decl.constants))
-        for table, keep in ((choosers, model.chooser_filter), (alternatives, model.alt_filter))
-    )
+    choosers = _passing(ctx, model.chooser, choosers, model.chooser_filter)
+    alternatives = _passing(ctx, model.alternatives, alternatives, model.alt_filter)
     if not alternatives.height:
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
@@ -265,6 +274,16 @@ def inputs(
     return data, choosers, alternatives
 
 
+def _amounts(told: str, column: str, table: pl.DataFrame, entity: str, ids: np.ndarray) -> np.ndarray:
+    """The column of a shadow_pricing: demand or supply, which has an amount for every row."""
+    amounts = table[column].to_numpy().astype(float)
+    bad = ids[~(np.isfinite(amounts) & (amounts >= 0))]
+    if len(bad):
+        some = ", ".join(map(str, bad[:5].tolist())) + (", ..." if len(bad) > 5 else "")
+        raise DataError(f"{told}: {column} is missing, infinite or below 0 for {len(bad):,} {entity}, e.g. ids {some}")
+    return amounts
+
+
 def prices(
     model: EntityChoice, bound: BoundModel, alternatives: pl.DataFrame, how: Solve, start: np.ndarray | None = None
 ) -> CapacityResult:
@@ -272,11 +291,13 @@ def prices(
     (the spec's shadow_pricing:). start: the constants to start from (default: 0)."""
     cap = model.shadow_pricing
     assert cap is not None  # the caller asks only for a spec that has the block
-    size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else 1.0
+    where, size = f"{model.name}.shadow_pricing", np.ones(len(bound.ids))
+    if cap.demand:
+        size = _amounts(f"{where}.demand", cap.demand, bound.choosers, model.chooser, bound.ids)
     found = balance(
         bound.utilities(),
         size * weights_of(bound),
-        alternatives[cap.supply].to_numpy().astype(float),
+        _amounts(f"{where}.supply", cap.supply, alternatives, model.alternatives, bound.alt_ids),
         cap.balance,
         damping=how.damping,
         tol=how.tolerance,

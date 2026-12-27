@@ -133,7 +133,7 @@ def make_tours(step):
 | `step.world.update / remove` | set columns of rows (rows keep their places), or remove rows and the links to them |
 | `step.world.link / unlink` | set or clear links, named by entity and link: `tours.person` |
 | `step.new_keys(name, parents)` | keys for new rows made from parent rows, one per parent key |
-| `step.world.new_keys(name, n)` | the next unused keys, for new rows with no parent |
+| `step.world.new_keys(name, n)` | the next unused keys, for new rows of a table that no household has a part in, such as firms |
 | `step.draw(name, keys)` | keyed random numbers, one per key |
 | `step.attach(name, table)` | add columns to the entity for the rest of the run, matched by its key; the world does not store them. A column that `entities.yaml` declares is stored, so the derived columns over it follow. Rows the table does not have keep what the column held, so the values must be of the same sort: text in some rows and numbers in others is an error |
 | `step.publish(measure, table)` | publish a measure for other packages |
@@ -168,7 +168,14 @@ by key.
   up to ten million (tours, their subtours, their trips).
 
 `step.world.new_keys(name, n)` gives the next unused keys. They depend on how many rows
-came before, so use them only for rows with no parent, such as a new household.
+came before, so use them only for a table that is not linked to households, such as a new firm.
+A run in blocks refuses them for households, persons, tours and trips: each block would count on
+from its own last key, and the first new row of two blocks would be one. The run then goes in
+one piece, unless you ask for blocks.
+
+A new household takes its key from the person who starts it, above every key of the file:
+`10**9 + persons["person_id"]`. `step.new_keys("households", ...)` could give it the key of a
+household that is there, and stops the run when it does.
 
 choicegraph tells the two forms apart by the first argument's name: a table under
 `reads:` makes a table step, anything else (`step`) a step-object step.
@@ -207,7 +214,7 @@ A step can run a model again for the rows it failed on, or work out the logsums 
 | `other.run(model, compiled, rows)` | choose for these rows of the model's choosers; nothing is logged or written |
 | `step.record(result, name)` | log what was chosen under this name (with `log` under `writes:`) |
 | `step.sandbox()` | a project with the same packages, seed and skims and an empty world: add made-up rows to `sandbox.world` and call its models, leaving this run's tables and log alone |
-| `step.team` | the processes that share the households of a [large run](https://cg.amarin.dev/stable/workers-memory-chunks.html): `step.team.sum("demand", array)` adds an array up over all of them, and gives it back when there is one |
+| `step.team` | the processes that share the households of a [large run](https://cg.amarin.dev/stable/workers-memory-chunks.html): `step.team.sum("demand", array)` adds an array up over all of them, and gives it back when there is one. `step.team.divide("access", zones.height, fn)` is `fn(rows)`, an array for a slice of the zones, for every zone: each process works out a share |
 | `step.streams` | the run's random numbers by name: `step.streams.step("my_model").uniform(keys)`, for a model kind that draws itself |
 
 A model draws the same number for a chooser each time it runs, so a second try for the same rows needs draws of its

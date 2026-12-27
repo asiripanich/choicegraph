@@ -365,8 +365,7 @@ def through_the_day(check: pl.DataFrame) -> None:
     )
 
 
-MEASURES = {
-    "cars": "cars of a household",
+MEASURES = {  # not the cars of a household, which are calibrated to the census
     "days_at_home": "days a week at home",
     "km_to_work": "distance to work",
     "km_to_school": "distance to school",
@@ -410,7 +409,7 @@ def nearer(before: pl.DataFrame, after: pl.DataFrame) -> None:
         "nearer",
         foot + 32,
         "How far from 1,500 households that no model has seen",
-        "For fifteen things that are counted, how much of the run differs from the households kept aside, before and after the calibration",
+        "For fourteen things that are counted, how much of the run differs from the households kept aside, before and after the calibration",
         out,
     )
 

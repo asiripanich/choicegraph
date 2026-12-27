@@ -96,7 +96,11 @@ sequence:
   rounds: tour_num                  # first tours for everyone, then second tours
   timetable: person                 # whose windows each choice fills
   carry: [start, end]               # seen by the next round as start_previous, end_previous
+  keep: [start, end, duration]      # written to the tours, for the models after this one
 ```
+
+Without `keep:`, only the choice log and the person's windows know what was chosen: the tours' own columns stay
+as they were, and `choicegraph lint` says so in a note when tours declares any of them.
 
 Each choice changes the windows the next one sees, so scheduling and group choices
 run as micro simulation.

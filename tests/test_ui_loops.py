@@ -58,6 +58,14 @@ def test_a_loop_without_until_gets_one_under_max_iterations():
     assert limit(empty, "demand_change", 0.02) == BLOCK.replace("0.01}   ", "0.02} ")
 
 
+def test_a_tab_before_a_comment_which_a_run_reads_stops_no_edit():
+    tabs = BLOCK.replace("   #", "\t#")
+    assert limit(tabs, "max_iterations", 25) == tabs.replace("10\t# at most", "25\t# at most")
+    assert limit(tabs, "demand_change", None) == tabs.replace("{demand_change: 0.01}", "{}")
+    deep = DEEP.replace("   #", "\t#")
+    assert limit(deep, "demand_change", 0.2, "main") == deep.replace("0.01", "0.2")
+
+
 def test_a_number_that_another_place_reads_through_an_alias_is_refused():
     body = BLOCK.replace("max_iterations: 10", "max_iterations: &n 10") + "seed: *n\n"
     with pytest.raises(EditError, match="by hand"):
@@ -119,6 +127,20 @@ def test_a_wrong_number_and_one_that_changed_meanwhile_are_refused(city):
     with pytest.raises(EditError, match="changed in the file while you typed: it is 12 now"):
         put(ws, "max_iterations", "3", was="10")
     assert (city / "project.yaml").read_bytes() == before
+
+
+def test_a_number_typed_over_one_that_was_just_saved_is_no_change_of_the_file_meanwhile(city):
+    """The page says what the box held, which is what was typed there: the file has 0.005 for 0.5 %."""
+    ws = Workspace(city)
+    put(ws, "demand_change", "0.5 %", was="5")
+    put(ws, "demand_change", "0.60", was="0.5 %")
+    put(ws, "demand_change", "", was="0.60")
+    put(ws, "demand_change", "1", was="")
+    put(ws, "max_iterations", "07", was="12")
+    put(ws, "max_iterations", "8", was="07")
+    assert boxes(ws) == ("8", "1", None)
+    with pytest.raises(EditError, match="changed in the file while you typed: it is 1 now"):
+        put(ws, "demand_change", "2", was="")
 
 
 def test_a_hand_edit_beside_stays_when_the_apps_is_taken_back(city):

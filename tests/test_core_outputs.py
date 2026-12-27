@@ -21,7 +21,8 @@ from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.core.steps.outputs import parse_tables
-from citydata import copy_loop
+from citydata import add_step, copy_city, copy_loop
+from projects import write_project
 
 STEP = """  - stage: outputs
     use: activitysim.write_tables
@@ -174,6 +175,81 @@ def test_the_tables_are_the_same_in_any_number_of_chunks(tmp_path, chunk_mb):
         a, b = read(one, name), read(many, name)
         key = a.columns[0]
         assert_frame_equal(a.sort(key), b.sort(key))
+
+
+PEOPLE = """entities:
+  households: {key: household_id}
+  persons: {key: person_id, links: {household: {to: households}}}
+  tours: {key: tour_id, attrs: [kind], links: {person: {to: persons}}}
+  trips: {key: trip_id, links: {person: {to: persons}, tour: {to: tours}}, derived: {kind: tour.kind}}
+"""
+
+TRIPS = """import polars as pl
+
+
+def build(world, households=None, **_):
+    keys = list(range(1, 41))
+    world.add("households", pl.DataFrame({"household_id": keys}))
+    world.add_rows("persons", pl.DataFrame({"person_id": keys}), {"household": keys})
+    world.add_rows("tours", pl.DataFrame({"tour_id": keys, "kind": keys}), {"person": keys})
+    world.add_rows("trips", pl.DataFrame({"trip_id": keys}), {"tour": keys})
+"""
+
+
+def test_a_trip_that_names_its_tour_alone_is_written_with_what_it_reads_of_the_tour(tmp_path):
+    proj = write_project(tmp_path / "trips", TRIPS, PEOPLE, STEP.format(more=", chunk_mb: 0.01"))
+    (proj / "packages" / "travel" / "tables.yaml").write_text("trips: all\n")
+    run(proj, tmp_path / "out")
+    assert read(tmp_path / "out", "trips").sort("trip_id")["kind"].to_list() == list(range(1, 41))
+
+
+PAIRS = """import polars as pl
+
+
+def build(world, households=None, **_):
+    keys = pl.Series(range(1, 41))
+    world.add("households", pl.DataFrame({"household_id": keys}))
+    world.add("zones", pl.DataFrame({"zone_id": keys}))
+    of = {"household": keys, "zone": [min(k, 41 - k) for k in keys]}
+    world.add_rows("persons", pl.DataFrame({"person_id": keys, "age": keys}), of)
+"""
+
+
+@pytest.mark.parametrize("column", ["others", "zone.years", "zone.old"])
+def test_a_table_counts_the_people_of_a_zone_whatever_chunk_they_are_in(tmp_path, column):
+    """Two persons live in each zone, in two households of two chunks. By a derived column, and by a path."""
+    people = """entities:
+  households: {key: household_id}
+  persons:
+    key: person_id
+    attrs: [age]
+    links: {household: {to: households}, zone: {to: zones, back: people}}
+    derived: {others: zone.years - age}
+  zones: {key: zone_id, derived: {years: "sum(people, age)", old: years > 40}}
+"""
+    proj = write_project(tmp_path / "pairs", PAIRS, people, STEP.format(more=", chunk_mb: 0.0001"))
+    tables = f"persons: {{columns: [person_id, {{found: {column}}}], only: true}}\n"
+    (proj / "packages" / "travel" / "tables.yaml").write_text(tables)
+    run(proj, tmp_path / "out")
+    wanted = {"others": range(40, 0, -1), "zone.years": [41] * 40, "zone.old": [True] * 40}[column]
+    assert read(tmp_path / "out", "persons").sort("person_id")["found"].to_list() == list(wanted)
+
+
+def test_status_lists_the_final_tables_when_a_step_that_writes_the_end_of_a_path_changes(tmp_path):
+    """Though the file writes no table of households."""
+    move = "  - python: steps.move\n    reads: [households, zones]\n    writes: [households.home_zone]\n    with: {to: 0}\n"
+    code = (
+        "\n\ndef move(step):\n"
+        "    ids = step.table('households')['hh_id']\n"
+        "    step.world.link('households.home_zone', ids, pl.repeat(step.table('zones')['zone_id'][step.options['to']], len(ids), eager=True))\n"
+    )
+    proj = add_step(copy_city(tmp_path / "city"), move, code)
+    with_tables(proj, "persons: {columns: [person_id, {zone: household.home_zone}], only: true}\n")
+    run(proj, tmp_path / "out")
+    assert read(tmp_path / "out", "persons")["zone"].n_unique() == 1 and not status(tmp_path / "out").stale
+    package = proj / "packages" / "travel" / "package.yaml"
+    package.write_text(package.read_text().replace("{to: 0}", "{to: 1}"))
+    assert {s.step: s.reason for s in status(tmp_path / "out").stale}["write_tables"] == "after move"
 
 
 @pytest.mark.slow

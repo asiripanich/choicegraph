@@ -152,6 +152,20 @@ def test_a_changed_target_starts_from_the_shifts_there_were(two, capsys):
     assert _stopped(two) is None
 
 
+def test_one_that_starts_over_keeps_its_own_values_before(two):
+    """And not those of the calibration that it carried on from: here of more households."""
+
+    def before():
+        watched = pl.read_csv(two / "runs" / "modes" / "calibration" / "watch" / "modes_by_income.csv")
+        return watched.select("income_group", "tour_mode", "count_before").rows()
+
+    resume = ["calibrate", "modes", str(two), "--resume", "--passes"]
+    assert main([*resume, "1", "--option", "households=150"]) == 0  # other options, so it starts over
+    of_150 = before()
+    assert main([*resume, "2"]) == 0
+    assert before() == of_150
+
+
 def test_shifts_already_accepted_are_not_added_twice(two, capsys):
     assert main(["calibrate", "modes", str(two), "--accept"]) == 0
     said = "the coefficients its shifts move are not the ones it started from (accepted since, or edited)"

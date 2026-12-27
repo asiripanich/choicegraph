@@ -208,6 +208,11 @@ m = choicegraph.load("runs/base").model("tour_mode")
 m.check(by="period")  # period, alternative, analytic, simulated, z
 ```
 
+`by` takes any column of the chooser table, also one that the model does not read, such as the income that a mode
+choice leaves out. The choosers with an empty cell are a group of their own. Only a column with the name of one of the
+result's own is refused: `alternative`, `analytic`, `simulated` or `z` here, `alternative`, `weight` or `share` in
+`shares()`. Group by a [derived column](../concepts/entities.md) with the same values instead.
+
 A micro run draws one alternative per chooser, so the count an alternative gets in a
 group is a sum of independent draws, with variance the sum of weight² × p × (1 − p). `z`
 is the simulated share minus the analytic one, over that spread: about 1 in size for a
@@ -284,18 +289,21 @@ $ choicegraph run --from runs/ck --out runs/rest
   so one checkpoint can be resumed again and again, for example with
   another coefficient file for the steps still to run. Without `into` the rest goes to a
   temporary folder.
-- **Only `resume` runs on.** `choicegraph.load` reads a checkpoint without the checks below, so what it
-  gives can be looked at and called, not run.
+- **Only `resume` runs on.** `choicegraph.load` reads a checkpoint without the checks below, with the packages that
+  the run had, so what it gives can be looked at and called, not run.
 - **What the saved steps read must be as it was.** A checkpoint records a hash of each
   file a step it holds the result of read: the spec, the coefficient CSV of the model and
-  of every model it reads (`logsums:`, `sample:`), and the Python modules it names
-  (`prepare: python`, `then:`, a python step). It records the step's settings and the constants its
-  models read as well. A resume refuses when one changed or is
+  of every model it reads (`logsums:`, `sample:`) or runs (`step.sandbox()`, `step.other_step()`), and the Python modules
+  it names (`prepare: python`, `then:`, a python step). It records the step's settings and the constants it
+  reads as well, in its models and in the formulas of the derived columns they read (for a step with a `prepare: python`
+  function, which may read any column, those in the formulas of every table). A resume refuses when one changed or is
   gone, and names the file and the step. Files only steps still to run read may change:
   that is what a checkpoint is for. A run order or step list that changed before the
-  checkpoint is refused too, and so is a setting of the whole run in `project.yaml`, such as `seed:`,
+  checkpoint is refused too, and so is a package added to `run:` that declares a table or a column the checkpoint does
+  not have, as a run reads its tables when it starts (one that declares none runs with the rest), and a setting of the whole run in `project.yaml`, such as `seed:`,
   `method:`, `options:`, `inputs:` or `skims:`, unless the command gave it.
-- **Not covered:** `entities.yaml`, and what is in the input data. A skim store that was changed or made again, and a
+- **Not covered:** what `entities.yaml` declares, and what is in the input data. After an edit to a derived column the
+  resume runs, and [`choicegraph status`](../cli.md#status) lists the saved steps that read the column as it was, or may have. A skim store that was changed or made again, and a
   skim version that the run wrote and that is gone or differs, are a warning, not a refusal.
 - **What the run keeps** is up to `project.yaml` as it is now ([`save:`](../concepts/packages.md#what-a-run-keeps)),
   where the command did not say. A checkpoint itself always has its tables and choices, also with

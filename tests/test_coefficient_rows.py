@@ -148,6 +148,11 @@ def test_a_row_given_under_two_models_of_a_file_is_an_error(tmp_path, parent):
         ({"tour_mode": "name,value\nb_cots,-0.7\n"}, "no coefficient 'b_cots'; did you mean 'b_cost'?"),
         ({"tour_mod": "name,value\nb_cost,-0.7\n"}, "the project has no model tour_mod; closest: tour_mode"),
         ({"tour_mode": "name,value\nsample.b_cost,1\n"}, "no model 'sample' that it reads"),
+        (
+            {"tour_mode": "name,index,value\nasc,low/bus,1\nb_cost,,\n"},
+            "coefficients.tour_mode: tour_mode: b_cost has no value",
+        ),
+        ({"tour_mode": "name,index,value\nb_cost,,1\nasc,new/bus,\n"}, "asc[new/bus] has no value: a changed row"),
     ],
 )
 def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
@@ -176,6 +181,9 @@ def test_a_csv_is_edited_line_by_line():
     assert new == "value,name\r\n# kept\r\n1.50,a\r\n1e-12,logsum.m.a\r\n"
     new = coefficient_rows.edited("name,value\n\n# kept\na,1.50", {}, [("b", "x|y/bus", 0.5)])
     assert new == "name,value,index\n\n# kept\na,1.50,\nb,0.5,x|y/bus\n"  # an index: column where a row needs one
+    noted = 'name,value,note\na,1.5,"two\nlines"\nb,2.5,\n'  # Alt+Enter in a cell of Excel: one row
+    new = coefficient_rows.edited(noted, {(row("a", ""), "value"): 3.0}, [("c", "x", 4.0)])
+    assert new == 'name,value,note,index\na,3,"two\nlines",\nb,2.5,,\nc,4,,x\n'
 
 
 def test_a_file_that_is_not_there_is_an_error(tmp_path, parent):
@@ -431,6 +439,14 @@ def test_a_space_for_no_index_is_no_index(tmp_path, parent):
     assert values(
         child_of(parent, tmp_path / "child", {"tour_mode": "name,index,value\nb_cost, ,-0.7\n"}), "b_cost"
     ) == [-0.7]
+
+
+def test_a_scenario_may_change_a_hundred_rows_to_whole_numbers_before_one_with_a_fraction(tmp_path):
+    (tmp_path / "quiet.csv").write_text(
+        "name,index,value\n" + "".join(f"b,{i},-999\n" for i in range(100)) + "b,x,-0.25\n"
+    )
+    changed = coefficient_rows.read(tmp_path / "quiet.csv", "scenarios/quiet.yaml")
+    assert changed["value"].to_list() == [-999.0] * 100 + [-0.25]
 
 
 def test_a_file_may_not_change_the_same_row_in_two_forms(tmp_path):

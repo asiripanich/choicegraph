@@ -6,6 +6,7 @@ import importlib.util
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -16,7 +17,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extend import StepContext
-from choicegraph.extensions.aequilibrae import roads as roads_module
+from choicegraph.extensions.aequilibrae import read_links, roads as roads_module
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _refuse_stranded, check, equilibrium, skim
 from choicegraph.skimstore import SkimStoreWriter
 from citydata import copy_city
@@ -251,6 +252,15 @@ def build(world, **options):
 """
     )
     return proj
+
+
+def test_a_links_file_may_have_whole_lengths_in_a_hundred_rows_before_one_that_is_not(tmp_path):
+    added = {}
+    links = SimpleNamespace(columns=("link_id", "length"))
+    world = SimpleNamespace(decl=SimpleNamespace(entities={"links": links}), add=added.__setitem__)
+    (tmp_path / "links.csv").write_text("link_id,length\n" + "".join(f"{i},1\n" for i in range(100)) + "100,0.5\n")
+    read_links(world, tmp_path / "links.csv")
+    assert added["links"]["length"].to_list() == [1.0] * 100 + [0.5]
 
 
 @needs_aequilibrae

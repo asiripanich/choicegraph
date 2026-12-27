@@ -1,7 +1,11 @@
 """ActivitySim annotate CSVs become derived columns of the entity."""
 
+import ast
+
+import polars as pl
 import pytest
 
+from choicegraph.core.tables.expr import to_polars
 from choicegraph.extensions.activitysim.importer import annotate
 from choicegraph.extensions.activitysim.importer.periods import Periods
 
@@ -474,3 +478,103 @@ def test_blanks_and_types_are_kept(tmp_path):
         "tens": "where(age / 10 >= 0, age / 10 // 1, -(-(age / 10) // 1))",
         "works": "pemploy != 0",
     }
+
+
+ADULTS = {  # blanks as None: ActivitySim has -1 for no workplace and no school, and what pandas reads for an empty cell
+    "age": [30, 8, 45, 16],
+    "ptype": [1, 7, 2, 6],
+    "workplace_zone_id": [2, None, 1, None],
+    "school_zone_id": [None, 2, None, None],
+}
+
+
+def values(tmp_path, rows: list[str]) -> dict[str, list]:
+    """The columns that rows (target, expression) make of ADULTS, as the project works them out."""
+    got = run(tmp_path, "persons", [f",{row}" for row in rows], columns={"persons": set(ADULTS)})
+    assert got.skipped == []
+    table = pl.DataFrame(ADULTS)
+    for name, text in got.derived.items():
+        table = table.with_columns(to_polars(ast.parse(text, mode="eval").body, schema=table.schema).alias(name))
+    return {name: table[name].to_list() for name in got.derived}
+
+
+def test_a_comparison_with_a_blank_inside_another_is_false_too(tmp_path):
+    """A count of flags, compared: it was a blank for everyone who lacks one of the zones, and so never true."""
+    work, school = "(persons.workplace_zone_id > 0)", "(persons.school_zone_id > 0)"
+    rows = [
+        f"somewhere,({work}.astype(int) + {school}.astype(int)) > 0",
+        f"nowhere,({work}.astype(int) + {school}.astype(int)) == 0",
+        f'no_job,"np.where(({work} * 1) == 0, 1, 0)"',
+        'not_in_2,"np.where(persons.workplace_zone_id != 2, 1, 0) == 1"',
+        f'grown,"np.where({work}.astype(int) * (persons.age > 17).astype(int) == 1, 1, 0)"',
+        f"not_old,~(({work} * (persons.age > 40)) > 0)",
+    ]
+    assert values(tmp_path, rows) == {
+        "somewhere": [True, True, True, False],
+        "nowhere": [False, False, False, True],
+        "no_job": [0, 1, 0, 1],
+        "not_in_2": [False, True, True, True],
+        "grown": [1, 0, 1, 0],
+        "not_old": [True, True, False, True],
+    }
+
+
+def test_a_test_of_many_conditions_is_false_where_the_first_is_of_a_blank(tmp_path):
+    """Python reads a & b & c & d as ((a & b) & c) & d: with four conditions the first two are three levels down."""
+    four = "(persons.workplace_zone_id > 0) & (persons.age > 5) & (persons.ptype < 9) & (persons.age < 99)"
+    rows = [f"works,{four}", f"idle,~({four})", f'code,"np.where(~({four}), 1, 2)"']
+    rows += ["adult,persons.age >= 18", f"earns,({four}) * adult"]
+    assert values(tmp_path, rows) == {
+        "works": [True, False, True, False],
+        "idle": [False, True, False, True],
+        "code": [2, 1, 2, 1],
+        "adult": [True, False, True, False],
+        "earns": [True, False, True, False],
+    }
+    flags = "((persons.workplace_zone_id > 0) * (persons.age > 5)) | (persons.ptype > 9)"  # numpy's other `and`
+    got = run(tmp_path, "persons", [f",either,{flags}"], columns={"persons": set(ADULTS)})
+    assert got.derived["either"] == "where((workplace_zone_id > 0) * (age > 5) or ptype > 9, True, False)"
+
+
+def test_a_blank_filled_with_another_column_may_still_be_one(tmp_path):
+    """np.where(a.isna(), 0, b) is a blank where b is, and np.where(a.isna(), 0, a) never."""
+    rows = [
+        'zone,"np.where(persons.school_zone_id.isna(), 0, persons.workplace_zone_id)"',
+        'elsewhere,"np.where(zone != 2, 1, 0)"',
+        "not_far,~(zone > 1)",
+    ]
+    assert values(tmp_path, rows) == {
+        "zone": [0, None, 0, 0],
+        "elsewhere": [1, 1, 1, 1],
+        "not_far": [True, True, True, True],
+    }
+    filled = [',zone,"np.where(persons.workplace_zone_id.isna(), 0, persons.workplace_zone_id)"', ",near,~(zone > 1)"]
+    assert run(tmp_path, "persons", filled).derived["near"] == "not zone > 1"
+
+
+def test_flags_made_numbers_add_up_from_columns_of_their_own(tmp_path):
+    """numpy adds flags as `or`, and what .astype(int) makes of them as numbers: a list of values is one flag too."""
+    rows = [
+        'young,"persons.ptype.isin([6, 7]).astype(int)"',
+        "at_school,(persons.school_zone_id > 0).astype(int)",
+        "both,young + at_school",
+        'worker,"persons.ptype.isin([1, 2]).astype(int)"',
+        "left,worker - (young + at_school)",
+    ]
+    got = values(tmp_path, rows)
+    assert got["both"] == [0, 2, 0, 1] and got["left"] == [1, -2, 1, -1]
+
+
+@pytest.mark.parametrize(
+    "table, asim",
+    [
+        ("persons", "persons.groupby('household_id')['age'].mean().reindex(persons.household_id)"),
+        ("tours", "reindex(tours[tours.tour_type == 'school'].set_index('person_id').start, tours.person_id)"),
+    ],
+)
+def test_what_a_row_looks_up_may_be_a_blank(tmp_path, table, asim):
+    """The mean of no rows, and the start of a tour that the person has not."""
+    columns = {**COLUMNS, "persons": {"age", "household_id"}, "tours": {"tour_type", "start"}}
+    got = run(tmp_path, table, [f',found,"{asim}"', ',other,"np.where(found != 7, 1, 0)"'], columns=columns)
+    assert got.skipped == []
+    assert got.derived["other"] == "where(not where(found == 7, True, False), 1, 0)"

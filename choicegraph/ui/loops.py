@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import compose, load_yaml
 from ..core.packages.runplan import DEFAULT_FLOW, LoopEntry, parse_flows
 from ..errors import SpecError
 from .edits import Change, EditError, change
@@ -130,7 +130,7 @@ def _loop_of(raw: dict, flow_name: str, name: str) -> tuple[tuple, dict]:
 
 
 def _node(text: str, path: tuple) -> Any:
-    node: Any = yaml.compose(text)
+    node: Any = compose(text)
     for key in path:
         node = node.value[key] if isinstance(key, int) else _value(node, key)
     return node
@@ -249,7 +249,8 @@ def _without_needless_run(text: str, original: str, parent: Parent | None) -> st
 
 def edited(ws: "Workspace", loaded: "_Loaded", name: str, key: str, value: str, was: str | None) -> Change:
     """The change of project.yaml that sets a limit of a loop of the flow the app shows. was: what the box held when
-    the new value was typed, refused when the file says something else by now."""
+    the new value was typed, as the file has it or as someone typed it (0.5 %), refused when the file says something else by
+    now."""
     if key not in NAMES:
         raise EditError(f"a loop has no limit {key}")
     new = typed(value, key)
@@ -258,7 +259,7 @@ def edited(ws: "Workspace", loaded: "_Loaded", name: str, key: str, value: str, 
     if held is None:
         raise EditError(f"run: has no loop {name} any more; the page has been read again")
     now = shown(held[key], key)
-    if was is not None and was != now:
+    if was is not None and was != now and shown(typed(was, key), key) != now:
         raise EditError(
             f"the loop's {NAMES[key]} was changed in the file while you typed: it is {now or 'blank'} now. "
             f"{value.strip() or 'The blank'} was not written; type it again to replace it"

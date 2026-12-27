@@ -1,4 +1,4 @@
-"""YAML reading for the whole package: libyaml's C parser where PyYAML has it.
+"""YAML reading for the whole package, and the YAML that an import writes: libyaml's C code where PyYAML has it.
 
 The C parser builds the same Python objects as ``yaml.safe_load`` about ten times
 faster, which matters because a project's lint reads every spec and package file.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import functools
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -106,9 +107,23 @@ def load_foreign_yaml(text: str) -> Any:
     return yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # a safe loader
 
 
+class Dumper(getattr(yaml, "CDumper", yaml.Dumper)):  # type: ignore[misc]
+    """PyYAML's dumper, with libyaml's emitter where PyYAML has it. A representer added here is of these files alone."""
+
+
+def to_yaml(body: Any, **style: Any) -> str:
+    """The body as YAML text, its keys in their order. style: what else yaml.dump takes."""
+    return yaml.dump(body, Dumper=Dumper, sort_keys=False, **{"width": 110, **style})
+
+
 def compose(text: str) -> yaml.Node | None:
     """The document as YAML nodes, which know the lines they are on. A key written twice is no error here."""
     return yaml.compose(text, Loader=_Loader)
+
+
+def scan(text: str) -> Iterator[yaml.Token]:
+    """The tokens of a YAML text, each with where it starts and ends."""
+    return yaml.scan(text, Loader=_Loader)
 
 
 def split_step(raw: dict) -> tuple[dict, dict, dict]:

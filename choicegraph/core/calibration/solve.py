@@ -113,25 +113,38 @@ def leeway(table: np.ndarray, tolerance: np.ndarray, used: np.ndarray, lo: np.nd
 
 
 def _move(table: np.ndarray, gaps: np.ndarray, scale: np.ndarray, damp: float, x, lo, hi) -> np.ndarray:
-    """The damped least-squares move from x within the limits: a shift the move would take past a limit is held at
-    the limit, and the others are solved again for what is left of the gaps."""
+    """The damped least-squares move from x within the limits: the shifts are solved together, the first that meets a
+    limit on the way is held there and the others are solved again, and a held shift is let go when the others, where
+    they end, would have it back inside (the active set method)."""
     A = table * scale[:, None]
-    b = -gaps * scale
-    free = np.ones(x.size, bool)
+    normal = A.T @ A
+    size = max(float(np.trace(normal)) / max(x.size, 1), 1e-12)
+    normal = normal + damp * size * np.eye(x.size)
+    pull = A.T @ (-gaps * scale)
+    low, high = lo - x, hi - x
     move = np.zeros(x.size)
-    for _ in range(x.size + 1):
-        if not free.any():
+    # 1 at its upper limit, -1 at its lower one; a shift that stands at the one it is pulled to starts there
+    held = np.where((high <= 0) & (pull > 0), 1.0, np.where((low >= 0) & (pull < 0), -1.0, 0.0))
+    for _ in range(20 + 5 * x.size):
+        free = held == 0
+        way = np.zeros(x.size)
+        if free.any():
+            left = pull[free] - normal[np.ix_(free, ~free)] @ move[~free]  # less what the held shifts close
+            way[free] = np.linalg.solve(normal[np.ix_(free, free)], left) - move[free]
+        room = np.where(way > 0, high - move, move - low)
+        reach = np.divide(room, np.abs(way), out=np.full(x.size, np.inf), where=way != 0)
+        first = int(np.argmin(reach))
+        if reach[first] < 1:
+            move = move + reach[first] * way
+            held[first] = np.sign(way[first])
+            move[first] = high[first] if held[first] > 0 else low[first]
+            continue
+        move = move + way
+        back = held * (normal @ move - pull)  # above 0: the sum falls as the shift leaves its limit
+        worst = int(np.argmax(back))
+        if back[worst] <= 1e-12 * max(1.0, float(np.abs(pull).max())):
             break
-        a = A[:, free]
-        left = b - A[:, ~free] @ move[~free]  # the gaps less what the held shifts close
-        normal = a.T @ a
-        size = max(float(np.trace(normal)) / max(int(free.sum()), 1), 1e-12)
-        move[free] = np.linalg.solve(normal + damp * size * np.eye(int(free.sum())), a.T @ left)
-        out = free & ((x + move < lo - 1e-12) | (x + move > hi + 1e-12))
-        if not out.any():
-            break
-        move[out] = np.clip(x + move, lo, hi)[out] - x[out]
-        free &= ~out
+        held[worst] = 0
     return np.clip(x + move, lo, hi) - x
 
 

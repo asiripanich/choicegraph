@@ -80,6 +80,9 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
         if name not in have:
             raise SpecError(f"{model}: no coefficient {name!r}{near(name, have, f'; have {have}')}")
         keys = keys.strip()
+        if value is None:
+            shown = f"{name}[{keys}]" if keys else name
+            raise SpecError(f"{model}: {shown} has no value: a changed row needs a number (0 for a coefficient of 0)")
         if (name, frozenset(index_patterns(keys, f"{model}: {name}"))) in as_written:
             rows.append((name, keys, float(value), ""))
             continue

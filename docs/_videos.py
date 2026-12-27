@@ -181,11 +181,11 @@ VIDEOS = (
     Video(
         "brisbane",
         "A model of Brisbane, from open data",
-        "2:51",
+        "2:54",
         "brisbane",
         "From a travel survey, a map and a timetable to a calibrated model of a whole region, tested on what it has not seen.",
-        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026. The model was calibrated again after it, so a few numbers differ a little",
-        commit="a839d62b7608b523cf1cbc2d9f49672ceb6c10e6",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="72cc104c4873945285f86713388f0de8a182e08b",
     ),
     Video(
         "how-sure-is-a-target",

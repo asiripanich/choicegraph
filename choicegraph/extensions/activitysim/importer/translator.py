@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import functools
 import math
 import re
 from collections.abc import Callable, Collection, Mapping
@@ -29,6 +30,7 @@ from typing import Any
 
 from polars.exceptions import PolarsError
 
+from choicegraph.core.tables.expr import one_line
 from choicegraph.expressions import BINARY
 
 from .constants import Named, NamedTable, plain
@@ -167,6 +169,7 @@ class Translator(ast.NodeTransformer):
         self.of_alternatives = of_alternatives
         self.remarks: list[str] = []
         self.python = True  # whether the row is Python's, or pandas.eval's
+        self.asked: set[str] = set()  # the named tables that the row asks if they have a value
         self.made: dict[str, ast.expr] = {}
         self.zeros: set[str] = set()  # those of them that are 0 for every chooser
         self.reach: dict[str, str] = {}
@@ -178,11 +181,35 @@ class Translator(ast.NodeTransformer):
         # an @ row is Python's, as those are that make columns; the others are pandas.eval's
         self.python = text.startswith("@") or self.on_table
         try:
-            tree = self.visit(parse(text.removeprefix("@"), python=self.python))
+            return self.read(parse(text.removeprefix("@"), python=self.python))
         except UNREADABLE as exc:
             raise ImportError_(str(exc)) from exc
+
+    def read(self, row: ast.expr) -> ast.expr:
+        """The tree of a row in choicegraph's names."""
+        self.asked = self._asked(row)
+        tree = self.visit(row)
+        tree.asked = self.asked
         self.about_zones(tree)
         return tree
+
+    def _asked(self, row: ast.expr) -> set[str]:
+        """The named tables that a row asks if they have a value, itself or in what an earlier row made: c.NAME[key] stops
+        the run at a key that the table does not have, where map(NAME).fillna(0) is 0."""
+        if not any(isinstance(value, NamedTable) for value in self.constants.values()):
+            return set()  # as for most rows
+
+        def names(tree: ast.AST) -> set[str]:
+            return {str(getattr(n, "id", getattr(n, "attr", ""))) for n in ast.walk(tree)}
+
+        asked = {name for n in ast.walk(row) if isinstance(n, ast.Call) and _asks(n) for name in names(n)}
+        tables = [self.constants.get(name) for name in asked]
+        for name in asked & self.made.keys():
+            tables += [getattr(node, "table", None) for node in ast.walk(self.made[name])]
+        found = {table.cname for table in tables if isinstance(table, NamedTable)}
+        for name in names(row) & self.made.keys():  # a row that reads _none, from _none@_wait.isna()
+            found |= getattr(self.made[name], "asked", set())
+        return found
 
     def say(self, remark: str) -> None:
         """Something that the report has to say of the row."""
@@ -215,7 +242,8 @@ class Translator(ast.NodeTransformer):
         """What a name reads as. column: it is written df.name, so it is no coefficient and no constant; code: it is
         only compared for being equal, so a constant is its plain number."""
         if name in self.made and not (column and self.on_table):
-            return self.made[name]
+            made = self.made[name]
+            return self._written_out(copy.deepcopy(made)) if self.asked else made
         if name in self.names:
             target = self.names[name]
             return ast.Constant(target) if isinstance(target, (int, float)) else attribute(*target.split(".", 1))
@@ -265,7 +293,23 @@ class Translator(ast.NodeTransformer):
         if not (isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)):
             table.book.computed_key(table)
             return None
-        return ast.Subscript(attribute("c", table.book.use(table)), key, ast.Load())
+        found = ast.Subscript(attribute("c", table.book.use(table)), key, ast.Load())
+        found.table = table  # type: ignore[attr-defined]
+        return self._written_out(found)
+
+    def _written_out(self, tree: ast.expr) -> ast.expr:
+        """tree with the tables written out that the row asks for a value, a blank for a key that they lack."""
+        asked, blank = self.asked, self.BLANK
+
+        class WriteOut(ast.NodeTransformer):
+            def visit_Subscript(self, node):
+                table = getattr(node, "table", None)
+                if table is None or table.cname not in asked:
+                    return node
+                table.book.may_lack_a_key(table)
+                return _from_table(table, node.slice, blank)
+
+        return WriteOut().visit(tree)
 
     def visit_Name(self, node, code: bool = False):
         if node.id in self.BARE:
@@ -608,10 +652,7 @@ class Translator(ast.NodeTransformer):
         key = self.visit(x)
         if isinstance(table, NamedTable) and (found := self._lookup(table, key)) is not None:
             return found
-        out = self.BLANK
-        for k, v in reversed(list(table.items())):
-            out = call("where", ast.Compare(key, [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), out)
-        return out
+        return _from_table(table, key, self.BLANK)
 
     def _cut(self, x: ast.expr, options: dict[str, Any], blank: bool = True) -> ast.expr:
         """pd.cut(x, bins=, labels=): the label of the bin, and a blank outside the bins or where x is one. right=False
@@ -683,6 +724,12 @@ def _timetable_call(name: str, args: list[ast.expr]) -> ast.expr:
     if got != hours:
         raise ImportError_(f"tt.{name} with hours {got}, expected {hours}")
     return attribute("tt", feature)
+
+
+def _asks(node: ast.Call) -> bool:
+    """Does a call ask if what it is given is a blank."""
+    asks = ("isna", "isnull", "notna", "notnull", "isnan", "fillna", "fmin", "fmax")
+    return isinstance(node.func, ast.Attribute) and node.func.attr in asks
 
 
 def _between(x: ast.expr, lower: ast.expr | None, upper: ast.expr | None) -> ast.expr:
@@ -962,6 +1009,13 @@ def _as_type(x: ast.expr, node: ast.Call) -> ast.expr:
     raise ImportError_(f"astype({text})")
 
 
+def _from_table(table: Mapping, key: ast.expr, other: ast.expr) -> ast.expr:
+    """The table's value for the key, and `other` for a key that it does not have."""
+    for k, v in reversed(list(table.items())):
+        other = call("where", ast.Compare(key, [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), other)
+    return other
+
+
 def _filled(x: ast.expr, value: ast.expr) -> ast.expr:
     """x.fillna(value)."""
     if isinstance(x, ast.Constant) or (isinstance(x, ast.Call) and ast.unparse(x.func) == "count"):
@@ -1010,56 +1064,30 @@ def isin(obj: ast.expr, elts: list[ast.expr]) -> ast.expr:
     return ast.BoolOp(ast.Or(), eqs) if len(eqs) > 1 else eqs[0] if eqs else ast.Constant(False)
 
 
-def _pandas_precedence(text: str) -> str:
-    """pandas.eval (a spec row without @) reads `a == 1 & b` as `(a == 1) & b`: & and | join whole comparisons,
-    where Python binds them tighter. Each piece between the top-level & and | is put in parentheses."""
-    pieces: list[str] = []
-    ops: list[str] = []
-    depth, start, quote = 0, 0, ""
-    for i, ch in enumerate(text):
-        if quote:
-            quote = "" if ch == quote else quote
-        elif ch in "'\"":
-            quote = ch
-        elif ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        elif ch in "&|" and depth == 0:
-            pieces.append(text[start:i])
-            ops.append(ch)
-            start = i + 1
-    pieces.append(text[start:])
-    if not ops:
-        if text.startswith("(") and text.endswith(")") and _closes_at_end(text):
-            return "(" + _pandas_precedence(text[1:-1].strip()) + ")"
-        return text
-    out = []
-    for piece in pieces:
-        piece = piece.strip()
-        inner = _pandas_precedence(piece)
-        out.append(inner if (piece.startswith("(") and _closes_at_end(piece)) else f"({inner})")
-    return " ".join(x for pair in zip(out, [*ops, ""], strict=True) for x in pair if x)
+_SIGNS = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|([&|])""")
 
 
-def _closes_at_end(text: str) -> bool:
-    """Does the parenthesis the text opens with close at its last character."""
-    depth = 0
-    for i, ch in enumerate(text):
-        depth += ch == "("
-        depth -= ch == ")"
-        if depth == 0:
-            return i == len(text) - 1
-    return False
+class _Signs(ast.NodeTransformer):
+    """and, or and not as the signs &, | and ~, which is how pandas.eval works them out."""
+
+    def visit_BoolOp(self, node):
+        self.generic_visit(node)
+        sign = ast.BitAnd() if isinstance(node.op, ast.And) else ast.BitOr()
+        return functools.reduce(lambda left, right: ast.BinOp(left, sign, right), node.values)
+
+    def visit_UnaryOp(self, node):
+        self.generic_visit(node)
+        return ast.UnaryOp(ast.Invert(), node.operand) if isinstance(node.op, ast.Not) else node
 
 
 def parse(text: str, *, python: bool = False) -> ast.expr:
     """The tree of an expression as pandas.eval reads it, or as Python does."""
-    text = " ".join(text.split())
-    if not python and ("&" in text or "|" in text):
-        text = _pandas_precedence(text)
-    text = re.sub(r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text))  # as in `a & not b`
-    tree = ast.parse(text, mode="eval").body
+    text = one_line(text)
+    if python:
+        tree = ast.parse(text, mode="eval").body
+    else:
+        words = _SIGNS.sub(lambda m: m[1] or {"&": " and ", "|": " or "}[m[2]], text)
+        tree = _Signs().visit(ast.parse(words, mode="eval").body)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
@@ -1091,12 +1119,19 @@ class _Settled(ast.NodeTransformer):
     def __init__(self, blank: Callable[[ast.AST], bool]):
         self.blank = blank
 
+    def visit(self, node: ast.AST) -> Any:
+        """A node settled. What was known of its value still is: (a > 1).astype(int) is a flag as a number."""
+        out = super().visit(node)
+        kind = getattr(node, "kind", None)
+        return out if kind is None or hasattr(out, "kind") else with_kind(out, kind)
+
     def test(self, node: ast.expr) -> ast.expr:
         if isinstance(node, ast.BoolOp):
             return ast.BoolOp(node.op, [self.test(value) for value in node.values])
         if isinstance(node, ast.BinOp) and kind_of(node) == FLAG:  # (a > 0) * (b > 0)
             return ast.BinOp(self.test(node.left), node.op, self.test(node.right))
         if isinstance(node, ast.Compare) and not isinstance(node.ops[0], ast.NotEq):
+            self.generic_visit(node)  # what it compares may hold another comparison
             return node
         return self.visit(node)
 
@@ -1106,12 +1141,20 @@ class _Settled(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_BoolOp(self, node):
-        inner = [n for value in node.values for n in [value, *getattr(value, "values", [])]]
-        compares = any(isinstance(n, ast.Compare) and self.blank(n) for n in inner)
+        compares = self.compares(node)
         test = self.test(node)
         return call("where", test, ast.Constant(True), ast.Constant(False)) if compares else test
 
+    def compares(self, node: ast.expr) -> bool:
+        """Does a test compare something that may be a blank: Python nests `a & b & c & d` as deep as it is long."""
+        if isinstance(node, ast.BoolOp):
+            return any(map(self.compares, node.values))
+        if isinstance(node, ast.BinOp) and kind_of(node) == FLAG:
+            return self.compares(node.left) or self.compares(node.right)
+        return isinstance(node, ast.Compare) and self.blank(node)
+
     def visit_Compare(self, node):
+        self.generic_visit(node)
         if not self.blank(node):
             return node
         if isinstance(node.ops[0], ast.NotEq) and len(node.ops) == 1:
@@ -1126,14 +1169,67 @@ def settled(tree: ast.expr, blanks: Collection[str] | None = None, *, test: bool
     return (settle.test if test else settle.visit)(copy.deepcopy(tree))
 
 
-def guarded(tree: ast.expr, blanks: Collection[str]) -> ast.expr:
-    """A rule of availability: whose comparisons with a blank of one of `blanks` are false, as in pandas, and != true: a
-    rule that a blank decides stops the run."""
+def no_if_blank(tree: ast.expr, chosen: Collection[str], kept: Collection[ast.expr] = ()) -> ast.expr:
+    """tree with a blank of a column of `chosen`, a yes or no that a model gives its choosers only (work_from_home), read as
+    a no: ActivitySim has False for everyone else. kept: parts to leave as they are, the import's own tests."""
+
+    class Read(ast.NodeTransformer):
+        def visit(self, node: ast.AST) -> Any:
+            return node if node in kept else super().visit(node)
+
+        def visit_Attribute(self, node: ast.Attribute) -> ast.expr:
+            return ast.Compare(node, [ast.Eq()], [ast.Constant(True)]) if node.attr in chosen else node
+
+        def visit_Compare(self, node: ast.Compare) -> ast.AST:
+            match node:
+                case ast.Compare(ast.Attribute(_, name), [ast.Eq()], [ast.Constant(True)]) if name in chosen:
+                    return node  # it is so already
+            return self.generic_visit(node)
+
+        def visit_Call(self, node: ast.Call) -> ast.AST:
+            match node:
+                case ast.Call(ast.Name("isnull"), [ast.Attribute(_, name)]) if name in chosen:
+                    return ast.Constant(False)
+                case ast.Call(ast.Name("where"), [test, _, ast.Attribute(_, name) as x]) if name in chosen:
+                    if _holds_for_a_blank(test, x):  # x.fillna(value)
+                        return self.visit(x)
+            return self.generic_visit(node)
+
+    return Read().visit(tree)
+
+
+def parsed(text: str) -> ast.expr:
+    """The tree of a translated expression."""
+    return ast.parse(f"({text})", mode="eval").body
+
+
+def guarded_attributes(
+    attributes: dict[str, str], blanks: Collection[str], links: Collection[str]
+) -> tuple[dict[str, str], set[str]]:
+    """A spec's attributes as a rule of availability has to read them (guarded), and the names of those that may be a
+    blank."""
+    out: dict[str, str] = {}
+    blank: set[str] = set()
+    for name, text in attributes.items():  # each may read those before it
+        tree = guarded(parsed(text), blanks, links, blank)
+        out[name] = ast.unparse(tree)
+        if _blank_parts(tree, blanks, blank):
+            blank.add(name)
+    return out, blank
+
+
+def guarded(
+    tree: ast.expr, blanks: Collection[str], links: Collection[str] = (), attributes: Collection[str] = ()
+) -> ast.expr:
+    """A rule of availability: whose comparisons with a blank of one of `blanks`, or of the spec's `attributes`, are false,
+    as in pandas, and != true: a rule that a blank decides stops the run. Those with one of `links` itself are so already."""
 
     class Guard(ast.NodeTransformer):
         def visit_Compare(self, node: ast.Compare) -> ast.expr:
-            read = {ast.unparse(n): n for n in ast.walk(node) if isinstance(n, ast.Attribute) and n.attr in blanks}
-            tests: list[ast.expr] = [call("isnull", n) for _, n in sorted(read.items())]
+            self.generic_visit(node)  # a comparison inside this one is true or false from here on
+            sides = [side for side in (node.left, *node.comparators) if getattr(side, "attr", None) not in links]
+            parts = {k: part for side in sides for k, part in _blank_parts(side, blanks, attributes).items()}
+            tests: list[ast.expr] = [call("isnull", part) for _, part in sorted(parts.items())]
             if not tests:
                 return node
             if isinstance(node.ops[0], ast.NotEq):
@@ -1143,12 +1239,29 @@ def guarded(tree: ast.expr, blanks: Collection[str]) -> ast.expr:
     return Guard().visit(copy.deepcopy(tree))
 
 
+def _blank_parts(node: ast.AST, blanks: Collection[str], attributes: Collection[str]) -> dict[str, ast.expr]:
+    """The parts of a value, by their text, that make it a blank where they are one: the columns of `blanks` and the
+    `attributes` that it reads, and a where() that gives one of them to some."""
+    match node:
+        case ast.Attribute(_, name) if name in blanks:
+            return {ast.unparse(node): node}
+        case ast.Name(name) if name in attributes:
+            return {name: node}
+        case ast.Compare() | ast.Call(ast.Name("isnull")):
+            return {}
+        case ast.Call(ast.Name("where"), [test, value, x]):
+            given = [value] if _holds_for_a_blank(test, x) else [value, x]  # x.fillna(value)
+            return {ast.unparse(node): node} if any(_blank_parts(v, blanks, attributes) for v in given) else {}
+    parts = [_blank_parts(child, blanks, attributes) for child in ast.iter_child_nodes(node)]
+    return {k: part for those in parts for k, part in those.items()}
+
+
 def blank_with(columns: dict[str, str], known: Collection[str]) -> set[str]:
     """`known`, columns of other tables that are a blank for some rows, and those of `columns` that are where one of them
     is."""
     blank = set(known)
     for name, text in columns.items():
-        if may_be_blank(ast.parse(f"({text})", mode="eval").body, blank):
+        if may_be_blank(parsed(text), blank):
             blank.add(name)
     return blank
 
@@ -1164,13 +1277,22 @@ def may_be_blank(node: ast.AST, blanks: Collection[str]) -> bool:
             return name in blanks or may_be_blank(link, blanks)
         case ast.Call(ast.Name("isnull" | "count" | "sum")):
             return False
+        case ast.Call(ast.Name("mean")):  # of no rows
+            return True
         case ast.BinOp(_, ast.Div() | ast.FloorDiv() | ast.Mod(), by) if not getattr(by, "value", None):
             return True  # 0 / 0
-        case ast.Call(ast.Name("where"), [test, value, _]) if "isnull(" in ast.unparse(test):
+        case ast.Call(ast.Name("where"), [test, value, x]) if _holds_for_a_blank(test, x):
             return may_be_blank(value, blanks)  # x.fillna(value)
         case ast.Call(ast.Name("where"), [_, *values]):
             return any(may_be_blank(value, blanks) for value in values)
     return any(may_be_blank(part, blanks) for part in ast.iter_child_nodes(node))
+
+
+def _holds_for_a_blank(test: ast.expr, x: ast.expr) -> bool:
+    """Is a test, or one part of its `or`, isnull(x)."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        return any(_holds_for_a_blank(part, x) for part in test.values)
+    return ast.unparse(test) == f"isnull({ast.unparse(x)})"
 
 
 def inlined(tree: ast.expr, name: str, old: ast.expr) -> ast.expr:

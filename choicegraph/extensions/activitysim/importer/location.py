@@ -103,9 +103,9 @@ def destination(got: imp.Imported, yml: dict, cfgs: Configs, *, selector: str | 
     got.coefficients = got.coefficients.select("name", "index", "value")
 
     size_key = str(segment_col) if (by_segment or len(names) > 1) and segment_col else None
-    stem = Path(str(yml.get("LOGSUM_SETTINGS", "tour_mode_choice.yaml"))).stem
     size = _size(got, sizes, index_of, size_key, f"the selector '{selector}'")
-    return _rewrite(got, size, str(segment_col) if by_segment else None, index_of, f"logsum.{stem}")
+    logsum = f"logsum.{Path(str(yml['LOGSUM_SETTINGS'])).stem}" if yml.get("LOGSUM_SETTINGS") else None
+    return _rewrite(got, size, str(segment_col) if by_segment else None, index_of, logsum)
 
 
 def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs) -> bool:
@@ -327,8 +327,8 @@ def trip_top_keys(yml: dict, model: str) -> dict:
             "period": "chooser.trip_period",
         },
     }
-    stem = Path(str(yml.get("LOGSUM_SETTINGS", "trip_mode_choice.yaml"))).name
-    top["logsums"] = {"trip_mode_out": stem, "trip_mode_back": stem}
+    if mode := yml.get("LOGSUM_SETTINGS"):
+        top["logsums"] = dict.fromkeys(("trip_mode_out", "trip_mode_back"), Path(str(mode)).name)
     if yml.get("SAMPLE_SIZE"):
         top["sample"] = {"size": int(yml["SAMPLE_SIZE"]), "spec": f"{model}_sample.yaml"}
     return top
@@ -345,7 +345,8 @@ def _available(sizes: dict, index_of: dict, segment_col: str | None) -> str:
         return " + ".join(f"dest.{c}" for c in next(iter(sets.values()))) + " > 0"
     by_total: dict[str, list] = {}
     for n, cols in sets.items():
-        by_total.setdefault(" + ".join(f"dest.{c}" for c in cols), []).append(segment_value(index_of[n]))
+        total = " + ".join(f"dest.{c}" for c in cols) or "0"  # weights that are all 0
+        by_total.setdefault(total, []).append(segment_value(index_of[n]))
     return per_segment(by_total, segment_col) + " > 0"
 
 
@@ -367,8 +368,8 @@ def top_keys(yml: dict, cfgs: Configs, *, unit: str, model: str) -> dict:
     top["alternatives_from"] = "zones"
     orig = "chooser.origin" if unit == "tours" else f"chooser.{yml.get('CHOOSER_ORIG_COL_NAME', 'home_zone_id')}"
     top["od"] = {"orig": orig, "period": "MD"}
-    stem = Path(str(yml.get("LOGSUM_SETTINGS", "tour_mode_choice.yaml"))).stem
-    top["logsums"] = {stem: str(yml.get("LOGSUM_SETTINGS", "tour_mode_choice.yaml"))}
+    if mode := yml.get("LOGSUM_SETTINGS"):
+        top["logsums"] = {Path(str(mode)).stem: str(mode)}
     if yml.get("SAMPLE_SIZE"):
         top["sample"] = {"size": int(yml["SAMPLE_SIZE"]), "spec": f"{model}_sample.yaml", "cap_at_available": True}
     return top

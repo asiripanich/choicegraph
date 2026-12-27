@@ -39,6 +39,11 @@ export function expression(text) {
   return text.replace(/'[^']*'|"[^"]*"|(^|\s)#.*/gm, (all, before) => before === undefined ? all : before);
 }
 
+// the term as the server gives it back (one_line): one space where it has several, or starts a new line; text in quotes keeps its own
+export function oneLine(text) {
+  return expression(text).replace(/('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\s+/gs, (all, quoted) => quoted ? quoted.replace(/\s*\n\s*/g, " ") : " ").trim();
+}
+
 function brackets(text) {
   let depth = 0;
   for (const ch of text.replace(/'[^']*'|"[^"]*"/g, "")) {  // a bracket inside quoted text is text

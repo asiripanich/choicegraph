@@ -25,7 +25,9 @@ writes just those.
 The households go through in chunks (`chunk_mb`): one copy of the world holds a chunk's households (their persons,
 tours and trips), every table's rows for them are worked out from it (derived columns, link hops, logsums read from the
 log for those rows alone) and appended to each file, and the copy is let go before the next chunk. So no table is ever
-held widened whole, and the step holds one chunk above the world, whatever the number of households. In a run in blocks, each block writes its own households' file and the combine phase puts them one after another.
+held widened whole, and the step holds one chunk above the world, whatever the number of households. A table that
+counts the rows of other chunks (the homes of a zone) is the exception: it is written whole. In a run in blocks, each block
+writes its own households' file and the combine phase puts them one after another.
 """
 
 from __future__ import annotations
@@ -44,7 +46,9 @@ import polars as pl
 from ...errors import SpecError
 from ...narrow import wide_type
 from ..packages.decl import HOUSEHOLDS, STREAM_CHUNK_MB
+from ..packages.depends import read_by, stored
 from ..reporting.progress import counted
+from ..tables import expr as cexpr
 from ..tables.stack import stack_files
 from ..world.layout import Layout
 from ..world.links import household_links
@@ -134,17 +138,14 @@ def column_of(what: str) -> str:
 
 
 def reads_of(tables: dict[str, dict[str, Any]]) -> list[str]:
-    """What the tables read, as a python step lists it: a table whole unless it has only: true, or when it has a link path or
-    a logsum (the others it hops to are read as the tables they are), else its columns; log for a logsum."""
+    """What the tables read, as a python step lists it: a table whole, or with only: true its columns, and of a link path the
+    first link (`StepChecks.touch` finds the others); log for a logsum."""
     reads: list[str] = []
     for t in tables.values():
-        table, columns = t["table"], t["columns"]
-        if not t["only"] or columns is None or any(path_of(w) or logsum_of(w) for _, w in columns):
-            reads.append(table)
-        else:
-            reads += [f"{table}.{column_of(w)}" for _, w in columns]
-        if columns and any(logsum_of(w) for _, w in columns) and "log" not in reads:
-            reads.append("log")
+        table, columns = t["table"], t["columns"] or []
+        named = [f"{table}.{column_of(w).partition('.')[0]}" for _, w in columns if logsum_of(w) is None]
+        reads += named if t["only"] and named else [table]
+        reads += ["log"] if len(named) < len(columns) and "log" not in reads else []
     return reads
 
 
@@ -197,6 +198,22 @@ class Chunks:
             {name: ids == c for name, ids in self.ids.items()}, {name: ids == c for name, ids in self.links.items()}
         )
 
+    def of(self, project: Project, entity: str, keys: pl.Series) -> pl.Series:
+        """The chunk of the row of `entity` that each key names; null for none."""
+        rows = project.world.snapshot().columns(entity, set())
+        tags = pl.DataFrame({"key": rows[project.declarations.entities[entity].key], "chunk": self.ids[entity]})
+        return pl.DataFrame({"key": keys}).join(tags, on="key", how="left", maintain_order="left")["chunk"]
+
+    def hold(self, project: Project, spec: dict[str, Any]) -> bool:
+        """Whether a chunk's rows are all that the columns of a table count. The homes of a zone are in many chunks, and
+        each has the whole table of zones, so a column that reads their number is worked out for every row at once."""
+        decl, table = project.declarations, spec["table"]
+        written, derived = [what for _, what in spec["columns"] or ()], decl.entities[table].derived.keys()
+        read = {(table, c) for c in ({column_of(what) for what in written} & derived if spec["only"] else derived)}
+        read = read.union(*(read_by(decl, table, cexpr.parse(what)) for what in written if path_of(what)))
+        whole = {(t, c) for t, c in stored(decl, read) if t not in self.ids}
+        return self.ids.keys().isdisjoint(t for t, _ in stored(decl, whole))
+
 
 def household_chunks(project: Project, chunk_mb: float) -> Chunks:
     """Deal the households into chunks that fit `chunk_mb` (each stored byte of a household, with its persons,
@@ -215,18 +232,15 @@ def household_chunks(project: Project, chunk_mb: float) -> Chunks:
     chunk[np.argsort(homes.to_numpy(), kind="stable")] = np.arange(homes.len()) // per
     out = Chunks(n, {HOUSEHOLDS: chunk})
 
-    def of_rows(entity: str, keys: pl.Series) -> np.ndarray:
-        """The chunk of the row of `entity` that each key names (the first chunk for none)."""
-        tags = pl.DataFrame({"key": snap.columns(entity, set())[decl.entities[entity].key], "chunk": out.ids[entity]})
-        found = pl.DataFrame({"key": keys}).join(tags, on="key", how="left", maintain_order="left")["chunk"]
-        return found.fill_null(0).to_numpy()
-
-    for entity, link in links.items():
+    for entity, whose in links.items():
         if f"entity:{entity}" in held:  # rows were added to it
-            out.ids[entity] = of_rows(link.target, snap.columns(entity, set())[link.name])
+            rows = snap.columns(entity, set())
+            found = [out.of(project, link.target, rows[link.name]) for link in whose if link.target in out.ids]
+            first = pl.repeat(0, rows.height, dtype=pl.Int32)  # for a row of no household
+            out.ids[entity] = pl.select(pl.coalesce(*found, first)).to_series().to_numpy()
     for name, link in decl.links.items():
         if link.many and link.source in out.ids:
-            out.links[name] = of_rows(link.source, snap.links(name)["source"])
+            out.links[name] = out.of(project, link.source, snap.links(name)["source"]).fill_null(0).to_numpy()
     return out
 
 
@@ -357,7 +371,7 @@ def write_tables(
         shutil.rmtree(scratch, ignore_errors=True)
         scratch.mkdir()
         files[spec["file"]] = []
-    split = [s for s in specs if s["table"] in chunks.ids and chunks.n > 1]
+    split = [s for s in specs if s["table"] in chunks.ids and chunks.n > 1 and chunks.hold(project, s)]
     for c in counted(range(chunks.n if split else 0)):
         part = chunks.project(project, c)
         for spec in split:
