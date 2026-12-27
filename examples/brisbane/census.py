@@ -64,6 +64,22 @@ def counts(books: list[Path], area: pl.DataFrame) -> pl.DataFrame:
     return table.group_by("zone_id", maintain_order=True).sum()
 
 
+def cars(zone: pl.DataFrame, census: pl.DataFrame, homes: pl.DataFrame) -> pl.DataFrame:
+    """The share of the region's `homes` with no car, one, and so on up to four or more, if those of each suburb own as many
+    as the census counted there."""
+    counted = census.join(zone.select("zone_id", "sa2"), on="zone_id").group_by("sa2").agg(pl.col(CARS).sum())
+    counted = counted.filter(pl.sum_horizontal(CARS) > 0)
+    now = (
+        homes.select(zone_id="home_zone_id")
+        .join(zone.select("zone_id", "sa2"), on="zone_id")
+        .group_by("sa2")
+        .len("homes")
+    )
+    each = [(pl.col(c) / pl.sum_horizontal(CARS) * pl.col("homes")).sum() / pl.col("homes").sum() for c in CARS]
+    share = counted.join(now, on="sa2").select(each).row(0)
+    return pl.DataFrame({"auto_ownership": range(len(CARS)), "target": share})
+
+
 def at_home(n: np.ndarray, members: np.ndarray, elsewhere: np.ndarray, usual: np.ndarray) -> np.ndarray:
     """Of the people of each age `n` (zone, age), those who live in a household.
 
