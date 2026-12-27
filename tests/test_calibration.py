@@ -1731,6 +1731,7 @@ def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(c
     out = capsys.readouterr().out
     assert "target s: 7 of 28 rows are left out, as no chooser of tour_mode could give them" in out
     assert "very high, drive_alone" in out and "pass 1: " in out and " of 21 target rows inside" in out
+    assert " of 21 target rows inside (" in out.partition("done in")[2] and "of 28 target rows inside (" not in out
     targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
     assert targets.filter(pl.col("row").str.starts_with("very high"))["objective"].to_list() == [False] * 7
     shown = view(city / "runs" / "modes", None)["targets"][0]  # as the browser app has it

@@ -41,6 +41,8 @@ can change between releases, and no compatibility shims are kept.
   for the name of the row, so the file and the report had two half empty rows for each group.
 - **A calibration to a mean leaves out a row for a group that the data has none of**, as the guide says and as it did for shares and counts. It stopped
   at the first pass with "the run has no rows".
+- **The last line of `choicegraph calibrate` counts the rows that it calibrated to**, as every pass and the report do. With rows left out it could say
+  "21 of 28 target rows inside (every calibrated target row is inside its tolerance)".
 
 ## 0.3.1 (2026-12-27)
 
