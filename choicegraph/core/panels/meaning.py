@@ -38,7 +38,10 @@ class Meanings:
         chosen: dict[Name, str] = {}
         decl = self.decl
         for step in (s for name in self.packages for s in decl.packages[name].steps if isinstance(s, ModelStep)):
-            model = step.load()
+            try:
+                model = step.load()
+            except ChoicegraphError:  # lint and the run say what is wrong with it: the others have their texts
+                continue
             table = getattr(model, "alternatives_from", None)
             for named, path in (getattr(model, "files", None) or {}).items():
                 files.setdefault(named, Path(path))
@@ -65,9 +68,9 @@ class Meanings:
             at = way(self.decl, table, name)[-1]
         about = self.decl.entities[at[0]].attrs.get(at[1])
         said = {} if about is None else {value: str(text) for value, text in about.codes.items() if text}
-        return said or self._rows(self._alternatives[1].get(at))
+        return said or self.rows(self._alternatives[1].get(at))
 
-    def _rows(self, table: str | None) -> dict[object, str]:
+    def rows(self, table: str | None) -> dict[object, str]:
         """The key of each row of a table of alternatives -> what the row says."""
         if table is None or not self.lists(table):
             return {}

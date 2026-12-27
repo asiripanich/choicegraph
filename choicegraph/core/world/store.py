@@ -27,6 +27,7 @@ import copy
 import json
 import re
 from collections.abc import Collection, Iterable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -702,12 +703,14 @@ class World:
         skims: Skims | None = None,
         *,
         slice: tuple[int, int] | None = None,
+        households: Collection[int] | None = None,
         streams: RandomStreams | None = None,
         only: dict[str, set[str] | None] | None = None,
         links: bool = True,
     ) -> "World":
         """A saved world. slice=(rank, blocks): only that block's households and what belongs to them
-        (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. only: the tables
+        (the world of a block that starts from a save: core.parallel.blocks); the other tables whole. households: only the
+        households with these keys, in the same way (to look at one: core.diary). only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
         read when it is among the columns wanted (`depends.stored` names it for a column that counts over it). links: False
@@ -715,11 +718,12 @@ class World:
         folder = Path(folder)
         world = cls(decl, skims, streams=streams)
         keep: dict[str, np.ndarray] = {}
-        if slice is not None:
+        if slice is not None or households is not None:
             from .share import share_keys
 
             world._slice = slice
-            keep = world._share = share_keys(folder, decl, world._in_slice)
+            mine = world._in_slice if households is None else partial(np.isin, test_elements=list(households))
+            keep = world._share = share_keys(folder, decl, mine)
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
                 name = path.stem

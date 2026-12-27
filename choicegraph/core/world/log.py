@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -397,6 +397,19 @@ class ChoiceLog:
         scan = self._scan("choices", model, run)
         frame = pl.DataFrame(schema=SCHEMA).lazy() if scan is None else scan
         return (frame if columns is None else frame.select(columns)).collect()
+
+    def of_choosers(self, keys: Mapping[str, pl.Series], run: str) -> pl.DataFrame:
+        """What these choosers chose in one run (keys: a table -> those of its rows): model, key, option and prob, in the order
+        the models chose. A model that chose again in a later iteration has its last choice. Only their rows are read,
+        so that it is quick to ask for one household."""
+        columns, found = ["model", "key", "option", "prob"], []
+        for model, info in self.models.items():
+            if info.chooser in keys and (scan := self._scan("choices", model, run)) is not None:
+                found.append(
+                    scan.filter(pl.col("key").is_in(keys[info.chooser].cast(pl.Int64).implode())).select(columns)
+                )
+        rows = [df.unique("key", keep="last", maintain_order=True) for df in pl.collect_all(found)]
+        return pl.concat([pl.DataFrame(schema={c: SCHEMA[c] for c in columns}), *rows])
 
     def _known(self, model: str | None) -> None:
         """Refuse the name of a model that has no choices here."""

@@ -884,6 +884,24 @@ class Project:
         part._held = self._held.part(lambda entity: part._keys(entity) if entity in rows else None)
         return part
 
+    def _of_household(self, key: int) -> "Project":
+        """The saved run that this project was loaded from, with the rows of one household and what belongs to it, read from
+        the run's folder now; the tables that belong to no household are whole. A copy that shares everything else, so
+        a project loaded without its tables (`_load(only={})`) gives one household after another."""
+        assert self._saved_run is not None and self._read_back is not None, "a saved run, loaded to be read"
+        here, part = Layout.of(self._saved_run), copy.copy(self)
+        part.world = World.load(here.world, self.declarations, households=[key], streams=self.streams)
+        part.world.skim_catalog, part.world.zones = self.world.skim_catalog, self.world.zones
+        made = {
+            "extra": [],
+            **(self._read_back.get("state") or {}),
+            "timetables": [],
+            "chains": [],
+        }  # none is asked for
+        part._held = saved_state.Held(self.declarations, self._read_back["views"])
+        part._held.read(here.state, made, part.world._share or {})
+        return part
+
     def _sandbox(self) -> "Project":
         """A project with the same packages, seed and skims and an empty world: a place to
         run this project's steps on made-up rows (ActivitySim's proto population) without
