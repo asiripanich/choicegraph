@@ -23,7 +23,8 @@ $ pip show choicegraph
 $ pip install --upgrade choicegraph
 ```
 
-Read **Before you update** on the page of the release first. Names and file formats may still change from one release to the next.
+Until 1.0, names and file formats may change from one release to the next, with no upgrade steps. Results can differ too:
+[every change](changelog.md) says where.
 
 ## New to choicegraph?
 

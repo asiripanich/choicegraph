@@ -261,16 +261,10 @@ line by less than this, set it to 0 in both.
 :file: ../_generated/showcase/skim-again.html
 ```
 
-The picture is of the Bay Area with 50,000 households: the four passes skim 9 periods, where every pass used to skim all five.
+The picture is of the Bay Area with 50,000 households: the four passes skim 9 periods between them.
 
-Both together, the start of the roads and the skims kept, on that run:
-
-```{raw} html
-:file: ../_generated/showcase/loop-before-after.html
-```
-
-The old run with transit took three passes and the new one four: its third pass ended right at the loop's limit, with 1.00% of the
-car trips moved, where the old run had 0.94%. The same machine ran both, at a speed that varies by about a tenth.
+With both, the start of the roads and the skims kept, the whole loop on that run takes 6 minutes with roads only, and 32 minutes with
+transit.
 
 ## Transit assignment
 

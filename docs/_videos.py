@@ -33,7 +33,7 @@ class Video:
     commit: str = DECEMBER  # that holds the file
     section: str = ""  # of the page, where it does not play near the top
     group: str = "videos"  # the list on videos.md that it stands in: _generated/showcase/GROUP.html
-    since: str = ""  # what goes another way now, under the player
+    note: str = ""  # that the video does not say, under the player
 
     @property
     def src(self) -> str:
@@ -58,7 +58,7 @@ VIDEOS = (
         "quickstart",
         "Install it, run a model, read the results and try a change.",
         "Recorded with choicegraph 0.1.0",
-        since="a new project has every file of the starter in it, for you to change.",
+        note="a new project has every file of the starter in it, for you to change.",
     ),
     Video(
         "import",
@@ -88,7 +88,7 @@ VIDEOS = (
         "2:15",
         "models/spec",
         "Open the car ownership model, read one line of it, and change a few numbers.",
-        since="a new project has every model in it already, so there is nothing to copy first.",
+        note="a new project has every model in it, so you change a file where it stands.",
     ),
     Video(
         "explain",
@@ -102,7 +102,7 @@ VIDEOS = (
         "Explain choices that hang together",
         "1:14",
         "explain",
-        "Why a teenager stays at home when the others do, and four more models that explain now answers for.",
+        "Why a teenager stays at home when the others do, and four more models that explain answers for.",
         commit="cd16a9ce9e4ce2bee858255b32a27bec0d6b7ba4",
         section="#choices-that-hang-together",
     ),
@@ -193,7 +193,7 @@ VIDEOS = (
         "Can you trust a calibrated number?",
         "1:50",
         "calibration",
-        "Every target can be met and a number still be wrong. A calibration now says how far off each could be, and fits closer.",
+        "Every target can be met and a number still be wrong. A calibration says how far off each could be.",
         commit="7977e94330e060379548d2f99d7f0fe0cbc99644",
         section="#does-anything-hold-this-shift",
     ),
@@ -390,12 +390,12 @@ def build(out: Path) -> None:
     lists: dict[str, list[str]] = {}
     for v in VIDEOS:
         up = "../" * v.page.count("/")  # from the page to the top of the site
-        since = f"<strong>Since then:</strong> {escape(v.since)} " if v.since else ""
+        note = f"<strong>Note:</strong> {escape(v.note)} " if v.note else ""
         player = f"""<figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="{up}_static/video/{v.name}.jpg"
  src="{v.src}" aria-label="Video: {escape(v.title)}, {v.length}"></video>
 <figcaption><strong>Video, {v.length}.</strong> {escape(v.about)} {escape(v.recorded)}; the voice is computer-generated,
-and every sentence is also on screen. {since}<a href="{up}videos.html">All videos</a></figcaption>
+and every sentence is also on screen. {note}<a href="{up}videos.html">All videos</a></figcaption>
 </figure>
 """
         (out / f"video-{v.name}.html").write_text(player, encoding="utf-8")
@@ -415,11 +415,11 @@ def clips(names: list[str], up: str) -> str:
     drawn = []
     for name in names:
         v = known[name]
-        since = f"<br><em>Since then:</em> {escape(v.since)}" if v.since else ""
+        note = f"<br><em>Note:</em> {escape(v.note)}" if v.note else ""
         drawn.append(f"""<figure class="cg-clip">
 <a href="{up}{v.page}.html{v.section}" data-video="{v.src}" aria-label="Play the video: {escape(v.title)}, {v.length}">
 <img src="{up}_static/video/{v.name}.jpg" alt="" width="1280" height="720" loading="lazy"></a>
-<figcaption><strong>{escape(v.title)}</strong> <span>{v.length}</span>{since}</figcaption></figure>
+<figcaption><strong>{escape(v.title)}</strong> <span>{v.length}</span>{note}</figcaption></figure>
 """)
     return f'<div class="cg-clips">\n{"".join(drawn)}</div>\n'
 

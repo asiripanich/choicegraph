@@ -82,8 +82,8 @@ sample: 10%                     # only when not all households: 5000, 10%, a lis
 
 Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as
 ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders
-(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key from an older version stops `lint`
-with a message that says what to write instead: do that, as no old name still works.
+(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `lint` does not know stops it,
+with a message: do what it says.
 
 ### Change a model
 
