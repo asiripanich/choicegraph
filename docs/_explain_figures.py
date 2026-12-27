@@ -140,7 +140,9 @@ def _with_the_rest(d: _Detail) -> str:
             text(WIDE, y + 4, signed(total[i]), f"cg-value {style}", "end"),
         ]
         if adds[i] > 0.05:
-            line = f'<path class="cg-i-rest" d="M{x(own[i]):.1f},{y} L{x(total[i]):.1f},{y}" marker-end="url(#cg-rest)"/>'
+            line = (
+                f'<path class="cg-i-rest" d="M{x(own[i]):.1f},{y} L{x(total[i]):.1f},{y}" marker-end="url(#cg-rest)"/>'
+            )
             body.insert(-2, line)
     said = "; ".join(f"{o}: alone {signed(a)}, together {signed(t)}" for o, a, t in zip(d.options, own, total))
     return svg(bottom, f"The utility of each kind of day, alone and with the rest of the household. {said}", body)
