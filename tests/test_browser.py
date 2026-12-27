@@ -569,19 +569,23 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
 
 def test_the_last_click_is_the_one_that_is_answered(app, page):
     """The answer of a click that was taken back comes after it, and is not shown."""
+    # effects run long after the page is drawn, as on a slow machine: the answer comes in between
+    page.add_init_script("const ring = setTimeout; window.setTimeout = (fn, ms = 0, ...more) => ring(fn, ms + 150, ...more)")
     late: list = []
     page.route(re.compile("dashboard/could.*likely=1"), lambda route: late.append(route))
     go(page, app, "compare?base=base&show=could")
     card = page.get_by_role("article", name="tour_mode")
     card.get_by_role("columnheader", name="Chosen when available").wait_for()
+    numbers = card.locator("tbody").inner_text()
     page.get_by_role("button", name="had a 5% chance or more").click()
     page.wait_for_function("document.querySelector('.cresult.cdim')")
     page.get_by_role("button", name="was available").click()
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
     with page.expect_response(re.compile("likely=1")):
         late[0].continue_()
-    page.wait_for_timeout(200)  # it is drawn, if it is
+    page.wait_for_timeout(500)  # it is drawn, if it is
     assert card.get_by_role("columnheader", name="Chosen when available").is_visible()
+    assert card.locator("tbody").inner_text() == numbers
     assert not page.locator(".cresult.cdim").count()
 
 
