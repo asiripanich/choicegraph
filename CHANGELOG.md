@@ -17,16 +17,11 @@ can change between releases, and no compatibility shims are kept.
   With `kernels=require` it is an error. Numba is still installed with choicegraph, and a large run needs it for its speed.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
-- **A model of persons may read the logsum of a tours model in every way that the spec allows.** With `logsum_inputs:`, or when the tours model itself
-  reads a third model's logsum, the run stopped with `"tour_id" not found`.
 - **A spec under `logsums:` that has a `sample:` of its own is refused by `choicegraph lint` and before the run**, with what
   to do. It passed lint and stopped in the middle of the run. A logsum that another model reads is worked out over
   every alternative.
 - **A coefficient or a constant indexed by a column of the alternative is refused by `choicegraph lint`**, such as `p.b[dest.area_type]`
   in a destination model, and the message shows how to write it. It passed lint and stopped the run with an error from Python.
-  in a destination model or `p.b[use]` in a choice among buildings, and the message shows how to write it. It passed lint and stopped the run with an error from Python.
-- **A measure read without one of the columns it is published by says which one to give**, as `travel.logsum(zone)` for a logsum
-  published by zone and purpose. The run stopped with an error from Polars.
 - **A skim store copied over an older one is read whole.** After `rsync -a`, `cp -a` or an unzip, which keep the time each file
   was made, a destination model could go on reading the old store's skims for the way back (`do.`), and nothing said so. If you
   have done that, run again.
@@ -67,10 +62,6 @@ can change between releases, and no compatibility shims are kept.
 - **`choicegraph lint` names a CSV of coefficients that nothing reads and a misspelt folder of `packages/`** in a project that `extends:` another, with the
   name it was probably meant to have. Such a copy (`tour_mode_choce.csv`, `packages/activitysm/`) changed nothing, and lint said that all was well.
 - **`choicegraph estimate --help` says where `--accept` writes**: into the project's CSV, where the value stands in one. It named only `project.yaml`.
-- **A run in blocks no longer stops when a Python step makes a column in some blocks only**, as a step for a rare kind of tour does when it returns early
-  where it has nothing to do. The column, named under `writes:`, is empty in the other blocks, as it is in one piece for the rows the step does not write.
-- **The docs say what a Python step gets when it works out a mean, a total or a rank of all the households in a run in blocks**: that of its own block. Work
-  it out in the `python:` function of the input, which gets the whole table ([Blocks and chunks](docs/models/write-your-own-step.md#5-blocks-and-chunks)).
 - **`explain` answers for a model that chooses in rounds before the households are divided**, such as SANDAG's vehicle type choice, also after a run in
   blocks. It said that a later step had changed the rounds, which none had. A run in blocks that you have needs to run again.
 - **A run of the SANDAG starter in which nobody makes a joint tour goes on**, such as one of a few households or a small block. It stopped at

@@ -40,6 +40,7 @@ any period asked for.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import mmap
@@ -59,7 +60,7 @@ import numpy as np
 
 from .data import CodedMatrix, Skims
 from .errors import DataError
-from .machine.files import insist, note_mapped
+from .machine.files import delete, insist, note_mapped
 from .machine.limits import ensure_open_files
 from .machine.locks import lock_file
 
@@ -210,7 +211,8 @@ class SkimStore(Skims):
                 if not _newer(path, self._data_path):
                     if not path.parent.exists():
                         for left in set(made.glob("*")) - {path.parent}:  # by the store that was here before
-                            shutil.rmtree(left, ignore_errors=True)
+                            with contextlib.suppress(OSError):  # another process has it no longer, or uses it still
+                                delete(left)
                     path.parent.mkdir(parents=True, exist_ok=True)
                     _write_transposed(source, path)
                 found = np.load(path, mmap_mode="r")
