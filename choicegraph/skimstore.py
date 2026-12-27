@@ -583,6 +583,19 @@ class SkimStoreWriter:
                 "store with one writer at a time"
             )
 
+    def _check_case(self) -> None:
+        """Stop when two matrices differ in name only by case, on a disk that takes the names of their files for the same."""
+        if not self.scratch.with_name(self.scratch.name.upper()).is_dir():
+            return
+        seen: dict[str, Entry] = {}
+        for e in self.entries:
+            first = seen.setdefault(e.file.lower(), e)
+            if first is not e:
+                raise DataError(
+                    f"{self.folder}: the skims {first.name}/{first.period} and {e.name}/{e.period} have names that differ only "
+                    "in case, which this disk does not tell apart. Rename one of them"
+                )
+
     def _cells(self, entry: Entry) -> np.ndarray:
         """A matrix as it was added, or its codes once it is coded."""
         return np.load(self.scratch / entry.file, mmap_mode="r") if entry.cells is None else entry.cells
@@ -654,6 +667,7 @@ class SkimStoreWriter:
         deleted), then the tables of values (at a multiple of VALUES_ALIGN), and rename it to
         skims.bin. Returns the file's size."""
         self._check_open()
+        self._check_case()
         partial = self.folder / "skims.bin.partial"
         pos = 0
         with open(partial, "wb") as out:

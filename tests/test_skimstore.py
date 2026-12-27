@@ -213,6 +213,22 @@ def test_a_writer_that_is_closed_takes_no_more_and_leaves_the_store_as_it_is(tmp
     assert SkimStore(tmp_path / "two").names() == {"NEW"}
 
 
+@pytest.mark.parametrize("zones", [2, 129])  # matrices that stay in memory, and big ones, which have files
+def test_names_that_differ_only_in_case_need_a_disk_that_tells_them_apart(tmp_path, zones):
+    (tmp_path / "probe").touch()
+    w = SkimStoreWriter(tmp_path / "s", np.arange(zones))
+    for number, name in enumerate(("TIME", "time")):
+        w.add(name, "AM", np.full((zones, zones), number))
+    if (tmp_path / "PROBE").exists():  # as on Windows and most Macs
+        with pytest.raises(DataError, match="TIME/AM and time/AM have names that differ only in case"):
+            w.close()
+        with pytest.raises(DataError, match="not a skim store"):
+            SkimStore(tmp_path / "s")
+    else:
+        store = SkimStore(w.close())
+        assert [store.matrix(name, "AM")[0, 1] for name in ("TIME", "time")] == [0, 1]
+
+
 def test_writer_refuses_bad_shapes_names_and_duplicate_zones(tmp_path):
     w = SkimStoreWriter(tmp_path / "s", [1, 2])
     with pytest.raises(DataError, match="shape"):
