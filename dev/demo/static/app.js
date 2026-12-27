@@ -127,8 +127,8 @@ function App() {
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
-  useEffect(() => {  // pick the first model when no step is open
-    if (place.screen === "models" && !place.id && order && order.steps.length) {
+  useEffect(() => {  // pick the first model when no step is open, unless a click has just changed the address
+    if ([place, placeFromHash()].every((p) => p.screen === "models" && !p.id) && order && order.steps.length) {
       const first = order.steps.find((s) => s.kind === "model") || order.steps[0];
       visit(stepAddress(first.id), true);
     }
