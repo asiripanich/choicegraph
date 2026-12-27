@@ -124,6 +124,24 @@ Take the `# ` off a line to use it, and `choicegraph lint` says what it goes ove
 `choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes ([which one to use](cli.md#hold-only-what-you-change)).
 
+### Ask what if
+
+To see what a change does, keep it in a [scenario](scenarios.md): a small file with only what differs from the base. This one, `scenarios/slower_walking.yaml`,
+makes people walk more slowly:
+
+```yaml
+description: people walk at 2.5 miles an hour, not 3
+constants:
+  walkSpeed: 2.5
+```
+
+Run it, and compare it with the base run:
+
+```console
+$ choicegraph run . --sample 1000 --scenario slower_walking
+$ choicegraph compare slower_walking
+```
+
 ## Bigger runs
 
 `--memory 16` keeps a run inside 16 GB by running households in blocks, and `--workers 4`
