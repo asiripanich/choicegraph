@@ -92,8 +92,8 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 ## Experimental
 
 - **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
-  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It also
-  reads the [report of a calibration](ui.md#the-report-of-a-calibration) and follows [one household](ui.md#households) of a run through its
+  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It shows
+  [what people could choose](ui.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui.md#the-report-of-a-calibration) and follows [one household](ui.md#households) of a run through its
   day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,

@@ -196,10 +196,15 @@ async function run(name) {
 const sameFilters = (a, b) => { const said = (f) => JSON.stringify(Object.entries(f).sort()); return said(a) === said(b); };
 const ONLY_SEGMENTS = `${HERE}it counts the saved segments only: pick one beside "Who and what to count". The app itself filters on any column.`;
 
-async function compare({ base, runs: beside = "", filters = "{}" }) {
-  const under = JSON.parse(filters);
-  const segment = Object.entries((await index).segments).find(([, f]) => sameFilters(f, under));
+// the saved segment that has these filters: [name, filters]
+async function segmentOf(filters) {
+  const segment = Object.entries((await index).segments).find(([, f]) => sameFilters(f, JSON.parse(filters)));
   if (!segment) throw new Refused(ONLY_SEGMENTS);
+  return segment;
+}
+
+async function compare({ base, runs: beside = "", filters = "{}" }) {
+  const segment = await segmentOf(filters);
   const from = await runOf(base);
   const mine = await Promise.all(beside.split(",").filter((n) => n && n !== base).map(runOf));
   const view = await recorded(named("dashboard", { base: from.record.name, segment: segment[0] }));
@@ -264,6 +269,18 @@ async function choice({ run, id, choice: which }) {
   return { run, ...(choices[which] || (await load(as)).choices[which]) };
 }
 
+// record.py says what is recorded of it
+async function could({ run: name, panel = "", filters = "{}", by = "", likely = "" }) {
+  const run = (await runOf(name)).record.name, first = await recorded(named("dashboard/could", { run }));
+  const which = panel || first.panel, cannot = first.panels[which];
+  if (cannot !== "") throw new Refused(cannot || `there is no decision '${which}' in ${name}`);
+  const { same, of } = await recorded(named("dashboard/could", { run, panel: which }));
+  const view = { ...same, ...of[(await segmentOf(filters))[0]][likely === "1" ? 1 : 0] };
+  const mine = view.by ? `${view.by.table}.${view.by.column}` : "";
+  if (by && by !== mine) throw new Refused(`${HERE}it groups this decision by ${mine || "nothing"} only. The app itself groups by any column of its people.`);
+  return view;
+}
+
 const no = (why) => async () => { throw new Refused(why); };
 const answers = {
   step: ({ id, file }) => page(id, file),
@@ -273,6 +290,7 @@ const answers = {
   "dashboard/runs": comparable,
   "dashboard/values": values,
   "dashboard/beside": besideEach,
+  "dashboard/could": could,
   "dashboard/reading": async () => ({ reading: null }),
   "dashboard/columns": no(ONLY_SEGMENTS),
   "dashboard/rows": no(ONLY_SEGMENTS),

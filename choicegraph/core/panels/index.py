@@ -35,11 +35,12 @@ from ..settings.segments import compared_with, filter_tree
 from ..tables import expr as cexpr
 from ..tables.summaries import compute, merged
 from ..world.layout import Layout
-from . import arrays, coded, columns, counting, meaning, offered, source
+from . import arrays, choice_sets, coded, columns, counting, meaning, offered, source
 from .arrays import Arrays, InFolder, InMemory
+from .choice_sets import Group, Sets
 from .coded import Coded
 from .columns import Columns
-from .levels import Hung, Level, hung, levels, narrow
+from .levels import Hung, Level, above, hung, levels, narrow
 from .meaning import Meanings
 from .panels import Panel, Panels, panels
 
@@ -68,6 +69,18 @@ class Table:
     rows: int | None = None  # how many rows it counts, whatever their weight; None for a Python summary
     narrowed: bool = True  # False: the filters do not reach it, so it is that of everyone
     why: str = ""  # why there is none for the rows that the filters keep; the frame is empty then
+
+
+@dataclass(frozen=True)
+class CouldChoose:
+    """What the choosers of one panel's model could choose, under some filters (`Index.choice_sets`)."""
+
+    panel: Panel
+    sets: Sets
+    by: tuple[str, str] | None  # the table and the column of the groups
+    groups: list[Group]
+    lines: list[choice_sets.Counted]  # everyone, then each group
+    nests: list[choice_sets.Counted]
 
 
 @dataclass
@@ -100,6 +113,8 @@ class Index:
         self._columns = Columns(self.decl, source.OfProject(project), self._arrays, self._skims)
         self._filters: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()  # the rows each kept, as bits
         self._answers: OrderedDict[tuple, dict[str, Table]] = OrderedDict()
+        self._sets: dict[str, Sets] = {}  # panel -> what its choosers could choose, once asked for
+        self._grouped_by: dict[str, tuple[str, str] | None] = {}  # panel -> how to group them where nobody says
 
     @classmethod
     def of_saved(cls, project: Project, folder: Path, meta: Mapping[str, Any]) -> Index:
@@ -453,6 +468,88 @@ class Index:
         if s.kind != "python":
             return s.table in self.tree
         return not s.reads and all(self.reached(self._summaries[panel.package, name]) for name in s.summaries)
+
+    # ---------------------------------------------------------------- what they could choose
+    def choice_sets(
+        self, name: str, masks: Mapping[str, np.ndarray | None], by: tuple[str, str] | None = None, likely: bool = False
+    ) -> CouldChoose:
+        """What the choosers of a panel's model could choose, of the rows that the masks keep: everyone, then each group.
+        by: the table and the column that the groups are of (None: the column whose groups differ most). likely: an option
+        counts where it had at least a chance of choice_sets.LEAST."""
+        panel = self.shown.shown.get(name)
+        if panel is None or panel.entity is None:
+            raise SpecError(f"there is no decision {name!r} in this run")
+        table, sets = panel.entity, self._sets_of(panel)
+        rows = sets.rows["row"].to_numpy()
+        keep = None if (mask := masks.get(table)) is None else mask[rows]
+        by = by or self._differ_most(panel, sets)
+        groups: list[Group] = []
+        at = np.full(len(rows), choice_sets.NONE)
+        if by is not None:
+            groups, at = choice_sets.grouped(self._held_by(table, by, rows), self.meaning(*by))
+        weight = self._arrays.get(self._made.weights[table])[rows] if table in self._made.weights else None
+        self._columns.rest()
+        lines, nests = (
+            choice_sets.counted(sets.had(likely, nest), sets.took(nest), at, len(groups), keep, weight)
+            for nest in (False, True)
+        )
+        return CouldChoose(panel, sets, by, groups, lines, nests)
+
+    def _sets_of(self, panel: Panel) -> Sets:
+        if panel.name not in self._sets:
+            self._sets[panel.name] = choice_sets.worked_out(self.project, panel, self._columns.source, self._lend_skims)
+        return self._sets[panel.name]
+
+    def _lend_skims(self, part: Project) -> None:
+        if self._read_skims is not None:
+            part.world.skim_catalog = self._read_skims.catalog()
+
+    def path(self, table: str, by: tuple[str, str]) -> str:
+        """A column of a table that the rows belong to, by the links that lead there: person.household.cars."""
+        of, column = by
+        if table not in self.tree or of not in (way := above(self.tree, table)):
+            raise SpecError(
+                f"{table} can be grouped by their own columns and those of what they belong to, not of {of}"
+            )
+        return ".".join([*(str(self.tree[each].link) for each in way[: way.index(of)]), column])
+
+    def _held_by(self, table: str, by: tuple[str, str], rows: np.ndarray) -> pl.Series:
+        """What these rows hold in a column of their own table or of one that they belong to."""
+        path = self.path(table, by)
+        column = self._columns.of(table, path)
+        if column is None:
+            raise SpecError(self._columns.none(*by))
+        return self._columns.at(column, rows).alias("value")
+
+    def _differ_most(self, panel: Panel, sets: Sets) -> tuple[str, str] | None:
+        """The column whose groups differ most in what they could choose, of those that were there before the model chose and
+        that have a few values; None where everyone could choose the same."""
+        if panel.name not in self._grouped_by:
+            order = [(name, self.decl.packages[name].steps[k].label) for name, k in self.project.plan.steps]
+            before = {label for _, label in order[: order.index((panel.package, str(panel.step)))]}
+            had, rows = sets.had(likely=False), sets.rows["row"].to_numpy()
+            best, most = None, 1e-9
+            for table in above(self.tree, str(panel.entity)):
+                for column in self.columns(table):
+                    if (
+                        column["more"]
+                        or column["cannot"]
+                        or column["group"] == "areas"
+                        or not before.issuperset(column["steps"])
+                    ):
+                        continue
+                    by = (table, column["name"])
+                    values = self._held_by(str(panel.entity), by, rows)
+                    if 2 <= values.n_unique() <= choice_sets.GROUPS:
+                        groups, at = choice_sets.grouped(values)
+                        if (far := choice_sets.apart(had, at, len(groups))) > most * 1.001:
+                            best, most = by, far
+            self._grouped_by[panel.name] = best
+        return self._grouped_by[panel.name]
+
+    def meaning(self, table: str, column: str) -> dict[object, str]:
+        """A value of the column -> what the project says it stands for."""
+        return self._meanings.of(table, column)
 
     @cached_property
     def _summaries(self) -> dict[tuple[str, str], Panel]:

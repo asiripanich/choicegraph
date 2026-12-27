@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 
 SUPERSEDED = {"superseded": True}
 UNITS = ("miles", "km", "kilometres", "kilometers", "minutes", "dollars")  # what a text of words.yaml may start with
+SHORT = 48  # the letters of what is said of a column where a menu lists it
 _NAME = re.compile(r"[A-Za-z0-9]*[a-z0-9_][A-Za-z0-9_]*|[A-Z0-9_]+")  # a name as a file has it, not a text for people
 
 
@@ -93,6 +94,42 @@ class Dashboard:
     ) -> dict:
         """One row of a panel in every run behind it (Board.spread)."""
         return self.board.spread(base, runs, filters, anyway, panel, key, nest)
+
+    def could(
+        self,
+        run: str,
+        panel: str,
+        filters: Mapping[str, str],
+        by: tuple[str, str] | None,
+        likely: bool,
+        page: str = "",
+        asked: int = 0,
+    ) -> dict:
+        """What the people of a run could choose, as Board.could says it, with plain words for what it names. page, asked:
+        as for `view`."""
+        page = f"{page} could"
+        self._newest[page] = max(asked, self._newest.get(page, 0))
+        with self._asked:
+            if asked < self._newest[page]:
+                return SUPERSEDED
+            out, words = self.board.could(run, panel, filters, by, likely), self._words()
+        step = out["panel"].rpartition(".")[2]
+        out["said"] = words.steps.get(step, "")
+        for option in out.get("options", ()):
+            hour = out["clock"] and isinstance(option["value"], int)
+            option["said"] = (
+                _hour(option["value"]) if hour else plain_value(words, option["value"], option["label"], step)
+            )
+        for nest in out.get("nests", ()):
+            nest["said"] = plain_value(words, nest["value"], nest["label"], step)
+        for column in out.get("can_by", ()):
+            says = column["says"] or words.columns.get(f"{column['table']}.{column['column']}", "")
+            column["says"] = says if len(says) <= SHORT else ""  # a menu has room for a few words
+        if of := out.get("by"):
+            of["said"] = words.columns.get(f"{of['table']}.{of['column']}") or plain_name(of["column"])
+            for group in out["groups"][1:]:
+                group["said"] = _group(words, group, of["column"])
+        return out
 
     def reading(self) -> dict:
         """The run that is being read, as runs/ has it, for a page that waits (None when none is), and the how-manieth it is
@@ -267,6 +304,28 @@ def _named(words: Words, panel: Mapping, key: Sequence[object], parts: Sequence[
     return out
 
 
+def _group(words: Words, group: Mapping, column: str) -> str:
+    """The people of a group in words: those with one value of the column, or with one from a number up to another."""
+    if group.get("empty"):
+        return "None"
+    if n := group.get("others"):
+        return f"{n} others"
+    if "low" not in group:
+        said = plain_value(words, group["value"], group["label"], column)
+        return said[:1].upper() + said[1:]
+    low, high = group["low"], group["high"]
+    if low is None:
+        return f"Under {_number(high)}"
+    if high is None:
+        return f"{_number(low)} and over"
+    last = high - 1 if group["whole"] else high
+    return f"{_number(low)} to {_number(last)}" if last > low else _number(low)
+
+
+def _number(x: float) -> str:
+    return f"{x:,.0f}" if x == round(x) else f"{x:,.4g}"
+
+
 def _hour(hour: int) -> str:
     at = hour % 24
     return {0: "midnight", 12: "noon"}.get(at) or f"{at % 12} {'am' if at < 12 else 'pm'}"
@@ -333,6 +392,17 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
             query.get("nest") == "1",
         )
     run, table = query.get("run", ""), query.get("table", "")
+    if route == "could":
+        of, _, column = query.get("by", "").partition(".")
+        return dashboard.could(
+            run,
+            query.get("panel", ""),
+            _filters(query.get("filters", "")),
+            (of, column) if column else None,
+            query.get("likely") == "1",
+            query.get("page", ""),
+            _count(query.get("asked") or "0"),
+        )
     if route == "runs":
         return {"runs": dashboard.board.runs()}
     if route == "reading":

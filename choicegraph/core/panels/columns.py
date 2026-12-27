@@ -202,7 +202,7 @@ class Columns:
                 rows = np.full(len(by.values), -1, np.int32)
             else:
                 rows = rows_of(by.values, ids)
-            return Column(by.array, self._at(end, rows))
+            return Column(by.array, self.at(end, rows))
         rows = self.rows(table, link)
         blocks = in_blocks(lambda first, last: self._numbers_at(end, rows[first:last]), len(rows))
         if end.values is None:
@@ -215,7 +215,7 @@ class Columns:
         """What some rows hold: the numbers of their values, or the values of a column that holds them; the number after the
         last for a row that is not there (-1)."""
         if column.values is None:
-            return self._at(column, rows)
+            return self.at(column, rows)
         codes, last = self._arrays.get(column.array), len(column.values) + 1
         if not len(codes):
             return np.full(len(rows), last, np.uint32)
@@ -224,7 +224,7 @@ class Columns:
             found = np.where(gone, np.uint32(last), found)
         return found
 
-    def _at(self, column: Column, rows: np.ndarray) -> pl.Series:
+    def at(self, column: Column, rows: np.ndarray) -> pl.Series:
         """What some rows hold; nothing for a row that is not there (-1)."""
         array = self._arrays.get(column.array)
         there = np.flatnonzero(rows >= 0)

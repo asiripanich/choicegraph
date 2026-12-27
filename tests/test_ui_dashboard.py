@@ -14,7 +14,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core.dashboard.board import Board
 from choicegraph.omx import write_omx
-from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _bins, _name_rows
+from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _bins, _group, _name_rows
 from choicegraph.ui.server import App
 from choicegraph.ui.words import Words
 from choicegraph.ui.workspace import Workspace
@@ -109,6 +109,44 @@ def test_a_row_is_asked_for_in_every_run_behind_it(app):
     assert (point["run"], point["value"]) == ("dearer", row["values"]["dearer"]) and len(got["base"]) == 1
     for key in ("", "walk", "{}", '["fly"]'):
         assert ask(app, "/spread", **what, key=key)[0] == 409
+
+
+def test_what_they_could_choose_has_plain_words_for_its_options_and_groups(app, city):
+    status, got = ask(app, "/could", run="base", by="households.cars")
+    own = Board(city).could("base", by=("households", "cars"))
+    assert status == 200 and got["panel"] == own["panel"] == "tour_mode" and got["why"] == ""
+    assert [o["available"] for o in got["options"]] == [o["available"] for o in own["options"]]
+    assert [o["said"] for o in got["options"]][:2] == ["Drive alone", "Shared ride"]
+    assert got["by"]["said"] == "Cars" and all(g["said"] for g in got["groups"][1:])
+    assert got["nests"] and all(n["said"] for n in got["nests"])
+    poor = ask(app, "/could", run="base", panel="tour_mode", filters=POOR, by="households.cars", likely=1)[1]
+    assert poor["groups"][0]["rows"] < got["groups"][0]["rows"]
+    assert ask(app, "/could", run="base", panel="fly")[0] == 409
+    assert ask(app, "/could", run="base", filters={"households": "cost < 3"})[0] == 409
+
+
+def test_groups_in_words():
+    band = {"low": None, "high": None, "whole": True}
+    says = [
+        ({**band, "high": 20.0}, "Under 20"),
+        ({**band, "low": 20.0, "high": 25.0}, "20 to 24"),
+        ({**band, "low": 1.0, "high": 2.0}, "1"),
+        ({**band, "low": 1500.0, "high": 2500.0, "whole": False}, "1,500 to 2,500"),
+        ({**band, "low": 100000.0}, "100,000 and over"),
+        ({**band, "high": 1500000.0}, "Under 1,500,000"),
+        ({"value": 3, "label": "full-time worker"}, "Full-time worker"),
+        ({"others": 3}, "3 others"),
+        ({"empty": True}, "None"),
+        ({"value": True, "label": "True"}, "Yes"),
+    ]
+    assert [_group(Words(), group, "size") for group, _ in says] == [text for _, text in says]
+
+
+def test_an_older_question_about_what_they_could_choose_is_dropped(city):
+    screen = Dashboard(Workspace(city))
+    assert "options" in screen.could("base", "tour_mode", {}, None, False, page="a", asked=4)
+    assert screen.could("base", "tour_mode", {}, None, True, page="a", asked=3) == SUPERSEDED
+    assert "levels" in screen.view("base", [], {}, page="a", asked=1)  # another kind of question of the same page
 
 
 def test_a_run_of_other_people_is_refused_until_it_is_asked_for_anyway(app):

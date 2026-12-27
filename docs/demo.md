@@ -34,6 +34,7 @@ scenarios under **Run**, and people on a low income, without a car or going to w
 | change a number of a model, undo, revert | works as in the app, in your browser only |
 | start a run | plays back a recorded run: of the change in step 1, of a scenario, or of the project as it is |
 | start a run after any other change | is refused, because no result was prepared for it; the message says which one there is |
+| see what people could choose under Compare | works as in the app, for each saved segment, with one way to group them for each decision |
 | look at a household under Households | works as in the app, for a few of the 5,000 households, the same ones in every run |
 | look for any other household | is refused; the message says which ones there are |
 | add a term, move a step, write your own filter, save a table | is refused, and the message says so |
@@ -56,6 +57,6 @@ how the app works and says nothing about the real region. The shapes of the zone
 
 `python scripts/ui_demo/record.py` runs the app on that project, asks it all that a visitor of the demo can ask, and keeps the
 answers as files. The pages are the app's own, so the demo changes with the app. The docs site records it again at every build, in about
-four minutes. A test holds the demo's answers to those of the running app.
+six minutes. A test holds the demo's answers to those of the running app.
 
 </details>
