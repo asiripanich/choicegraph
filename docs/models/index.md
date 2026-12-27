@@ -24,7 +24,7 @@ myregion/
 
 `choicegraph new myregion --from mtc` starts such a folder, with the models of the MTC starter in `packages/activitysim/` for
 you to change. Models that you add go there too, or in a package of your own, such as `packages/travel/` above. (A project
-can also [extend](../concepts/packages.md#extending-another-project) another and hold only what it changes.)
+can also [extend](../concepts/changing-a-project.md#extending-another-project) another and hold only what it changes.)
 
 :::{note}
 A project may hold more, each for one command:

@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md shows (docs/ui*.png but those of the Compare tab, of Results
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the Compare tab, of Results
 and of calibrations).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]

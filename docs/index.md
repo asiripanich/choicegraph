@@ -145,6 +145,7 @@ skims
 two-zone
 why-faster
 performance
+parity
 ```
 
 ```{toctree}
@@ -162,6 +163,7 @@ api/index
 
 develop/index
 develop/kernels
+develop/skims
 develop/workflow
 develop/extensions
 ```
