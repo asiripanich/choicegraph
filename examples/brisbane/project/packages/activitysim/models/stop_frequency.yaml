@@ -1,8 +1,6 @@
 # How many stops a tour makes on the way out and on the way back.
-model: stop_frequency
 type: mnl
 unit: tours
-coefficients: stop_frequency.csv
 files: {stop_alts: stop_frequency_alternatives.csv}
 prepare:
   derived:

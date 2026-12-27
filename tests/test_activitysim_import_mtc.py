@@ -17,6 +17,7 @@ from choicegraph.core.settings.parameters import cells, groups, parse
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.engine import load_coefficients
 from choicegraph.extensions.activitysim.importer.project import import_project
+from choicegraph.spec_files import load_spec
 from mtcdata import asim_configs, copy_slice, copy_starter
 
 pytestmark = pytest.mark.slow
@@ -102,24 +103,23 @@ def _normal(spec: dict) -> dict:
 
 
 @pytest.mark.parametrize("model", SAMPLES)
-def test_sample_spec_matches_the_starter(imported, model):
-    folder = imported / "packages/activitysim/models"
-    got = yaml.safe_load((folder / f"{model}_sample.yaml").read_text())
-    want = yaml.safe_load((STARTER / f"models/{model}_sample.yaml").read_text())
-    for key in ("unit", "alternatives_from", "od", "alternatives"):
-        assert got.get(key) == want.get(key), key
+def test_a_sample_is_drawn_by_the_models_own_spec(imported, model):
+    """ActivitySim's sample specs are the models' own less their logsums, so neither project has a file for them."""
+    for models in (imported / "packages/activitysim/models", STARTER / "models"):
+        sample = load_spec(models / f"{model}.yaml").sample
+        assert (sample.size, sample.spec, sample.leave_out) == (30, None, ())
+        assert not (models / f"{model}_sample.yaml").exists()
 
-    if model != "workplace_location":  # the other starters write their size terms in another layout
-        return
+
+def test_the_size_terms_are_the_starters(imported):
+    """Of the work place alone: the other starters write their size terms in another layout."""
 
     def sizes(path):
         rows = path.read_text().splitlines()
-        return sorted(r for r in rows if r.startswith("size_"))
+        return sorted(tuple(r.replace('""', "").split(",")[:3]) for r in rows if r.startswith("size_"))
 
-    def rounded(rows):
-        return sorted(tuple(r.replace('""', "").split(",")[:3]) for r in rows)
-
-    assert rounded(sizes(folder / f"{model}.csv")) == rounded(sizes(STARTER / f"models/{model}.csv"))
+    got, want = (at / "models/workplace_location.csv" for at in (imported / "packages/activitysim", STARTER))
+    assert sizes(got) == sizes(want)
 
 
 def test_wired_steps_match_the_starter(imported):

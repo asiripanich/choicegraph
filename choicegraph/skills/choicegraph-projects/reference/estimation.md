@@ -52,12 +52,13 @@ survey's own tables, with the choices as columns:
 extends: ../my_project
 skims: ../../my_project/inputs/skims.omx    # from the survey's inputs/ folder
 inputs:
-  zones: {file: land_use, rename: {TAZ: zone_id, COUNTY: county_id}}    # an entry replaces your project's whole
-  households: {file: households}
-  persons: {file: persons, links: {household: household_id}}
-  tours: {file: tours, links: {person: person_id, parent_tour: parent_tour_id}}
-  trips: {file: trips, links: {tour: tour_id, person: person_id}}
+  tours: tours               # a run makes these two tables; the survey observed them
+  trips: trips
+  persons: survey_persons    # a file that has another name than your project's
 ```
+
+The files are in the survey's own `inputs/` folder. `inputs:` holds [only what differs](inputs.md#over-another-project) from your
+project's, so households and zones are read as your project reads them, from files of the same names.
 
 A column that your project does not declare, such as an observed choice under another name or a weight, goes in an
 entities.yaml of the survey's own:
@@ -183,10 +184,19 @@ $ choicegraph run my_project --scenario modes_estimated
 $ choicegraph estimate modes my_project --accept
 ```
 
-`--accept` makes them the project's own. A row your project already changes gets its new value where it stands, and the
-rest go to a CSV under `coefficients/` that project.yaml then names. It does not fit again. It refuses, and writes nothing,
-when the last fit did not settle, or when a fitted model has changed since: a coefficient, a constant, its spec or a
-logsum it reads.
+`--accept` makes them the project's own, each where the value it replaces stands, so the numbers beside a model are the ones it
+uses:
+
+| the value stands in | what `--accept` does |
+| --- | --- |
+| a CSV of your project, as in one made with `choicegraph new` or by the import | writes it there and leaves every other character as it was |
+| a CSV of the project that yours `extends:`, or of an extension | writes a row to `coefficients/<model>.csv`, and names that file under [`coefficients:`](packages.md#extending-another-project) in project.yaml |
+| `coefficients:` in project.yaml, or a CSV of changed rows that it names already | writes it there |
+
+It does not fit again. When you changed a value in the scenario's CSV by hand, that one is written, and `--accept` says so.
+It refuses, and writes nothing, when the last fit did not settle, or when a fitted model has changed since: a coefficient, a
+constant, its spec or a logsum it reads. It refuses too when one line of project.yaml, as `asc[*/walk]: 0.5`, stands for
+numbers that the fit tells apart.
 
 ## What is fitted
 

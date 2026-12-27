@@ -141,8 +141,8 @@ def test_every_file_a_spec_names_is_one_of_its_steps_files():
     assert "stop_frequency_alternatives.csv" in files("stop_frequency")
     more = {"non_mandatory_tour_frequency_extension_probs.csv", "non_mandatory_tour_frequency_alternatives.csv"}
     assert more <= files("non_mandatory_tour_frequency")
-    location = {"school_location_sample.yaml", "tour_mode_choice.yaml", "tour_mode_choice.csv"}
-    assert location <= files("school_location")
+    destination = {"trip_destination_sample.yaml", "trip_mode_choice.yaml", "trip_mode_choice.csv"}
+    assert destination <= files("trip_destination")
 
 
 def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):

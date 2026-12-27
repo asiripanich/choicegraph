@@ -7,6 +7,7 @@ import yaml
 
 from choicegraph.cli import main as choicegraph
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.spec_files import load_sample_spec, load_spec
 from region_project import ROOT, build, load
 
 targets = load("mtc_region_targets", ROOT / "examples" / "mtc_region" / "targets.py")
@@ -34,16 +35,18 @@ def _tour_sheet(tours: dict, total: str = "Total", names=PURPOSES) -> list[tuple
 def test_a_calibrated_project_adds_the_commute_terms_to_the_starters_model(project):
     chain = [ProjectDecl.load(project, flow=flow).run for flow in (None, "demand")]
     assert chain[0] != chain[1]
-    for name in ("workplace_location.yaml", "workplace_location_sample.yaml"):
-        mine, shipped = (
-            yaml.safe_load((at / name).read_text(encoding="utf-8"))
-            for at in (project / "packages/activitysim/models", build.MODELS)
-        )
-        new = [u for u in mine["utilities"] if u not in shipped["utilities"]]
-        assert [u.split("[")[0] for u in new] == [f"p.commute_to_{area}" for area in build.WORK_AREAS]
-        assert mine["keys"].pop("home_area")["values"] == list(build.WORK_AREAS)
-        mine.get("labels", {}).pop("home and work area", None)
-        assert mine | {"utilities": shipped["utilities"]} == shipped
+    mine, shipped = (
+        yaml.safe_load((at / "workplace_location.yaml").read_text(encoding="utf-8"))
+        for at in (project / "packages/activitysim/models", build.MODELS)
+    )
+    new = [u for u in mine["utilities"] if u not in shipped["utilities"]]
+    terms = [f"commute_to_{area}" for area in build.WORK_AREAS]
+    assert [u.split("[")[0] for u in new] == [f"p.{t}" for t in terms]
+    assert mine["keys"].pop("home_area")["values"] == list(build.WORK_AREAS)
+    mine["labels"].pop("home and work area")
+    assert mine | {"utilities": shipped["utilities"]} == shipped
+    sample = load_sample_spec(load_spec(project / "packages/activitysim/models/workplace_location.yaml"))
+    assert {*terms} < sample.parameter_names()
 
 
 def test_a_school_of_a_calibrated_project_takes_a_fifth_more_pupils_than_its_places(project):

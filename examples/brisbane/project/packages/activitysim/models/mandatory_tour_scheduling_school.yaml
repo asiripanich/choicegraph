@@ -2,21 +2,18 @@ use: mandatory_tour_scheduling
 
 # When a school tour leaves home and gets back, in hours from 5 in the morning. Segments: 0 child care, 1 primary school,
 # 2 high school, 3 university or college.
-model: mandatory_tour_scheduling_school
 type: mnl
 unit: tours
 filter: chooser.tour_type == 'school'
 sequence: {rounds: tour_num, timetable: person, keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: mandatory_tour_scheduling_school.csv
 prepare:
   derived:
     segment: where(person.school_segment >= 0, person.school_segment, 3)   # a worker who studies
     km_to_school: min(skim('CAR_DIST', 'MD', person.home_zone_id, destination), 60)
     all_work: where(person.household.num_adults > 0, person.household.num_workers >= person.household.num_adults, False)
     after_work_or_school: tour_num > 1
-alternatives: [tdd]
 keys:
   segment: {from: chooser.segment, values: [0, 1, 2, 3]}
 utilities:
@@ -54,5 +51,4 @@ utilities:
 labels:
   time of day: [start, end]
   duration: [duration]
-availability:
-  tdd: tt.fits
+availability: tt.fits

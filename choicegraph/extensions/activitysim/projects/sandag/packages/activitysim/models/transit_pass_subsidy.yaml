@@ -1,10 +1,8 @@
 # Only people with transit from home to work in the morning choose.
-model: transit_pass_subsidy
 unit: persons
 filter: chooser.transit_to_work_available
 od:
   orig: chooser.home_zone_id
-coefficients: transit_pass_subsidy.csv
 alternatives: [no_subsidy, subsidy]
 utilities:
 - p.coef_pt[alt] * (chooser.pemploy == 2)

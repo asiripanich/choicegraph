@@ -20,7 +20,7 @@ derived columns of the entity in `entities.yaml`. The importer does both
 ## The `prepare:` block
 
 ```yaml
-model: tour_mode
+# tour_mode.yaml
 unit: tours
 prepare:
   derived:

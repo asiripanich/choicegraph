@@ -30,7 +30,7 @@ uv run choicegraph list PROJECT                                    # list the pr
 uv run choicegraph compare RUN PROJECT                             # scenarios' runs beside their base run: summaries, trips, roads, time and memory
 uv run choicegraph compare activitysim OUTPUT PROJECT              # whether each model of a project chooses what ActivitySim chose, from its output folder
 uv run choicegraph calibrate CALIBRATION PROJECT                   # move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME/calibration.yaml
-uv run choicegraph new NAME                                        # make a project folder that extends a starter and holds only your changes (--copy: all its files)
+uv run choicegraph new NAME                                        # make a project folder with every file of a starter, yours to edit (--extends: only your changes)
 uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace COLUMN PROJECT                            # where a column comes from and which steps use it: trace tours.cars
@@ -178,8 +178,12 @@ changing how packages, extensions or kinds are found.
 A package's files are found first match wins, except `entities.yaml`: every folder's file is used, nearest first, and each adds to the
 ones below (`core/packages/entity_files.py`: keys agree, columns, derived columns, links and checks are united), so a project adds its region's columns in
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
-package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
+package only to carry columns. A project that extends another changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
 (`core/packages/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
+`choicegraph new` (`core/new.py`) copies every file of a starter, and of a project that extends another makes one project with the files of both;
+with `--extends` the project.yaml holds only `extends:`. At its end either lists the settings that people change most, as comments: a few that any
+project may have, and those of the starter's `new.yaml`, which is YAML as a project that extends the starter would write it. `tests/test_new.py`
+lints every starter with the comments taken off, so what they show must work as it stands.
 A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/settings/calibration.py` reads it, `core/calibration/calibrate.py` runs it, `docs/calibration.md` is the guide).
 An estimation (`estimations/NAME/estimation.yaml`, `core/estimation/estimation.py`) calls each listed model on a survey project's tables with `project.model`: nothing is drawn, and
 the models need not be in the survey's package.yaml (`ProjectDecl.estimated`), and only packages whose package.yaml is the survey's own run steps. A bundle (`core/estimation/bundle.py`) must give the engine's utilities from its files alone (`tests/test_estimation.py`).
@@ -188,10 +192,10 @@ the scenario `<name>_estimated` and `--accept`. A coefficients file has one set 
 fits whose values its logsums read (`Plan.needs`, `Project._change_coefficients`), and a wrong order is refused (`Plan.wrong`). Destinations go through `core/estimation/fit_zones.py`, which reads the
 bundle's files at each step and must give `fit.Data`'s numbers (`tests/test_estimate_destination.py`): never hold every zone's rows. `sample: N` under a model writes a sample of zones instead: `zonesample._with_observed` puts the
 observed zone in once more than it was drawn, always, which is what `sample_correction` needs for draws with replacement (a fit draws no other way); its draws are not the run's (`ModelCall.design`). A nest's scale is a limit to those inside it (`fit._step`); a size term's weights are fitted by their logs, one held as the unit (`estimate._units`), from tables the bundle has beside its rows (`bundle.size_terms`). A step takes a cost and its product with a value of time (`fit._products`), so `evaluate(..., straight=)` leaves the bend of those products out, but at the end. Derivatives are analytic: check a change against differences (`tests/test_fit.py`).
-Named numbers are `constants.yaml` at a project's root (`core/tables/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
+Named numbers are `constants.yaml` at a project's root (`core/tables/constants.py`), merged along `extends:` (nearest wins per name, and per key of a table), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
 `parameters:` in a settings file (calibration, estimation) says which coefficients may change: `core/settings/parameters.py` parses the block (row patterns, `group:`, `move:`, `bounds:`, `keep_sign:`), picks the cells of the models' coefficient tables into groups (one number each: a shift to add, or a tie to set) and writes them as `coefficients:` rows. Read it there; do not write a second parser.
 What a calibration or an estimation found is held in a scenario and accepted by one piece of code, `core/settings/fitted.py` (`Held`, `check`, `Edits`): `--accept` of both commands is that.
-`coefficients:` rows are one ordered list (`core/settings/coefficient_rows.py`, `Rows`), root parent first and scenario last. Read a package's changed files with `ProjectDecl.changed_files`, never `coefficient_rows.apply` on the package itself, which misses models that are not listed.
+What `coefficients:` of a project or a scenario changes, the rows of a CSV or a value written there, is one ordered list (`core/settings/coefficient_rows.py`, `Rows`), root parent first and scenario last; `name[key/alternative]` stands for the same numbers there and in a study (`fitting`). Read a package's changed files with `ProjectDecl.changed_files`, never `coefficient_rows.apply` on the package itself, which misses models that are not listed.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
 ## Locked rules
@@ -214,7 +218,8 @@ These were decided by the project owner. Don't change them without being asked.
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.
-- **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired.
+- **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired. Only the few values that a project or
+  a scenario changes over a model's CSV may stand in YAML (`coefficients:`), and lint says what each goes over.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,
   `prepare` functions, input adapters, summary functions.
 - **Inputs are named in YAML.** `inputs:` in project.yaml says which file fills which table
@@ -253,8 +258,12 @@ These were decided by the project owner. Don't change them without being asked.
   goes in `core/`, `kernels/` or `machine/`. An `__init__.py` re-exports nothing.
 - A spec is read in three modules: `spec_tree.py` (expressions; its `LEGS` is the one table of skim legs), `spec.py` (the model and its blocks)
   and `spec_files.py` (finding, loading and keeping specs). `evaluator.py` gives the values of references and expressions without utilities.
+  Code that takes `model:` or `coefficients:` from a file itself reads it with `_yaml.model_file` or `read_spec_yaml`, or through
+  `_yaml.with_names`, which fill in the two names that a file leaves out. A starter, an example or an import leaves out what is the default:
+  those two names, the one alternative of an `alternatives_from:` table, and the spec of a sample that is the model's own without its logsums.
 - `kernels/plan.py` is what the plans of both kernels share and `kernels/runtime.py` compiles and runs them; `*_plan.py` and `*_numba.py` add
-  only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`.
+  only what is their own. `zonesample.draw` is the only way to draw the sample of a model with `sample:`, and
+  `spec_files.load_sample_spec` the only way to get the model that draws it (`spec.own_sample` where `sample:` names no spec).
 - Read a YAML file with `_yaml.read_yaml(path, kind=...)` inside `yaml_lines.at_file`: it is checked against its schema there, so the reader needs no
   guards against wrong types. A new key gets its type in `schema.py`. `at_file` goes inside a cache of what is read, never around it.
 - A cache with no bound over the text of a project's files is made with `spec_files.until_forgotten`, so that `spec_files.forget` empties it.

@@ -1,11 +1,9 @@
-model: non_mandatory_tour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'non_mandatory'
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: non_mandatory_tour_scheduling.csv
 prepare:
   derived:
     ptype: person.ptype
@@ -17,8 +15,6 @@ prepare:
     num_non_escort_tours: person.num_non_escort_tours
     destination_in_cbd: destination.area_type < 2
     num_person_joint_tours: person.num_joint_tours
-alternatives:
-- tdd
 utilities:
   - p.coef_free_flow_round_trip_auto_time_shift_effects_duration * (chooser.roundtrip_auto_time_to_work * alt.duration)
   - p.coef_shopping_tour_departure_shift_effects * ((chooser.tour_type == 'shopping') * alt.start)
@@ -108,10 +104,9 @@ utilities:
   - p.coef_escort_tour_duration_constants_8_to_10_hours * ((chooser.tour_type == 'escort') * (alt.duration > 7) * (alt.duration < 11))
   - p.coef_escort_tour_duration_constants_11_to_13_hours * ((chooser.tour_type == 'escort') * (alt.duration > 10) * (alt.duration < 14))
   - p.coef_escort_tour_duration_constants_14_to_18_hours * ((chooser.tour_type == 'escort') * (alt.duration > 13) * (alt.duration < 19))
-availability:
-  # a pure escort tour keeps the hour escorting gave it (its start out, its end back) and ends before the
-  # chauffeur's next one starts
-  tdd: |-
-    tt.fits and not (alt.start < chooser.end_previous and chooser.tour_type_num > 1)
-    and not (chooser.is_outbound_pure_escort and (alt.start != chooser.start or (chooser.next_pure_escort_start > 0 and alt.end > chooser.next_pure_escort_start)))
-    and not (chooser.is_inbound_pure_escort and alt.end != chooser.end)
+# a pure escort tour keeps the hour escorting gave it (its start out, its end back) and ends before the
+# chauffeur's next one starts
+availability: |-
+  tt.fits and not (alt.start < chooser.end_previous and chooser.tour_type_num > 1)
+  and not (chooser.is_outbound_pure_escort and (alt.start != chooser.start or (chooser.next_pure_escort_start > 0 and alt.end > chooser.next_pure_escort_start)))
+  and not (chooser.is_inbound_pure_escort and alt.end != chooser.end)

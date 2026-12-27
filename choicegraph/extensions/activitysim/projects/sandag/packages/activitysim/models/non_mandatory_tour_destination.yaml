@@ -1,13 +1,11 @@
 # package.yaml runs it for joint and then for non-mandatory tours within the region. ABM3's several rounds of
 # calibration terms for the same distances are one coefficient each here, with its parts in the note column.
-model: non_mandatory_tour_destination
 unit: tours
 filter: not chooser.is_pure_escort and not chooser.is_external_tour == True   # school escorting placed the first, external_tour_destination.yaml the second
 alternatives_from: zones
 od: {orig: chooser.origin, period: MD}
-coefficients: non_mandatory_tour_destination.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: non_mandatory_tour_destination_sample.yaml, cap_at_available: true}
+sample: {size: 30, leave_out: [calib_*, near_*, dist_within_5, miles_*], cap_at_available: true}
 
 prepare:
   python: waits.ride_hail_draws
@@ -42,7 +40,6 @@ prepare:
     parent_tour_mode: "''"
     escortees: 0
 
-alternatives: [zone]
 keys:
   tour_type: {from: chooser.tour_purpose, values: [escort, shopping, eatout, othmaint, social, othdiscr]}
   party: {from: chooser.party, values: [indiv, joint]}
@@ -95,13 +92,12 @@ utilities:
   - p.miles_4_5[tour_type, party] * (4 <= od.DIST < 5)
   - p.miles_5_10[tour_type, party] * (5 <= od.DIST < 10)
   - p.miles_10_up[tour_type, party] * (od.DIST >= 10)
-availability:
-  zone: >-
-    where(chooser.tour_purpose == 'escort', dest.hh + dest.emp_total,
-    where(chooser.tour_purpose == 'shopping', dest.emp_ret,
-    where(chooser.tour_purpose == 'eatout', dest.hh + dest.emp_food,
-    where(chooser.tour_purpose == 'othmaint', dest.emp_bus_svcs + dest.emp_gov + dest.emp_hlth + dest.emp_ret,
-    where(chooser.tour_purpose == 'social', dest.hh + dest.emp_food,
-    dest.hh + dest.emp_accm + dest.emp_bus_svcs + dest.emp_ent + dest.emp_fin_res_mgm + dest.emp_food + dest.emp_gov + dest.emp_oth + dest.emp_ret + dest.enrollgradekto8 + dest.enrollgrade9to12 + dest.collegeenroll + dest.parkactive + dest.beachactive))))) > 0
+availability: >-
+  where(chooser.tour_purpose == 'escort', dest.hh + dest.emp_total,
+  where(chooser.tour_purpose == 'shopping', dest.emp_ret,
+  where(chooser.tour_purpose == 'eatout', dest.hh + dest.emp_food,
+  where(chooser.tour_purpose == 'othmaint', dest.emp_bus_svcs + dest.emp_gov + dest.emp_hlth + dest.emp_ret,
+  where(chooser.tour_purpose == 'social', dest.hh + dest.emp_food,
+  dest.hh + dest.emp_accm + dest.emp_bus_svcs + dest.emp_ent + dest.emp_fin_res_mgm + dest.emp_food + dest.emp_gov + dest.emp_oth + dest.emp_ret + dest.enrollgradekto8 + dest.enrollgrade9to12 + dest.collegeenroll + dest.parkactive + dest.beachactive))))) > 0
 logsum_inputs:
   tour_mode_choice: {tour_type: work, duration: 0}   # ABM3's default type

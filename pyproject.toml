@@ -82,6 +82,7 @@ choicegraph = ["py.typed"]   # type checkers read the package's own hints
     "*/*.yaml",
     "*/importer/*.yaml",
     "*/projects/*/project.yaml",
+    "*/projects/*/new.yaml",
     "*/projects/*/constants.yaml",
     "*/projects/*/README.md",
     "*/projects/*/*.py",

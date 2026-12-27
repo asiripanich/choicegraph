@@ -25,6 +25,7 @@ from choicegraph.core.tables import summaries
 from choicegraph.core.tables.summaries import _parse, merge_files, parse_summaries
 from choicegraph.core.tables.targets import Target, against, lines_of, parse_targets, sample_scale
 from choicegraph.core.world.catalog import INPUTS_OPTION
+from choicegraph.engine import load_coefficients
 from choicegraph.ui.calibration import view
 
 OPT = ["--option", "households=600"]
@@ -1256,6 +1257,26 @@ def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, caps
         assert now[r["name"], r["index"], r["alt"]] == pytest.approx(r["after"])
 
 
+def test_accept_changes_a_value_that_project_yaml_gives_itself(city, capsys):
+    """There and nowhere else: cells.csv names project.yaml as its file, and the other cells go to the model's CSV."""
+    project = city / "project.yaml"
+    project.write_text(project.read_text() + "coefficients:\n  tour_mode:\n    asc[*/train]: -0.1  # ours\n")
+    was = project.read_text()
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    cells = pl.read_csv(city / "runs" / "modes" / "calibration" / "cells.csv").with_columns(pl.col("alt").fill_null(""))
+    of = {(r["index"], r["alt"]): (r["file"], r["before"], r["after"]) for r in cells.iter_rows(named=True)}
+    csv = "packages/travel/models/tour_mode.csv"
+    assert of["*", "train"][:2] == ("project.yaml", -0.1) and of["*", "bike"][:2] == (csv, -2.5)
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+    assert "project.yaml: coefficients: asc[*/train] changed" in capsys.readouterr().out
+    assert project.read_text() == was.replace(": -0.1 ", f": {of['*', 'train'][2]:.10g} ")
+    (changed,) = ProjectDecl.load(city).load_package("travel").changed.values()
+    table = load_coefficients(changed).filter(pl.col("name") == "asc")
+    now = {(r["index"], r["alt"]): r["value"] for r in table.iter_rows(named=True)}
+    assert all(now[at] == pytest.approx(after) for at, (_, _, after) in of.items())
+
+
 @pytest.mark.parametrize(
     "top, want",
     [
@@ -2037,7 +2058,7 @@ def test_accept_takes_the_values_the_scenario_holds_now(city, capsys):
     rows.write_text(good + "b_cost,,-0.3\n")
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), "--accept"]) == 2
-    assert "the scenario has rows the calibration did not move (tour_mode: b_cost[])" in capsys.readouterr().err
+    assert "the scenario has rows the calibration did not change (tour_mode: b_cost[])" in capsys.readouterr().err
     rows.write_text(good)
     assert main(["calibrate", "modes", str(city), "--accept"]) == 0
     out = capsys.readouterr().out

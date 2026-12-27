@@ -28,6 +28,7 @@ class Video:
     commit: str = DECEMBER  # that holds the file
     section: str = ""  # of the page, where it does not play near the top
     group: str = "videos"  # the list on videos.md that it stands in: _generated/showcase/GROUP.html
+    since: str = ""  # what goes another way now, under the player
 
     @property
     def src(self) -> str:
@@ -52,6 +53,7 @@ VIDEOS = (
         "quickstart",
         "Install it, run a model, read the results and try a change.",
         "Recorded with choicegraph 0.1.0",
+        since="a new project has every file of the starter in it, for you to change.",
     ),
     Video(
         "import",
@@ -73,6 +75,15 @@ VIDEOS = (
         "2:15",
         "models/spec",
         "Open the car ownership model, read one line of it, and change a few numbers.",
+        since="a new project has every model in it already, so there is nothing to copy first.",
+    ),
+    Video(
+        "simpler-settings",
+        "Simpler settings files",
+        "2:21",
+        "concepts/packages",
+        "A new project has every model with its numbers beside it, a model's file says each thing once, and a scenario names only what differs.",
+        commit="7fbac440b5e8bad6e78761b33a1db0bfd3117f59",
     ),
     Video(
         "explain",
@@ -355,11 +366,12 @@ def build(out: Path) -> None:
     lists: dict[str, list[str]] = {}
     for v in VIDEOS:
         up = "../" * v.page.count("/")  # from the page to the top of the site
+        since = f"<strong>Since then:</strong> {escape(v.since)} " if v.since else ""
         player = f"""<figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="{up}_static/video/{v.name}.jpg"
  src="{v.src}" aria-label="Video: {escape(v.title)}, {v.length}"></video>
 <figcaption><strong>Video, {v.length}.</strong> {escape(v.about)} {escape(v.recorded)}; the voice is computer-generated,
-and every sentence is also on screen. <a href="{up}videos.html">All videos</a></figcaption>
+and every sentence is also on screen. {since}<a href="{up}videos.html">All videos</a></figcaption>
 </figure>
 """
         (out / f"video-{v.name}.html").write_text(player, encoding="utf-8")
