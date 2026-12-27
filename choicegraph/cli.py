@@ -907,7 +907,8 @@ def add_estimate(commands: argparse._SubParsersAction) -> None:
     how.add_argument(
         "--accept",
         action="store_true",
-        help="make the values of the last fit the project's own: its rows go under coefficients: in project.yaml",
+        help="run nothing: make the values of the last fit the project's own, each where the value it replaces stands: in "
+        "the project's CSV, or under coefficients: in project.yaml",
     )
     p.set_defaults(fn=cmd_estimate)
 

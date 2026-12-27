@@ -66,6 +66,7 @@ can change between releases, and no compatibility shims are kept.
   refused with "there is no coefficients file", and now takes changes too. A value that the CSV beside it (`file:`) gives as well is refused.
 - **`choicegraph lint` names a CSV of coefficients that nothing reads and a misspelt folder of `packages/`** in a project that `extends:` another, with the
   name it was probably meant to have. Such a copy (`tour_mode_choce.csv`, `packages/activitysm/`) changed nothing, and lint said that all was well.
+- **`choicegraph estimate --help` says where `--accept` writes**: into the project's CSV, where the value stands in one. It named only `project.yaml`.
 
 ## 0.3.1 (2026-12-27)
 
