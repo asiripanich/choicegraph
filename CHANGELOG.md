@@ -48,6 +48,9 @@ can change between releases, and no compatibility shims are kept.
 - **`choicegraph calibrate` goes on without the choosers that a run goes on without**: those with no available alternative in a model with `allow_zero_probs: true`, and
   the households that `skip_failed_households:` leaves out. It stopped at the first pass, where `choicegraph run` went on.
 - **A calibration that ends because the limits leave the shifts too little to win says so.** It said "a shift is at its limit" of shifts that had not moved at all.
+- **`choicegraph run --from` reads an edited alternatives file.** After an edit to a table that a spec names under `files:`, such as the
+  vehicle types or the hours of a tour, `status` listed the right steps, but `run --from` and `choicegraph.resume` made them again with the table as it
+  was, and said nothing.
 
 ## 0.3.1 (2026-12-27)
 

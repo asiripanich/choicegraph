@@ -1441,6 +1441,7 @@ class Project:
             project._write_to_scratch(into)
         project._carried = Layout.of(folder)
         if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
+            saved_resume.read_files_again(project, meta["state"])
             project._segments = panels_kept.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
             project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)

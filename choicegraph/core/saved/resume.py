@@ -66,6 +66,7 @@ from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, ST
 from ..steps.steps import models_run
 from ..tables import expr as cexpr
 from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
+from ..world.model_files import model_files, read_model_files
 
 if TYPE_CHECKING:
     from ..choices.models import Models
@@ -496,3 +497,13 @@ def check_packages(project: Project, had: Collection[str], folder: Path) -> None
             f"{and_([pkg.name for pkg in new])}, new in the project's run:, declare{'s' * (len(new) == 1)}. A run reads its "
             "tables as it starts: run the project from its start"
         )
+
+
+def read_files_again(project: Project, saved: dict) -> None:
+    """Read the tables that the models' specs name under files: as those files are now, for the steps still to run: a change
+    to one that a step before the checkpoint read is refused (`check`). Not one that a step has written to."""
+    written = {name.partition(".")[0] for names in saved.get("writes", {}).values() for name in names}
+    files = {table: file for table, file in model_files(project._specs()).items() if table not in written}
+    for table in files:
+        project.world._rows.pop(table, None)
+    read_model_files(project.world, files, whole=set(project.packages) == set(project.decl.packages))
