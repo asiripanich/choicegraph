@@ -1,13 +1,11 @@
 # Rounds by tour_num inside the parent work tour's hours, so a second subtour fits around the first.
 # 30 below is ActivitySim's constant time_cap.
-model: atwork_subtour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'atwork'
 sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: atwork_subtour_scheduling.csv
 prepare:
   derived:
     num_mand: person.num_mand
@@ -16,8 +14,6 @@ prepare:
     # the subtour's origin is its parent tour's destination
     sovtimemd: skim('SOV_TIME', 'MD', parent_tour.destination, destination)
     sovtimemd_t: skim('SOV_TIME', 'MD', destination, parent_tour.destination)
-alternatives:
-- tdd
 utilities:
   - p.coef_early_start_at_5 * (alt.start < 6)
   - p.coef_am_peak_start_at_6 * (alt.start == 6)
@@ -68,5 +64,4 @@ utilities:
   - p.coef_dummy_for_eating_out_purpose_and_departure_at_11 * (chooser.tour_type == 'business' and alt.start == 11)
   - p.coef_dummy_for_eating_out_purpose_and_departure_at_12 * (chooser.tour_type == 'business' and alt.start == 12)
   - p.coef_dummy_for_eating_out_purpose_and_departure_at_13 * (chooser.tour_type == 'business' and alt.start == 13)
-availability:
-  tdd: tt.fits
+availability: tt.fits

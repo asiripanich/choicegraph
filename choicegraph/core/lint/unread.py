@@ -1,17 +1,20 @@
-"""What a project holds and nothing uses: a package no flow runs, a coefficient row no term reads. `choicegraph lint` says so (core.lint.graph), since each of them looks fine and
-quietly does nothing."""
+"""What a project holds and nothing uses: a package no flow runs, a spec no step reads, a coefficient row no term reads.
+`choicegraph lint` says so (core.lint.graph), since each of them looks fine and quietly does nothing."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
 import polars as pl
 
+from ..._yaml import read_yaml, with_names
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel
+from ..packages.decl import PackageDecl
 from ..steps.step_checks import BAD_SPEC
 
 
@@ -24,6 +27,39 @@ def packages_never_run(root: Path, packages: Sequence[str]) -> list[str]:
         for name in own
         if name not in packages
     ]
+
+
+def unread_specs(folders: Sequence[Path], packages: Iterable[PackageDecl]) -> list[str]:
+    """A note for each spec that a project has beside a parent's, that the parent has not and that no step has or names:
+    a copy whose name is misspelt, or of a file that the parent has no longer. folders: the project's own, then its
+    parents'."""
+    out = []
+    for pkg in packages:
+        own, *parents = (folder / "packages" / pkg.name for folder in folders)
+        if own not in pkg.roots or not any(folder in pkg.roots for folder in parents):
+            continue
+        others = [root for root in pkg.roots if root != own]
+        labels = {step.label for step in pkg.steps}
+        for file in sorted(own.glob("models/**/*.yaml")):
+            rel = file.relative_to(own)
+            if file.stem in labels or any((root / rel).exists() for root in others):
+                continue
+            raw = read_yaml(file)
+            if isinstance(raw, dict) and "model" in with_names(raw, file) and not _named(file, folders, pkg.roots):
+                out.append(
+                    f"{_shown(file, folders[0])}: no step reads this spec, so it changes nothing; a step reads the spec "
+                    f"of its own name and the ones that this names"
+                )
+    return out
+
+
+def _named(file: Path, folders: Sequence[Path], roots: Sequence[Path]) -> bool:
+    """Whether another settings file of these projects or of the package has the name of this one, with .yaml or without."""
+    name = re.compile(rf"(?<![\w-]){re.escape(file.stem)}(?![\w-])")
+    where = [(at, places) for at in folders for places in ("project.yaml", "scenarios/*.yaml", "packages/**/*.yaml")]
+    where += [(at, places) for at in roots for places in ("*.yaml", "models/**/*.yaml")]
+    every = {path for at, places in where for path in at.glob(places)} - {file}
+    return any(name.search(path.read_text(encoding="utf-8", errors="replace")) for path in every)
 
 
 # --------------------------------------------------------------------------- coefficient rows

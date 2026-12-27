@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from .._yaml import load_yaml, parsed
+from .._yaml import load_yaml, parsed, with_names
 from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
 from ..spec_files import named_file
@@ -110,7 +110,7 @@ def _raw(spec: Path) -> dict:
         raw = parsed(spec, plain(read(spec)))
     except (SpecError, OSError, ValueError):
         return {}
-    return dict(raw) if isinstance(raw, dict) else {}
+    return dict(with_names(raw, spec)) if isinstance(raw, dict) else {}
 
 
 def _specs(spec: Path, raw: dict, folders: tuple[Path, ...]) -> Iterator[Path]:

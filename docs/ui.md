@@ -202,7 +202,9 @@ the project again when you pause.
 
 ### Which file an edit goes to
 
-In a project that extends a starter, the starter's files are never written:
+In a project with models of its own, as [`choicegraph new`](cli.md#new) makes it, an edit changes the number, the term or the
+setting in the file where it stands. In a project that [extends](concepts/packages.md#extending-another-project) a starter, the
+starter's files are never written:
 
 ```{raw} html
 :file: _generated/showcase/ui-writes.html
@@ -354,7 +356,7 @@ A calibration started from a shell shows here too.
 
 After `choicegraph calibrate NAME --accept`, a model shows its calibrated numbers. In a project that extends a starter they
 are rows of `coefficients/<model>.csv`, which `coefficients:` in project.yaml names. The app does not change the numbers of such a model
-yet: a line over the table says which file to edit.
+yet, nor of one that `coefficients:` gives values itself: a line over the table says which file to edit.
 
 ## Results
 
@@ -393,7 +395,8 @@ still off, it says so:
 ![one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar](ui-calibration-row.png)
 
 **What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
-with a link to the model. A shift that rests on few observations is named under the table:
+with a link to the model. **could be off** says [how far the shift could go](calibration.md#does-anything-hold-this-shift) before the targets showed it. A shift that
+hardly any target holds, or that rests on few observations, is named under the table:
 
 ![the shifts of the calibration as bars, one opened to its two coefficients, before and after](ui-calibration-changed.png)
 

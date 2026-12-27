@@ -28,6 +28,7 @@ class Video:
     commit: str = DECEMBER  # that holds the file
     section: str = ""  # of the page, where it does not play near the top
     group: str = "videos"  # the list on videos.md that it stands in: _generated/showcase/GROUP.html
+    since: str = ""  # what goes another way now, under the player
 
     @property
     def src(self) -> str:
@@ -52,6 +53,7 @@ VIDEOS = (
         "quickstart",
         "Install it, run a model, read the results and try a change.",
         "Recorded with choicegraph 0.1.0",
+        since="a new project has every file of the starter in it, for you to change.",
     ),
     Video(
         "import",
@@ -73,6 +75,15 @@ VIDEOS = (
         "2:15",
         "models/spec",
         "Open the car ownership model, read one line of it, and change a few numbers.",
+        since="a new project has every model in it already, so there is nothing to copy first.",
+    ),
+    Video(
+        "simpler-settings",
+        "Simpler settings files",
+        "2:21",
+        "concepts/packages",
+        "A new project has every model with its numbers beside it, a model's file says each thing once, and a scenario names only what differs.",
+        commit="7fbac440b5e8bad6e78761b33a1db0bfd3117f59",
     ),
     Video(
         "explain",
@@ -151,7 +162,7 @@ VIDEOS = (
         "2:51",
         "brisbane",
         "From a travel survey, a map and a timetable to a calibrated model of a whole region, tested on what it has not seen.",
-        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026. The model was calibrated again after it, so a few numbers differ a little",
         commit="a839d62b7608b523cf1cbc2d9f49672ceb6c10e6",
     ),
     Video(
@@ -162,6 +173,15 @@ VIDEOS = (
         "Say how many observations are behind each share of a survey: one from a few people then pulls less, and you are warned.",
         commit="df886ce2940287f59335cf55f252055f6955b3b5",
         section="#how-sure-is-a-target",
+    ),
+    Video(
+        "can-you-trust",
+        "Can you trust a calibrated number?",
+        "1:50",
+        "calibration",
+        "Every target can be met and a number still be wrong. A calibration now says how far off each could be, and fits closer.",
+        commit="7977e94330e060379548d2f99d7f0fe0cbc99644",
+        section="#does-anything-hold-this-shift",
     ),
     Video(
         "calibrate-to-your-survey",
@@ -346,11 +366,12 @@ def build(out: Path) -> None:
     lists: dict[str, list[str]] = {}
     for v in VIDEOS:
         up = "../" * v.page.count("/")  # from the page to the top of the site
+        since = f"<strong>Since then:</strong> {escape(v.since)} " if v.since else ""
         player = f"""<figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="{up}_static/video/{v.name}.jpg"
  src="{v.src}" aria-label="Video: {escape(v.title)}, {v.length}"></video>
 <figcaption><strong>Video, {v.length}.</strong> {escape(v.about)} {escape(v.recorded)}; the voice is computer-generated,
-and every sentence is also on screen. <a href="{up}videos.html">All videos</a></figcaption>
+and every sentence is also on screen. {since}<a href="{up}videos.html">All videos</a></figcaption>
 </figure>
 """
         (out / f"video-{v.name}.html").write_text(player, encoding="utf-8")

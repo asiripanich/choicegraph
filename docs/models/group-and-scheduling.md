@@ -20,7 +20,7 @@ the step names `kind: activitysim.cdap`, which ranks the members and runs the ch
 ```
 
 ```yaml
-model: cdap
+# cdap.yaml, with its coefficients in cdap.csv
 type: activitysim.joint
 group: household_id
 member: person_id
@@ -30,7 +30,6 @@ member_alternatives: [M, N, H]
 max_members: 5
 member_model: cdap_indiv        # utilities of each member on their own
 overflow_model: cdap_extra      # members beyond max_members
-coefficients: cdap.csv
 interactions:
   - {alt: H, types: [1, 1], coef: coef_H_11}
   - {alt: M, types: [1, 2], coef: coef_M_12}
@@ -83,7 +82,7 @@ alternatives, and reads each owner's free time windows under `tt.`:
 Joint tours read the union of their members' windows and write to all of them.
 
 ```yaml
-model: work_tour_schedule
+# work_tour_schedule.yaml
 unit: tours
 alternatives: [tdd]
 alternatives_from:
@@ -92,8 +91,7 @@ alternatives_from:
 utilities:
   - p.duration * alt.duration
   - p.adjacent * tt.adjacent_before
-availability:
-  tdd: tt.fits
+availability: tt.fits
 sequence:
   rounds: tour_num                  # first tours for everyone, then second tours
   timetable: person                 # whose windows each choice fills

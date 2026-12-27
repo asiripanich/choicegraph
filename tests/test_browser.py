@@ -111,7 +111,7 @@ def to_calibrate(tmp_path):
 
 @pytest.fixture(scope="module")
 def starter(tmp_path_factory):
-    """A project that extends the MTC starter, as `choicegraph new` makes: every kind of model page is in it."""
+    """A project that extends the MTC starter, as `choicegraph new --extends` makes: every kind of model page is in it."""
     folder = tmp_path_factory.mktemp("starter")
     (folder / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n", encoding="utf-8")
     yield from served(folder)

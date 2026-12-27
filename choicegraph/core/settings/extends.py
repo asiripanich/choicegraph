@@ -6,10 +6,10 @@
 The parent may extend another; the chain runs from the project up to the root parent and a
 cycle is an error. Three things are looked up through the chain, nothing else:
 
-- project.yaml. A key the child sets replaces the parent's whole, except `options:`,
-  `inputs:` and `fetch:`, which merge by key (the child's entry wins; a new key comes after the parent's
-  keys, which is the order tables load in), and `steps:`, the changes to single steps of the packages
-  (core.packages.step_changes), where the child's change of a step applies after the parent's.
+- project.yaml. A key the child sets replaces the parent's whole, except four, of which it writes only what changes:
+  `options:` and `fetch:`, which merge by name, and `inputs:` (core.world.inputs.changed) and `steps:`, the changes to
+  single steps of the packages (core.packages.step_changes), which merge key by key inside an entry too, and where null
+  takes a key or a whole entry out. A new table comes after the parent's, which is the order tables load in.
 - `coefficients:`, the coefficient rows a project changes (core.settings.coefficient_rows), of which a parent's apply first.
 - Package files. `package_roots` (core.packages.extensions) looks a file up in the project's
   `packages/<name>/`, then each parent's, then the installed extension, first match wins. The
@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import functools
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,11 +39,13 @@ from ..packages.decl import DEFAULT_CHUNK_MB
 from ..packages.runplan import packages_of, parse_flows
 from ..steps.package_files import step_names
 from ..tables import constants
+from ..world.inputs import changed
 from . import coefficient_rows, fetch, local
 from .options import FLAGS
 
 KEY = "extends"
-MERGED = ("options", "inputs", fetch.KEY)  # the project.yaml keys that merge by key; every other key replaces whole
+INPUTS = "inputs"
+MERGED = ("options", fetch.KEY)  # the keys that merge by name; every other but inputs: and steps: replaces whole
 OWN = "project.yaml"  # how a project's own project.yaml is named in messages
 
 
@@ -130,9 +133,12 @@ def resolve(folder: str | Path) -> Resolved:
                 continue  # a project's name is its own
             if key == coefficient_rows.KEY:
                 rows = coefficient_rows.combine(rows, value, layer)
-                origins.update({f"{key}.{model}": layer.label for model in value})
+                origins.update({f"{key}.{'.'.join(at)}": layer.label for at in _changed(value)})
             elif key == step_changes.KEY and isinstance(value, dict):
                 changes.append((layer, value))
+            elif key == INPUTS and isinstance(value, dict):
+                merged[key] = changed(merged.get(key), value)
+                origins.update({f"{key}.{table}": layer.label for table in value})
             elif key in MERGED and isinstance(value, dict) and isinstance(merged.get(key), dict):
                 merged[key] = {**merged[key], **value}
                 origins.update({f"{key}.{k}": layer.label for k in value})
@@ -192,21 +198,8 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
         lines.append("extends " + " -> ".join(layer.label for layer in chain[1:]))
     installed = extensions.installed()
     for name in packages:
-        by_kind: dict[str, list[str]] = {}
-        for label, change in ((changes or {}).get(name) or {}).items():
-            by_kind.setdefault(step_changes.kind_of(change), []).append(label)
-        changed = (
-            [
-                "steps: "
-                + "; ".join(
-                    f"{kind} {_shown(by_kind[kind])}"
-                    for kind in ("adds", "places", "takes out", "changes")
-                    if kind in by_kind
-                )
-            ]
-            if by_kind
-            else []
-        )
+        mine = (changes or {}).get(name)
+        changed = [f"steps: {_steps_changed(mine)}"] if mine else []
         own = chain[0].folder / "packages" / name
         if not own.is_dir():
             if changed:
@@ -245,6 +238,36 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
     return lines + [f"note: {n}" for n in notes]
 
 
+def over_own_files(
+    folder: Path,
+    files: dict[str, dict[str, str | None]],
+    changes: dict[str, dict],
+    places: dict[str, list[step_changes.Place]],
+) -> list[str]:
+    """A note when `steps:` in the project.yaml of `folder` goes over its own package.yaml or its own file of a step: these
+    show something else than what runs. files: {package: {a step that runs: the file it is written in}}."""
+    here, own, first = folder.resolve(), [], None
+    for name, some in changes.items():
+        over = {}
+        for label, change in some.items():
+            at = next((place for place in places.get(f"{name}.{label}", ()) if place.file == str(folder / OWN)), None)
+            kind, listed = step_changes.kind_of(change), folder / "packages" / name / "package.yaml"
+            file = Path(files.get(name, {}).get(label) or "") if kind == "changes" else listed
+            if at is not None and kind != "adds" and file.is_file() and file.resolve().is_relative_to(here):
+                over[label], first = change, first or at
+        own += [_steps_changed(over)] * bool(over)
+    return [f"{first}: {step_changes.KEY}: goes over the project's own files: {'; '.join(own)}"] if own else []
+
+
+def _steps_changed(changes: dict[str, dict | None]) -> str:
+    """`takes out free_parking; changes cdap, trip_scheduling`."""
+    by_kind: dict[str, list[str]] = {}
+    for label, change in changes.items():
+        by_kind.setdefault(step_changes.kind_of(change), []).append(label)
+    kinds = (kind for kind in ("adds", "places", "takes out", "changes") if kind in by_kind)
+    return "; ".join(f"{kind} {_shown(by_kind[kind])}" for kind in kinds)
+
+
 def _columns_added(path: Path, most: int = 4) -> str:
     """What an entities.yaml adds, by table: `zones +37 (DISTRICT, SD, ... and 33 more), households +60 (...)`."""
     entities = (read_yaml(path) or {}).get("entities") or {}
@@ -274,9 +297,28 @@ def _value(value: object, width: int = 60) -> str:
     return text if len(text) <= width else text[: width - 1] + "…"
 
 
-def _rows_from(files: list[Path]) -> str:
-    n = coefficient_rows.count(files)
-    return f"{n} row{'s' if n != 1 else ''} from {', '.join(path.name for path in files)}"
+def _changed(given: dict) -> Iterator[tuple[str, ...]]:
+    """What one coefficients: says: (model,) where it names a CSV for it, and (model, name) for a value."""
+    for model, entry in given.items():
+        for what in entry if isinstance(entry, dict) else [coefficient_rows.FILE] if entry is not None else []:
+            yield (str(model),) if what == coefficient_rows.FILE else (str(model), str(what))
+
+
+def _coefficients(rows: coefficient_rows.Rows, origins: dict[str, str] | str) -> list[tuple[str, str, str]]:
+    """(key, value, where it came from) of what coefficients: changes: the CSVs of a model as one, and each value written
+    in a settings file. origins: by the key, or the same for all."""
+
+    def by(key: str) -> str:
+        return origins if isinstance(origins, str) else origins.get(key, OWN)
+
+    out = []
+    for model, changes in coefficient_rows.by_model(rows).items():
+        key, found = f"{coefficient_rows.KEY}.{model}", coefficient_rows.of_csvs(changes)
+        if found is not None:
+            out.append((key, f"{found[0]} from {found[1]}", by(key)))
+        values = dict(named.value for named in changes if named.value is not None)  # the nearest project's
+        out += [(f"{key}.{what}", _value(value), by(f"{key}.{what}")) for what, value in values.items()]
+    return out
 
 
 BY_DEFAULT = "(default)"  # where a value came from that no file sets
@@ -287,6 +329,11 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     each option, each inputs: entry and each step change (steps:) on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
     local.yaml, or --option (`overrides`)."""
     resolved = resolve(decl.config)
+    scenario = decl.scenario
+    given = [(layer.label, raw.get(INPUTS)) for layer, raw in zip(*chain_of(decl.config))]
+    if scenario is not None and scenario.inputs:
+        given.insert(0, (scenario.label, scenario.inputs))
+        resolved.raw[INPUTS] = changed(resolved.raw.get(INPUTS), scenario.inputs)
     rows: list[tuple[str, str, str]] = []
     for key, value in resolved.raw.items():
         if key == "options" and isinstance(value, dict):
@@ -298,21 +345,18 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
                         _origin(decl, overrides, name),
                     )
                 )
-        elif key in ("inputs", fetch.KEY, step_changes.KEY) and isinstance(value, dict):
+        elif key == INPUTS and isinstance(value, dict):
+            rows += [
+                (f"{key}.{table}", _value(entry), _input_from(given, table, entry)) for table, entry in value.items()
+            ]
+        elif key in (fetch.KEY, step_changes.KEY) and isinstance(value, dict):
             rows += [
                 (f"{key}.{name}", _value(entry), resolved.origins.get(f"{key}.{name}", OWN))
                 for name, entry in value.items()
             ]
         else:
             rows.append((key, _value(value), resolved.origins.get(key, OWN)))
-    rows += [
-        (
-            f"{coefficient_rows.KEY}.{model}",
-            _rows_from(files),
-            resolved.origins.get(f"{coefficient_rows.KEY}.{model}", OWN),
-        )
-        for model, files in coefficient_rows.by_model(resolved.rows).items()
-    ]
+    rows += _coefficients(resolved.rows, resolved.origins)
     for name, value in decl.constants.values.items():  # of the chain's constants.yaml: c.name
         origin = decl.constants.origins.get(name, OWN)
         rows.append((f"constants.{name}", _value(value), constants.FILE if origin == OWN else origin))
@@ -325,25 +369,30 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     for name, value in (overrides or {}).items():
         if name not in decl.options and name not in FLAGS:
             rows.append((f"options.{name}", _value(value), "--option"))
-    scenario = decl.scenario
-    if scenario is not None:  # what the scenario replaces, and the coefficient rows it changes
-        changed = {f"inputs.{t}": e for t, e in scenario.inputs.items()}
-        changed |= {"skims": scenario.skims} if scenario.skims is not None else {}
-        changed |= {"skims.times": str(scenario.scaling)} if scenario.scaling is not None else {}
-        rows = [(k, _value(changed[k]), scenario.label) if k in changed else (k, v, o) for k, v, o in rows]
-        rows += [(k, _value(v), scenario.label) for k, v in changed.items() if k not in {r[0] for r in rows}]
-        rows += [
-            (
-                f"coefficients.{model}",
-                f"{len(scenario.coefficient_changes(model))} rows from {csv.name}",
-                scenario.label,
-            )
-            for model, csv in scenario.coefficients.items()
-        ]
+    if scenario is not None:  # the skims it replaces, and the coefficient rows it changes
+        skims = {"skims": scenario.skims} if scenario.skims is not None else {}
+        skims |= {"skims.times": str(scenario.scaling)} if scenario.scaling is not None else {}
+        rows = [(k, _value(skims[k]), scenario.label) if k in skims else (k, v, o) for k, v, o in rows]
+        rows += [(k, _value(v), scenario.label) for k, v in skims.items() if k not in {r[0] for r in rows}]
+        own = {f"{coefficient_rows.KEY}.{named.model}.{named.value[0]}" for named in scenario.rows if named.value}
+        rows = [r for r in rows if r[0] not in own] + _coefficients(scenario.rows, scenario.label)
     rows += [(k, _value(v), local.FILE) for k, v in local.read(decl.config).given.items()]  # how this machine runs it
     present = {r[0] for r in rows}
     rows += [(k, _value(v), BY_DEFAULT) for k, v in _DEFAULTS.items() if k not in present]
     return rows
+
+
+def _input_from(given: list[tuple[str, dict | None]], table: str, entry: dict) -> str:
+    """The file that changed a table's entry last, and those that gave the keys it left as they were. given: `inputs:` of
+    each, the nearest first."""
+    gave = [(label, own[table]) for label, own in given if own and own.get(table) is not None]
+    last = gave[0][0]
+    others: dict[str, list[str]] = {}
+    for key in entry:
+        by = next(label for label, own in gave if key in (own if isinstance(own, dict) else ("file",)))
+        if by != last:
+            others.setdefault(by, []).append(f"{key}:")
+    return "; ".join([last, *(f"{', '.join(keys)} {label}" for label, keys in others.items())])
 
 
 def _origin(decl, overrides: dict | None, name: str) -> str:

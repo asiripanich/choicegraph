@@ -1,9 +1,7 @@
 # Whether a worker works at home all week. The survey asks since mid-2020.
-model: work_from_home
 type: mnl
 unit: persons
 filter: chooser.is_worker
-coefficients: work_from_home.csv
 alternatives: [work_at_home, work_away_from_home]
 keys:
   industry: {from: chooser.industry, values: [health, construction, other, education, retail, transport, manufacturing, financial, admin, it,

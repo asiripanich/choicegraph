@@ -1,6 +1,7 @@
 """inputs: in project.yaml: which file fills which table, renames, links and adapters; draws and the sample."""
 
 import contextlib
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -9,6 +10,7 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
+from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.team import Team
 from choicegraph.core.world.checks import check_needed
@@ -590,6 +592,100 @@ def test_an_adapter_makes_the_table(tmp_path):
     assert set(rows(cg, "persons")["household"].to_list()) <= set(rows(cg, "households")["household_id"].to_list())
 
 
+ADAPTED = INPUTS.replace(
+    "    rename: {PERID: person_id}\n",
+    "    rename: {PERID: person_id}\n    python: adapters.py:adults\n    args: {above: 30, below: 80}\n",
+)
+
+
+@pytest.fixture
+def child(tmp_path):
+    """A project that extends one whose persons go through an adapter, and reads that one's files."""
+    parent = project(tmp_path / "parent", ADAPTED)
+    (parent / "adapters.py").write_text(
+        "def adults(world, table, above, below):\n    return table.filter(table['age'].is_between(above + 1, below))\n"
+    )
+    out = tmp_path / "child"
+    (out / "scenarios").mkdir(parents=True)
+    (out / "local.yaml").write_text("inputs_dir: ../parent/inputs\n")
+
+    def write(inputs: str = "", scenario: str = "") -> Path:
+        (out / "project.yaml").write_text(f"extends: ../parent\n{inputs}")
+        (out / "scenarios" / "later.yaml").write_text(scenario or "description: nothing changes\n")
+        return out
+
+    return write
+
+
+def test_a_project_and_a_scenario_change_only_the_keys_they_name(child):
+    """A file alone keeps the parent's renames and adapter, a mapping in an entry merges too, and null takes a key or a
+    table out."""
+    root = child(
+        "inputs: {zones: zones_2030, persons: {args: {above: 50}}, alts: {number_rows: null}}\n",
+        "inputs: {persons: {file: persons_2030, args: {below: null, above: 60}}, alts: null}\n",
+    )
+    files = root.parent / "parent" / "inputs"
+    pl.read_csv(files / "zones.csv").with_columns(pl.lit(9.0).alias("area")).write_csv(files / "zones_2030.csv")
+    pl.read_csv(files / "persons.csv").with_columns(pl.col("age") + 1).write_csv(files / "persons_2030.csv")
+    base, later = (ProjectDecl.load(root, scenario=s) for s in (None, "later"))
+    assert base.inputs["zones"].file == "zones_2030" and base.inputs["zones"].rename == {"TAZ": "zone_id"}
+    persons = base.inputs["persons"]
+    assert (persons.file, persons.python, persons.args) == ("persons", "adapters.py:adults", {"above": 50, "below": 80})
+    assert not base.inputs["alts"].number_rows and base.inputs["alts"].comment == "#"
+    assert list(base.inputs) == ["zones", "households", "persons", "alts"]
+    assert list(later.inputs) == ["zones", "households", "persons"] and later.inputs["persons"].args == {"above": 60}
+    (files / "alts.csv").write_text("alt_id,name\n3,stay\n")
+    cg = choicegraph.open(root)
+    assert rows(cg, "zones")["area"].to_list() == [9.0] * 3 and rows(cg, "alts")["alt_id"].to_list() == [3]
+    assert (rows(cg, "persons")["age"].min(), rows(cg, "persons")["age"].max()) == (51, 80)
+
+    source = {key: where for key, _, where in config_rows(later)}
+    assert source["inputs.zones"] == "project.yaml; rename: ../parent" and source["inputs.households"] == "../parent"
+    assert (
+        source["inputs.persons"] == "scenarios/later.yaml; rename:, python: ../parent" and "inputs.alts" not in source
+    )
+
+
+def said_of_renames(root: Path) -> list[str]:
+    """What the run refuses, line by line without the folder, once lint has said the same."""
+    with pytest.raises(DataError) as refused:
+        choicegraph.open(root)
+    lines = [line.partition("people.csv ")[2] for line in str(refused.value).splitlines()]
+    assert [p.partition("inputs.persons.rename: people.csv ")[2] for p in describe(root).problems] == lines
+    return lines
+
+
+def test_a_file_with_other_names_than_the_parents(child):
+    """The parent's rename is for a column that this file does not have: it is left out when the file fills the table's
+    column otherwise. Lint and the run take the same files."""
+    root = child("inputs: {persons: {file: people, rename: {id: person_id}}}\n")
+    files = root.parent / "parent" / "inputs"
+    people = pl.read_csv(files / "persons.csv")
+    for name in ("id", "person_id"):  # renamed by this project, and as the table has it
+        people.rename({"PERID": name}).write_csv(files / "people.csv")
+        assert describe(root).problems == [] and rows(choicegraph.open(root), "persons")["person_id"].min() == 32
+    people.rename({"PERID": "nr"}).write_csv(files / "people.csv")
+    parents, own = said_of_renames(root)
+    assert parents.startswith("has no 'PERID'; it has nr, ") and "Name the column that is person_id under" in parents
+    assert own.startswith("has no 'id'; ")
+    people.with_columns(id=pl.col("PERID")).write_csv(files / "people.csv")
+    (twice,) = said_of_renames(root)
+    assert twice.startswith("has two columns for person_id, PERID and id; take one rename out (PERID: null, ")
+    pl.read_parquet(files / "households.parquet").rename({"TAZ": "home_zone_id"}).write_csv(files / "homes.csv")
+    child("inputs: {households: homes}\n")  # a link is filled by the column of its name with _id, too
+    assert describe(root).problems == []
+    assert rows(choicegraph.open(root), "households")["home_zone"].to_list()[:4] == [1, 2, 3, 1]
+
+
+def test_a_mistake_in_a_scenarios_entry_names_its_file(child):
+    root = child("", "inputs: {persons: {links: {housewhold: hh}}}\n")
+    problems = describe(root, decl=ProjectDecl.load(root, scenario="later")).problems
+    assert any(p.startswith("scenarios/later.yaml: inputs.persons.links: ") for p in problems), problems
+    child("", "inputs: {person: {rename: {a: b}}}\n")
+    with pytest.raises(SpecError, match="later.yaml: inputs.person: needs a file: .*did you mean 'persons'"):
+        ProjectDecl.load(root, scenario="later")
+
+
 def test_lint_reports_names_that_cannot_be_right(tmp_path):
     bad = INPUTS.replace("rename: {PERID: person_id}", "links: {housewhold: household_id}").replace(
         "households:\n", "housholds:\n", 1
@@ -607,7 +703,7 @@ def test_a_mistyped_key_is_named(tmp_path):
 def test_a_missing_option_or_file_or_column_says_so(tmp_path):
     with pytest.raises(SpecError, match="options \\['data'\\]"):
         choicegraph.open(project(tmp_path, INPUTS.replace("file: zones", "file: '{data}/zones'")))
-    with pytest.raises(DataError, match="no columns \\['NOPE'\\] to rename"):
+    with pytest.raises(DataError, match="zones.csv has no 'NOPE'; it has TAZ, .* the column that is zone_id under"):
         choicegraph.open(project(tmp_path, INPUTS.replace("TAZ: zone_id", "NOPE: zone_id")))
     (tmp_path / "inputs" / "zones.csv").unlink()
     with pytest.raises(DataError, match="zones.csv: the input file is not there"):
@@ -729,5 +825,5 @@ def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsy
 
 def test_lint_names_a_renamed_column_that_the_file_does_not_have(tmp_path):
     root = project(tmp_path, INPUTS.replace("INC: income", "INCO: income"))
-    (problem,) = [p for p in describe(root).problems if "rename" in p]
+    (problem,) = describe(root).problems  # and not that the file has no income, too
     assert "inputs.households.rename: households.parquet has no 'INCO'; did you mean 'INC'?" in problem

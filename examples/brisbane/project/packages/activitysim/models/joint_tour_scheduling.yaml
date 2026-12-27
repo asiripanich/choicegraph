@@ -1,12 +1,10 @@
 # When a joint tour leaves home and gets back: an hour when everyone on it is free.
-model: joint_tour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'joint'
 sequence: {rounds: tour_num, previous_by: household, timetable: participants, keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: joint_tour_scheduling.csv
 prepare:
   derived:
     household: person.household
@@ -15,7 +13,6 @@ prepare:
     child: not person.adult
     retired: person.ptype == 5
     with_children: composition != 'adults'
-alternatives: [tdd]
 keys:
   tour_type: {from: chooser.tour_type, values: [shopping, eatout, othmaint, social, othdiscr]}
 utilities:
@@ -54,5 +51,4 @@ utilities:
 labels:
   time of day: [start, end]
   duration: [duration]
-availability:
-  tdd: tt.fits
+availability: tt.fits

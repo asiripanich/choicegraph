@@ -12,12 +12,10 @@
 # - ABM3 draws the ride-hail waits of the two legs apart; here both use the same draws.
 # Left out, because they do nothing: terms with coefficients of 0, and the one for tours of
 # purpose discr, which no tour has.
-model: trip_destination
 unit: trips
 alternatives_from: zones
 # od.: the trip's origin to each zone; dp.: each zone to the half tour's end; vd.: the half tour's start to each zone
 od: {orig: chooser.origin, primary: chooser.tour_leg_dest, via: chooser.tour_leg_origin, period: chooser.trip_period}
-coefficients: trip_destination.csv
 logsums: {trip_mode_out: trip_mode_choice.yaml, trip_mode_on: trip_mode_choice.yaml}
 sample: {size: 30, spec: trip_destination_sample.yaml}
 
@@ -48,7 +46,6 @@ attributes:
     where(chooser.purpose == 'othdiscr', dest.hh + dest.emp_accm + dest.emp_ent + dest.emp_food + dest.emp_oth + dest.emp_ret + dest.parkactive + dest.beachactive + dest.external_work,
     dest.collegeenroll)))))))
 
-alternatives: [zone]
 utilities:
   - log(1 + p.size_hh[purpose] * dest.hh
       + p.size_emp_accm[purpose] * dest.emp_accm
@@ -91,8 +88,7 @@ utilities:
   - p.ratio_first_out[tour_purpose] * (chooser.outbound and chooser.trip_num == 1) * ratio
   - p.ratio_first_back[tour_purpose] * (not chooser.outbound and chooser.trip_num == 1) * ratio
   - p.ratio_mandatory_back[tour_purpose] * (not chooser.outbound and mandatory) * ratio
-availability:
-  zone: attractions > 0
+availability: attractions > 0
 # trip_mode_out takes each zone as the trip's destination; trip_mode_on takes it as the origin and
 # keeps the trip's destination, which is the half tour's end until the stop is chosen
 logsum_inputs:

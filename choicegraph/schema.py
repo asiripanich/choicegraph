@@ -1,10 +1,11 @@
 """JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
 
-Twelve kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+Fourteen kinds of file have a schema: ``project.yaml``, ``local.yaml``, ``package.yaml``, ``entities.yaml``,
 ``summaries.yaml``, ``constants.yaml``, ``segments.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
 a model spec (any YAML a step names with ``model:`` or ``spec:``), an extension's
-``models.yaml``, an ``estimation.yaml`` and the ``<spec>.parameters.yaml`` beside a spec. Editors that read JSON Schema check and complete these files as you
-type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
+``models.yaml``, a ``calibration.yaml``, an ``estimation.yaml`` and the ``<spec>.parameters.yaml`` beside a spec. Editors
+that read JSON Schema check and complete these files as you type; ``choicegraph schema PROJECT`` writes the schemas and
+points VS Code at them.
 
 The schemas name every key the loaders read, so a key they don't know (a typo such as
 ``nestz:``) is a lint problem with its file and line (:func:`check`). A value of the wrong
@@ -35,6 +36,7 @@ NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
 KINDS = (
     "project",
+    "local",
     "package",
     "entities",
     "model",
@@ -44,6 +46,7 @@ KINDS = (
     "segments",
     "scenario",
     "study",
+    "calibration",
     "estimation",
     "parameters",
 )
@@ -85,6 +88,12 @@ def described(schema: dict, text: str) -> dict:
     return {**schema, "description": text}
 
 
+def or_null(schema: dict) -> dict:
+    """The schema of a value that may also be null, which takes out what a project that this one extends gives."""
+    types = schema["type"]
+    return {**schema, "type": [*([types] if isinstance(types, str) else types), "null"]}
+
+
 REASONS = {
     "anyOf": [
         {"enum": ["all", "none", True, False]},
@@ -99,6 +108,16 @@ REASONS = {
 }
 
 # ---------------------------------------------------------------- project.yaml
+_CHANGED = {
+    "type": ["string", "object"],
+    "properties": {"file": described(STR, "a CSV of changed rows (name, index, value), beside the values here")},
+    "additionalProperties": described(
+        NUM,
+        "the new value of name, or of name[key/alternative]: * is any text and a|b either, for numbers that the model's "
+        "CSV has",
+    ),
+    "minProperties": 1,
+}
 _SKIM_KEYS = {
     "store": described(STR, "the skim store folder"),
     "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
@@ -148,19 +167,27 @@ _LOOP = {
 
 _RUN_FLOW = {"type": "array", "items": {"anyOf": [STR, _LOOP]}}
 
-_INPUT = obj(
-    {
-        "file": described(STR, "the table's file in the inputs folder; without .parquet or .csv, whichever there is"),
-        "rename": described({"type": "object", "additionalProperties": STR}, "{name in the file: name in the table}"),
-        "comment": described(STR, "a CSV's comment prefix, such as #"),
-        "number_rows": described(BOOL, "a file with no key column gets its row numbers from 0"),
-        "links": described(
-            {"type": "object", "additionalProperties": STR}, "{link: the column holding its target's key}"
-        ),
-        "python": described(STR, "file.py:function, called as function(world, table, **args) for the table to use"),
-        "args": described(ANY_MAP, "keyword arguments for the function; {option} is filled in"),
-    },
-)
+_COLUMNS = or_null({"type": "object", "additionalProperties": or_null(STR)})
+_INPUT = {
+    **obj(
+        {
+            "file": described(
+                or_null(STR), "the table's file in the inputs folder; without .parquet or .csv, whichever there is"
+            ),
+            "rename": described(_COLUMNS, "{name in the file: name in the table}"),
+            "comment": described(or_null(STR), "a CSV's comment prefix, such as #"),
+            "number_rows": described(or_null(BOOL), "a file with no key column gets its row numbers from 0"),
+            "links": described(_COLUMNS, "{link: the column holding its target's key}"),
+            "python": described(
+                or_null(STR), "file.py:function, called as function(world, table, **args) for the table to use"
+            ),
+            "args": described(or_null(ANY_MAP), "keyword arguments for the function; {option} is filled in"),
+        }
+    ),
+    "type": ["string", "object", "null"],
+    "description": "the table's file, or a mapping of file:, rename:, links:, python: and the rest; over a project that this "
+    "one extends, only the keys that change, and null takes one out",
+}
 _FETCH = obj(
     {
         "files": described(
@@ -189,7 +216,8 @@ PROJECT = obj(
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
-            "path to a project folder; options:, inputs:, fetch:, steps: and coefficients: merge by key, every other key replaces the parent's",
+            "path to a project folder; options:, inputs:, fetch:, steps: and coefficients: hold only what changes, every "
+            "other key replaces the parent's",
         ),
         "seed": INT,
         "data": described(
@@ -218,9 +246,10 @@ PROJECT = obj(
             "copying package.yaml",
         ),
         "coefficients": described(
-            {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
-            "coefficient rows the project changes, by model: a CSV (name, index, value) in the project folder with only the "
-            "changed rows; they go over the rows of the projects it extends, and null drops those",
+            {"type": "object", "additionalProperties": or_null(_CHANGED)},
+            "coefficients the project changes, by model: a few values, {coef_ivt[work]: -0.02}, or a CSV (name, index, "
+            "value) in the project folder with only the changed rows; they go over those of the projects it extends, and "
+            "null drops those",
         ),
         "run": described(
             {
@@ -470,6 +499,8 @@ PACKAGE = obj(
 ENTITIES_FILE = obj({"entities": ENTITIES})
 
 # ---------------------------------------------------------------- model specs
+_MODEL_NAME = described(STR, "the model's name, where it is not the file's")
+_COEFFICIENTS = described(STR, "the coefficients CSV, where it is not the one with the file's name")
 _UTILITY = {
     "type": "array",
     "items": {"type": ["string", "number"], "description": "one term"},
@@ -479,10 +510,13 @@ _UTILITY = {
 _BALANCE = {"enum": list(BALANCES)}
 CHOICE_SPEC = obj(
     {
-        "model": described(STR, "the model's name"),
+        "model": _MODEL_NAME,
         "unit": described(STR, "the table of choosers"),
         "type": {"enum": ["mnl", "nested_logit"]},
-        "alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
+        "alternatives": described(
+            {"type": "array", "items": {"type": ["string", "integer"]}},
+            "their names; left out where alternatives_from: names a table, whose rows they are",
+        ),
         "allow_zero_probs": described(
             {"type": "boolean"},
             "choosers with no available alternative make no choice (no link is set) instead of stopping the run",
@@ -515,13 +549,17 @@ CHOICE_SPEC = obj(
             **_UTILITY,
             "description": "one list of terms for every alternative; p.name[alt] is a CSV column per alternative",
         },
-        "availability": EXPRS,
+        "availability": {
+            "anyOf": [STR, EXPRS],
+            "description": "when an alternative may be chosen: one condition for all of them, or one for each, by its "
+            "name or for x in set",
+        },
         "attributes": {
             "type": "object",
             "additionalProperties": {"anyOf": [EXPR, EXPRS]},
             "description": "data names: for every alternative, or under an alternative or for x in set",
         },
-        "coefficients": described(STR, "the coefficients CSV"),
+        "coefficients": _COEFFICIENTS,
         "filter": EXPR,
         "not_imported": NOT_IMPORTED,
         "nests": {
@@ -545,13 +583,17 @@ CHOICE_SPEC = obj(
         "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
         "sample": obj(
             {
-                "size": INT,
-                "spec": STR,
+                "size": described(INT, "how many alternatives each chooser draws"),
+                "leave_out": described(
+                    NAMES,
+                    "coefficients whose terms the draw leaves out besides those of a logsum; calib_* takes several",
+                ),
+                "spec": described(STR, "a spec of its own that draws the sample, in place of the model's own utility"),
                 "cap_at_available": BOOL,
                 "correction": BOOL,
                 "method": {"enum": list(SAMPLE_METHODS)},
             },
-            ("size", "spec"),
+            ("size",),
         ),
         "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": _BALANCE}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
@@ -565,12 +607,12 @@ CHOICE_SPEC = obj(
         ),
         "reasons": REASONS,
     },
-    ("model", "unit"),
+    ("unit",),
     "a choice model: alternatives and their utilities, or a probabilities table",
 )
 ENTITY_SPEC = obj(
     {
-        "model": STR,
+        "model": _MODEL_NAME,
         "chooser": described(STR, "the choosing entity, optionally with a filter"),
         "alternatives": STR,
         "utility": _UTILITY,
@@ -579,11 +621,11 @@ ENTITY_SPEC = obj(
             {"supply": STR, "demand": STR, "balance": _BALANCE},
             ("supply",),
         ),
-        "coefficients": STR,
+        "coefficients": _COEFFICIENTS,
         "description": STR,
         "reasons": REASONS,
     },
-    ("model", "chooser", "alternatives", "utility"),
+    ("chooser", "alternatives", "utility"),
     "a choice among another entity's rows (chooser: and utility:)",
 )
 _PLAIN_MODEL = {
@@ -727,11 +769,13 @@ SCENARIO = obj(
         "description": described(STR, "one line saying what the scenario is"),
         "constants": CONSTANTS,
         "coefficients": described(
-            {"type": "object", "additionalProperties": STR},
-            "coefficient rows it changes, by model: a CSV (name, index, value) beside this file with only the changed rows",
+            {"type": "object", "additionalProperties": _CHANGED},
+            "coefficients it changes, by model: a few values, {coef_ivt[work]: -0.02}, or a CSV (name, index, value) beside "
+            "this file with only the changed rows",
         ),
         "inputs": described(
-            {"type": "object", "additionalProperties": _INPUT}, "entries of inputs:, each replacing the project's whole"
+            {"type": "object", "additionalProperties": _INPUT},
+            "what changes in inputs:, by table: another file, or only the keys that change",
         ),
         "skims": {
             "anyOf": [described(STR, "the skim store folder"), obj(_SKIM_KEYS), _SKIM_LIST],
@@ -876,8 +920,139 @@ ESTIMATION = obj(
     ("survey", "models"),
 )
 
+# ---------------------------------------------------------------- calibration.yaml
+# the keys of core.settings.calibration.parse and the options of its methods (a test holds them equal)
+_ABOVE_0 = {"type": "number", "exclusiveMinimum": 0}
+_TUNED = {"type": ["number", "null"], "exclusiveMinimum": 0}
+_ONE = {"type": ["string", "number", "boolean"]}
+_LINK = {
+    "anyOf": [
+        STR,
+        obj(
+            {
+                "target": described(STR, "a target of this file"),
+                "where": {
+                    "type": "object",
+                    "additionalProperties": {"anyOf": [_ONE, {"type": "array", "items": _ONE, "minItems": 1}]},
+                    "description": "only the rows with these values, {column: value} or {column: [values]}",
+                },
+                "direction": described(
+                    {"enum": ["up", "down"]},
+                    "up (the default): a higher coefficient raises the rows; down: it lowers them",
+                ),
+                "damping": described(_ABOVE_0, "in place of the method's, for this entry: above 0 and at most 1"),
+            },
+            ("target",),
+        ),
+    ],
+    "description": "the target that the entry moves, for method: log_ratio and for a target counted from each rerun: its "
+    "name, or {target:, where:, direction:, damping:}",
+}
+_MOVED = {**_ENTRY, "properties": {**_ENTRY["properties"], "link": _LINK}}
+_GOAL = obj(
+    {
+        "summary": described(SUMMARY, "the summary to meet, as summaries.yaml writes one, when it is not there"),
+        "file": described(STR, "a CSV beside calibration.yaml: the summary's group columns, then target"),
+        **{k: TARGET["properties"][k] for k in ("tolerance", "value", "source", "widen", "warn")},
+        "loss": described({"enum": ["squared", "absolute"]}, "how a gap counts (squared)"),
+        "objective": described(BOOL, "false: only reported against its target, before and after"),
+        "weight": described(_ABOVE_0, "how much its rows count beside those of the other targets (1)"),
+    }
+)
+_METHODS = {
+    "newton": {"max_calls": described(INT, "model calls that the moves of a solve may take (60)")},
+    "log_ratio": {
+        "damping": described(_ABOVE_0, "the share of ln(target / model) that a coefficient moves by, at most 1 (1)"),
+        "iterations": described(INT, "steps of a solve at most (20)"),
+    },
+    "spsa": {
+        "iterations": described(INT, "steps of a solve, two evaluations each (100)"),
+        "a": described(_TUNED, "the step gain; left out, the warm-up sets it"),
+        "c": described(_ABOVE_0, "the size of the nudge (0.1)"),
+        "A": described(_TUNED, "holds the first steps back (a tenth of iterations)"),
+        "alpha": described(_ABOVE_0, "how fast the step shrinks (0.602)"),
+        "gamma": described(_ABOVE_0, "how fast the nudge shrinks (0.101)"),
+        "warm_up": described(INT, "gradient estimates that the tuning of a averages (5)"),
+        "first_step": described(_ABOVE_0, "what the tuned first steps move a coefficient by (0.1)"),
+        "per_parameter": described(BOOL, "true: a coefficient that does less to the targets is moved by more"),
+        "seed": described(INT, "of the random directions (0)"),
+    },
+}
+CALIBRATION = obj(
+    {
+        "description": described(STR, "one line, kept in the scenario and the report"),
+        "run": obj(
+            {
+                "flow": described(STR, "the flow of project.yaml's run: that a pass runs, when it is not the first"),
+                "through": described(STR, "the model that a pass stops after"),
+            }
+        ),
+        "targets": {
+            "anyOf": [
+                {"type": "array", "items": STR},
+                {"type": "object", "additionalProperties": {"anyOf": [_GOAL, {"type": "null"}]}},
+            ],
+            "description": "what to meet: summaries that have a target in summaries.yaml, as a list of names, or a mapping of "
+            "names to settings (file:, tolerance:, summary:, weight:)",
+        },
+        "parameters": {
+            "anyOf": [{"type": "array", "items": _MOVED}, _MOVED, {"type": "null"}],
+            "description": "the coefficients that may move: a list of entries with rows:",
+        },
+        "survey": {
+            "anyOf": [
+                STR,
+                obj(
+                    {
+                        "project": described(STR, "the project folder of the survey's tables, from this file's folder"),
+                        "weights": described(
+                            {"type": "object", "additionalProperties": {"type": ["string", "number"]}},
+                            "a table and the column that holds its weights, as {tours: tour_weight}, or one number",
+                        ),
+                    },
+                    ("project",),
+                ),
+            ],
+            "description": "the survey that a target with tolerance: and no file: is worked out from: its project folder, or "
+            "{project:, weights:}",
+        },
+        "watch": described(NAMES, "summaries to report before and after, with no target"),
+        "passes": described({"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)"),
+        "method": {
+            "anyOf": [
+                {"enum": [*_METHODS]},
+                obj({"use": {"enum": [*_METHODS]}, **{name: obj(options) for name, options in _METHODS.items()}}),
+            ],
+            "description": "how the moves are found: newton (the default), log_ratio or spsa, or {use: spsa, spsa: {its options}}",
+        },
+    },
+    ("targets", "parameters"),
+)
+
+# ---------------------------------------------------------------- local.yaml
+# the keys of core.settings.local.read (a test holds them equal)
+LOCAL = obj(
+    {
+        "inputs_dir": described(or_null(STR), "the folder of the input files, in place of inputs/ in the project"),
+        "skims_dir": described(or_null(STR), "the folder of the skim stores, in place of the inputs folder"),
+        "runs_dir": described(or_null(STR), "the folder of the runs, in place of runs/ in the project"),
+        "memory": described(
+            {"type": ["number", "string", "null"]}, "the memory a run may use: 16 or 16GB, or 80% of the machine's"
+        ),
+        "cores": described({"type": ["integer", "null"], "minimum": 1}, "the cores a run may use (every one)"),
+        "chunk_mb": CHUNK_MB,
+        "heartbeat": described(
+            {"type": ["number", "null"], "minimum": 0},
+            "seconds between the lines in which a run in blocks says how far it is (120; 0 for none)",
+        ),
+        "sample": PROJECT["properties"]["sample"],
+        "options": PROJECT["properties"]["options"],
+    }
+)
+
 _BODIES = {
     "project": PROJECT,
+    "local": LOCAL,
     "package": PACKAGE,
     "entities": ENTITIES_FILE,
     "extension_models": EXTENSION_MODELS,
@@ -886,11 +1061,13 @@ _BODIES = {
     "segments": SEGMENTS,
     "scenario": SCENARIO,
     "study": STUDY,
+    "calibration": CALIBRATION,
     "estimation": ESTIMATION,
     "parameters": PARAMETERS,
 }
 TITLES = {
     "project": "choicegraph project.yaml",
+    "local": "choicegraph local.yaml: this machine's settings",
     "package": "choicegraph package.yaml",
     "entities": "choicegraph entities.yaml",
     "model": "choicegraph model file: a step's settings and its spec",
@@ -900,6 +1077,7 @@ TITLES = {
     "segments": "choicegraph segments.yaml",
     "scenario": "choicegraph scenario: scenarios/<name>.yaml",
     "study": "choicegraph study: studies/<name>.yaml",
+    "calibration": "choicegraph calibration: calibrations/<name>/calibration.yaml",
     "estimation": "choicegraph estimation.yaml",
     "parameters": "choicegraph parameters file: which coefficients of a spec an estimation fits",
 }
@@ -1086,6 +1264,7 @@ def check(path: str | Path, kind: str) -> list[str]:
 NOT_MODELS = ("summaries.yaml", "write_tables.yaml", "trip_matrices.yaml", "classes.yaml", "*.parameters.yaml")
 GLOBS = {
     "project": ["**/project.yaml"],
+    "local": ["**/local.yaml"],
     "package": ["**/package.yaml"],
     "entities": ["**/entities.yaml"],
     "model": ["**/models/**/*.yaml", *(f"!**/models/**/{name}" for name in NOT_MODELS)],
@@ -1095,6 +1274,7 @@ GLOBS = {
     "segments": ["**/segments.yaml"],
     "scenario": ["**/scenarios/*.yaml"],
     "study": ["**/studies/*.yaml"],
+    "calibration": ["**/calibrations/*/calibration.yaml"],
     "estimation": ["**/estimations/*/estimation.yaml"],
     "parameters": ["**/*.parameters.yaml"],
 }

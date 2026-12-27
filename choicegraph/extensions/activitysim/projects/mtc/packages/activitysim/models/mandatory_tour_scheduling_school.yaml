@@ -1,6 +1,5 @@
 use: mandatory_tour_scheduling
 
-model: mandatory_tour_scheduling_school
 type: mnl
 unit: tours
 filter: chooser.tour_type == 'school'
@@ -8,7 +7,6 @@ logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: mandatory_tour_scheduling_school.csv
 prepare:
   derived:
     ptype: person.ptype
@@ -36,8 +34,6 @@ prepare:
     is_atwork_subtour: "False"
     is_escort: "False"
     free_parking_available: tour_type == 'work' and person.free_parking_at_work
-alternatives:
-- tdd
 utilities:
   - p.coef_roundtrip_auto_time_to_work * (chooser.roundtrip_auto_time_to_work * alt.duration)
   - p.coef_ft_worker_departure * ((chooser.ptype == 1) * alt.start)
@@ -94,8 +90,7 @@ utilities:
   - p.coef_duration_constants_11_hours * (alt.duration == 11)
   - p.coef_duration_constants_12_to_13_hours * (alt.duration > 11 and alt.duration < 14)
   - p.coef_duration_constants_14_to_18_hours * (alt.duration > 13 and alt.duration < 19)
-availability:
-  tdd: tt.fits
+availability: tt.fits
 logsum_inputs:
   tour_mode_choice:
     out_period: alt.out_period

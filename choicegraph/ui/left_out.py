@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import load_yaml, with_names
 from ..errors import SpecError
 from .files import plain, read
 from .step_edits import add_from, add_to_stage, flow, label_of
@@ -95,7 +95,7 @@ def _says_step(path: Path) -> bool:
         raw = load_yaml(plain(read(path)))
     except (yaml.YAMLError, OSError, ValueError):
         return False
-    return isinstance(raw, dict) and any(k in raw for k in ("model", "use", "python", "od_matrices"))
+    return isinstance(raw, dict) and any(k in with_names(raw, path) for k in ("model", "use", "python", "od_matrices"))
 
 
 def _starter_list(package: str, labels: frozenset[str]) -> tuple[dict, set[str]]:

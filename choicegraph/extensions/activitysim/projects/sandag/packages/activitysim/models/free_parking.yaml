@@ -1,7 +1,5 @@
-model: free_parking
 unit: persons
 filter: chooser.workplace_zone_id >= 0
-coefficients: free_parking.csv
 alternatives: [free, pay]
 utilities:
 - p.coef_income_very_high[alt] * (household.income >= 100000)

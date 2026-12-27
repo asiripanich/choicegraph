@@ -55,7 +55,7 @@ class Progress:
     rows: list[dict[str, Any]]  # each pass's line of passes.csv
     x: list[np.ndarray]  # each pass's shifts
     values: list[np.ndarray]  # and the calibrated values it gave
-    best: int  # the number of the pass nearest the targets
+    best: int  # the number of the pass kept: nearest the targets, or with every row inside
     since_best: int
     left_out: np.ndarray
     learned: np.ndarray

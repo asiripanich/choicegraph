@@ -112,14 +112,13 @@ def test_the_columns_a_sequence_lacks_are_named_in_the_order_it_names_them(tmp_p
 def test_the_scheduling_example_of_the_docs_stores_what_it_chooses(tmp_path):
     page = Path(__file__).parent.parent / "docs" / "models" / "group-and-scheduling.md"
     fences = page.read_text(encoding="utf-8").split("```yaml\n")[1:]
-    spec = next(f for f in fences if f.startswith("model: work_tour_schedule")).split("```")[0]
     models = {
-        "schedule.yaml": spec + "coefficients: schedule.csv\n",
-        "schedule.csv": "name,index,value\nduration,,0.1\nadjacent,,0.1\n",
+        "work_tour_schedule.yaml": next(f for f in fences if f.startswith("# work_tour_schedule.yaml")).split("```")[0],
+        "work_tour_schedule.csv": "name,index,value\nduration,,0.1\nadjacent,,0.1\n",
     }
     unscheduled = DATA.replace('world.add("tours"', 'world.add_rows("tours"')  # with the declared columns empty
     unscheduled = unscheduled.replace("[1, 2, 3, 1, 1, 2, 1]", "[1, 2, 3, 1, 1, 2, 3]")  # one tour a person and round
-    path = write_project(tmp_path, unscheduled, WITH_TIMES, "  - model: models/schedule.yaml\n", models)
+    path = write_project(tmp_path, unscheduled, WITH_TIMES, "  - model: models/work_tour_schedule.yaml\n", models)
     assert describe(path).problems == describe(path).notes == []
     cg = choicegraph.open(path)
     cg.simulate()

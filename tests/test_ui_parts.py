@@ -65,6 +65,12 @@ def test_every_entry_is_read_as_written_with_its_line_and_the_alternatives_it_ho
     assert not [p for p in parts if p.name.startswith(("utilities", "nests"))]
 
 
+def test_one_condition_for_every_alternative_is_one_entry():
+    text = "unit: tours\nalternatives_from: zones\nutilities:\n  - 0\navailability: >\n  dest.jobs > 0\n"
+    (part,) = [p for p in read_parts(text, yaml.safe_load(text), "utilities", tokens) if p.section == "availability"]
+    assert (part.name, part.under, part.text, part.line) == ("", "", "dest.jobs > 0", 5)
+
+
 def test_nests_are_a_tree_from_the_root_with_the_alternatives_in_no_nest():
     tree = nest_tree(yaml.safe_load(SPEC))
     assert [c["name"] for c in tree["children"]] == ["pt", "car"]

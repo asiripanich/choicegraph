@@ -3,9 +3,9 @@
 extends: ../project
 skims: ../../project/inputs/skims.omx    # from calibrated/inputs/, which is there for these paths and stays empty
 inputs:
-  zones: {file: ../../project/inputs/zones}
-  households: {file: ../../project/inputs/households}
-  persons: {file: ../../project/inputs/persons, links: {household: household_id}}
+  zones: ../../project/inputs/zones
+  households: ../../project/inputs/households
+  persons: ../../project/inputs/persons
 
 coefficients:
   trip_mode_choice: coefficients/trip_mode_choice.csv

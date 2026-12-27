@@ -6,9 +6,10 @@
 template: a row for each parameter, a column for each alternative, and an `index` for segments such as
 purpose or income group.
 
-Estimated values live in a CSV beside each spec, named by the spec's
-`coefficients:` key. These are for a tour mode spec like the one on
-[the specs page](spec.md), where `drive_alone` is the base:
+Estimated values live in a CSV beside each spec, with the spec's file name: `tour_mode.csv` for
+`tour_mode.yaml`. A spec that shares the CSV of another names it with `coefficients:`. A project or a scenario can
+[change a few of them](https://cg.amarin.dev/stable/concepts/packages.html#changing-a-few-coefficients) without a copy of the CSV. These are for
+a tour mode spec like the one on [the specs page](spec.md), where `drive_alone` is the base:
 
 ```csv
 name,index,value,drive_alone,shared_ride,train,bus,walk,note

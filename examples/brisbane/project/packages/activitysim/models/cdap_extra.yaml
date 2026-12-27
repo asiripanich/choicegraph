@@ -1,5 +1,4 @@
 # The day of the members beyond the fifth: the shares in the survey's households of six or more.
-model: cdap_extra
 type: mnl
 unit: persons
 coefficients: cdap.csv
