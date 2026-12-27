@@ -16,7 +16,9 @@ from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel
 from ..packages.decl import PackageDecl
+from ..settings.extends import Layer
 from ..steps.step_checks import BAD_SPEC
+from ..tables import constants
 
 
 def packages_never_run(root: Path, packages: Sequence[str]) -> list[str]:
@@ -40,6 +42,25 @@ def misspelt_folders(folders: Sequence[Path], packages: Sequence[str]) -> list[s
         if p.name not in packages and not (p / "package.yaml").exists()
         if near(p.name, packages) and not _named(p, folders, (), p.name)
     ]
+
+
+def misspelt_keys(chain: Sequence[Layer]) -> list[str]:
+    """A note for each key that the project's own constants.yaml adds to a table of a project below it, and that has nearly
+    the name of a key there that it does not give: that one keeps its number. A code is a number like any other, so none
+    is said to be near."""
+    own, below = constants.read(chain[0].folder), constants.load(list(chain[1:])).values
+    out = []
+    for name, table in own.items():
+        held = below.get(name)
+        if isinstance(table, dict) and isinstance(held, dict):
+            words = [key for key in held if key not in table and not key.lstrip("-").isdigit()]
+            out += [
+                f"{constants.FILE}: {name}: {key} is a key that the table did not have, so it is added beside the "
+                f"others{meant}"
+                for key in table
+                if key not in held and (meant := near(key, words))
+            ]
+    return out
 
 
 def unread_specs(folders: Sequence[Path], packages: Iterable[PackageDecl]) -> list[str]:

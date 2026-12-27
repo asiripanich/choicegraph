@@ -276,7 +276,8 @@ model with a new value does not compile its kernels again.
 
 A project that [extends](changing-a-project.md#extending-another-project) another uses every `constants.yaml` of the chain, and for a name
 given twice the nearest project wins; of a table, for a key. A project that holds only `costPerMile: 25` is a variant of
-its parent.
+its parent. A key that the parent's table does not have is added to it; `choicegraph lint` gives a note when it is nearly the name of
+one that the table has, as `bsu` is of `bus`.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
 `constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
