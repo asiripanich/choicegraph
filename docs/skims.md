@@ -25,17 +25,15 @@ only the store.
 <store>/transposed/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
 ```
 
-One data file, so a run holds one file handle for the store however many matrices it reads. Python's `mmap`
-keeps a handle for every map, and the loose files this replaces needed about 1,500 for the MTC region, more
-than a Mac Terminal's 256 or most Linux shells' 1,024.
+One data file, so a run holds one file handle for the store however many matrices it reads. A file for each matrix would need more
+handles than a Mac Terminal (256) or most Linux shells (1,024) allow.
 
 - Each manifest entry says where its matrix starts (`offset`) and its `dtype`. A coded one also says where its
   table of values is (`values_offset`) and how many (`distinct`).
 - A matrix starts on a 16 KB boundary, the page size of Apple Silicon and a multiple of the 4 KB pages
   elsewhere. So no page is shared by two matrices, and every array is aligned for its type. The padding costs
   under 0.5%.
-- The reader views `skims.bin` through one read-only map, so Numba sees the same array types as before and no
-  kernel is compiled again.
+- The reader views `skims.bin` through one read-only map, so a kernel is compiled for one kind of array, whatever the matrix.
 
 A matrix without a period is stored under period `ALL` and serves every
 period. Period labels are plain strings that come from the assignment, such as

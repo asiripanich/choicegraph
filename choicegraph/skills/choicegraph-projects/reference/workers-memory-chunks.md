@@ -37,6 +37,25 @@ a time, so the peak depends on the size of a block and not of the region. `choic
 the pick without running, and a run in blocks prints each phase's real peak beside its estimate.
 [Figures for the MTC region](https://cg.amarin.dev/stable/performance.html#less-memory-say-how-much-you-have).
 
+Below about 6 GB more blocks can't help a region like MTC's: the shared phase holds every household at once while location choice finds
+its shadow prices. The run then says that the shared phase alone is over the budget, and goes on.
+
+<details>
+<summary>How the blocks are picked</summary>
+
+- One piece, when its estimate fits. Otherwise as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
+  100,000 households in each, since each block pays a fixed cost to start. If no such pick fits, one block at a time, in the fewest
+  blocks that fit. All three phases are counted.
+- The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`), meant to be a little high.
+  A project whose steps are bigger or smaller sees other real figures, and a run in blocks prints them: each phase's peak beside its
+  estimate, and the memory a household took in the busiest block.
+- Blocks pay off when the households, not the zones, set the peak. At 100,000 households two blocks at once are no better than one piece.
+- The households are counted from the file that `inputs:` names for `households`, and `sample:`. When they come from a python adapter
+  or a `data:` function they can't be counted, so give `--blocks`.
+- When the shared phase makes tour or trip rows, blocks would not bound the peak. The plan names the step, and the run stays in one piece.
+
+</details>
+
 ## Workers: `--workers`
 
 `--workers N` runs N blocks at the same time. It is for speed: a run in one process is held back by the steps that
@@ -110,8 +129,30 @@ With `--workers`, a run also stops when persons of several households move to on
 the blocks: each process holds some of the movers, and the household is in one block. `--blocks 1` runs the project in one
 piece, whatever the memory, also one with a step that can't run in blocks.
 
-A [demand and supply loop](loops.md) repeats the shared and blocks phases in every pass. Blocks do not go with `--from`,
-`--until` or `--checkpoint`.
+A python summary that reads a household table keeps the columns it reads whole in the combine phase. Name the columns it needs
+(`reads: [trips.auto_distance]`), or have it take other [summaries](https://cg.amarin.dev/stable/models/summaries.html) instead (`summaries: [trips_by_zone]`).
+
+Blocks do not go with `--from`, `--until` or `--checkpoint`.
+
+## A demand and supply loop in blocks
+
+A [loop](loops.md) repeats the shared and blocks phases in every pass, and one more process then does what runs once a pass: it
+adds up the blocks' trip matrices, averages them with the earlier passes and assigns the roads. It holds no household table.
+
+
+<details>
+<summary>What goes from one pass to the next, and which loops are refused</summary>
+
+- Only the skim versions, the averaged matrices, the shadow prices, what the once-a-pass steps keep (the last road volumes) and the
+  households skipped so far. Every pass starts from the tables as they were before the loop.
+- The steps before the loop run once, and those after it run in blocks on the roads of the last pass. The run keeps one pass's blocks on
+  disk at a time.
+- `demand_change` and the final tables are what one process makes, but for the last digit of sums.
+- Refused, and `lint --blocks` says so: a step that asks in a block for a result that only the shared phase holds
+  (`iteration_before`), a loop whose household steps come after a step that runs once a pass, and two loops that both run after
+  the shared phase.
+
+</details>
 
 ## Chunks: `chunk_mb`
 
