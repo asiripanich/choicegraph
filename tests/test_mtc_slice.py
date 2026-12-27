@@ -11,9 +11,11 @@ import numpy as np
 import polars as pl
 import pytest
 
+import choicegraph
 from choicegraph.cli import main as cli
 from choicegraph.core.lint.graph import describe
 from choicegraph.skimstore import SkimStore
+from choicegraph.testing import LOG_DIGITS
 from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 pytestmark = pytest.mark.slow
@@ -28,6 +30,25 @@ def _run(project: Path, data: Path, *args: str) -> None:
 
 def _final(project: Path, name: str) -> pl.DataFrame:
     return pl.read_parquet(project / "runs/base/outputs/activitysim" / f"{name}.parquet")
+
+
+SCHEDULING = tuple(f"{k}_tour_scheduling" for k in ("mandatory", "joint", "non_mandatory")) + (
+    "atwork_subtour_scheduling",
+)
+
+
+def _chances_are_the_logged_ones(run: Path) -> None:
+    """Every model that chooses hours in rounds, called on the finished run: for all its choosers, and for one alone."""
+    cg = choicegraph.load(run)
+    models = [m for m in cg.log.models if any(m.startswith(k) for k in SCHEDULING)]
+    assert len(models) >= 4
+    for model in models:
+        logged = cg.log.choices(model).select("key", alternative="option", logged="prob").sort("key")
+        chances = cg.model(model).probabilities()
+        both = logged.join(chances, on=["key", "alternative"], how="left")
+        assert both.height and both["prob"].to_list() == pytest.approx(both["logged"].to_list(), abs=LOG_DIGITS), model
+        one = logged["key"][logged.height // 2]
+        assert cg.model(model).probabilities(keys=[one]).equals(chances.filter(pl.col("key") == one)), model
 
 
 @pytest.fixture(scope="module")
@@ -56,6 +77,13 @@ def test_the_starter_runs_every_step_on_the_slice(whole):
     assert set(trips["tour_id"]) <= set(tours["tour_id"])
 
 
+@pytest.mark.filterwarnings("ignore:.* has its utilities computed on the tables as the run ended")
+def test_a_finished_run_goes_through_the_rounds_of_its_scheduling_models_again(whole):
+    """renumber_tours has numbered the tours again since: the numbers that the models read come from the log."""
+    _chances_are_the_logged_ones(whole / "runs/base")
+
+
+@pytest.mark.filterwarnings("ignore:.* has its utilities computed on the tables as the run ended")
 def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, monkeypatch):
     """Households are drawn by their own streams, so the blocks choose what the one piece did: the same rows, the same
     tours, and trips that leave at the same hours. Each block adds up its share of
@@ -100,6 +128,7 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
     ):
         a, b = (_final(p, name).sort(key).select(key, *cols) for p in (whole, project))
         assert a.equals(b), name
+    _chances_are_the_logged_ones(project / "runs/base")
 
 
 @pytest.mark.parametrize("blocks", [1, 2])

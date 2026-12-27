@@ -100,6 +100,59 @@ def test_a_call_after_a_step_that_numbered_the_tours_again_reads_the_numbers_the
     assert "Note:" not in saved.explain("work_schedule", key=11).text
 
 
+MOVE = """
+import polars as pl
+
+def move(step):
+    hours = step.table("hours")
+    windows, out = step.timetable("persons", "hours"), hours.filter(start=10, end=12)["hours_id"].to_list()
+    windows.assign([2, 3], windows.alt_positions(out * 2))
+    step.world.update("tours", pl.DataFrame({"tour_id": [10, 30], "guests": [2, 1]}))
+"""
+
+
+def test_a_call_reads_the_windows_and_the_columns_that_a_step_of_another_kind_wrote_as_the_model_read_them(tmp_path):
+    """Between the two schedules a step keeps persons 2 and 3 out from 10 to 12, and brings a guest to a tour that has its hours
+    and to one that has not."""
+    root = make(tmp_path)
+    package = root / "packages" / "travel"
+    grid = "\n  grid: {start: 8..14, end: start..14}\n  columns: {duration: end - start}"
+    for file, old, now in (
+        (package / "entities.yaml", "  tours: ", "  hours: {key: hours_id, attrs: [start, end, duration]}\n  tours: "),
+        (package / "entities.yaml", "tour_num]", "tour_num, guests]"),
+        (root / "data.py", "    world.link", HOURS + "    world.link"),
+        (root / "data.py", '"tour_num": ', '"guests": [0] * 7, "tour_num": '),
+        (package / "models" / "work_schedule.yaml", grid, " hours"),
+        (package / "models" / "other_schedule.yaml", grid, " hours"),
+        (package / "models" / "work_schedule.yaml", "alt.duration", "alt.duration * (1 + chooser.guests)"),
+        (package / "models" / "other_schedule.yaml", "alt.duration", "alt.duration * (1 + chooser.guests)"),
+        (package / "models" / "coef.csv", "0.4", "-0.4"),  # short tours, which leave free hours
+        (package / "package.yaml", "  - model: models/other", MOVES + "  - model: models/other"),
+    ):
+        text = file.read_text()
+        assert old in text, (file, old)
+        file.write_text(text.replace(old, now, 1))
+    (package / "steps.py").write_text(MOVE)
+    cg = choicegraph.open(root)
+    cg.simulate()
+    wrote = cg.log.windows_of("travel.move", cg.run_id)
+    assert wrote["key"].sort().to_list() == [2, 3] and set(wrote["of"]) == {"persons"}
+    saved = choicegraph.load(cg.save(tmp_path / "out"))
+    for project in (cg, saved):
+        for model in ("work_schedule", "other_schedule"):
+            got = chosen_probability(project, model)
+            assert got.height and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS), model
+    assert cg.log.read_by("work_schedule", cg.run_id).columns == ["tour_id", "guests"]
+    assert cg.log.read_by("other_schedule", cg.run_id) is None  # the step came before it
+
+
+HOURS = """    hours = [(s, e) for s in range(8, 15) for e in range(s, 15)]
+    rows = {"hours_id": range(len(hours)), "start": [s for s, _ in hours], "end": [e for _, e in hours]}
+    world.add("hours", pl.DataFrame(rows).with_columns(duration=pl.col("end") - pl.col("start")))
+"""
+MOVES = "  - python: steps.move\n    reads: [tours, hours, persons]\n    writes: [tours.guests]\n"
+
+
 def test_a_run_that_did_not_keep_the_numbers_is_refused(tmp_path):
     cg = choicegraph.open(renumbered(tmp_path))
     cg.simulate()
