@@ -95,7 +95,8 @@ class JointModel(ExtensionModel):
         overflow: ChoiceModel | None = None,
         option: ChoiceModel | None = None,
     ):
-        self.spec, self.member, self.overflow, self.option = spec, member, overflow, option
+        self.spec, self.overflow, self.option = spec, overflow, option
+        self.member: ChoiceModel = member
 
     @property
     def name(self) -> str:  # type: ignore[override]  # a property here, a plain attribute on the base class

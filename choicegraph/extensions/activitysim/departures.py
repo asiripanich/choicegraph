@@ -141,14 +141,15 @@ def again(step, model, compiled, keys):
     some = left > 0  # a trip may leave at an hour the table has no column for
     names = model.prepare.lookup.columns
     key = step.key(model.choosers)
-    given = pl.DataFrame({key: trips["trip_id"], **dict(zip(names, shares.T, strict=True))}).filter(pl.Series(some))
-    rows = given.join(step.table(model.choosers), on=key, how="left", maintain_order="left")
-    bound = compiled.bind(
-        step.snapshot.context(model.choosers, choosers=rows, table=step.table), rows, apply_filter=False
-    )
-    yield bound.within(
-        Larger(errors=lambda stream: None, chance=chance[some], options=options[some] if relative else options)
-    )
+    shown = pl.DataFrame({key: trips["trip_id"], **dict(zip(names, shares.T, strict=True))}).filter(pl.Series(some))
+    picked = shown.join(step.table(model.choosers), on=key, how="left", maintain_order="left")
+    chance, options, done = chance[some], options[some] if relative else options, 0
+    data = step.snapshot.context(model.choosers, choosers=picked, table=step.table)
+    for bound in step.chunks(compiled, data, picked, apply_filter=False):
+        at = np.arange(done, done := done + bound.n)
+        yield bound.within(
+            Larger(errors=lambda s: None, chance=chance[at], options=options[at] if relative else options)
+        )
 
 
 def relative(step, model, trips, offsets, where) -> tuple[Hours, np.ndarray, np.ndarray]:

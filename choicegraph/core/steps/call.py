@@ -83,7 +83,8 @@ class ModelCall:
         self.values = values or {}  # the columns that the kind sets for this one of its runs of the model (Kind.logged)
         self._found: tuple | None = None  # the tables as the step found them (_tables_as_found)
         self._back: set[str] = set()  # the columns put back in them
-        self.of: Any = model  # the step's model, where `spec` is what one of its choosers has of it (Kind.again)
+        # the step's own model and it compiled, where `spec` is the model of one of the choosers in it (Kind.again)
+        self.whole: tuple[Any, Any] | None = None
         self.only: pl.Series | None = None  # the keys of the choosers to read, of a finished run (None: all it logged)
         self.seen: pl.DataFrame | None = None  # of a survey: what the kind's `seen` says, with a CHOICE for each row
         self.rounds_seen: pl.DataFrame | None = None  # what the rounds of a survey keep on the rows, once each is over
@@ -111,6 +112,11 @@ class ModelCall:
     def _by_kind(self) -> bool:
         """A choice that is no plain bind of the spec: its kind binds it (Kind.again)."""
         return self._kind is not None and self._kind.again is not None
+
+    @property
+    def _of(self) -> tuple[Any, Any]:
+        """The step's own model and it compiled, as its kind takes them."""
+        return self.whole or (self.spec, self.compiled)
 
     @functools.cached_property
     def _key(self) -> str:
@@ -148,7 +154,7 @@ class ModelCall:
                 ctx = StepContext(p, self.package, self.step, "micro")
                 self._back.update(rounds.unkeep(ctx, later))
                 if before is not None:
-                    self._back.update(before(ctx, self.of, self.compiled))
+                    self._back.update(before(ctx, *self._of))
                 self._found = p.world, p._held
         p.world, p._held = self._found
         try:
@@ -503,7 +509,7 @@ class ModelCall:
         assert self._kind is not None and self._kind.again is not None
         with self._skims_as_read(), choosing(p.decl.method), chunked(p._step_chunk_mb(self.step)):
             ctx = StepContext(p, self.package, self.step, "micro")
-            return [make(b) for b in self._kind.again(ctx, self.of, self.compiled, keys)]
+            return [make(b) for b in self._kind.again(ctx, *self._of, keys)]
 
     def _chooser_keys(self, keys) -> np.ndarray | None:
         """The keys asked for, checked against the choosers the model computes utilities for."""
@@ -796,7 +802,7 @@ class ModelCall:
         value and anything not known to be free of one. When that would keep more than the
         step's chunk_mb, or the model computes utilities for every zone in chunks, or reads other models,
         nothing is kept and the new call binds afresh."""
-        if self.of is not self.spec:
+        if self.whole is not None:
             raise SpecError(
                 f"{self.spec.name}: a call on a model whose choosers choose together takes no other coefficients yet"
             )
@@ -811,7 +817,7 @@ class ModelCall:
         25})`: a number, or a table (`{1: 5.5, 2: 9.5}`) for a constant that is one. A name the project does not
         have is an error that names the closest one, and so is a number for a table. No kernel is compiled
         again, and utilities are computed again as `with_coefficients` does: only what reads a changed constant."""
-        if self.of is not self.spec:
+        if self.whole is not None:
             raise SpecError(
                 f"{self.spec.name}: a call on a model whose choosers choose together takes no other constants yet"
             )
@@ -824,7 +830,7 @@ class ModelCall:
         out = ModelCall(
             self.project, self.package, self.step, self.spec, new, self.entity, self.shadow, values=self.values
         )
-        out.of, out._found, out._back = self.of, self._found, self._back
+        out.whole, out._found, out._back = self.whole, self._found, self._back
         for kept in ("_logged", "_prepared", "_extra"):  # the rows, tables and prices this call read, not read again
             if kept in self.__dict__:
                 out.__dict__[kept] = self.__dict__[kept]
@@ -861,7 +867,7 @@ class ModelCall:
         for a value that applies to every alternative), with the extension's overlay.
         of="logsum.<name>" or "sample" gives those of a model this one reads."""
         if of is None:
-            return self.compiled.coefficients if self.of is self.spec else self.compiled.coefficient_table
+            return self.compiled.coefficients
         name = SAMPLE_KEY if of == "sample" else of.removeprefix("logsum.")
         if name not in self.compiled.submodels:
             have = ["sample" if n == SAMPLE_KEY else f"logsum.{n}" for n in self.compiled.submodels]
@@ -876,11 +882,8 @@ def open_call(
     """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet.
     survey: the project's tables hold what people were seen to choose (core.estimation), so a model whose rounds read
     only that has its utilities computed too (Kind.on_survey, `ModelCall.design`)."""
-    values = None
-    if not survey and (own := _one_of_several(project, name)) is not None:
-        pkg, step, values = own
-    else:
-        pkg, step = project._step(name)
+    own = None if survey else _one_of_several(project, name)
+    pkg, step, values = own or (*project._step(name), None)
     assert isinstance(step, ModelStep)  # the steps it looks among
     model, compiled = project._compiled(step)
     named = step.options.get("kind")
@@ -895,11 +898,12 @@ def open_call(
         raise SpecError(
             f"{pkg.name}.{step.label}: runs its model several times for each chooser; name one of {several}"
         )
-    entity, of = None, model
+    entity, whole = None, None
     if isinstance(model, EntityChoice):
         entity, model = model, model.spec
     elif kind is not None and kind.again is not None and isinstance(model, ExtensionModel) and model.member is not None:
-        model = replace(model.member, name=model.name)
+        whole = model, compiled
+        model, compiled = replace(model.member, name=model.name), compiled.member
     if not isinstance(model, ChoiceModel) or not can:
         what = named or type(model).__name__
         raise SpecError(f"{pkg.name}.{step.label}: a step of {what} cannot be called on its own yet")
@@ -921,8 +925,7 @@ def open_call(
             model = replace(model, sample=drawn)
             compiled = project._models.compile(model, step)
     call = ModelCall(project, pkg, step, model, compiled, entity, shadow, survey, values)
-    if isinstance(of, ExtensionModel):
-        call.of = of
+    call.whole = whole
     return call
 
 
