@@ -152,6 +152,16 @@ def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     page.get_by_role("heading", name="Time per step").wait_for()
 
 
+def test_a_click_as_the_page_opens_is_not_lost(app, page):
+    # the page picks its first model a moment after it has drawn the buttons: here half a second, as on a busy machine
+    page.add_init_script("const ring = setTimeout; window.setTimeout = (fn, ms = 0) => ring(fn, ms + 500);")
+    go(page, app)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Run").click()
+    page.get_by_role("heading", name="Run order").wait_for()
+    page.wait_for_timeout(700)
+    assert page.evaluate("location.hash") == "#run"
+
+
 def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
     go(page, app, "travel.tour_mode")
     page.get_by_role("button", name="More about this step").click()
@@ -1320,6 +1330,8 @@ def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, pag
     page.keyboard.press("Home")
     for key in (*["PageUp"] * 5, *["ArrowRight"] * 11):
         page.keyboard.press(key)
+    # what is written follows the clock a little later, and this button makes the card wider
+    card.get_by_role("button", name="Whole day").wait_for()
     wide = card.bounding_box()["width"]  # at 9:55
     page.keyboard.press("ArrowRight")
     page.wait_for_function(f"{CLOCK} === 10 * 60")
