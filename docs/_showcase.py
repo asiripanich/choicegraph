@@ -68,6 +68,7 @@ def build(docs: Path, root: Path) -> None:
     _study_figures.draw(docs / "study_output", out)
     _calibration_figures.draw(docs / "calibration_output", out)
     _videos.build(out)
+    _videos.check_new(docs / "whats-new")
     for diagram in (
         "workflow",
         "loop",
