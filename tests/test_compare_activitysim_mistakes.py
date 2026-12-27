@@ -6,6 +6,7 @@ prototype_mtc and holds it against ActivitySim 1.6.0's run on the test slice (te
 compared from ActivitySim's tables, so that each mistake shows in its own place."""
 
 import re
+import shutil
 from types import SimpleNamespace
 
 import numpy as np
@@ -22,7 +23,7 @@ from choicegraph.extensions.activitysim.compare.found import CHOICE_SCHEMA, Colu
 from choicegraph.extensions.activitysim.compare.run import AsimRun
 from choicegraph.extensions.activitysim.departures import schedule
 from compared_project import CHOOSERS, N, drawn, make, save, write_run
-from mtcdata import ASIM_RUN, asim_configs, copy_slice
+from mtcdata import ASIM_RUN, copy_slice
 from projects import write_project
 
 
@@ -695,13 +696,14 @@ MISTAKES = {  # what is changed in the project -> (file of its package, old, new
 }
 
 
-@pytest.fixture(scope="module")
-def told(tmp_path_factory) -> tuple[int, str]:
-    """The exit code and the report of the import of prototype_mtc's configs with all these mistakes in it."""
-    from choicegraph.extensions.activitysim.importer.project import import_project
+shares_the_import = pytest.mark.xdist_group("mistakes")  # so that `told` is made once
 
+
+@pytest.fixture(scope="module")
+def told(tmp_path_factory, imported_example) -> tuple[int, str]:
+    """The exit code and the report of the import of prototype_mtc's configs with all these mistakes in it."""
     folder = tmp_path_factory.mktemp("mistakes")
-    import_project([asim_configs("prototype_mtc")], folder / "mtc")
+    shutil.copytree(imported_example("prototype_mtc")[0], folder / "mtc")
     data = str(copy_slice(folder / "data"))
     package = folder / "mtc/packages/activitysim"
     _change(package, *(change for change, _ in MISTAKES.values() if change[0] != SLICE_HOUSEHOLDS))
@@ -718,6 +720,7 @@ def told(tmp_path_factory) -> tuple[int, str]:
 
 
 @pytest.mark.slow
+@shares_the_import
 @pytest.mark.parametrize("mistake", MISTAKES)
 def test_each_mistake_in_an_imported_project_is_told_where_it_was_made(told, mistake):
     exit_code, said = told
@@ -725,6 +728,7 @@ def test_each_mistake_in_an_imported_project_is_told_where_it_was_made(told, mis
 
 
 @pytest.mark.slow
+@shares_the_import
 def test_mistakes_show_nowhere_else(told):
     """The other models choose the same, and so are the other columns."""
     _, said = told

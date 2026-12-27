@@ -27,17 +27,24 @@ For the same reason the specs and expressions choicegraph keeps parsed are forgo
 ends, so a worker's heap does not grow with every module it runs.
 
 Tests run on every core (pytest-xdist, ``-n auto`` in pyproject.toml); ``-n 0`` runs
-them in one process.
+them in one process. A core takes them a group at a time (``_groups``). Slow tests that share a
+module fixture which takes long to make, such as a run of the whole MTC starter, are marked
+``xdist_group`` with one name: they are then one group, and the fixture is made once.
 """
 
 import contextlib
 import gc
 import os
+import pickle
+import shutil
 import sys
 import tempfile
 import time
+from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -55,7 +62,12 @@ os.environ.setdefault("PYTHONWARNDEFAULTENCODING", "1")
 # the asserts of the helper modules say what differed too
 pytest.register_assert_rewrite("citydata", "kerneldata", "pnr_capacity_project")
 
+import forked  # after the environment above, which numpy and choicegraph read as they are imported
+
+forked.use()
+
 QUICK_LIMIT = 3.0  # CPU seconds, for the setup and call phases of an unmarked test
+QUICK_TOGETHER = 10  # quick tests of a module that a core takes at a time, as they share its fixtures
 
 
 def _part(text: str) -> tuple[int, int]:
@@ -102,6 +114,32 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "browser: opens the app in a real browser; skipped unless --browser NAME")
 
 
+def _is_quick(item) -> bool:
+    return not {"slow", "benchmark", "browser"} & set(item.keywords)
+
+
+def _groups(items: list[pytest.Item]) -> list[list[pytest.Item]]:
+    """The tests in groups, each for one core (`--dist loadgroup`), in the order that the groups start: those that share a
+    fixture which takes long to make, then each other slow test by itself, then the quick ones. So no core starts a long
+    test when the others are done. Every test is in one group. The groups depend on the tests alone, so that each machine
+    that runs a part of them makes the same ones."""
+    shared: dict[str, list[pytest.Item]] = {}
+    alone: list[list[pytest.Item]] = []
+    quick: dict[tuple[str, int], list[pytest.Item]] = {}
+    seen = Counter[str]()
+    for item in items:
+        file = item.nodeid.partition("::")[0]
+        if mark := item.get_closest_marker("xdist_group"):
+            shared.setdefault(mark.args[0], []).append(item)
+        elif _is_quick(item):
+            quick.setdefault((file, seen[file] // QUICK_TOGETHER), []).append(item)
+            seen[file] += 1
+        else:
+            alone.append([item])
+    return [*shared.values(), *alone, *quick.values()]
+
+
+@pytest.hookimpl(trylast=True)  # after -k has chosen, as it also matches the marks that are added here
 def pytest_collection_modifyitems(config, items):
     skips = {
         "slow": None if config.getoption("--runslow") else pytest.mark.skip(reason="slow: use --runslow"),
@@ -114,16 +152,44 @@ def pytest_collection_modifyitems(config, items):
         for name, skip in skips.items():
             if skip is not None and name in item.keywords:
                 item.add_marker(skip)
-    # Slow tests first, so that no core starts a long one when the others are done. A part takes every N-th slow test and
-    # every N-th quick one, so that the parts take about as long; together they are all the tests, each once.
+    # A part takes every N-th group, so that the parts take about as long; together they are all the tests, each once.
     part, parts = config.getoption("--part")
-    slow = [item for item in items if "slow" in item.keywords]
-    quick = [item for item in items if "slow" not in item.keywords]
-    mine = slow[part - 1 :: parts] + quick[part - 1 :: parts]
+    groups = _groups(items)
+    lost = Counter(item.nodeid for item in items) - Counter({item.nodeid for group in groups for item in group})
+    assert not lost, f"not run, as they are in no group or another test has the same name: {', '.join(lost)}"
+    mine = groups[part - 1 :: parts]
     if parts > 1:
-        kept = set(mine)
-        config.hook.pytest_deselected(items=[item for item in items if item not in kept])
-    items[:] = mine
+        others = [group for at, group in enumerate(groups) if at % parts != part - 1]
+        config.hook.pytest_deselected(items=[item for group in others for item in group])
+    for number, group in enumerate(mine):
+        for item in group:
+            item.add_marker(pytest.mark.xdist_group(str(number)))
+    items[:] = [item for group in mine for item in group]
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_make_scheduler(config, log):
+    """The groups as pytest-xdist hands them out, but a test that ended its process, as one that hangs in CI does, is not run
+    again. pytest-xdist would run it on one new process after another, then give up and leave out the tests that wait. Nor
+    does the run stop when several processes end at about the same time."""
+    if config.getoption("dist") != "loadgroup":
+        return None
+    from xdist.scheduler import LoadGroupScheduling
+
+    class Once(LoadGroupScheduling):
+        def remove_node(self, node):
+            groups = self.assigned_work[node].values()
+            waiting = [(group, test) for group in groups for test, done in group.items() if not done]
+            for group, test in waiting[:1]:  # the one that it was at
+                group[test] = True
+            super().remove_node(node)  # gives the others to the other processes
+            return waiting[0][1].rpartition("@")[0] if waiting else None  # without the name of its group
+
+        def _reschedule(self, node):
+            with contextlib.suppress(OSError):  # it has ended too: its own remove_node, soon, gives these to the others
+                super()._reschedule(node)
+
+    return Once(config, log)
 
 
 def _traced(config) -> bool:
@@ -136,6 +202,12 @@ def _quick_limit(config) -> float:
     takes up to 4 s on its Windows ones and 2 s on a busy Mac, so the limit that keeps the suite quick is Linux's and the
     others have twice that."""
     return QUICK_LIMIT * (2 if _traced(config) or sys.platform in ("win32", "darwin") else 1)
+
+
+@pytest.fixture
+def spawned(monkeypatch) -> None:
+    """The processes of a run in blocks start as a user's do, with nothing imported (tests/forked.py)."""
+    monkeypatch.setattr(forked.spawn._Context, "Process", forked.spawn._Process)
 
 
 @pytest.fixture
@@ -224,7 +296,7 @@ def pytest_runtest_teardown(item, nextitem):
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
-    if call.when == "call" and report.passed and not {"slow", "benchmark", "browser"} & set(item.keywords):
+    if call.when == "call" and report.passed and _is_quick(item):
         took = getattr(item, "stash_cpu_setup", 0.0) + getattr(item, "stash_cpu_call", 0.0)
         if took > _quick_limit(item.config):
             report.outcome = "failed"
@@ -273,6 +345,45 @@ def nan_is_compared(monkeypatch):
     monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
 
 
+@pytest.fixture(scope="session")
+def once(tmp_path_factory):
+    """once(name, make): the folder `name` that `make(folder)` fills, and what that gave back. The first test that asks has it
+    made, and every test of every process of this test run reads the same one, so change nothing in it: copy it."""
+    from choicegraph.machine.locks import lock_file
+
+    base = tmp_path_factory.getbasetemp()
+    shared = (base.parent if "PYTEST_XDIST_WORKER" in os.environ else base) / "once"
+    shared.mkdir(exist_ok=True)
+
+    def get(name: str, make: Callable[[Path], object]) -> tuple[Path, Any]:
+        folder, gave = shared / name, shared / f"{name}.pickle"
+        with lock_file(shared / f"{name}.lock"):
+            if not gave.exists():
+                shutil.rmtree(folder, ignore_errors=True)  # of one that failed
+                folder.mkdir()
+                gave.write_bytes(pickle.dumps(make(folder)))
+        return folder, pickle.loads(gave.read_bytes())
+
+    return get
+
+
+@pytest.fixture(scope="session")
+def starter_run(once) -> Path:
+    """The MTC starter after a run of it in one piece on the slice (the run `base`), to read."""
+    from mtcdata import run_starter
+
+    return once("starter", run_starter)[0] / "mtc"
+
+
+@pytest.fixture(scope="session")
+def imported_example(once):
+    """imported_example("prototype_mtc"): the project that ActivitySim's configs of this name become, to read, and the report."""
+    from choicegraph.extensions.activitysim.importer.project import import_project
+    from mtcdata import asim_configs
+
+    return lambda example: once(example, lambda folder: import_project([asim_configs(example)], folder))
+
+
 @pytest.fixture
 def city(tmp_path) -> Path:
     """A copy of the test city's travel package, to edit and run."""
@@ -295,3 +406,18 @@ def parent(tmp_path) -> Path:
     from citydata import copy_city
 
     return copy_city(tmp_path / "parent")
+
+
+@pytest.fixture(scope="module")
+def browser(request):
+    """The browser that --browser names, opened once."""
+    from playwright.sync_api import sync_playwright
+
+    name = request.config.getoption("--browser")
+    with sync_playwright() as p:
+        if name in ("firefox", "webkit"):
+            opened = getattr(p, name).launch()
+        else:
+            opened = p.chromium.launch(channel=name)  # chrome and msedge as this machine has them, or Playwright's own
+        yield opened
+        opened.close()

@@ -129,15 +129,17 @@ LOOP_SUMMARIES = """  mode_share: {from: tours, share_of: tour_mode}
 """
 
 
-def copy_loop(dest: Path) -> Path:
-    """A copy of the city's travel package alone, with its steps in a demand and supply loop to edit."""
+def copy_loop(dest: Path, passes: int = 12) -> Path:
+    """A copy of the city's travel package alone, with its steps in a demand and supply loop to edit, of `passes` at most
+    (it settles in its fifth)."""
     copy_city(dest)
     travel = dest / "packages" / "travel"
     (travel / "package.yaml").write_text(LOOP_PACKAGE, encoding="utf-8")
     project = dest / "project.yaml"
     assert "run: [travel]" in project.read_text(encoding="utf-8")
+    loop = LOOP_RUN.replace("max_iterations: 12", f"max_iterations: {passes}")
     project.write_text(
-        project.read_text(encoding="utf-8").replace("run: [travel]", LOOP_RUN.rstrip("\n")), encoding="utf-8"
+        project.read_text(encoding="utf-8").replace("run: [travel]", loop.rstrip("\n")), encoding="utf-8"
     )
     # not in the city itself: tests/data's YAML are checked as specs
     (travel / "supply.yaml").write_text(LOOP_CLASSES, encoding="utf-8")

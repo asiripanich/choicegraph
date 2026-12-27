@@ -2,32 +2,7 @@
 
     GET /?token=T            the page (static/index.html)
     GET /static/...          its scripts and styles
-    GET /api/project         the project: name, parents, flows, lint's problems
-    GET /api/steps           the run order
-    GET /api/graph           the model system as the Graph screen draws it (core.lint.render.as_dict)
-    GET /api/flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
-    GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
-    GET /api/calibrations    the calibrations the project can run, for the Run screen
-    GET /api/calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
-    GET /api/signature       changes when a file of the project changes; the page asks every two seconds
-    GET /api/changes         what the project changes in its models and steps, one change at a time (history.py)
-    GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
-    GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py), and
-                             the report of a calibration (calibration.py)
-    GET /api/dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Compare screen
-    GET /api/dashboard/...   runs, reading, columns, values, rows, spread, beside: what else that screen asks (dashboard.py)
-    GET /api/households?run=&sort=&page=   the households of a saved run, a page of them, for the Households screen (households.py)
-    GET /api/household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
-    GET /api/choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
-    GET /api/map?run=        where the run's zones are, and what they are called
-    POST /api/dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
-    POST /api/dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
-    POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
-    POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
-                             open: {step, file}: answers that step again too
-    POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
-                             saved run it may replace), or `choicegraph calibrate` ({calibration, name, sample, passes}; resume: carry on);
-                             POST /api/stop stops it
+    GET, POST /api/...       a question or an order of the page (answers.py lists them)
 
 Every /api request carries the token the command printed (the X-Token header), and its Host header must be this
 server's own address, so another page in the browser can neither read the project nor reach the server through a
@@ -52,8 +27,8 @@ from urllib.parse import parse_qs, urlparse
 
 from ..core.lint.render import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
-from ..errors import ChoicegraphError, SpecError
-from . import dashboard, households
+from ..errors import SpecError
+from .answers import Answers, error
 from .workspace import Workspace
 
 STATIC = Path(__file__).parent / "static"
@@ -75,9 +50,7 @@ class App(ThreadingHTTPServer):
 
     def __init__(self, workspace: Workspace, port: int = 0, token: str | None = None) -> None:
         super().__init__((HOST, port), Handler)
-        self.workspace = workspace
-        self.dashboard = dashboard.Dashboard(workspace)
-        self.households = households.Households(self.dashboard)
+        self.answers = Answers(workspace)
         self.token = token or secrets.token_urlsafe(24)
 
     @property
@@ -119,14 +92,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, value: object, status: int = HTTPStatus.OK) -> None:
-        self._send(status, json.dumps(value, default=str).encode(), "application/json")
+    def _said(self, status: int, text: str) -> None:
+        self._send(status, text.encode(), "application/json")
 
     def _knows(self, token: str) -> bool:
         return secrets.compare_digest(token.encode(errors="replace"), self.server.token.encode())
 
     def _refuse(self, status: int, why: str) -> None:
-        self._json({"error": why}, status)
+        self._said(*error(status, why))
 
     def _refuse_unread(self, status: int, why: str) -> None:
         """Refuse a POST and hang up: a body that is not read would pass for the next request of a kept connection."""
@@ -161,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/api/"):
             if not self._knows(self.headers.get("X-Token", "")):
                 return self._refuse(HTTPStatus.FORBIDDEN, "no token")
-            return self._api(url.path[len("/api/") :], query)
+            return self._said(*self.server.answers.to_question(url.path[len("/api/") :], query))
         return self._refuse(HTTPStatus.NOT_FOUND, "not found")
 
     def _file(self, path: Path) -> None:
@@ -177,43 +150,6 @@ class Handler(BaseHTTPRequestHandler):
         if kind.startswith("text/"):
             kind += "; charset=utf-8"
         self._send(HTTPStatus.OK, path.read_bytes(), kind)
-
-    def _api(self, route: str, query: dict[str, str]) -> None:
-        ws = self.server.workspace
-        try:
-            if route == "project":
-                return self._json(ws.project())
-            if route == "steps":
-                return self._json(ws.steps())
-            if route == "graph":
-                return self._json(ws.graph())
-            if route == "flow":
-                return self._json(ws.of_flow(query.get("name", "")))
-            if route == "calibrations":
-                return self._json(ws.calibrations())
-            if route == "calibration":
-                return self._json(ws.calibration(query.get("name", "")))
-            if route == "step":
-                return self._json(ws.step(query.get("id", ""), query.get("file") or None))
-            if route == "signature":
-                return self._json({"signature": ws.signature()})
-            if route == "changes":
-                return self._json({"changes": ws.changes()})
-            if route == "runs":
-                return self._json(ws.runs())
-            if route == "run":
-                return self._json(ws.run(query.get("name", "")))
-            if route.partition("/")[0] == "dashboard":
-                found = dashboard.ask(self.server.dashboard, route.partition("/")[2], query)
-                if found is not None:
-                    return self._json(found)
-            if (said := households.ask(self.server.households, route, query)) is not None:
-                return self._json(said)
-        except ChoicegraphError as exc:  # a run that cannot be read: the page says why
-            return self._refuse(HTTPStatus.CONFLICT, str(exc))
-        except Exception as exc:
-            return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
-        return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")
 
     def do_POST(self) -> None:
         if self.headers.get("Host", "") not in self.server.hosts():
@@ -231,29 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("send a JSON object")
         except ValueError as exc:  # maybe of the size, and then the body is not read
             return self._refuse_unread(HTTPStatus.BAD_REQUEST, str(exc))
-        ws = self.server.workspace
-        route = urlparse(self.path).path
-        try:
-            if route == "/api/edit":
-                args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
-                return self._json(
-                    ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
-                )
-            if route == "/api/undo":
-                return self._json(ws.undo(body))
-            if route == "/api/run":
-                return self._json(ws.runner.start(body))
-            if route == "/api/stop":
-                return self._json(ws.runner.stop())
-            if route.startswith("/api/dashboard/"):
-                done = dashboard.do(self.server.dashboard, route.removeprefix("/api/dashboard/"), body)
-                if done is not None:
-                    return self._json(done)
-        except ChoicegraphError as exc:  # an edit that cannot be made: nothing was written
-            return self._refuse(HTTPStatus.CONFLICT, str(exc))
-        except Exception as exc:
-            return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
-        return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")
+        self._said(*self.server.answers.to_order(urlparse(self.path).path.removeprefix("/api/"), body))
 
 
 def serve(project: str | Path, port: int = 0, open_browser: bool = True, flow: str | None = None) -> int:

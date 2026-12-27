@@ -66,11 +66,8 @@ def test_every_spec_row_of_arc_translates_except_what_is_listed():
     assert fixed > 250  # the fixed-period lookups: 283 rows in ARC
 
 
-def test_arc_trip_scheduling_choice_and_trip_departure_choice_are_imported(tmp_path):
-    from choicegraph.extensions.activitysim.importer.project import import_project
-
-    out = tmp_path / "arc"
-    import_project([_configs()], out)
+def test_arc_trip_scheduling_choice_and_trip_departure_choice_are_imported(imported_example):
+    out, _ = imported_example("prototype_arc")
     models = out / "packages/activitysim/models"
     for name in ("trip_scheduling_choice", "trip_departure_choice"):
         assert "not_imported" not in yaml.safe_load((models / f"{name}.yaml").read_text())
@@ -89,13 +86,10 @@ def test_arc_trip_scheduling_choice_and_trip_departure_choice_are_imported(tmp_p
     )
 
 
-def test_a_joint_tours_composition_reads_the_household_and_not_its_person(tmp_path):
+def test_a_joint_tours_composition_reads_the_household_and_not_its_person(imported_example):
     """ActivitySim merges the household alone onto a joint tour here. ARC's persons have an is_suburban of their own, which
     is never true (their annotate file has & where the households' has |)."""
-    from choicegraph.extensions.activitysim.importer.project import import_project
-
-    out = tmp_path / "arc"
-    import_project([_configs()], out)
+    out, _ = imported_example("prototype_arc")
     package = out / "packages/activitysim"
     spec = yaml.safe_load((package / "models/joint_tour_composition.yaml").read_text())
     assert spec["prepare"]["derived"]["is_suburban"] == "person.household.is_suburban"
@@ -105,12 +99,9 @@ def test_a_joint_tours_composition_reads_the_household_and_not_its_person(tmp_pa
     assert " and " in entities["persons"]["derived"]["is_suburban"]
 
 
-def test_arcs_at_work_destination_keeps_its_size_terms(tmp_path):
+def test_arcs_at_work_destination_keeps_its_size_terms(imported_example):
     """ARC gives the size its own coefficient for each type of at-work subtour, where MTC has one row with 1."""
-    from choicegraph.extensions.activitysim.importer.project import import_project
-
-    out = tmp_path / "arc"
-    import_project([_configs()], out)
+    out, _ = imported_example("prototype_arc")
     spec = yaml.safe_load((out / "packages/activitysim/models/atwork_subtour_destination.yaml").read_text())
     size = [u for u in spec["utilities"] if "p.size_N4445 * dest.N4445" in u]
     assert [u.split(" * ")[0] for u in size] == ["0.461", "0.6904", "0.6166"]

@@ -121,6 +121,29 @@ Every run made the same 174,156,672 choices. The "own memory" figures are measur
 
 </details>
 
+(windows)=
+## Windows
+
+**The whole Bay Area runs on Windows in 16 GB, and chooses what it chooses on Linux.** Measured on 27 December 2026 on GitHub's own
+machines, which have 4 cores and 16 GB, with `--memory 12` for the whole region:
+
+| | Windows | Linux |
+| --- | --- | --- |
+| The models, 5,000 households | 16 s, 0.44 GB | 15 s, 0.41 GB |
+| The models, 50,000 households | 61 s, 0.96 GB | 34 s, 0.97 GB |
+| The models, the whole region: 2.9 million households | 25 min, 4.4 GB | 20 min, 4.3 GB |
+| The models and the roads, the whole region, 3 passes | 93 min, 6.0 GB | 57 min, 5.7 GB |
+
+- **The choices are the same.** Every whole number, name and yes or no in the final tables is equal in every row: 302 columns, and 27.4 million trips for
+  the whole region.
+- **The times do not say how much slower Windows is.** GitHub gives each run one of several processors, and no pair here had the same one.
+- **Memory is what the run holds in RAM**, all its processes together, without the skims.
+- **The last row** is [`examples/mtc_region`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region) with the trips
+  of the households' cars on the roads, and no transit.
+
+"Commit size" in Windows' Task Manager is larger, 5.7 GB for the models of the whole region. It also counts memory that a program has asked for and never
+used, which takes no RAM. choicegraph does not count it.
+
 ## Compiled kernels
 
 The larger models run as machine code that Numba compiles on the first run and every later run loads.

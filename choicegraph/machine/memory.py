@@ -3,7 +3,7 @@ Every platform's own way to ask is in here (Windows' calls in win32.py); an answ
 
 A process's own memory is without the parts of files that are in memory, mostly memory-mapped
 skims that other runs on the machine share. Its peak is the most of that own memory the process has
-held (a sampler thread on Linux, the system's lifetime maximum on macOS and Windows). On macOS, own memory can be far too
+held (a sampler thread on Linux and Windows, the system's lifetime maximum on macOS). On macOS, own memory can be far too
 high: it counts memory the program has freed and the system keeps for it, unless the run
 starts with MallocLargeCache=0. On Linux, and probably on macOS, it also counts memory Polars'
 allocator has freed and not yet returned (about a third between steps at 50,000 households);
@@ -65,7 +65,7 @@ def _mac_usage(pid: int) -> _MacUsage | None:
 
 def own_bytes(pid: int) -> int | None:
     """Own memory of a process now: macOS's footprint; on Linux its anonymous resident memory (resident minus the
-    parts of files and shared memory, which is what the skims are); on Windows its private memory."""
+    parts of files and shared memory, which is what the skims are); on Windows its private memory that is in RAM."""
     if sys.platform == "win32":
         found = win32.process_memory(pid)
         return None if found is None else found[0]
@@ -88,8 +88,9 @@ _mine: dict = {"peak": 0, "thread": None}
 
 def _watch_self() -> None:
     """Start, once in this process, the thread that keeps the most own memory it has held (Linux has no such
-    counter without the mapped files; macOS and Windows have, and `memory` reads it)."""
-    if sys.platform in ("win32", "darwin") or _mine["thread"] is not None:
+    counter without the mapped files, and Windows' also counts memory that was never touched; macOS has one, and `memory`
+    reads it)."""
+    if sys.platform == "darwin" or _mine["thread"] is not None:
         return
 
     def loop() -> None:
@@ -134,11 +135,15 @@ class PeakWatch:
 
 
 def memory() -> Memory:
-    if sys.platform == "win32":
-        return Memory(*(win32.process_memory(os.getpid()) or ()))
     _watch_self()
     own = total = peak = None
-    if sys.platform == "darwin":
+    if sys.platform == "win32":
+        held = win32.process_memory(os.getpid())
+        if held is not None:
+            own, total = held
+            _mine["peak"] = max(_mine["peak"], own)
+            peak = _mine["peak"]
+    elif sys.platform == "darwin":
         usage = _mac_usage(os.getpid())
         if usage is not None:
             own, total, peak = int(usage.footprint), int(usage.resident), int(usage.lifetime_max_footprint)

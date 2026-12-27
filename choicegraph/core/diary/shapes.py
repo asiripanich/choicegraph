@@ -218,7 +218,7 @@ class _Rings:
 
     def only(self, points: np.ndarray) -> _Rings:
         """With these points alone, and without the rings that have no area then."""
-        count = np.add.reduceat(points, self.first[:-1], dtype=np.int64)
+        count = np.add.reduceat(points, self.first[:-1], dtype=np.intp)
         big = count > 2
         points = points & big[self.ring]
         out = _Rings(self.x[points], self.y[points], np.cumsum([0, *count[big]]), self.zone[big], self.sign[big])

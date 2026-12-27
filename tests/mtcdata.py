@@ -45,6 +45,14 @@ def copy_starter(dest: Path) -> Path:
     return dest
 
 
+def run_starter(folder: Path) -> None:
+    """The MTC starter at `folder`/mtc, run whole on the slice in one piece (see the fixture `starter_run`)."""
+    from choicegraph.cli import main
+
+    project, data = copy_starter(folder / "mtc"), copy_slice(folder / "data")
+    assert main(["run", str(project), "--inputs-dir", str(data), "--no-compile"]) in (0, None)
+
+
 def toy_roads(zones: int = ZONES) -> pl.DataFrame:
     """A small road network for the slice's zones, in the columns of the MTC network (see mtc_small's links table).
 

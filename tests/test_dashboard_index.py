@@ -24,7 +24,6 @@ from choicegraph.core.tables import expr as cexpr
 from choicegraph.core.tables.summaries import compute, counted_rows, merged
 from choicegraph.errors import DataError, SpecError
 from choicegraph.narrow import widen_series
-from mtcdata import copy_slice, copy_starter
 
 
 class Plain:
@@ -628,13 +627,9 @@ def test_spaces_in_quotes_are_part_of_a_filter(run):
 
 # ---------------------------------------------------------------- a whole region's models
 @pytest.mark.slow
-def test_every_panel_of_the_mtc_starter(tmp_path):
+def test_every_panel_of_the_mtc_starter(starter_run):
     """All models and summaries of the starter, on the slice of prototype_mtc, under filters at each level."""
-    from choicegraph.cli import main as cli
-
-    root = copy_starter(tmp_path / "mtc")
-    assert cli(["run", str(root), "--inputs-dir", str(copy_slice(tmp_path / "slice")), "--no-compile"]) in (0, None)
-    run = root / "runs" / "base"
+    run = starter_run / "runs" / "base"
     plain, index = Plain(Project.load(run)), opened(run)
     assert set(index.shown.left_out) == {"accessibility_peak", "accessibility_offpeak"}
     for name, table in index.tables({}).items():

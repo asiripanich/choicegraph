@@ -48,9 +48,9 @@ know of. This page lists what works in version 0.3, what is experimental and wha
 - **[Calibration](calibration.md)** of several models together to targets, with how sure each target is. Not to counts or vehicle
   distance yet.
 
-**Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. On
-ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux, and holds more memory: 0.78 GB at its peak,
-against 0.37 GB.
+**Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
+whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB: 25 minutes and 4.4 GB for the models, 93 minutes and
+6.0 GB with the roads, and the same choices as on Linux ([figures](performance.md#windows)).
 
 ## Experimental
 
@@ -74,8 +74,6 @@ against 0.37 GB.
 
 ## Not yet
 
-- **A whole region on Windows has not been tried.** The largest run there had 5,000 households, so there is no run
-  time or memory figure for a bigger one. No fault is known that would stop it.
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.

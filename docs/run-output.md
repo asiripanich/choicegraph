@@ -75,7 +75,8 @@ with how far demand moved.
 <details>
 <summary>Memory on Windows and macOS</summary>
 
-- **Windows:** both figures are the memory the run has asked for ("Commit size" in Task Manager), which is more than it uses.
+- **Windows:** both are "Memory (private working set)" in Task Manager. "Commit size" there is larger, because it also counts memory
+  that a program has asked for and never used.
 - **macOS:** both can be several times too high, because the system keeps memory that the run has freed and still counts it. Start the run
   with `MallocLargeCache=0` in front to see what it really uses.
 

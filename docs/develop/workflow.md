@@ -22,8 +22,9 @@ you work; CI is the gate before merge.
 
 An unmarked test must do its setup and call in 3 seconds of CPU time, or it fails: speed it up or
 mark it `slow`. `benchmark` tests need data from outside the repository, such as the
-ActivitySim parity check and the memory ceiling test. `tests/conftest.py` explains the
-tiers.
+ActivitySim parity check and the memory ceiling test. Slow tests that share a module fixture
+which runs a whole model are marked `xdist_group` with one name, so that one core runs them all
+and the model runs once. `tests/conftest.py` explains the tiers and the groups.
 
 </details>
 
@@ -53,7 +54,7 @@ The tests run on Linux and Windows each time (`ubuntu-latest` and `windows-lates
 macOS (`macos-latest`) runs on `main` only, after a merge: GitHub is short of Macs, and a pull request would wait for one or fail without one.
 It is one job, on Python 3.14, that also clicks through the browser app in WebKit. So a fault that only macOS has shows after the merge.
 To test a branch on macOS first, start the run by hand (Actions > tests > Run workflow). A release needs a green macOS job on its exact commit.
-For a pull request, the tests on Linux and Windows are split over two and three machines, so each job runs a part of them. `uv run pytest --runslow --part 2/3` runs the same part on yours.
+For a pull request, the tests on Linux and Windows are split over two and four machines, so each job runs a part of them. `uv run pytest --runslow --part 2/4` runs the same part on yours.
 The browser app has jobs of its own on Linux and Windows (`browser.yml`).
 `nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
 run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).

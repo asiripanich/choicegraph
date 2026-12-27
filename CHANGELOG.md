@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Run a model in your browser, with nothing to install and no server.** A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
+  example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
+  ([Run a model in your browser](docs/in-your-browser.md)).
 - **`map:` in `project.yaml` reads the zones' shapes from a shapefile, GeoPackage or GeoParquet file too**, beside GeoJSON, in degrees or in the metres or
   feet of a flat map. GDAL is not needed. `layer:` under `map:` names the layer of a GeoPackage that has several. A file that says no coordinate
   system, or is of another kind, gets a clear message ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
@@ -15,8 +18,18 @@ can change between releases, and no compatibility shims are kept.
   place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.
 - **choicegraph runs where Numba does not exist**, such as in a browser tab. NumPy then computes everything and the choices are the same; the run says so.
   With `kernels=require` it is an error. Numba is still installed with choicegraph, and a large run needs it for its speed.
+- **On Windows a run's memory is what it holds in RAM**, as on Linux. The memory columns, the `memory:` line and `run.log` also counted memory that
+  libraries ask for and never use, about 0.3 GB for each process, so a small run seemed to need twice what it does on Linux. A Windows
+  from before September 2023 cannot tell the two apart and still shows the larger figure.
+- **A whole region was run on Windows**: 2.9 million households in 25 minutes and 4.4 GB on 4 cores, or 93 minutes and 6.0 GB
+  with the roads in three passes, with the choices of Linux ([figures](docs/performance.md#windows)).
+- **`examples/mtc_region/build.py` waits for a busy server** and asks it again for some minutes, where it stopped before, and on Windows it no longer
+  needs the right to make symbolic links.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
+- **Converting the skims of a small region takes a Mac under a second, not 25** (826 matrices of 25 zones). A matrix of up to 128 zones stays in
+  memory until the store is written, where it had up to three files of its own on the way. The store is the same byte for byte, and bigger matrices
+  are converted as before. In Python, `SkimStoreWriter.filling`, a `with` block, is in place of `SkimStoreWriter.target`.
 
 ## 0.3.1 (2026-12-27)
 
