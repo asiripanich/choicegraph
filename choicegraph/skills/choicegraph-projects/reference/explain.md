@@ -83,6 +83,7 @@ With no change named, it tries each part by itself:
 
 ## Choices that hang together
 
+
 Some choices are part of a larger one. `explain` works out the larger one, and says what it adds. A household's people choose
 their day together, for example. This 16-year-old, alone, would have gone to school. But in this model, people of
 one household like to stay at home together, and that makes `H` win:

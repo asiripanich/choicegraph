@@ -82,6 +82,15 @@ VIDEOS = (
         "Ask why one person drove, what everyone who drove has in common, and what would have changed it.",
     ),
     Video(
+        "explain-more",
+        "Explain choices that hang together",
+        "1:14",
+        "explain",
+        "Why a teenager stays at home when the others do, and four more models that explain now answers for.",
+        commit="cd16a9ce9e4ce2bee858255b32a27bec0d6b7ba4",
+        section="#choices-that-hang-together",
+    ),
+    Video(
         "whole-region",
         "A whole region, on one machine",
         "2:03",
