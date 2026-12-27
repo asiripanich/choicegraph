@@ -4,8 +4,8 @@
 play it.
 
 ![Three releases in order. 0.1, 25 December 2026, run ActivitySim's models: models as short YAML files, a whole region on one machine, demand
-and roads in a loop, scenarios beside a base, your own steps in Python. 0.2, 26 December 2026, fit them and question them: calibrate and
-fit to a survey, a browser app, answers in plain sentences, a range for a forecast, checked against ActivitySim. 0.3, not released yet,
+and roads in a loop, scenarios beside a base, your own steps in Python. 0.2, 26 December 2026, match them to the world: calibration and
+estimation, a browser app, answers in plain sentences, a range for a forecast, checked against ActivitySim. 0.3, not released yet,
 trust the numbers: a new city from open data, simpler settings files, targets from your survey, how sure each number is, calibrate in the browser](../_static/whats-new.svg)
 
 | Release | In one line |
