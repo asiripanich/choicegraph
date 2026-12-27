@@ -402,6 +402,7 @@ def test_a_999_row_of_cdap_closes_to_those_a_model_did_not_choose_for(tmp_path, 
         assert bound.avail[:, 1].tolist() == [True, False, False]
 
 
+@pytest.mark.slow  # the extended example's mode choices, for tours and for trips
 def test_the_modes_of_a_chauffeur_and_an_escortee_match_unless_the_mode_choice_says_not(tmp_path):
     yml = theirs("prototype_mtc_extended", "tour_mode_choice.yaml") + "FORCE_ESCORTEE_CHAUFFEUR_MODE_MATCH: False\n"
     models = ["school_escorting", "tour_mode_choice_simulate", "trip_mode_choice"]
