@@ -58,6 +58,7 @@ can change between releases, and no compatibility shims are kept.
   `then:` sets, or the link of the chosen row. It gave the probabilities at the new prices, and said nothing.
 - **`status` and `run --from` see an edited alternatives file that a Python step reads.** A step that reads such a table (`files:` of a spec)
   without naming its file was not listed as stale, and `run --from` kept what it had made of the old table, and said nothing.
+- **`choicegraph list | head -3` ends without a Python traceback**, and so does every other command whose output is cut off by what reads it.
 
 ## 0.3.1 (2026-12-27)
 

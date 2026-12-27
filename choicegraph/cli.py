@@ -1605,6 +1605,13 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         _say_error(args.command, "interrupted")
         return 130  # as a shell says of a command stopped by Ctrl-C
+    except BrokenPipeError:
+        try:
+            print(flush=True)
+        except BrokenPipeError:  # what read the output has all it wants: `| head`
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # Python writes the rest out as it ends
+            return 141  # as a shell says of a command that stopped for it
+        raise
 
 
 if __name__ == "__main__":

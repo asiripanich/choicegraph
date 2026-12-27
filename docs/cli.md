@@ -49,6 +49,7 @@ A script can tell how a command ended from its exit code. Errors go to stderr, a
 | 1 | started a run that failed, or checked something and found a problem (`lint`), a stale step (`status`), a kernel that does not compile (`compile`) or something to look into in an import (`compare activitysim`) |
 | 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems |
 | 130 | was stopped with Ctrl-C |
+| 141 | stopped as nothing read its output any more, such as `choicegraph list \| head -3` |
 
 A flag is written in full: `--sample`, not `--samp`. A command that reads a project takes the flags of [`run`](#run) that change what it
 reads, such as `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir` and `--skims-dir`; `choicegraph COMMAND --help` lists the ones it takes.
