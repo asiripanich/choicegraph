@@ -1655,3 +1655,25 @@ def test_a_household_of_a_run_made_again_is_shown_as_it_is_now(app, page, city):
     n = says(now).count()
     assert main(["run", str(city), "--scenario", "short_walks", "--name", "base", *dashboard_city.OPT]) == 0
     says(now).nth(n).wait_for()
+
+
+def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
+    """One of tens of thousands of tours goes by another mode: the change of the share is 0.0 points on the page."""
+
+    def tiny(asked) -> None:
+        """The app's answer, as if each table had many rows and hardly any of them had changed."""
+        got = asked.fetch()
+        its = got.json()
+        for panel in its["panels"]:
+            panel["few"] = False
+            for row in [*panel["alternatives"], *panel["groups"], *panel["biggest"].values()]:
+                for change in row["changes"].values() if "changes" in row else [row]:
+                    change["change"] = size * (change["change"] or 0)
+        asked.fulfill(response=got, json=its)
+
+    page.route(re.compile(r"/api/dashboard\?"), tiny)
+    said = page.get_by_role("navigation", name="Decisions").locator("p").first
+    for size, says in ((1e-5, "No change is large enough to name."), (0, "None of these changed.")):
+        go(page, app, "compare?base=base&runs=short_walks")
+        page.reload()
+        said.get_by_text(says).wait_for()

@@ -106,6 +106,8 @@ can change between releases, and no compatibility shims are kept.
   appeared under those.
 - **Households: a run that is made again under its name is shown as it is now.** While the page stayed open, a household kept the choices of the run
   before, and a click on one of them could open that of the new run.
+- **Compare: the list of decisions no longer says "Nothing changed." when something did.** A change that rounds to 0.0 points, such as one tour of
+  40,000, and one in the tables by zone alone, are now said to be that.
 
 ## 0.3.1 (2026-12-27)
 
