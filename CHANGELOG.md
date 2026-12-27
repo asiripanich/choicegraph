@@ -30,6 +30,8 @@ can change between releases, and no compatibility shims are kept.
 - **A skim store copied over an older one is read whole.** After `rsync -a`, `cp -a` or an unzip, which keep the time each file
   was made, a destination model could go on reading the old store's skims for the way back (`do.`), and nothing said so. If you
   have done that, run again.
+- **Two-zone skims are made again when `pair_skims:` or `ignore_skims:` changes**, as in the SANDAG project (`pairs` and `ignore` of
+  `write_two_zone_store`). The run went on reading the skims as they were first made, and nothing said so.
 
 ## 0.3.1 (2026-12-27)
 

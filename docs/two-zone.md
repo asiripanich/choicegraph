@@ -51,6 +51,8 @@ write_two_zone_store(
 )
 ```
 
+Called again, it writes only when a file, the zones, `pairs`, `ignore` or `mapping` changed.
+
 ### Which value a pair of small zones gets
 
 1. The pair's own value, when the pair is listed (and its value is not NaN).

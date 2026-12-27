@@ -143,6 +143,7 @@ class SmallZonesWriter:
         self._files: list[str] = []
         self._lists = 0
         self.source: list[dict] = []  # the files the skims are from (omx.file_records)
+        self.asked: dict | None = None  # what was taken from them (write_two_zone_store)
 
     def _save(self, name: str, array: np.ndarray) -> None:
         tmp = self.folder / f"{name}.partial"
@@ -176,7 +177,8 @@ class SmallZonesWriter:
     def close(self) -> Path:
         self._save("zones.npy", self.zone_ids)
         self._save("large_zones.npy", self.large_ids)
-        manifest = {"format": FORMAT, "files": self._files, "matrices": self._entries, "source": self.source}
+        manifest: dict = {"format": FORMAT, "files": self._files, "matrices": self._entries}
+        manifest |= {"source": self.source, "asked": self.asked}
         tmp = self.folder / "manifest.json.tmp"
         tmp.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
         os.replace(tmp, self.folder / "manifest.json")
@@ -202,8 +204,8 @@ def write_two_zone_store(
     overwrite: bool = False,
 ) -> Path:
     """The skims at two zone levels, from files as zone systems of this kind come. An input adapter calls it on every
-    run: it does nothing when ``folder`` already holds the skims of these files and zones, and writes them again when a
-    file or the zones changed (``overwrite`` writes them always).
+    run: it does nothing when ``folder`` already holds the skims asked for of these files and zones, and writes them again
+    when a file, the zones, ``pairs``, ``ignore`` or ``mapping`` changed (``overwrite`` writes them always).
 
     folder/large is a store of the OMX files' skims between the large zones the model has
     zones in (``omx.convert_omx``, so each matrix is checked for what float32
@@ -220,14 +222,19 @@ def write_two_zone_store(
     folder = Path(folder)
     zones, large_zones = np.asarray(zones), np.asarray(large_zones)
     files = [Path(p) for p in (*omx, *pairs)]
+    asked = {  # what is taken from the files, as the manifest keeps it
+        "pairs": {Path(p).name: list(names) for p, names in pairs.items()},
+        "ignore": [ignore] if isinstance(ignore, str) else list(ignore),
+        "mapping": mapping,
+    }
 
     def current() -> bool:
         if not all((folder / level / "manifest.json").exists() for level in ("large", "small")):
             return False
         made = SmallZones.open(folder / "small")
         same = np.array_equal(made.zone_ids, zones) and np.array_equal(made.large_ids, large_zones)
-        source = json.loads((folder / "small" / "manifest.json").read_bytes()).get("source", [])
-        return same and not files_changed(source, files)
+        manifest = json.loads((folder / "small" / "manifest.json").read_bytes())
+        return same and manifest.get("asked") == asked and not files_changed(manifest["source"], files)
 
     if not overwrite and current():
         return folder
@@ -243,7 +250,7 @@ def write_two_zone_store(
             overwrite=True,
         )
         with SmallZonesWriter(folder / "small", zones, large_zones, overwrite=True) as w:
-            w.source = file_records(files)
+            w.source, w.asked = file_records(files), asked
             for path, names in pairs.items():
                 floats = dict.fromkeys(names, pl.Float64)  # polars goes by the first rows, which may be whole numbers
                 df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names], schema_overrides=floats).with_columns(
