@@ -433,7 +433,8 @@ def cmd_calibrate(args) -> int:
         out = calibrate.write(result, saved.folder)
         if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
             shutil.rmtree(work, ignore_errors=True)
-        inside, rows = result.passes[result.kept - 1].inside, result.passes[result.kept - 1].rows  # of those not left out
+        best = result.passes[result.kept - 1]
+        inside, rows = best.inside, best.rows  # of those not left out
         took = mark("good", f"done in {time.perf_counter() - t:.1f} s")
         met = mark("good" if inside == rows else "care", f"{inside} of {rows}")
         show(f"{took} after {len(result.passes)} passes: {met} target rows inside ({reason_text(result.reason)})")
