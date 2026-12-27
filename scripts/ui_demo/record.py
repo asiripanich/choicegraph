@@ -314,30 +314,34 @@ class Recording:
             at = at or files
             self.keep(ask("homes", run=run), {**its, "homes": files})
 
-    # ------------------------------------------------------------------ the pages
-    def copy_pages(self) -> None:
-        """The app's page and every file it asks for, from its server; their addresses are made relative."""
-        page = self.app.fetch(f"?token={TOKEN}").decode()
-        todo = re.findall(r'(?:href|src)="/(static/[^"]+)"', page)
-        done: set[str] = set()
-        while todo:
-            name = todo.pop()
-            if name in done:
-                continue
-            done.add(name)
-            body = self.app.fetch(name)
-            path = self.out / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(body)
-            if name.endswith(".js"):
-                for other in re.findall(r"""(?:from|import)\s*\(?["'](\.{0,2}/[^"']+)["']""", body.decode()):
-                    todo.append(urljoin(f"/{name}", other).lstrip("/"))
-        head = '<link rel="stylesheet" href="demo.css">\n<script type="module" src="demo.js"></script>\n'
-        page = page.replace('"/static/', '"static/').replace("<title>choicegraph<", "<title>choicegraph demo<")
-        first = page.index("<script")  # demo.js before the app, so that it hears the app's first question
-        (self.out / "index.html").write_text(page[:first] + head + page[first:], encoding="utf-8")
-        for name in ("demo.js", "demo.css"):
-            shutil.copy(HERE / name, self.out / name)
+
+def copy_pages(app: Client, out: Path, title: str, ours: Sequence[Path]) -> None:
+    """The app's page and every file it asks for, from its server, with addresses made relative. ours: a script and a style of
+    our own, which the page has before the app's, so that the script hears the app's first question."""
+    page = app.fetch(f"?token={TOKEN}").decode()
+    todo = re.findall(r'(?:href|src)="/(static/[^"]+)"', page)
+    done: set[str] = set()
+    while todo:
+        name = todo.pop()
+        if name in done:
+            continue
+        done.add(name)
+        body = app.fetch(name)
+        path = out / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+        if name.endswith(".js"):
+            for other in re.findall(r"""(?:from|import)\s*\(?["'](\.{0,2}/[^"']+)["']""", body.decode()):
+                todo.append(urljoin(f"/{name}", other).lstrip("/"))
+    page = page.replace('"/static/', '"static/').replace("<title>choicegraph<", f"<title>{title}<")
+    first = page.index("<script")
+    for file in ours:
+        shutil.copy(file, out / file.name)
+        if file.suffix == ".js":
+            page = f'{page[:first]}<script type="module" src="{file.name}"></script>\n{page[first:]}'
+        else:
+            page = f'{page[:first]}<link rel="stylesheet" href="{file.name}">\n{page[first:]}'
+    (out / "index.html").write_text(page, encoding="utf-8")
 
 
 def _other(text: str) -> str:
@@ -484,7 +488,7 @@ def record(
         for run in runs:
             this.keep(ask("map", run=run.name))
         done(f"{len(keys)} households followed in each run")
-        this.copy_pages()
+        copy_pages(app, out, "choicegraph demo", (HERE / "demo.js", HERE / "demo.css"))
         (out / "index.json").write_text(json.dumps(this.index, separators=(",", ":")), encoding="utf-8")
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     say(f"the demo is in {out}: {len(this.index['questions'])} answers, {size / 1e6:.0f} MB")

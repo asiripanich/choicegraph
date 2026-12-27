@@ -154,7 +154,7 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: |
           uv run --group browser playwright install webkit
-          uv run --group browser pytest -q -n 0 --browser webkit tests/test_browser.py
+          uv run --group browser pytest -q -n 0 --browser webkit tests/test_browser.py tests/test_browser_tab.py
         env:
           PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
 
