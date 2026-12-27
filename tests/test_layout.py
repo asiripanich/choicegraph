@@ -20,18 +20,26 @@ def _doc(folder: Path) -> str:
     return ast.get_docstring(ast.parse((folder / "__init__.py").read_text(encoding="utf-8")), clean=False) or ""
 
 
+def _statements(body):
+    """These statements and those under them. ast.walk goes through the expressions too, which are 14 times as many nodes."""
+    for node in body:
+        yield node
+        for part in ("body", "orelse", "finalbody", "handlers", "cases"):
+            yield from _statements(getattr(node, part, ()))
+
+
 def _imports(path: Path) -> list[tuple[str, bool]]:
     """(a module of choicegraph that the file at `path` imports, whether at its top), but not for type checkers only."""
     package = path.relative_to(ROOT).parts[:-1]
     tree = ast.parse(path.read_text(encoding="utf-8"))
     typing = {
         id(node)
-        for block in ast.walk(tree)
-        if isinstance(block, ast.If) and ast.unparse(block.test) == "TYPE_CHECKING"
-        for node in ast.walk(block)
+        for block in _statements(tree.body)
+        if isinstance(block, ast.If) and isinstance(block.test, ast.Name) and block.test.id == "TYPE_CHECKING"
+        for node in _statements([block])
     }
     out = []
-    for node in ast.walk(tree):
+    for node in _statements(tree.body):
         if id(node) in typing or not isinstance(node, ast.Import | ast.ImportFrom):
             continue
         if isinstance(node, ast.Import):  # import choicegraph.core.world.store

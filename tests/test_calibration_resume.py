@@ -62,7 +62,8 @@ SHORT = {  # a method whose solves are cut short, so that several passes are nee
 }
 
 
-@pytest.mark.parametrize("method", ["newton", pytest.param("spsa", marks=pytest.mark.slow), "log_ratio", "counted"])
+@pytest.mark.slow  # three calibrations: about 3 s of CPU, and more on a slow machine
+@pytest.mark.parametrize("method", list(SHORT))
 def test_a_calibration_that_carries_on_ends_where_one_that_never_stopped_does(city, capsys, monkeypatch, method):
     file = city / "calibrations" / "modes" / "calibration.yaml"
     if method == "counted":
