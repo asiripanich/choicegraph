@@ -89,6 +89,7 @@ class Timetable:
     ends: np.ndarray
     periods: np.ndarray  # window columns, padded by one period at both ends
     windows: np.ndarray = cast(np.ndarray, None)  # (owners, periods) int8
+    changed: np.ndarray | None = None  # per owner, whether a window was written, while someone notes it (note_changes)
     _index: dict = field(default_factory=dict, repr=False)
 
     def __post_init__(self):
@@ -136,7 +137,7 @@ class Timetable:
         return pos
 
     def set_windows(self, owner_ids, windows) -> None:
-        self.windows[self.rows(owner_ids)] = np.asarray(windows, dtype=np.int8)
+        self._put(self.rows(owner_ids), np.asarray(windows, dtype=np.int8))
 
     # ---- updates --------------------------------------------------------
     def assign(self, owner_ids, alt_pos) -> None:
@@ -144,7 +145,7 @@ class Timetable:
         r = self.rows(owner_ids)
         if len(np.unique(r)) != len(r):
             raise ValueError("one owner can get only one tour per assign (schedule in rounds)")
-        self.windows[r] |= self.fp[np.asarray(alt_pos)]
+        self._put(r, self.windows[r] | self.fp[np.asarray(alt_pos)])
 
     def union(self, group_ids, member_group, member_owner, source: "Timetable") -> "Timetable":
         """A timetable with one row per group whose window is the union (bitwise or) of its
@@ -157,7 +158,24 @@ class Timetable:
     def mask_outside(self, owner_ids, alt_pos) -> None:
         """Only the chosen alternative's span is free (ActivitySim subtour mask): periods
         outside the parent tour become the middle of a tour, the parent's span is empty."""
-        self.windows[self.rows(owner_ids)] = np.where(self.fp[np.asarray(alt_pos)] == 0, I_MIDDLE, I_EMPTY)
+        self._put(self.rows(owner_ids), np.where(self.fp[np.asarray(alt_pos)] == 0, I_MIDDLE, I_EMPTY))
+
+    def _put(self, rows: np.ndarray, windows: np.ndarray) -> None:
+        if self.changed is not None:
+            self.changed[rows] |= (self.windows[rows] != windows).any(axis=1)
+        self.windows[rows] = windows
+
+    def note_changes(self) -> None:
+        """Note from now on which owners' windows are written, until changes()."""
+        if self.changed is None:
+            self.changed = np.zeros(len(self.owners), dtype=bool)
+
+    def changes(self) -> tuple[np.ndarray, np.ndarray] | None:
+        """The owners whose windows were written since note_changes(), and their windows; None when nobody noted it."""
+        if (changed := self.changed) is None:
+            return None
+        self.changed = None
+        return self.owners[changed], self.windows[changed]
 
     # ---- features -------------------------------------------------------
     def feature(self, name: str, owner_ids) -> np.ndarray:

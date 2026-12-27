@@ -251,19 +251,15 @@ class StepReads:
         whole = [e for e, names in soon.items() if ALL in names]
         return self._later[at] | {(e, d) for e in whole for d in self._decl.entities[e].derived}
 
-    def numbered_again(self, step: StepDecl, entity: str, number: str) -> list[str]:
-        """The columns of the entity that the step reads and that later steps write along with its column `number`, which
-        comes first; none when no later step writes that column or whole rows. For a step that numbers the rows again
-        writes the counts and numbers of their kind with it."""
+    def written_again(self, step: StepDecl, entity: str) -> set[str] | None:
+        """The columns of the entity that the step reads and that a later step writes: by name, or any of them where it
+        writes whole rows. None for a step that is not known here."""
         at = self._place(step.package, self._index(step))
         if at is None:
-            return [number]
-        found: set[str] = set()
-        for later in self._touched[at + 1 :]:
-            wrote = {name for where, name in later.writes if where == entity}
-            if number in wrote or ALL in wrote:
-                found |= {number, *(wrote & self._names[at].get(entity, set())) - {ALL}}
-        return sorted(found, key=lambda name: (name != number, name))
+            return None
+        wrote = {name for later in self._touched[at + 1 :] for where, name in later.writes if where == entity}
+        mine = self._names[at].get(entity, set()) - {ALL}
+        return mine if ALL in wrote else mine & wrote
 
     def follows(self, step: StepDecl, columns: Names) -> set[str]:
         """The tables with a derived column that the step reads, itself or behind another, and that is worked out from one
