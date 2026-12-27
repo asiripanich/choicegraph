@@ -2,7 +2,7 @@
 
 **First results you can trust, then a model that can forecast.** No release has a date: each one waits for a test.
 
-![Four releases in order. 0.3, the next release: Brisbane, a new city, and households on a map; runs in blocks choose
+![Four releases in order. 0.3, released on 27 December 2026: Brisbane, a new city, and households on a map; runs in blocks choose
 the same as in one piece. 0.4, results you can trust: repairs and checks, with no new kinds of model; no known fault that gives no message.
 0.5, a model that can forecast: Brisbane on census jobs and its own traffic; it meets counts it was not calibrated to. 1.0, safe to build on:
 file formats and names stop changing; a model is built from these docs alone](_static/roadmap.svg)

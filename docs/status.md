@@ -100,6 +100,14 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
   day patterns, joint tour participation, trip destination, vehicle type and vehicle allocation. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model
   run made; no real survey has been fitted.
 
+## Known faults
+
+One fault is known to be open in 0.3 and to give no message. Version 0.4 is for repairs.
+
+- **A link to a person of another household, in blocks.** With `--blocks` or `--memory`, what a step reads through a
+  link to a person of another household, such as a friend or a driver, can be empty. Use `--blocks 1` for a project
+  whose models read through one ([more](workers-memory-chunks.md)).
+
 ## Not yet
 
 - **A whole region on Windows has not been tried.** The largest run there had 5,000 households, so there is no run

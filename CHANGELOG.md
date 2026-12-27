@@ -3,7 +3,7 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-27)
 
 ### A new example: Brisbane
 
