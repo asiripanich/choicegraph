@@ -40,6 +40,8 @@ scenarios under **Run**, and people on a low income, without a car or going to w
 | add a term, move a step, write your own filter, save a table | is refused, and the message says so |
 | reload the page | brings back the project as it was |
 
+To run changes of your own, still with nothing to install, [run a model in your browser](in-your-browser.md).
+
 Nothing is sent anywhere, and nobody else sees what you change. To open the same screens on a project
 of yours, [install choicegraph](install.md); the [quickstart](quickstart.md) says where to get the data for a run:
 

@@ -7,7 +7,8 @@ The app works on the project's own files, so you can go back and forth between i
 :file: _generated/showcase/ui-flow.html
 ```
 
-**[Try it in this browser](demo.md)**, without installing anything: a demo with prepared results.
+**[Try it in this browser](demo.md)**, without installing anything: a demo with prepared results. Or
+**[run a model in your browser](in-your-browser.md)**: the app itself, inside a page.
 
 The app is experimental: its screens and what they write may still change.
 

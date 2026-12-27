@@ -6,7 +6,8 @@ Read a model, change it, run the project, compare the results and follow one hou
 The app works on the project's own files, so you can go back and forth between it, an editor and the command line:
 
 
-**[Try it in this browser](https://cg.amarin.dev/stable/demo.html)**, without installing anything: a demo with prepared results.
+**[Try it in this browser](https://cg.amarin.dev/stable/demo.html)**, without installing anything: a demo with prepared results. Or
+**[run a model in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**: the app itself, inside a page.
 
 The app is experimental: its screens and what they write may still change.
 
