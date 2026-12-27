@@ -185,3 +185,16 @@ def test_a_stop_is_chosen_from_where_the_one_before_it_was(tmp_path):
     cg = ran(tmp_path, stops_project.make)
     P = cg.model("trip_destination", sample="run").probabilities().filter(pl.col("prob") > 0)
     assert dict(P.select("key", "alternative").iter_rows()) == {11: 2, 12: 3, 21: 5}
+
+
+@pytest.mark.parametrize("case", ["cdap", "participation", "departures", "allocation"])
+def test_a_call_before_the_step_gives_what_the_step_will_compute(tmp_path, case):
+    make, (name, *_), _ = CASES[case]
+    cg = choicegraph.open(make(tmp_path / "p"))
+    pkg = cg.declarations.packages[cg.packages[-1]]
+    cg.run_until(pkg.steps[-1].label)
+    early = cg.model(name).probabilities().sort("key", "alternative")
+    cg.simulate()
+    late = cg.model(name).probabilities().sort("key", "alternative")
+    assert early.select("key", "alternative").equals(late.select("key", "alternative"))
+    assert np.allclose(early["prob"], late["prob"], rtol=0, atol=1e-12)
