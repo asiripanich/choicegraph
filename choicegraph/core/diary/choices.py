@@ -9,7 +9,7 @@ import polars as pl
 
 from ..packages.decl import HOUSEHOLDS
 from ..project import Project
-from .day import HOME, MODE, TOUR_MODE, Day, Trip
+from .day import MODE, TOUR_MODE, Day, Trip
 from .opened import OpenRun
 from .options import Option, Options
 from .rarity import Rarity
@@ -21,8 +21,7 @@ WHERE, WHEN, HOW, WHAT = "where", "when", "how", "what"  # what a choice is abou
 @dataclass(frozen=True)
 class Choice:
     model: str  # its name in the choice log
-    table: str  # what chose: a row of this table, by its key
-    key: int
+    key: int  # of the row that chose
     who: tuple[int, ...]  # the people it is about; (): the household as one
     tour: int | None
     trip: int | None
@@ -30,6 +29,7 @@ class Choice:
     took: Option
     chance: float
     below: float  # the share of the model's choices in the run that had a higher chance (core.diary.rarity)
+    now: Option | None = None  # what the run ended with in its place, where a later step changed it (Options.now)
 
     @property
     def kind(self) -> str:
@@ -53,16 +53,20 @@ def of_household(run: OpenRun, part: Project, day: Day, options: Options, rarity
     """The household's choices. day: of the same household."""
     log = part.log
     about = {table: _about(run, part, day, table) for table in run.tables.tree}
+    ended = dict[str, dict[int, dict[str, object]]]()  # the rows of each table, as the run ended with them
     out = []
     for model, info in log.models.items():
         if info.chooser not in about:
             continue
+        if info.chooser not in ended:
+            key_of = run.decl.entities[info.chooser].key
+            ended[info.chooser] = {row[key_of]: row for row in run.rows(part, info.chooser).iter_rows(named=True)}
         rows = log.choices(model, columns=["key", "option", "prob"])
         # a model that chose again in a later iteration has its last choice
         for key, option, prob in rows.unique("key", keep="last", maintain_order=True).iter_rows():
             who, tour, trip = about[info.chooser].get(key, ((), None, None))
-            took, below = options.of(model, option), rarity.below(model, prob)
-            out.append(Choice(model, info.chooser, key, who, tour, trip, option, took, prob, below))
+            took, now = options.of(model, option), options.now(model, option, ended[info.chooser].get(key, {}))
+            out.append(Choice(model, key, who, tour, trip, option, took, prob, rarity.below(model, prob), now))
     return out
 
 
@@ -82,7 +86,7 @@ def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
             anybody.setdefault(c.took.zone, c)
 
     def where(trip: Trip) -> Choice | None:
-        if trip.destination == day.zone and (trip.purpose is None or trip.purpose.lower() == HOME):
+        if trip.destination == day.zone and (trip.purpose is None or trip.home):
             return None
         if trip.destination is None:
             return None
@@ -97,10 +101,11 @@ def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
         return its if its is not None and (its.chance < ONLY or of is None) else of
 
     def how(trip: Trip) -> Choice | None:
-        found = own.get((HOW, trip.id)) or tours.get((HOW, trip.tour))
-        if found is not None and trip.mode not in (None, found.took.value):  # a later step gave the trip another
-            return None
-        return found
+        its = own.get((HOW, trip.id))
+        if its is None:
+            return tours.get((HOW, trip.tour))
+        # one that a later step changed says so itself; without that word it is no reason for another mode
+        return its if trip.mode in (None, (its.now or its.took).value) else None
 
     return {k: Behind(where(trip), when(trip), how(trip)) for k, trip in day.trips.items()}
 

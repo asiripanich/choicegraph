@@ -21,7 +21,7 @@ import numpy as np
 
 from ...errors import ChoicegraphError, DataError
 from ...machine.memory import no_garbage_collection
-from ..settings.zone_map import KEY, ZoneMap, lacks
+from ..settings.zone_map import KEY, ZoneMap, lacks, unnamed
 from .places import A_DEGREE, METRES, Places
 
 # How far a line may move: the width of the region over WIDE, half a pixel when all of it is in a large window, and near a small
@@ -115,15 +115,18 @@ def _lines(file: Path, name: str | None, key: str, ids: Sequence[int]) -> tuple[
         features = _features(file)
     said = [p if isinstance(p := feature.get("properties"), dict) else {} for feature in features]
     has = dict.fromkeys(name for properties in said for name in properties)
+    place: dict[int | None, int] = {id: i for i, id in enumerate(ids)}
     if (name or key) in has:
         name = name or key
         numbers = [properties.get(name) for properties in said]
     elif name in (None, "id") and any(feature.get("id") is not None for feature in features):
         name, numbers = "id", [feature.get("id") for feature in features]
-    else:
-        more = "" if name else f". Say under {KEY}: which one holds the zone's number, as id: {next(iter(has), 'zone')}"
-        raise DataError(lacks(str(file), name or key, has) + more)
-    place: dict[int | None, int] = {id: i for i, id in enumerate(ids)}
+    elif name:
+        raise DataError(lacks(str(file), name, has))
+    else:  # half the zones may do, as a file can be of a part of the region, and numbers of something else hit a few by chance
+        numbers_of = ((p, {_number(properties.get(p)) for properties in said}) for p in has)
+        holds = next((p for p, numbers in numbers_of if 2 * len(numbers & place.keys()) >= len(place)), None)
+        raise DataError(unnamed(str(file), key, has, holds))
     lines, zone, sign = [], [], []
     for feature, number in zip(features, numbers):
         i = place.get(_number(number))

@@ -3,6 +3,7 @@ is among the choices of its model, and the list of households that begins with t
 
 import shutil
 from collections import Counter, defaultdict
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any, cast
@@ -102,34 +103,38 @@ def test_a_trip_leads_to_the_three_choices_behind_it(run):
     assert why[7001] == (None, None, ("trip_mode_choice", 7001))
 
 
-def trip(key: int, to: int, tour: int | None = 10, hour: int = 8) -> Trip:
-    return Trip(key, (1,), tour, 1, to, hour, None, None, None, True, 1, None, float(hour))
+def trip(
+    key: int, to: int, tour: int | None = 10, hour: int = 8, mode: str | None = None, purpose: str | None = None
+) -> Trip:
+    return Trip(key, (1,), tour, 1, to, hour, None, mode, purpose, True, 1, None, float(hour), home=purpose == "home")
 
 
 def picked(model: str, took: Option, tour: int | None = None, trip: int | None = None, who=(1,), chance=0.4) -> Choice:
     key = trip or tour or who[0]
-    return Choice(model, "rows", key, who, tour, trip, 0, took, chance, 0.0)
+    return Choice(model, key, who, tour, trip, 0, took, chance, 0.0)
 
 
 @pytest.mark.parametrize(
-    "to, chosen, where",
+    "to, purpose, chosen, where",
     [
-        (5, ["person", "tour", "own"], "own"),
-        (5, ["person", "tour"], "tour"),
-        (5, ["person"], "person"),
-        (6, ["person", "tour", "own"], None),  # another place than any of them took
-        (1, ["home"], None),  # where one lives, whatever was chosen
-        (5, [], None),
+        (5, None, ["person", "tour", "own"], "own"),
+        (5, None, ["person", "tour"], "tour"),
+        (5, None, ["person"], "person"),
+        (6, None, ["person", "tour", "own"], None),  # another place than any of them took
+        (1, None, ["home"], None),  # where one lives, whatever was chosen
+        (1, "home", ["home"], None),
+        (1, "work", ["home"], "home"),  # who works in the zone they live in goes to work all the same
+        (5, None, [], None),
     ],
 )
-def test_the_choice_of_a_place_is_the_trips_own_or_its_tours_or_the_persons(to, chosen, where):
+def test_the_choice_of_a_place_is_the_trips_own_or_its_tours_or_the_persons(to, purpose, chosen, where):
     at = {
         "own": picked("own", Option(zone=5), 10, 100),
         "tour": picked("tour", Option(zone=5), 10),
         "person": picked("person", Option(zone=5)),
         "home": picked("home", Option(zone=1)),
     }
-    day = Day(1, [1], 1, [], {100: trip(100, to)}, {1: [100]}, {})
+    day = Day(1, [1], 1, [], {100: trip(100, to, purpose=purpose)}, {1: [100]}, {})
     found = behind(day, [at[name] for name in chosen])[100]
     assert (found.where and found.where.model) == where and found.when is None and found.how is None
 
@@ -173,6 +178,62 @@ def test_how_a_trip_goes_is_its_own_choice_or_its_tours():
     assert found[100].how is own and found[101].how is tour
 
 
+@pytest.mark.parametrize("mode, now, given", [("BUS", None, True), ("CAR", "CAR", True), ("CAR", None, False)])
+def test_a_mode_that_a_later_step_changed_has_its_choice_when_that_says_so(mode, now, given):
+    day = Day(1, [1], 1, [], {100: trip(100, 5, mode=mode)}, {1: [100]}, {})
+    own = picked("own", Option(value="BUS", column="trip_mode"), 10, 100)
+    own = replace(own, now=now and Option(value=now, column="trip_mode"))
+    assert behind(day, [own])[100].how == (own if given else None)
+
+
+# --------------------------------------------------------------------------- what a later step of the run made of a choice
+HOURS_OF = [(start, end) for start in range(5, 24) for end in range(start, 24)]  # the options of tour_scheduling
+
+
+@pytest.mark.parametrize(
+    "model, option, row, now",
+    [
+        ("trip_mode_choice", 1, {"trip_mode": "CAR"}, None),
+        ("trip_mode_choice", 1, {"trip_mode": "BUS"}, Option(value="BUS", column="trip_mode")),
+        ("trip_mode_choice", 1, {"trip_mode": None}, None),
+        ("trip_mode_choice", 1, {}, None),
+        ("trip_mode_choice", 1, {"trip_mode": "By car"}, None),  # the same thing in other words, maybe
+        ("trip_mode_choice", 1, {"trip_mode": 2}, None),
+        ("auto_ownership", 1, {"auto_ownership": 1.0}, None),
+        ("auto_ownership", 1, {"auto_ownership": 2.0}, Option(value="2", column="auto_ownership")),
+        ("workplace_location", 12, {"workplace": 12}, None),
+        ("workplace_location", 12, {"workplace": 14}, Option(zone=14)),
+        ("workplace_location", 12, {"workplace": 99}, None),  # there is no such zone
+        ("tour_scheduling", HOURS_OF.index((8, 17)), {"start": 8, "end": 17}, None),
+        ("tour_scheduling", HOURS_OF.index((8, 17)), {"start": 9, "end": 17}, Option(hours=(9.0, 17.0))),
+        ("tour_scheduling", HOURS_OF.index((8, 17)), {"start": 9, "end": None}, None),
+        ("tour_scheduling", HOURS_OF.index((8, 17)), {"start": 9, "end": 7}, None),
+    ],
+)
+def test_what_the_run_has_in_the_place_of_a_choice(run, model, option, row, now):
+    assert Options(run).now(model, option, row) == now
+
+
+def test_a_yes_or_no_says_enough_of_two_options_only(folder, monkeypatch):
+    run = OpenRun(another(folder, "flag", **{"models/auto_ownership": ("as: auto_ownership", "as: {no_car: 0}")}))
+    said = lambda option, value: (now := Options(run).now("auto_ownership", option, {"no_car": value})) and now.value
+    assert [said(0, True), said(1, True), said(0, False), said(1, False), said(1, None)] == [
+        None,
+        "0",
+        None,
+        None,
+        None,
+    ]
+    info = run.project.log.models["auto_ownership"]
+    monkeypatch.setitem(run.project.log.models, "auto_ownership", replace(info, labels=["0", "1"]))
+    assert [said(0, True), said(1, True), said(0, False), said(1, False), said(1, None)] == [None, "0", "1", None, None]
+
+
+def test_nothing_is_said_to_be_changed_where_no_step_did(run):
+    for household in (FAMILY, *range(MADE_UP, MADE_UP + 40, 3)):
+        assert {c.now for c in chosen_by(run, household)[1]} == {None}
+
+
 def cars_of_103(option: int, chance: float, rows: pl.DataFrame) -> pl.DataFrame:
     """The choices of a car model, with another one of household 103."""
     its = pl.when(pl.col("key") == 103)
@@ -208,13 +269,13 @@ def test_a_model_may_go_by_another_name_than_its_file(tmp_path):
         "auto_ownership": "cars",
         "workplace_location": "work",
         "tour_scheduling": "hours",
-        "trip_mode_choice": "how",
+        "trip_mode_choice": "tour_mode_choice_of_trips",  # which begins as another step does
     }
     named = {f"{step}.yaml": f"model: {name}\n{day_project.MODELS[f'{step}.yaml']}" for step, name in names.items()}
     root = day_project.make(tmp_path / "project", models={**day_project.MODELS, **named})
     run = OpenRun(day_project.run(root))
     day, chosen = chosen_by(run, FAMILY)
-    kinds = dict(cars=WHAT, work=WHERE, hours=WHEN, tour_mode_choice=HOW, how=HOW)
+    kinds = dict(cars=WHAT, work=WHERE, hours=WHEN, tour_mode_choice=HOW, tour_mode_choice_of_trips=HOW)
     assert {c.model: c.kind for c in chosen} == kinds
     options, why = Options(run), behind(day, chosen)[7101]
     steps = {model: options.step(model) for model in names.values()}
@@ -222,7 +283,7 @@ def test_a_model_may_go_by_another_name_than_its_file(tmp_path):
     assert [c and (c.model, c.key) for c in (why.where, why.when, why.how)] == [
         ("work", 71),
         ("hours", 710),
-        ("how", 7101),
+        ("tour_mode_choice_of_trips", 7101),
     ]
 
 

@@ -11,7 +11,7 @@ derived column in entities.yaml:
                  purpose        what it is for
     tours        tour_type      what the tour is for
                  tour_category  atwork for one made from the workplace, during another tour
-                 tour_mode, start, end
+                 tour_mode
     households   auto_ownership the cars it owns
 
 Some derived columns of `trips` say what no model of a project chooses, so a project adds them for this:
@@ -37,7 +37,7 @@ from .opened import CLOCK, DEPART, OpenRun
 
 OUTBOUND, NUMBER, MODE, PURPOSE = "outbound", "trip_num", "trip_mode", "purpose"
 MINUTES, USES_CAR = "minutes", "uses_car"
-KIND, CATEGORY, TOUR_MODE, START, END = "tour_type", "tour_category", "tour_mode", "start", "end"
+KIND, CATEGORY, TOUR_MODE = "tour_type", "tour_category", "tour_mode"
 CARS = "auto_ownership"
 HOME = "home"  # what a stay at home is for
 FIRST, MIDNIGHT = 4 * 60, 24 * 60  # a day is drawn from four in the morning, or from its first trip, to midnight
@@ -59,6 +59,7 @@ class Trip:
     uses_car: bool | None  # None: the project does not say
     clock: float | None  # the hour of the day at which its period begins; None: not known
     at: Placed | None = None
+    home: bool = False  # whether its purpose is home, by its name or by what `codes:` says of it
 
 
 @dataclass(frozen=True)
@@ -70,8 +71,6 @@ class Tour:
     mode: str | None
     zone: int | None  # where it goes
     parent: int | None  # the tour it is made from
-    start: int | None
-    end: int | None
 
 
 @dataclass(frozen=True)
@@ -107,9 +106,7 @@ def read(run: OpenRun, part: Project) -> Day:
     tours = _tours(run, part)
     trips = _trips(run, part, {tour.id: tour for tour in tours}, notes)
     order = {person: _in_order(person, tours, trips) for person in people}
-    legs = {
-        k: Leg(k, round(x.clock * 60), x.minutes, run.lasts[x.clock]) for k, x in trips.items() if x.clock is not None
-    }
+    legs = {k: Leg(round(x.clock * 60), x.minutes, run.lasts[x.clock]) for k, x in trips.items() if x.clock is not None}
     stays: dict[int, list[Stay]] = {}
     if t.trips is None:
         notes.append("this project has no trips from zone to zone, so there is no day to draw, only the choices")
@@ -144,7 +141,7 @@ def _tours(run: OpenRun, part: Project) -> list[Tour]:
     t = run.tables
     if t.tours is None:
         return []
-    rows = run.rows(part, t.tours, (KIND, CATEGORY, TOUR_MODE, START, END))
+    rows = run.rows(part, t.tours, (KIND, CATEGORY, TOUR_MODE))
     party: dict[int, list[int]] = {}
     if t.party is not None:
         pairs = part.world.snapshot().links(f"{t.tours}.{t.party}")
@@ -164,8 +161,6 @@ def _tours(run: OpenRun, part: Project) -> list[Tour]:
                 _text(row.get(TOUR_MODE)),
                 _int(row.get(zone or "")),
                 None if over == key else over,  # as some files say of a tour that has none
-                _int(row.get(START)),
-                _int(row.get(END)),
             )
         )
     return out
@@ -185,6 +180,8 @@ def _trips(run: OpenRun, part: Project, tours: Mapping[int, Tour], notes: list[s
         )
     key, tour = run.decl.entities[t.trips].key, next(iter(t.tour_of(t.trips) or ()), None)
     person = next(iter(t.person_of(t.trips) or ()), None) if tour is None else None
+    codes = {} if (about := run.decl.entities[t.trips].attrs.get(PURPOSE)) is None else about.codes
+    homes = {HOME, *(key_text(code) for code, said in codes.items() if str(said).lower() == HOME)}
     out, strange = {}, []
     for i, row in enumerate(rows.iter_rows(named=True)):
         of, own = _int(row.get(tour or "")), _int(row.get(person or ""))
@@ -208,6 +205,7 @@ def _trips(run: OpenRun, part: Project, tours: Mapping[int, Tour], notes: list[s
             i if row.get(NUMBER) is None else int(row[NUMBER]),
             row.get(USES_CAR),
             None if hour is None else run.hours.get(hour),
+            home=(_text(row.get(PURPOSE)) or "").lower() in homes,
         )
     if strange:
         notes.append(f"no travel time for {_named(strange)}: `{MINUTES}` is no number from 0 to {MIDNIGHT} there")

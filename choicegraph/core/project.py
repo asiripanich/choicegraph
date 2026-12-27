@@ -932,7 +932,7 @@ class Project:
         here, part = Layout.of(self._saved_run), copy.copy(self)
         mine = dict.fromkeys(partitioned_entities(self.declarations))
         part.world = World.load(here.world, self.declarations, households=[key], only=mine, streams=self.streams)
-        part.world.borrow(self._of_no_household)
+        part.world._borrow(self._of_no_household)
         part.world.skim_catalog, part.world.zones = self.world.skim_catalog, self.world.zones
         made = {
             "extra": [],

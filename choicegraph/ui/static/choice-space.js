@@ -100,6 +100,7 @@ export function levelsOf(values, among = () => true) {
 
 // ---------------------------------------------------------------------- two options beside each other
 const SMALL = 0.03, MANY = 8;  // a part is shown by itself when it is at least this much of the largest, and one of so many
+export const REST = "Other parts";  // the name of the others together
 
 // The option taken beside another: {looked, a, b: {key, says, chance}, rows: [{name, code, by}], draw, parts, ahead}. by: what a part
 // adds to the one taken less what it adds to the other; draw: the same of the random draws, null when there are none; parts: all parts
@@ -109,8 +110,9 @@ export function beside(space, key) {
   const one = (i) => ({ key: list.keys[i], says: list.says[i], chance: list.chance[i] });
   const all = list.parts.map(({ name, code, adds }) => ({ name, code, by: (adds[a] || 0) - (adds[b] || 0) })).sort((x, y) => Math.abs(y.by) - Math.abs(x.by));
   const draw = list.draw ? list.draw[a] - list.draw[b] : null, least = SMALL * Math.max(Math.abs(draw || 0), all.length ? Math.abs(all[0].by) : 0);
-  const rows = all.filter((part, i) => i < MANY && Math.abs(part.by) >= Math.max(least, 0.005)), rest = sum(all.slice(rows.length).map((part) => part.by));
-  if (Math.abs(rest) >= 0.005) rows.push({ name: "Other parts", code: all.slice(rows.length).map((part) => part.name).join(", "), by: rest });
+  const rows = all.filter((part, i) => i < MANY && Math.abs(part.by) >= Math.max(least, 0.005)), others = all.slice(rows.length).filter((part) => part.by);
+  const rest = sum(others.map((part) => part.by));
+  if (Math.abs(rest) >= 0.005) rows.push(others.length === 1 ? others[0] : { name: REST, code: others.map((part) => part.name).join(", "), by: rest });
   const parts = sum(all.map((part) => part.by));
   return { looked, a: one(a), b: one(b), rows, draw, parts, ahead: parts + (draw || 0) };
 }

@@ -2,6 +2,7 @@
 while it is open, one whose skims are gone, and projects and tables that say less than the screen would like, or something odd."""
 
 import math
+import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -14,7 +15,7 @@ import choicegraph
 import day_project
 import od_project
 from dashboard_city import edit_meta, seeds_of, study_of
-from day_project import AT_HOME, FAMILY, MADE_UP, another, answer, screen
+from day_project import AT_HOME, FAMILY, MADE_UP, ONE_HOUR, another, answer, screen
 from projects import rewrite
 
 HERS = MADE_UP + 3  # a household whose choices were all free
@@ -67,11 +68,10 @@ def fractional(root: Path) -> Path:
 def test_a_fractional_run_says_that_nobody_in_it_has_a_day(tmp_path):
     root = fractional(tmp_path / "project")
     day_project.run(root, "shares", mode="fractional")
-    its = screen(root)
-    for route in ("households", "household", "choice", "map"):
-        with pytest.raises(
-            choicegraph.SpecError, match="shares is a fractional run.* Run it without --mode fractional"
-        ):
+    its, why = screen(root), "shares is a fractional run.* Run it without --mode fractional"
+    assert re.match(why, answer(its, "households", run="shares")["refused"])
+    for route in ("household", "choice", "map"):
+        with pytest.raises(choicegraph.SpecError, match=why):
             answer(its, route, run="shares", id=7)
 
 
@@ -81,6 +81,25 @@ def test_a_fractional_run_does_not_hide_the_one_before_it(tmp_path):
     edit_meta(day_project.run(root, "shares", mode="fractional"), ended=LATER)
     said = answer(screen(root), "households")
     assert said["run"] == "base" and said["of"] > 0
+
+
+def test_a_run_whose_settings_can_not_be_read_any_more_is_answered_beside_the_others(runs):
+    """The page has its menu of runs then, to go to another."""
+    another(runs / "runs" / "base", "older", entities=("attrs: {income:", "columns: {income:"))
+    its = screen(runs)
+    said, base = answer(its, "households", run="older", sort="id", find="7"), answer(its, "households", run="base")
+    assert said["refused"] == (
+        "older was made with settings that this choicegraph can't read, so run it again: "
+        "runs/older/config/packages/travel/entities.yaml:11: travel.entities.households: unknown keys ['columns']"
+    )
+    assert (said["run"], said["runs"]) == ("older", base["runs"]) and "refused" not in base
+    assert [said[key] for key in ("rows", "of", "page", "pages", "sort", "find")] == [[], 0, 0, 0, "id", "7"]
+    with pytest.raises(choicegraph.SpecError, match="sort is one of"):
+        answer(its, "households", run="older", sort="size")
+    for route in ("household", "choice", "map"):
+        with pytest.raises(choicegraph.SpecError) as error:
+            answer(its, route, run="older", id=FAMILY)
+        assert str(error.value) == said["refused"]
 
 
 def test_a_question_that_names_no_run_is_about_the_newest(runs):
@@ -203,10 +222,55 @@ def test_a_project_without_trips(tmp_path):
     )
 
 
-def test_a_page_before_the_first_is_the_first(root):
+def test_a_page_before_the_first_is_the_first_and_one_after_the_last_is_empty(root):
     its = screen(root)
-    first, before = (answer(its, "households", run="base", sort="id", page=page) for page in (0, -1))
+    first, before, after = (answer(its, "households", run="base", sort="id", page=page) for page in (0, -1, 10**17))
     assert before == first and first["page"] == 0
+    assert after["rows"] == [] and after["of"] == first["of"]
+
+
+def test_files_that_say_the_same_in_another_way(runs):
+    """Purposes and kinds of tours by numbers, 1 and 0 for out and back, and a tour that is its own parent for one without."""
+    kinds = {name: k for k, name in enumerate(("work", "shop", "school", "social", "atwork", "home", "eat"), 1)}
+    was = '{work: work, shop: buying something, school: "", social: "", atwork: "", home: home}'
+    now = "{1: work, 2: buying something, 3: school, 4: social, 5: atwork, 6: home}"
+    types = ("tour_type: {}", "tour_type: {codes: {1: work, 2: shop, 3: school, 4: social, 7: eat}}")
+    coded = another(runs / "runs" / "base", "coded", entities=(was, now, *types)) / "state" / "world" / "entity"
+    number_of = lambda column: pl.col(column).cast(pl.String).replace_strict(kinds, return_dtype=pl.Int64)
+    rewrite(
+        coded / "trips.parquet", lambda rows: rows.with_columns(pl.col("outbound").cast(pl.Int8), number_of("purpose"))
+    )
+    own = pl.col("parent_tour").fill_null(pl.col("tour_id"))
+    rewrite(coded / "tours.parquet", lambda rows: rows.with_columns(own, number_of("tour_type")))
+    its = screen(runs)
+    for household in (FAMILY, ONE_HOUR, HERS):
+        plain, said = (answer(its, "household", run=run, id=household) for run in ("base", "coded"))
+        assert said["trips"] == plain["trips"] and said["notes"] == plain["notes"]
+        for key in ("n", "trips"):
+            assert [p[key] for p in said["people"]] == [p[key] for p in plain["people"]]
+        assert [(t["id"], t["says"], t["parent"]) for t in said["tours"]] == [
+            (t["id"], t["says"], t["parent"]) for t in plain["tours"]
+        ]
+
+
+LATER_STEP = """import polars as pl
+
+
+def later(step):
+    trips = step.table("trips").filter(pl.col("trip_id").is_in([7201, 7301]))
+    step.world.update("trips", trips.select("trip_id", trip_mode=pl.lit("BUS")))
+"""
+
+
+def test_a_choice_that_a_later_step_changed_says_what_the_run_has_now(tmp_path):
+    steps = f"{day_project.STEPS}  - {{python: steps.later, reads: [trips.trip_mode], writes: [trips.trip_mode]}}\n"
+    root = day_project.make(tmp_path / "project", steps, code=LATER_STEP)
+    day_project.run(root)
+    said = answer(screen(root), "household", run="base", id=FAMILY)
+    changed = {c["id"]: (c["took"], c["now"]) for c in said["choices"] if c["now"] is not None}
+    assert changed == {"trip_mode_choice:7201": ("By car", "By bus"), "trip_mode_choice:7301": ("On foot", "By bus")}
+    for trip in said["trips"]:  # the choice is still the reason, as it says so itself
+        assert trip["why"]["how"] == f"trip_mode_choice:{trip['id']}"
 
 
 def test_a_zone_whose_number_is_no_number(runs):

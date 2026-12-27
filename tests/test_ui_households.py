@@ -15,8 +15,9 @@ import pytest
 
 import choicegraph
 import day_project
-from choicegraph.ui.day import clock, look_of
+from choicegraph.ui.day import asks, clock, look_of, number
 from choicegraph.ui.server import App
+from choicegraph.ui.words import words_for
 from choicegraph.ui.workspace import Workspace
 from day_project import AT_HOME, FAMILY, MADE_UP, NO_HOUR, NO_ZONE, ONE_HOUR, TWO_TOURS
 
@@ -336,6 +337,20 @@ def test_how_a_mode_is_drawn(says, look):
     assert look_of(says) == look
 
 
-@pytest.mark.parametrize("hour, says", [(7.5, "7:30"), (17.0, "17:00"), (0.0, "0:00"), (24.0, "24:00"), (8.25, "8:15")])
+@pytest.mark.parametrize(
+    "hour, says", [(7.5, "7:30"), (8.25, "8:15"), (17.0, "17:00"), (0.0, "0:00"), (24.0, "24:00"), (26.5, "2:30")]
+)
 def test_an_hour_on_the_clock(hour, says):
     assert clock(hour) == says
+
+
+@pytest.mark.parametrize("value, says", [(0.16678, "0.1668"), (7.0, "7"), (27318.4, "27,318"), (-150700.0, "-150,700")])
+def test_a_number_with_a_fraction(value, says):
+    assert number(value) == says
+
+
+def test_a_step_that_chooses_several_times_asks_something_else_each_time():
+    """Which car a tour takes, for one person, for two and for more: the answers may differ."""
+    words = words_for([Path(choicegraph.__file__).parent / "extensions" / "activitysim"])
+    asked = [asks(words, "vehicle_allocation", f"vehicle_allocation_{n}") for n in ("1", "2", "3_5", "9")]
+    assert len(set(asked)) == 4 and asked[-1] == asks(words, "vehicle_allocation") == "Which car to take"

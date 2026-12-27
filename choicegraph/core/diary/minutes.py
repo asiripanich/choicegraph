@@ -23,7 +23,6 @@ class Leg:
     """A trip to be placed: `start` is the minute of the day at which its hour begins, `slot` how many minutes that hour has
     (30 where the run counts in half hours), `takes` its travel time (None: not known)."""
 
-    key: int
     start: int
     takes: float | None = None
     slot: int = 60

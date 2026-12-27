@@ -94,16 +94,16 @@ class ChoiceInWords:
         from ..core.diary import space
 
         try:
-            moved, still = space.turns(self.part, c.model, c.key, its)
+            moved, still = space.turns(self.part, c.model, c.key, its, lambda label: self._part(c, label))
         except space.CANNOT:
             return None
         at = {option: i for i, option in enumerate(its.options)}
         said = [
-            {"part": self._part(c, turn.part), "times": _short(turn.times), "then": at[turn.option]}
+            {"part": turn.part, "times": _short(turn.times), "then": at[turn.option]}
             for turn in moved
             if turn.option in at
         ]
-        return {"moved": said, "still": [self._part(c, label) for label in still]}
+        return {"moved": said, "still": still}
 
     def _part(self, c: Choice, label: str) -> str:
         """A part of the utility in words. One without a label in the spec goes by the name of its coefficient."""

@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from .choice import ChoiceInWords
 from .dashboard import Dashboard
 from .day import DayInWords, asks, id_of, took_in_words
@@ -52,7 +52,8 @@ class Households:
     # ------------------------------------------------------------------ questions
     def list_of(self, run: str, sort: str, page: int, find: str = "") -> dict:
         """A page (from 0) of the run's households. run: "" for the newest of the runs that can be looked at. find: the number of
-        a household, or a part of the name of the place it lives in."""
+        a household, or a part of the name of the place it lives in. Of a run that can't be read `refused` says why, beside the
+        other runs that there are."""
         from ..core.diary.finding import RARE, SORTS
 
         runs = self._runs()
@@ -61,7 +62,13 @@ class Households:
         run, sort, page = run or runs[0]["name"], sort or RARE, min(max(page, 0), 10**9)
         if sort not in SORTS:
             raise SpecError(f"sort is one of {', '.join(SORTS)}, not {sort!r}")
-        with self._run(run) as r:
+        folder = self.dashboard.board.folder(run)
+        try:
+            opened = self._opened(run, folder)
+        except ChoicegraphError as exc:
+            none = {"rows": [], "of": 0, "page": 0, "pages": 0, "sort": sort, "find": find}
+            return {"run": run, "runs": runs, "refused": str(exc), **none}
+        with opened as r:
             among = r.found(find) if find.strip() else None
             rows, of = r.finder.page(sort, page, PAGE, among)
             homes = r.homes([row.id for row in rows])
@@ -123,11 +130,16 @@ class Households:
         return next((run["name"] for run in self._runs()), "")
 
     def _run(self, name: str) -> OneRun:
-        folder = self.dashboard.board.folder(name)
+        return self._opened(name, self.dashboard.board.folder(name))
+
+    def _opened(self, name: str, folder: Path) -> OneRun:
         with self._lock:
             run = self._open.pop(name, None)
             if run is None or run.run.changed or run.run.folder != folder:
-                run = OneRun(folder, self.workspace.root)
+                try:
+                    run = OneRun(folder, self.workspace.root)
+                except ChoicegraphError as exc:
+                    raise type(exc)(shorter(str(exc), self.workspace.root)) from exc
             self._open[name] = run
             while len(self._open) > OPEN:
                 self._open.popitem(last=False)

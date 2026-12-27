@@ -63,8 +63,14 @@ def page(browser):
     wrong: list[str] = []
     # what WebKit says of a question to our own server that a reload cuts off; one to another machine is seen below
     cut_off = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
+
+    def heard(message) -> None:
+        # with 409 the app says no, as to a run that it can't read: the page shows why, and the browser writes a line by itself
+        if message.type == "error" and "status of 409" not in message.text:
+            wrong.append(f"console: {message.text} {message.location}")
+
     page.on("pageerror", lambda e: None if cut_off.search(str(e)) else wrong.append(f"error: {e}"))
-    page.on("console", lambda m: wrong.append(f"console: {m.text} {m.location}") if m.type == "error" else None)
+    page.on("console", heard)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
@@ -1041,6 +1047,18 @@ SCALE = """() => {
     return parseFloat(scale.style.width) / (long * (unit === "km" ? 1000 : 1));
 }"""
 CLOCK = "Number(document.querySelector('[role=slider]').getAttribute('aria-valuenow'))"  # in minutes after midnight
+# keeps in `places` where each label of the map has been written: its name -> ["x,y", ...]
+WRITTEN = """
+    const write = CanvasRenderingContext2D.prototype.fillText;
+    window.places = {};
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+        if (this.canvas.matches(".zm-items") && this.textAlign === "left" && this.font.startsWith("600")) {
+            const at = window.places[text] ||= [], now = [x, y].map(Math.round).join();
+            if (!at.includes(now)) at.push(now);
+        }
+        return write.call(this, text, x, y);
+    };
+"""
 
 
 def test_a_household_leads_to_a_person_and_a_choice_and_back(days, page):
@@ -1118,6 +1136,55 @@ def test_a_household_is_found_by_its_number_and_the_next_is_one_click_away(days,
         sees(page, f"household {ids[at]}", "aside")
     page.get_by_role("button", name="The household before").click()
     arrives(page, address("base", ids[19]))
+
+
+def test_the_box_that_finds_a_household_follows_the_keyboard(days, page):
+    go(page, days, address("base", WORKERS))
+    button = page.get_by_role("button", name="Find a household")
+    box = page.get_by_role("dialog", name="Find a household")
+    has_the_keyboard, typing = "e => e === document.activeElement", "document.activeElement.matches('.hh-pop input')"
+    tab_to(page, button)
+    page.keyboard.press("Enter")
+    page.wait_for_function(typing)
+    page.keyboard.type(str(day_project.FAMILY))
+    page.keyboard.press("Enter")  # before the list of it is there
+    arrives(page, address("base", day_project.FAMILY))
+    box.wait_for(state="detached")
+    assert button.evaluate(has_the_keyboard)
+
+    page.keyboard.press("Enter")
+    page.wait_for_function(typing)
+    page.keyboard.press("Escape")
+    box.wait_for(state="detached")
+    assert button.evaluate(has_the_keyboard)
+
+    page.keyboard.press("Enter")
+    page.wait_for_function(typing)
+    tab_to(page, page.get_by_role("application"))  # the map, past the last button of the box
+    box.wait_for(state="detached")
+
+
+def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, page):
+    def later(asked) -> None:
+        """The app's answer, with the first person's way home in the night, and by another mode than was chosen."""
+        got = asked.fetch()
+        its = got.json()
+        person, choices = its["people"][0], {choice["id"]: choice for choice in its["choices"]}
+        trip = next(trip for trip in its["trips"] if trip["id"] == person["trips"][-1])
+        trip["leave"] = person["stays"][-2]["to"] = 24 * 60 + 36
+        trip["arrive"] = person["stays"][-1]["from"] = person["stays"][-1]["to"] = 32 * 60 + 29
+        choices[trip["why"]["how"]]["now"] = "By ferry"
+        asked.fulfill(response=got, json=its)
+
+    page.route("**/api/household?*", later)
+    go(page, days, address("base", WORKERS, 1))
+    day = page.get_by_role("region", name="The day, hour by hour")
+    one, why = panel(page, "The person"), panel(page, "The choice")
+    day.get_by_title(re.compile(r": work, .* to 0:36 the next day$")).wait_for()
+    assert "By ferry" not in one.inner_text()  # the lists have what was chosen
+    day.get_by_role("button", name=re.compile(": home, 0:36 to 8:29 the next day, ")).click()
+    why.get_by_text("A later step of the run changed this to By ferry.").wait_for()
+    assert "home at 0:36 the next day" in why.inner_text()
 
 
 def test_zones_are_drawn_in_their_shapes_or_else_as_circles(days, shaped, page):
@@ -1235,6 +1302,38 @@ def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
     page.keyboard.press("Enter")
     page.wait_for_function("document.activeElement.getAttribute('aria-selected') === 'true'")
     assert why.get_by_role("option", selected=True).inner_text() == why.get_by_role("option").last.inner_text()
+
+
+def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, page):
+    page.set_viewport_size({"width": 1200, "height": 900})
+    page.emulate_media(reduced_motion="reduce")  # the clock hops from trip to trip, and the map does not glide
+    page.add_init_script(WRITTEN)
+    go(page, days, address("base", day_project.FAMILY))
+    card, clock = page.locator(".hh-card"), page.get_by_role("slider", name="Time of day")
+    page.wait_for_function("Object.keys(places).length > 3")
+    # the labels are placed anew once the font has come, with their widths in it
+    page.evaluate(
+        "document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))"
+    )
+    page.evaluate("places = {}")
+    clock.focus()
+    page.keyboard.press("Home")
+    for key in (*["PageUp"] * 5, *["ArrowRight"] * 11):
+        page.keyboard.press(key)
+    wide = card.bounding_box()["width"]  # at 9:55
+    page.keyboard.press("ArrowRight")
+    page.wait_for_function(f"{CLOCK} === 10 * 60")
+    assert card.bounding_box()["width"] == wide
+    page.get_by_role("button", name="Play the day").click()
+    page.wait_for_function(f"{CLOCK} > 11 * 60")
+    page.get_by_role("button", name="Pause").click()
+    places = page.evaluate("places")
+    assert len(places) > 3 and all(len(at) == 1 for at in places.values()), places
+
+    # something larger over the map moves only what it covers
+    card.evaluate("e => Object.assign(e.style, { width: '420px', height: '210px' })")
+    page.wait_for_timeout(200)
+    assert len(page.evaluate("places")["Work"]) == 1
 
 
 def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):

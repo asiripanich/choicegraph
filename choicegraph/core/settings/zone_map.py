@@ -77,14 +77,24 @@ def parse(raw: Mapping[str, str | None] | None, folders: Sequence[Path], options
 def lacks(file: str, name: str, has: Iterable[str]) -> str:
     """What to say of a file whose shapes have no property of this name, but these."""
     names = list(has)
-    shown = ", ".join(names[:12]) + (", ..." if len(names) > 12 else "")
-    return f"{file} has no property {name!r}" + near(name, names, f"; its shapes have {shown}" if names else "")
+    return f"{file} has no property {name!r}" + near(name, names, f"; its shapes have {_some(names)}" if names else "")
+
+
+def unnamed(file: str, key: str, has: Iterable[str], holds: str | None = None) -> str:
+    """The same where `id:` names none, and none is called as the key of the zones table. holds: the one that has the zones'
+    numbers, where that is known."""
+    names = list(has)
+    said = f"{file} has no property {key!r}; its shapes have {_some(names) or 'none'}"
+    return f"{said}. Say under {KEY}: which one holds the zone's number, {f'as id: {holds}' if holds else 'with id:'}"
+
+
+def _some(names: Sequence[str]) -> str:
+    return ", ".join(names[:12]) + (", ..." if len(names) > 12 else "")
 
 
 def properties(file: Path) -> list[str] | None:
     """The names of the properties of the first shape, read from the start of the file. None: they are not seen there."""
-    with file.open(encoding="utf-8", errors="replace") as f:
-        text = f.read(_LOOK)
+    text = _start(file)
     first = re.compile(r'"properties"\s*:\s*(?=\{)').search(text, max(text.find('"features"'), 0))
     if first is None:
         return None
@@ -92,3 +102,18 @@ def properties(file: Path) -> list[str] | None:
         return list(json.JSONDecoder().raw_decode(text, first.end())[0])
     except ValueError:  # it goes on after what was read
         return None
+
+
+def numbered(file: Path) -> bool | None:
+    """Whether the first shape has an `id` of its own, beside its properties. None: it is longer than what is read."""
+    text = _start(file)
+    first = re.compile(r'"features"\s*:\s*\[\s*(?=\{)').search(text)
+    try:
+        return None if first is None else json.JSONDecoder().raw_decode(text, first.end())[0].get("id") is not None
+    except ValueError:
+        return None
+
+
+def _start(file: Path) -> str:
+    with file.open(encoding="utf-8", errors="replace") as f:
+        return f.read(_LOOK)

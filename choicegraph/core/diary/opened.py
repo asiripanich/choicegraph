@@ -29,7 +29,12 @@ class OpenRun:
     def __init__(self, folder: str | Path) -> None:
         self.folder = Path(folder).absolute()
         self.meta = runs.read(self.folder)
-        self.project = Project._load(self.folder, only={})
+        try:
+            self.project = Project._load(self.folder, only={})
+        except SpecError as exc:  # its own copy of the settings is as the choicegraph of that day read them
+            raise SpecError(
+                f"{self.folder.name} was made with settings that this choicegraph can't read, so run it again: {exc}"
+            ) from exc
         self.decl = self.project.declarations
         self.tables = Tables.of(self.decl)
         if not self.tables.tree:

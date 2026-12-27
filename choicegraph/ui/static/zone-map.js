@@ -1,7 +1,7 @@
 // A map of zones, and what a screen draws over them: paths, places, people and labels. It knows a zone by its place i in
 // `zones.ids` and nothing of households, so any screen can use it.
 //
-//     <${ZoneMap} zones frame frameKey pad shade shadeKey scene clock onZone zoneSays names says>what lies over its top left<//>
+//     <${ZoneMap} zones frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
 // A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none.
@@ -15,12 +15,10 @@
 //     ring    {zone, colour, width, passing}      the outline of a zone, or a ring round its circle where there are no shapes; passing: it comes and
 //                                        goes with the pointer, so no label makes room for it
 //     path    {from, to, colour, width, side, look, alpha, upto, n, says, go}      side: pixels to the left of the way it goes
-//     bubble  {at, size, colour}         a half-clear circle; size is its radius in pixels
 //     place   {at, colours, says, go}    a white dot with a ring for each colour
-//     dot     {at, colour, size}         size is its radius in pixels
 //     home    {at}                       the round marker with a house
-//     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
 //     person  {at, n, colour, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it
+//     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
 import { html, useLayoutEffect, useRef } from "./vendor/preact-htm.js";
 
 // the classes of a chance, from none to the most
@@ -34,7 +32,7 @@ const NAME = "#686a77", NAME_ON_SHADE = "#33343f";
 const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
 const NAME_FONT = `500 11px ${SANS}`, PLAIN_FONT = `400 12px ${SANS}`, BOLD_FONT = `600 12px ${SANS}`, MAIN_FONT = `600 13px ${SANS}`;
 const PAD = { left: 60, top: 60, right: 60, bottom: 60 };
-const ROOM = { some: 18000, few: 44000, none: Infinity };  // square pixels of the map for each name of a place
+const ROOM = 18000;  // square pixels of the map for each name of a place
 const HOME = 13, PERSON = 12, SEAT = 22;  // pixels: the markers from their middle to the end of their white edge, and from person to person
 const ROW = 5;  // people side by side; more stand in a second row
 const DOT = 2.4, SPECK = 0.8;  // pixels: the radius of a zone that has neither a shape nor a colour, however near the map is; on a small map
@@ -162,6 +160,7 @@ function places(here, x, y, names) {
 }
 
 // ---------------------------------------------------------------------- the view: {x, y (its middle), k (pixels in a unit), w, h}
+const viewOf = (v) => [v.x, v.y, v.k, v.w, v.h].join();  // to tell one from another
 const px = (v, x) => (x - v.x) * v.k + v.w / 2;
 const py = (v, y) => (v.y - y) * v.k + v.h / 2;
 const flat = (c, r) => c.setTransform(r, 0, 0, r, 0, 0);
@@ -449,7 +448,7 @@ function sized(item, v) {
 
 // The labels of a scene that are in sight, each with the spots it can take, the best first.
 // last: the spots of before by the names of the labels; stay: how much better another spot has to be
-function labelled({ items, marks, paths, ways, bubbles, v, last, stay }) {
+function labelled({ items, marks, paths, ways, v, last, stay }) {
   const lines = [...ways.values()], inside = (b) => b[0] >= 6 && b[1] >= 6 && b[2] <= v.w - 6 && b[3] <= v.h - 6;
   return items.map((item) => {
     const [x, y] = foot(item, paths, ways, v), text = sized(item, v), { w, h } = text, name = `${item.at} ${item.text}`;
@@ -463,7 +462,6 @@ function labelled({ items, marks, paths, ways, bubbles, v, last, stay }) {
       }
       const line = leader(x, y, mark, box);
       for (const way of lines) worse += 0.1 * inBox(way, box) + (line ? 1.5 * crossings(line, way) : 0);
-      for (const b of bubbles) worse += meet(b, box) ? 1 : 0;
       return { box, spot, line, worse: last && last.get(name) === spot ? worse - stay : worse };
     }).filter((t) => item.must || inside(t.box)).sort((a, b) => a.worse - b.worse);
     return { item, name, x, y, mark, text, tries, at: null };
@@ -486,8 +484,9 @@ function leader(x, y, mark, box) {
 
 // Each label takes the best spot that is free; then those that found none, or a poor one, try again with the others in their places, and
 // one that still has none may ask another to move. No label covers another or the line to it, and no two lines cross.
-// taken: the boxes of the markers and of what lies over the map
-function placeLabels(labels, taken) {
+// taken: the boxes of the markers and of what lies over the map; held: the spots that the labels keep, by their names, but for one that
+// is taken now, or null when all are placed anew
+function placeLabels(labels, taken, held) {
   const rank = (l) => l.item.must ? 0 : l.item.main ? 1 : 2, order = [...labels].sort((a, b) => rank(a) - rank(b));
   const roomy = ([x0, y0, x1, y1]) => [x0 - 3, y0 - 3, x1 + 3, y1 + 3];
   const cross = (line, b) => !!line && (inBox(line, roomy(b.box)) > 0 || (!!b.line && crossings(line, b.line) > 0));
@@ -495,11 +494,14 @@ function placeLabels(labels, taken) {
   for (const l of labels) {  // the spots that no marker is in the way of
     const foreign = taken.filter((b) => !meet(b, square(l.x, l.y, 1)));
     l.open = l.tries.filter((t) => !taken.some((b) => meet(b, roomy(t.box))) && !(t.line && foreign.some((b) => inBox(t.line, b))));
+    l.at = held && (l.item.must ? l.tries : l.open).find((t) => t.spot === held.get(l.name)) || null;
+    l.stays = !!l.at;
   }
   const inWay = (label, t) => labels.filter((l) => l !== label && l.at && clash(l.at, t));
   for (let round = 0, moved = true; moved && round < 4; round++) {
     moved = false;
     for (const label of order) {
+      if (label.stays) continue;
       let at = label.open.find((t) => !inWay(label, t).length) || null;
       if (!at && round) at = makeRoom(label, inWay);
       if (!at && label.item.must) at = hidingLeast(label, [...taken, ...labels.filter((l) => l !== label && l.at).map((l) => l.at.box)]);
@@ -520,7 +522,7 @@ function hidingLeast({ tries }, boxes) {
 function makeRoom(label, inWay) {
   for (const t of label.open) {
     const [other, ...more] = inWay(label, t);
-    if (!other || more.length) continue;
+    if (!other || other.stays || more.length) continue;
     const was = other.at;
     label.at = t;
     other.at = other.open.find((o) => !inWay(other, o).length) || null;
@@ -551,9 +553,9 @@ function placeDiscs(paths, ways, taken, last) {
 }
 
 // The names of places, where nothing else is. said: those that a label says already
-function placeNames(g, v, taken, ways, names, said) {
-  const out = [], most = Math.ceil(v.w * v.h / (ROOM[names] || ROOM.some)), boxes = [...taken];
-  for (const { name, x: atX, y: atY } of names === "none" ? [] : g.places) {
+function placeNames(g, v, taken, ways, said) {
+  const out = [], most = Math.ceil(v.w * v.h / ROOM), boxes = [...taken];
+  for (const { name, x: atX, y: atY } of g.places) {
     if (said.has(name)) continue;
     const x = Math.round(px(v, atX)), y = Math.round(py(v, atY)), half = wide(name, NAME_FONT) / 2;
     if (x - half < 4 || y < 11 || x + half > v.w - 4 || y > v.h - 11) continue;
@@ -568,26 +570,27 @@ function placeNames(g, v, taken, ways, names, said) {
 
 // What stays as it is while a clock ticks: the ways, the discs on them, the labels and the names. It asks neither where people are nor
 // how much of a path is drawn, so none of it moves with them.
-// kept: the boxes over the map; last: the plan before, or null; still: whether it was made for this view
-function plan(items, v, g, kept, names, last, still) {
+// kept: the boxes over the map; last: the plan before, or null; flying: whether the view is on its way to the one that was made for.
+// In one view the same labels keep their spots, whatever comes to lie over the map
+function plan(items, v, g, kept, last, flying) {
   const of = (kind) => items.filter((i) => i.kind === kind && !i.passing), at = (p) => [px(v, p[0]), py(v, p[1])];
   const marksOf = (kind, r) => of(kind).map((i) => ({ kind, x: at(i.at)[0], y: at(i.at)[1], r: r(i) }));
-  const homes = marksOf("home", () => HOME), marks = [...homes, ...marksOf("place", (i) => ringed(i) + 1), ...marksOf("dot", (i) => (i.size || 6) + 2)];
+  const homes = marksOf("home", () => HOME), marks = [...homes, ...marksOf("place", (i) => ringed(i) + 1)];
   const taken = [...kept, ...marks.map((m) => square(m.x, m.y, m.r))], people = of("person").length;
   const half = SEAT / 2 * Math.min(people, ROW) + 2, deep = HOME + 2 + SEAT * Math.ceil(people / ROW);
   if (people) for (const { x, y } of homes) taken.push([x - half, y, x + half, y + deep]);  // where people stand
-  const paths = of("path"), ways = waysOf(paths, homes, at), bubbles = (part) => of("bubble").map((i) => square(...at(i.at), i.size * part));
+  const paths = of("path"), ways = waysOf(paths, homes, at);
   const rings = of("ring").filter((i) => !isArea(g, i.zone) && isPoint([g.x[i.zone], g.y[i.zone]]))
     .map((i) => ({ x: px(v, g.x[i.zone]), y: py(v, g.y[i.zone]), r: ringSize(g, v, i) + 2 }));
-  const labels = placeLabels(labelled({
+  const view = viewOf(v), still = !!last && last.view === view, all = labelled({
     items: of("label"), marks: [...marks, ...rings.filter((m) => m.r < 26)],  // beside a small ring, but on a big one
-    paths, ways, bubbles: bubbles(0.5), v, last: last && last.spots, stay: still ? 9 : 2.5,
-  }), taken);
+    paths, ways, v, last: last && last.spots, stay: still || flying ? 9 : 2.5,
+  }), asked = all.map((l) => [l.name, l.x, l.y, l.mark, l.text.w].join()).join("|"), labels = placeLabels(all, taken, still && last.asked === asked ? last.spots : null);
   for (const l of labels) taken.push(l.at.box);
   const discs = placeDiscs(paths, ways, taken, last ? last.steps : new Map()), said = new Set(labels.flatMap(({ item }) => [item.text, item.more]));
   return {
-    ways, labels, discs, seats: seatsOf(marks, labels),
-    names: placeNames(g, v, [...taken, ...bubbles(1), ...rings.map((m) => square(m.x, m.y, m.r))], [...ways.values()], names, said),
+    view, asked, ways, labels, discs, seats: seatsOf(marks, labels),
+    names: placeNames(g, v, [...taken, ...rings.map((m) => square(m.x, m.y, m.r))], [...ways.values()], said),
     spots: new Map(labels.map((l) => [l.name, l.at.spot])), steps: new Map([...discs].map(([key, d]) => [key, d.step])),
   };
 }
@@ -597,7 +600,7 @@ function plan(items, v, g, kept, names, last, still) {
 function seatsOf(marks, labels) {
   const seats = [];
   for (const { kind, x, y } of marks) {
-    if (kind === "dot" || seats.some((s) => Math.hypot(s.x - x, s.y - y) < 1)) continue;  // homes come first
+    if (seats.some((s) => Math.hypot(s.x - x, s.y - y) < 1)) continue;  // homes come first
     const beside = labels.some((l) => Math.hypot(l.x - x, l.y - y) < 2 && (l.at.box[0] > x || l.at.box[2] < x));
     seats.push({ x, y, down: kind === "home" ? HOME + PERSON : 0, upright: kind !== "home" && beside });
   }
@@ -752,16 +755,6 @@ function drawRing(c, g, v, r, item) {
   flat(c, r);
 }
 
-function drawBubble(c, x, y, { size: r, colour }) {
-  c.globalAlpha = 0.28;
-  circle(c, x, y, r, colour || INK);
-  c.globalAlpha = 0.75;
-  c.lineWidth = 1.2;
-  c.strokeStyle = colour || INK;
-  c.stroke();
-  c.globalAlpha = 1;
-}
-
 // the line to a label that stands further away
 function drawLeader(c, line) {
   for (const [width, colour] of [[3, "rgba(255,255,255,.9)"], [1, EDGE_STRONG]]) {
@@ -772,10 +765,13 @@ function drawLeader(c, line) {
   }
 }
 
+// Firefox before 112 and Safari before 16 draw no round corners
+const rounded = (c, x, y, w, h, r) => c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h);
+
 function drawLabel(c, { item, text: { bold, text, more, between, w, h }, at: { box: [x, y] } }) {
   const line = item.edge ? 1.5 : 1, base = y + h / 2 + 4.3;
   c.beginPath();
-  c.roundRect(x + line / 2, y + line / 2, w - line, h - line, 6);
+  rounded(c, x + line / 2, y + line / 2, w - line, h - line, 6);
   c.fillStyle = "rgba(255,255,255,.97)";
   c.fill();
   c.lineWidth = line;
@@ -790,8 +786,8 @@ function drawLabel(c, { item, text: { bold, text, more, between, w, h }, at: { b
   c.fillText(more, x + between, base);
 }
 
-// Draws the items in their order. It answers what the pointer can meet: {people: [{item, x, y}], boxes: [{item, box}], ways: [{item, way}]},
-// the topmost last
+// Draws the items in their order. It answers what the pointer can meet: {labels: [{item, box}], people: [{item, x, y}], places: [{item, box}],
+// ways: [{item, way}]}, the topmost last
 function drawItems(c, items, plan, g, v, r) {
   const of = (kind) => items.filter((i) => i.kind === kind), at = (i) => [px(v, i.at[0]), py(v, i.at[1])];
   flat(c, r);
@@ -800,18 +796,15 @@ function drawItems(c, items, plan, g, v, r) {
   c.lineJoin = "round";
   for (const i of of("ring")) drawRing(c, g, v, r, i);
   const paths = of("path"), ways = drawPaths(c, paths, plan), places = of("place");
-  for (const i of of("bubble")) drawBubble(c, ...at(i), i);
   for (const i of places) drawPlace(c, ...at(i), i);
-  for (const i of of("dot")) disc(c, ...at(i), i.size || 6, i.colour);
   for (const i of of("home")) house(c, ...at(i));
   const now = new Map(of("label").map((i) => [i.key, i]));  // the plan may be older than what an item says or does
   const labels = plan.labels.map((l) => ({ ...l, item: now.get(l.item.key) || l.item }));
   for (const l of labels) if (l.at.line) drawLeader(c, l.at.line);
-  for (const l of labels) drawLabel(c, l);
   const people = seated(of("person"), paths, plan, v);
   for (const p of people) disc(c, p.x, p.y, PERSON - 2, p.item.colour, p.item.n);
-  const boxes = [...places.map((item) => ({ item, box: square(...at(item), ringed(item) + 3) })), ...labels.map((l) => ({ item: l.item, box: l.at.box }))];
-  return { people, boxes, ways };
+  for (const l of labels) drawLabel(c, l);
+  return { people, ways, labels: labels.map((l) => ({ item: l.item, box: l.at.box })), places: places.map((item) => ({ item, box: square(...at(item), ringed(item) + 3) })) };
 }
 
 // the paths, as far as each is drawn, and the numbers on them
@@ -837,8 +830,8 @@ function drawPaths(c, paths, plan) {
   return ways;
 }
 
-// The item at a pixel, or null: people first, then labels and places, then the nearest path. slack: the pixels that a finger may be off
-function itemAt({ people, boxes, ways }, x, y, slack = 0) {
+// The item at a pixel, or null: a label first, then people, places and the nearest path. slack: the pixels that a finger may be off
+function itemAt({ labels, people, places, ways }, x, y, slack = 0) {
   const closest = (list, far, reach) => {
     let best = null;
     for (const one of list.filter(({ item }) => item.says || item.go)) {
@@ -847,9 +840,9 @@ function itemAt({ people, boxes, ways }, x, y, slack = 0) {
     }
     return best;
   };
-  return closest(people, (p) => Math.hypot(p.x - x, p.y - y), PERSON + slack)
-    || closest(boxes, ({ box }) => outside(box, x, y), slack)
-    || closest(ways, ({ way }) => off(way, x, y), 7 + slack);
+  const near = ({ box }) => outside(box, x, y);
+  return closest(labels, near, 0) || closest(people, (p) => Math.hypot(p.x - x, p.y - y), PERSON + slack)
+    || closest([...places, ...labels], near, slack) || closest(ways, ({ way }) => off(way, x, y), 7 + slack);
 }
 
 // ---------------------------------------------------------------------- the scale
@@ -885,18 +878,18 @@ function start(box) {
     cancelAnimationFrame(due);
     due = 0;
     if (!g || !(v.w > 0 && v.h > 0)) return;
-    const known = (i) => i.kind === "ring" ? { ...i, filled: !!props.shade && !!props.shade(i.zone) } : i, names = props.names || "some";
+    const known = (i) => i.kind === "ring" ? { ...i, filled: !!props.shade && !!props.shade(i.zone) } : i;
     const items = ((props.scene && props.scene()) || []).filter(canShow).map((i) => { const item = known(i); return { ...item, key: keyOf(item) }; });
     kept = kept || covered();
     if (flight && !flight.from) {  // the labels go at once to where they will stand
       Object.assign(flight, { from: { ...v }, at: now });
-      last = { ...plan(items, { ...v, ...flight.to }, g, kept, names, flight.fresh ? null : last, false), view: "" };
+      last = plan(items, { ...v, ...flight.to }, g, kept, flight.fresh ? null : last, false);
     }
     if (flight) step(now);
-    const view = [v.x, v.y, v.k, v.w, v.h].join(), people = items.filter((i) => i.kind === "person").length;
-    const key = [view, names, kept.join(), people, ...new Set(items.filter((i) => !i.passing).map((i) => i.key + (i.n ?? "")))].join("|");
+    const people = items.filter((i) => i.kind === "person").length;
+    const key = [viewOf(v), kept.join(), people, ...new Set(items.filter((i) => !i.passing).map((i) => i.key + (i.n ?? "")))].join("|");
     if (!planned || planned.key !== key) {
-      planned = { ...plan(items, v, g, kept, names, last, !!flight || (!!last && (last.view === view || !last.view))), key, view };
+      planned = { ...plan(items, v, g, kept, last, !!flight), key };
       if (!flight) last = planned;
     }
     const words = planned.names.map((n) => Object.values(n).join()).join("|");
@@ -1144,7 +1137,7 @@ function start(box) {
 function keyOf(i) {
   if (i.kind === "person") return "";
   if (i.kind === "path") return JSON.stringify([i.from, i.to, i.side, i.colour, i.says]);
-  return JSON.stringify([i.kind, i.at, i.zone, i.filled, i.size, i.text, i.more, i.main, i.must, i.gap, (i.colours || []).length]);
+  return JSON.stringify([i.kind, i.at, i.zone, i.filled, i.text, i.more, i.main, i.must, i.gap, (i.colours || []).length]);
 }
 
 // ---------------------------------------------------------------------- the components

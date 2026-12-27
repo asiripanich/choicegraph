@@ -788,7 +788,7 @@ class World:
         world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_bytes()).items()}
         return world
 
-    def borrow(self, other: "World") -> None:
+    def _borrow(self, other: "World") -> None:
         """Have the tables of another world beside its own, the same rows and not a copy: to be read only."""
         self._rows, self._links = {**other._rows, **self._rows}, {**other._links, **self._links}
 

@@ -20,6 +20,9 @@ export function hm(t) {
   const m = Math.floor(t);
   return m === 1440 ? "24:00" : `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, "0")}`;
 }
+// a time in a sentence, and from one to another: "0:36 to 8:29 the next day"
+export const timeSays = (t) => Math.floor(t) > 1440 ? `${hm(t)} the next day` : hm(t);
+export const span = (a, b) => `${hm(a)} to ${timeSays(b)}`;
 export const ONLY = 0.9995;  // a chance above this is as good as certain, whatever else was open
 export const RARE = 0.99;  // in the least likely 1% of its kind: the share of the run's choices of that kind that were more likely
 export function chanceSays(p) {
@@ -158,7 +161,6 @@ function hoursOf(h) {
   return [Math.min(4 * HOUR, Math.floor(Math.min(...times) / HOUR) * HOUR), Math.max(24 * HOUR, Math.ceil(Math.max(...times) / HOUR) * HOUR)];
 }
 
-const span = (a, b) => `${hm(a)} to ${hm(b)}`;
 // what there is room for: "Work, Harbour", cut in the second part when need be, or "Work", or nothing
 const fit = (px, a, b) => {
   const room = px - BESIDES, least = wideOf(a);
@@ -195,8 +197,9 @@ function markedBy(choice, rows) {
   return new Set(blocks.filter((b) => choice.trip !== null ? b.kind === "trip" && b.trip === choice.trip : choice.tour !== null && b.kind.startsWith("tour") && b.tour === choice.tour));
 }
 
-// n: the person whose day it is, 0 for everyone; choice: the one that is open, or null; open({n} or {choice}): goes there
-export function Timeline({ h, n, choice, clock, open }) {
+// n: the person whose day it is, 0 for everyone; choice: the one that is open, or null; open({n} or {choice}): goes there; skip(): puts the
+// keyboard past the timeline, whose blocks are many stops of the Tab key
+export function Timeline({ h, n, choice, clock, open, skip }) {
   const track = useRef(null);
   const line = useRef(null);
   const [wide, setWide] = useState(860);  // pixels of the hours
@@ -238,6 +241,7 @@ export function Timeline({ h, n, choice, clock, open }) {
     return go ? html`<button ...${props} aria-label=${b.says} aria-current=${marked.has(b) ? "true" : null} onClick=${go}>${body}</button>` : html`<span ...${props}>${body}</span>`;
   };
   return html`<section class=${`hh-time${rows.length > 6 ? " hh-many" : ""}`} aria-label="The day, hour by hour">
+    <button class="skip" onClick=${skip}>Skip to the ${choice ? "choice" : "choices"}</button>
     <div class="hh-hours"><div class="hh-lab">${choice ? html`<span class="mut">Faded: chosen later</span>` : n && !h.people[n - 1].trips.length ? null : html`<${Play} clock=${clock} />`}</div>
       <${Axis} clock=${clock} still=${!!choice} from=${from} to=${to} at=${at} marks=${marks} near=${36 * (to - from) / wide} /></div>
     <div class="hh-rows">
@@ -304,7 +308,7 @@ function Axis({ clock, still, from, to, at, marks, near }) {
     e.preventDefault();
     put(end === undefined ? clock.t + by : end);
   };
-  return html`<div class="hh-axis hh-drag" ref=${box} role="slider" tabindex="0" aria-label="Time of day" aria-valuemin=${from} aria-valuemax=${to} aria-valuenow=${t} aria-valuetext=${hm(t)}
+  return html`<div class="hh-axis hh-drag" ref=${box} role="slider" tabindex="0" aria-label="Time of day" aria-valuemin=${from} aria-valuemax=${to} aria-valuenow=${t} aria-valuetext=${timeSays(t)}
     onPointerDown=${(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(e); }} onPointerMove=${(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(e); }} onKeyDown=${key}>
     ${ticks}<b class="hh-flag" ref=${flag} aria-hidden="true"></b></div>`;
 }

@@ -211,6 +211,7 @@ class DayInWords:
         label = c.model if step is None else step.label
         self._zone(took.zone)
         said = took_in_words(self.words, self.r.places, took, label)
+        now = None if c.now is None else took_in_words(self.words, self.r.places, c.now, label)
         return {
             "id": id_of(c),
             "kind": c.kind,
@@ -223,6 +224,7 @@ class DayInWords:
             "title": asks(self.words, label, c.model),
             "sentence": self.words.steps.get(label, ""),
             "took": said,
+            "now": None if now == said else now,  # two options may have the same words
             "zone": took.zone,
             "hours": took.hours,
             "look": look_of(said) if took.column in ("trip_mode", "tour_mode") else None,

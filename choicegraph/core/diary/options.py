@@ -8,17 +8,21 @@ of("cdap", 0)                                Option(value="M", text="mandatory",
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import math
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 
 import polars as pl
 
+from ...data import key_text, key_texts
 from ...errors import ChoicegraphError
 from ..dashboard.about import HOURS
 from ..panels.meaning import Meanings
 from ..steps.steps import ModelStep
 from .opened import OpenRun
+
+START, END = "start", "end"  # what a table of hours calls the first and the last, and the choosers of a schedule too
 
 
 @dataclass(frozen=True)
@@ -39,6 +43,7 @@ class Options:
         self.run = run
         self.meanings = Meanings(run.decl, run.project.packages)
         self._readers: dict[str, Callable[[int], Option]] = {}
+        self._holders: dict[str, Callable[[int, Mapping[str, object]], int | None]] = {}
 
     def of(self, model: str, option: int) -> Option:
         """What a choice of this model took. model: a name of the choice log."""
@@ -46,10 +51,22 @@ class Options:
             self._readers[model] = self._reader(model)
         return self._readers[model](option)
 
+    def now(self, model: str, option: int, row: Mapping[str, object]) -> Option | None:
+        """What the run ended with in the place of this option, where a later step changed it. None where it did not, and where
+        that is not certain. row: of the chooser, with the columns that the run's steps made."""
+        if model not in self._holders:
+            self._holders[model] = self._holder(model)
+        has = self._holders[model](option, row)
+        return None if has is None or has == option else self.of(model, has)
+
+    @cached_property
+    def _every(self) -> list[ModelStep]:
+        packages = (self.run.decl.packages[name] for name in self.run.project.packages)
+        return [s for p in packages for s in p.steps if isinstance(s, ModelStep)]
+
     @cached_property
     def _steps(self) -> dict[str, ModelStep]:
-        packages = (self.run.decl.packages[name] for name in self.run.project.packages)
-        return {s.label: s for p in packages for s in p.steps if isinstance(s, ModelStep)}
+        return {s.label: s for s in self._every}
 
     def step(self, model: str) -> ModelStep | None:
         """The step that logs its choices under this name: its own, one that a step makes of its name for each of several
@@ -81,25 +98,57 @@ class Options:
         labels = info.labels
         if labels is None and info.alternatives is None:  # the option is what the column holds: a period
             return lambda option: self._when(option) if column in HOURS else Option(value=str(option), column=column)
-        spec = None
-        if step is not None:
-            try:
-                spec = step.load()
-            except ChoicegraphError:  # the run holds what was chosen, whatever became of the spec
-                spec = None
-        windows = {} if spec is None or labels is None else self._windows(spec)
+        windows = {} if step is None or labels is None else self._windows(_spec(step))
         said = self.meanings.rows(info.alternatives)
         if not said and column and info.chooser in self.run.decl.entities:
             said = self.meanings.of(info.chooser, column)
+        texts = {key_text(value): text for value, text in said.items()}
 
         def read(option: int) -> Option:
-            label = str(option) if labels is None else labels[option] if 0 <= option < len(labels) else str(option)
+            label = key_text(option if labels is None or not 0 <= option < len(labels) else labels[option])
             if label in windows:
                 return self._when(*windows[label])
-            text = said.get(label) or (said.get(int(label)) if label.lstrip("-").isdigit() else None)
-            return Option(value=label, text=text or "", column=column)
+            return Option(value=label, text=texts.get(label) or "", column=column)
 
         return read
+
+    def _holder(self, model: str) -> Callable[[int, Mapping[str, object]], int | None]:
+        """How a row says which option of the model it holds; None for no telling. A value that is none of the model's options is
+        no telling either, as a step may have written the same thing in other words."""
+        info, label = self.run.project.log.models[model], self._named.get(model, model)
+        alike = [step for step in self._every if step.label == label]
+        if (
+            len(alike) != 1
+        ):  # a round of a step has a name of its own, and two packages may share one: which filled what?
+            return lambda option, row: None
+        step, labels = alike[0], info.labels
+        spec = _spec(step)
+        if step.as_column is None and labels is not None:
+            keep = getattr(getattr(spec, "sequence", None), "keep", ())
+            its = self._windows(spec) if {START, END} <= set(keep) else {}
+            windows = [its.get(key_text(label)) for label in labels]
+            return lambda option, row: _window(windows, option, row)
+        column, one = step.as_column or (step.options.get("link", ""), None)
+        if labels is None:  # the column holds the option itself
+            known = (
+                self._keys(spec, info.alternatives) if info.alternatives else self.run.hours if column in HOURS else ()
+            )
+            return lambda option, row: has if (has := _whole(row.get(column))) in known else None
+        at = {key_text(label): i for i, label in enumerate(labels)}
+        if one is None:
+            return lambda option, row: None if (value := row.get(column)) is None else at.get(key_text(value))
+        # as: {works_at_home: home} holds a yes or a no, and a no says enough only where there is one other option
+        others = [i for i, label in enumerate(labels) if key_text(label) != key_text(one)]
+        flags = {1: at.get(key_text(one)), 0: others[0] if len(others) == 1 else None, None: None}
+        return lambda option, row: flags.get(_whole(row.get(column), flag=True))
+
+    def _keys(self, spec: object, name: str) -> Collection[int]:
+        """The keys of the alternatives that a model has in a table, its own or the run's."""
+        table, entity = getattr(spec, "alternatives_table", None), self.run.decl.entities.get(name)
+        if table is not None:
+            return frozenset(table[table.columns[0]].to_list())
+        keys = None if entity is None else self.run.columns.stored(name, entity.key)
+        return frozenset(() if keys is None else keys.to_list())
 
     def _when(self, *periods: int) -> Option:
         hours = [self.run.hours.get(period) for period in periods]
@@ -114,12 +163,35 @@ class Options:
             return {}
         if table is None:
             entity = self.run.decl.entities.get(name)
-            names = () if entity is None else (entity.key, "start", "end")
+            names = () if entity is None else (entity.key, START, END)
             found = [self.run.columns.stored(name, c) for c in names]
             if not found or any(c is None for c in found):
                 return {}
             table = pl.DataFrame([c.alias(n) for c, n in zip(found, names) if c is not None])
-        if not {"start", "end"} <= set(table.columns):
+        if not {START, END} <= set(table.columns):
             return {}
-        keys = table[table.columns[0]].cast(pl.String)
-        return {k: (int(a), int(b)) for k, a, b in zip(keys, table["start"], table["end"])}
+        keys = key_texts(table[table.columns[0]])
+        return {k: (int(a), int(b)) for k, a, b in zip(keys, table[START], table[END])}
+
+
+def _spec(step: ModelStep) -> object:
+    """The step's spec; None for one that can't be read, as the run holds what was chosen whatever became of the spec."""
+    try:
+        return step.load()
+    except ChoicegraphError:
+        return None
+
+
+def _window(windows: Sequence[tuple[int, int] | None], option: int, row: Mapping[str, object]) -> int | None:
+    """The option with the hours that the row holds: this one where it has them, as several may have the same."""
+    hours = _whole(row.get(START)), _whole(row.get(END))
+    if 0 <= option < len(windows) and windows[option] == hours:
+        return option
+    return next((i for i, window in enumerate(windows) if window == hours), None)
+
+
+def _whole(value: object, flag: bool = False) -> int | None:
+    """The whole number that a column holds; None for anything else. flag: a yes or a no counts as 1 or 0."""
+    if not isinstance(value, int | float) or (isinstance(value, bool) and not flag) or not math.isfinite(value):
+        return None
+    return int(value) if value == int(value) else None

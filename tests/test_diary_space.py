@@ -11,7 +11,9 @@ import pytest
 
 import allocation_project
 import cdap_project
+import choicegraph
 import day_project
+import departures_project
 import fleet_project
 import od_project
 from choicegraph.core.diary import space
@@ -19,6 +21,7 @@ from choicegraph.core.diary.choices import WHEN
 from choicegraph.core.diary.opened import OpenRun
 from choicegraph.core.diary.options import Options
 from choicegraph.core.project import Project
+from choicegraph.core.saved.asked import Asked
 from choicegraph.errors import DataError, SpecError
 from day_project import AT_HOME, FAMILY, MADE_UP, ONE_HOUR, TWO_TOURS, another, chosen_by, unlike, untrue
 from projects import rewrite
@@ -133,6 +136,20 @@ def test_a_turn_is_of_the_whole_part_that_is_shown(folder):
             assert c.model != "trip_mode_choice" or untrue(part, c) == []
 
 
+def test_parts_with_the_same_words_turn_together(run):
+    """The page has one bar for them: here a constant is in it too, beside the minutes."""
+    words = {"the way": "getting there", "bus": "getting there", "income": "money", "what is in reach": "money"}
+    apart, says = 0, lambda label: words.get(label, label)
+    part = lent(run, MADE_UP + 13)
+    for c in chosen_by(run, MADE_UP + 13)[1]:
+        if c.model in ("trip_mode_choice", "auto_ownership"):
+            assert untrue(part, c, says) == []
+            (moved, still), (alone, _) = (space.turns(part, c.model, c.key, says=how) for how in (says, str))
+            assert not ({turn.part for turn in moved} | set(still)) & words.keys()
+            apart += [turn.times for turn in moved] != [turn.times for turn in alone]
+    assert apart  # it is not the same as turning each by itself
+
+
 def test_a_run_without_draws_can_not_tell_what_would_have_changed_a_choice(tmp_path):
     root = day_project.make(tmp_path / "project", project="method: monte_carlo\n")
     run = OpenRun(day_project.run(root))
@@ -187,6 +204,42 @@ def test_a_model_that_can_not_be_called_again_says_so(tmp_path):
     part = run.household(1)
     with pytest.raises(space.CANNOT, match="cannot be called on its own yet"):
         space.read(part, "tour_od_choice", 1)
+
+
+def test_a_number_that_is_counted_over_all_households_can_not_be_had_from_one(folder):
+    """How many live in a zone, say: the rows of one household give another number, and other chances."""
+    counted = (
+        "access: {description: how much there is in reach}",
+        "access: {}\n    derived: {living_here: count(all)}",
+    )
+    lives = ("{home_zone: {to: zones, missing: ok}}", "{home_zone: {to: zones, missing: ok, back: all}}")
+    reads = {"models/auto_ownership": ("orig.access", "orig.living_here")}
+    part = lent(OpenRun(another(folder, "counted", entities=(*counted, *lives), **reads)), MADE_UP + 3)
+    with pytest.raises(DataError, match="it reads zones.living_here, which counts rows of every household"):
+        space.read(part, "auto_ownership", MADE_UP + 3)
+
+
+def test_a_tour_whose_round_is_blank_says_so(folder):
+    """The hours of the day are chosen in rounds, for the first tour of a person and then for the second."""
+    run = another(folder, "blank")
+    rewrite(
+        run / "state" / "world" / "entity" / "tours.parquet",
+        lambda rows: rows.with_columns(tour_num=pl.lit(None, rows["tour_num"].dtype)),
+    )
+    with pytest.raises(DataError, match="tour_scheduling: the tour_num of this row is blank"):
+        space.read(lent(OpenRun(run), FAMILY), "tour_scheduling", 710)
+
+
+def test_options_that_do_not_add_up_to_all_say_why(tmp_path):
+    """The rest is the chance that a trip finds no hour that suits it, and is drawn again."""
+    project = choicegraph.load(day_project.run(departures_project.make(tmp_path / "project")))
+    name, short = "trip_scheduling", []
+    choices = project.log.choices(name).select("key", "option", "prob", "weight", "margin")
+    for one in choices.iter_slices(1):
+        found, notes = Asked(project, name, project.log._names(name), one, None, sample="run").weigh(one, rivals=None)
+        short.append(1 - found.places["prob"].sum() > 0.001)
+        assert len(notes) == short[-1] and all("again" in note for note in notes)
+    assert 0 < sum(short) < len(short)
 
 
 def test_a_choice_that_the_run_did_not_make(run):

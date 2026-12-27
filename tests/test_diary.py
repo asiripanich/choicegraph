@@ -109,9 +109,7 @@ def test_no_random_day_has_two_trips_at_once_or_one_outside_its_hour():
         legs, key = dict[int, Leg](), 0
         for hour in sorted(r.randrange(240 // slot, 1440 // slot) for _ in range(r.randint(1, 14))):
             key += r.randint(1, 50)
-            legs[key] = Leg(
-                key, hour * slot, r.choice([None, r.uniform(0, 5), r.uniform(5, 40), r.uniform(40, 200)]), slot
-            )
+            legs[key] = Leg(hour * slot, r.choice([None, r.uniform(0, 5), r.uniform(5, 40), r.uniform(40, 200)]), slot)
             for its in [p for p in people if r.random() < 0.5] or [r.choice(people)]:
                 its.append(key)
         at = placed(legs, people)
@@ -128,7 +126,7 @@ def test_no_random_day_has_two_trips_at_once_or_one_outside_its_hour():
 
 @pytest.mark.parametrize("n", [1, 3, 6, 11])
 def test_trips_of_no_known_length_all_fit_into_their_hour(n):
-    at = placed({k: Leg(k, 8 * 60) for k in range(n)}, [list(range(n))])
+    at = placed({k: Leg(8 * 60) for k in range(n)}, [list(range(n))])
     assert not any(x.late for x in at.values())
     assert all(x.arrive - x.leave == 10 for x in at.values()) == (n <= 3)  # ten minutes while there is room for that
 
@@ -169,10 +167,7 @@ def test_who_goes_together_and_what_the_tours_are(run):
     tours = {tour.id: tour for tour in day.tours}
     assert tours[700].who == (71, 72, 73) and tours[710].who == (71,)
     assert {k: tour.parent for k, tour in tours.items() if tour.parent is not None} == {711: 710}
-    assert (tours[710].kind, tours[710].category, tours[710].zone, tours[710].start, tours[710].end) == (
-        *("work", "mandatory", 12),
-        *(8, 17),
-    )
+    assert (tours[710].kind, tours[710].category, tours[710].zone) == ("work", "mandatory", 12)
     trip = day.trips[7102]
     assert (trip.tour, trip.origin, trip.destination, trip.hour, trip.outbound, trip.number) == (
         710,
@@ -249,6 +244,13 @@ def test_a_household_read_on_its_own_is_that_of_the_whole_run(folder, run):
             keys = rows[info.chooser][whole.declarations.entities[info.chooser].key]
             its = whole.log.choices(model).filter(pl.col("key").is_in(keys.implode()))
             assert part.log.choices(model).equals(its), model
+
+
+def test_the_tables_of_no_household_are_read_once_for_all_of_them(folder):
+    """A table of a million jobs would else be in memory for each household that is open."""
+    run = OpenRun(folder)
+    one, two = (run.household(key).world._rows for key in (FAMILY, AT_HOME))
+    assert one["zones"] is two["zones"] and one["persons"] is not two["persons"]
 
 
 @pytest.mark.slow
@@ -330,6 +332,13 @@ def test_a_run_whose_periods_are_not_hours_has_no_times_until_it_says_when_they_
     windows = [(start, end) for start in range(5, 48) for end in range(start, 48)]  # what the options are now
     its = next(c for c in chosen_by(run, FAMILY)[1] if c.key == 710 and c.kind == WHEN)
     assert its.took.hours == tuple(4 + period / 2 for period in windows[its.option])
+
+
+def test_five_parts_of_a_day_are_no_hours_either(folder):
+    """Their numbers could be those of the hours from one to five in the morning."""
+    parts = {"models/tour_scheduling": ("start: 5..23, end: start..23", "start: 1..5, end: start..5")}
+    day = day_of(OpenRun(another(folder, "parts", **parts)), FAMILY)
+    assert day.stays == {} and "the periods of this run are not the hours of the day" in day.notes[0]
 
 
 def test_the_periods_of_a_day_may_have_different_lengths(folder):

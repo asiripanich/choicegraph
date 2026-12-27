@@ -5,7 +5,7 @@ and each trip goes."""
 
 import json
 import shutil
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import numpy as np
@@ -272,9 +272,9 @@ def skims(root: Path, faster: float = 1.0) -> None:
         w.add("MINUTES", "ALL", np.where(far > 0, 10 + 2 * far, 4.0) / faster)
 
 
-def make(root: Path, steps: str = STEPS, models: Mapping[str, str] = MODELS, project: str = "") -> Path:
-    """The project's folder. project: more lines of its project.yaml."""
-    write_project(root, DATA, ENTITIES, steps, models, project=f"seed: 4\nskims: skims\n{project}")
+def make(root: Path, steps: str = STEPS, models: Mapping[str, str] = MODELS, project: str = "", code: str = "") -> Path:
+    """The project's folder. project: more lines of its project.yaml. code: of its own steps."""
+    write_project(root, DATA, ENTITIES, steps, models, code=code, project=f"seed: 4\nskims: skims\n{project}")
     (root / "packages" / "travel" / "words.yaml").write_text(WORDS, encoding="utf-8")
     skims(root)
     return root
@@ -340,17 +340,17 @@ def unlike(part: Project, choice: Choice) -> list[str]:
     return [f"{choice.model}:{choice.key} {why}" for why in out]
 
 
-def untrue(part: Project, choice: Choice) -> list[str]:
+def untrue(part: Project, choice: Choice, says: Callable[[str], str] = str) -> list[str]:
     """What is not so of all that `space.turns` says would have changed a choice, by the numbers of `space.read`; [] when it tells
-    the truth: at each turn another option gets ahead, and nothing nearer changes the choice."""
+    the truth: at each turn another option gets ahead, and nothing nearer changes the choice. says: the words of a part."""
     its = space.read(part, choice.model, choice.key)
-    moved, still = space.turns(part, choice.model, choice.key)
+    moved, still = space.turns(part, choice.model, choice.key, says=says)
     assert its.draw is not None
     total = np.add(its.utility, its.draw)
 
-    def takes(label: str, times: float) -> int:
+    def takes(words: str, times: float) -> int:
         """The option that is ahead when a part counts so many times as much; one that adds nothing is not among the parts."""
-        adds = np.asarray(its.parts.get(label, np.zeros(len(total))))
+        adds = sum((np.asarray(its.parts[label]) for label in its.parts if says(label) == words), np.zeros(len(total)))
         return its.options[int(np.argmax(total + (times - 1) * adds))]
 
     out = []

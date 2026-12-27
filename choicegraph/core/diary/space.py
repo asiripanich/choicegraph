@@ -8,6 +8,7 @@ all worked out again from the saved run as `choicegraph explain` does (core.save
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -21,6 +22,7 @@ from ..packages.depends import node_id, stored
 from ..project import Project
 from ..saved.asked import Asked
 from ..saved.why import CANNOT
+from ..steps.call import ModelCall
 from ..tables import expr as cexpr
 from ..world.links import partitioned_entities
 from .opened import OpenRun
@@ -85,10 +87,13 @@ def draws_zones(run: OpenRun, options: Options, model: str) -> bool:
     return spec is not None and spec.sample is not None and spec.alternatives_from == run.tables.zones
 
 
-def turns(part: Project, model: str, key: int, its: Space | None = None) -> tuple[list[Turn], list[str]]:
+def turns(
+    part: Project, model: str, key: int, its: Space | None = None, says: Callable[[str], str] = str
+) -> tuple[list[Turn], list[str]]:
     """The parts that change the choice by themselves, the nearest first, and those that do not: each as `read` has it, all of
     it. A part that is only a constant, or a yes or no, is in neither, as it is no amount. its: the choice, where it has been
-    read. Raises one of CANNOT where the draws of the run can't be made again."""
+    read. says: the words of a part, which it then goes by here; parts with the same words count for more or less together, as
+    a screen shows them as one. Raises one of CANNOT where the draws of the run can't be made again."""
     if part.decl.method != "eet":
         raise SpecError("the run kept no random draws to choose again with (method: eet does)")
     asked, choice = _asked(part, model, key, "run")
@@ -96,14 +101,17 @@ def turns(part: Project, model: str, key: int, its: Space | None = None) -> tupl
     if its.draw is None or not found.choosers["drawn"].all():
         raise DataError("the random draws of this choice cannot be made again")
     total, took = np.array([np.add(its.utility, its.draw)]), np.array([its.took])
+    named = {words: np.zeros(total.shape) for words in dict.fromkeys(map(says, found.labels))}
+    for label, adds in its.parts.items():
+        if says(label) in named:
+            named[says(label)] += adds
     moved = []
-    for label in found.labels:
-        adds = np.array([its.parts.get(label, [0.0] * len(its.options))])
-        for times, at in turning_points(total, adds, took):
+    for words, value in named.items():
+        for times, at in turning_points(total, value, took):
             if np.isfinite(times[0]):
-                moved.append(Turn(label, float(times[0]), its.options[at[0]]))
+                moved.append(Turn(words, float(times[0]), its.options[at[0]]))
     moved.sort(key=lambda turn: abs(turn.times - 1))
-    return moved, [label for label in found.labels if label not in {turn.part for turn in moved}]
+    return moved, [words for words in named if words not in {turn.part for turn in moved}]
 
 
 def _asked(part: Project, model: str, key: int, sample: str) -> tuple[Asked, pl.DataFrame]:
@@ -112,20 +120,32 @@ def _asked(part: Project, model: str, key: int, sample: str) -> tuple[Asked, pl.
     rows = log.choices(model).filter(pl.col("key") == key) if model in log.models else None
     if rows is None or not rows.height:
         raise DataError(f"{model}: the run has no choice of {key}")
-    if counted := _counted(part, model):
+    call = part.model(model)
+    if counted := _counted(part, call):
         raise DataError(
             f"{model}: it reads {', '.join(counted)}, which counts rows of every household, and only this one's are read "
             "here. `choicegraph explain` has them all"
         )
+    if (blank := _no_round(part, call, key)) is not None:
+        raise DataError(f"{model}: the {blank} of this row is blank, and the model chooses in rounds that go by it")
     choice = rows[-1:].select("key", "option", "prob", "weight", "margin")
     return Asked(part, model, log._names(model), choice, None, sample=sample), choice
 
 
-def _counted(part: Project, model: str) -> list[str]:
+def _no_round(part: Project, call: ModelCall, key: int) -> str | None:
+    """The column that says in which round this row chooses, of a model that chooses in rounds, where it is blank."""
+    rounds = getattr(getattr(call.spec, "sequence", None), "rounds", None)
+    if rounds is None:
+        return None
+    entity = part.declarations.entities[part.log.models[call.spec.name].chooser]
+    rows = part.view(entity.name, {rounds} & set(entity.derived))
+    return rounds if rounds in rows.columns and rows.filter(pl.col(entity.key) == key)[rounds].null_count() else None
+
+
+def _counted(part: Project, call: ModelCall) -> list[str]:
     """The columns that the model reads of zones and other tables of no household, and that are worked out from the rows of
     all households: one household's rows give another number."""
     decl, mine = part.declarations, partitioned_entities(part.declarations)
-    call = part.model(model)
     at = node_id(call.package.name, call.package.steps.index(call.step))
     reads = next((touched.reads for touched in part.graph.touched if touched.step == at), set())
     derived = ((t, c) for t, c in stored(decl, reads) if t in decl.entities and c in decl.entities[t].derived)

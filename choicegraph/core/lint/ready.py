@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ...errors import SpecError
+from ...errors import ChoicegraphError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.extensions import Library
 from ..reporting.words import and_
@@ -129,10 +129,29 @@ def map_notes(pdecl: ProjectDecl, options: dict) -> list[str]:
         )
         fetch = bringing(pdecl.fetch, given.file, inputs)
         return [str(ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ToGet(text))]
-    has = zone_map.properties(given.file) if given.id else None
-    if not given.id or has is None or given.id in (*has, "id"):  # id may be the feature's own
+    has = zone_map.properties(given.file)
+    if has is None or given.id in (*has, "id"):  # id may be the feature's own
         return []
-    return [f"{zone_map.KEY}: {zone_map.lacks(file, given.id, has)}"]
+    if given.id:
+        return [f"{zone_map.KEY}: {zone_map.lacks(file, given.id, has)}"]
+    key = _key_of_zones(pdecl, has)
+    if not key or zone_map.numbered(given.file) is not False:
+        return []
+    return [f"{zone_map.KEY}: {zone_map.unnamed(file, key, has)}"]
+
+
+def _key_of_zones(pdecl: ProjectDecl, has: Collection[str]) -> str | None:
+    """The key of the table that the maps of the app show: where trips start, or else where households live. None where there
+    is none, or where one of these properties is called as the key of some table, which may be it."""
+    try:
+        decl = pdecl.declarations()
+    except ChoicegraphError:  # said where the packages are read
+        return None
+    if {entity.key for entity in decl.entities.values()} & set(has):
+        return None
+    starts = [link.target for link in decl.links.values() if link.name == "origin" and not link.many]
+    homes = [link.target for link in decl.one_links(HOUSEHOLDS)] if HOUSEHOLDS in decl.entities else []
+    return next((decl.entities[table].key for table in (*starts, *homes) if table in decl.entities), None)
 
 
 def _shown(path: Path, root: Path) -> str:

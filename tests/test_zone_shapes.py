@@ -241,7 +241,12 @@ NO_ZONES = "is no GeoJSON of zones"
         ("[1]", None, f"{NO_ZONES}: it is a list"),
         ({1: square(10, 50, 1)}, "TAZ", "has no property 'TAZ'; its shapes have name, zone_no"),
         ({1: square(10, 50, 1)}, "zone_nr", "has no property 'zone_nr'; did you mean 'zone_no'?"),
-        ({1: square(10, 50, 1)}, None, "Say under map: which one holds the zone's number, as id: name"),
+        ({1: square(10, 50, 1)}, None, "Say under map: which one holds the zone's number, as id: zone_no"),
+        (
+            {8: square(10, 50, 1)},
+            None,
+            "have name, zone_no. Say under map: which one holds the zone's number, with id:",
+        ),
         ({8: square(10, 50, 1), 9: None}, "zone_no", "none of the zones: its zone_no is 8, 9, and the zones are 1, 2"),
         ({1: {"type": "Point", "coordinates": [10, 50]}}, "zone_no", "has no areas: a zone is a Polygon or a Multi"),
         ({1: polygon([[10, 50], [11, None], [12, 51]])}, "zone_no", f"{NO_ZONES}: the coordinates of a shape are not"),
@@ -366,6 +371,26 @@ def test_lint_says_what_is_wrong_with_the_file_and_passes(tmp_path):
     assert notes(root) == ["map: inputs/zones.geojson has no property 'TAZ'; did you mean 'TAZ1454'?"]
     shapes_of(root)
     assert not notes(root)
+
+
+def test_lint_says_when_no_property_is_called_as_the_key_and_the_block_names_none(tmp_path):
+    root = project(tmp_path / "region", "map: {zones: inputs/zones.geojson}\n")
+    file = shapes_of(root)
+    (note,) = notes(root)
+    assert note.startswith(
+        "map: inputs/zones.geojson has no property 'zone_id'; its shapes have name, TAZ. Say under map:"
+    )
+    said = json.loads(file.read_text(encoding="utf-8"))
+    said["features"][0]["id"] = 1  # then it is that one
+    file.write_text(json.dumps(said), encoding="utf-8")
+    assert not notes(root)
+    shapes_of(root, key="zone_id")
+    assert not notes(root)
+
+
+def test_a_file_in_the_home_of_nobody_is_not_there(tmp_path):
+    (note,) = notes(project(tmp_path / "region", "map: {zones: ~nosuchuser/zones.geojson}\n"))
+    assert "~nosuchuser/zones.geojson is not there" in note
 
 
 def test_a_block_that_names_no_file_is_refused(tmp_path):

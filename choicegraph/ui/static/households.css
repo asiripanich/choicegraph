@@ -51,11 +51,14 @@
 .hh-why { padding: 14px 16px; }
 .hh-why + .hh-why { padding-top: 0; }
 .hh-card { font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: rgba(255, 255, 255, .94); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 3px rgba(23, 23, 28, .06); }
-.hh-clock { min-width: 2.35em; font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.hh-clock { display: grid; font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.hh-clock::after { content: "00:00"; height: 0; visibility: hidden; }  /* as wide at 9:59 as at 10:00, so that nothing beside it moves */
 .hh-card .btn { padding: 3px 10px; white-space: nowrap; }
 
 /* the timeline: the hours, a row for each person, and over the rows the ties and the cursor */
 .hh-time { flex: none; position: relative; border-top: 1px solid var(--line); padding-bottom: 10px; background: #fff; user-select: none; -webkit-user-select: none; }
+.hh-time .skip { top: 4px; }
+.hh-time .skip:not(:focus) { opacity: 0; pointer-events: none; }  /* above the timeline is the map: it can't wait out of sight there */
 .hh-hours { display: flex; height: 34px; padding-right: 24px; background: #fff; }
 .hh-rows { position: relative; padding-right: 24px; }
 /* more than six people: the rows scroll, and a shadow at the bottom says so until the last is there */
@@ -265,6 +268,7 @@ button.hh-b:hover { filter: brightness(.94); }
   .hh-views .hh-short { display: inline; }
   .hh-views button { padding: 6px 10px; }
 }
+@media (max-width: 360px) { .hh-views button { padding: 6px; font-size: 12px; } }
 
 @media (pointer: coarse) { .hh-grid2 td { height: 19px; line-height: 19px; } }  /* a finger is no pointer */
 
