@@ -164,6 +164,15 @@ VIDEOS = (
         section="#how-sure-is-a-target",
     ),
     Video(
+        "can-you-trust",
+        "Can you trust a calibrated number?",
+        "1:42",
+        "calibration",
+        "Every target can be met and a number still be wrong. A calibration now says how far off each could be, and fits closer.",
+        commit="cbf073d4b23a92ceac5d7e137ea49aa2539a7b5e",
+        section="#does-anything-hold-this-shift",
+    ),
+    Video(
         "calibrate-to-your-survey",
         "Calibrate to your survey",
         "1:34",
