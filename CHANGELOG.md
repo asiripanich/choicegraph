@@ -37,6 +37,8 @@ can change between releases, and no compatibility shims are kept.
   `filter:` took it.
 - **A target for a code such as `01` finds its row.** A code of text that reads as a number (a county's `001`, a class called `1.50`, `True`) was read
   as that number, so every run set its rows beside a model value of 0, and a calibration left them out as misspelt.
+- **A summary under a calibration's `watch:` that counts in whole numbers stands before beside after.** One in Python with `pl.len()` had its count taken
+  for the name of the row, so the file and the report had two half empty rows for each group.
 
 ## 0.3.1 (2026-12-27)
 

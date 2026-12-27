@@ -66,7 +66,7 @@ from ..reporting.colour import mark, show
 from ..reporting.progress import within
 from ..reporting.words import and_, note as noted, said
 from ..saved import runs
-from ..saved.results import ZERO_WHEN_MISSING
+from ..saved.results import ZERO_WHEN_MISSING, key_columns
 from ..settings import calibration, coefficient_rows, fitted, parameters
 from ..settings.calibration import Calibration, link_of
 from ..settings.options import STATE_OPTION
@@ -1175,6 +1175,7 @@ class Plan:
     down: np.ndarray | None = None
     link_shown: dict[str, str] = field(default_factory=dict)
     damping: np.ndarray | None = None  # each shift's own damping: under its link: (nan: the method's)
+    watched: dict[str, Summary] = field(default_factory=dict)  # the summaries of watch:
 
     @property
     def listed(self) -> list[Driver]:
@@ -1325,7 +1326,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
             )
         # a model before the first step a shift reaches chooses in every pass as the run drew: it answers no shift
         found_drivers[m.name] = [d for d in found_drivers[m.name] if d.position >= start]
-    known = {name for pkg in project.declarations.packages.values() for name in pkg.summaries}
+    known = {name: s for pkg in project.declarations.packages.values() for name, s in pkg.summaries.items()}
     for name in cal.watch:
         if name not in known:
             raise SpecError(f"{cal.label}: watch: {name}: the run's packages have no summary of that name")
@@ -1396,6 +1397,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         down,
         link_shown,
         damping,
+        {name: known[name] for name in cal.watch},
     )
     for name in sorted(at.follows):
         why = []
@@ -2741,12 +2743,12 @@ def write(result: Result, folder: Path) -> Path:
         )
         sensitivity.write_csv(out / "sensitivity.csv")
     watched = {}
-    for name in at.cal.watch:
+    for name, s in at.watched.items():
         was, now = result.drawn_before.get(name), result.drawn_after.get(name)
         if was is None or now is None:
             continue
-        numbers = [c for c in now.columns if now[c].dtype.is_float() and c in was.columns and c not in ("lo", "hi")]
-        groups = [c for c in now.columns if c not in numbers and c in was.columns]
+        groups = key_columns(s, was, now)
+        numbers = [c for c in now.columns if now[c].dtype.is_numeric() and c in was.columns and c not in groups]
         both = (
             was.select(*groups, *(pl.col(c).alias(f"{c}_before") for c in numbers)).join(
                 now.select(*groups, *(pl.col(c).alias(f"{c}_after") for c in numbers)),

@@ -1276,6 +1276,26 @@ def test_the_run_saved_keeps_its_state_as_the_project_says(city):
     assert main(["calibrate", "modes", str(city), "--accept"]) == 0
 
 
+def test_a_watched_python_summary_that_counts_stands_beside_itself(city, capsys):
+    """A count is a whole number, and still no name of a row."""
+    travel = city / "packages" / "travel"
+    (travel / "counts.py").write_text(
+        "import polars as pl\n\n\ndef by_mode(tours):\n    return tours.group_by('tour_mode').agg(tours=pl.len())\n"
+    )
+    file = travel / "models" / "summaries.yaml"
+    line = "  by_mode: {python: counts.by_mode, reads: [tours.tour_mode]}\n"
+    file.write_text(file.read_text().replace("targets:\n", line + "targets:\n"))
+    rules = city / "calibrations" / "modes" / "calibration.yaml"
+    rules.write_text(rules.read_text().replace("watch: [modes_by_income]", "watch: [by_mode]"))
+    assert main(["run", str(city), *OPT, "-q", "--no-compile"]) == 0
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    watched = pl.read_csv(city / "runs" / "modes" / "calibration" / "watch" / "by_mode.csv")
+    assert watched.columns == ["tour_mode", "tours_before", "tours_after"]
+    for run, column in (("base", "tours_before"), ("modes", "tours_after")):
+        drawn = pl.read_csv(city / "runs" / run / "outputs" / "travel" / "summaries" / "by_mode.csv")
+        assert dict(watched.select("tour_mode", column).drop_nulls().iter_rows()) == dict(drawn.iter_rows())
+
+
 def test_the_scenario_can_be_run_again_before_it_is_accepted(city, capsys):
     csv = city / "packages" / "travel" / "models" / "tour_mode.csv"
     before = csv.read_bytes()
