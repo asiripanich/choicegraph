@@ -570,7 +570,9 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
 def test_the_last_click_is_the_one_that_is_answered(app, page):
     """The answer of a click that was taken back comes after it, and is not shown."""
     # effects run long after the page is drawn, as on a slow machine: the answer comes in between
-    page.add_init_script("const ring = setTimeout; window.setTimeout = (fn, ms = 0, ...more) => ring(fn, ms + 150, ...more)")
+    page.add_init_script(
+        "const ring = setTimeout; window.setTimeout = (fn, ms = 0, ...more) => ring(fn, ms + 150, ...more)"
+    )
     late: list = []
     page.route(re.compile("dashboard/could.*likely=1"), lambda route: late.append(route))
     go(page, app, "compare?base=base&show=could")
