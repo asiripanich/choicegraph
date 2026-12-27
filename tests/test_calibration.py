@@ -1760,6 +1760,16 @@ def test_a_mean_of_a_group_the_data_has_none_of_is_left_out_too(city, capsys):
     assert len(shown["rows"]) == len(shown["left_out"]) == 1
 
 
+def test_a_shift_that_wins_too_little_at_its_limit_is_not_said_to_be_there(city, capsys):
+    """A rerun with the shifts at these limits would hardly bring the shares nearer, so they stay where they were."""
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text(file.read_text().replace("move: [-2, 2]", "move: [-0.0005, 0.0005]"))
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "asc {train}: +0.0000\n" in out and "is at its limit" not in out
+    assert "(a shift taken to its limit would hardly bring the values nearer, so none was moved further)" in out
+
+
 @pytest.mark.parametrize("skip", [True, False])
 def test_a_calibration_goes_on_without_the_choosers_that_a_run_goes_on_without(city, capsys, skip):
     """skip_failed_households takes their households out; allow_zero_probs leaves their tours without a mode."""

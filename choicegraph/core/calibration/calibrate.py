@@ -2541,6 +2541,8 @@ def run(
             best_x, best_values, best_number, since_best = x, values, len(rows), 0
         else:
             since_best += 1
+    if reason == "limits" and not ((best_x <= lo + 1e-9) | (best_x >= hi - 1e-9)).any():
+        reason = "little"  # the solve went to a limit and won too little there for a rerun (GAIN)
     kept = calibration.write_scenario(root, cal, parameters.rows(at.shifts, best_x), reason_text(reason), run_name)
     answers, open_ = None, None
     # while this pass's calls are there. A calibration that carries on after a change may be done with no solve of its own

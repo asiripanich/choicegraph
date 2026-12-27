@@ -47,6 +47,7 @@ can change between releases, and no compatibility shims are kept.
   to show it, so the report left it out, or gave it no values before, without a word. The calibration now starts over from the best shifts, and says so.
 - **`choicegraph calibrate` goes on without the choosers that a run goes on without**: those with no available alternative in a model with `allow_zero_probs: true`, and
   the households that `skip_failed_households:` leaves out. It stopped at the first pass, where `choicegraph run` went on.
+- **A calibration that ends because the limits leave the shifts too little to win says so.** It said "a shift is at its limit" of shifts that had not moved at all.
 
 ## 0.3.1 (2026-12-27)
 
