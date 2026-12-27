@@ -416,10 +416,9 @@ class Project:
         (core.settings.coefficient_rows)."""
         if self._own_files is None:
             self._own_files = {
-                read.resolve(): found.resolve()
+                read.resolve(): own
                 for pkg in self.declarations.packages.values()
-                for rel, read in pkg.changed.items()
-                if (found := pkg.find(rel)) is not None
+                for own, read in pkg.changed_files().items()
             }
         path = Path(path).resolve()
         return self._own_files.get(path, path)

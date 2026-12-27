@@ -157,9 +157,10 @@ class ModelStep(StepDecl):
         return with_named_specs(self.target, self.folders)
 
     def files(self, models: Models) -> list[Path]:
-        pkg = models.declarations.packages[self.package]
-        named = _resolved(files_of_spec(self.target, self.folders))
-        changed = {_resolved([pkg.find(rel)])[0]: file for rel, file in pkg.changed.items()}  # with the project's rows
+        named, packages = _resolved(files_of_spec(self.target, self.folders)), models.declarations.packages.values()
+        changed = {
+            own: file for pkg in packages for own, file in pkg.changed_files().items()
+        }  # with the project's rows
         return _resolved([*(changed.get(f, f) for f in named), *self.own_code(models), *super().files(models)])
 
     def constants(self, models: Models) -> dict[str, str]:

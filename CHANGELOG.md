@@ -61,6 +61,9 @@ can change between releases, and no compatibility shims are kept.
 - **`skims: {store: skims.omx}` says what to write instead**: `store:` names a folder. The message was that `inputs/skims.omx` is missing, with the
   file there.
 - **`choicegraph list | head -3` ends without a Python traceback**, and so does every other command whose output is cut off by what reads it.
+- **`coefficients:` in `project.yaml` or a scenario reaches every model that reads the CSV, from whatever folder.** A logsum spec in a folder or a package
+  of its own that names the CSV as `../tour_mode_choice.csv` kept the old values without a word. A model whose CSV is in a folder below was
+  refused with "there is no coefficients file", and now takes changes too. A value that the CSV beside it (`file:`) gives as well is refused.
 
 ## 0.3.1 (2026-12-27)
 

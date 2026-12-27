@@ -556,8 +556,8 @@ class Workspace:
         model["coefficients_overrides"] = None
         if view.coefficients_path is not None:
             csv_path = Path(view.coefficients_path)
-            if _changed_rows(pkg, wanted, csv_path.name) is not None:  # the cache folder's file: name the package's
-                csv_path = pkg.find(pkg.relative(wanted).parent / csv_path.name) or csv_path
+            if (own_csv := _own_file(pkg, csv_path)) is not None:  # the cache folder's file: name the package's
+                csv_path = own_csv
                 model["coefficients_changed"] = self._row_files(loaded, pkg, csv_path)
             model["coefficients_shown"] = self._shown(csv_path)
             model["coefficients_owned"] = self.owned(csv_path)
@@ -641,11 +641,7 @@ class Workspace:
             return self._set_loop(args)
         with self._at_once():  # held from reading the files to writing them, so two edits at once are both kept
             pkg, spec, csv_path = self._spec_of(step_id, file)
-            if (
-                (op in ROW_OPS or args.get("rows"))
-                and csv_path is not None
-                and _changed_rows(pkg, spec, csv_path.name) is not None
-            ):
+            if (op in ROW_OPS or args.get("rows")) and csv_path is not None and _own_file(pkg, csv_path) is not None:
                 raise EditError(
                     f"coefficients: in project.yaml changes rows of {csv_path.name}, and the app does not edit those "
                     f"yet; change them there, or in the CSV that it names"
@@ -1404,19 +1400,17 @@ def _within(message: str, folder: str, said: str) -> str:
     return re.sub(re.escape(folder) + r"""[\\/]([^\s:,'"()]*)""", lambda m: said + m[1].replace("\\", "/"), message)
 
 
-def _changed_rows(pkg, spec: Path, name: str) -> Path | None:
-    """The coefficients CSV with the rows that coefficients: in project.yaml changes, when it changes any."""
-    try:
-        found = pkg.changed.get(pkg.relative(spec).parent / Path(name).name)
-    except SpecError:
-        return None
-    return None if found is None else Path(found)
+def _own_file(pkg, csv: Path) -> Path | None:
+    """The package's own coefficients CSV, for one that a run reads in its place since coefficients: in project.yaml
+    changes rows of it; None for any other."""
+    return next((own for own, read in pkg.changed_files().items() if Path(read).resolve() == csv.resolve()), None)
 
 
 def _coefficients(pkg, spec: Path, name: str) -> Path | None:
     """The coefficients CSV a run reads for the spec: the one with the rows project.yaml changes, else the nearest
     folder's of the package."""
-    found = _changed_rows(pkg, spec, name) or named_file(spec, name, tuple(pkg.roots))
+    own = named_file(spec, name, tuple(pkg.roots))
+    found = Path(pkg.changed_files().get(own.resolve(), own))
     return found if found.exists() else None
 
 

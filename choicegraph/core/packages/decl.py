@@ -300,6 +300,11 @@ class PackageDecl:
                 return p
         return None
 
+    def changed_files(self) -> dict[Path, Path]:
+        """`changed` by the whole path of the coefficients file."""
+        found = {self.find(rel): read for rel, read in self.changed.items()}
+        return {own.resolve(): read for own, read in found.items() if own is not None}
+
     def entity_files(self) -> list[Path]:
         """Every entities.yaml of the package, nearest folder first: each adds to the one below it."""
         return [r / "entities.yaml" for r in self.roots if (r / "entities.yaml").exists()]

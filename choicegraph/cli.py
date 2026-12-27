@@ -1373,7 +1373,7 @@ def _load_spec_in_project(path):
     overlay_constants(spec, project.constants)
     if in_package and project.changed_rows:
         own = spec.coefficients
-        overlay_coefficients(spec, project.load_package(inside[1]), str(path))
+        overlay_coefficients(spec, project.declarations().packages.values())
         if spec.coefficients != own:
             show(note("with the values that coefficients: in project.yaml changes"), sys.stderr)
     return spec

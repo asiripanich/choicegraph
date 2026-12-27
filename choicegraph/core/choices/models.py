@@ -9,6 +9,7 @@ changes, and the models whose logsums or sample its spec names, compiled in the 
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -153,31 +154,38 @@ class Models:
         if key not in self._compiled:
             with at_file(step.target):
                 model = step.load()
-                overlay_coefficients(model, self.declarations.packages[step.package], step.target)
+                overlay_coefficients(model, self.declarations.packages.values())
                 overlay_constants(model, self.decl.constants)
                 self._compiled[key] = (model, self.compile(model, step))
         return self._compiled[key]
 
     def compile(self, model: ChoiceModel | EntityChoice | ExtensionModel, step: ModelStep) -> Any:
         """The step's model compiled, or one made from it (a sample of another size)."""
-        pkg = self.declarations.packages[step.package]
-        return compile_any(model, _logsum_models(model, step.target, pkg, self.decl.constants))
+        packages = self.declarations.packages.values()
+        return compile_any(model, _logsum_models(model, step.target, packages, self.decl.constants))
 
 
-def overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
-    """The specs read the coefficients files whose rows the project changes (core.settings.coefficient_rows)."""
-    if not pkg.changed:
+def own_file(spec) -> Path:
+    """The coefficients file that a spec names, also when it reads the one with the project's rows in its place
+    (`overlay_coefficients`)."""
+    return Path(getattr(spec, "_own_file", None) or spec.coefficients).resolve()
+
+
+def overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, packages: Collection[PackageDecl]) -> None:
+    """The specs read the coefficients files whose rows the project changes (core.settings.coefficient_rows), whatever
+    folder or package each of them reads the file from."""
+    changed = {own: read for pkg in packages for own, read in pkg.changed_files().items()}
+    if not changed:
         return
     for spec in specs_of(model):
-        if not spec.coefficients:
-            continue
-        rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
-        found = pkg.changed.get(rel)
-        if found is not None:
+        if spec.coefficients and (found := changed.get(own := own_file(spec))) is not None:
             object.__setattr__(spec, "coefficients", str(found.resolve()))
+            object.__setattr__(spec, "_own_file", str(own))
 
 
-def _logsum_models(model, of: str, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
+def _logsum_models(
+    model, of: str, packages: Collection[PackageDecl], constants: Constants, seen: tuple[str, ...] = ()
+) -> dict:
     """The compiled models whose logsums a spec reads (logsums: name: file.yaml), each
     with its own logsum models and the project's coefficients overlay. of: the spec's own file."""
     if isinstance(model, (EntityChoice, ExtensionModel)):
@@ -193,9 +201,9 @@ def _logsum_models(model, of: str, pkg: PackageDecl, constants: Constants, seen:
 
     def add(name: str, sub: ChoiceModel, path: str) -> None:
         with at_file(path):  # an error names the sub-model's own file, not that of the model that reads it
-            overlay_coefficients(sub, pkg, path)
+            overlay_coefficients(sub, packages)
             overlay_constants(sub, constants)
-            out[name] = compile_any(sub, _logsum_models(sub, path, pkg, constants, (*seen, model.name)))
+            out[name] = compile_any(sub, _logsum_models(sub, path, packages, constants, (*seen, model.name)))
 
     for name, path in model.logsums.items():
         if name in seen:
