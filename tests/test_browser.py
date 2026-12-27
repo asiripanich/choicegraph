@@ -1320,8 +1320,19 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
     assert options.count() == 6
     assert why.get_by_role("option", selected=True).get_attribute("aria-label") == f"{name}: {chance}"
 
-    views.get_by_role("button", name=f"The {len(looked['zone'])} the run looked at").click()
-    spot(page, name, "The run did not look at it")
+    sampled = views.get_by_role("button", name=f"The {len(looked['zone'])} sampled")
+    told_of = views.get_by_role("tooltip", name=re.compile("drew for this choice"))
+    assert not told_of.is_visible()
+    sampled.hover()
+    told_of.wait_for()  # what it shows, at the pointer
+    page.mouse.move(0, 0)
+    told_of.wait_for(state="hidden")
+    tab_to(page, views.get_by_role("button", name="Every zone"))
+    page.keyboard.press("Tab")
+    if page.context.browser.browser_type.name != "webkit":
+        told_of.wait_for()  # and at the keyboard
+    sampled.click()
+    spot(page, name, "Not sampled")
     assert options.count() == len(looked["zone"])
     others = {z: n - (z == choice["zone"]) for z, n in near["took"]}  # the server counts this choice too
     views.get_by_role("button", name=f"What {near['of'] - 1} neighbours chose").click()

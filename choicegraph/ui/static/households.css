@@ -216,12 +216,21 @@ button.hh-b:hover { filter: brightness(.94); }
 .hh-reach:hover { background: var(--soft); }
 
 /* over the map: what is shown of the zones, and what the shade says */
-.hh-views { display: inline-flex; max-width: 100%; overflow: hidden; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 3px rgba(23, 23, 28, .06); }
+.hh-views { position: relative; display: inline-flex; max-width: 100%; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 3px rgba(23, 23, 28, .06); }
 .hh-views button { padding: 6px 12px; border: 0; background: transparent; color: var(--mut); white-space: nowrap; }
-.hh-views button + button { border-left: 1px solid var(--edge); }
+.hh-views button ~ button { border-left: 1px solid var(--edge); }
+.hh-views button:first-child { border-radius: 7px 0 0 7px; }
+.hh-views button:last-of-type { border-radius: 0 7px 7px 0; }
 .hh-views button:hover { background: var(--soft); }
 .hh-views button[aria-pressed="true"] { background: var(--acc-bg); color: var(--acc); font-weight: 600; }
 .hh-views button:focus-visible { outline-offset: -2px; border-radius: 7px; }
+/* what a button shows, under the whole switch so that it stays in sight: at the pointer, and at the keyboard */
+.hh-tip { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; width: max-content; max-width: 100%; padding: 6px 9px; border-radius: 7px; background: var(--ink); color: #fff; font-size: 12px; line-height: 1.4; pointer-events: none; }
+.hh-views button:focus-visible + .hh-tip { display: block; }
+@media (hover: hover) {
+  .hh-views button:hover + .hh-tip { display: block; }
+  .hh-views:has(button:hover) button:not(:hover) + .hh-tip { display: none; }
+}
 .hh-short, .hh-narrow .hh-long { display: none; }
 .hh-narrow { margin: 2px 0 6px; }
 .hh-narrow .hh-short { display: inline; }

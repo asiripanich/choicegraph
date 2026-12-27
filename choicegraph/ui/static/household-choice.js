@@ -85,9 +85,13 @@ function makePointer() {
 function viewsOf({ all, every, looked, near, nouns, taken }, c) {
   const n = looked.keys.length;
   const odds = (list, none) => (zone) => { const at = list.at(zone); return at < 0 ? none : oddsSay(list.chance[at], at, list, nouns); };
-  const views = [{ key: "all", name: "Every zone", short: "Every zone", list: all, says: odds(all, "Not available for this choice"), line: halfSays(all, nouns) }];
+  const views = [{
+    key: "all", name: "Every zone", short: "Every zone", list: all, says: odds(all, "Not available for this choice"), line: halfSays(all, nouns),
+    tip: "The chance of each zone when the choice is among all that are available.",
+  }];
   if (every) views.push({
-    key: "looked", name: `The ${n === 1 ? "one" : n} the run looked at`, short: "Looked at", list: looked, says: odds(looked, "The run did not look at it"),
+    key: "looked", name: `The ${n === 1 ? "one" : n} sampled`, short: "Sampled", list: looked, says: odds(looked, "Not sampled"),
+    tip: `${n === 1 ? "The only zone" : `The ${n} zones`} that the run drew for this choice. It chose ${n === 1 ? "it" : "among these"}.`,
     line: `The run draws some zones for each choice, and ${n === 1 ? "here it drew only this one" : `chooses from these ${n}`}.`,
   });
   if (near) views.push(neighboursOf(near, c));
@@ -97,14 +101,15 @@ function viewsOf({ all, every, looked, near, nouns, taken }, c) {
 function neighboursOf(near, c) {
   const of = count(near.of), many = (at) => at < 0 ? "None" : count(near.counts[at]), each = c.trip !== null ? "trip" : c.tour !== null ? "outing" : "";
   const its = { key: "near", name: each ? "What neighbours chose" : `What ${of} neighbours chose`, short: "Neighbours", list: near };
+  const tip = (who) => each ? `Where ${who} went.` : `What ${who} chose.`;
   if (near.of === 1) {
     const who = each ? `the only other ${each} of people who live in the same zone` : "the only other one who lives in the same zone";
-    return { ...its, name: each ? its.name : "What one neighbour chose", says: (zone) => `${near.at(zone) < 0 ? "Not chosen" : "Chosen"} by ${who}`,
+    return { ...its, tip: tip(who), name: each ? its.name : "What one neighbour chose", says: (zone) => `${near.at(zone) < 0 ? "Not chosen" : "Chosen"} by ${who}`,
       line: `${first(who)} chose ${near.took < 0 ? near.says[0] : "the zone taken here too"}.` };
   }
   const who = each ? `other ${each}s of people who live in the same zone` : "others who live in the same zone", n = half(near.share);
   return {
-    ...its, says: (zone) => `${many(near.at(zone))} of the ${of} ${who}`,
+    ...its, tip: tip(who), says: (zone) => `${many(near.at(zone))} of the ${of} ${who}`,
     line: `${n === 1 ? `At least half of the ${of} ${who} chose the same zone` : `Half of the ${of} ${who} chose one of ${count(n)} zones`}. ${many(near.took)} of them chose the zone taken here.`,
   };
 }
@@ -191,15 +196,16 @@ function markedOf({ choice, known, view, rival, pick, index, at }) {
 // which chance is shown: over the map, or in the panel where there is no map
 export function Views({ seen, narrow }) {
   if (seen.views.length < 2) return null;
-  const button = (v) => html`<button key=${v.key} aria-pressed=${!seen.layer && seen.view === v} aria-label=${v.name} title=${v.name}
-    onClick=${() => seen.setView(v.key)}><span class="hh-long">${v.name}</span><span class="hh-short">${v.short}</span></button>`;
+  const button = (v) => html`<button key=${v.key} aria-pressed=${!seen.layer && seen.view === v} aria-label=${v.name} aria-describedby=${`hh-tip-${v.key}`}
+      onClick=${() => seen.setView(v.key)}><span class="hh-long">${v.name}</span><span class="hh-short">${v.short}</span></button>
+    <span key=${`tip-${v.key}`} id=${`hh-tip-${v.key}`} class="hh-tip" role="tooltip">${v.tip}</span>`;
   return html`<div class=${`hh-views${narrow ? " hh-narrow" : ""}`} role="group" aria-label="What is shown of the zones">${seen.views.map(button)}</div>`;
 }
 
 const Swatches = ({ colours }) => html`<span class="hh-swatches" aria-hidden="true">${colours.map((c) => html`<i style=${{ background: c }}></i>`)}</span>`;
 const LEGENDS = {
   all: "Less to more likely. The two darkest shades hold half of the chance.",
-  looked: "Less to more likely, of the zones that the run looked at.",
+  looked: "Less to more likely, of the sampled zones.",
   near: "Fewer to more of the neighbours.",
 };
 // what the shade of the zones says
@@ -266,7 +272,7 @@ function Taken({ h, c, seen: { known, wait } }) {
   const seldom = c.below >= 0.5 && c.chance < 0.5 && c.chance > 0 && drawn !== 1, rare = c.below >= RARE;
   return html`<div class="hh-answer"><b>${first(c.took)}</b>
     ${wait && some ? html`<span class="hh-slow hh-ghost" aria-hidden="true">\u00a0</span>` : html`<span>${odds()}</span>`}
-    ${some ? html`<span class="mut">${chanceSays(c.chance)} among the ${drawn === 1 ? "one zone" : drawn ? `${drawn} zones` : "zones"} that the run looked at</span>` : null}
+    ${some ? html`<span class="mut">${chanceSays(c.chance)} among the ${drawn === 1 ? "one sampled zone" : drawn ? `${drawn} sampled zones` : "sampled zones"}</span>` : null}
     ${seldom ? html`<span class=${rare ? "hh-bad" : "mut"}>${rare ? html`<i class="hh-rare"></i> ` : null}Less likely than ${shareSays(c.below)}
       ${" "}of such choices in this run</span>` : null}</div>`;
 }
@@ -402,9 +408,9 @@ function Sum({ known, its: { looked, a, b, draw, parts, ahead }, taken, other })
   const bold = (says) => html`<b>${says}</b>`, [one, two, more, less] = a.chance >= b.chance ? [taken, other, a, b] : [other, taken, b, a];
   const odds = html`${timesSay(more.chance / less.chance)} ${bold(two)} (${chanceSays(more.chance)} against ${chanceSays(less.chance)})`;
   const drawn = known.looked.keys.length;
-  if (!looked) return html`<p>The run never looked at ${bold(zoneSays(b.says, b.key))}: only ${drawn} of the ${count(known.every.keys.length)} zones ${drawn === 1 ? "was" : "were"} drawn for this choice.${" "}
-    Had it looked at all of them, ${bold(one)} would have been ${odds}.</p>`;
-  if (draw === null) return html`<p>${known.every ? html`Among the ${drawn} zones that the run looked at, ${bold(one)}` : bold(first(one))} was ${odds}.${" "}
+  if (!looked) return html`<p>The run did not sample ${bold(zoneSays(b.says, b.key))}: only ${drawn} of the ${count(known.every.keys.length)} zones ${drawn === 1 ? "was" : "were"} drawn for this choice.${" "}
+    Among all of them, ${bold(one)} would have been ${odds}.</p>`;
+  if (draw === null) return html`<p>${known.every ? html`Among the ${drawn} sampled zones, ${bold(one)}` : bold(first(one))} was ${odds}.${" "}
     This model draws one random number for each choice, not one for each option, and ${more === a ? "it fell on the likelier of the two" : "chance did the rest"}.</p>`;
   return html`<p>Together ${bold(taken)} came out ${ahead < 0.01 ? "less than 0.01" : ahead.toFixed(2)} ahead of ${bold(other)}.${" "}
       ${parts > 0 ? "It would have been ahead without the random draw too." : html`Without the random draw ${bold(other)} would have been ahead.`}</p>

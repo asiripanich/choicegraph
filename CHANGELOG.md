@@ -11,6 +11,8 @@ can change between releases, and no compatibility shims are kept.
 - **The MTC starter and the MTC loop examples have a map.** `map:` of the starter names the shapefile of MTC's zones, and `choicegraph lint` shows the
   command that downloads it. The Households tab of `choicegraph ui` then draws the zones, also for the runs that you have.
 - **Polars 1.36.1 is the oldest that choicegraph installs with**: older ones stop at a GeoParquet file as GeoPandas writes it.
+- **Households in the browser app: "Sampled" names the zones a run drew for a choice**, and each button that shades the map of a choice of a
+  place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
 
