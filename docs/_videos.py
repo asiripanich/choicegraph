@@ -75,6 +75,14 @@ VIDEOS = (
         "Double the transit fares in a small file, compare with the base run, and see how sure the answer is.",
     ),
     Video(
+        "studies",
+        "How sure is a forecast?",
+        "1:51",
+        "studies",
+        "Say which numbers are uncertain, run the project many times, and see how far each result moves and what moves it most.",
+        commit="66815069a2cf8f7d0bbc67bc02f5e29bb5f4551b",
+    ),
+    Video(
         "read-a-model",
         "Read and change a model",
         "2:15",
