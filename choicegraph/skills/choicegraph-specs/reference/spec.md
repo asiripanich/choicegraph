@@ -580,7 +580,7 @@ This holds for draws with replacement and for a Poisson sample, with shadow pric
   (`log(1 + p.size_X[purpose] * dest.X + ...)`) is computed once per segment and zone,
   not per chooser.
 - A skim from each zone to the chooser's own (`dp.DIST`) is read along a row of a
-  transposed copy of the matrix, kept next to it as `transposed/<NAME>__<PERIOD>.npy`
+  transposed copy of the matrix, kept next to it as `transposed/<digest>/<NAME>__<PERIOD>.npy`
   and shared by every scenario on the store through the page cache.
 - A model with shadow prices, or one that samples by `method: poisson`, computes its
   sample model the same way.

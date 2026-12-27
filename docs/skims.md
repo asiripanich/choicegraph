@@ -22,7 +22,7 @@ only the store.
 <store>/manifest.json            format, shape, dtype, zone ids, the data file, matrices (offset, dtype), source
 <store>/zones.npy                zone ids in matrix row order
 <store>/skims.bin                every matrix, each starting at a multiple of 16,384 bytes, then the tables of values
-<store>/transposed/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
+<store>/transposed/<digest>/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
 ```
 
 One data file, so a run holds one file handle for the store however many matrices it reads. A file for each matrix would need more
@@ -50,7 +50,8 @@ process or any other on the store, maps it.
 
 - It is made under a temporary name and renamed whole, so scenarios started together cannot see half of it.
 - A store that cannot be written to gives the caller a copy held in memory instead.
-- A data file newer than a transpose makes it again.
+- A data file newer than a transpose makes it again, and so does another store copied into the folder: `<digest>` is
+  that of the store's manifest.
 - The files are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
 
 ## Converting and opening

@@ -134,7 +134,7 @@ def test_a_coded_matrix_is_transposed_by_its_codes_and_shares_its_values(tmp_pat
     store = SkimStore(convert_omx(omx, tmp_path / "coded"))
     m, t = store.matrix("A", "AM"), store.transposed("A", "AM")
     assert isinstance(t, CodedMatrix) and t.codes.dtype == np.uint8 and t.values is m.values
-    assert (tmp_path / "coded" / "transposed" / "A__AM.npy").stat().st_size < 300 * 300 * 2
+    assert next((tmp_path / "coded" / "transposed").glob("*/A__AM.npy")).stat().st_size < 300 * 300 * 2
     assert np.array_equal(_bits(t[:]), _bits(m[:].T))
 
 

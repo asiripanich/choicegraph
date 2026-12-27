@@ -346,7 +346,7 @@ def test_a_store_keeps_one_transposed_file_for_every_process_to_share(omx, tmp_p
     t = s.transposed("CAR_TIME", "AM")
     assert np.array_equal(t, s.matrix("CAR_TIME", "AM").T)
     assert t.flags.c_contiguous and not t.flags.writeable and isinstance(t, np.memmap)  # mapped from its file
-    kept = folder / "transposed" / "CAR_TIME__AM.npy"
+    kept = folder / "transposed" / store_digest(folder) / "CAR_TIME__AM.npy"
     stamp = kept.stat().st_mtime_ns
     again = SkimStore(folder).transposed("CAR_TIME", "AM")  # another process: the file, not a new one
     assert np.array_equal(again, t) and kept.stat().st_mtime_ns == stamp
@@ -360,11 +360,23 @@ def test_a_transposed_file_older_than_its_matrix_is_made_again(omx, tmp_path):
     path, _, _ = omx
     folder = convert_omx(path, tmp_path / "store", codes="off")
     SkimStore(folder).transposed("CAR_TIME", "AM")
-    kept = folder / "transposed" / "CAR_TIME__AM.npy"
+    kept = folder / "transposed" / store_digest(folder) / "CAR_TIME__AM.npy"
     os.utime(kept, ns=(1, 1))
     s = SkimStore(folder)
     got = s.transposed("CAR_TIME", "AM")
     assert np.array_equal(got, s.matrix("CAR_TIME", "AM").T) and kept.stat().st_mtime_ns > 1
+
+
+def test_a_store_copied_over_another_with_its_file_times_has_its_own_transposed_matrices(tmp_path):
+    """rsync -a, cp -a and unzip keep the times: the new store's data can be older than the old one's transposed file."""
+    for name, value in (("mine", 1.0), ("rebuilt", 2.0)):
+        with SkimStoreWriter(tmp_path / name, np.arange(1, 7)) as w:
+            w.add("CAR_TIME", "AM", np.full((6, 6), value))
+    assert SkimStore(tmp_path / "mine").transposed("CAR_TIME", "AM")[0, 0] == 1.0
+    for file in (tmp_path / "rebuilt").iterdir():
+        shutil.copy2(file, tmp_path / "mine")
+    assert SkimStore(tmp_path / "mine").transposed("CAR_TIME", "AM")[0, 0] == 2.0
+    assert len(list((tmp_path / "mine" / "transposed").iterdir())) == 1  # the old store's are gone
 
 
 def test_a_store_that_cannot_be_written_gives_a_copy_of_its_own(omx, tmp_path, monkeypatch):
@@ -377,7 +389,7 @@ def test_a_store_that_cannot_be_written_gives_a_copy_of_its_own(omx, tmp_path, m
     s = SkimStore(convert_omx(omx[0], tmp_path / "store", codes="off"))
     t = s.transposed("CAR_TIME", "AM")
     assert np.array_equal(t, s.matrix("CAR_TIME", "AM").T) and not t.flags.writeable
-    assert not list((tmp_path / "store").glob("transposed/*"))
+    assert not list((tmp_path / "store").glob("transposed/*/*"))
     with pytest.raises(DataError, match="no period"):
         s.transposed("CAR_TIME", "XX")
 

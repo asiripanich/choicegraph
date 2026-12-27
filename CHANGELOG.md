@@ -24,6 +24,12 @@ can change between releases, and no compatibility shims are kept.
   every alternative.
 - **A coefficient or a constant indexed by a column of the alternative is refused by `choicegraph lint`**, such as `p.b[dest.area_type]`
   in a destination model, and the message shows how to write it. It passed lint and stopped the run with an error from Python.
+  in a destination model or `p.b[use]` in a choice among buildings, and the message shows how to write it. It passed lint and stopped the run with an error from Python.
+- **A measure read without one of the columns it is published by says which one to give**, as `travel.logsum(zone)` for a logsum
+  published by zone and purpose. The run stopped with an error from Polars.
+- **A skim store copied over an older one is read whole.** After `rsync -a`, `cp -a` or an unzip, which keep the time each file
+  was made, a destination model could go on reading the old store's skims for the way back (`do.`), and nothing said so. If you
+  have done that, run again.
 
 ## 0.3.1 (2026-12-27)
 
