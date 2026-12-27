@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...errors import TeamError
+from ...kernels.worth import NUMBA
 from ...machine import cores as _cores
 from ...machine.spawn import SPAWN
 from ...spec_files import save_kept, take_kept
@@ -163,7 +164,7 @@ def threads_for(size: int, cores: int | None = None) -> dict[str, str]:
 def _cut_threads(size: int) -> None:
     """The cores shared out among `size` processes alive together (Numba's threads; Polars' and BLAS's are cut by the
     environment the processes start with, `threads_for`)."""
-    if size > 1 and _cores.share_numba_threads():
+    if size > 1 and NUMBA and _cores.share_numba_threads():
         import numba  # here: 0.2 s that the commands which run no model do without
 
         numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // size)))

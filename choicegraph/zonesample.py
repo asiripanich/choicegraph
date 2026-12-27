@@ -40,6 +40,7 @@ from .data import factorise
 from .errors import DataError
 from .evaluator import Evaluator
 from .kernels.report import computed
+from .kernels.worth import pays
 from .no_alternative import BlankUtilities, NoAlternative, blank_availability
 from .rng import PARALLEL_PICK_MIN, StepStream, alt_keys, sample_rows, tally
 from .shadow import ShadowPrices
@@ -435,7 +436,7 @@ class _Sampling:
         """(whether each alternative is in each chooser's Poisson sample, 0 or 1; its probability of that), for the
         probability Q of a draw and k draws."""
         keys, draws = alt_keys(self.main.alt_ids), self.draws
-        if Q.size >= PARALLEL_PICK_MIN:  # compiled, on all cores: the same draws without (n, J) temporaries
+        if pays(Q.size, PARALLEL_PICK_MIN):  # compiled, on all cores: the same draws without (n, J) temporaries
             from .kernels import eet
 
             take, q = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape)
