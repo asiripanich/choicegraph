@@ -125,6 +125,10 @@ A test that needs a tiny project of its own writes it with `write_project` (`tes
 `tests/<name>_project.py`, and `citydata.add_step` puts one more step in a copy of the city. No test module imports another
 (`tests/test_layout.py`): what two of them share is in a helper module (`citydata.py`, `blockdata.py`, `toy_models.py`, `kerneldata.py` for the
 compiled kernels) or a fixture of `tests/conftest.py`.
+What takes long to make and many tests only read is made once for all of them: `starter_run` (the MTC starter run on the slice),
+`imported_example` (one of ActivitySim's configs, imported), or `once(name, make)` for another. Copy it to change it. On Linux the processes of a run in blocks
+are forked in the tests, from one that has imported choicegraph (`tests/forked.py`), and a user's are spawned: a test that is about how they start takes the
+fixture `spawned`.
 
 ## Map
 

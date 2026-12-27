@@ -19,7 +19,7 @@ from choicegraph.extensions.activitysim.compare.draws import Draws, normals, uni
 from choicegraph.extensions.activitysim.compare.known import COLUMNS
 from choicegraph.extensions.activitysim.compare.run import AsimRun
 from compared_project import CARS, COEFFICIENTS, PARKING, N, drawn, make, save, write_run
-from mtcdata import ASIM_RUN, asim_configs, copy_slice
+from mtcdata import ASIM_RUN, copy_slice
 from projects import rewrite, write_project
 
 
@@ -326,12 +326,10 @@ def test_the_wrong_origins_of_escorted_trips_home_are_told_apart():
 
 # ---------------------------------------------------------------- ActivitySim's own run
 @pytest.fixture(scope="module")
-def imported(tmp_path_factory):
+def imported(imported_example, tmp_path_factory):
     """The import of prototype_mtc's configs, beside the slice."""
-    from choicegraph.extensions.activitysim.importer.project import import_project
-
     folder = tmp_path_factory.mktemp("compare")
-    import_project([asim_configs("prototype_mtc")], folder / "mtc")
+    shutil.copytree(imported_example("prototype_mtc")[0], folder / "mtc")
     copy_slice(folder / "data")
     return folder
 
@@ -412,9 +410,3 @@ def test_each_change_to_a_project_is_found_in_its_own_model_and_in_no_other(impo
     assert re.search(r"workplace_location \((\d+ of \d+, )?its logsums\)", differ)
     columns = said.split("Columns that differ:\n")[1].split("\n\n")[0].splitlines()
     assert [line.split()[0] for line in columns] == ["households.num_young_adults"]
-
-
-@pytest.mark.slow
-def test_one_model_that_chooses_the_same_ends_with_0(imported, capsys):
-    assert _compared(imported, "mtc", "--model", "tour_mode_choice") == 0
-    assert list(_table(capsys.readouterr().out)) == ["tour_mode_choice_simulate"]

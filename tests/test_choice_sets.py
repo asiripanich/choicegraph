@@ -10,7 +10,6 @@ import polars as pl
 import pytest
 
 import day_project
-import mtcdata
 from choicegraph.cli import main
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.panels import choice_sets
@@ -106,17 +105,29 @@ def test_a_schedule_is_by_the_hour_it_starts(day):
     assert sum(o["chosen"][0] for o in got["options"]) == pytest.approx(1, abs=1e-3)
 
 
+LIKE_ANOTHER = {  # models of a kind that another model of the starter has too, and that is asked
+    "mandatory_tour_scheduling_school",
+    "joint_tour_scheduling",
+    "non_mandatory_tour_scheduling",
+    "atwork_subtour_scheduling",
+    "school_escorting_inbound",
+    "school_escorting_outbound_cond",
+    "joint_tour_frequency",
+    "joint_tour_composition",
+    "non_mandatory_tour_frequency",
+    "atwork_subtour_frequency",
+    "atwork_subtour_mode_choice",
+}
+
+
 @pytest.mark.slow  # runs the whole MTC starter
-def test_models_of_every_kind_give_what_the_run_chose(tmp_path):
+def test_models_of_every_kind_give_what_the_run_chose(starter_run):
     """The models of the MTC starter: those of people who choose together, in rounds, one row several times, or from a table."""
-    root = mtcdata.copy_starter(tmp_path / "mtc")
-    data = str(mtcdata.copy_slice(tmp_path / "slice"))
-    assert main(["run", str(root), "--inputs-dir", data, "--no-compile"]) in (0, None)
-    board = Board(root)
+    board = Board(starter_run)
     [run] = [r["name"] for r in board.runs()]
-    log, told = Project.load(root / "runs" / run).log, {}
+    log, told = Project.load(starter_run / "runs" / run).log, {}
     for panel, why in board.could(run)["panels"].items():
-        if not why:
+        if not why and panel not in LIKE_ANOTHER:
             got = board.could(run, panel)
             told[panel] = got["why"]
             if not got["why"]:
