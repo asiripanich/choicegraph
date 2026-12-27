@@ -41,7 +41,7 @@ $ uv run choicegraph run examples/brisbane/project --name base                  
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/project/runs/base
 ```
 
-**Everyone took 7 minutes and 4.2 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.81 million tours and 8.88 million
+**Everyone took 7 minutes and 4.2 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.81 million tours and 8.87 million
 trips. The last command compares the run with what no model was fitted on, and writes every number to `check.csv` in the run's folder.
 
 **In blocks it is faster and smaller, and the same.** With `--blocks 4 --workers 2`, everyone took 5.4 minutes and 2.6 GB on that machine (the
@@ -99,6 +99,10 @@ early.
   towards the city looked quicker than any train. No fit complained: the time by car took the blame. We found it by comparing the two parts with the survey.
 - **People drove without a licence.** One in 18 tours by a person driving alone was by somebody without one, and one in 600 in the survey. The fit learned how rarely
   the young drive, but nobody had told it why. The survey asks for the licence, so now the models do too.
+- **Homes with no car were full of drivers.** The model of cars owned knew how many adults a home has, and not how many of them may drive. Where nobody
+  has a licence, 93% of the survey's homes own no car, and 19% did in the run. The number of cars was right, but many were in the wrong homes. So people from homes with
+  no car drove alone on 18% of their tours, and on 10% in the survey. Now the model counts licences, and the run has 11%, and 10% once calibrated. We did not forbid it: who has a licence and no car
+  at home drives alone on one tour in four, mostly to work, in a car that belongs to somebody else.
 
 ## What the census can still test
 

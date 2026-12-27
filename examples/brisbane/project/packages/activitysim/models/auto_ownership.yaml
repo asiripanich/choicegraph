@@ -3,8 +3,14 @@ type: mnl
 unit: households
 od: {orig: chooser.home_zone_id}
 alternatives: [0, 1, 2, 3, 4]
+attributes:
+  1: {cars: 1}
+  2: {cars: 2}
+  3: {cars: 3}
+  4: {cars: 4}
 utilities:
 - p.asc[alt]
+- p.no_drivers * (cars * (chooser.num_drivers == 0))   # 93% of the homes where nobody has a licence own no car
 - p.drivers_1[alt] * (chooser.num_drivers == 1)
 - p.drivers_3[alt] * (chooser.num_drivers == 3)
 - p.drivers_4_up[alt] * (chooser.num_drivers >= 4)
