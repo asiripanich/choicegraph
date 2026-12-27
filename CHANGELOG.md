@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Households in the browser app: "Sampled" names the zones a run drew for a choice**, and each button that shades the map of a choice of a
+  place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
 
