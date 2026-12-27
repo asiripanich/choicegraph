@@ -105,7 +105,8 @@ at-work subtours) chooses round by round, and each round sees the windows and th
 choice the rounds before filled. So its rounds cannot have its utilities computed one at a time from the
 tables. A call runs the step's own round loop on a copy of the windows and chains, takes
 each round's bound model, reads what was asked of it (utilities, probabilities, shares,
-logsums, terms) and lets it go. The project's windows, chains, tables and choice log are
+logsums, terms) and lets it go. Asked about some choosers (`keys=`), it goes through the rounds of only those whose choices
+theirs read: the other tours of the same person, of a joint tour's participants, or the other vehicles of the household. The project's windows, chains, tables and choice log are
 not touched, and calling twice gives the same answer.
 
 ![A call runs the round loop on a copy](call-rounds.svg)
@@ -117,9 +118,10 @@ not touched, and calling twice gives the same answer.
   is what calibrating one model needs: a second tour has no chance on hours its logged first
   tour fills. A project stopped before the step (`run_until`) is refused with a message that says so; drawing
   the earlier rounds on scratch state is not built.
-- **The choosers must still be in the rounds they chose in.** When a later step has numbered the tours again, the call
-  stops and names that step. Give the new numbers a column of their own, or stop the project before that step
-  (`run_until`) and call the model there.
+- **What later steps changed is put back.** The run [keeps](../concepts/choice-log.md#on-disk) the columns of its choosers that the model read
+  and that a later step writes again, such as `tour_num` once more tours are made, and the windows that a Python step wrote with
+  `step.timetable`, such as those of parents who take a child to school. A run saved by choicegraph 0.2 has none of these:
+  when its tours were numbered again, the call stops and names the step that did it.
 - **A `sequence:` without a timetable** (vehicle type: each vehicle's `prepare:` counts the household's
   vehicles chosen so far) keeps each round's choice on the chooser rows. The call empties the `keep:`
   columns of the logged choosers on scratch tables, runs the step's rounds, each taking its logged choice and
