@@ -143,7 +143,7 @@ def labelled(bound: BoundModel, cols: np.ndarray) -> dict[str, np.ndarray]:
         if bound.corrected:
             add(SAMPLE_CORRECTION, bound.sample_correction()[rows, cols], some)
         if bound._sp_term is not None:
-            add(SHADOW_PRICE, bound._sp_term[rows, cols], some)
+            add(bound.beside or SHADOW_PRICE, bound._sp_term[rows, cols], some)
     return {label: v for label, v in out.items() if np.any(v)}
 
 
