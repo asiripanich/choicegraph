@@ -111,7 +111,7 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     asked = made["persons"].join(made["households"].filter(pl.col("weight") > 0), on="household_id")
     students = asked.select(pl.col("weight").filter(pl.col("ptype") == 3).sum() / pl.col("weight").sum()).item()
     counted = census.counts(files["census"], area)
-    counted.write_parquet(work / "census.parquet")  # for check.py
+    counted.write_parquet(work / "census.parquet")  # for targets.py and check.py
     known = census.now(zone, counted, census.ages(files["ages"][0]), students)
     homes, people = population.make(zone, area, made["households"], made["persons"], known)
     homes.write_parquet(project / "households.parquet")
@@ -193,7 +193,7 @@ def estimate(work: Path, say) -> None:
 
 def calibrate(work: Path, say) -> None:
     """Every calibration again from the estimated values, one after another, and how far the result is from ours."""
-    targets.write(work / "base_year", HERE)
+    targets.write(work, HERE)
     copy = work / "calibrate"
     copy_of(("project", "calibrated"), copy, start_over="calibrated")
     for name, households in STAGES.items():

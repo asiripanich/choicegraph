@@ -7,12 +7,12 @@ Then the only fair question is how the model does on something that it was not a
 
 ## Is it better?
 
-**Yes, in 13 of the 15 things that we count.** The other two (tours made together, and how far tours go that are not to work or school) are up to a
-point further off than before. In 14 of the 15 the run is now within a point of how close the rest of the survey is. The
+**Yes, in 12 of the 14 things that we count.** The other two (tours made together, and how far tours go that are not to work or school) are up to a
+point further off than before. In 13 of the 14 the run is now within a point of how close the rest of the survey is. The
 largest gain is how far from home people work: half of the tours to work go further than 12.6 km. The survey says 12.4, and the estimated
 models said 15.5.
 
-![For fifteen things that are counted, how much of the run differs from the households kept aside, before and after the calibration](_static/brisbane/nearer.svg)
+![For fourteen things that are counted, how much of the run differs from the households kept aside, before and after the calibration](_static/brisbane/nearer.svg)
 
 **How to read it.** 10% means that one in ten tours, trips or people would have to be in another group for the run to match. The black
 line is how far the *survey's own* other households are from the ones kept aside. Two samples of people never agree completely, so
@@ -34,18 +34,17 @@ source can show it. Visitors to the city are one group that no household survey 
 
 ### On the census, suburb by suburb
 
-The census counted the cars of every home. No model was given that number, so it is a test of who owns how many cars, and where.
+The census counted the cars of every home in 2021.
 
-![Homes by number of cars, in the census and in the run before and after the calibration. In the census 20% have three or more, 17% as estimated and 11% when calibrated. In a dot for each of 318 suburbs the calibrated run follows the census, a little too low](_static/brisbane/cars-by-suburb.svg)
+![Homes by number of cars, in the census and in the run before and after the calibration, and for each of 318 suburbs the share of homes with two cars or more, in the census and in the calibrated run](_static/brisbane/cars-by-suburb.svg)
 
-- **The model knows where the cars are.** From suburb to suburb it goes up and down with the census (a correlation of 0.84 to 0.93, for each number of cars).
-  With people made without the census, in our first version, it was 0.52 to 0.68.
-- **The calibration made this one worse.** As estimated, 6% of the homes of a suburb have another number of cars than in the census. Calibrated, it
-  is 10%. The survey of 2025 and 2026 has few homes with three cars or more, 9%, and the census has 20%. So the calibration took cars away
-  that are there.
+- **How many cars there are is a target.** At first we took it from the survey, like all others. Then this test showed that the calibration had made it
+  worse: homes with three cars or more went from 17% of all to 11%, and the census has 20%. The survey of 2025 and 2026 has only 9%, as it hears from
+  too few of them. So the target is now the census.
+- **Where they are is still a test.** No model was given the cars of a suburb. From suburb to suburb the run goes up and down with the census (a correlation of
+  0.87 to 0.93, for each number of cars), and 5% of a suburb's homes have another number of cars than in the census.
 
-**A calibration is as good as its targets.** For cars, the count of everyone is a better target than a survey of 5,000 homes. We have not changed it,
-so that this page shows what the test found.
+**A calibration is as good as its targets.** Where a count of everyone exists, take it before a survey of 5,000 homes.
 
 ## Five stages, in the order of the day
 
@@ -53,7 +52,7 @@ A model that chooses early changes everything after it. So each stage starts fro
 
 | Stage | What a run must match | What may move | Matched |
 | --- | --- | --- | ---: |
-| `homes` | cars, who works at home and how often, how far work and school are | constants, and how a kilometre counts | 45 of 47 |
+| `homes` | cars (to the census), who works at home and how often, how far work and school are | constants, and how a kilometre counts | 45 of 47 |
 | `day` | who goes to work, goes out or stays, how many tours for what | constants by kind of person and purpose | 51 of 57 |
 | `hours` | when tours leave, and leave for home | one number for each hour or group of hours | 176 of 191 |
 | `tours` | how far other tours go, and how all tours travel | constants by mode, and how a kilometre counts | 76 of 76 |
@@ -81,8 +80,8 @@ $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane
   their own.
 - **Pick-ups at 13:00.** The model has twice as many as the survey, because it has one number for 12:00 to 14:00.
 - **Tours by park-and-ride and ridehail.** Some of their trips are by another mode than in the survey. Few people in the survey go this way.
-- **More cars out than there are.** In 6% of the homes, at some hour more cars are away than the home has. In the survey it is under 1%. Each
-  person chooses a mode alone, as in ActivitySim, and does not see that the car is taken. Too few cars, as above, make it worse: as estimated it is 4%.
+- **More cars out than there are.** In 4% of the homes, at some hour more cars are away than the home has. In the survey it is under 1%. Each
+  person chooses a mode alone, as in ActivitySim, and does not see that the car is taken.
 - **Transit by the hour**, as the tickets show. We left it as it is, because the tickets are for the test.
 
 ## What is left to check against
@@ -96,7 +95,7 @@ adjusted to these, and **they should stay out of any calibration, or nothing is 
 | **Tickets** of buses, trains, trams and ferries | how many ride, and when | tested above |
 | **Where people work, census 2021** | who goes from which area to which. (How many work in each area is given to the run) | 93% of the workers go between the same two areas, and 91% before |
 | **Traffic counts** on state roads | the number of cars, and where | after the model's own trips make the traffic |
-| **Cars by suburb, census 2021** | how many homes have no car, one, or more | tested above: 10% of a suburb's homes are off, and 6% before |
+| **Which suburbs have the cars, census 2021** | who owns none, one, or more. (How many there are in all is a target) | tested above: 5% of a suburb's homes are off |
 
 Two thirds and one third come from the same survey, so if it missed a kind of person, both parts did. Tickets and counts do not have
 that fault, which is why the next step is the roads.
