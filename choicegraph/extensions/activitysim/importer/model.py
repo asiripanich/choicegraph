@@ -655,7 +655,7 @@ class Model:
 
     # ---- a spec: what ActivitySim's engine makes for it
     def _destination(self, got: imp.Imported) -> None:
-        """A destination choice, with its sample's spec in a file of its own."""
+        """A destination choice, with its sample's spec in a file of its own where that has other terms or values."""
         sample_csv = self.cfgs.file(self.yml.get("SAMPLE_SPEC"))
         sample = self._translate(sample_csv, self.coefs) if sample_csv is not None else None
         rewrite = self._trip_destination if self.over["destination"].get("trips") else self._zone_destination
@@ -670,6 +670,13 @@ class Model:
             if sample.skipped:
                 sample.yaml["not_imported"] = reasons(sample.skipped)
             self._count(sample_csv.name, sample.rows, sample.skipped, sample.unavailable, sample.remarks)
+            if "sample" in got.yaml and (left := location.left_out_of_the_sample(got, sample)) is not None:
+                how = {k: v for k, v in got.yaml["sample"].items() if k != "spec"} | (
+                    {"leave_out": left} if left else {}
+                )
+                got.yaml["sample"] = how
+                self.line.note = f"draws its sample by its own spec: {sample_csv.name} has no other term or value"
+                return
             # its coefficients in a file of its own: a term is named by its row's label, which the final spec may have too
             sample.yaml |= {"model": f"{self.model}_sample", "coefficients": f"{self.model}_sample.csv"}
             self.folder.add_spec(sample)

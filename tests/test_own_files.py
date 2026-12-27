@@ -15,9 +15,9 @@ MODELS = Path("packages/travel/models")
 
 @pytest.fixture()
 def child(tmp_path):
-    """A project that extends the city, as `choicegraph new` makes it."""
+    """A project that extends the city, as `choicegraph new --extends` makes it."""
     copy_city(tmp_path / "parent")
-    assert main(["new", str(tmp_path / "child"), "--from", str(tmp_path / "parent")]) == 0
+    assert main(["new", str(tmp_path / "child"), "--extends", str(tmp_path / "parent")]) == 0
     return tmp_path / "child"
 
 
@@ -39,13 +39,13 @@ def test_a_file_the_project_has_is_left_as_it_is(child, capsys):
 
 
 def test_a_starters_step_brings_its_spec_and_its_numbers_and_the_rest_stays_the_parents(tmp_path):
-    main(["new", str(tmp_path / "mine"), "--from", "mtc"])
-    names = {p.name for p in own_files.copy(tmp_path / "mine", "school_location").made}
-    assert names == {"school_location.yaml", "school_location.csv"}  # not its sample's spec, nor its logsum's
+    main(["new", str(tmp_path / "mine"), "--extends", "mtc"])
+    names = {p.name for p in own_files.copy(tmp_path / "mine", "trip_destination").made}
+    assert names == {"trip_destination.yaml", "trip_destination.csv"}  # not its sample's spec, nor its logsums'
     ProjectDecl.load(tmp_path / "mine").declarations()
-    sample = own_files.copy(tmp_path / "mine", "school_location_sample")  # by its own name
-    assert [p.name for p in sample.made] == ["school_location_sample.yaml"]
-    assert [p.name for p in sample.had] == ["school_location.csv"]
+    sample = own_files.copy(tmp_path / "mine", "trip_destination_sample")  # by its own name
+    assert [p.name for p in sample.made] == ["trip_destination_sample.yaml"]
+    assert [p.name for p in sample.had] == ["trip_destination.csv"]
     got = own_files.copy(tmp_path / "mine", "accessibility_peak")
     coefficients = next(p for p in got.made if p.name == "accessibility.csv")
     assert got.shared[coefficients] == ["accessibility_offpeak"]

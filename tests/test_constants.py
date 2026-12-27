@@ -123,6 +123,16 @@ def test_a_child_project_overrides_one_name_of_its_parent_and_keeps_the_rest(tmp
     assert rows["constants.bike_limit"] == ("12", str(parent))
 
 
+def test_a_child_changes_one_key_of_a_table_of_its_parent(tmp_path):
+    parent, child = tmp_path / "parent", tmp_path / "child"
+    for folder, text in ((parent, "fare: {bus: 2.5, rail: 4.0}\nwait: {1: 5}\n"), (child, "fare: {bus: 0}\nwait: 3\n")):
+        folder.mkdir()
+        (folder / "constants.yaml").write_text(text)
+    got = constants_file.load([extends.Layer(child, "project.yaml"), extends.Layer(parent, "../parent")])
+    assert got.values == {"fare": {"bus": 0, "rail": 4.0}, "wait": 3}  # a number in a table's place is the number
+    assert got.origins == {"fare": "project.yaml", "wait": "project.yaml"}
+
+
 def test_a_child_that_holds_only_constants_is_a_scenario_of_its_parent(tmp_path):
     parent = named_city(tmp_path / "parent")
     child = tmp_path / "child"

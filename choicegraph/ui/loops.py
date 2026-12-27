@@ -23,7 +23,7 @@ from ..core.packages.runplan import DEFAULT_FLOW, LoopEntry, parse_flows
 from ..errors import SpecError
 from .edits import Change, EditError, change
 from .files import plain, read
-from .step_edits import _children, flow, with_comments
+from .step_edits import _children, flow, ready_for_a_key, with_comments
 
 if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
@@ -228,8 +228,7 @@ def _with_run(text: str, parent: Parent) -> str:
     first, last = _children(parent.text, ())["run"]
     above, below = with_comments(parent.text, first - 1, last)
     block = "".join(parent.text.splitlines(keepends=True)[above:below])
-    head = text if not text or text.endswith("\n") else text + "\n"
-    return head + block + ("" if block.endswith("\n") else "\n")
+    return ready_for_a_key(text) + block + ("" if block.endswith("\n") else "\n")
 
 
 def _without_needless_run(text: str, original: str, parent: Parent | None) -> str:
@@ -241,8 +240,10 @@ def _without_needless_run(text: str, original: str, parent: Parent | None) -> st
     first, last = _children(text, ())["run"]
     above, below = with_comments(text, first - 1, last)
     lines = text.splitlines(keepends=True)
-    out = "".join(lines[:above] + lines[below:])
-    had = plain(original)
+    kept = lines[:above] + lines[below:]
+    while below == len(lines) and kept and not kept[-1].strip():  # it stood last: the blank line above it too
+        kept.pop()
+    out, had = "".join(kept), plain(original)
     return had if out.rstrip("\n") == had.rstrip("\n") else out
 
 

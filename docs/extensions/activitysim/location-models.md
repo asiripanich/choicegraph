@@ -8,19 +8,18 @@ chooses and which link the choice sets (`link: workplace_zone_id`); the project'
 the rest:
 
 ```yaml
-model: workplace_location
+# models/workplace_location.yaml
 unit: persons
 filter: chooser.is_worker
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: workplace_location_sample.yaml}   # SAMPLE_SIZE, SAMPLE_SPEC
+sample: {size: 30}                             # SAMPLE_SIZE
 prepare:
   derived:                                     # the tour columns the mode logsum reads
     tour_purpose: "'work'"
     out_period: "'AM'"
     # ...
-alternatives: [zone]
 utilities:
   - p.dist_0_1 * clip(od.DIST, 0, 1)
   # ... the other distance terms
@@ -32,10 +31,11 @@ The size term's weights by segment (ActivitySim's
 `destination_choice_size_terms.csv`) are rows of the coefficients file, indexed by
 the segment. The mode logsum is the project's tour mode spec, evaluated for each
 chooser and zone; the `prepare:` block supplies the tour columns it reads, as
-ActivitySim's nontour preprocessor does. Each chooser draws 30 zones from the
-sample spec (the same utility without the logsum, ActivitySim's `SAMPLE_SPEC`) and
+ActivitySim's nontour preprocessor does. Each chooser draws 30 zones by the same
+utility without the logsum, which is what ActivitySim's `SAMPLE_SPEC` holds, and
 chooses among them, with ActivitySim's correction for sampling (see
-[sampling alternatives](../../models/spec.md#sampling-alternatives)).
+[sampling alternatives](../../models/spec.md#sampling-alternatives), also for a sample
+with a spec of its own).
 
 School and workplace location use the `location` kind, which adds ActivitySim's
 shadow pricing when the step asks for it (see [location](kinds.md#location) under Kinds).
@@ -63,7 +63,7 @@ segments become coefficients keyed by the segment column, and its `op_skims` and
 tests/data/parking_location):
 
 ```yaml
-model: parking_location_choice
+# models/parking_location_choice.yaml
 unit: trips
 filter: chooser.is_park_eligible            # CHOOSER_FILTER_COLUMN_NAME
 alternatives_from: zones
@@ -74,13 +74,11 @@ prepare:
     parking_segment: >
       where(tour.tour_category == 'mandatory',
         where(person.free_parking_at_work, 'mandatory_free', 'mandatory_pay'), 'nonmandatory')
-alternatives: [zone]
 utilities:
   - p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
   - p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
   - p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
-availability:
-  zone: alt.PARKING_ZONE == 1               # ALTERNATIVE_FILTER_COLUMN_NAME
+availability: alt.PARKING_ZONE == 1         # ALTERNATIVE_FILTER_COLUMN_NAME
 ```
 
 The choice sets the trip's `parking_zone` link; other trips have none (ActivitySim's

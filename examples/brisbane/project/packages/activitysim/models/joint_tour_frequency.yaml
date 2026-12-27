@@ -1,11 +1,9 @@
 # The tours that two or more of a household make together all the way, such as 1_Shop. Taking someone to school or a
 # train is not one. The free hours the members share read their work and school tours, so it runs after their scheduling.
-model: joint_tour_frequency
 type: mnl
 unit: households
 od: {orig: chooser.home_zone_id}
 filter: chooser.num_travel_active > 1
-coefficients: joint_tour_frequency.csv
 files: {jtf_alts: joint_tour_frequency_alternatives.csv}
 prepare:
   python: windows.household_overlaps

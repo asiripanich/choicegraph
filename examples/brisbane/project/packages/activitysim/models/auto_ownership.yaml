@@ -1,9 +1,7 @@
 # How many cars a household owns: 4 stands for four or more.
-model: auto_ownership
 type: mnl
 unit: households
 od: {orig: chooser.home_zone_id}
-coefficients: auto_ownership.csv
 alternatives: [0, 1, 2, 3, 4]
 utilities:
 - p.asc[alt]

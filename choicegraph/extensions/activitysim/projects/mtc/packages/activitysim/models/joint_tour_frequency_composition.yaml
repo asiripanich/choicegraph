@@ -8,13 +8,11 @@
 # SANDAG's households choose when CDAP gave them a joint tour (has_joint_tour); here they choose with
 # participates_in_jtf_model, as MTC's do. package.yaml leaves disaggregate accessibility off, so
 # shopping_accessibility and othdiscr_accessibility are 0.
-model: joint_tour_frequency_composition
 type: mnl
 unit: households
 filter: chooser.participates_in_jtf_model
 alternatives_from: jtfc_alts
 files: {jtfc_alts: joint_tour_frequency_composition_alternatives.csv}
-coefficients: joint_tour_frequency_composition.csv
 prepare:
   python: windows.household_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
@@ -24,13 +22,10 @@ prepare:
     log_time_window_overlap_adult_child: log(1 + time_window_overlap_adult_child)
     shopping_accessibility: 0
     othdiscr_accessibility: 0
-alternatives:
-- alt
-availability:
-  alt: >-
-    not (chooser.num_travel_active_adults < 2 and (alt.party1 == 1 or alt.party2 == 1))
-    and not (chooser.num_travel_active_children < 2 and (alt.party1 == 2 or alt.party2 == 2))
-    and not (chooser.num_travel_active_adults * chooser.num_travel_active_children == 0 and (alt.party1 == 3 or alt.party2 == 3))
+availability: >-
+  not (chooser.num_travel_active_adults < 2 and (alt.party1 == 1 or alt.party2 == 1))
+  and not (chooser.num_travel_active_children < 2 and (alt.party1 == 2 or alt.party2 == 2))
+  and not (chooser.num_travel_active_adults * chooser.num_travel_active_children == 0 and (alt.party1 == 3 or alt.party2 == 3))
 utilities:
   - p.coef_constant_for_shopping_tour * (alt.shopping)
   - p.coef_constant_for_maintenance_tour * (alt.othmaint)

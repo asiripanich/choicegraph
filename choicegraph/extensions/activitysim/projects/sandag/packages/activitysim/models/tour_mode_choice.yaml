@@ -19,10 +19,8 @@
 # stop and rapid bus multipliers of 1), and TNC_SHARED as an ordinary shared ride-hail: in 2022
 # it is only there as a microtransit or neighbourhood electric vehicle (NEV) shuttle. Also
 # the faster, cheaper travel of self-driving cars, which nobody owns in 2022 (av_ownership.yaml).
-model: tour_mode_choice
 type: nested_logit
 unit: tours
-coefficients: tour_mode_choice.csv
 od:
   orig: chooser.origin
   dest: chooser.destination

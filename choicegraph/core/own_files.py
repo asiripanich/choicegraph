@@ -5,7 +5,7 @@ in place of the parent's (core.settings.extends). This copies the files of one s
 CSV with its numbers (its coefficients, or its table of probabilities), as far as they are not the project's own
 already. The other files the spec names (its sample's spec, its logsums, its table of alternatives) stay the parent's,
 and are found there (spec.named_file); a spec among them is copied by its own name, `choicegraph copy
-school_location_sample`.
+trip_destination_sample`.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .._near import near
-from .._yaml import read_yaml
+from .._yaml import model_file, read_yaml, with_names
 from ..errors import SpecError
 from .packages.decl import PackageDecl
 from .steps.package_files import MODELS
@@ -36,7 +36,7 @@ def files_of(pkg: PackageDecl, start: Path) -> list[Path]:
     found = pkg.find(start)
     if found is None:
         return []
-    raw = read_yaml(found) if start.suffix in (".yaml", ".yml") else {}
+    raw = model_file(found)[1] if start.suffix in (".yaml", ".yml") else {}
     probabilities = raw.get("probabilities")
     names = [raw.get("coefficients"), probabilities.get("table") if isinstance(probabilities, dict) else None]
     csvs = [start.parent / name for name in names if isinstance(name, str)]
@@ -62,7 +62,9 @@ def _read_by(pkg: PackageDecl, start: Path) -> list[Path]:
             continue
         out.append(rel)
         if rel.suffix in (".yaml", ".yml"):
-            names = {t.partition("#")[0] for t in _texts(read_yaml(found)) if len(t) < 200}
+            raw = read_yaml(found)
+            texts = _texts(with_names(raw, found) if isinstance(raw, dict) else raw)
+            names = {t.partition("#")[0] for t in texts if len(t) < 200}
             todo += [rel.parent / n for n in sorted(names) if Path(n).suffix and not Path(n).is_absolute()]
     return out
 

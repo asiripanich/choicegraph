@@ -230,6 +230,25 @@ def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):
     assert spec.read_text() == before
 
 
+def test_a_spec_that_names_neither_itself_nor_its_csv_is_shown_and_edited_as_one_that_does(tmp_path):
+    """model: and coefficients: are the file's own name, as the starters leave them."""
+    root = copy_city(tmp_path / "city")
+    models = root / "packages" / "travel" / "models"
+    spec, csv = models / "tour_mode.yaml", models / "tour_mode.csv"
+    lines = spec.read_text().splitlines(keepends=True)
+    bare = "".join(x for x in lines if not x.startswith(("model:", "coefficients:")))
+    assert len(lines) - len(bare.splitlines()) == 2
+    spec.write_text(bare)
+    ws = Workspace(root)
+    model = ws.step("travel.tour_mode")["model"]
+    assert model["coefficients_shown"] == "packages/travel/models/tour_mode.csv" and model["coefficients_owned"]
+    row = next(r for r in model["rows"] if r["name"] == "b_cost")
+    cell = {"line": row["line"], "expect": "b_cost", "column": "value", "value": "-9"}
+    got = ws.edit("travel.tour_mode", None, "set_cells", {"cells": [cell]})
+    assert "\nb_cost,,-9," in csv.read_text() and spec.read_text() == bare
+    assert [c["name"] for g in got["changes"]["groups"] for c in g["items"]] == ["b_cost"]
+
+
 @pytest.fixture
 def app(tmp_path):
     server = App(Workspace(copy_city(tmp_path / "city")), 0, token="t0ken")
@@ -268,13 +287,13 @@ def test_edits_over_http_need_the_token_and_json_and_a_bad_edit_is_a_conflict(ap
 def test_a_term_added_to_a_starters_spec_leaves_the_specs_it_names_where_they_are(tmp_path):
     (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n")
     ws = Workspace(tmp_path)
-    step, sample = "activitysim.workplace_location", "workplace_location_sample.yaml"
+    step, sample = "activitysim.trip_destination", "trip_destination_sample.yaml"
     names = [f["file"] for f in ws.step(step)["files"]]
     got = ws.edit(step, None, "add_term", {"text": "p.b_new * od.DIST"})["step"]
     assert got["error"] is None and got["model"]["owned"] and [f["file"] for f in got["files"]] == names
     assert not any("cannot load" in p or "No such file" in p for p in got["problems"])
     models = tmp_path / "packages" / "activitysim" / "models"
-    assert [p.name for p in models.glob("*.yaml")] == ["workplace_location.yaml"]
+    assert [p.name for p in models.glob("*.yaml")] == ["trip_destination.yaml"]
     shown = ws.step(step, sample)
     assert shown["error"] is None and shown["model"]["terms"] and not shown["model"]["owned"]
     ws.edit(step, sample, "add_term", {"text": "p.b_new * od.DIST"})  # its own copy is the one the run reads

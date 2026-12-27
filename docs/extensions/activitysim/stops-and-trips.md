@@ -42,7 +42,7 @@ rule.
 it ended. The MTC spec is ActivitySim's `trip_destination.csv` with one coefficient
 segment per primary purpose: the detour's distance, the trip purpose's size term and the
 trip mode logsums of both legs (origin to stop, stop to the half tour's end), among 30
-zones drawn from the sample spec. Both logsums use `trip_mode_choice.yaml`, the trip mode
+zones drawn from the sample model. Both logsums use `trip_mode_choice.yaml`, the trip mode
 spec, under two names; the second sets the trip's origin to each zone with
 `logsum_inputs:`. The trip columns the two specs share (the tour's mode, the person's
 value of time, the half tour's end, the origin's density) are in the MTC package's

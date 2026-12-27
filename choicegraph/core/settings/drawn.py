@@ -19,9 +19,7 @@ is what the file of one run says.
 
 from __future__ import annotations
 
-import fnmatch
 import hashlib
-import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -38,16 +36,14 @@ from ..packages.depends import ALL
 from ..tables.constants import Constants
 from ..world.catalog import Scaling, parse_catalog
 from . import coefficient_rows, options
-from .coefficient_rows import Cell
+from .coefficient_rows import OFF, Cell
 from .project_decl import ProjectDecl
 from .ranges import Value
 from .studies import COEFFICIENTS, CONSTANTS, SKIMS, Study, Varied
 
 if TYPE_CHECKING:
     from ..lint.graph import SystemGraph
-
-OFF = 999.0  # a coefficient at -999 or 999, or beyond, switches an alternative off: it never varies
-_KEYED = re.compile(r"\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*")
+    from ..packages.decl import PackageDecl
 
 Draws = Mapping[str, Value]  # input -> what a run drew (core.settings.ranges.Range.drawn)
 
@@ -82,14 +78,19 @@ class Changes:
     skims: list[tuple[Varied, list[str]]] = field(default_factory=list)  # each entry, and the skims it fits
     named: Collection[str] | None = None  # the skims of the project's store; None: it is not made yet
     places: dict[tuple[str, str], tuple[str, Path]] = field(default_factory=dict)  # model, coefficient -> package, file
+    rows: dict[str, dict[tuple[str, str], float]] = field(
+        default_factory=dict
+    )  # the scenario's, {(name, index): value}
 
     @classmethod
     def of(cls, study: Study, decl: ProjectDecl, skims: Collection[str] | None) -> Changes:
         """skims: the names of the skims in the store that the runs read, None while it is not made (skims: is then
         not checked)."""
         numbers: list[Number] = []
-        cells = _cells(study, decl)
-        before = _cells(study, replace(decl, scenario=None)) if decl.scenario and decl.scenario.coefficients else cells
+        packages = _packages(study, decl)
+        cells = _cells(study, decl, packages)
+        base = replace(decl, scenario=None)
+        before = _cells(study, base, _packages(study, base)) if decl.scenario and decl.scenario.rows else cells
         for entry in study.varied:
             if entry.heading == CONSTANTS:
                 numbers += _constants(entry, decl)
@@ -101,6 +102,9 @@ class Changes:
         _once(numbers)
         places = {(model, c.name): (c.package, c.file) for model, mine in cells.items() for c in mine}
         out = cls(study, decl, numbers, named=skims, places=places)
+        if decl.scenario is not None:
+            for pkg in packages:
+                out.rows |= coefficient_rows.written(decl.coefficient_rows, decl.with_named(pkg), decl.scenario.label)
         entries = [e for e in study.varied if e.heading == SKIMS]
         if entries and not decl.skims:
             raise SpecError(f"{entries[0].where}: project.yaml names no skims:")
@@ -232,18 +236,15 @@ class Changes:
     def _scenario_rows(self, drawn: bool) -> dict[str, dict[tuple[str, str], float]]:
         """The rows that the scenario changes, model -> {(name, index): value}. drawn: without those that a run draws
         by another model's name for the same number, as a number is given once."""
-        scenario = self.decl.scenario
-        if scenario is None:
-            return {}
         by: dict[tuple, tuple] = {}  # a row of a file -> the model and the name that the study varies it by
         for number in self.numbers if drawn else ():
             if number.cell is not None:
                 c, bare = number.cell, number.cell.name.rpartition(".")[2]
                 by |= {(c.package, c.file, bare, index): (number.entry.model, c.name) for index in c.rows}
         out: dict[str, dict[tuple[str, str], float]] = {}
-        for model in scenario.coefficients:
+        for model, rows in self.rows.items():
             mine = out.setdefault(model, {})
-            for name, index, value in scenario.coefficient_changes(model).iter_rows():
+            for (name, index), value in rows.items():
                 index = "/".join(key_text(k.strip()) for k in index.split("/"))
                 place = (*self.places.get((model, name), ()), name.rpartition(".")[2], index)
                 if by.get(place, (model, name)) == (model, name):
@@ -305,10 +306,7 @@ def _by_code(constant: object) -> object:
 
 def _split(entry: Varied) -> tuple[str, str | None]:
     """name[key/key] as its name and what is in the brackets."""
-    found = _KEYED.fullmatch(entry.what)
-    if found is None:
-        raise SpecError(f"{entry.where}: is a name, or name[key]")
-    return found[1], found[2]
+    return coefficient_rows.split(entry.what, entry.where)
 
 
 def _checked(entry: Varied, found: list[Number], decl: ProjectDecl) -> list[Number]:
@@ -365,15 +363,22 @@ def _set_by(entry: Varied, decl: ProjectDecl, key: tuple[str, str], what: str) -
     )
 
 
-def _cells(study: Study, decl: ProjectDecl) -> dict[str, list[Cell]]:
+def _packages(study: Study, decl: ProjectDecl) -> list[PackageDecl]:
+    """The project's packages, where the study or the scenario changes a coefficient."""
+    if any(e.heading == COEFFICIENTS for e in study.varied) or (decl.scenario is not None and decl.scenario.rows):
+        return [decl.load_package(name) for name in decl.packages]
+    return []
+
+
+def _cells(study: Study, decl: ProjectDecl, packages: list[PackageDecl]) -> dict[str, list[Cell]]:
     """The coefficients of each model that the study varies, and of each that the scenario changes."""
     at: dict[str | None, str] = {e.model: e.where for e in study.varied if e.heading == COEFFICIENTS}
     if not at:
         return {}
-    packages = [decl.load_package(name) for name in decl.packages]
     whose = {step.label: pkg for pkg in packages for step in pkg.models}
     out = {}
-    for model in dict.fromkeys([*at, *(decl.scenario.coefficients if decl.scenario is not None else ())]):
+    changed = [named.model for named in decl.scenario.rows] if decl.scenario is not None else []
+    for model in dict.fromkeys([*at, *changed]):
         if model in whose:
             out[model] = coefficient_rows.cells(whose[model], model)
         elif model in at:
@@ -383,15 +388,7 @@ def _cells(study: Study, decl: ProjectDecl) -> dict[str, list[Cell]]:
 
 def _coefficients(entry: Varied, cells: list[Cell], before: set[Cell], decl: ProjectDecl) -> list[Number]:
     """before: the cells without the scenario."""
-    name, keys = _split(entry)
-    mine = [c for c in cells if _fits(name, c.name)]
-    if not mine:
-        have = sorted({c.name for c in cells})
-        raise SpecError(f"{entry.where}: {entry.model} has no coefficient {name}{closest(name, have)}")
-    found = [c for c in mine if keys is None or _keys_fit(keys, c)]
-    if not found:
-        some = ", ".join(c.shown for c in mine[:4])
-        raise SpecError(f"{entry.where}: no row fits [{keys}]; {name} has {some}{' ...' if len(mine) > 4 else ''}")
+    found = coefficient_rows.fitting(cells, entry.what, str(entry.model), entry.where)
     if not (entry.range.percent or entry.range.around):
         given = next((c for c in found if c not in before), None)
         if given is not None:
@@ -405,18 +402,6 @@ def _coefficients(entry: Varied, cells: list[Cell], before: set[Cell], decl: Pro
     if not on and decl.scenario is None:
         raise SpecError(f"{entry.where}: is at {found[0].value:g}, which switches an alternative off")
     return _checked(entry, on, decl)
-
-
-def _fits(pattern: str, value: str) -> bool:
-    """Whether a part of a pattern takes a value: * any text, a|b either."""
-    return any(fnmatch.fnmatchcase(value, p.strip()) for p in pattern.split("|"))
-
-
-def _keys_fit(pattern: str, cell: Cell) -> bool:
-    """Whether [key/key], the last one the alternative of a coefficient that differs by alternative, takes a cell."""
-    keys = [k for k in (*cell.index.split("/"), cell.alt) if k]
-    parts = [p.strip() for p in pattern.split("/")]
-    return len(parts) == len(keys) and all(_fits(p, k) for p, k in zip(parts, keys))
 
 
 def _option(entry: Varied, decl: ProjectDecl) -> Number:

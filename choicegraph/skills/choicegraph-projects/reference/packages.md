@@ -3,12 +3,13 @@
 # Projects and packages
 
 **A project is a folder; `project.yaml` says what runs and which files to read, and packages hold the
-models.** Most projects are a few lines of `project.yaml` that extend a starter and change what they need.
+models.** [`choicegraph new`](https://cg.amarin.dev/stable/cli.html#new) makes one with every model of a starter in it, for you to change.
 
 **Coming from ActivitySim:** `project.yaml` does the job of `settings.yaml`, a package does the job of a configs
 folder, and `extends:` does the job of laying several `-c` folders over each other. This machine's folders,
 memory and cores go in [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not in `project.yaml`, so a project runs the same
 on any machine.
+
 
 ## Projects
 
@@ -24,7 +25,8 @@ inputs:
   persons:    {file: persons, rename: {PERID: person_id}}
 ```
 
-That is a whole project. The other keys are there when you need them:
+The other keys are there when you need them, and [`choicegraph new`](https://cg.amarin.dev/stable/cli.html#new) writes the most common ones into a new
+`project.yaml` as comments:
 
 | you want | write |
 | --- | --- |
@@ -32,11 +34,14 @@ That is a whole project. The other keys are there when you need them:
 | other random draws | `seed: 7` (0 when left out) |
 | draws as ActivitySim makes them | [`method: monte_carlo`](#how-choices-are-drawn) |
 | demand and supply to repeat until they settle | [`loop:` in `run:`](#the-order-of-the-run) |
-| to change one step | [`steps:`](#changing-one-step) |
-| to change a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
-| to start from another project | [`extends:`](#extending-another-project) |
+| to change one step, and leave its file as it is | [`steps:`](#changing-one-step) |
+| to change a few coefficients, and leave their CSV as it is | [`coefficients:`](#changing-a-few-coefficients) |
+| to read what you don't change from another project | [`extends:`](#extending-another-project) |
 | to keep the reasons as the run goes ([`explain`](explain.md) needs them only for a few models) | [`save: {reasons: 1%}`](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
 | to carry a long run on from a step | [`save: {checkpoints: all}`](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) |
+| to go on without a household that has no possible choice | [`skip_failed_households: 0.01%`](https://cg.amarin.dev/stable/models/spec.html#when-a-chooser-can-t-choose) |
+| to load more data with your own Python, after `inputs:` | `data: load.py:more`, a function `more(world, packages)` in a file of the project |
+| a value that your own Python reads | `options: {limit: 3}`, and `--option limit=5` for one run |
 | this machine's folders, memory and cores | [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not project.yaml |
 
 ### The order of the run
@@ -129,53 +134,47 @@ chunk size.
 
 `skims:` names the run's skim store (see [the skims catalog](https://cg.amarin.dev/stable/skims.html)).
 
-### Extending another project
+### Changing the models
 
-A project that differs from another in a few files names it as its parent and holds only
-those files:
+A project that `choicegraph new` made has its own models, so change them where they stand:
 
-```yaml
-extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base
-run: [aequilibrae, activitysim]
-inputs:                         # the starter's entries stay; this one is added
-  links: {file: network/links}
-```
+| to change | edit |
+| --- | --- |
+| a coefficient | the CSV beside the model, such as `packages/activitysim/models/tour_mode_choice.csv` |
+| a term, or who has an alternative | the model, [`tour_mode_choice.yaml`](https://cg.amarin.dev/stable/models/spec.html) |
+| a setting of a step | the keys at the top of the same file ([which there are](#packages)) |
+| which steps run | the names in `packages/activitysim/package.yaml` |
+| a fixed number, such as a cost per mile | [`constants.yaml`](inputs.md#constants) |
+| a column of a table | `packages/activitysim/entities.yaml` |
 
-A parent may extend another, a cycle is an error, and there is one parent, not a stack of
-folders named on the command line. Without a `name:`, a project is named like its folder. Three things come from the parents:
+Put the project in Git before you start, and `git diff` shows what you changed. To try a change without touching these files,
+write it in `project.yaml`: `steps:` changes one step, and `coefficients:` a few values. A
+[scenario](scenarios.md) takes `coefficients:` too.
 
+#### A model that your region does not have
 
+Take its name out of `package.yaml`. School escorting, for one, is the stage `school_escorting:` and the three other names
+that start with `school_escort_`. The files in `models/` can stay: a model that no list names does not run.
 
-- **project.yaml.** A key the child writes replaces the parent's whole, except `options:`,
-  `inputs:` and `fetch:`, which merge by key (the child's entry wins, and a new entry loads after the
-  parent's), and `steps:` (below), where the child's change of a step applies after the parent's.
-  `coefficients:` (below) adds up in the same way. There is no other deep merge, and a key no loader reads is
-  still an error.
-- **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
-  parent's, then in the installed extension, and the first match is used. A child that writes
-  `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
-  The files a spec names (`coefficients:`, `sample:`, `logsums:`, `files:`, a probabilities table) are looked up the
-  same way, so a child that changes one term copies that one spec.
-  The one exception is `entities.yaml`: every folder's file is used, and each **adds** to the ones
-  below it. The keys must agree, the columns, derived columns, links and checks are combined, and a
-  column two files declare must say the same in both. So a project adds its region's columns to the
-  tables of the extension's `entities.yaml` (as the starters do in `packages/activitysim/entities.yaml`)
-  without copying the extension's file. `lint` lists the columns a file adds.
-- **constants.yaml.** Every project's file in the chain is used, and a name the child writes
-  replaces the parent's value for that name (the nearest project wins, name by name). A child
-  changes `c.costPerMile` by writing that one line, and a scenario is a child that does so.
+When a step that stays reads a column that the model made, `lint` names the column and the first step that reads it, once
+your input files are there. Free parking at work is such a model: mode choice reads its column `free_parking_at_work`. Give
+the column in one of these ways:
+
+- one value for everybody: in `entities.yaml`, move the column from `attrs:` to `derived:`, as `free_parking_at_work: 'False'`,
+- a column of your persons file,
+- [a step of your own](https://cg.amarin.dev/stable/models/write-your-own-step.html) that writes it.
 
 #### Changing one step
 
-To change a step, take it out, move it or add one, a project doesn't copy the package's `package.yaml`. It
-names the step under `steps:` in `project.yaml`, as `package.yaml` lists it, with what changes:
+Change its file, or the list in `package.yaml`. To leave those as they are, or in a project that
+[extends](#extending-another-project) another and has neither, name the step under `steps:` in `project.yaml`, with what
+changes:
 
 ```yaml
-extends: activitysim/mtc
 steps:
   school_location: {shadow_pricing: null}          # null takes a setting out: no shadow prices
   trip_scheduling: {with: {max_iterations: 50}}    # the step's other settings stay
-  free_parking: null                               # take the step out of the run
+  write_trip_matrices: null                        # take the step out of the run
   cdap: {after: vehicle_type_choice}               # move it
   my_tour_purpose: {after: mandatory_tour_frequency}   # not in package.yaml: this adds it
 ```
@@ -188,11 +187,11 @@ key, a list or a value replaces, and `null` deletes the key (JSON merge patch). 
 not have is refused, since it is misspelt or does nothing; `chunk_mb: null` is a value, and the step then takes all its
 rows at once. The step is then checked as if its file had said so. `shadow_pricing:` changes how the spec's prices are found (`method:`,
 `max_iterations:` and the [other settings](https://cg.amarin.dev/stable/models/shadow-pricing.html)); what they fit, and the rest of
-the spec, a project changes in its own copy of the file, which [`choicegraph copy STEP`](https://cg.amarin.dev/stable/cli.html#copy) makes. `examples/mtc_small` takes shadow pricing out of the starter's two location
+the spec, change in the file only. `examples/mtc_small` takes shadow pricing out of the starter's two location
 models this way.
 
-- **Take a step out:** `null` instead of a mapping. A step that others read is then a `lint` problem
-  ("nothing writes ..."), not a refusal, so you can take it out and add your own.
+- **Take a step out:** `null` instead of a mapping. When other steps read a column that it made, `lint` names the
+  column and the first step that reads it ([what to do then](#a-model-that-your-region-does-not-have)).
 - **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <stage>`.
   It runs in the stage of where it lands. A step moves only within its package; `run:` orders the packages
   and stages, and `stage:` stays `package.yaml`'s.
@@ -204,36 +203,94 @@ models this way.
 
 #### Changing a few coefficients
 
-To change some values of a model, a project doesn't copy its coefficients CSV. It names a CSV with only the changed
-rows, in the format of a [scenario's](scenarios.md#write-one):
+The values of a model stand in the CSV beside it, so change the number there. To leave the CSV as it is, or in a project that
+[extends](#extending-another-project) another and doesn't have it, write the few new values in `project.yaml`:
 
 ```yaml
-extends: activitysim/mtc
 coefficients:
-  tour_mode_choice: coefficients/tour_mode.csv    # a path in this project's folder
+  tour_mode_choice:
+    coef_ivt[work]: -0.02                       # name[index]
+    walk_light_rail_ASC[*/WALK_LRF]: 1.2        # the alternative is the last key; * is any key, a|b either
+  workplace_location: coefficients/work.csv     # many: a CSV of only the changed rows, in this project's folder
 ```
 
-```csv
-name,index,value
-walk_ferry_ASC,eatout/WALK_LRF,1.2
-coef_age010_trn_multiplier,eatout,0.1
+`lint` says what goes over the CSV beside a model, so that nobody takes that CSV for the last word:
+
+```text
+project.yaml:31: coefficients.tour_mode_choice: 2 values over tour_mode_choice.csv: coef_ivt[work] -0.0134 -> -0.02,
+walk_light_rail_ASC[*/WALK_LRF] 10 numbers -> 1.2
+project.yaml:33: coefficients: changed rows go over the CSV beside the model: workplace_location (1 row of coefficients/work.csv)
 ```
 
-- **`index` is the row's whole index**, with the alternative last when the coefficient differs by alternative.
-- **Every step that reads the CSV gets the rows**, so tour mode choice and the logsum that work location takes from it
+- **A value is for numbers that the model's CSV has**, named as in a [study](studies.md#what-can-vary). A name alone is
+  its one number; when it has several, name one or write `coef_ivt[*]` for all of them. `*` leaves a -999, which switches
+  an alternative off, as it is. Between `{` and `}` a name with brackets needs quotes: `{"coef_ivt[work]": -0.02}`.
+- **A CSV of changed rows** has the columns `name`, `index` and `value`, and may add a row. It is the place for more than
+  about ten values: `lint` says so when a model has more in YAML. `index` is the row's whole index, with the alternative
+  last when the coefficient differs by alternative:
+
+  ```csv
+  name,index,value
+  walk_ferry_ASC,eatout/WALK_LRF,1.2
+  coef_age010_trn_multiplier,eatout,0.1
+  ```
+
+  `file:` names one beside values: `workplace_location: {file: coefficients/work.csv, mode_logsum: 0.4}`.
+- **Every step that reads the CSV gets the changes**, so tour mode choice and the logsum that work location takes from it
   stay the same model. The model that draws a location model's sample is reached as `sample.<name>`, when it has a CSV
   of its own.
-- **Along `extends:`** the parent's rows apply first, the child's over them and a scenario's last, cell by cell,
-  also when they name different models that read the same CSV. `tour_mode_choice: null` drops the parent's rows for that
-  name. A parent's rows count too when the child does not list their model. Rows for a package that the child does not run
+- **Along `extends:`** the parent's changes apply first, the child's over them and a scenario's last, cell by cell,
+  also when they name different models that read the same CSV. `tour_mode_choice: null` drops the parent's changes for that
+  name. A parent's count too when the child does not list their model. Changes for a package that the child does not run
   are an error; drop them with `null`.
 - **A row for several keys** (`work|school`) is one row, and takes those keys out of the rows that had them.
-- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name. A key that no row of
-  the coefficient has (`lwo` for `low`) is added as a new row, and `lint` and the run's first lines note it with the nearest key.
+- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name. So is a value for a key
+  that no row has (`lwo` for `low`). A CSV of changed rows adds such a key as a new row, and `lint` and the run's first
+  lines note it with the nearest key.
 - A saved run's `config/` holds the whole CSV with the changes in.
 
-A calibrated project is such a project. For a policy to compare with a base run, use a
-[scenario](scenarios.md): it changes coefficients the same way and keeps the base's households and seed.
+### Extending another project
+
+A project can also hold only what differs from another, such as one variant of your model, or
+[a survey](estimation.md#estimate-a-model) to fit it to. It names the other as its parent:
+
+```yaml
+extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base
+run: [aequilibrae, activitysim]
+inputs:                         # the starter's entries stay; this one is added
+  links: {file: network/links}
+```
+
+[`choicegraph new NAME --extends PARENT`](https://cg.amarin.dev/stable/cli.html#new) makes one, and [`choicegraph copy STEP`](https://cg.amarin.dev/stable/cli.html#copy) brings one
+model's files into it, to edit there. The project reads the rest from its parent each time, so later changes to the parent
+reach it. They don't reach a full copy.
+
+A parent may extend another, a cycle is an error, and there is one parent, not a stack of
+folders named on the command line. Without a `name:`, a project is named like its folder. Three things come from the parents:
+
+
+
+- **project.yaml.** Five keys hold only what the child changes, and the rest of the parent's stays: `options:`,
+  [`inputs:`](inputs.md#over-another-project), [`fetch:`](inputs.md#say-where-the-files-come-from),
+  [`steps:`](#changing-one-step) and [`coefficients:`](#changing-a-few-coefficients). In `inputs:` and `steps:` that goes for
+  the keys inside an entry too, and `null` takes a key or a whole entry out. Any other key the child writes replaces the
+  parent's whole, and a key no loader reads is still an error.
+- **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
+  parent's, then in the installed extension, and the first match is used. A child that writes
+  `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
+  The files a spec names (`coefficients:`, `sample:`, `logsums:`, `files:`, a probabilities table) are looked up the
+  same way, so a child that changes one term copies that one spec.
+  The one exception is `entities.yaml`: every folder's file is used, and each **adds** to the ones
+  below it. The keys must agree, the columns, derived columns, links and checks are combined, and a
+  column two files declare must say the same in both. So a project adds its region's columns to the
+  tables of the extension's `entities.yaml` (as the starters do in `packages/activitysim/entities.yaml`)
+  without copying the extension's file. `lint` lists the columns a file adds.
+- **constants.yaml.** Every project's file in the chain is used, and a name the child writes
+  replaces the parent's value for that name. Of a table it writes only the keys that change:
+  `fare_factor: {bus: 0.0}`. A child changes `c.costPerMile` by writing that one line, and a scenario does the same.
+
+For a policy to compare with a base run, use a [scenario](scenarios.md) instead: it changes coefficients the same way and
+keeps the base's households and seed.
 
 Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
 the project replaces and the files it adds and the steps it changes, and say when a file is the same as the one it
@@ -394,7 +451,7 @@ steps:
 ```yaml
 # packages/activitysim/models/accessibility_peak.yaml
 use: accessibility                        # the extension's model, under a name of its own
-# and the spec: model: accessibility_peak, ...
+# and the spec: unit: zones, ...
 ```
 
 The step runs as a model step with the extension's `as:`, `link:`, `kind:` and
