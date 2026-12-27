@@ -117,10 +117,17 @@ folder that is deleted when the run ends with `--no-save`:
 ```text
 runs/base/state/log/choices/iteration=0/model=tour_mode/part.parquet     # one file for each model
 runs/base/state/log/reasons/iteration=0/model=tour_mode/part.parquet
+runs/base/state/log/read/iteration=0/model=work_schedule/part.parquet    # what a later step changed
+runs/base/state/log/windows/iteration=0/model=travel.escort/part.parquet # time windows a Python step wrote
 runs/base/state/log/models.json, skims.parquet
 runs/base/state/log/demand.parquet, shadow_rounds.parquet
 runs/base/outputs/loop.parquet
 ```
+
+`read` and `windows` are there for [models that choose in rounds](../models/call.md#models-that-choose-in-rounds), so that
+`explain` can go through their rounds again. `read` has the columns of its tours that such a model reads and that a later step writes again, such as
+the tours' numbers after more tours are made. `windows` has the time windows that a step wrote with `step.timetable`. In 100,000
+households of the Brisbane example they take 0.7 MB beside 26 MB of choices. A run with no such step has neither.
 
 `iteration` is the skim version the step read: 0 for the skims from the
 catalog, 1, 2, ... for versions a demand-supply loop wrote. When a model runs again,

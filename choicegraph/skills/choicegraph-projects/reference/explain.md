@@ -129,6 +129,10 @@ adds a note when some differ, or when a choice can't be made again:
 
 - **A later step changed a column the model reads.** The note counts the choices this touches. For
   the others the answer is exact. `--detail` names the columns and the steps that wrote them.
+  Joint tour frequency and composition are such models: they read the hours that a household's people have free together, and the
+  tours made after them take some of those.
+- **Tour start and end times are exact**, though later steps change what these models read: the run
+  [keeps it](https://cg.amarin.dev/stable/concepts/choice-log.html#on-disk). This needs a run made with choicegraph 0.3 or later.
 - **Shadow prices of the `simulation` method**, which closes zones as they fill up. A run keeps only the prices it ended
   with, so such a model is explained without them.
 
