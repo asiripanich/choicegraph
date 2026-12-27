@@ -1760,6 +1760,29 @@ def test_a_mean_of_a_group_the_data_has_none_of_is_left_out_too(city, capsys):
     assert len(shown["rows"]) == len(shown["left_out"]) == 1
 
 
+@pytest.mark.parametrize("skip", [True, False])
+def test_a_calibration_goes_on_without_the_choosers_that_a_run_goes_on_without(city, capsys, skip):
+    """skip_failed_households takes their households out; allow_zero_probs leaves their tours without a mode."""
+    model, project = city / "packages" / "travel" / "models" / "tour_mode.yaml", city / "project.yaml"
+    text = (
+        model.read_text()
+        .replace("< 999\n", "< 999 and od.dist > 9\n  shared_ride: hh.cars > 0\n")
+        .replace("od.dist <= 12", "od.dist <= 6")
+    )
+    model.write_text(text if skip else "allow_zero_probs: true\n" + text)
+    if skip:
+        project.write_text(project.read_text() + "skip_failed_households: 10%\n")
+    assert main(["run", str(city), "--name", "plain", "-q", *OPT]) == 0
+    run = choicegraph.load(city / "runs" / "plain")
+    p, tours = run.model("tour_mode").probabilities(), run.view("tours").height
+    assert (p["key"].n_unique() == tours) == skip  # all that are left chose, or some have no mode
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    rows = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
+    shares = dict(p.group_by("alternative").agg(pl.col("prob").sum() / tours).iter_rows())
+    assert rows["before"].to_list() == pytest.approx([shares[mode] for mode in rows["row"]])
+
+
 def test_a_count_on_a_sample_is_held_to_the_samples_share_of_its_target(city, capsys, monkeypatch):
     # tours by mode as counts of every household, from a run of them all; the calibration runs "half" of them (the
     # test city makes its households itself, so the sample's share is given here)

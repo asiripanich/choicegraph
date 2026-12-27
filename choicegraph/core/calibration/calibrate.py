@@ -2066,6 +2066,7 @@ def _walk(
         else:
             project.finish()
             finished = True
+        _without_stranded(project, call)
         _bound(call)
         if before is not None:
             assert d.makes is not None
@@ -2079,6 +2080,20 @@ def _walk(
         else:
             project._run_on_to(stop)
     return calls, chosen
+
+
+def _without_stranded(project: "Project", call: Any) -> None:
+    """Leave out of the call the choosers that its step went on without: those with no available alternative
+    (allow_zero_probs), and every chooser of the households it skipped (skip_failed_households)."""
+    went_on = bool(project._skip.skipped) or getattr(call.spec, "allow_zero_probs", False)
+    if not went_on or call._replayed or call._prepared is None or call.spec.name not in project.log.models:
+        return
+    data, rows, alternatives = call._prepared
+    chose = project.log.choices(call.spec.name, run=project.run_id, columns=["key"])["key"]
+    there = _keys(project, call.spec.choosers)
+    kept = rows.filter(pl.col(call._key).is_in(chose.implode()) & pl.col(call._key).is_in(there))
+    if kept.height < rows.height:
+        call.__dict__["_prepared"] = data.with_choosers(call.spec.choosers, kept), kept, alternatives
 
 
 def _made_rows(project: "Project", table: str, call: Any, before: np.ndarray) -> pl.DataFrame:

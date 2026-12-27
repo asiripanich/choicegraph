@@ -45,6 +45,8 @@ can change between releases, and no compatibility shims are kept.
   "21 of 28 target rows inside (every calibrated target row is inside its tolerance)".
 - **`choicegraph calibrate NAME --resume` sees a summary that `watch:` or `objective: false` names only now, or that was changed.** The first pass had not run far enough
   to show it, so the report left it out, or gave it no values before, without a word. The calibration now starts over from the best shifts, and says so.
+- **`choicegraph calibrate` goes on without the choosers that a run goes on without**: those with no available alternative in a model with `allow_zero_probs: true`, and
+  the households that `skip_failed_households:` leaves out. It stopped at the first pass, where `choicegraph run` went on.
 
 ## 0.3.1 (2026-12-27)
 
