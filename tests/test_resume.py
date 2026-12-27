@@ -589,6 +589,22 @@ def test_a_table_that_only_later_steps_read_from_a_file_beside_the_spec_may_chan
     assert not resumed.view("households").equals(before)
 
 
+def test_a_random_draw_that_is_declared_otherwise_is_refused(cars, tmp_path):
+    """The checkpoint has the draws made as the run started."""
+    edit(cars / "packages" / "travel" / "entities.yaml", "{normal: luck}", "{uniform: luck}")
+    with pytest.raises(SpecError, match="the draw: of households.luck changed. A run reads its tables as it starts"):
+        choicegraph.resume(tmp_path / "ck")
+
+
+def test_a_column_of_the_inputs_that_the_checkpoint_did_not_take_in_is_refused(cars, tmp_path):
+    travel = cars / "packages" / "travel"
+    edit(travel / "entities.yaml", "{income: ,", "{income: , size: , other: ,")
+    choicegraph.resume(tmp_path / "ck").finish()  # which no step reads
+    edit(travel / "models" / "car.yaml", "/ chooser.income", "/ chooser.size")
+    with pytest.raises(SpecError, match="it has no households.size, new in the project, which car reads. A run reads"):
+        choicegraph.resume(tmp_path / "ck")
+
+
 def test_steps_that_changed_before_the_checkpoint_are_refused(city, tmp_path):
     ck = checkpoint(city, tmp_path, "accessibility")
     package = city / "packages" / "travel" / "package.yaml"

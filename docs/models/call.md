@@ -301,7 +301,9 @@ $ choicegraph run --from runs/ck --out runs/rest
   checkpoint is refused too, and so is a package added to `run:` that declares a table or a column the checkpoint does
   not have, as a run reads its tables when it starts (one that declares none runs with the rest), and a setting of the whole run in `project.yaml`, such as `seed:`,
   `method:`, `options:`, `inputs:` or `skims:`, unless the command gave it.
-- **Not covered:** what `entities.yaml` declares, and what is in the input data. After an edit to a derived column the
+- **What only a new run can take in is refused too**, as a run reads its tables when it starts: a column or a link that
+  `entities.yaml` declares since and that a step reads from the inputs, and another [`draw:`](inputs.md) of a column.
+- **Not covered:** the rest of what `entities.yaml` declares, and what is in the input data. After an edit to a derived column the
   resume runs, and [`choicegraph status`](../cli.md#status) lists the saved steps that read the column as it was, or may have. A skim store that was changed or made again, and a
   skim version that the run wrote and that is gone or differs, are a warning, not a refusal.
 - **What the run keeps** is up to `project.yaml` as it is now ([`save:`](../concepts/packages.md#what-a-run-keeps)),

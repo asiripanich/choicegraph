@@ -35,6 +35,7 @@ steps before that either, unless nothing they read was edited.
     run.json state.constants {"steps": {"<package>.<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
     run.json state.tables   {"<package>.<step label>": {"<table>": "<hash>"}}  (not checked on resume; read by status)
     run.json state.writes   {"<package>.<step label>": ["<table>.<column>"]}  (read by status)
+    run.json state.draws    {"<table>.<column>": "<normal or uniform> <name>"}
     run.json state.plan     the run plan: the step ids (package.label) in order, and each loop's first and last step
 
 More are read by `compare` and `study` alone, which put two runs side by side, with state.constants declared, the
@@ -77,6 +78,7 @@ if TYPE_CHECKING:
 
 NOT_SET, HASH = "not set", "sha256 "
 CHANGED, GONE, NEW = "changed", "is gone", "is new"  # what files_changed says of a file
+FROM_START = "A run reads its tables as it starts: run the project from its start"
 
 
 def sha256_of(path: Path) -> str:
@@ -366,6 +368,7 @@ def record(project: Project) -> dict:
         "writes": {key: m.writes for key, m in made.items() if not m.early},
         "plan": runplan.saved(project.declarations, project.plan),
         "declared": tables,
+        "draws": _draws(project),
         "changed": _changed_by_scenario(project),
         "summaries": summaries_digest(project.declarations.packages.values()),
     }
@@ -476,12 +479,11 @@ def check(project: Project, saved: dict, folder: Path) -> None:
     project._made.update(_now_known(models, saved, ran))
 
 
-def check_packages(project: Project, had: Collection[str], folder: Path) -> None:
-    """Refuse to carry on with packages that the project's run: has got since when they declare a table or a column that
-    the run has not: it is read from the inputs, as a run starts. had: the packages the run had."""
+def check_tables(project: Project, had: Collection[str], saved: dict, folder: Path) -> None:
+    """Refuse to carry on when the project declares a table, a column or a random draw that the tables of the checkpoint do
+    not have so: they are read from the inputs, and drawn, as a run starts. Of a package that the project's run: has got
+    since, all that it declares; of the others, what a step reads before one writes it. had: the packages the run had."""
     new = [project.declarations.packages[name] for name in project.packages if name not in had]
-    if not new:
-        return
     rows, links = project.world._rows, project.world._links
     made = {table for t in project.graph.touched for table, column in t.writes if column == ALL}
     lacks = []
@@ -494,9 +496,27 @@ def check_packages(project: Project, had: Collection[str], folder: Path) -> None
     if lacks:
         raise SpecError(
             f"cannot resume {folder}: it has no {', '.join(dict.fromkeys(lacks))}, which "
-            f"{and_([pkg.name for pkg in new])}, new in the project's run:, declare{'s' * (len(new) == 1)}. A run reads its "
-            "tables as it starts: run the project from its start"
+            f"{and_([pkg.name for pkg in new])}, new in the project's run:, declare{'s' * (len(new) == 1)}. {FROM_START}"
         )
+    needs = [n for n in project.graph.needs if n.entity in rows and n.column not in rows[n.entity].columns]
+    if needs:
+        raise SpecError(
+            f"cannot resume {folder}: it has no {', '.join(n.name for n in needs)}, new in the project, which "
+            f"{needs[0].first} reads. {FROM_START}"
+        )
+    was, now = saved.get("draws"), _draws(project)
+    if was is None:  # a run from before these were kept
+        return
+    filled = [table for table, df in rows.items() if df.height]
+    changed = [n for n in sorted({*was, *now}) if n.partition(".")[0] in filled and was.get(n) != now.get(n)]
+    if changed:
+        raise SpecError(f"cannot resume {folder}: the draw: of {and_(changed)} changed. {FROM_START}")
+
+
+def _draws(project: Project) -> dict[str, str]:
+    """{"<table>.<column>": what its draw: says}."""
+    tables = project.declarations.entities.items()
+    return {f"{t}.{name}": " ".join(c.draw) for t, e in tables for name, c in e.attrs.items() if c.draw is not None}
 
 
 def read_files_again(project: Project, saved: dict) -> None:

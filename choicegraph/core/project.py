@@ -1432,7 +1432,7 @@ class Project:
                     f"resume that: the loop then runs from its start"
                 )
             saved_resume.check(project, meta["state"], folder)
-            saved_resume.check_packages(project, meta["packages"], folder)
+            saved_resume.check_tables(project, meta["packages"], meta["state"], folder)
         except Exception:
             if temporary:
                 discard(into)

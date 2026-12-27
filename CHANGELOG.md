@@ -51,6 +51,9 @@ can change between releases, and no compatibility shims are kept.
 - **`choicegraph run --from` reads an edited alternatives file.** After an edit to a table that a spec names under `files:`, such as the
   vehicle types or the hours of a tour, `status` listed the right steps, but `run --from` and `choicegraph.resume` made them again with the table as it
   was, and said nothing.
+- **`choicegraph run --from` refuses an edit to `entities.yaml` that only a new run can take in**: another `draw:` of a column, where the
+  steps were made again with the old random numbers and nothing said so, and a new column of the inputs that a step reads, which stopped the run
+  with an error of Polars.
 
 ## 0.3.1 (2026-12-27)
 
