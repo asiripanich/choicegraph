@@ -230,6 +230,19 @@ def test_without_id_it_is_the_property_named_as_the_key_or_the_id_of_the_shape(t
     assert read(file, zones).x.tolist() == read(file, zones, "id").x.tolist() == [-3574, 3574]
 
 
+def test_ids_that_only_count_the_shapes_from_0_are_not_taken_for_zones(tmp_path):
+    zones = {n: square(10.0 + n / 10, 50.0, 0.1) for n in (1, 2, 3)}
+    file = write(tmp_path / "zones.geojson", zones, "TAZ")
+    said = json.loads(file.read_text())
+    for i, feature in enumerate(said["features"]):
+        feature["id"] = str(i)  # as to_json of GeoPandas writes them
+    file.write_text(json.dumps(said))
+    with pytest.raises(DataError, match="Say under map: which one holds the zone's number, as id: TAZ"):
+        read(file, zones)
+    assert read(file, zones, "TAZ").x.tolist() == read(file, [0, 1, 2]).x.tolist()  # there is a zone 0, or it is said
+    assert read(file, zones, "id").rings[2] is None
+
+
 NO_ZONES = "is no GeoJSON of zones"
 
 

@@ -127,7 +127,7 @@ def _lines(
     if (name or key) in has:
         name = name or key
         numbers = list(has[name])
-    elif name in (None, "id") and given.ids is not None:
+    elif given.ids is not None and (name == "id" or (name is None and (0 in place or not _counted(given.ids)))):
         name, numbers = "id", list(given.ids)
     elif name:
         raise DataError(lacks(str(file), name, has))
@@ -152,6 +152,12 @@ def _lines(
             f"{file} has none of the zones: its {name} is {_some(numbers)}, and the zones are {_some(list(ids))}"
         )
     return lines, zone, sign
+
+
+def _counted(ids: Sequence) -> bool:
+    """Whether the shapes' own ids only count them from 0, as the to_json of GeoPandas writes. They are zones only where there
+    is a zone 0."""
+    return all(_number(id) == i for i, id in enumerate(ids))
 
 
 def _number(value: Any) -> int | None:

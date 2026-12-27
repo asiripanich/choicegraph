@@ -89,6 +89,8 @@ can change between releases, and no compatibility shims are kept.
   at its full size, so tours that ActivitySim sent off a full lot were reported as choices of the project that differ.
 - **Import from ActivitySim: `final_tours` has each tour's park and ride lot (`pnr_zone_id`) and `final_trips` each trip's parking zone (`parking_zone_id`)**, -1 for
   none, as ActivitySim writes them. The tables were written without them, and the report did not say so.
+- **A GeoJSON file whose shapes are only numbered 0, 1, 2, ... no longer gives zones the shape of another zone.** With no `id:` under `map:`, the numbers that
+  GeoPandas' `to_json` gives the rows were taken for the zones' own. The app now says which property has them.
 
 ## 0.3.1 (2026-12-27)
 
