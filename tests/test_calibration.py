@@ -16,7 +16,7 @@ from calibration_city import CALIBRATION
 from choicegraph import SpecError
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
-from choicegraph.core.calibration.solve import SpsaState, log_ratio, loss, solve, spsa
+from choicegraph.core.calibration.solve import SpsaState, leeway, log_ratio, loss, measure, solve, spsa
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.settings import calibration, coefficient_rows, fitted, parameters
@@ -144,6 +144,8 @@ def test_a_row_with_few_observations_is_warned_of_and_one_not_used_is_only_shown
     out = capsys.readouterr().out
     assert "; 1 not used)" in out and "every calibrated target row is inside" in out
     kept = city / "runs" / "modes"
+    off = dict(pl.read_csv(kept / "calibration" / "shifts.csv").select("shift", "could_be_off").iter_rows())
+    assert off["asc {bike}"] > 0.12  # 0.08 if its own row, which is not used, held it too
     rows = {r["row"]: r for r in pl.read_csv(kept / "calibration" / "targets.csv").iter_rows(named=True)}
     assert rows["bike"]["use"] == "no" and rows["bike"]["objective"] is False and not rows["bike"]["inside"]
     assert all(r["inside"] and r["objective"] for name, r in rows.items() if name != "bike")
@@ -458,6 +460,10 @@ def test_the_solve_has_its_moves_left_after_measuring_more_shifts_than_it_has_ca
     assert n < found.calls < n + 60
     short = solve(values, np.zeros(n), -limits, limits, values(truth), np.full(n, 0.01), max_calls=1)
     assert short.reason == "calls" and short.calls == 1 + n + 1  # where it starts, the table, one move
+    # nor are the calls that measure again, where the table it was given shows no move
+    nothing = np.zeros((n, n))
+    again = solve(values, np.zeros(n), -limits, limits, values(truth), np.full(n, 0.01), table=nothing, max_calls=20)
+    assert again.reason == "inside" and again.calls > n
 
 
 def test_an_absolute_loss_lets_one_value_that_cannot_be_met_stay_far():
@@ -471,6 +477,125 @@ def test_an_absolute_loss_lets_one_value_that_cannot_be_met_stay_far():
     assert absolute.x[0] == pytest.approx(1.0, abs=0.05)  # the median: it pulls no harder than a near one
     assert loss(np.array([0.2, -0.1]), np.full(2, 0.1), weight[:2]) == pytest.approx(5.0)
     assert loss(np.array([0.2, -0.1]), np.full(2, 0.1), weight[:2], np.array([True, False])) == pytest.approx(3.0)
+
+
+def _by_minutes(choosers=4000):
+    """A logit of three modes: shares of all and of the far half, moved by a coefficient of minutes and two constants."""
+    rng = np.random.default_rng(3)
+    minutes = rng.uniform(5, 90, (choosers, 3)) * np.array([1.0, 1.6, 2.2])
+    far = minutes[:, 0] > 45
+
+    def values(x):
+        v = -0.03 * minutes + x[0] * minutes + np.array([0.0, x[1], x[2]])
+        p = np.exp(v - v.max(1, keepdims=True))
+        p /= p.sum(1, keepdims=True)
+        return np.concatenate([p[far].mean(0), p[~far].mean(0)])
+
+    return values
+
+
+def test_the_table_is_measured_within_the_limits_by_a_nudge_small_enough_for_a_coefficient_of_minutes():
+    values, seen = _by_minutes(), []
+    lo, hi = np.array([-0.012, -2.0, 0.0]), np.array([0.0004, 2.0, 0.0])
+
+    def f(x):
+        seen.append(x)
+        return values(x)
+
+    x = np.array([0.0002, 2.0, 0.0])  # hardly room to go up, at its upper limit, and one that cannot move
+    table = measure(f, x, values(x), lo, hi)
+    assert len(seen) == 2 and all((lo <= p).all() and (p <= hi).all() for p in seen)
+    exact = (values(x + [1e-6, 0, 0]) - values(x - [1e-6, 0, 0])) / 2e-6
+    assert np.allclose(table[:, 0], exact, rtol=0.01, atol=0.1) and not table[:, 2].any()
+
+
+def test_the_solve_measures_again_before_it_says_that_nothing_helps():
+    """From a table that has the slope of one shift wrong, the solve sees no move that helps, though there is one."""
+    values = _by_minutes()
+    lo, hi = np.array([-0.02, -3.0, -3.0]), np.array([0.02, 3.0, 3.0])
+    target, tolerance = values(np.array([0.006, 0.8, -0.5])), np.full(6, 0.002)
+    start = np.zeros(3)
+    wrong = np.zeros((6, 3))  # as if no shift did anything
+    found = solve(values, start, lo, hi, target, tolerance, table=wrong)
+    assert found.reason == "inside" and np.abs((found.values - target) / tolerance).max() <= 0.25
+    # targets that cannot all be met: it stops where the slope of the loss is 0 along every shift, not before
+    apart = target + np.array([0.03, -0.03, 0.0, 0.0, 0.03, -0.03])
+    found = solve(values, start, lo, hi, apart, tolerance)
+    assert found.reason == "settled"
+    slopes = measure(values, found.x, found.values, lo, hi) / tolerance[:, None]
+    step = np.linalg.lstsq(slopes, (apart - found.values) / tolerance, rcond=None)[0]
+    left = loss(found.values - apart, tolerance, np.ones(6))
+    assert loss(values(found.x + step) - apart, tolerance, np.ones(6)) > 0.99 * left
+
+
+def test_the_solve_takes_the_shifts_with_every_value_inside_where_the_nearest_leave_one_outside():
+    """Three values want the shift at 0 and one wants it at 1.8: at 0.45 they are nearest, and from 0.8 to 1 all inside."""
+    seen = []
+
+    def values(x):
+        seen.append(x.copy())
+        return np.tanh(np.repeat(x[:1], 4) / 10) * 10
+
+    ones = np.ones(4)
+    inside = solve(values, [0.0], [-5.0], [5.0], [0.0, 0.0, 0.0, 1.8], ones)
+    assert inside.reason == "inside" and 0.8 <= inside.x[0] <= 1.0
+    # no shift has them all inside: the nearest is kept, and the table says so without a call
+    seen.clear()
+    apart = solve(values, [0.0], [-5.0], [5.0], [0.0, 0.0, 0.0, 2.4], ones)
+    assert apart.reason == "settled" and apart.x[0] == pytest.approx(0.6, abs=0.01)
+    assert max(x[0] for x in seen) < 0.7
+    # one row is found its place beside three that weigh 50 times as much, and beside a hundred
+    for others, heavy in ((3, 50.0), (100, 1.0)):
+        many = lambda x, n=others + 1: np.repeat(x[:1], n)
+        aim, weight = np.append(np.zeros(others), 1.5), np.append(np.full(others, heavy), 1.0)
+        far_out = solve(many, [0.0], [-5.0], [5.0], aim, np.ones(others + 1), weight=weight)
+        assert far_out.reason == "inside" and 0.5 <= far_out.x[0] <= 0.6
+    # nor is a limit passed, or a value with no weight waited for
+    assert solve(values, [0.0], [-5.0], [0.7], [0.0, 0.0, 0.0, 1.8], ones).x[0] == pytest.approx(0.45, abs=0.01)
+    free = solve(values, [0.0], [-5.0], [5.0], [0.0, 0.0, 0.0, 9.0], ones, weight=[1, 1, 1, 0])
+    assert free.reason == "inside" and free.x[0] == 0
+
+
+def test_the_solve_measures_no_second_time_when_every_value_is_inside():
+    values = lambda x: np.array([x[0], x[0], x[1]])
+    found = solve(values, [0.0, 0.0], [-5.0] * 2, [5.0] * 2, [2.0, 3.0, 1.0], np.ones(3))  # the first two half inside
+    assert found.reason == "settled" and found.x == pytest.approx([2.5, 1.0], abs=0.01) and found.calls <= 1 + 2 + 5
+
+
+def test_a_pass_with_every_row_inside_is_kept_over_one_nearer_on_the_whole(city, capsys):
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+    folder = city / "calibrations" / "modes"
+    shares = pl.read_csv(city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv")
+    train = shares.filter(pl.col("tour_mode") == "train").with_columns(pl.col("target") + 0.008)
+    train.write_csv(folder / "again.csv")  # what two tolerances of 0.005 only just let both have
+    both = "targets:\n  mode_shares: {weight: 8}\n  again: {summary: {from: tours, share_of: tour_mode}, "
+    both += "file: again.csv, tolerance: 0.005}\n"
+    file = folder / "calibration.yaml"
+    file.write_text(file.read_text().replace("targets: [mode_shares]\n", both))
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "pass 1: 7 of 8 target rows inside" in out and "pass 2: 8 of 8 target rows inside" in out
+    assert "pass 2 is kept" in out and "every calibrated target row is inside its tolerance" in out
+
+
+def test_leeway_is_how_far_a_shift_may_go_with_the_others_following_before_the_values_are_a_tolerance_off():
+    lo, hi, tolerance, used = np.full(3, -5.0), np.full(3, 5.0), np.full(2, 0.01), np.ones(2, bool)
+    table = np.array([[0.1, 0.0, 0.0], [0.0, 0.002, 0.0]])
+    # a tenth of a unit for the first; the second would need 5, all the way to a limit; no value answers the third
+    assert np.allclose(leeway(table, tolerance, used, lo, hi), [0.1, 5.0, 10.0], rtol=0.01)
+    assert np.allclose(leeway(table, tolerance, np.array([True, False]), lo, hi)[1:], 10.0)
+    # two shifts that do the same hold each other's place: either may go anywhere
+    same = np.array([[0.1, 0.1, 0.0], [0.05, 0.05, 0.1]])
+    assert np.allclose(leeway(same, tolerance, used, lo, hi), [10.0, 10.0, 0.1], rtol=0.35)
+    # but one of them with little room of its own leaves little room to the other
+    narrow = np.array([5.0, 0.2, 5.0])
+    wide, small_ = leeway(same, tolerance, used, -narrow, narrow)[:2]
+    assert 0.3 <= wide < 0.45 and small_ == pytest.approx(0.4)
+    # a coefficient of minutes is as well held as a constant when both are told in tolerances
+    small = leeway(table[:, :1] * 100, tolerance, used, lo[:1] / 100, hi[:1] / 100)
+    assert np.allclose(small, 0.001, rtol=0.01)
 
 
 # ------------------------------------------------------------------ summaries from probabilities
@@ -652,6 +777,158 @@ def test_a_shift_stops_at_its_limit_and_the_report_says_so(city, capsys):
     assert Path(city / "runs" / "modes" / "calibration" / "report.html").read_text(encoding="utf-8").count("<svg") == 1
 
 
+def _nested(city, parameters, rows=("mu,motor,0.9",)):
+    """The city's tour mode choice with a nest `motor` around its two, and a calibration that moves their scales."""
+    models = city / "packages" / "travel" / "models"
+    spec = models / "tour_mode.yaml"
+    spec.write_text(
+        spec.read_text().replace("  auto: auto\n  pt: pt\n", "  auto: auto\n  pt: pt\n  motor: [auto, pt]\n")
+    )
+    csv = models / "tour_mode.csv"
+    commas = "," * (csv.read_text().splitlines()[0].count(",") - 2)
+    csv.write_text(csv.read_text() + "".join(f"{row}{commas}\n" for row in rows))
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text("targets: [mode_shares]\nparameters:\n" + "".join(f"  - {p}\n" for p in parameters))
+
+
+def _limits(city):
+    decl = ProjectDecl.load(city)
+    at = calibrate.plan(Project(decl, None, {}, build=False), calibration.read(decl.chain, "modes"))
+    return {s.name: (round(s.lo, 6), round(s.hi, 6)) for s in at.shifts}, at.notes
+
+
+def test_a_shift_of_a_nests_scale_stays_where_the_engine_takes_it(city):
+    each = "{rows: {tour_mode: 'mu[*]'}, group: index, name: mu}"
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    head = "targets: [mode_shares]\nparameters:\n"
+    file.write_text(head + f"  - {each}\n")
+    found, notes = _limits(city)  # auto 0.7 and pt 0.6, inside no other nest
+    assert found == {"mu {auto}": (-0.69, 0.3), "mu {pt}": (-0.59, 0.4)}
+    assert "mu {auto}: may move from -0.69 to +0.3, so that each nest's scale stays above 0" in "; ".join(notes)
+    file.write_text(head + f"  - {each.replace('group', 'bounds: [0.5, 0.8], group')}\n")
+    tighter, notes = _limits(city)
+    assert tighter == {"mu {auto}": (-0.2, 0.1), "mu {pt}": (-0.1, 0.2)} and not any("nest" in n for n in notes)
+
+
+def test_nests_in_a_nest_keep_their_order_wherever_their_shifts_go(city):
+    pt = "{rows: {tour_mode: 'mu[pt]'}, name: pt}"
+    motor = "{rows: {tour_mode: 'mu[motor]'}, name: motor}"
+    _nested(city, [pt])
+    assert _limits(city)[0] == {"pt": (-0.59, 0.3)}  # up to the scale around it, which stays
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    head = "targets: [mode_shares]\nparameters:\n"
+    file.write_text(head + f"  - {motor}\n")
+    assert _limits(city)[0] == {"motor": (-0.2, 0.1)}  # down to the larger of the two inside it
+    file.write_text(head + f"  - {motor}\n  - {pt}\n")
+    assert _limits(city)[0] == {"motor": (-0.15, 0.1), "pt": (-0.59, 0.15)}  # they meet halfway, at 0.75
+    file.write_text(head + f"  - {motor[:-1]}, bounds: [0.8, 1]}}\n  - {pt}\n")
+    assert _limits(city)[0] == {"motor": (-0.1, 0.1), "pt": (-0.59, 0.2)}  # or at the limit one was given
+    file.write_text(head + "  - {rows: {tour_mode: 'mu[pt|motor|auto]'}, name: all}\n")
+    assert _limits(city)[0] == {"all": (-0.59, 0.1)}  # one shift for all keeps their order
+    file.write_text(head + f"  - {motor}\n  - {pt[:-1]}, bounds: [0.5, 0.72]}}\n")
+    assert _limits(city)[0] == {"motor": (-0.18, 0.1), "pt": (-0.1, 0.12)}  # the inner one's own limit too
+
+
+@pytest.mark.parametrize(
+    "pt, motor, bounds",
+    [
+        ("0.6", "0.9000007", ""),  # 0.300001 as a shift is written, which would be past the scale around it
+        ("0.6123464", "1", ", bounds: [0.1, 1]"),  # the entry's own limit is the nest's too
+        ("0.1225", "0.24499999999999997", ""),  # 0.7 * 0.35, as an import multiplies them
+        ("0.6000000005", "1", ""),
+    ],
+)
+def test_the_rounding_of_a_shift_takes_no_nests_scale_past_its_limit(city, pt, motor, bounds):
+    _nested(city, [f"{{rows: {{tour_mode: 'mu[pt]'}}, name: pt{bounds}}}"], rows=(f"mu,motor,{motor}",))
+    csv = city / "packages" / "travel" / "models" / "tour_mode.csv"
+    csv.write_text(csv.read_text().replace("mu,pt,0.6,", f"mu,pt,{pt},").replace("mu,auto,0.7,", "mu,auto,0.2,"))
+    decl = ProjectDecl.load(city)
+    at = calibrate.plan(Project(decl, None, {}, build=False), calibration.read(decl.chain, "modes"))
+    (shift,) = at.shifts
+    top = parameters.moved(shift.cells[0], shift.hi)
+    assert float(motor) - 3e-6 < top <= float(motor)
+    assert parameters.moved(shift.cells[0], shift.lo) >= 0.01
+
+
+def test_a_nests_limits_hold_for_every_model_that_reads_its_file(city):
+    """The ways back are chosen with the same coefficients, where the nest is inside another one."""
+    _nested(city, ["{rows: {tour_mode: 'mu[pt]'}, name: pt}"], rows=("mu,motor,0.75",))
+    models = city / "packages" / "travel" / "models"
+    spec = (models / "tour_mode.yaml").read_text()
+    back = models / "back_mode.yaml"
+    back.write_text(spec.replace("model: tour_mode", "model: back_mode"))
+    (models / "tour_mode.yaml").write_text(spec.replace("  motor: [auto, pt]\n", ""))
+    package = city / "packages" / "travel" / "package.yaml"
+    step = "  - model: models/tour_mode.yaml\n    as: tour_mode\n"
+    package.write_text(
+        package.read_text().replace(step, step + "  - model: models/back_mode.yaml\n    as: back_mode\n")
+    )
+    assert _limits(city)[0] == {"pt": (-0.59, 0.15)}  # 0.75 there, though 1 in tour_mode
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text(file.read_text().replace("{tour_mode: 'mu", "{back_mode: 'mu"))
+    back.write_text(
+        spec.replace("model: tour_mode", "model: back_mode").replace("nested_logit", "mnl").split("nests:")[0]
+    )
+    assert _limits(city)[0] == {"pt": (-0.59, 0.4)}  # named under a model without nests: those of the other
+
+
+def test_a_calibration_that_wants_a_nests_scale_past_its_range_stops_at_the_limit(city, capsys):
+    mu = "{rows: {tour_mode: 'mu[pt|motor]'}, group: index, name: mu}"
+    _nested(city, [mu])
+    csv = city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv"
+    # far more by bus and ferry than a choice this sensitive gives them
+    shares = {
+        "drive_alone": 0.2,
+        "shared_ride": 0.2,
+        "train": 0.1,
+        "bus": 0.2,
+        "ferry": 0.2,
+        "walk": 0.05,
+        "bike": 0.05,
+    }
+    pl.DataFrame({"tour_mode": list(shares), "target": list(shares.values())}).write_csv(csv)
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "(at its limit)" in out and "must be" not in out
+    cells = pl.read_csv(city / "runs" / "modes" / "calibration" / "cells.csv")
+    after = dict(cells.select("index", "after").iter_rows())
+    assert 0 < after["pt"] <= after["motor"] <= 1
+
+
+def test_shifts_the_targets_barely_hold_are_warned_of_everywhere(city, capsys):
+    """One row, the share that walks, says nothing of how the walk constant and the bend of its distance split the work:
+    the targets are met, and both shifts are named."""
+    from choicegraph.ui import calibration as shown
+
+    file = city / "calibrations" / "modes" / "calibration.yaml"
+    file.write_text(file.read_text().replace("watch:", "  - {rows: {tour_mode: 'lambda_walk'}, name: bend}\nwatch:"))
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "warning: the targets barely hold 2 of the 4 shifts: bend (" in out and "; asc {walk} (" in out
+    assert "7 of 7 target rows inside" in out
+    folder = city / "runs" / "modes" / "calibration"
+    shifts = pl.read_csv(folder / "shifts.csv")
+    off = dict(shifts.select("shift", "could_be_off").iter_rows())
+    assert off["bend"] > 2.5 and off["asc {walk}"] > 1 and max(off["asc {train}"], off["asc {bike}"]) < 0.2
+    about = json.loads((folder / "about.json").read_text())
+    assert len(about["loose"]) == 1 and about["few"] == []
+    page = (folder / "report.html").read_text(encoding="utf-8")
+    assert "<h2>Barely held</h2>" in page and "could be off" in page
+    seen = shown.view(city / "runs" / "modes", None)
+    assert seen["loose"] == about["loose"] and seen["shifts"][3]["could_be_off"] == pytest.approx(off["bend"])
+    del about["loose"]  # a run an earlier version saved
+    (folder / "about.json").write_text(json.dumps(about))
+    shifts.drop("could_be_off").write_csv(folder / "shifts.csv")
+    old = shown.view(city / "runs" / "modes", None)
+    assert old["loose"] == [] and old["shifts"][0]["could_be_off"] is None
+
+
+def test_a_shift_is_barely_held_by_its_share_of_its_own_range():
+    shifts = [SimpleNamespace(name="minutes", lo=-0.05, hi=0.05), SimpleNamespace(name="asc", lo=-2.0, hi=2.0)]
+    (line,) = calibrate._barely_held(SimpleNamespace(shifts=shifts), np.zeros(2), np.array([0.04, 0.4]))
+    assert "1 of the 2 shifts: minutes (" in line and "asc (" not in line
+
+
 def test_a_pass_stops_after_the_last_model_a_target_needs_and_one_full_run_is_saved(city, capsys):
     """The travel package runs accessibility after tour_mode: a pass stops before it, and the run saved is whole.
     A target written in the calibration file has its CSV beside it; with objective: false it is reported only."""
@@ -777,7 +1054,11 @@ def test_a_target_whose_column_a_later_step_changes_is_fitted_as_the_run_ends_wi
     assert f"{said} changes tours{'' if writes == 'tours' else '.tour_mode'} after tour_mode" in out
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     out = capsys.readouterr().out
-    assert "6 of 6 target rows inside" in out and "warning" not in out
+    assert "6 of 6 target rows inside" in out and "in the run saved" not in out
+    # the share that walks is so small that a tolerance of 0.01 says little of its constant, and the file's is not found
+    walk = pl.read_csv(city / "runs" / "modes" / "calibration" / "shifts.csv").row(1, named=True)
+    assert walk["shift"] == "asc {walk}" and walk["could_be_off"] > max(1, abs(walk["value"] - 0.4))
+    assert "the targets barely hold 1 of the 2 shifts: asc {walk}" in out
     targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
     drawn = pl.read_csv(city / "runs" / "modes" / folder).select("tour_mode", "share")
     both = targets.join(drawn, left_on="row", right_on="tour_mode")
@@ -1893,6 +2174,8 @@ def test_a_python_summary_is_calibrated_by_counting_it_again_in_each_pass(city, 
     tours = pl.read_csv(city / "runs" / "modes" / "outputs" / "travel" / "summaries" / "low_train.csv")
     assert tours["share"][0] == pytest.approx(low["after"])
     assert "Counted from each rerun instead, as drawn: low_train." in (folder / "report.html").read_text()
+    off = dict(pl.read_csv(folder / "shifts.csv").select("shift", "could_be_off").iter_rows())
+    assert off["low train"] < 0.5 and "low train (" not in out  # held by the count, which no probabilities give
 
 
 def test_a_target_no_probabilities_give_says_to_link_a_shift_to_it(city):

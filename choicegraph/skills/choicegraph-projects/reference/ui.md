@@ -366,7 +366,8 @@ still off, it says so:
 ![one row opened: from 3.1% to 0.9% against a target of 1.2%, a target that rests on 2 of 190 observations, which makes the tolerance wider, and the shifts that moved it, each with a bar](https://cg.amarin.dev/stable/_images/ui-calibration-row.png)
 
 **What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after,
-with a link to the model. A shift that rests on few observations is named under the table:
+with a link to the model. **could be off** says [how far the shift could go](calibration.md#does-anything-hold-this-shift) before the targets showed it. A shift that
+hardly any target holds, or that rests on few observations, is named under the table:
 
 ![the shifts of the calibration as bars, one opened to its two coefficients, before and after](https://cg.amarin.dev/stable/_images/ui-calibration-changed.png)
 
