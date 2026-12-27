@@ -62,7 +62,8 @@ SHORT = {  # a method whose solves are cut short, so that several passes are nee
 }
 
 
-@pytest.mark.parametrize("method", ["newton", pytest.param("spsa", marks=pytest.mark.slow), "log_ratio", "counted"])
+@pytest.mark.slow  # three calibrations: about 3 s of CPU, and more on a slow machine
+@pytest.mark.parametrize("method", list(SHORT))
 def test_a_calibration_that_carries_on_ends_where_one_that_never_stopped_does(city, capsys, monkeypatch, method):
     file = city / "calibrations" / "modes" / "calibration.yaml"
     if method == "counted":
@@ -119,6 +120,7 @@ def test_more_passes_than_the_first_time(two, capsys):
     assert "carried on from" in notes[1]
 
 
+@pytest.mark.slow  # starts a calibration three times: over 3 s of CPU on a slow machine
 def test_a_killed_calibration_is_carried_on(two, capsys, monkeypatch):
     """kill -9, twice: once as a pass runs, and once before the first pass of the one that carries on has ended."""
     with monkeypatch.context() as patch:
