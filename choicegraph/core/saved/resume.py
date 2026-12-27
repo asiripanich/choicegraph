@@ -89,7 +89,7 @@ def declared(models: Models, step: Touched | None = None) -> tuple[dict[str, str
     And the constants that the formulas read, {name: hash}. Of every table when no step is given, or nobody can say
     what the step's code reads."""
     decl, have = models.declarations, models.decl.constants
-    reads = {(table, ALL) for table in decl.entities} if step is None or step.any_table else step.reads
+    reads = {(table, ALL) for table in decl.entities} if step is None or step.any_table else step.reads | step.pointed
     pairs = {(table, column) for table, column in reads if table in decl.entities}
     for table in [table for table, column in pairs if column == ALL]:
         links = [link.name for link in decl.links.values() if link.source == table]

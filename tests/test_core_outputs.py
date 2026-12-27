@@ -21,7 +21,7 @@ from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.core.steps.outputs import parse_tables
-from citydata import copy_loop
+from citydata import add_step, copy_city, copy_loop
 from projects import write_project
 
 STEP = """  - stage: outputs
@@ -244,13 +244,21 @@ def test_what_a_table_reads_of_a_row_of_another_chunk_is_written(tmp_path, colum
     assert read(tmp_path / "out", "persons").sort("person_id")["theirs"].to_list() == list(range(40, 0, -1))
 
 
-def test_a_table_reads_the_column_at_the_end_of_a_path(tmp_path):
-    """So status lists the step when households move, though the file writes no table of households."""
-    tables = "persons: {columns: [person_id, {zone: household.home_zone}], only: true}\n"
-    graph = describe(loop_project(tmp_path, tables))
-    assert not graph.problems
-    reads = {("persons", "person_id"), ("persons", "household"), ("households", "home_zone")}
-    assert graph.touched[-1].reads == reads
+def test_status_lists_the_final_tables_when_a_step_that_writes_the_end_of_a_path_changes(tmp_path):
+    """Though the file writes no table of households."""
+    move = "  - python: steps.move\n    reads: [households, zones]\n    writes: [households.home_zone]\n    with: {to: 0}\n"
+    code = (
+        "\n\ndef move(step):\n"
+        "    ids = step.table('households')['hh_id']\n"
+        "    step.world.link('households.home_zone', ids, pl.repeat(step.table('zones')['zone_id'][step.options['to']], len(ids), eager=True))\n"
+    )
+    proj = add_step(copy_city(tmp_path / "city"), move, code)
+    with_tables(proj, "persons: {columns: [person_id, {zone: household.home_zone}], only: true}\n")
+    run(proj, tmp_path / "out")
+    assert read(tmp_path / "out", "persons")["zone"].n_unique() == 1 and not status(tmp_path / "out").stale
+    package = proj / "packages" / "travel" / "package.yaml"
+    package.write_text(package.read_text().replace("{to: 0}", "{to: 1}"))
+    assert {s.step: s.reason for s in status(tmp_path / "out").stale}["write_tables"] == "after move"
 
 
 @pytest.mark.slow

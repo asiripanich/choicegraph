@@ -133,7 +133,7 @@ def status(
     touched = [replace(t, writes=t.writes | wrote[t.step]) for t in graph.touched]
     # code that nobody can say what it reads of may read whatever the steps before it write
     everything = {(where, ALL) for t in touched for where, _ in t.writes}
-    touched = [replace(t, reads=t.reads | everything) if t.any_table else t for t in touched]
+    touched = [replace(t, reads=t.reads | t.pointed | (everything if t.any_table else set())) for t in touched]
     stale = _spread(own, steps, plan, parts_at, dependencies(models.declarations, touched))
 
     now = {step_id(step) for step in every.values()}

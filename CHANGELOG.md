@@ -110,6 +110,8 @@ can change between releases, and no compatibility shims are kept.
   chunk only: with the default settings, in a run of 1.4 million persons.
 - `status` lists `write_tables` when the end of a path in its file changes, such as `household.home_zone`. It called the step up to date when the file wrote no
   table of households.
+- A table with `only: true` has the same rule for its columns whether or not a path or a logsum is among them: a column that no input and no step fills is
+  refused before the run. Beside a path it was written empty. In runs saved before this, `status` lists such a `write_tables` step as changed.
 - **A key that an input file has twice stops a run with `--workers` as the tables load**, with the message of a run in one piece. The run went on when two
   processes held the two rows.
 - **`--sample FILE` works in a project whose `data:` function takes `sample`**: the function gets the list of the ids in the file. It got the file's name, and the

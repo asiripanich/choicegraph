@@ -83,6 +83,9 @@ class Touched:
     reads: Names = field(default_factory=set)
     writes: Names = field(default_factory=set)
     any_table: bool = False  # its code may read other tables and columns than `reads` has
+    # what the link paths under its with: lead to. It may read them, or a text only looks like a path, so that status goes
+    # by them and nothing has to fill them
+    pointed: Names = field(default_factory=set)
     # the links it goes by to other rows, as far as its spec, its settings and its Python say; None: not worked out, as the
     # system has problems
     links: Names | None = None

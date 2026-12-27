@@ -713,7 +713,7 @@ class StepChecks:
                 self.touched.read(name, c.columns_read(name) or [ALL])
                 for path in _paths(_told(self.step.options.get("with"), name, self.decl.entities)):
                     if self.decl.resolve_path(name, path, self.made):  # household.home_zone
-                        self.touched.reads |= read_by(self.decl, name, cexpr.parse(path))
+                        self.touched.pointed |= read_by(self.decl, name, cexpr.parse(path))
             elif name in self.decl.measures:
                 self.touched.read("measures", [name])
             elif head == OD_MATRICES:

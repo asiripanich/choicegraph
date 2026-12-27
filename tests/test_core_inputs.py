@@ -634,6 +634,27 @@ def test_lint_says_which_column_a_file_lacks(tmp_path):
     assert any("no entry fills zones" in p for p in describe(project(tmp_path / "y", without)).problems)
 
 
+@pytest.mark.parametrize(
+    "step",
+    [
+        "use: activitysim.write_tables\n    with: {tables: {persons: {columns: [person_id, {of: boss.household}]}}}",
+        "use: activitysim.write_tables\n    with: {tables: {trips: {columns: [trip_id, {of: person.household}]}}}",
+        "python: steps.last\n    reads: [persons]\n    writes: []\n    with: {title: persons by boss.age}",
+    ],
+)
+def test_nothing_has_to_fill_what_a_path_in_the_settings_of_a_step_leads_to(tmp_path, step):
+    """A final table has an empty column then, and a text may only look like a path."""
+    root = project(tmp_path, steps=f"{STEPS}  - {step}\n")
+    with open(root / "packages" / "base" / "steps.py", "a") as f:
+        f.write("\n\ndef last(step):\n    pass\n")
+    entities = root / "packages" / "base" / "entities.yaml"
+    trips = "  trips: {key: trip_id, links: {person: {to: persons}}}\n"
+    entities.write_text(
+        ENTITIES.replace("work_zone: {to: zones}}", "work_zone: {to: zones}, boss: {to: persons}}") + trips
+    )
+    assert describe(root).problems == []
+
+
 def test_a_run_stops_before_the_first_step_when_an_input_holds_nothing_a_step_reads(tmp_path):
     root = project(tmp_path)
     rewrite(root / "inputs" / "households.parquet", lambda df: df.with_columns(INC=pl.lit(None, pl.Float64)))
