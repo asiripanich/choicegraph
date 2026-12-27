@@ -77,6 +77,8 @@ can change between releases, and no compatibility shims are kept.
   `joint_tour_scheduling` with "cannot write 'Object' datatype". So did any project whose step makes rows with `slots:`.
 - **`explain` names the options of a model that chooses in rounds, such as vehicle type choice, also when one block of the run had nobody to choose.** It
   gave bare numbers (`took 8` for `took kind 8`), and in a loop a pass with no choosers beside one with some stopped the run.
+- **A run of the SANDAG starter in more blocks than its few households fill goes on.** A block with no persons stopped at `cdap` with "'NoneType' object
+  has no attribute 'select'".
 
 ## 0.3.1 (2026-12-27)
 
