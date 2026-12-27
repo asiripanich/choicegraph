@@ -42,7 +42,7 @@ class Asked:
 
     def weigh(self, choices: pl.DataFrame, rivals: int | None = 1, draws: bool = False) -> tuple[Weighed, list[str]]:
         """The choices weighed, and what is not as the run had it."""
-        found, call, priced = self._compute(choices, lambda call, some: call.weigh(some, self.inside, rivals, draws))
+        found, call, priced = self.compute(choices, lambda call, some: call.weigh(some, self.inside, rivals, draws))
         notes = self._differs(found, choices, priced, call.warnings if self.detail else [])
         # of one choice, only where all its options are there and do not add up to 1: the rest is the chance to draw again
         short = rivals is None and found.places["prob"].sum() < (1 - SAME) * choices.height
@@ -52,9 +52,9 @@ class Asked:
 
     def switches(self, choices: pl.DataFrame, change: dict[str, float] | None, turns: bool) -> Switches:
         """The choices made again, with parts of the utility that count for more or less."""
-        return self._compute(choices, lambda call, some: call.switches(some, change, turns))[0]
+        return self.compute(choices, lambda call, some: call.switches(some, change, turns))[0]
 
-    def _compute(self, choices: pl.DataFrame, how: Callable[[ModelCall, pl.DataFrame], T]) -> tuple[T, ModelCall, bool]:
+    def compute(self, choices: pl.DataFrame, how: Callable[[ModelCall, pl.DataFrame], T]) -> tuple[T, ModelCall, bool]:
         """What `how` makes of the model called on the choosers of these choices, the call, and whether it has the shadow
         prices of the run."""
         priced = not by_simulation(saved_prices(self.project, self.model))

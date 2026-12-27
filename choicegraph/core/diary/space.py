@@ -18,13 +18,11 @@ from ...errors import DataError, SpecError
 from ...spec import ChoiceModel
 from ..choices.expected import by_simulation, saved_prices
 from ..choices.switch import turning_points
-from ..packages.depends import node_id, stored
 from ..project import Project
 from ..saved.asked import Asked
 from ..saved.why import CANNOT
 from ..steps.call import ModelCall
 from ..tables import expr as cexpr
-from ..world.links import partitioned_entities
 from .opened import OpenRun
 from .options import Options
 
@@ -121,7 +119,7 @@ def _asked(part: Project, model: str, key: int, sample: str) -> tuple[Asked, pl.
     if rows is None or not rows.height:
         raise DataError(f"{model}: the run has no choice of {key}")
     call = part.model(model)
-    if counted := _counted(part, call):
+    if counted := call.counted_over_all():
         raise DataError(
             f"{model}: it reads {', '.join(counted)}, which counts rows of every household, and only this one's are read "
             "here. `choicegraph explain` has them all"
@@ -140,18 +138,6 @@ def _no_round(part: Project, call: ModelCall, key: int) -> str | None:
     entity = part.declarations.entities[part.log.models[call.spec.name].chooser]
     rows = part.view(entity.name, {rounds} & set(entity.derived))
     return rounds if rounds in rows.columns and rows.filter(pl.col(entity.key) == key)[rounds].null_count() else None
-
-
-def _counted(part: Project, call: ModelCall) -> list[str]:
-    """The columns that the model reads of zones and other tables of no household, and that are worked out from the rows of
-    all households: one household's rows give another number."""
-    decl, mine = part.declarations, partitioned_entities(part.declarations)
-    at = node_id(call.package.name, call.package.steps.index(call.step))
-    reads = next((touched.reads for touched in part.graph.touched if touched.step == at), set())
-    derived = ((t, c) for t, c in stored(decl, reads) if t in decl.entities and c in decl.entities[t].derived)
-    return sorted(
-        f"{t}.{c}" for t, c in derived if t not in mine and any(of in mine for of, _ in stored(decl, {(t, c)}))
-    )
 
 
 # --------------------------------------------------------------------------- the zones around a choice

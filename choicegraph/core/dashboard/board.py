@@ -52,7 +52,7 @@ from ..settings import extends, segments
 from ..settings.local import runs_folder
 from ..settings.project_decl import ProjectDecl
 from ..world.layout import Layout
-from . import spread, studies
+from . import could, spread, studies
 from .about import About, ratio
 from .opened import opened
 from .rows import FEW, Column, Shown, alike, each_table, keys_for, made, one_row, usable
@@ -333,6 +333,28 @@ class Board:
         """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
         with self._lock:
             return self._ask(self._run(run).first, lambda index: index.notes(filters))
+
+    def could(
+        self,
+        run: str,
+        panel: str = "",
+        filters: Mapping[str, str] | None = None,
+        by: tuple[str, str] | None = None,
+        likely: bool = False,
+    ) -> dict:
+        """What the choosers of a decision could choose in the run (of several seeds, the first), beside what they chose
+        (core.dashboard.could)."""
+        first, asked = self._run(run).first, segments.parse("filter", dict(filters)).filters if filters else {}
+        if _stateless(first):
+            raise SpecError(
+                f"{run} kept its results only (save: {{state: false}}), so what its people could choose can't be worked "
+                "out: run it again with --option save.state=true"
+            )
+        with self._lock:
+            still = saved_runs.claim(first.folder)
+            found = self._ask(first, lambda i: could.could(i, self._about_rows(i.decl), panel, asked, by, likely))
+            still()
+            return {"run": run, **found}
 
     def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
         """What the run (of several seeds, the first) answers about a table that filters reach."""

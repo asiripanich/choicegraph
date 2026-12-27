@@ -438,6 +438,38 @@ everyone. A run that is made again under its name shows its new numbers here a f
 The page's address holds all you picked, so a reload and the back button show the same, and so does a
 copy of the address while this app runs. Its token is new at each start.
 
+### What people could choose
+
+
+Few people take the bus. Is there none for them, or do they prefer something else? The switch **What they could choose**, at the top of
+the Compare tab, puts the two side by side. The light bar is how many an option was **available** to, by the rules of the model, and the
+dark bar on it is how many **chose** it.
+
+![tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](https://cg.amarin.dev/stable/_images/ui-could.png)
+
+- **A short light bar** means that the option was not there for most of them. Look at its `availability:` in the model, or at the times
+  and distances it reads.
+- **A long light bar with a short dark one** means that they could, and chose something else. Look at the coefficients.
+- **Chosen when available**, the last column, is the share of those with the option who took it.
+
+**Count an option when it** has a stricter way to look. An option can be available and still so slow or dear that next to nobody would
+take it. **Had a 5% chance or more** counts only the options that the model itself gave a real chance:
+
+![the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter](https://cg.amarin.dev/stable/_images/ui-could-likely.png)
+
+**Group by** splits the choosers by any column of their own table, or of their person or household. It starts with the column whose groups differ
+most in what they could choose. Many numbers, such as ages, fall into five groups of about the same size. The filters of **Who
+and what to count** work here too. With several runs ticked, buttons above the table pick the run.
+
+Pick another decision on the left. A decision with nests shows the nests first, and one that picks hours shows the hour it
+starts. Choices of a zone are grey, as every zone has its own answer there: follow them for one household on the [Households](#households) tab.
+A decision with more than 64 options says so instead of a table.
+
+A run keeps what was chosen, not what else there was. So the app works the options out again from the run's own tables, skims and
+coefficients. That takes a few seconds for each decision. In a run of more than 100,000 households it reads 100,000 of them, evenly picked, and says so.
+If a later step changed what a choice had read, such as the hours a person has left, a line under the table counts the choices that
+no longer fit. A fractional run, and one saved without its tables, can't be shown here.
+
 ## Households
 
 ![The day of a household of four: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)

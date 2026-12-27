@@ -12,10 +12,11 @@ What a visitor can do beside reading, and what is recorded for it:
 
     change a number     every CSV of coefficients: what the app says once its numbers are changed (`record_edits`)
     start a run         the runs of RUNS, each filmed as the Run screen shows it (`record_run`)
-    compare             every run as the base of all others, for everyone and for each segment of segments.yaml
+    compare             every run as the base of all others, for everyone and for each segment of segments.yaml; and what the people
+                        of each run could choose (`record_could`)
     follow a household  a few of them (HOMES), the same ones in every run, with every choice behind their day (`ask_homes`)
 
-Nothing here is kept in the repository: the docs build records the demo again each time, in about four minutes. The numbers
+Nothing here is kept in the repository: the docs build records the demo again each time, in about six minutes. The numbers
 that a model chose are the same each time; the seconds and the memory of the runs are those of the machine that built it.
 tests/test_browser.py records a small project and holds the demo's answers to the app's own; tests/test_ui_demo.py checks what
 needs no browser: that the change of TRY is in this one, the shapes of its zones, the order of the households.
@@ -267,6 +268,29 @@ class Recording:
                 self.keep(ask("dashboard/beside", base=base, run=run))
             for table, column in _columns(filters):
                 self.keep(ask("dashboard/values", run=base, table=table, column=column))
+            self.record_could(base, filters)
+
+    def record_could(self, run: str, segments: Mapping[str, dict[str, str]]) -> None:
+        """What people could choose in one run: for each decision {same: what every answer about it has, of: {segment: [the rest of
+        the answer, and of the one that counts likely options alone]}}, by the groups that the app starts with."""
+        first = self.app.get(ask("dashboard/could", run=run))
+        for panel, cannot in first["panels"].items():
+            if cannot:
+                continue
+            answers = {
+                name: [
+                    self.app.get(ask("dashboard/could", run=run, panel=panel, filters=json.dumps(under), likely=likely))
+                    for likely in ("", "1")
+                ]
+                for name, under in segments.items()
+            }
+            one = answers["everyone"][0]
+            same = {k: v for k, v in one.items() if all(a.get(k) == v for both in answers.values() for a in both)}
+            rest = {
+                name: [{k: v for k, v in a.items() if k not in same} for a in both] for name, both in answers.items()
+            }
+            self.keep(ask("dashboard/could", run=run, panel=panel), {"same": same, "of": rest})
+        self.keep(ask("dashboard/could", run=run), {"panel": first["panel"], "panels": first["panels"]})
 
     # ------------------------------------------------------------------ the households
     def first_homes(self, run: str, first: Mapping[str, int]) -> list[int]:
