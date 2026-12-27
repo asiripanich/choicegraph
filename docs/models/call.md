@@ -94,9 +94,19 @@ given `shadow=` is an error.
 A kind with a hook, `Kind(call_inputs=hook)`, supplies what the call binds beyond the spec: the
 hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
 
-Kinds that make the rows they choose among or draw in rounds (participation, stops,
-departures, leg departures, allocation by occupancy, origin-destination pairs) still raise the
-"cannot be called on its own yet" error; stops, departures and leg departures wait until calibration needs them.
+A choice that is part of a larger one has hooks of its own, which work on a copy of the tables. The call gives each chooser the
+probability that the run logged:
+
+| kind | what the call computes |
+|---|---|
+| `activitysim.stops` | the stops, with each trip put back to the end of its leg first |
+| `activitysim.allocation` | one model for each number of people: `cg.model("vehicle_allocation_2")` |
+| `activitysim.participation` | every candidate, also those who stayed at home, whose rows the step removes |
+| `activitysim.cdap` | each person's own model, plus a part for what the rest of the household can get beside each of its patterns |
+| `activitysim.departures` | each trip's hour, among those that the trips around it left open; the alternatives are hours, as in the log |
+
+`with_coefficients` works on these too, but for `cdap`, whose coefficients are also in the interactions of the household. Origin-destination
+pairs and leg departures still raise the "cannot be called on its own yet" error.
 
 ### Models that choose in rounds
 

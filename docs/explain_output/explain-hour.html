@@ -1,0 +1,14 @@
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="cg-t-command">$ choicegraph explain runs/base trip_scheduling --where key=340988050002 --detail</span>
+Trip 340988050002 took <span class="cg-t-taken">13</span>, as the model expected.
+The model gave it <span class="cg-t-taken">44%</span>. Next was <span class="cg-t-other">17</span>, at <span class="cg-t-other">30%</span>.
+
+                                      <span class="cg-t-quiet">taken</span>    <span class="cg-t-quiet">next</span>   <span class="cg-t-quiet">third</span>
+                                         <span class="cg-t-taken">13</span>      <span class="cg-t-other">17</span>      <span class="cg-t-other">14</span>
+
+shares in trip_scheduling_probs.csv   <span class="cg-t-less">-0.83</span>   <span class="cg-t-less">-1.21</span>   <span class="cg-t-less">-1.56</span>
+
+utility                               <span class="cg-t-strong">-0.83</span>   <span class="cg-t-strong">-1.21</span>   <span class="cg-t-strong">-1.56</span>
+probability                             <span class="cg-t-taken">44%</span>     <span class="cg-t-other">30%</span>     <span class="cg-t-other">21%</span>
+
+<span class="cg-t-quiet">1 more option was less likely.</span>
+</pre></div></div>

@@ -37,8 +37,8 @@ option it finds unlikely. Here the bus drew high, just enough to pass the car:
 `method: eet`, the default):
 
 
-The names of the parts come from the model's [`labels:`](https://cg.amarin.dev/stable/models/spec.html#labels). The MTC starter's mode, destination and car
-ownership models have them. A part without a label goes by its coefficient.
+The names of the parts come from the model's [`labels:`](https://cg.amarin.dev/stable/models/spec.html#labels). The MTC starter's models of mode, destination, car
+ownership, the day, joint tour participation and vehicle allocation have them. A part without a label goes by its coefficient.
 
 ## Who chooses this, and who doesn't?
 
@@ -78,6 +78,41 @@ With no change named, it tries each part by itself:
 - **It needs `method: eet`** (the default), whose draws belong to a chooser and an option. Choices that the saved
   tables can't make again are left as they were and counted in a note.
 - Repeat `--what-if` to change several parts at once: `--what-if parking=2 --what-if fare=0`.
+
+</details>
+
+## Choices that hang together
+
+Some choices are part of a larger one. `explain` works out the larger one, and says what it adds. A household's people choose
+their day together, for example. This 16-year-old, alone, would have gone to school. But in this model, people of
+one household like to stay at home together, and that makes `H` win:
+
+
+`the rest of the household` is what the others can get from their own days when this person takes `H`, `M` or `N`. Only the
+differences count:
+
+
+| model | what a choice hangs on | what `explain` does |
+|---|---|---|
+| daily activity pattern (`cdap`) | the days of the others in the household | shows them as one part, `the rest of the household` |
+| joint tour participation | the party must fit the tour: an adults' tour needs two adults | explains everyone who could have gone, with the draw that settled the party |
+| stops (`trip_destination`) | the stop before it | puts each trip back where it was when its stop was chosen |
+| trip scheduling | the hours of the trips around it | shows only the hours they left open |
+| vehicle allocation | how many people are in the vehicle | has one model for each number: `vehicle_allocation_1`, `_2`, `_3_5` |
+
+<details>
+<summary>An hour, a party and a vehicle</summary>
+
+A trip's hour is drawn from a table of shares. The first trip out and the last trip back have no choice, as they leave when the
+tour starts and ends:
+
+
+
+
+A party that does not fit its tour is drawn again, and so are the trips of half a tour when one of them finds no hour. The chances are those of
+one draw. So the number who took an option may differ from the number the model expected, and the answer says so.
+
+These answers are from a run of the MTC starter with 5,000 households.
 
 </details>
 
@@ -129,8 +164,6 @@ adds a note when some differ, or when a choice can't be made again:
 
 - **A later step changed a column the model reads.** The note counts the choices this touches. For
   the others the answer is exact. `--detail` names the columns and the steps that wrote them.
-  Joint tour frequency and composition are such models: they read the hours that a household's people have free together, and the
-  tours made after them take some of those.
 - **Tour start and end times are exact**, though later steps change what these models read: the run
   [keeps it](https://cg.amarin.dev/stable/concepts/choice-log.html#on-disk). This needs a run made with choicegraph 0.3 or later.
 - **Shadow prices of the `simulation` method**, which closes zones as they fill up. A run keeps only the prices it ended
@@ -138,13 +171,16 @@ adds a note when some differ, or when a choice can't be made again:
 
 ## What explain cannot say
 
-A few steps choose inside a step of their own and can't be [called on their own](https://cg.amarin.dev/stable/models/call.html). For them `explain`
-gives what was taken, and says why the reasons are missing:
+Three kinds of step can't be [called on their own](https://cg.amarin.dev/stable/models/call.html) yet. For them `explain` gives what was taken, and says why the
+reasons are missing:
 
 | model | what to do |
 |---|---|
-| joint tour participation, trip destination, a choice among entities (firms among buildings) | run with `--option save.reasons=all`, or a [household's](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
-| `cdap`, trip scheduling, vehicle allocation, origin-destination choices | these keep no reasons |
+| a choice among entities (firms among buildings) | run with `--option save.reasons=all`, or a [household's](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
+| origin-destination choices, the hours of a leg's trips (`leg_departures`) | these keep no reasons |
+
+A stop that found no place is chosen again with its whole leg, under a name such as `trip_purpose.retry1`. `explain` answers for the last
+choice of the leg, and has no answer for the retries.
 
 It needs the run's tables too, so a run saved with `save: {state: false}` can't be explained. For a model explained from
 the reasons a run kept, the terms compare the option taken with the average option.

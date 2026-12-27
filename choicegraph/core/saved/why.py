@@ -10,9 +10,10 @@ beside its likeliest rival, is why it was taken (core.choices.weigh); why_words 
 
 The answer says where it is not exact. The tables are as the run ended, so a column that a later step wrote is not what
 the model saw: the probabilities then differ from those the run logged. Shadow prices of the simulation method close
-zones as they fill up, and are kept as they ended, so such a model is explained without them. A kind of step that cannot be called on its own
-(`activitysim.cdap`, stops, departures, participation) has only the reasons a run keeps when it is asked to
-(`save: reasons:`, core.choices.reasons).
+zones as they fill up, and are kept as they ended, so such a model is explained without them. A choice that is part of a larger
+one (a person's day, from the household's) has a part of its own for what the rest adds (Kind.again). A step that cannot
+be called on its own (a choice among entities) has only the reasons a run keeps when it is asked to (`save: reasons:`,
+core.choices.reasons).
 """
 
 from __future__ import annotations
