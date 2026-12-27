@@ -223,6 +223,12 @@ class SkimsOfRun(Skims):
     def lookup(self, name: str, orig, dest, period) -> np.ndarray:
         return self._read().lookup(name, orig, dest, period)
 
+    def catalog(self) -> SkimCatalog:
+        """The run's skims themselves, for a model that is called again on its rows: it reads whole matrices."""
+        if why := self.why_not():
+            raise DataError(why)
+        return self._catalog.copy()
+
     @classmethod
     def given_to(cls, project: Project, state: Mapping[str, Any]) -> SkimsOfRun | None:
         """Have the project of a saved run read its skims this way; None for one that has none."""

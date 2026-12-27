@@ -10,7 +10,7 @@ trust the numbers: a new city from open data, simpler settings files, targets fr
 
 | Release | In one line |
 | --- | --- |
-| [**0.3**](0.3.md), not released yet | A model of Brisbane from open data, simpler settings files, and calibrations that say how far to trust them. |
+| [**0.3**](0.3.md), not released yet | A model of Brisbane from open data, a household's day on a map, simpler settings files, and calibrations that say how far to trust them. |
 | [**0.2**](0.2.md), 26 December 2026 | Calibration, estimation, studies of uncertainty, a browser app, and `explain` in plain sentences. |
 | [**0.1**](0.1.md), 25 December 2026 | The first release: ActivitySim's models, faster and in less memory. |
 

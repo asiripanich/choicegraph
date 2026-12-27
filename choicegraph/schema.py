@@ -216,8 +216,8 @@ PROJECT = obj(
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
-            "path to a project folder; options:, inputs:, fetch:, steps: and coefficients: hold only what changes, every "
-            "other key replaces the parent's",
+            "path to a project folder; options:, inputs:, fetch:, map:, steps: and coefficients: hold only what changes, "
+            "every other key replaces the parent's",
         ),
         "seed": INT,
         "data": described(
@@ -231,6 +231,24 @@ PROJECT = obj(
             {"type": "object", "additionalProperties": {"anyOf": [_FETCH, {"type": "null"}]}},
             "the commands that bring the data files, by what each brings (the example's data): shown when a file is not "
             "there, and never run by choicegraph (null takes out one of the project it extends)",
+        ),
+        "map": described(
+            or_null(
+                obj(
+                    {
+                        "zones": described(
+                            or_null(STR), "a GeoJSON file with one shape for each zone, from the project folder"
+                        ),
+                        "id": described(
+                            or_null(STR),
+                            "the property that holds the zone's number; left out: the one named as the key of the zones "
+                            "table, or the feature's own id",
+                        ),
+                        "credit": described(or_null(STR), "whose shapes they are, shown in the corner of the map"),
+                    }
+                )
+            ),
+            "the shapes of the zones, which the maps of choicegraph ui draw; no run reads them",
         ),
         "sample": described(
             {"type": ["string", "integer", "array", "null"]},

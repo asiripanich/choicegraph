@@ -12,12 +12,14 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import quote
 
 import polars as pl
 import pytest
 
 import calibration_city
 import dashboard_city
+import day_project
 from choicegraph.cli import main
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
@@ -61,8 +63,14 @@ def page(browser):
     wrong: list[str] = []
     # what WebKit says of a question to our own server that a reload cuts off; one to another machine is seen below
     cut_off = re.compile(r"/127\.0\.0\.1:\d+/api/\S+ due to access control checks\.$")
+
+    def heard(message) -> None:
+        # with 409 the app says no, as to a run that it can't read: the page shows why, and the browser writes a line by itself
+        if message.type == "error" and "status of 409" not in message.text:
+            wrong.append(f"console: {message.text} {message.location}")
+
     page.on("pageerror", lambda e: None if cut_off.search(str(e)) else wrong.append(f"error: {e}"))
-    page.on("console", lambda m: wrong.append(f"console: {m.text} {m.location}") if m.type == "error" else None)
+    page.on("console", heard)
     page.on("request", lambda r: wrong.append(f"asked {r.url}") if not r.url.startswith(OURS) else None)
     yield page
     print(page.url, page.inner_text("body"), sep="\n")  # pytest shows it when the test failed
@@ -681,13 +689,15 @@ def recorded(tmp_path_factory):
     folder = tmp_path_factory.mktemp("demo")
     city = dashboard_city.make(folder / "city")
     shutil.rmtree(city / "runs")
+    project = city / "project.yaml"
+    project.write_text(project.read_text().replace("households: 3000", "households: 60"))
     runs = [
         record.Run("base", saved=True),
         record.Run("short_walks", "short_walks", saved=True),
         record.Run("demo-again"),
         record.Run("demo-changed", changed=True),
     ]
-    record.record(folder / "site" / "demo", city, runs, TRY)
+    record.record(folder / "site" / "demo", city, runs, TRY, homes={"rare": 2, "trips": 1})
     site = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder / "site")))
     threading.Thread(target=site.serve_forever, daemon=True).start()
     yield city, f"http://127.0.0.1:{site.server_address[1]}/demo/"
@@ -765,6 +775,64 @@ def test_the_demo_answers_as_the_app_does(recorded, page, tmp_path):
             assert demo(question, body)["error"], question
 
 
+def test_the_demo_has_a_few_households_and_says_of_them_what_the_app_says(recorded, page):
+    """The same ones in every run, also in one that the visitor made under a name of their own."""
+    city, address = recorded
+    page.goto(address)
+    page.locator("main h1").wait_for()
+    demo = asks(page)
+    rows = {row["key"]: row for row in demo(f"step?id={TRY['step']}")["model"]["rows"]}
+    at = {"line": rows["asc/low"]["line"], "column": TRY["column"], "value": TRY["value"]}
+    demo("edit", {"step": TRY["step"], "file": None, "op": "set_cells", "cells": [at]})
+    demo("run", {"name": "mine"})
+    while demo("runs")["active"]["running"]:
+        page.wait_for_timeout(100)
+    few = [row["id"] for row in demo("households")["rows"]]
+    assert len(few) == 3
+
+    with contextmanager(served)(city) as app:
+        real = record.Client(app.port, app.token)
+
+        def same(route: str, run: str, its: str, **query: object) -> dict:
+            """run: as the demo calls it, its: as the app does."""
+            query = {k: str(v) for k, v in query.items()}
+            said, now = demo(record.ask(route, run=run, **query)), real.get(record.ask(route, run=its, **query))
+            leave = lambda answer: {k: v for k, v in answer.items() if k not in ("run", "runs")}
+            assert record.differences(leave(now), leave(said)) == [], (route, run, query)
+            assert said.get("run") == (run if "run" in now else None)
+            return said
+
+        def every(run: str, sort: str) -> list[dict]:
+            turned = lambda to: real.get(record.ask("households", run=run, sort=sort, page=str(to)))
+            return [row for k in range(turned(0)["pages"]) for row in turned(k)["rows"]]
+
+        for run, its in (("base", "base"), ("short_walks", "short_walks"), ("mine", "demo-changed")):
+            for sort in ("rare", "trips", "id"):
+                listed = [row for row in every(its, sort) if row["id"] in few]
+                said = demo(record.ask("households", run=run, sort=sort))
+                assert (said["of"], said["pages"], len(said["rows"])) == (3, 1, 3)
+                assert said["rows"][: len(listed)] == listed, (run, sort)
+                for key in few:
+                    same("households", run, its, sort=sort, find=key)
+            for key in few:
+                for choice in same("household", run, its, id=key)["choices"]:
+                    same("choice", run, its, id=key, choice=choice["id"])
+            same("map", run, its)
+        known = {run["name"]: run for run in real.get("households")["runs"]}
+        there = demo("households")["runs"]
+        assert [run["name"] for run in there] == ["mine", "short_walks", "base"]
+        assert there[1:] == [known["short_walks"], known["base"]]
+    for question in (
+        "households?find=999999",
+        "households?find=zone",
+        "households?page=1",
+        "household?run=base&id=999999",
+        f"household?run=demo-changed&id={few[0]}",
+        f"choice?run=base&id={few[0]}&choice=tour_mode:999999",
+    ):
+        assert demo(question)["error"], question
+
+
 def plain(answer: object, but: tuple[str, ...] = ()) -> object:
     """An answer without what differs from one start of the app to the next."""
     if isinstance(answer, dict):
@@ -794,7 +862,12 @@ def test_the_demo_leads_from_a_number_to_a_run_to_what_it_did(recorded, page):
     page.get_by_role("button", name="Compare the two").click()
     page.get_by_role("heading", name="mine beside base").wait_for()
     sees(page, "That was a model changed, run and compared")
-    assert page.locator(".demo-go").count() == 1 and not page.locator(".demo-go").is_visible()
+    page.get_by_role("button", name="See one household's day").click()
+    sees(page, "What your change did to one household")
+    assert "/mine/" in page.url
+    page.get_by_label("The run").select_option("base")
+    sees(page, "The demo has 3 of the 60 households")
+    page.get_by_role("button", name="The next household").click()
     page.get_by_role("button", name="Graph", exact=True).click()
     page.get_by_role("button", name=re.compile("^tour mode,")).click()
     page.get_by_role("button", name="Open the step").click()
@@ -863,3 +936,530 @@ def test_a_limit_being_typed_stays_when_another_program_changes_it(looped, page,
     page.keyboard.press("Enter")
     page.wait_for_function("() => document.querySelector('.looppage input').value === '10'")  # what the file still has
     assert [(a["value"], a["was"]) for a in asked] == [("30", "12")]
+
+
+# ------------------------------------------------------------------ the Households screen (tests/day_project.py)
+WORKERS = day_project.MADE_UP + 4  # three adults who go to work, in both runs
+CREDIT = "Zones: drawn for a test"
+# the zones in kilometres: west, south, east, north. South, zone 13, is a long strip
+AREAS = {
+    11: (-1, 2, 1, 4),
+    12: (1, -1, 3, 1),
+    13: (-6, -5, 6, -3),
+    14: (3, -1, 5, 2),
+    15: (-4, -1, -2, 1),
+    16: (8, 8, 10, 10),
+}
+
+
+@pytest.fixture(scope="module")
+def lived(tmp_path_factory):
+    """The folder of a project with two runs: base, the newest, and small, which has the first few of the same households."""
+    root = day_project.make(tmp_path_factory.mktemp("days") / "project")
+    day_project.run(root, "small", others=5)
+    dashboard_city.edit_meta(day_project.run(root), ended="2999-01-01T00:00:00")
+    return root
+
+
+@pytest.fixture(scope="module")
+def days(lived):
+    yield from served(lived)
+
+
+@pytest.fixture(scope="module")
+def shaped(lived, tmp_path_factory):
+    """The same project, which also has the shapes of its zones."""
+    root = shutil.copytree(lived, tmp_path_factory.mktemp("shaped") / "project")
+    features = []
+    for zone, (west, south, east, north) in AREAS.items():
+        ring = [(west, south), (east, south), (east, north), (west, north), (west, south)]
+        area = {"type": "Polygon", "coordinates": [[(x / 111, y / 111) for x, y in ring]]}  # in degrees
+        features.append({"type": "Feature", "properties": {"zone_id": zone}, "geometry": area})
+    zones = json.dumps({"type": "FeatureCollection", "features": features})
+    (root / "inputs" / "zones.geojson").write_text(zones, encoding="utf-8")
+    with (root / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write(f"map: {{zones: inputs/zones.geojson, credit: '{CREDIT}'}}\n")
+    yield from served(root)
+
+
+def told(app, route: str, run: str = "base", **query: object) -> dict:
+    """What the app answers when its page asks this of a run."""
+    return record.about(record.Client(app.port, app.token), route, run, **query)
+
+
+def percent(chance: float) -> str:
+    """A chance from 0.01% to 99%, as the page writes it."""
+    return f"{100 * chance:.{0 if chance >= 0.1 else 1 if chance >= 0.01 else 2}f}%"
+
+
+def workplace(app) -> dict:
+    """A choice of where to work, made by one of WORKERS, with more than one zone to go to."""
+    choices = told(app, "household", id=WORKERS)["choices"]
+    return next(c for c in choices if c["kind"] == "where" and c["chance"] < 0.99)
+
+
+def address(run: str, *place: object) -> str:
+    """Of a household, one of its people (by number), or a choice."""
+    return "/".join(["households", run, *(quote(str(part), safe="") for part in place)])
+
+
+def arrives(page, place: str) -> None:
+    """Wait until the address says that one is there."""
+    page.wait_for_function("place => location.hash === `#${place}`", arg=place)
+
+
+def panel(page, name: str):
+    """What stands beside the map: "The household", "The person" or "The choice"."""
+    return page.get_by_role("complementary", name=name)
+
+
+def spot(page, *says: str) -> dict:
+    """Where the map says all of this at the pointer: the middle of it in the window, and about how wide and high it is. Waits
+    until there is such a place."""
+    return page.wait_for_function(
+        """says => {
+            const map = document.querySelector(".zm-items"), tip = document.querySelector(".zm-tip"), found = [], step = 20;
+            if (!map) return null;
+            const { left, top, right, bottom } = map.getBoundingClientRect();
+            const point = (type, x, y) => map.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerType: "mouse" }));
+            for (let y = top + step / 2; y < bottom; y += step) {
+                for (let x = left + step / 2; x < right; x += step) {
+                    point("pointermove", x, y);
+                    if (!tip.hidden && says.every((text) => tip.textContent.includes(text))) found.push([x, y]);
+                }
+            }
+            point("pointerleave", 0, 0);
+            const free = found.filter(([x, y]) => document.elementFromPoint(x, y) === map);  // no button lies over it
+            if (!free.length) return null;
+            const [[x0, x1], [y0, y1]] = [0, 1].map((i) => found.map((p) => p[i])).map((v) => [Math.min(...v), Math.max(...v)]);
+            const far = ([x, y]) => Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2);
+            const [x, y] = free.reduce((a, b) => far(b) < far(a) ? b : a);
+            return { x, y, wide: x1 - x0 + step, high: y1 - y0 + step };
+        }""",
+        arg=list(says),
+        polling=100,  # the page has work to do in between
+    ).json_value()
+
+
+# how many pixels a metre is on the map, by its scale
+SCALE = """() => {
+    const scale = document.querySelector(".zm-scale"), [long, unit] = scale.textContent.split(" ");
+    return parseFloat(scale.style.width) / (long * (unit === "km" ? 1000 : 1));
+}"""
+CLOCK = "Number(document.querySelector('[role=slider]').getAttribute('aria-valuenow'))"  # in minutes after midnight
+# keeps in `places` where each label of the map has been written: its name -> ["x,y", ...]
+WRITTEN = """
+    const write = CanvasRenderingContext2D.prototype.fillText;
+    window.places = {};
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+        if (this.canvas.matches(".zm-items") && this.textAlign === "left" && this.font.startsWith("600")) {
+            const at = window.places[text] ||= [], now = [x, y].map(Math.round).join();
+            if (!at.includes(now)) at.push(now);
+        }
+        return write.call(this, text, x, y);
+    };
+"""
+
+
+def test_a_household_leads_to_a_person_and_a_choice_and_back(days, page):
+    go(page, days)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Households").click()
+    first = told(days, "households", sort="rare")["rows"][0]  # of the newest run
+    its = told(days, "household", id=first["id"])
+    page.get_by_role("heading", name=its["title"], level=1).wait_for()
+    person = its["people"][0]
+    choice = next(c for c in its["choices"] if person["n"] in c["who"] and c["kind"] == "how")
+    house, one, why = (panel(page, name) for name in ("The household", "The person", "The choice"))
+    house.get_by_role("button", name=re.compile(f"^1 {person['name']}")).click()
+    one.get_by_role("heading", name=person["name"]).wait_for()
+    one.get_by_role("button", name=re.compile(f"^{choice['title']}: {choice['took']}")).first.click()
+
+    def on_the_choice() -> None:
+        arrives(page, address("base", its["id"], person["n"], choice["id"]))
+        why.get_by_role("heading", name=choice["title"]).wait_for()
+        sees(page, f"{percent(choice['chance'])} chance, ", ".hh-answer")  # and its place, once the options are there
+        assert why.get_by_role("option", name=re.compile(", the one taken$")).get_by_text(choice["took"]).count() == 1
+
+    on_the_choice()
+    page.reload()
+    on_the_choice()
+    why.get_by_role("button", name=re.compile("^‹ The day of")).click()
+    one.get_by_role("heading", name=person["name"]).wait_for()
+    page.go_back()
+    on_the_choice()
+    page.go_back()
+    one.get_by_role("heading", name=person["name"]).wait_for()
+    page.go_back()
+    house.get_by_role("heading", name="The least likely choices of the day").wait_for()
+    trip = next(trip for trip in its["trips"] if trip["id"] == person["trips"][0])
+    page.get_by_role("region", name="The day, hour by hour").locator(".hh-trip").first.click()  # there at once
+    arrives(page, address("base", its["id"], person["n"], trip["why"]["how"]))
+    why.wait_for()
+
+
+def test_a_household_is_found_by_its_number_and_the_next_is_one_click_away(days, page):
+    go(page, days, "households")
+    button = page.get_by_role("button", name="Find a household")
+    button.click()
+    box = page.get_by_role("dialog", name="Find a household")
+    rows, field = box.locator(".hh-homes button"), box.get_by_role("searchbox")
+    page.wait_for_function("document.activeElement.matches('.hh-pop input')")  # one can type at once
+    box.get_by_role("button", name="Most trips").click()
+    rows.first.get_by_text("11 trips").wait_for()
+    assert "3 people in North" in rows.first.inner_text()
+    box.get_by_role("button", name="Number", exact=True).click()
+    rows.first.get_by_text(f"Number {day_project.ONE_HOUR}").wait_for()
+    page.keyboard.press("Escape")
+    box.wait_for(state="detached")
+    button.click()
+    field.fill("99999")
+    sees(page, "No household has this number", ".hh-pop")
+    assert rows.count() == 0
+    field.fill(str(WORKERS))
+    rows.first.get_by_text(f"Number {WORKERS}").wait_for()
+    assert rows.count() == 1
+    rows.first.click()
+    box.wait_for(state="detached")
+    arrives(page, address("base", WORKERS))
+    sees(page, "3 adults in North", "main h1")
+
+    # from the last one of a page of the list to the first of the page after it, and back
+    button.click()
+    field.fill("")
+    sees(page, "1 to 20 of 46", ".hh-pages")
+    rows.last.click()
+    ids = [row["id"] for k in (0, 1) for row in told(days, "households", sort="id", page=k)["rows"]]
+    arrives(page, address("base", ids[19]))
+    for name, at in (("The next household", 20), ("The next household", 21), ("The household before", 20)):
+        page.get_by_role("button", name=name).click()
+        arrives(page, address("base", ids[at]))
+        sees(page, f"household {ids[at]}", "aside")
+    page.get_by_role("button", name="The household before").click()
+    arrives(page, address("base", ids[19]))
+
+
+def test_the_box_that_finds_a_household_follows_the_keyboard(days, page):
+    go(page, days, address("base", WORKERS))
+    button = page.get_by_role("button", name="Find a household")
+    box = page.get_by_role("dialog", name="Find a household")
+    has_the_keyboard, typing = "e => e === document.activeElement", "document.activeElement.matches('.hh-pop input')"
+    tab_to(page, button)
+    page.keyboard.press("Enter")
+    page.wait_for_function(typing)
+    page.keyboard.type(str(day_project.FAMILY))
+    page.keyboard.press("Enter")  # before the list of it is there
+    arrives(page, address("base", day_project.FAMILY))
+    box.wait_for(state="detached")
+    assert button.evaluate(has_the_keyboard)
+
+    page.keyboard.press("Enter")
+    page.wait_for_function(typing)
+    page.keyboard.press("Escape")
+    box.wait_for(state="detached")
+    assert button.evaluate(has_the_keyboard)
+
+    page.keyboard.press("Enter")
+    page.wait_for_function(typing)
+    tab_to(page, page.get_by_role("application"))  # the map, past the last button of the box
+    box.wait_for(state="detached")
+
+
+def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, page):
+    def later(asked) -> None:
+        """The app's answer, with the first person's way home in the night, and by another mode than was chosen."""
+        got = asked.fetch()
+        its = got.json()
+        person, choices = its["people"][0], {choice["id"]: choice for choice in its["choices"]}
+        trip = next(trip for trip in its["trips"] if trip["id"] == person["trips"][-1])
+        trip["leave"] = person["stays"][-2]["to"] = 24 * 60 + 36
+        trip["arrive"] = person["stays"][-1]["from"] = person["stays"][-1]["to"] = 32 * 60 + 29
+        choices[trip["why"]["how"]]["now"] = "By ferry"
+        asked.fulfill(response=got, json=its)
+
+    page.route("**/api/household?*", later)
+    go(page, days, address("base", WORKERS, 1))
+    day = page.get_by_role("region", name="The day, hour by hour")
+    one, why = panel(page, "The person"), panel(page, "The choice")
+    day.get_by_title(re.compile(r": work, .* to 0:36 the next day$")).wait_for()
+    assert "By ferry" not in one.inner_text()  # the lists have what was chosen
+    day.get_by_role("button", name=re.compile(": home, 0:36 to 8:29 the next day, ")).click()
+    why.get_by_text("A later step of the run changed this to By ferry.").wait_for()
+    assert "home at 0:36 the next day" in why.inner_text()
+
+
+def test_zones_are_drawn_in_their_shapes_or_else_as_circles(days, shaped, page):
+    page.emulate_media(reduced_motion="reduce")  # the map is at once where it is going
+    place, south = address("base", WORKERS, 1, workplace(days)["id"]), ("South, zone 13", "Click to compare")
+    go(page, days, place)
+    circle = spot(page, *south)
+    assert 0.5 < circle["wide"] / circle["high"] < 2
+    assert page.locator(".zm-credit").count() == 0
+    go(page, shaped, place)
+    strip = spot(page, *south)
+    assert strip["wide"] > 3 * strip["high"]
+    sees(page, CREDIT, ".zm-credit")
+
+    was = page.evaluate(SCALE)
+    for name, times in (("Zoom in", 1.5), ("Zoom in", 2.25), ("Zoom out", 1.5), ("Show it all", 1)):
+        page.get_by_role("button", name=name).click()
+        page.wait_for_function(f"was => Math.abs(({SCALE})() / was - {times}) < 0.01", arg=was)
+
+    x, y = strip["x"], strip["y"]
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 100, y - 80, steps=4)
+    page.mouse.up()  # the map came with the hand, which clicked nothing
+    moved = spot(page, *south)
+    assert abs(moved["x"] - x - 100) <= 40 and abs(moved["y"] - y + 80) <= 40
+    assert page.get_by_role("heading", name="Why this and not South").count() == 0
+
+
+def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(shaped, page):
+    page.emulate_media(reduced_motion="reduce")
+    choice = workplace(shaped)
+    its = told(shaped, "choice", id=WORKERS, choice=choice["id"])
+    every, looked, near = its["every"], its["options"], its["neighbours"]
+    zone = next(z for z in (15, 13, 16) if z not in looked["zone"])  # the run draws three
+    at = every["zone"].index(zone)
+    name = {15: "West, zone 15", 13: "South, zone 13", 16: "zone 16"}[zone]
+    go(page, shaped, address("base", WORKERS, 1, choice["id"]))
+    why, views = panel(page, "The choice"), page.get_by_role("group", name="What is shown of the zones")
+    options, chance = why.get_by_role("option"), f"{percent(every['chance'][at])} chance"
+    there = spot(page, name, chance, "of 6 zones", "Click to compare")
+    page.mouse.click(there["x"], there["y"])
+    why.get_by_role("heading", name=f"Why this and not {every['says'][at]}").wait_for()
+    assert options.count() == 6
+    assert why.get_by_role("option", selected=True).get_attribute("aria-label") == f"{name}: {chance}"
+
+    views.get_by_role("button", name=f"The {len(looked['zone'])} the run looked at").click()
+    spot(page, name, "The run did not look at it")
+    assert options.count() == len(looked["zone"])
+    others = {z: n - (z == choice["zone"]) for z, n in near["took"]}  # the server counts this choice too
+    views.get_by_role("button", name=f"What {near['of'] - 1} neighbours chose").click()
+    spot(page, name, f"{others.get(zone) or 'None'} of the {near['of'] - 1} others who live in the same zone")
+    assert options.count() == sum(n > 0 for n in others.values())
+
+    # one part of the utility, over the same zones
+    why.get_by_role("button", name="The way there, on the large map").click()
+    sees(page, "darker speaks more for the zone", ".hh-legend")
+    part = next(part for part in every["parts"] if part["says"] == "The way there")
+    spot(page, name, f"The way there {part['adds'][at]:.2f}")
+    page.get_by_role("button", name="Show the chance").click()
+    spot(page, name, chance)
+
+
+def tab_to(page, wanted, back: bool = False) -> None:
+    """Go to something with the Tab key alone. Not in Safari, where it is a setting whether that key stops at buttons."""
+    if page.context.browser.browser_type.name == "webkit":
+        return wanted.focus()
+    for _ in range(60):
+        page.keyboard.press("Shift+Tab" if back else "Tab")
+        if wanted.evaluate("e => e === document.activeElement"):
+            return
+    raise AssertionError(f"the Tab key does not get to {wanted}")
+
+
+def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
+    its, choice = told(days, "household", id=WORKERS), workplace(days)
+    person = its["people"][choice["who"][0] - 1]
+    go(page, days, address("base", WORKERS))
+    one, why = panel(page, "The person"), panel(page, "The choice")
+    panel(page, "The household").wait_for()
+    tab_to(page, page.get_by_role("button", name="Skip to the page"))
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.activeElement.matches('main')")
+    tab_to(page, page.get_by_role("group", name="Whose day").get_by_role("button", name=person["name"]))
+    page.keyboard.press("Enter")
+    one.get_by_role("heading", name=person["name"]).wait_for()
+
+    until = lambda minute: page.wait_for_function(f"minute => {CLOCK} === minute", arg=minute)
+    tab_to(page, page.get_by_role("slider", name="Time of day"))
+    page.keyboard.press("Home")
+    until(4 * 60)
+    sees(page, "4:00 At home", ".hh-one")
+    for key in (*["PageUp"] * 8, "ArrowRight", "ArrowRight", "ArrowLeft"):  # hours, and five minutes
+        page.keyboard.press(key)
+    until(12 * 60 + 5)
+    stay = next(stay for stay in person["stays"] if stay["from"] <= 12 * 60 + 5 < stay["to"])
+    assert stay["says"] == "Work"
+    sees(page, f"12:05 At work in {its['places'][str(stay['zone'])]}", ".hh-one")
+    assert words(page, ".hh-clock") == "12:05"  # on the map
+
+    tab_to(page, page.get_by_role("button", name="Play the day"), back=True)
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Pause").wait_for()
+    page.wait_for_function(f"{CLOCK} > 12 * 60 + 10")  # it goes on from where it was
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Play the day").wait_for()
+    stopped = page.evaluate(CLOCK)
+    tab_to(page, one.get_by_role("button", name=re.compile(f"^{choice['title']}: {choice['took']}")))
+    assert page.evaluate(CLOCK) == stopped
+    page.keyboard.press("Enter")
+    why.get_by_role("heading", name="What was open").wait_for()
+    page.wait_for_function("document.activeElement.matches('.hh-panel')")  # what was pressed is not there any more
+    tab_to(page, why.get_by_role("option", selected=True))
+    page.keyboard.press("End")  # of the options, to compare the least likely one
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.activeElement.getAttribute('aria-selected') === 'true'")
+    assert why.get_by_role("option", selected=True).inner_text() == why.get_by_role("option").last.inner_text()
+
+
+def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, page):
+    page.set_viewport_size({"width": 1200, "height": 900})
+    page.emulate_media(reduced_motion="reduce")  # the clock hops from trip to trip, and the map does not glide
+    page.add_init_script(WRITTEN)
+    go(page, days, address("base", day_project.FAMILY))
+    card, clock = page.locator(".hh-card"), page.get_by_role("slider", name="Time of day")
+    page.wait_for_function("Object.keys(places).length > 3")
+    # the labels are placed anew once the font has come, with their widths in it
+    page.evaluate(
+        "document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))"
+    )
+    page.evaluate("places = {}")
+    clock.focus()
+    page.keyboard.press("Home")
+    for key in (*["PageUp"] * 5, *["ArrowRight"] * 11):
+        page.keyboard.press(key)
+    wide = card.bounding_box()["width"]  # at 9:55
+    page.keyboard.press("ArrowRight")
+    page.wait_for_function(f"{CLOCK} === 10 * 60")
+    assert card.bounding_box()["width"] == wide
+    page.get_by_role("button", name="Play the day").click()
+    page.wait_for_function(f"{CLOCK} > 11 * 60")
+    page.get_by_role("button", name="Pause").click()
+    places = page.evaluate("places")
+    assert len(places) > 3 and all(len(at) == 1 for at in places.values()), places
+
+    # something larger over the map moves only what it covers
+    card.evaluate("e => Object.assign(e.style, { width: '420px', height: '210px' })")
+    page.wait_for_timeout(200)
+    assert len(page.evaluate("places")["Work"]) == 1
+
+
+def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
+    page.set_viewport_size({"width": 390, "height": 800})
+    its = told(shaped, "household", id=WORKERS)
+    when = next(c for c in its["choices"] if c["kind"] == "when")
+    screen, beside, name = page.locator("main.hh"), page.get_by_role("complementary"), its["people"][0]["name"]
+
+    def fits() -> None:
+        """Nothing is wider than the window, which cuts off no button."""
+        for box in (page.locator("html"), screen):
+            assert box.evaluate("e => e.scrollWidth - e.clientWidth") <= 1
+        assert [] == page.evaluate("""() => [...document.querySelectorAll("header button, .hh button, .hh select")].filter((e) => {
+            const { left, right, width } = e.getBoundingClientRect();
+            return width && !e.closest(".hh-chips") && (left < -1 || right > innerWidth + 1);  // the people's row goes on to the side
+        }).map((e) => e.outerHTML)""")
+
+    def in_sight(what) -> None:
+        """Wait until all of it is in the window: the page may still be on its way there."""
+        within = "e => { const b = e.getBoundingClientRect(); return e.isConnected && b.top >= 0 && b.bottom <= innerHeight + 1; }"
+        page.wait_for_function(within, arg=what.element_handle())
+
+    go(page, shaped, address("base", WORKERS))
+    sees(page, CREDIT, ".zm-credit")
+    in_sight(page.get_by_role("button", name="Zoom in"))
+    in_sight(page.get_by_role("slider", name="Time of day"))
+    fits()
+    find = page.get_by_role("button", name="Find a household")
+    find.click()
+    page.locator(".hh-homes button").first.wait_for()
+    in_sight(page.locator(".hh-pages"))
+    fits()
+    find.click()
+
+    foot = beside.locator(".hh-foot")
+    page.mouse.move(200, 700)  # over the panel, which one scrolls to its end
+    page.mouse.wheel(0, 5000)
+    in_sight(foot)
+    assert screen.evaluate("e => e.scrollTop") > 0
+    beside.get_by_role("button", name=re.compile(f"^1 {name}")).click()
+    in_sight(beside.get_by_role("heading", name=name))
+    fits()
+    for choice in (workplace(shaped), when):
+        beside.get_by_role("button", name=re.compile(f"^{choice['title']}: {choice['took']}")).first.click()
+        in_sight(beside.get_by_role("heading", name=choice["title"]))  # the page goes to what was picked
+        beside.get_by_role("heading", name="What was open").wait_for()
+        fits()
+        foot.scroll_into_view_if_needed()
+        in_sight(foot)
+        beside.get_by_role("button", name=re.compile("^‹ The day of")).click()
+        in_sight(beside.get_by_role("heading", name=name))
+
+
+def test_another_run_shows_the_same_household_or_says_that_it_does_not_have_it(days, page):
+    its = told(days, "household", id=WORKERS)
+    person, run, one = its["people"][1], page.get_by_label("The run"), panel(page, "The person")
+    go(page, days, address("base", WORKERS, person["n"]))
+    one.get_by_role("heading", name=person["name"]).wait_for()
+    assert run.input_value() == "base"
+    run.select_option("small")
+    arrives(page, address("small", WORKERS, person["n"]))
+    one.get_by_role("heading", name=person["name"]).wait_for()
+    sees(page, its["title"], "main h1")
+    page.get_by_role("button", name="Find a household").click()
+    of = told(days, "households", "small", sort="rare")["of"]
+    assert of < told(days, "households", sort="rare")["of"]
+    sees(page, f"1 to {of} of {of}", ".hh-pages")
+    page.keyboard.press("Escape")
+
+    gone = day_project.MADE_UP + 30  # small does not have so many
+    go(page, days, address("base", gone))
+    sees(page, f"household {gone}", "aside")
+    run.select_option("small")
+    sees(page, f"small has no household {gone}. This is the first of its list.", ".hh-note")
+    first = told(days, "households", "small", sort="rare")["rows"][0]["id"]
+    arrives(page, address("small", first))
+    page.go_back()
+    arrives(page, address("base", gone))
+    sees(page, f"household {gone}", "aside")
+
+
+@pytest.fixture
+def nobody(tmp_path):
+    """A project whose table of households is empty, before its first run."""
+    data = """import polars as pl
+
+
+def build(world, **_):
+    world.add("zones", pl.DataFrame({"zone_id": [1]}))
+    world.add("households", pl.DataFrame(schema={"household_id": pl.Int64}))
+"""
+    entities = "{zones: {key: zone_id}, households: {key: household_id, links: {home_zone: {to: zones}}}}"
+    yield from served(write_project(tmp_path / "city", data, f"entities: {entities}\n", project="seed: 1\n"))
+
+
+def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody, page):
+    go(page, nobody, "households")
+    page.get_by_role("heading", name="No finished runs yet").wait_for()
+    page.get_by_role("button", name="Make the first run on the Run screen").click()
+    page.get_by_role("heading", name="Run order").wait_for()
+    day_project.run(nobody.workspace.root)
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Households").click()
+    page.get_by_role("heading", name="No households").wait_for()
+    sees(page, "The run base has no households to look at.")
+    page.get_by_role("button", name="Make another on the Run screen").click()
+    page.get_by_role("heading", name="Run order").wait_for()
+
+
+@pytest.fixture
+def aged(lived, tmp_path):
+    """The project with an older run beside base: its settings have a key that choicegraph does not know any more."""
+    root = shutil.copytree(lived, tmp_path / "project")
+    shutil.rmtree(root / "runs" / "small")
+    older = day_project.another(root / "runs" / "base", "older", entities=("attrs: {income:", "columns: {income:"))
+    dashboard_city.edit_meta(older, ended="2020-01-01T00:00:00")
+    yield from served(root)
+
+
+def test_a_run_that_can_not_be_read_any_more_says_what_to_do(aged, page):
+    title, first = told(aged, "household", id=WORKERS)["title"], told(aged, "households", sort="rare")["rows"][0]["id"]
+    go(page, aged, address("base", WORKERS))
+    sees(page, title, "main h1")
+    page.get_by_label("The run").select_option("older")
+    sees(page, re.compile("run it again", re.I), "main")
+    assert title not in page.locator("main").inner_text()  # a household of the other run
+    page.get_by_role("button", name="Open the newest run").click()
+    arrives(page, address("base", first))
+    sees(page, f"household {first}", "aside")
+    assert page.get_by_role("alert").count() == 0

@@ -1,7 +1,7 @@
 # The browser app
 
-Read a model, change it, run the project and compare the results, all in the browser. The app works on the
-project's own files, so you can go back and forth between it, an editor and the command line:
+Read a model, change it, run the project, compare the results and follow one household through its day, all in the browser.
+The app works on the project's own files, so you can go back and forth between it, an editor and the command line:
 
 ```{raw} html
 :file: _generated/showcase/ui-flow.html
@@ -44,7 +44,7 @@ rest of the page.
   that only takes a logsum from a spec with a problem says **Reads a step that does not fit**, with a link to where to mend it.
   **Reads 14 steps, read by 7** opens the links to them.
 - **2 problems found**, at the top right of every screen, lists each problem of the project once, with a link to its step.
-- **The address is where you are**: the step and its tab, the Run screen, or the runs you compare. Back, Forward, a reload
+- **The address is where you are**: the step and its tab, the Run screen, the runs you compare, or a household's choice. Back, Forward, a reload
   and a bookmark work. A step you come back to has the tab, the open term and the Find you left it with.
 
 What the columns are depends on the model:
@@ -472,13 +472,155 @@ everyone. A run that is made again under its name shows its new numbers here a f
 The page's address holds all you picked, so a reload and the back button show the same, and so does a
 copy of the address while this app runs. Its token is new at each start.
 
+## Households
+
+![The day of a household of four: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
+
+The **Households** tab follows one household of a saved run through its day, and says why each of its people goes where they go. Look
+at a few before you trust the totals of a run, when you look for a fault in a model, or when you explain a result to someone who is
+no modeller. All these people are simulated.
+
+```{raw} html
+:file: _generated/showcase/video-households.html
+```
+
+There is nothing to switch on: the tab reads the tables of the run and its [choice log](concepts/choice-log.md).
+[The demo](demo.md) has nine households to click through. The family in these pictures lives in The Gap, a suburb in the west of
+Brisbane. It is from an earlier run of [our example](brisbane.md), so yours has other people.
+
+- **The map** has a line for each trip in the colour of the person who makes it, and a label at each place for what they do there.
+- **The timeline** has a row for each person. A dark block is a trip and a pale one a stay, and an upright line joins those who
+  go out together. **Play the day** moves everybody through it, and you can drag the time yourself.
+- **The panel** says what each person does at that time, which choices of the day were the least likely, and what the household
+  chose together.
+- **Click a person** to see their day alone, and a place or a trip to see why it was chosen.
+
+**The minutes and the lines are only drawn.** A run knows the zones of each trip and the hour in which it begins, and nothing
+finer. The page puts the trips of a person one after the other inside their hours, by how long each one takes. The
+lines are straight, as the run does not say which streets a trip takes.
+
+**2 cars out, owns 1.** The last row counts the household's cars that are away from home, in orange where there are more than it owns.
+Here the man drives to work, and the woman takes a car too. That is how such models work, and no mistake of the page: each person
+chooses how to travel without asking who else has the car. The row counts only the trips that take a car of the household for
+certain, as when someone drives alone or a family goes out together by car. A person who shares a car on a trip of their own may ride
+with a friend.
+
+### One person
+
+![The boy's day: his way to school on the map, a row each for when, where and how, and his 11 choices in the order they were made](ui-household-person.png)
+
+The timeline of one person has a row each for **when**, **where** and **how**. The panel lists all the choices of this person in the
+order in which the run made them, each with its chance.
+
+An orange diamond marks a choice in the least likely 1% of its kind. This boy has one: he goes to school in Bundamba, 24 km from home.
+Is something wrong with the model? Click the choice to find out.
+
+### One choice
+
+![Where the boy goes to school: the map with the chance of every zone, dark around his home, and the school far outside of it; the panel with the zone he took and the likeliest others](ui-household-choice.png)
+
+- **The box at the top** says how likely the choice was. Of 2,121 zones 784 were likelier than Bundamba, and its chance was less than
+  0.01%. A run does not look at every zone for each choice: it [draws some](models/spec.md#sampling-alternatives), here 31, and
+  chooses among these. There the chance was 0.88%, still lower than for 99.2% of all choices of a school in this run.
+- **What was open** lists the likeliest zones, and on the map a darker zone has a higher chance. The buttons over the map show
+  the zones that the run looked at, or what the others who live in the same zone chose. Click a zone, on the map or in the list, to
+  set it beside the one that was taken.
+
+![Why Bundamba and not South Brisbane: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map](ui-household-why.png)
+
+- **Why this and not** another one: each bar is a part of the utility, and how far it speaks for one side. Distance speaks for South
+  Brisbane, and the random draw for Bundamba. The draw stands for all that the model does not know about the boy, and without it South
+  Brisbane would have been ahead. So this is no fault of the model, which speaks against such a long way: the boy had a rare draw. The
+  sample correction makes up for zones that the run looks at more often than others.
+- **What would have changed it** says how much more or less one part must count for another choice. If distance counted 10% more, the
+  boy would go to school in Taringa.
+- **What the chance is made of** has a small map for each part, and at the end the chance that they give together. Click one
+  to see it on the large map, as distance is here.
+
+Every other choice opens in the same way. For one of **when** there is a table of hours, with the hour to leave down the side and
+the hour to come back across. For one of **how**, or of how many cars to own, there is a bar for each option, and small maps show what the
+model knows of the place of home, such as how much there is in reach by car. Where a later step of the run changed what was
+chosen, as when a parent leaves at another hour to take a child to school, the panel says what it became.
+
+### Find a household
+
+![The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its chance, the trips and the cars](ui-household-find.png)
+
+**Find a household** takes a number, or a part of the name of the place they live in, and Enter opens the first one it finds. The
+arrows at the top left step through the list, which has three orders:
+
+- **Least likely**: the household with the least likely choice of each kind, then the one with the second of each, and so on.
+- **Most trips**, and **Number**.
+
+**Rare means rare for its kind.** A chance of 3% is a high one for a zone out of two thousand, and a low one for one car or two. So a choice
+is set beside all others that the same model made in the run. One choice in 100 is always among the least likely 1%, so a
+single one says little. When many of one kind look odd in the same way, look at that model.
+
+### Keys
+
+Tab goes to everything that you can click, with a way past the timeline to the panel, and to these:
+
+| On | Keys |
+| --- | --- |
+| the time | left and right arrow for five minutes, Page Up and Page Down for an hour, Home and End for the ends of the day |
+| the map | the arrows move it, `+` and `-` zoom, and `0` goes back to the whole day |
+| a list of what was open | the arrows, Page Up and Page Down for ten rows, Home and End, and Enter to set a row beside what was taken |
+| the table of hours | the arrows |
+
+### What a project can tell the page
+
+The page needs none of these, and says more with them:
+
+| Where | What it says | Without it |
+| --- | --- | --- |
+| `map:` in `project.yaml` | the [shapes of the zones](models/inputs.md#the-shapes-of-the-zones) | each zone is a dot, at its `x` and `y` or `lon` and `lat` in the zones table. With neither there is no map, and the page says what to add |
+| a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
+| `asks:` in a [`words.yaml`](#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](#plain-names) of the step |
+| `labels:` in a model | the [parts of its utility](models/spec.md#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
+| `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
+| `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain | no row for the cars |
+| `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list |
+
+The steps of ActivitySim have their words already. For a step of your own, say what it decides in `packages/activitysim/words.yaml`:
+
+```yaml
+asks:
+  bike_parking: Where to leave the bike
+```
+
+The three columns stand in `packages/activitysim/entities.yaml`, and no model reads them:
+
+```yaml
+entities:
+  trips:
+    key: trip_id
+    derived:
+      # by car in the middle of the day
+      minutes: skim('SOV_TIME', 'MD', origin, destination)
+      uses_car: trip_mode in ['DRIVEALONEFREE', 'DRIVEALONEPAY']
+      # half hours, the first of them at 3 in the morning
+      clock: 3 + (depart - 1) / 2
+```
+
+The MTC starter has `minutes` and `uses_car`, the SANDAG starter has `uses_car` and `clock`, and a project that extends one has them too.
+
+A change of `map:` or `asks:` shows at once, also for the runs that you have. The others are read from the run's own copy of the
+project, so run it again after you change one.
+
+### What a run must have
+
+The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. It needs the [skims](models/inputs.md) as well to say
+why, and shows the day without them. A run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and
+SANDAG starters, a run draws one random number for each choice and not one for each option: then there is no bar for
+the random draw, and nothing on what would have changed the choice. The demo has `method: eet`, and shows both.
+
 ## The files stay the truth
 
 The app keeps nothing of its own: every edit is a change to a file you could make by hand. It reads `project.yaml`, the packages and the specs, and reads them again when
 one changes, so an edit made by hand or by an agent shows within a few seconds. A file that does not read, halfway
 through an edit by hand, is named with its line, and the page goes on once it reads again. When the app itself stops, the
-page says so and its numbers can only be read, until you start it again and open the new address. Everything it shows is also on the
-command line: `lint`, `graph`, `spec show`, `coefficients`, `run`, `status` and `compare`.
+page says so and its numbers can only be read, until you start it again and open the new address. All it shows, but for the
+maps and the day of a household, is also on the command line: `lint`, `graph`, `spec show`, `coefficients`, `run`, `status`, `compare` and `explain`.
 
 ## Safety
 

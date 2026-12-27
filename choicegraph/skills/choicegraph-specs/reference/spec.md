@@ -68,7 +68,7 @@ such as a CSV that two models share.
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30}` ([below](#sampling-alternatives)) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
-| `labels` | what `choicegraph explain` calls the parts of the utility ([below](#labels)) |
+| `labels` | what `choicegraph explain` and the Households tab of the browser app call the parts of the utility ([below](#labels)) |
 | `reasons` | whose reasons this model's choice log keeps, over `save: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept)) |
 
 ## Attributes
@@ -264,7 +264,8 @@ by each alternative's coefficient. Explain output names a term at each alternati
 
 ### Labels
 
-`choicegraph explain` names a part of the utility by its coefficient, such as `coef_ivt`. `labels:` gives it plain words:
+`choicegraph explain` and the [Households tab](https://cg.amarin.dev/stable/ui.html#households) name a part of the utility by its coefficient, such as `coef_ivt`. `labels:`
+gives it plain words:
 
 ```yaml
 labels:
@@ -278,7 +279,7 @@ A label takes every part that reads one of its names: a coefficient, an attribut
 one term adds up several things, as a generalised cost adds time, fare and parking, each of them finds its own label, so
 `explain` can tell parking from time although both share `coef_ivt`. The first label that fits wins, so put the
 special ones first. They are also the names that
-`explain --what-if parking=2` takes. Labels are read only by `explain`: they change no utility and cost a run nothing.
+`explain --what-if parking=2` takes. Labels are read only by these two: they change no utility and cost a run nothing.
 A name the utilities do not read is an error.
 
 ## Names in expressions

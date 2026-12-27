@@ -1,0 +1,73 @@
+# Plain words for the browser app (`choicegraph ui`) that hold for this example alone. The rest are in the extension's
+# words.yaml.
+steps:
+  work_from_home: Each worker works at home for good, or has a workplace.
+  telecommute_frequency: Each worker with a workplace chooses how many days a week to work at home.
+
+names:
+  WALK_TRANSIT: Bus, train or ferry
+  PARK_RIDE: Park and ride
+  KISS_RIDE: Dropped off at a station
+  SCHOOL_BUS: School bus
+  RIDEHAIL: Taxi or ride-hail
+  work_at_home: At home
+  work_away_from_home: Goes in
+  No_Telecommute: Never
+  1_day_week: 1 day a week
+  2_days_week: 2 days a week
+  3_days_week: 3 days a week
+  4_days_week: 4 days a week
+  licence: Driving licence
+  after_covid: After June 2020
+  cheap_fares: Fares of 50 cents
+  weekday: Day of the week
+  school_segment: Kind of school
+  km_to_city: Kilometres to the city centre
+
+terms:
+  maint: Errands
+  discr: Leisure
+  eatout: Eating out
+  second: A second tour
+  children_at_school_discr: Children at school that day, for leisure
+  children_at_school_other: Children at school that day, for the rest
+  children_without_school_discr: Children without school that day, for leisure
+  children_without_school_other: Children without school that day, for the rest
+  female_maint: Women, for errands
+  female_discr: Women, for leisure
+  reach_on_foot_eatout: Places to eat and shop on foot
+  mandatory_day: Goes to work or school that day
+  others: Others who are out that day
+  free: Free time
+  second_escort: A second escort tour
+  stop_frequency.first_out: First stop on the way out
+  stop_frequency.second_out: Second stop on the way out
+  stop_frequency.third_out: Third stop on the way out
+  stop_frequency.first_back: First stop on the way back
+  stop_frequency.second_back: Second stop on the way back
+  stop_frequency.third_back: Third stop on the way back
+  stop_frequency.both: Stops both ways
+  stop_frequency.hours_out: Hours of the tour, on the way out
+  stop_frequency.hours_back: Hours of the tour, on the way back
+  stop_frequency.hours_more: Hours of the tour, for a second stop
+  stop_frequency.km_out: Distance, on the way out
+  stop_frequency.km_back: Distance, on the way back
+  stop_frequency.parent_out: Parents, on the way out
+  stop_frequency.parent_back: Parents, on the way back
+  stop_frequency.other_tours: Other tours that day
+  stop_frequency.out_7_to_8: Leaves at 7 or 8 in the morning
+
+codes:
+  composition:
+    adults: Adults only
+    children: Children only
+    mixed: Adults and children
+  weekday:
+    1: Monday
+    2: Tuesday
+    3: Wednesday
+    4: Thursday
+    5: Friday
+
+data:
+  od.CAR_DIST: Kilometres to the zone

@@ -166,7 +166,7 @@ step. The commands of the files are the project's own, under [`fetch:`](models/i
 
 Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
 that is never used, that only one alternative has, or that an alternative's own entry
-overrides.
+overrides, and a file of [`map:`](models/inputs.md#the-shapes-of-the-zones) that is not there.
 
 ## config
 

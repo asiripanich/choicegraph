@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pyarrow.parquet as pq
+import shapely
 
 COUNCILS = "Brisbane", "Gold Coast", "Ipswich", "Logan", "Moreton Bay", "Noosa", "Redland", "Sunshine Coast"
 MOST_AREAS, MOST_PLACES = 6, 250
@@ -115,3 +116,10 @@ def make(
     zones = zones.astype(dict.fromkeys((*KINDS, "all_places", "residents"), "int64")).reset_index()
     shape = sa1[["zone_id", "geometry"]].dissolve("zone_id").reset_index()
     return pl.from_pandas(zones), pl.from_pandas(sa1[["sa1", "zone_id", "x", "y"]]), shape
+
+
+def to_map(outlines: gpd.GeoDataFrame, file: Path) -> None:
+    """The zones' outlines as GeoJSON, in degrees, for the maps of `choicegraph ui` (map: in project/project.yaml). They lose the
+    bends of less than 20 metres, a border the same ones for both its zones."""
+    lines = gpd.GeoSeries(shapely.coverage_simplify(outlines.geometry.to_numpy(), 20), crs=outlines.crs)
+    outlines.set_geometry(lines).to_crs(4326).to_file(file, driver="GeoJSON", COORDINATE_PRECISION=5)

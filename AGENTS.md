@@ -133,6 +133,7 @@ choicegraph/core/                                    # A project and its run: wh
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
 choicegraph/core/dashboard/                          # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
+choicegraph/core/diary/                              # One household of a saved run: its people, their day, and every choice behind it.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
 choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
 choicegraph/core/lint/graph_page/                    # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Graph screen of `choicegraph ui`
@@ -168,7 +169,7 @@ examples/mtc_region/                                 # mtc_small for all 1,454 z
 examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
-scripts/ui_demo/project/                             # the project of the docs' demo of `choicegraph ui`: the MTC starter with two scenarios and three segments; record.py beside it records what the app answers
+scripts/ui_demo/project/                             # the project of the docs' demo of `choicegraph ui`: the MTC starter with two scenarios, three segments and the shapes of the zones; record.py beside it records what the app answers
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
 tests/data/asim_configs/                             # ActivitySim 1.6.0's example configs (prototype_mtc, _extended, _arc, _mwcog, production_semcog), for the importer's tests
 tests/data/city/                                     # the one-year test city: travel, land use and housing on synthetic data; tests copy it

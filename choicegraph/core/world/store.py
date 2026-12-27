@@ -744,13 +744,15 @@ class World:
         *,
         slice: tuple[int, int] | None = None,
         saves: Sequence[Path] = (),
+        households: Collection[int] | None = None,
         streams: RandomStreams | None = None,
         only: dict[str, set[str] | None] | None = None,
         links: bool = True,
     ) -> "World":
         """A saved world. slice=(rank, blocks): only that block's households and what belongs to them, and in the first
         block what belongs to no household; the other tables whole. saves: the folders of the worlds the blocks divide
-        between them, when there are several (core.world.share). only: the tables
+        between them, when there are several (core.world.share). households: only the households with these keys and what
+        belongs to them (to look at one: core.diary). only: the tables
         to read, each with the columns wanted besides its key and links to one row (None: every column); the other tables
         are left out, as are the other columns of a table (what a step that writes a file reads). A link to many rows is
         read when it is among the columns wanted (`depends.stored` names it for a column that counts over it). links: False
@@ -758,11 +760,15 @@ class World:
         folder = Path(folder)
         world = cls(decl, skims, streams=streams)
         keep: dict[str, np.ndarray] = {}
-        if slice is not None:
+        if slice is not None or households is not None:
             from .share import share_keys
 
             world._slice = slice
-            keep = world._share = share_keys(folder, decl, world._in_slice, slice, saves)
+            if slice is not None:
+                keep = share_keys(folder, decl, world._in_slice, slice, saves)
+            else:  # as a block that is not the first, which has the rows of no household too
+                keep = share_keys(folder, decl, lambda keys, _: np.isin(keys, list(households or ())), (1, 2))
+            world._share = keep
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
                 name = path.stem
@@ -781,6 +787,10 @@ class World:
                 tables[name] = lazy.collect()
         world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_bytes()).items()}
         return world
+
+    def _borrow(self, other: "World") -> None:
+        """Have the tables of another world beside its own, the same rows and not a copy: to be read only."""
+        self._rows, self._links = {**other._rows, **self._rows}, {**other._links, **self._links}
 
     def memory(self) -> dict[str, int]:
         """Bytes held per table."""
