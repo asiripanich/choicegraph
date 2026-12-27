@@ -17,10 +17,6 @@ inputs:                          # beside the starter's
   links: {file: network/links, python: adapters.py:region_links}
   transit_segments: {file: network/transit_segments}
   walk_links: {file: network/walk_links}
-map:                             # what the maps of `choicegraph ui` draw; no run reads it
-  zones: inputs/zones.geojson
-  id: zone_id
-  credit: "Zones: Metropolitan Transportation Commission"
 fetch:                           # shown when a file is not there, beside the starter's for its data
   the roads:                     # 11 MB
     files: [network/links]
@@ -28,8 +24,5 @@ fetch:                           # shown when a file is not there, beside the st
   the transit lines:             # 3 MB
     files: [network/transit_segments, network/walk_links]
     command: "{python} {here}/../../benchmarks/aequilibrae/transit.py {inputs}/network/cache {inputs}/network"
-  the shapes of the zones:       # 3 MB
-    files: [zones.geojson]
-    command: "{python} {here}/../../benchmarks/aequilibrae/zone_shapes.py {inputs}/network/cache {inputs}/zones.geojson"
 save:
   reasons: {households: [72220]}   # for the docs' `choicegraph explain` example

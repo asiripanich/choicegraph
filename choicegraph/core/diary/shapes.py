@@ -1,4 +1,4 @@
-"""The shapes of the zones, from the GeoJSON file that `map:` of project.yaml names (core.settings.zone_map), as a map draws them:
+"""The shapes of the zones, from the file that `map:` of project.yaml names (core.settings.zone_map), as a map draws them:
 flat, in whole numbers around 0, 0, and with no more points than one can see.
 
 In such a file two neighbours have the same points along their border. They must have the same ones on the map too, or gaps and
@@ -10,7 +10,6 @@ that has it. Which points of a border may go is then worked out from that border
 from __future__ import annotations
 
 import functools
-import json
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -20,7 +19,8 @@ from typing import Any
 import numpy as np
 
 from ...errors import ChoicegraphError, DataError
-from ...machine.memory import no_garbage_collection
+from ..settings import zone_files
+from ..settings.zone_files import System, ZoneFile
 from ..settings.zone_map import KEY, ZoneMap, lacks, unnamed
 from .places import A_DEGREE, METRES, Places
 
@@ -29,6 +29,7 @@ from .places import A_DEGREE, METRES, Places
 WIDE, NARROW, MOST = 2000, 100, 100_000
 LOST = 0.1  # of its area that a zone may win or lose; one that would gets more of its points back
 FINE = 10_000  # whole numbers across a flat map at least: one in kilometres is drawn in metres or less
+EARTH = 6_378_137.0  # metres from the middle of the earth to the equator, as the map of web pages has it
 ROWS = 15  # lines across a zone, to look for its widest stretch
 
 
@@ -49,7 +50,7 @@ def onto(places: Places, given: ZoneMap | None, key: str) -> Places:
     try:
         if not given.file.is_file():
             raise DataError(f"{given.file} is not there, which {KEY}: in project.yaml names")
-        found = read(given.file, given.id, key, places.ids)
+        found = read(given.file, given.id, key, places.ids, given.layer)
     except (ChoicegraphError, OSError) as exc:
         return replace(places, why=f"the zones have no shapes: {exc}")
     x, y = ([None if math.isnan(v) else v for v in values.tolist()] for values in _beside(found, places))
@@ -58,11 +59,11 @@ def onto(places: Places, given: ZoneMap | None, key: str) -> Places:
     return replace(places, x=x, y=y, unit=found.unit, shapes=found.rings, credit=given.credit, why=why if gone else "")
 
 
-def read(file: Path, name: str | None, key: str, ids: Sequence[int]) -> Shapes:
+def read(file: Path, name: str | None, key: str, ids: Sequence[int], layer: str | None = None) -> Shapes:
     """The shapes of these zones, read once for as long as the file stays the same. name: the property with the zone's number;
-    None: the one named `key`, else the feature's own id."""
-    at = file.stat()
-    return _read(file, (at.st_size, at.st_mtime_ns), name, key, tuple(ids))
+    None: the one named `key`, else the feature's own id. layer: of a GeoPackage."""
+    stats = [part.stat() for part in zone_files.parts(file) if part.is_file()]
+    return _read(file, tuple((at.st_size, at.st_mtime_ns) for at in stats), layer, name, key, tuple(ids))
 
 
 def _beside(found: Shapes, places: Places) -> tuple[np.ndarray, np.ndarray]:
@@ -84,17 +85,20 @@ def _beside(found: Shapes, places: Places) -> tuple[np.ndarray, np.ndarray]:
 
 # ---------------------------------------------------------------------- the file
 @functools.lru_cache(maxsize=4)
-def _read(file: Path, stamp: tuple[int, int], name: str | None, key: str, ids: tuple[int, ...]) -> Shapes:
+def _read(
+    file: Path, stamp: tuple[tuple[int, int], ...], layer: str | None, name: str | None, key: str, ids: tuple[int, ...]
+) -> Shapes:
+    given = zone_files.read(file, layer)
     try:
-        lines, zone, sign = _lines(file, name, key, ids)
-        points = np.array([point[:2] for line in lines for point in line], dtype=float)
+        lines, zone, sign = _lines(file, given, name, key, ids)
+        points = np.concatenate([_points(line) for line in lines])
     except (TypeError, ValueError) as exc:
         if isinstance(exc, ChoicegraphError):
             raise
         points = np.empty(0)
     if points.ndim != 2 or points.shape[1] != 2 or not np.isfinite(points).all():
-        raise DataError(f"{file} is no GeoJSON of zones: the coordinates of a shape are not pairs of numbers")
-    x, y, unit = _flat(*points.T)
+        raise DataError(f"{file} is no {given.kind} of zones: the coordinates of a shape are not pairs of numbers")
+    x, y, unit = _flat(points[:, 0], points[:, 1], given.system)
     ends = np.cumsum([0, *map(len, lines)])
     rings = _Rings(np.rint(x).astype(np.int64), np.rint(y).astype(np.int64), ends, np.array(zone), np.array(sign))
     # a zone too small for the grid has no shape, and is where its points are
@@ -108,36 +112,39 @@ def _read(file: Path, stamp: tuple[int, int], name: str | None, key: str, ids: t
     return Shapes(_lists(rings, middle, len(ids)), np.rint(x) - middle[0], np.rint(y) - middle[1], unit)
 
 
-def _lines(file: Path, name: str | None, key: str, ids: Sequence[int]) -> tuple[list, list[int], list[int]]:
+def _points(line: Any) -> np.ndarray:
+    """The x and y of a line's points, which may have a height too."""
+    return line if isinstance(line, np.ndarray) else np.array([point[:2] for point in line], dtype=float)
+
+
+def _lines(
+    file: Path, given: ZoneFile, name: str | None, key: str, ids: Sequence[int]
+) -> tuple[list, list[int], list[int]]:
     """The outlines and holes of these zones as the file has them, the place of each one's zone in `ids`, and 1 for an outline
     and -1 for a hole."""
-    with no_garbage_collection():
-        features = _features(file)
-    said = [p if isinstance(p := feature.get("properties"), dict) else {} for feature in features]
-    has = dict.fromkeys(name for properties in said for name in properties)
+    has = given.columns
     place: dict[int | None, int] = {id: i for i, id in enumerate(ids)}
     if (name or key) in has:
         name = name or key
-        numbers = [properties.get(name) for properties in said]
-    elif name in (None, "id") and any(feature.get("id") is not None for feature in features):
-        name, numbers = "id", [feature.get("id") for feature in features]
+        numbers = list(has[name])
+    elif name in (None, "id") and given.ids is not None:
+        name, numbers = "id", list(given.ids)
     elif name:
         raise DataError(lacks(str(file), name, has))
     else:  # half the zones may do, as a file can be of a part of the region, and numbers of something else hit a few by chance
-        numbers_of = ((p, {_number(properties.get(p)) for properties in said}) for p in has)
+        numbers_of = ((p, set(map(_number, values))) for p, values in has.items())
         holds = next((p for p, numbers in numbers_of if 2 * len(numbers & place.keys()) >= len(place)), None)
         raise DataError(unnamed(str(file), key, has, holds))
     lines, zone, sign = [], [], []
-    for feature, number in zip(features, numbers):
+    for shape, number in enumerate(numbers):
         i = place.get(_number(number))
         if i is None:
             continue
-        for polygon in _polygons(feature.get("geometry")):
-            for k, line in enumerate(polygon):
-                if len(line) > 2:
-                    lines.append(line)
-                    zone.append(i)
-                    sign.append(-1 if k else 1)
+        for line, its in given.rings(shape):
+            if len(line) > 2:
+                lines.append(line)
+                zone.append(i)
+                sign.append(its)
     if not lines:
         if any(_number(number) in place for number in numbers):
             raise DataError(f"{file} has no areas: a zone is a Polygon or a MultiPolygon")
@@ -145,18 +152,6 @@ def _lines(file: Path, name: str | None, key: str, ids: Sequence[int]) -> tuple[
             f"{file} has none of the zones: its {name} is {_some(numbers)}, and the zones are {_some(list(ids))}"
         )
     return lines, zone, sign
-
-
-def _features(file: Path) -> list[dict]:
-    try:
-        raw = json.loads(file.read_bytes())
-    except (ValueError, RecursionError):
-        raise DataError(f"{file} is no GeoJSON file") from None
-    features = raw.get("features") if isinstance(raw, dict) else None
-    if not isinstance(features, list) or not all(isinstance(feature, dict) for feature in features):
-        kind = raw.get("type") if isinstance(raw, dict) else type(raw).__name__
-        raise DataError(f"{file} is no GeoJSON of zones: it is a {kind}, and a FeatureCollection is needed")
-    return features
 
 
 def _number(value: Any) -> int | None:
@@ -168,21 +163,18 @@ def _number(value: Any) -> int | None:
     return int(number) if number.is_integer() else None
 
 
-def _polygons(geometry: Any) -> list:
-    """The polygons of a feature, each its outline and then its holes."""
-    kind = geometry.get("type") if isinstance(geometry, dict) else None
-    if kind not in ("Polygon", "MultiPolygon"):
-        return []
-    found = geometry.get("coordinates") or []
-    return [found] if kind == "Polygon" else found
-
-
 def _some(values: list) -> str:
     return ", ".join(map(str, values[:3])) + (", ..." if len(values) > 3 else "")
 
 
-def _flat(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray, str]:
-    """The points in metres, when they are in degrees as GeoJSON says; else as they are, or times 10, 100, ..., and the unit."""
+def _flat(x: np.ndarray, y: np.ndarray, system: System | None) -> tuple[np.ndarray, np.ndarray, str]:
+    """The points in metres, when the file says how long its unit is, or when they are in degrees, as GeoJSON has them; else as
+    they are, or times 10, 100, ..., and the unit."""
+    if system is not None and not system.degrees:
+        metres = system.metres
+        if system.web:  # by how much it is too large there
+            metres /= math.cosh((y.min() + y.max()) / 2 / EARTH)
+        return x * metres, y * metres, METRES
     if np.abs(x).max() <= 180 and np.abs(y).max() <= 90:
         middle = math.radians((y.min() + y.max()) / 2)
         return x * A_DEGREE * math.cos(middle), y * A_DEGREE, METRES

@@ -16,11 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ...errors import ChoicegraphError, SpecError
+from ...errors import ChoicegraphError, DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.extensions import Library
 from ..reporting.words import and_
-from ..settings import zone_map
+from ..settings import zone_files, zone_map
 from ..settings.fetch import Fetch, bringing, quoted
 from ..settings.project_decl import ProjectDecl
 from ..steps.steps import ShippedStep
@@ -129,15 +129,23 @@ def map_notes(pdecl: ProjectDecl, options: dict) -> list[str]:
         )
         fetch = bringing(pdecl.fetch, given.file, inputs)
         return [str(ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ToGet(text))]
-    has = zone_map.properties(given.file)
+    try:
+        seen = zone_files.look(given.file, given.layer)
+    except (DataError, OSError) as exc:
+        return [f"{zone_map.KEY}: {str(exc).replace(str(given.file), file)}"]
+    has, notes = seen.names, []
+    if seen.without:
+        notes.append(
+            f"{zone_map.KEY}: {file} may be drawn without a scale: {seen.without}. Shapes in degrees are drawn right"
+        )
     if has is None or given.id in (*has, "id"):  # id may be the feature's own
-        return []
+        return notes
     if given.id:
-        return [f"{zone_map.KEY}: {zone_map.lacks(file, given.id, has)}"]
+        return [*notes, f"{zone_map.KEY}: {zone_map.lacks(file, given.id, has)}"]
     key = _key_of_zones(pdecl, has)
-    if not key or zone_map.numbered(given.file) is not False:
-        return []
-    return [f"{zone_map.KEY}: {zone_map.unnamed(file, key, has)}"]
+    if not key or seen.numbered is not False:
+        return notes
+    return [*notes, f"{zone_map.KEY}: {zone_map.unnamed(file, key, has)}"]
 
 
 def _key_of_zones(pdecl: ProjectDecl, has: Collection[str]) -> str | None:

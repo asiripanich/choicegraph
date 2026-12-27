@@ -5,9 +5,12 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
-- **The MTC loop examples have a map.** The Households tab of `choicegraph ui` draws the zones of `examples/mtc_small` and `examples/mtc_region`.
-  `benchmarks/aequilibrae/zone_shapes.py` downloads their shapes from MTC and makes the file that `map:` names; `choicegraph lint
-  examples/mtc_small` shows the command.
+- **`map:` in `project.yaml` reads the zones' shapes from a shapefile, GeoPackage or GeoParquet file too**, beside GeoJSON, in degrees or in the metres or
+  feet of a flat map. GDAL is not needed. `layer:` under `map:` names the layer of a GeoPackage that has several. A file that says no coordinate
+  system, or is of another kind, gets a clear message ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
+- **The MTC starter and the MTC loop examples have a map.** `map:` of the starter names the shapefile of MTC's zones, and `choicegraph lint` shows the
+  command that downloads it. The Households tab of `choicegraph ui` then draws the zones, also for the runs that you have.
+- **Polars 1.36.1 is the oldest that choicegraph installs with**: older ones stop at a GeoParquet file as GeoPandas writes it.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
 

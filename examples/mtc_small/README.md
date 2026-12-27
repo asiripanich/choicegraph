@@ -14,14 +14,14 @@ uv sync --extra aequilibrae
 B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 (mkdir -p examples/mtc_small/inputs && cd examples/mtc_small/inputs &&
   curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
+(cd examples/mtc_small/inputs && curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}")
 uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
 uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
-uv run python benchmarks/aequilibrae/zone_shapes.py /tmp/cache examples/mtc_small/inputs/zones.geojson
 uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
-On a Mac, run `brew install libomp` first. The downloads are 4.7 MB of example data, then 11 MB for the roads, 3 MB
-for the transit lines and 3 MB for the shapes of the zones, once each.
+On a Mac, run `brew install libomp` first. The downloads are 4.7 MB of example data, 3 MB for the shapes of the
+zones, 11 MB for the roads and 3 MB for the transit lines, once each.
 
 The run takes a little over a minute on 4 cores once its kernels are compiled (15 s for the empty roads and their
 transit skims, 15 s a pass, and 8 s for the transit assignment), and peaks near 1 GB. The
@@ -35,7 +35,6 @@ one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) sho
 | File | Change |
 | --- | --- |
 | `project.yaml` | adds the `aequilibrae` package to `run:` and the road network to `inputs:`, keeps the reasons of household 72220 for `choicegraph explain`, and draws with explicit error terms (the default) where the starter sets `method: monte_carlo` to compare with ActivitySim |
-| `project.yaml` | `map:` names the shapes of the zones, for the [map](#the-map) |
 | `packages/aequilibrae/entities.yaml` | adds the road network's columns to the extension's `links` table |
 | `adapters.py` | cuts the road network (one more entry under `inputs:`) to the zones a run has |
 | `packages/aequilibrae/package.yaml` and the steps' files in `models/` | the road assignment, as the extension's two steps: `free_flow` (the skims of the empty roads), then the road trips (`od_matrices`, the drivers' trips summed inside the loop) and `assign`. Its settings (periods, delay function, algorithm) are in `free_flow.yaml`, from which `assign.yaml` starts, adding the scale |
@@ -50,8 +49,8 @@ one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) sho
 ## The map
 
 `choicegraph ui examples/mtc_small` draws the day of a household on MTC's own zones (its [Households](../../docs/ui.md#households) tab).
-`benchmarks/aequilibrae/zone_shapes.py` makes `inputs/zones.geojson` from Travel Model One's shapefile of all 1,454 zones, of which these 25 are
-the first, and `map:` in `project.yaml` names it. No run reads the file, so runs that you already have show the map too.
+The shapefile in `inputs/` is Travel Model One's, with all 1,454 zones of the Bay Area, of which these 25 are the first, and `map:` in the starter's
+`project.yaml` names it. No run reads the file, so runs that you already have show the map too.
 
 ## The traffic is scaled by 120
 

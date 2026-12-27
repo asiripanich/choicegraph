@@ -8,9 +8,18 @@ inputs:                          # each table's file in inputs/, and the columns
     file: households
     rename: {HHID: household_id, PERSONS: hhsize, workers: num_workers, VEHICL: auto_ownership_input, TAZ: home_zone_id}
   persons: {file: persons, rename: {PERID: person_id, pstudent: pstudent_input}}   # entities.yaml corrects pstudent
+map:                             # what the maps of `choicegraph ui` draw; no run reads it
+  zones: inputs/bayarea_rtaz1454_rev1_WGS84.shp   # all 1,454 zones of the Bay Area; the example has the first 25
+  id: TAZ1454
+  credit: "Zones: Metropolitan Transportation Commission"
 fetch:                           # shown when a file is not there; choicegraph does not run it
   the example's data:            # 4.7 MB
     files: [land_use, households, persons, skims.omx]
     command: >
       curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all
       "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+  the shapes of the zones:       # 3 MB
+    files: [bayarea_rtaz1454_rev1_WGS84.shp, bayarea_rtaz1454_rev1_WGS84.dbf]
+    command: >
+      curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all
+      "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"

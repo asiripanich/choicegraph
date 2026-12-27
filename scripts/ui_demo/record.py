@@ -30,7 +30,6 @@ import json
 import os
 import re
 import shutil
-import sys
 import tempfile
 import threading
 import time
@@ -46,13 +45,16 @@ from urllib.parse import quote, urljoin
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path.append(str(ROOT / "benchmarks" / "aequilibrae"))
-from zone_shapes import DBF, SHP, SOURCE as SHAPES, as_geojson  # found on the path set above
 
 OUT = ROOT / "docs" / "_generated" / "demo"  # conf.py serves docs/_generated
 DATA = "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/"
 INPUTS = ("land_use.csv", "households.csv", "persons.csv", "skims.omx")
-SHAPEFILE = (SHP, DBF)  # all the zones of the Bay Area, of which the example has the first 25
+# the shapes of all the zones of the Bay Area, of which the example has the first 25: the shapefile that the starter's map: names
+SHAPES = (
+    "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/"
+    "utilities/geographies/"
+)
+SHAPEFILE = tuple(f"bayarea_rtaz1454_rev1_WGS84.{part}" for part in ("shp", "dbf", "prj"))
 SAID_AS = "/home/you/myregion"  # in place of the folder this ran in
 TOKEN = "demo"
 EVERY = 0.4  # seconds between two frames of a run
@@ -415,14 +417,12 @@ def make_project(folder: Path, inputs: Path | None) -> None:
     shutil.copytree(HERE / "project", folder)
     into = folder / "inputs"
     into.mkdir()
-    for at, names in ((DATA, INPUTS), (f"{SHAPES}/", SHAPEFILE)):
+    for at, names in ((DATA, INPUTS), (SHAPES, SHAPEFILE)):
         for name in names:
             if inputs is not None and (inputs / name).is_file():
                 shutil.copy(inputs / name, into / name)
             else:
                 fetch(at + name, into / name)
-    shapes = as_geojson(into / SHP, into / DBF)
-    (into / "zones.geojson").write_text(json.dumps(shapes), encoding="utf-8")
 
 
 def fetch(address: str, file: Path) -> None:

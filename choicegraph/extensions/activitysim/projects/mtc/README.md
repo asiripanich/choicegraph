@@ -31,6 +31,15 @@ The first run makes a float32 skim store from `skims.omx` in `inputs/skims/`. Th
 
 What the run makes is in `runs/base/outputs/activitysim/` (`--name` names another run).
 
+`choicegraph ui .` shows the project and its runs in the browser. For its maps, bring the shapes of MTC's zones (3 MB), which `map:` in
+`project.yaml` names and no run reads:
+
+```
+cd inputs
+curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"
+cd ..
+```
+
 Two steps are ActivitySim's write_trip_matrices: trips by mode and
 period in `trips_<period>.omx` there, with `models/trip_matrices.yaml` naming the matrices.
 

@@ -237,7 +237,9 @@ PROJECT = obj(
                 obj(
                     {
                         "zones": described(
-                            or_null(STR), "a GeoJSON file with one shape for each zone, from the project folder"
+                            or_null(STR),
+                            "the file with one shape for each zone, from the project folder: GeoJSON (.geojson), a shapefile (.shp), "
+                            "GeoPackage (.gpkg) or GeoParquet (.parquet)",
                         ),
                         "id": described(
                             or_null(STR),
@@ -245,6 +247,9 @@ PROJECT = obj(
                             "table, or the feature's own id",
                         ),
                         "credit": described(or_null(STR), "whose shapes they are, shown in the corner of the map"),
+                        "layer": described(
+                            or_null(STR), "the layer of a GeoPackage that has the zones, when it has several"
+                        ),
                     }
                 )
             ),
