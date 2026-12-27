@@ -38,7 +38,7 @@ _OFTEN = """\
 sample: 10%                      # run on some of the households: a percent, or how many
 seed: 1                          # other random draws (0 when left out)
 save: {checkpoints: all}         # keep every step's tables, to carry on from one: run --from base --name other
-map: {zones: inputs/zones.geojson, id: TAZ}   # the shapes of the zones, for the maps of `choicegraph ui`
+map: {zones: inputs/zones.shp, id: TAZ}   # the shapes of the zones, for the maps of `choicegraph ui`
 """
 _OFTEN_HEAD = """
 # What people change most. Take the "# " off a line to use it, and `choicegraph lint` checks it. All the settings:

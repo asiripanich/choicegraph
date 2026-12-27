@@ -395,7 +395,7 @@ def test_a_file_in_the_home_of_nobody_is_not_there(tmp_path):
 
 
 def test_a_block_that_names_no_file_is_refused(tmp_path):
-    with pytest.raises(SpecError, match="map: needs zones:, the GeoJSON file with the shapes of the zones"):
+    with pytest.raises(SpecError, match="map: needs zones:, the file with the shapes of the zones"):
         ProjectDecl.load(project(tmp_path / "region", "map: {id: TAZ}\n"))
     with pytest.raises(SpecError, match="shapes"):
         ProjectDecl.load(project(tmp_path / "other", "map: {shapes: inputs/zones.geojson}\n"))

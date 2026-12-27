@@ -2,9 +2,10 @@
 needs the file, and the block changes no result, so it makes no saved run stale.
 
     map:
-      zones: inputs/zones.geojson     # a GeoJSON file: one shape for each zone
+      zones: inputs/zones.geojson     # one shape for each zone, in any of the formats of zone_files.py
       id: zone_id                     # the property that holds the zone's number
       credit: "Zones: the Bureau"     # whose shapes they are, shown in the corner of the map
+      layer: zones                    # of a GeoPackage with several
 
 The path starts from the project folder, and a file of `inputs/` may also be in the folder that local.yaml calls inputs_dir.
 A project that extends another writes only the keys that change, and shows the other's shapes while it has no file of its own at
@@ -14,9 +15,7 @@ that path. `id:` may be left out where the property has the name of the zones ta
 
 from __future__ import annotations
 
-import json
 import os
-import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,9 +23,9 @@ from pathlib import Path
 from ..._near import near
 from ...errors import SpecError
 from ..world.catalog import inputs_folder
+from .zone_files import LAYER
 
 KEY = "map"
-_LOOK = 1_000_000  # characters of a file that lint looks at
 
 
 @dataclass(frozen=True)
@@ -36,6 +35,7 @@ class ZoneMap:
     places: tuple[Path, ...]  # where the file may be, the first choice first
     id: str | None = None  # the property that holds the zone's number
     credit: str = ""
+    layer: str | None = None  # of a GeoPackage
 
     @property
     def file(self) -> Path:
@@ -67,11 +67,13 @@ def parse(raw: Mapping[str, str | None] | None, folders: Sequence[Path], options
     if not given:
         return None
     if "zones" not in given:
-        raise SpecError(f"{KEY}: needs zones:, the GeoJSON file with the shapes of the zones")
+        raise SpecError(f"{KEY}: needs zones:, the file with the shapes of the zones")
     path = Path(os.path.expanduser(given["zones"]))
     own, *others = (Path(folder) / path for folder in folders)
     moved = [inputs_folder(folders[0], options).joinpath(*path.parts[1:])] if path.parts[:1] == ("inputs",) else []
-    return ZoneMap(tuple(dict.fromkeys([own, *moved, *others])), given.get("id"), given.get("credit", ""))
+    return ZoneMap(
+        tuple(dict.fromkeys([own, *moved, *others])), given.get("id"), given.get("credit", ""), given.get(LAYER)
+    )
 
 
 def lacks(file: str, name: str, has: Iterable[str]) -> str:
@@ -90,30 +92,3 @@ def unnamed(file: str, key: str, has: Iterable[str], holds: str | None = None) -
 
 def _some(names: Sequence[str]) -> str:
     return ", ".join(names[:12]) + (", ..." if len(names) > 12 else "")
-
-
-def properties(file: Path) -> list[str] | None:
-    """The names of the properties of the first shape, read from the start of the file. None: they are not seen there."""
-    text = _start(file)
-    first = re.compile(r'"properties"\s*:\s*(?=\{)').search(text, max(text.find('"features"'), 0))
-    if first is None:
-        return None
-    try:
-        return list(json.JSONDecoder().raw_decode(text, first.end())[0])
-    except ValueError:  # it goes on after what was read
-        return None
-
-
-def numbered(file: Path) -> bool | None:
-    """Whether the first shape has an `id` of its own, beside its properties. None: it is longer than what is read."""
-    text = _start(file)
-    first = re.compile(r'"features"\s*:\s*\[\s*(?=\{)').search(text)
-    try:
-        return None if first is None else json.JSONDecoder().raw_decode(text, first.end())[0].get("id") is not None
-    except ValueError:
-        return None
-
-
-def _start(file: Path) -> str:
-    with file.open(encoding="utf-8", errors="replace") as f:
-        return f.read(_LOOK)

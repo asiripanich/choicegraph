@@ -87,6 +87,22 @@ print(trips.group_by("trip_mode").len().sort("len", descending=True))
 
 A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
+### See it on a map
+
+[The browser app](ui.md) draws the day of each household on MTC's zones. Bring their shapes (3 MB), which no run needs, and open it:
+
+```console
+$ cd inputs
+$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"
+$ cd ..
+$ choicegraph ui .
+```
+
+Its **Households** tab has a map, the times of the day, and the reasons for each choice:
+
+![Three adults of zone 11 in San Francisco, in the browser app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
+errands; the timeline of their day below it; and beside it who they are and their least likely choices](ui-household-starter.png)
+
 ## 5. Make it yours
 
 Edit the files, and run `choicegraph lint` after each change: it checks them all in a few seconds, and names the file and the

@@ -8,7 +8,6 @@ import yaml
 
 import choicegraph
 from choicegraph.core.lint.graph import describe
-from choicegraph.core.settings.fetch import bringing, quoted
 from choicegraph.core.settings.project_decl import ProjectDecl
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
@@ -40,15 +39,6 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     assert {k: v for k, v in decl.inputs.items() if k not in network} == starter.inputs
     assert {k: decl.inputs[k].file for k in network} == {k: f"network/{k}" for k in network}
     assert decl.origins["inputs.zones"] == "activitysim/mtc" and decl.origins["inputs.links"] == "project.yaml"
-
-
-def test_a_command_brings_the_shapes_that_the_map_names():
-    decl = ProjectDecl.load(EXAMPLE)
-    inputs = EXAMPLE / "inputs"
-    assert decl.zone_map.places[0] == inputs / "zones.geojson"
-    brings = bringing(decl.fetch, decl.zone_map.places[0], inputs)
-    assert brings.name == "the shapes of the zones"
-    assert brings.shown(inputs).endswith(f" {quoted(str(inputs / 'zones.geojson'))}")
 
 
 def test_the_demand_package_is_the_starters_but_for_shadow_pricing():

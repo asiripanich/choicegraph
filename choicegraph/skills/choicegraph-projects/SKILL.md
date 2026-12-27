@@ -35,8 +35,8 @@ Read a reference page when you need its rules, not all of them first:
 2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs_dir: FOLDER` in `local.yaml`
    (`--inputs-dir FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
-   `choicegraph tables PROJECT` lists what exists. `map:` in `project.yaml` names a GeoJSON file with the
-   zones' shapes, for the map of the browser app; no run needs it (`reference/inputs.md`).
+   `choicegraph tables PROJECT` lists what exists. `map:` in `project.yaml` names the file with the
+   zones' shapes (GeoJSON, shapefile, GeoPackage, GeoParquet), for the browser app's map alone (`reference/inputs.md`).
 3. **Check without running.** `choicegraph lint PROJECT` checks every spec, link and file header without
    loading data, and lists each column a step reads that no input file holds, with the nearest name.
    Fix every problem before a run. Its notes don't stop one. What it lists as "not on this machine yet, and a run needs it"

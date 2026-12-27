@@ -1,6 +1,3 @@
 # Everything this file does not say comes from the project it extends. `choicegraph config` shows it all.
 extends: activitysim/mtc
 method: eet                       # keeps the random draw of each option, so that a choice shows what would have changed it
-map:                              # the shapes of the zones, for the maps of `choicegraph ui`; record.py makes the file
-  zones: inputs/zones.geojson
-  credit: "Zones: Metropolitan Transportation Commission"

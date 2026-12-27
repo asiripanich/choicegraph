@@ -1,16 +1,16 @@
 """The project of the docs site's demo of `choicegraph ui`, and what is recorded of it. That the demo answers as the app does is in
 tests/test_browser.py."""
 
-import json
 import shutil
 import sys
 from pathlib import Path
 
 import yaml
 
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.settings.zone_files import parts
 from choicegraph.ui.workspace import Workspace
 from day_project import AT_HOME, FAMILY, MADE_UP, NO_ZONE, make, run
-from shapefile import shapefile
 
 DEMO = Path(__file__).resolve().parents[1] / "scripts" / "ui_demo"
 MTC = Path(__file__).resolve().parents[1] / "choicegraph/extensions/activitysim/projects/mtc"
@@ -56,14 +56,10 @@ def test_the_demos_households_are_listed_in_the_order_of_the_app(tmp_path):
         assert said["of"] == first["of"]
 
 
-def test_the_demos_project_names_the_shapes_that_are_made_of_its_zones(tmp_path):
+def test_the_demos_project_brings_the_shapes_that_its_map_names(tmp_path):
     (tmp_path / "inputs").mkdir()
-    for name in INPUTS:
-        (tmp_path / "inputs" / name).write_text("COUNTY,TAZ\n1,3\n1,12\n", encoding="utf-8")
-    square = [(-122.41, 37.79), (-122.41, 37.8), (-122.4, 37.8), (-122.4, 37.79), (-122.41, 37.79)]
-    for file, its in zip(SHAPEFILE, shapefile({12: [square], 3: [square]})):
-        (tmp_path / "inputs" / file).write_bytes(its)
+    for name in (*INPUTS, *SHAPEFILE):
+        (tmp_path / "inputs" / name).write_text("", encoding="utf-8")
     make_project(tmp_path / "project", tmp_path / "inputs")
-    named = yaml.safe_load((tmp_path / "project" / "project.yaml").read_text(encoding="utf-8"))["map"]["zones"]
-    zones = json.loads((tmp_path / "project" / named).read_text(encoding="utf-8"))["features"]
-    assert [zone["properties"] for zone in zones] == [{"zone_id": 12}, {"zone_id": 3}]
+    named = ProjectDecl.load(tmp_path / "project").zone_map.file
+    assert named == tmp_path / "project" / "inputs" / SHAPEFILE[0] and all(p.is_file() for p in parts(named))

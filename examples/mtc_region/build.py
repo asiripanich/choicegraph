@@ -57,6 +57,17 @@ WORK_AREAS = {
 # How many pupils a school may take, as a share of its places. Filling every school exactly and the survey's short ways
 # to school do not go together: the prices of schools far from where pupils live would grow without end
 SCHOOL_ROOM = 1.2
+# The shapes of the zones that the MTC starter's map: names, from the commit that its fetch: has
+ZONES = "bayarea_rtaz1454_rev1_WGS84"
+SHAPES = (
+    "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/"
+    "utilities/geographies"
+)
+SHAPES_SHA256 = {
+    f"{ZONES}.shp": "855c0110f03da0065784c26d4de2d28137d572eb8e4696f2c276a6138c643593",
+    f"{ZONES}.dbf": "7c36a2bcda3e803f56ec6c74b33c726a5248613f3d3c9e5daeba90f7b60dfc60",
+    f"{ZONES}.prj": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4",
+}
 DEFAULT_PASSES = 10  # the loop example's own limit: it stops sooner when the car trips settle
 
 
@@ -97,10 +108,10 @@ def make_project(
             "transit_segments": {"file": str(links.parent / "transit_segments.parquet")},
             "walk_links": {"file": str(links.parent / "walk_links.parquet")},
         },
-        "map": {"zones": str(data / "zones.geojson")},
+        "map": {"zones": str(data / f"{ZONES}.shp")},
         # what brings the 25-zone example's files, which this project does not read: this script makes its own
         "fetch": dict.fromkeys(yaml.safe_load((loop / "project.yaml").read_text(encoding="utf-8"))["fetch"])
-        | {"the example's data": None},
+        | {"the example's data": None, "the shapes of the zones": None},
         # household 72220 is the 25-zone example's; the sample may not hold it
         "save": {"reasons": {"households": [explain]} if explain is not None else "none"},
     }
@@ -238,7 +249,6 @@ def main() -> None:
     import network
     import region
     import transit
-    import zone_shapes
 
     files = region.fetch(cache, region.SOURCE, region.SHA256)
     links = work / "links.parquet"
@@ -253,7 +263,7 @@ def main() -> None:
     wanted = everyone if args.households == "all" else int(args.households)
     data = work / "data"
     n_households, n_persons = region.sample(files, data, wanted, args.seed)
-    zone_shapes.build(cache, data / "zones.geojson")
+    network.fetch(data, SHAPES, SHAPES_SHA256)
     if args.other_traffic:
         import other_traffic
 

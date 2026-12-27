@@ -47,7 +47,7 @@ The other keys are there when you need them, and [`choicegraph new`](../cli.md#n
 | to go on without a household that has no possible choice | [`skip_failed_households: 0.01%`](../models/spec.md#when-a-chooser-can-t-choose) |
 | to load more data with your own Python, after `inputs:` | `data: load.py:more`, a function `more(world, packages)` in a file of the project |
 | a value that your own Python reads | `options: {limit: 3}`, and `--option limit=5` for one run |
-| the zones with their shapes, on the maps of the browser app | [`map: {zones: inputs/zones.geojson, id: TAZ}`](../models/inputs.md#the-shapes-of-the-zones) |
+| the zones with their shapes, on the maps of the browser app | [`map: {zones: inputs/zones.shp, id: TAZ}`](../models/inputs.md#the-shapes-of-the-zones) |
 | this machine's folders, memory and cores | [local.yaml](../cli.md#local-yaml), not project.yaml |
 
 ### The order of the run
