@@ -2,7 +2,6 @@ with: {first_hour: 0, relative: true}
 
 # When the trips from and to the stops leave: the survey's shares of how many hours after the trip before, by the tour's kind, the
 # direction and how many hours the tour has left. The first trip out and the last one back leave when the tour does.
-model: trip_scheduling
 unit: trips
 prepare:
   derived:

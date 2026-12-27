@@ -537,7 +537,8 @@ class StepChecks:
         ]
 
     def check_sample(self, model: ChoiceModel, detail: list[str]) -> None:
-        """A sample model computes utilities for the same choosers, so its columns are checked on them too."""
+        """A sample model computes utilities for the same choosers, so its columns are checked on them too, unless it is
+        the model itself with terms left out."""
         if not model.sample:
             return
         try:
@@ -545,8 +546,10 @@ class StepChecks:
         except BAD_SPEC as exc:
             self.report(f"{self.where} {model.name}: sample: {exc}")
             return
+        detail.append(f"draws {model.sample.size} {model.alternatives_from} from {model.sample.drawn_by}")
+        if model.sample.spec is None:
+            return
         self._check_compiles(sub, model.sample.spec, f"{self.where} {model.name}: sample")
-        detail.append(f"draws {model.sample.size} {model.alternatives_from} from {sub.name}")
         self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
         self.check_refs(f"{self.where} {model.name} sample", sub, set(sub.requires()))
         self.check_logsums(self.where, sub, [], (model.name,))

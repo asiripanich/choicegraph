@@ -3,7 +3,6 @@ with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
 # Also chooses whether the household makes a joint tour (J). Interactions with a coefficient of 0 are left out, as
 # are types 187, 287 and 487, which never match in ActivitySim (it sorts the types, so those households match 178,
 # 278 and 478).
-model: cdap
 type: activitysim.joint
 group: household
 member: person_id
@@ -22,7 +21,6 @@ group_option:                     # the pick becomes households.has_joint_tour
   terms:                          # no adult goes out; true too when all members are children
     - {when: "n('M', member.cdap_adult) + n('N', member.cdap_adult) == 0", coef: all_adults_home}
   skip_all_members: true          # as ActivitySim: the all_members terms go on MMMMM, not on MMMMMJ
-coefficients: cdap.csv
 interactions:
   - {alt: H, types: [1, 1], coef: coef_H_11}
   - {alt: H, types: [1, 2], coef: coef_H_12}

@@ -1,11 +1,9 @@
 # How a tour is made. atwork_subtour_mode_choice uses it too, and the location and scheduling models for how easy each
 # zone or hour is to reach (the logsum); they supply the columns under derived: in their own prepare: blocks.
 # Minutes and kilometres are out and back. The survey has no fares or fuel costs, so distance stands for them.
-model: tour_mode_choice
 type: mnl
 unit: tours
 od: {orig: chooser.origin, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
-coefficients: tour_mode_choice.csv
 prepare:
   derived:
     purpose: primary_purpose

@@ -1,10 +1,8 @@
 # The tour_type == 'eat' and 'disc' terms never match ActivitySim's purposes (eatout, othdiscr); kept as
 # written, as ActivitySim runs them.
-model: joint_tour_composition
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'joint'
-coefficients: joint_tour_composition.csv
 prepare:
   python: windows.tour_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]

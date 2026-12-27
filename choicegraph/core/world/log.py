@@ -433,13 +433,13 @@ class ChoiceLog:
         scan = self._scan("reasons", model)
         return pl.DataFrame(schema=REASON_SCHEMA) if scan is None else scan.collect()
 
-    def read_by(self, model: str, run: str) -> pl.DataFrame | None:
+    def _read_by(self, model: str, run: str) -> pl.DataFrame | None:
         """What a model that chooses in rounds read of its choosers and a later step writes again, such as their
         numbers, with the key; None when there is no such column."""
         scan = self._scan("read", model, run)
         return None if scan is None else scan.drop("run").collect()
 
-    def windows_of(self, step: str, run: str) -> pl.DataFrame | None:
+    def _windows_of(self, step: str, run: str) -> pl.DataFrame | None:
         """The time windows that a step which is no model wrote (`_record_windows`), as it left them; None when it
         wrote none."""
         scan = self._scan("windows", step, run)
@@ -494,9 +494,9 @@ class ChoiceLog:
             return [i for i, label in enumerate(info.labels) if str(label) == str(value)]
         if name == "option" and not _WHOLE.fullmatch(str(value)):
             return []
+        if name == "option" and (world is None or info.alternatives is None):
+            return [int(value)]  # a number of its own, such as the hour a trip leaves
         if world is None:
-            if name == "option":
-                return [int(value)]
             raise SpecError("chosen_<attribute> filters need the world; open the project instead of the log alone")
         if info.alternatives is None:
             raise SpecError(f"{model}: options are named alternatives, so {name} does not apply")

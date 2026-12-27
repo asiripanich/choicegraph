@@ -220,6 +220,26 @@ def test_null_takes_a_step_out_and_lint_says_so(tmp_path, parent):
     )
 
 
+def test_lint_says_that_steps_goes_over_the_projects_own_files(tmp_path, parent):
+    """Who reads package.yaml or the step's file there would take it for the last word. A child has no such file."""
+
+    def note(project: Path) -> list[str]:
+        return [n for n in describe(project).notes if "own files" in n]
+
+    changes = {"tour_mode": {"chunk_mb": 64}, "travel.accessibility": {"before": "make_tours"}}
+    assert note(child_of(parent, tmp_path / "c", steps=changes)) == []
+    project = parent / "project.yaml"
+    at = len(project.read_text().splitlines())
+    project.write_text(project.read_text() + yaml.safe_dump({"steps": changes}, sort_keys=False))
+    said = "steps: goes over the project's own files: places accessibility; changes tour_mode"
+    assert note(parent) == [f"{project}:{at + 2}: {said}"]
+    assert note(child_of(parent, tmp_path / "d")) == []  # the parent's own lint says it
+    # a step that steps: adds goes over nothing
+    adds = "steps: {tour_mode_again: {model: models/tour_mode.yaml, after: tour_mode}}\n"
+    project.write_text(project.read_text().partition("steps:")[0] + adds)
+    assert note(parent) == []
+
+
 def test_after_before_and_first_in_move_a_step_within_its_package(tmp_path, parent):
     assert labels_of(parent) == ["make_tours", "tour_mode", "accessibility"]
     child = child_of(parent, tmp_path / "a", steps={"travel.make_tours": {"after": "travel.tour_mode"}})

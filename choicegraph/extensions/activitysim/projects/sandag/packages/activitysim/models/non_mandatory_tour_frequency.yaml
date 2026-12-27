@@ -6,13 +6,11 @@ with:
 
 # ABM3's coefficient files per person type are one here: a row per person type, 0 where ABM3 leaves the term out.
 # Its extra constants for 2016 apply with its PRE_COVID switch on. It is off, so they are left out.
-model: non_mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
 alternatives_from: nmtf_alts
 files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}
-coefficients: non_mandatory_tour_frequency.csv
 prepare:
   python: free_time.daytime_hours
   adds: [free_hours, longest_free_hours]
@@ -29,7 +27,6 @@ attributes:
   telecommutes_4_days: chooser.telecommute_frequency == '4_days_week'
 keys:
   person_type: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
-alternatives: [alt]
 utilities:
   - p.asc_escort[person_type] * alt.escort
   - p.asc_othdiscr[person_type] * alt.othdiscr
@@ -132,6 +129,5 @@ utilities:
   - p.telecommute_4_days_1_tour[person_type] * (telecommutes_4_days and alt.tot_tours == 1)
   - p.telecommute_4_days_2_tours[person_type] * (telecommutes_4_days and alt.tot_tours == 2)
   - p.telecommute_4_days_3_up_tours[person_type] * (telecommutes_4_days and alt.tot_tours >= 3)
-availability:
-  # somebody who goes out and has no tour yet makes one here; ABM3 does not ask it of preschoolers
-  alt: alt.tot_tours > 0 or has_tours or chooser.ptype == 8
+# somebody who goes out and has no tour yet makes one here; ABM3 does not ask it of preschoolers
+availability: alt.tot_tours > 0 or has_tours or chooser.ptype == 8

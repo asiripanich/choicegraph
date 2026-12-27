@@ -1,11 +1,9 @@
 # How many other tours a person makes alone, by type: each alternative is a row of the alternatives file.
-model: non_mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
 alternatives_from: nmtf_alts
 files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}
-coefficients: non_mandatory_tour_frequency.csv
 prepare:
   python: windows.person_windows
   adds: [max_window]
@@ -20,9 +18,7 @@ prepare:
     friday: household.weekday == 5
     after_covid: household.after_covid
     reach_on_foot: household.home_zone_id.reach_on_foot
-alternatives: [alt]
-availability:
-  alt: not (alt.tot_tours == 0 and chooser.num_mand == 0 and chooser.num_joint_tours == 0)
+availability: not (alt.tot_tours == 0 and chooser.num_mand == 0 and chooser.num_joint_tours == 0)
 keys:
   ptype: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
 utilities:

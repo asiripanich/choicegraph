@@ -74,12 +74,12 @@ def allocation(step, model, compiled):
     levels = opts["levels"]
     # each chunk of tours is prepared once and bound once for each level, which is set in the column the spec's
     # prepare: block names (as a placeholder, which the level replaces)
-    variants = [{opts["column"]: float(level)} for level in levels]
-    draws = [step.streams.step(f"{model.name}_{_suffix(level)}") for level in levels]
+    variants = logged(model, opts)
+    draws = [step.streams.step(name) for name in variants]
     eet = METHOD.get() == "eet"  # an error per tour and vehicle, new at each level (its own stream)
     parts: list[list[ChoiceResult]] = [[] for _ in levels]
     # the kind asks for no term values (it keeps no reasons), so a model worth one may compute in a kernel
-    for bound in step.model_chunks(compiled, model, variants=variants, terms=False):
+    for bound in step.model_chunks(compiled, model, variants=list(variants.values()), terms=False):
         ids = np.asarray(bound.ids).astype(np.int64)
         P, logsum = bound.probabilities_and_logsums()
         cum = np.cumsum(P, axis=1)
@@ -94,14 +94,19 @@ def allocation(step, model, compiled):
             ChoiceResult(model.name, model.choosers, ids, chosen, prob, logsum, ones, "micro", names, margin=margin)
         )
         del bound, P, cum
-    for level, level_parts in zip(levels, parts):
+    for level, name, level_parts in zip(levels, variants, parts):
         result = combine(level_parts, model)
-        step.record(result, f"{model.name}_{_suffix(level)}")
+        step.record(result, name)
         _write(step, homes, vehicles, result, f"{opts['prefix']}_{_suffix(level)}", opts["keep"])
 
 
 def _suffix(level) -> str:
     return f"{level:g}".replace(".", "_")
+
+
+def logged(model, options) -> dict[str, dict[str, float]]:
+    """The name the choice log has each level's choices by, with the level."""
+    return {f"{model.name}_{_suffix(level)}": {options["column"]: float(level)} for level in options["levels"]}
 
 
 def writes(model, options) -> list[str]:
@@ -158,6 +163,7 @@ KIND = Kind(
     meets=never,
     seen=seen,
     seen_in=seen_in,
+    logged=logged,
     micro="each tour takes one vehicle per level",
 )
 

@@ -190,6 +190,23 @@ class Kind:
     "run" (the prices the run settled on), None (none) or the prices themselves. A kind with
     a hook has its utilities computed alone like a plain one.
 
+    The next three let `cg.model` and `choicegraph explain` compute the utilities of a kind that is not plain. They
+    work on a copy of the tables, which is dropped after. Each is only for what the kind needs:
+
+    `before(step, model, compiled)` puts the tables back as the step found them, where the step itself changes what
+    its model reads (a trip goes to the end of its leg until its stop is chosen), and returns the names of the columns
+    it put back (`trips.destination`). Without `again`, the model is then one plain choice.
+
+    `logged(model, options)` is for a kind that runs its model several times for each chooser: the names the choice log has
+    them by, each with the columns of the prepared row that the kind sets for it (`{"vehicle_allocation_2": {"occup":
+    2.0}}`). Each is then a model of its own to `cg.model`.
+
+    `again(step, model, compiled, keys)` is for a choice that is no plain bind of the spec: it yields bound models that hold
+    the choosers `keys` (None: all), and may hold others. A choice that is part of a larger one (a person's day, from the
+    household's) is the chooser's own model `within` a `Larger` (choicegraph.extend), which adds what the rest of it
+    says of each alternative.
+    A spec that is no ChoiceModel gives as `member` the one that a chooser's own utilities come from.
+
     `meets(model, options)` says whether households meet inside the step (they share a target, a capacity or a
     price), so that a run in blocks (core.parallel.blocks) must run it on every household together: it returns the
     reason (a short text, "shadow pricing") or None. Every kind says it, with `meets=never`
@@ -223,6 +240,9 @@ class Kind:
     seen: Callable[..., Any] | None = None
     seen_in: Callable[..., list[str]] | None = None
     call_inputs: Callable[..., dict[str, Any]] | None = None
+    before: Callable[..., list[str]] | None = None
+    logged: Callable[..., dict[str, dict[str, Any]]] | None = None
+    again: Callable[..., Any] | None = None
     meets: WhyMeet | None = None
     summed: bool = False
     micro: str | Callable[[Any, dict[str, Any]], str] = ""
@@ -241,6 +261,11 @@ class Kind:
     @property
     def _name(self) -> str:
         return str(getattr(self.run, "__name__", self.run))
+
+    @property
+    def called(self) -> bool:
+        """Whether `cg.model` can compute the utilities of the kind's model alone."""
+        return self.plain or any((self.before, self.logged, self.again))
 
     def _ask(self, hook: str, *given: Any) -> Any:
         """What the kind's function `hook` answers."""

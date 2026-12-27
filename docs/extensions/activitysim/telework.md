@@ -47,12 +47,9 @@ steps:
 The first is a logit. Its alternative for work at home must be called `has_in_home`:
 
 ```yaml
-# models/telework_arrangement.yaml
-model: telework_arrangement
-type: mnl
+# models/telework_arrangement.yaml, with its coefficients in telework_arrangement.csv
 unit: persons
 filter: chooser.is_worker
-coefficients: telework_arrangement.csv
 alternatives: [has_in_home, no_in_home]
 utilities:
 - p.coef_asc[alt]
@@ -64,7 +61,6 @@ logit instead, with `utilities:` like the first:
 
 ```yaml
 # models/telework_duration.yaml
-model: telework_duration
 unit: persons
 filter: chooser.has_in_home_work_activity
 probabilities:

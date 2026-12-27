@@ -3,13 +3,11 @@
 # The availability: conditions are ActivitySim's -999 rows. The spec's own tour periods are ARC's half hours
 # (start/48); MTC's are hours, kept as ARC wrote them. ARC's inbound row for discretionary stops over 2 hours
 # counts the outbound ones; kept too.
-model: trip_scheduling_choice
 type: mnl
 unit: tours
 filter: chooser.num_outbound_stops + chooser.num_inbound_stops > 0
 alternatives_from: schedule_alts
 files: {schedule_alts: trip_scheduling_choice_alternatives.csv}
-coefficients: trip_scheduling_choice.csv
 prepare:
   derived:
     tour_origin: where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id)
@@ -25,13 +23,10 @@ attributes:
   main_leg: chooser.duration - alt.outbound_duration - alt.inbound_duration
   avg_stop_ob: alt.outbound_duration / max(chooser.num_outbound_stops, 1)
   avg_stop_ib: alt.inbound_duration / max(chooser.num_inbound_stops, 1)
-alternatives:
-- alt
-availability:
-  alt: |-
-    alt.outbound_duration + alt.inbound_duration <= chooser.duration
-    and (alt.outbound_duration == 0 or chooser.num_outbound_stops > 0)
-    and (alt.inbound_duration == 0 or chooser.num_inbound_stops > 0)
+availability: |-
+  alt.outbound_duration + alt.inbound_duration <= chooser.duration
+  and (alt.outbound_duration == 0 or chooser.num_outbound_stops > 0)
+  and (alt.inbound_duration == 0 or chooser.num_inbound_stops > 0)
 utilities:
   - p.coef_othdiscr_main_leg_0 * ((main_leg == 0) and (chooser.tour_type == 'othdiscr'))
   - p.coef_othdiscr_main_leg_1 * ((main_leg == 1) and (chooser.tour_type == 'othdiscr'))

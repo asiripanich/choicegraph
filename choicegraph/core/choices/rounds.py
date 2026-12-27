@@ -219,7 +219,7 @@ def rewind(
     """Set what choose() reads back to what it was when the model's step ran: the windows and chains hold the choices of
     the models `before` it, and the columns the model keeps are empty. chose(model): the key and the option of each of
     its choices, in the order they were made, None for a model that made none; the ones the run logged when left out.
-    A step of another kind that wrote windows stands among the models with those it left (ChoiceLog.windows_of).
+    A step of another kind that wrote windows stands among the models with those it left (ChoiceLog._windows_of).
     This changes what the project holds, so it is for a copy (Project._scratch)."""
     seq = _sequence(model)
     log, run = ctx.project.log, ctx.project.run_id
@@ -269,6 +269,17 @@ def rewind(
             # in the order made: the last one stands
             links = made.join(table.select(key, pl.col(by).alias("chain")), on="key", how="left", maintain_order="left")
             chain.update(*(links[c].to_numpy() for c in ("chain", "option", "key")))
+
+
+def unkeep(ctx: StepContext, later: Iterable[ChoiceModel]) -> list[str]:
+    """Empty what these models kept on the choosers they logged (the hours of a tour), for a model that ran before them
+    and reads them. The columns emptied. For a copy, as `rewind`."""
+    log, run, out = ctx.project.log, ctx.project.run_id, []
+    for m in later:
+        if _sequence(m).keep and m.name in log.models:
+            _empty(ctx, m, log.choices(m.name, run=run, columns=["key"])["key"])
+            out += [f"{m.choosers}.{c}" for c in _sequence(m).keep]
+    return out
 
 
 def _sequence(model: ChoiceModel) -> SequenceSpec:

@@ -21,7 +21,7 @@ import copy
 import difflib
 import functools
 import itertools
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -217,9 +217,10 @@ def _not_numbers(df: pl.DataFrame, cells: list[str]) -> str:
     return f"{', '.join(bad[:3])}{more}; every value and alternative cell is a number or blank" if bad else ""
 
 
-def as_coef_table(coefficients, model: str) -> pl.DataFrame:
-    """The coefficients of a spec as a table: given as one, as {name: value}, or as the CSV that its `coefficients:` names.
-    model: the spec's name, for the error when there is no such file."""
+def as_coef_table(coefficients, model: str, reads: Iterable[str] = ()) -> pl.DataFrame:
+    """The coefficients of a spec as a table: given as one, as {name: value}, or as the CSV of its own name or the one
+    that `coefficients:` names. model: the spec's name, and reads: its coefficients, for the error when there is no such
+    file."""
     if isinstance(coefficients, pl.DataFrame):
         return _normalise_coefs(coefficients)
     if isinstance(coefficients, dict):
@@ -227,7 +228,10 @@ def as_coef_table(coefficients, model: str) -> pl.DataFrame:
             pl.DataFrame({"name": list(coefficients), "value": [float(v) for v in coefficients.values()]})
         )
     if not Path(coefficients).is_file():
-        raise SpecError(f"{model}.coefficients: {coefficients} not found")
+        names = [f"p.{n}" for n in sorted(reads)]
+        shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+        holds = f"; it holds the values of {shown}, in the columns name, index and value" if names else ""
+        raise SpecError(f"{model}.coefficients: {coefficients} not found{holds}")
     return load_coefficients(coefficients)
 
 
@@ -1025,7 +1029,7 @@ def _compile_model(
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
         coefficients = spec.coefficients
-    table = as_coef_table(coefficients, spec.name)
+    table = as_coef_table(coefficients, spec.name, needed)
     have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:
@@ -1195,6 +1199,29 @@ def _span(values: np.ndarray) -> str:
 
 
 # ---------------------------------------------------------------- bound model
+@dataclass(frozen=True, eq=False)
+class Larger:
+    """What a choice has from a larger one that it is part of, such as a person's day from the household's."""
+
+    label: str | None = None  # what `term` is called when the choice is explained
+    term: np.ndarray | None = None  # (choosers, alternatives): what the rest adds to each utility; -inf closes it
+    # stream -> the random draws, (choosers, alternatives), when they are not one for each chooser and alternative; None
+    # from it: the choice was not drawn with error terms
+    errors: Callable[[StepStream], np.ndarray | None] | None = None
+    chance: np.ndarray | None = None  # what each chooser's probabilities add up to, where a choice may fail (None: 1)
+    options: np.ndarray | None = None  # BoundModel.option_values, where the log stores something else
+    note: str | None = None  # why many choosers together did not choose as the probabilities say
+
+    def take(self, rows: np.ndarray) -> "Larger":
+        """The same of these choosers, without their draws."""
+        cut = lambda a: None if a is None else a[rows]
+        options = self.options if self.options is None or self.options.ndim == 1 else self.options[rows]
+        return Larger(self.label, cut(self.term), None, cut(self.chance), options, self.note)
+
+
+ALONE = Larger()
+
+
 class BoundModel(Evaluator):
     """A model on a set of choosers: their utilities, and what follows from them."""
 
@@ -1231,6 +1258,7 @@ class BoundModel(Evaluator):
         self.variant = 0  # core.choices.chunks.model_chunks: which of the kind's variants of the chunk this is
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
+        self._larger = ALONE  # what `within` says of a choice that is part of a larger one
         for passed in () if sample is None else sample.stops:
             self._stop(passed)
         self.warm_skims()
@@ -1562,6 +1590,47 @@ class BoundModel(Evaluator):
         out._sp_term = term
         return out
 
+    # ---- a part of a larger choice -----------------------------------------
+    def within(self, larger: Larger) -> "BoundModel":
+        """The same bound model where the choice is part of a larger one, as a kind works it out again (Kind.again)."""
+        out = copy.copy(self)
+        out._sp_term, out._larger = larger.term, larger
+        return out
+
+    @property
+    def beside(self) -> str | None:
+        """What the number that is added to the utilities is called, when it is not a shadow price."""
+        return self._larger.label
+
+    @property
+    def drawn_again(self) -> str | None:
+        """Why many choosers together did not choose as the probabilities say, where some drew more than once."""
+        return self._larger.note
+
+    @property
+    def numbered(self) -> bool:
+        """Whether the choice log has a number of the kind's own for each alternative, such as the hour a trip leaves."""
+        return self._larger.options is not None
+
+    def option_values(self) -> np.ndarray:
+        """What the choice log stores for each alternative: (alternatives,), or (choosers, alternatives) when each
+        chooser holds alternatives of their own."""
+        if self._larger.options is not None:
+            return self._larger.options
+        return self.alt_ids.astype(np.int64) if self.spec.alternatives_from else np.arange(self.J)
+
+    def errors(self, stream: StepStream, rows: np.ndarray | None = None) -> np.ndarray | None:
+        """The random draw that a choice with explicit error terms adds to each utility, (choosers, alternatives), of
+        these rows (None: all). None where the choice is not drawn so."""
+        if self._larger.errors is not None:
+            return self._larger.errors(stream)
+        keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)
+        ids, nests = self.ids.astype(np.int64), self._nest_keys()
+        if rows is not None:
+            ids, keys = ids[rows], keys if keys.ndim == 1 else keys[rows]
+            nests = None if nests is None else NestKeys(nests.parent, nests.mu[rows], nests.keys, nests.leaf)
+        return error_terms(ids, keys, stream, nests)
+
     # ---- nests -----------------------------------------------------------
     def _nests(self) -> list[tuple[str, tuple[str, ...], np.ndarray]]:
         """(name, members, each chooser's scale) of the root, whose name is "" and scale 1, and of every nest,
@@ -1598,7 +1667,8 @@ class BoundModel(Evaluator):
         if not self.spec.nests:  # every alternative under the root: one pass, not one per column
             lse = logsumexp(U)
             with np.errstate(invalid="ignore"):
-                return np.nan_to_num(np.exp(U - lse[:, None])), lse
+                P = np.nan_to_num(np.exp(U - lse[:, None]))
+            return P if self._larger.chance is None else P * self._larger.chance[:, None], lse
         iv = self.inclusive_values(U)
         P = np.zeros((self.n, self.J))
         col = {a: j for j, a in enumerate(self.alt_names)}
@@ -1671,6 +1741,8 @@ class BoundModel(Evaluator):
         at = np.flatnonzero(self.ids == chooser_id)
         sample = None if self._sample is None else self._sample.take(at)
         one = BoundModel(self.compiled, self.ctx, self.choosers[at], self.unit, sample).with_shadow(self.shadow)
+        if self._larger is not ALONE:
+            one = one.within(self._larger.take(at))
         template = bool(self.spec.alternatives_from)
         U, P = one.utilities()[0], one.probabilities()[0]
         E = None
@@ -1699,7 +1771,7 @@ class BoundModel(Evaluator):
                 add(name, shown, beta * x, coefficient=term.coef, beta=beta, x=x)
             if one._sp_term is not None:
                 price = float(one._sp_term[0, j])
-                add(name, "shadow_price", price, beta=1.0, x=price)
+                add(name, one.beside or "shadow_price", price, beta=1.0, x=price)
             add(name, "= utility", float(U[j]), available=bool(one.avail[0, j]), probability=float(P[j]))
             if E is not None and np.isfinite(U[j]):
                 add(name, "error term", float(E[j]))

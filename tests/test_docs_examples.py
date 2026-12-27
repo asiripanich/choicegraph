@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from choicegraph._yaml import with_names
 from choicegraph.core.choices.entity_choice import parse_entity_choice
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
@@ -13,6 +14,12 @@ from choicegraph.spec import parse_spec
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 FENCE = re.compile(r"^```ya?ml\n(.*?)^```", re.S | re.M)
+WHOLE = {
+    "utilities",
+    "utility",
+    "probabilities",
+    "interactions",
+}  # a spec has one of these; without it, a block is a part
 
 
 def _examples():
@@ -22,7 +29,7 @@ def _examples():
         text = path.read_text(encoding="utf-8")
         for match in FENCE.finditer(text):
             raw = yaml.safe_load(match.group(1))
-            if isinstance(raw, dict) and "model" in raw:
+            if isinstance(raw, dict) and WHOLE & raw.keys() and "model" in (raw := with_names(raw, Path("shown.yaml"))):
                 line = text[: match.start()].count("\n") + 1
                 yield pytest.param(path, raw, id=f"{path.relative_to(DOCS)}:{line}")
 

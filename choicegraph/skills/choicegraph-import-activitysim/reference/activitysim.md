@@ -64,8 +64,8 @@ with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_p
 | `parked_trip_ends`, `write_trip_matrices`, `trip_distances`, `write_tables` | the trip matrices with parked cars at their parking zones, and as OMX files, each trip's distance, ActivitySim's final tables |
 | `disaggregate_accessibility`, `nearest_external_station` | [disaggregate accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html); ABM3's nearest external station |
 
-A project that extends a starter changes one of them, or any step, with `steps:` in its `project.yaml`
-([changing one step](https://cg.amarin.dev/stable/concepts/packages.html#extending-another-project)), not a copy of `package.yaml`.
+To change one of them, or any step, edit its file, or use `steps:` in `project.yaml`
+([changing one step](https://cg.amarin.dev/stable/concepts/packages.html#changing-one-step)).
 
 ## Models that share a spec
 
@@ -78,7 +78,7 @@ in ActivitySim.
 ## The starters
 
 `projects/mtc` in the extension is a starter project on ActivitySim's prototype_mtc
-data, which `choicegraph new myregion --from mtc` extends (or copies, with `--copy`).
+data, which `choicegraph new myregion --from mtc` copies (`--extends mtc` makes a project that extends it).
 `projects/sandag` is SANDAG's ABM3 resident model on its small sample. They are
 demonstrations and parity checks, not the scope: the extension covers every model
 ActivitySim 1.6.0 registers. For another of ActivitySim's examples, such as
