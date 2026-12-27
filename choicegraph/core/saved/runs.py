@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import filecmp
 import json
 import os
 import re
@@ -50,7 +51,9 @@ from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...machine.files import insist
 from ...machine.spawn import alive, began_at
+from ...spec_files import named_file, names_in_spec, with_named_specs
 from ..packages import entity_files
+from ..packages.decl import PackageDecl
 from ..packages.runplan import DEFAULT_FLOW
 from ..reporting.colour import mark
 from ..settings import extends, scenarios
@@ -516,7 +519,8 @@ def write_config(decl, folder: str | Path) -> Path:
     (`data: inputs.py:build`, and `python:` of an inputs: entry) and the package files the project and the
     projects it extends hold (`packages/<name>`). They are read from decl.config and its chain. A project that
     extends another gets its project.yaml resolved (the parents' keys merged in, no extends:) and each file
-    from the nearest project that has it, so the run never needs the parent again.
+    from the nearest project that has it, so the run never needs the parent again. So do the files outside the packages
+    that their specs name (_bring_outside).
     Installed extensions are not copied; run.json names choicegraph's version."""
     adapters = [decl.data, *(d.python for d in decl.inputs.values())]
     dest = Path(folder) / CONFIG
@@ -553,6 +557,8 @@ def write_config(decl, folder: str | Path) -> Path:
         for rel, file in own.load_package(name).changed.items() if own.changed_rows else ():
             (dest / "packages" / name / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, dest / "packages" / name / rel)
+        if (dest / "packages" / name).is_dir():  # an installed extension's own specs name nothing outside it
+            _bring_outside(decl.load_package(name), dest)
     scenario = getattr(decl, "scenario", None)
     if scenario is not None:  # the scenario's file and its coefficient CSVs, read back with the run
         folder_of = dest / scenarios.FOLDER
@@ -563,6 +569,37 @@ def write_config(decl, folder: str | Path) -> Path:
             (folder_of / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(csv, folder_of / rel)
     return dest
+
+
+def _bring_outside(package: PackageDecl, config: Path) -> None:
+    """Copy into `config` the files that the package's specs name and that lie outside the package, such as a table of
+    probabilities that a script writes to the project's inputs/. A file goes where the spec's copy finds it by the name it has.
+    Where that is not in `config`, or another file is there, it goes beside the spec's copy, which then names it there."""
+    for step in package.steps:
+        folders = getattr(step, "folders", ())
+        for spec in with_named_specs(step.target, folders) if folders else ():
+            root = next((r for r in folders if spec.resolve().is_relative_to(r.resolve())), None)
+            copy = (
+                None
+                if root is None
+                else config / "packages" / package.name / spec.resolve().relative_to(root.resolve())
+            )
+            if copy is None or not copy.is_file():  # an installed extension's own, which names nothing outside it
+                continue
+            for name in names_in_spec(spec):
+                file = named_file(spec, name, folders)
+                if not file.is_file() or any(file.is_relative_to(r.resolve()) for r in folders):
+                    continue
+                place = (copy.parent / name).resolve()
+                if not place.is_relative_to(config.resolve()) or (
+                    place.is_file() and not filecmp.cmp(file, place, False)
+                ):
+                    place = copy.parent / f"{copy.stem}.{file.name}"
+                    text = copy.read_text(encoding="utf-8")
+                    named, there = rf"(?<![\w./-]){re.escape(name)}(?![\w.])", place.name.replace("\\", r"\\")
+                    copy.write_text(re.sub(named, there, text), encoding="utf-8")
+                place.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(file, place)
 
 
 def _unite_entities(decl, name: str, folder: Path) -> None:

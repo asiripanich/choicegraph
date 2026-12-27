@@ -69,6 +69,7 @@ class ChoiceResult:
     rounds: int | None = (
         None  # a model that chooses in rounds: which round each chooser was in (core.world.log.round_mark)
     )
+    read: pl.DataFrame | None = None  # and the numbers it read that a later step writes again: the key and the columns
 
     @classmethod
     def empty(cls, model: str, chooser: str, kind: str = "micro", **fields: Any) -> ChoiceResult:

@@ -34,6 +34,7 @@ from ... import coef_edit
 from ...blank_keys import blank_keys
 from ...engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ...errors import DataError, SpecError
+from ...narrow import widen
 from ...shadow import for_takers
 from ...spec import ChoiceModel
 from ..choices import entity_choice, expected
@@ -108,7 +109,7 @@ class ModelCall:
         if (p._upto is not None and not self._replayed) or self.spec.name not in p.log.models:
             return None
         keys = p.log.choices(self.spec.name, run=p.run_id, columns=["key"])["key"]
-        if self.only is not None and not self._replayed:  # the rounds need every chooser
+        if self.only is not None and not self._replayed:  # the rounds find those they need (replay)
             keys = keys.filter(keys.is_in(self.only.implode()))
         return None if not keys.len() else keys.to_frame()
 
@@ -133,6 +134,27 @@ class ModelCall:
             yield
         finally:
             p.world.skim_catalog = catalog
+
+    @contextlib.contextmanager
+    def _columns_as_read(self):
+        """For a model that chooses in rounds: the tables on scratch state (Project._scratch), with the columns of its
+        choosers that a later step wrote again as the model read them (ChoiceLog._read_by)."""
+        p, model = self.project, self.spec
+        with p._scratch():
+            read = p.log._read_by(model.name, p.run_id) if self._logged is not None else None
+            if read is not None:
+                from .step_context import StepContext
+
+                ctx = StepContext(p, self.package, self.step, "micro")
+                now = widen(ctx.table(model.choosers, small=True).select(read.columns))
+                was = widen(read.unique(self._key, keep="last"))  # the last iteration's
+                was = now.select(self._key).join(was, on=self._key, how="inner", maintain_order="left")
+                now = now.join(was.select(self._key), on=self._key, how="semi", maintain_order="left")
+                was = was.with_columns(pl.col(c).cast(now.schema[c]) for c, t in was.schema.items() if t == pl.Null)
+                changed = {c: was[c] for c in was.columns if not was[c].equals(now[c])}
+                if changed:
+                    ctx.keep_columns(model, was[self._key], changed)
+            yield
 
     def note(self, text: str) -> None:
         """Warn the caller, and keep the text in `warnings`."""
@@ -174,8 +196,10 @@ class ModelCall:
         found.pop(
             f"{self.spec.choosers} rows", None
         )  # more rows of the chooser table: only the logged ones have their utilities computed
-        if self._replayed:  # the windows the model read are put back from the log's choices (core.steps.replay)
-            found = {k: v for k, v in found.items() if not k.endswith(" time windows")}
+        if self._replayed:  # what is put back: the windows, from the log (core.steps.replay), and the columns
+            read = self.project.log._read_by(self.spec.name, self.project.run_id)
+            back = set() if read is None else {f"{self.spec.choosers}.{c}" for c in read.columns}
+            found = {k: v for k, v in found.items() if not k.endswith(" time windows") and k not in back}
         if found:
             shown = "; ".join(f"{name} (written by {', '.join(steps)})" for name, steps in sorted(found.items()))
             self.note(
@@ -200,10 +224,11 @@ class ModelCall:
             if self.entity is not None:
                 return entity_choice.inputs(ctx, self.entity, logged)
             if self._replayed:  # rounds prepare their rows a round (and a chunk) at a time (core.steps.replay)
-                rows = ctx.table(model.choosers)
-                data = p.world.snapshot().context(
-                    model.choosers, choosers=rows, table=ctx.table, also=model.alternatives_entity
-                )
+                with self._columns_as_read():
+                    rows = ctx.table(model.choosers)
+                    data = p.world.snapshot().context(
+                        model.choosers, choosers=rows, table=ctx.table, also=model.alternatives_entity
+                    )
             else:
                 rows, data = ctx.prepare(model, table=ctx.table).ready()
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
@@ -385,7 +410,7 @@ class ModelCall:
         if self._replayed:
             from .replay import replay
 
-            return replay(self, make)
+            return replay(self, make, keys if keys is None else pl.Series(keys).explode())
         return [make(b) for b in self._parts(keys)]
 
     def _chooser_keys(self, keys) -> np.ndarray | None:

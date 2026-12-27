@@ -5,6 +5,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.steps.call import ModelCall
 from choicegraph.errors import DataError
 from choicegraph.testing import LOG_DIGITS
 from sequence_project import make_vehicles
@@ -104,3 +105,32 @@ def test_a_vehicle_added_after_the_run_has_no_probabilities(done):  # the call a
     m = done.model("vehicle_kind")
     assert sorted(m.choosers["vehicle_id"].to_list()) == [10, 11, 20, 30, 31, 32]
     assert probabilities(m)["key"].unique().sort().to_list() == [10, 11, 20, 30, 31, 32]
+
+
+@pytest.mark.parametrize("where_they_meet", [False, True])
+def test_the_rounds_of_one_vehicle_have_only_its_households(tmp_path, monkeypatch, where_they_meet):
+    """All of them when the model counts the vans of a zone, where households meet."""
+    root = make_vehicles(tmp_path)
+    package = root / "packages" / "cars"
+    (package / "models" / "coef.csv").write_text(COEFS)
+    if where_they_meet:
+        entities = (package / "entities.yaml").read_text()
+        entities = entities.replace(
+            "    derived:\n      n_vans", "    links: {zone: {to: zones, back: households}}\n    derived:\n      n_vans"
+        )
+        entities = entities.replace("hh_vans: household.n_vans", "hh_vans: household.zone.vans")
+        zones = "  zones: {key: zone_id, derived: {vans: 'sum(households, n_vans)'}}\n"
+        (package / "entities.yaml").write_text(entities + zones)
+        data = (root / "data.py").read_text()
+        more = '    world.add("zones", pl.DataFrame({"zone_id": [1]}))\n    world.link("households.zone", [1, 2, 3], [1, 1, 1])\n'
+        (root / "data.py").write_text(data + more)
+    cg = choicegraph.open(root)
+    cg.simulate()
+    everyone = probabilities(cg.model("vehicle_kind"))
+    seen, long = [], ModelCall._long
+    monkeypatch.setattr(ModelCall, "_long", staticmethod(lambda b: seen.extend(b.ids.tolist()) or long(b)))
+    for key, mates in ((11, [10, 11]), (31, [30, 31, 32])):
+        seen.clear()
+        asked = cg.model("vehicle_kind").probabilities(keys=[key]).rename({"alternative": "option"})
+        assert asked.equals(everyone.filter(pl.col("key") == key))
+        assert sorted(seen) == ([10, 11, 20, 30, 31, 32] if where_they_meet else mates)
