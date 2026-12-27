@@ -19,5 +19,5 @@
   <text x="626" y="46" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Run and test</text>
   <text x="626" y="74" text-anchor="middle">all 3.78 million people,</text><text x="626" y="92" text-anchor="middle">beside what no</text><text x="626" y="110" text-anchor="middle">calibration has seen:</text>
   <text x="626" y="138" text-anchor="middle" fill="var(--cg-ink, #17141f)">the other households</text><text x="626" y="158" text-anchor="middle" fill="var(--cg-ink, #17141f)">Translink’s tickets</text><text x="626" y="178" text-anchor="middle" fill="var(--cg-ink, #17141f)">the census of 2021</text>
-  <text x="358" y="243" text-anchor="middle">Only the number of cars is set to the census, not to the survey.</text>
+  <text x="394" y="243" text-anchor="middle">Only the number of cars is set to the census, not to the survey.</text>
 </svg>
