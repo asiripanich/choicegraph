@@ -35,7 +35,6 @@ from ..settings.options import STATE_OPTION
 from ..settings.project_decl import ProjectDecl
 from ..settings.segments import Segment
 from ..tables.summaries import Summary, compute, merged, whole_region
-from ..world.crossing import read_across
 from ..world.layout import Layout
 from ..world.links import partitioned_entities
 from .index import Index, Table, none_of
@@ -196,12 +195,13 @@ def write_part(project: Project, segments: Mapping[str, Segment], save: str | Pa
     """A block's share, in its save: what its households add to each table that blocks can add up."""
     decl = project.declarations
     divided = partitioned_entities(decl)
-    here = lambda s: _by_blocks(s, decl, divided) and not read_across(project.world, s.table, s.columns())
-    shown = {name: p for name, p in panels(decl, project.packages).shown.items() if here(p.summary)}
+    shown = {
+        name: p for name, p in panels(decl, project.packages).shown.items() if _by_blocks(p.summary, decl, divided)
+    }
     index = Index(project, Panels(shown, {}))
     sets: list[tuple[str, Filters, Mapping[str, Table | None]]] = []
     for name, filters in _sets(segments):
-        if not all(here(_filter(t, text)) for t, text in filters.items()):
+        if not all(_by_blocks(_filter(t, text), decl, divided) for t, text in filters.items()):
             continue
         try:
             masks: Masks = index.masks(filters) if filters else {}

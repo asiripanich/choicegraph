@@ -78,18 +78,15 @@ can change between releases, and no compatibility shims are kept.
 - **`choicegraph compare` and the Compare tab match a summary's rows when one run has a label more**, such as 2+ beside 0 and 1, or 2.5 beside 1
   and 2. They could show a row twice or compare it with the wrong one. `compare` no longer stops when nobody is in a table of shares in
   one of the runs, and says which run that is.
-- **A run in blocks keeps the rows that belong to no household.** A person with an empty household was missing from a run with `--blocks`, `--workers` or
-  `--memory`, with all that person's tours and trips. They are in the first block now. A trip that names its tour and no person goes with the tour's
+- **An empty link stops the run.** A person with no household, or a tour with no person, went on without a word: the inputs check now names the rows
+  before the first model. Where a link may be empty, such as the work zone of who doesn't work, write `missing: ok` at it in entities.yaml. The tables of the
+  ActivitySim extension say so already; **a project with links of its own may have to add it.** A link that no row has a value for is one that a model fills, except the
+  link to the household.
+- **A run in blocks keeps the rows that belong to no household.** Where `missing: ok` allows a person with an empty household, that person was missing from a run with `--blocks`,
+  `--workers` or `--memory`, with all tours and trips. They are in the first block now. A trip that names its tour and no person goes with the tour's
   household, where it was missing too, also when `skip_failed_households:` skips the household or `save: {reasons: ...}` keeps its reasons.
 - **Firms with shadow prices choose the same with `--workers N` as in one piece.** Their demand was counted once for every process, so the prices, and the
   zones they chose, were others. Such a step now runs in one process, and the plan says so.
-- **A run in blocks stops when a step reads through a link to a person of another household**, such as a friend, or the driver of a lift. With `--workers` such a
-  row of a file was dropped without a word, and with `--blocks` or `--memory` what is read through the link was empty, so the choices were others than in one
-  piece. The run names the step and the link, before its first step where it can, and asks for `--blocks 1`, which is one piece. A link that no step of the
-  blocks reads through stops nothing and stays in the tables, and a summary that reads through it is worked out from every household's rows: its file held
-  only part of them. The id alone, as in `isnull(friend)` or `friend != person_id`, is in the person's own row and stops nothing. A Python step stops the run
-  when its code has a path through the link (`"friend.age"`). When it only names the link, a note after the step's phase says to use `--blocks 1` if it looks
-  the row up.
 - **New households, tours and trips no longer get one key in two blocks.** `step.world.new_keys` counts on from the last key, and each block has its own, so the
   first new household of every block was one household. A run in blocks now refuses it for a table that the blocks divide, and stops when two blocks gave
   a row the same key in another way. Make the key from the row it is for, with `step.new_keys`, or as `10**9 + person_id` for a person who moves out.
@@ -105,9 +102,8 @@ can change between releases, and no compatibility shims are kept.
 - **A sample holds every member of its households.** A person of a file whose other link leads to a household or a person out of the sample was left out. That
   person now stays, with that link empty. A row of another table that links to two households or persons, such as a lift, is in the sample only when both are,
   as before.
-- **`write_tables` writes what a row reads of other households, such as a friend's age or the number of homes in the zone, in a run of one piece too.** It works
-  through the households a chunk at a time. Without a word, it left the value empty when the friend was in another chunk, and counted the homes of the
-  chunk only: with the default settings, in a run of 1.4 million persons.
+- **`write_tables` counts the homes or the people of a zone over all households.** It works through the households a chunk at a time, and counted those of the
+  chunk only, without a word: with the default settings, in a run of 1.4 million persons. The same for a column of the zone that `columns:` reaches by a path.
 - `status` lists `write_tables` when the end of a path in its file changes, such as `household.home_zone`. It called the step up to date when the file wrote no
   table of households.
 - A table with `only: true` has the same rule for its columns whether or not a path or a logsum is among them: a column that no input and no step fills is

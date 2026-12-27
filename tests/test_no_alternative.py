@@ -156,7 +156,7 @@ PEOPLE = """entities:
   households: {key: household_id}
   persons: {key: person_id, links: {household: {to: households}}}
   tours: {key: tour_id, links: {person: {to: persons}}}
-  trips: {key: trip_id, attrs: [bad], links: {person: {to: persons}, tour: {to: tours}}}
+  trips: {key: trip_id, attrs: [bad], links: {person: {to: persons, missing: ok}, tour: {to: tours}}}
 """
 
 TRIPS = """import polars as pl

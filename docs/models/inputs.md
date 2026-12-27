@@ -29,7 +29,7 @@ Most entries need only `file` and `rename`. All the keys:
 | --- | --- |
 | `file` | The table's file, in the inputs folder. Without `.parquet` or `.csv`, the Parquet file when there is one, else the CSV |
 | `rename` | `{name in the file: name in the table}` |
-| `links` | `{link: column}`: the column holding the target's key. The default is the column named like the link, or like it with `_id` (`household_id` fills `household`). A null leaves that row's link unset |
+| `links` | `{link: column}`: the column holding the target's key. The default is the column named like the link, or like it with `_id` (`household_id` fills `household`). A null stops the run, unless entities.yaml says `missing: ok` at the link |
 | `comment`, `number_rows` | For a CSV: lines that start with this are comments; a file with no key column gets its row numbers from 0 |
 | `python`, `args` | One function for one table ([below](#adapters)) |
 
@@ -195,7 +195,8 @@ input checks found 3 problems:
 ```
 
 It covers types, ranges, codes, missing values and the `checks:` formulas. Links need no
-declaration: each one must join rows that exist. An error stops the run. Problems
+declaration: each row must have a value for each of its links, unless the link says [`missing: ok`](../concepts/entities.md), and it must
+lead to a row that exists. An error stops the run. Problems
 found only by `level: warn` checks are printed, and the run goes on.
 
 The checks don't change the data. They cover the tables that `inputs:` fills, not the rows and columns that models make later.

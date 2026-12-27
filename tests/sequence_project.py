@@ -55,10 +55,10 @@ entities:
     key: tour_id
     attrs: [kind, tour_num]
     links:
-      person: {to: persons}
-      tour_household: {to: households}
+      person: {to: persons, missing: ok}
+      tour_household: {to: households, missing: ok}
       participants: {to: persons, many: true}
-      parent_tour: {to: tours}
+      parent_tour: {to: tours, missing: ok}
 """
 
 GROUP_SPEC = """

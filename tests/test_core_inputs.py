@@ -30,7 +30,7 @@ entities:
   persons:
     key: person_id
     attrs: [age]
-    links: {household: {to: households, back: members}, work_zone: {to: zones}}
+    links: {household: {to: households, back: members}, work_zone: {to: zones, missing: ok}}
   alts: {key: alt_id, attrs: [name]}
 """
 INPUTS = """
@@ -128,11 +128,55 @@ def test_a_sample_follows_links_all_the_way_down(tmp_path):
         choicegraph.open(tmp_path, sample=20)
 
 
+def blank(root, ids):
+    """The project with persons whose household the file leaves empty: its entities.yaml."""
+    file = project(root) / "inputs" / "persons.csv"
+    pl.read_csv(file).with_columns(
+        pl.when(~pl.col("PERID").is_in(ids)).then("household_id").alias("household_id")
+    ).write_csv(file)
+    return root / "packages" / "base" / "entities.yaml"
+
+
+@pytest.mark.parametrize("ids", [[5, 7], range(1, 2 * N + 1)], ids=["two", "all"])
+def test_a_person_with_no_household_stops_the_run_unless_the_link_may_be_empty(tmp_path, ids):
+    entities = blank(tmp_path, ids)
+    said = rf"persons.household: {len(ids)} rows with no value, e.g. person_id {ids[0]}, .*missing: ok at the link in entities.yaml"
+    with pytest.raises(DataError, match=said):
+        choicegraph.open(tmp_path)
+    with pytest.raises(DataError, match=r"persons.household: .* with no value"):
+        each_process(tmp_path)
+    entities.write_text(ENTITIES.replace("back: members}", "back: members, missing: ok}"))
+    assert rows(choicegraph.open(tmp_path), "persons")["household"].null_count() == len(ids)
+
+
+@pytest.mark.parametrize("stops", [True, False], ids=["one", "all"])
+def test_a_link_that_no_row_has_is_left_for_a_step_to_fill(tmp_path, stops):
+    persons = project(tmp_path, steps=STEPS.replace(", persons.work_zone", "")) / "inputs" / "persons.csv"
+    entities = tmp_path / "packages" / "base" / "entities.yaml"
+    zone = pl.when(pl.col("PERID") != 5).then(1) if stops else pl.lit(None, pl.Int64)
+    pl.read_csv(persons).with_columns(work_zone=zone).write_csv(persons)
+    entities.write_text(ENTITIES.replace("work_zone: {to: zones, missing: ok}", "work_zone: {to: zones}"))
+    if stops:
+        with pytest.raises(DataError, match=r"persons.work_zone: 1 row with no value, e.g. person_id 5; fill it in"):
+            choicegraph.open(tmp_path)
+    else:
+        assert rows(choicegraph.open(tmp_path), "persons")["work_zone"].null_count() == 2 * N
+
+
+@pytest.mark.parametrize("link", ["{to: zones, missing: no}", "{to: zones, many: true, missing: ok}"])
+def test_missing_takes_ok_and_goes_with_a_link_to_one_row(tmp_path, link):
+    project(tmp_path)
+    entities = tmp_path / "packages" / "base" / "entities.yaml"
+    entities.write_text(ENTITIES.replace("{to: zones, missing: ok}", link))
+    with pytest.raises(SpecError, match="missing: "):
+        choicegraph.open(tmp_path)
+
+
 def with_two_links(root, riders):
     """The project with a table of lifts, driven by persons 1, 2, ..., and one of visits between the households of both."""
     project(root, INPUTS + "  lifts: {file: lifts.csv}\n  visits: {file: visits.csv}\n")
-    more = """  lifts: {key: lift_id, links: {driver: {to: persons}, rider: {to: persons}}}
-  visits: {key: visit_id, links: {host: {to: households}, guest: {to: households}}}
+    more = """  lifts: {key: lift_id, links: {driver: {to: persons, missing: ok}, rider: {to: persons, missing: ok}}}
+  visits: {key: visit_id, links: {host: {to: households}, guest: {to: households, missing: ok}}}
 """
     (root / "packages" / "base" / "entities.yaml").write_text(ENTITIES + more)
     lifts = pl.DataFrame({"lift_id": range(1, len(riders) + 1), "driver": range(1, len(riders) + 1), "rider": riders})
@@ -169,7 +213,7 @@ def test_the_shares_of_the_households_are_the_tables_of_one_piece(tmp_path, samp
 def test_a_sample_holds_every_member_of_its_households(tmp_path, persons):
     """Also one whose other link leads to a household or a person that the sample leaves out: that link is unset."""
     inputs = project(tmp_path) / "inputs"
-    more = "{household: {to: households, back: members}, parents: {to: households}, friend: {to: persons}, "
+    more = "{household: {to: households, back: members}, parents: {to: households, missing: ok}, friend: {to: persons, missing: ok}, "
     entities = tmp_path / "packages" / "base" / "entities.yaml"
     entities.write_text(ENTITIES.replace("{household: {to: households, back: members}, ", more))
     table = pl.read_csv(inputs / "persons.csv")  # persons i and N + i live in household i
@@ -198,7 +242,7 @@ def test_a_person_whose_car_an_adapter_leaves_out_goes_with_it(tmp_path, sample,
     cars = "  cars: {file: cars.csv, python: 'adapters.py:new'}\n"
     inputs = project(tmp_path, INPUTS.replace("  persons:\n", f"{cars}  persons:\n")) / "inputs"
     (tmp_path / "adapters.py").write_text("def new(world, table):\n    return table.filter(table['year'] > 2000)\n")
-    link = "{household: {to: households, back: members}, car: {to: cars}, "
+    link = "{household: {to: households, back: members}, car: {to: cars, missing: ok}, "
     more = f"  cars: {{key: car_id, attrs: [year], links: {{owner: {{to: households}}{driver}}}}}\n"
     entities = tmp_path / "packages" / "base" / "entities.yaml"
     entities.write_text(ENTITIES.replace("{household: {to: households, back: members}, ", link) + more)
@@ -211,6 +255,12 @@ def test_a_person_whose_car_an_adapter_leaves_out_goes_with_it(tmp_path, sample,
     held = rows(choicegraph.open(tmp_path, sample=sample), "persons").drop("age").sort("person_id")
     found = held.filter(pl.col("household").is_in([4, 9])).select("person_id", "car").rows()
     assert found == [(4, 4), (N + 4, None if sample else 50), (N + 9, None)]
+    if not sample:  # the car of a household that another process holds
+        with pytest.raises(
+            DataError, match=rf"persons.car: 1 row leads to cars of another household.*person_id {N + 4}: .*--blocks 1"
+        ):
+            each_process(tmp_path)
+        return
     parts = pl.concat([rows(part, "persons").drop("age") for part in each_process(tmp_path, sample=sample)])
     assert parts.sort("person_id").equals(held)
 
@@ -232,7 +282,7 @@ def test_a_link_to_a_row_that_an_adapter_leaves_out_is_reported_where_the_person
         "def people(world, **_):\n"
         "    world.add_rows('persons', pl.DataFrame({'person_id': [1, 2, 3]}), {'household': [4, 9, 9], 'car': [50, 9, 4]})\n"
     )
-    link = "{household: {to: households, back: members}, car: {to: cars}, "
+    link = "{household: {to: households, back: members}, car: {to: cars, missing: ok}, "
     more = "  cars: {key: car_id, links: {owner: {to: households}}}\n"
     entities = tmp_path / "packages" / "base" / "entities.yaml"
     entities.write_text(ENTITIES.replace("{household: {to: households, back: members}, ", link) + more)
@@ -282,28 +332,23 @@ def test_a_key_that_a_file_has_twice_stops_every_process_as_the_tables_load(tmp_
 
 
 @pytest.mark.parametrize("table, link", [("lifts", "rider"), ("visits", "guest")])
-def test_a_row_of_two_households_that_two_processes_hold_keeps_its_link(tmp_path, table, link):
-    """It is in the process of the first, which knows that what the other link leads to is missing there."""
+def test_a_row_of_two_households_that_two_processes_hold_stops_the_run(tmp_path, table, link):
+    """It is in the process of the first, and what its other link leads to is missing there."""
     with_two_links(tmp_path, [2, 3, 4, 5, 6])
     other = "visits" if table == "lifts" else "lifts"
     settings = tmp_path / "project.yaml"
     settings.write_text(settings.read_text().replace(f"  {other}: {{file: {other}.csv}}\n", ""))
-    one, parts = rows(choicegraph.open(tmp_path), table), each_process(tmp_path)
+    one = rows(choicegraph.open(tmp_path), table)
     assert one.height == 5 and one[link].null_count() == 0
-    assert pl.concat([rows(part, table) for part in parts]).sort(one.columns[0]).equals(one)
-    assert {name for part in parts for name in part.world._crossing} == {f"{table}.{link}"}
-    entities, check = tmp_path / "packages" / "base" / "entities.yaml", f"{link} > 1"  # the id, which the row holds
-    entities.write_text(entities.read_text().replace(f"  {table}: {{", f"  {table}: {{checks: [{{that: {check}}}], "))
-    each_process(tmp_path)
-    of_id, check = check, f"{link}.{'person_id' if table == 'lifts' else 'household_id'} > 0"
-    entities.write_text(entities.read_text().replace(of_id, check))
-    assert rows(choicegraph.open(tmp_path), table).equals(one)
-    with pytest.raises(DataError, match=f"check '{check}' reads through {table}.{link}, which leads to rows that an"):
+    target = "persons" if table == "lifts" else "households"
+    with pytest.raises(
+        DataError, match=rf"{table}\.{link}: \d rows? leads? to {target} of another household, .* --blocks 1"
+    ):
         each_process(tmp_path)
 
 
 @pytest.mark.parametrize("own", [False, True])
-def test_a_row_of_two_households_that_a_data_function_makes_keeps_its_link_too(tmp_path, own):
+def test_a_row_of_two_households_that_a_data_function_makes_stops_the_run_too(tmp_path, own):
     """Also by a link from a table to itself."""
     project(tmp_path, more="data: data.py:build\n")
     link = "bikes.same_as" if own else "bikes.lender"
@@ -315,10 +360,11 @@ def test_a_row_of_two_households_that_a_data_function_makes_keeps_its_link_too(t
         f"    links = {{'person': ids, '{link[6:]}': ids + 1 - ids // {N - 1}}}\n"
         "    world.add_rows('bikes', pl.DataFrame([ids]), links)\n"
     )
-    one, parts = rows(choicegraph.open(tmp_path), "bikes"), each_process(tmp_path)
-    assert one.height == N - 1
-    assert pl.concat([rows(part, "bikes") for part in parts]).sort("bike_id").equals(one)
-    assert all(part.world._crossing.keys() == {link} for part in parts)
+    assert rows(choicegraph.open(tmp_path), "bikes").height == N - 1
+    with pytest.raises(
+        DataError, match=rf"{link}: \d+ rows lead to {'bikes' if own else 'persons'} of another household"
+    ):
+        each_process(tmp_path)
 
 
 BIKES = """import polars as pl
@@ -379,7 +425,7 @@ def build(world, **_):
 def test_a_row_goes_when_a_link_of_it_leads_out_of_the_sample(tmp_path, made):
     """A lift needs its driver and its rider, whether a file or a data: function makes it, for everyone or for the persons
     that the process holds. A lift with no rider takes no other with it, and leaves none with an empty rider."""
-    with_two_links(tmp_path, [{4: 9, 9: 50}.get(driver, N + driver) for driver in range(1, N + 1)])
+    with_two_links(tmp_path, [{9: 50}.get(driver, N + driver) for driver in range(1, N + 1)])
     inputs = tmp_path / "inputs"
     pl.read_parquet(inputs / "households.parquet").select(household_id="HHID").write_csv(inputs / "households.csv")
     if made != "nothing":
@@ -395,11 +441,11 @@ def test_a_row_goes_when_a_link_of_it_leads_out_of_the_sample(tmp_path, made):
         assert sum(map(bool, found)) > 1 and sorted(sum(found, [])) == one
         return one
 
-    assert held("lifts") == [(4, 4, 9), (15, 15, N + 15)] and held("visits") == [(4, 4, 9), (15, 15, 15)]
+    assert held("lifts") == [(4, 4, N + 4), (15, 15, N + 15)] and held("visits") == [(4, 4, 4), (15, 15, 15)]
     for table, key, link in [("lifts", "lift_id", "rider"), ("visits", "visit_id", "guest")]:
         file = inputs / f"{table}.csv"
         pl.read_csv(file).with_columns(pl.when(pl.col(key) != 15).then(link).alias(link)).write_csv(file)
-        assert held(table) == [(4, 4, 9), (15, 15, None)]
+        assert held(table) == [(4, 4, N + 4 if table == "lifts" else 4), (15, 15, None)]
 
 
 LODGERS = """import polars as pl
@@ -473,6 +519,10 @@ def test_ids_held_as_floats_are_the_whole_numbers_they_are(tmp_path, sample):
         household_id=pl.col("household_id").replace(7, None)
     ).write_parquet(persons)
     (inputs / "persons.csv").unlink()
+    entities = tmp_path / "packages" / "base" / "entities.yaml"
+    entities.write_text(
+        ENTITIES.replace("{to: households, back: members}", "{to: households, back: members, missing: ok}")
+    )
     cg = choicegraph.open(tmp_path, sample=sample)
     was = {name: rows(cg, name) for name in ("households", "persons")}
     as_floats = {
@@ -746,7 +796,11 @@ def test_nothing_has_to_fill_what_a_path_in_the_settings_of_a_step_leads_to(tmp_
     entities = root / "packages" / "base" / "entities.yaml"
     trips = "  trips: {key: trip_id, links: {person: {to: persons}}}\n"
     entities.write_text(
-        ENTITIES.replace("work_zone: {to: zones}}", "work_zone: {to: zones}, boss: {to: persons}}") + trips
+        ENTITIES.replace(
+            "work_zone: {to: zones, missing: ok}}",
+            "work_zone: {to: zones, missing: ok}, boss: {to: persons, missing: ok}}",
+        )
+        + trips
     )
     assert describe(root).problems == []
 
@@ -793,7 +847,7 @@ def test_tables_marks_what_an_input_must_fill(tmp_path):
     g = describe(root)
     text = to_markdown(ProjectDecl.load(root).declarations(), g.needs)
     assert "| `income` |" in text and "yes, first read by use" in text
-    assert "`work_zone` links to `zones` (input must fill it, first read by use)" in text
+    assert "`work_zone` links to `zones`, may be empty (input must fill it, first read by use)" in text
     assert "input must fill" not in to_markdown(ProjectDecl.load(root).declarations())
 
 

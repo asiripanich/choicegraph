@@ -54,7 +54,7 @@ from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from ..settings import coefficient_rows, extends, segments
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
-from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, steps_named, these
+from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
@@ -295,8 +295,6 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
 
     _draw_tables(g, decl)
     checks, made = _describe_steps(g, decl, whole_run=estimated is None)
-    if not g.problems:  # else a formula may not be one
-        _note_links(checks)
     for pkg in decl.packages.values() if estimated is None else ():  # an estimation makes no summaries
         _check_summaries(g, decl, pkg, made)
         _check_targets(g, pkg)
@@ -456,18 +454,6 @@ def _describe_steps(
             if whole_run and measure_id(r) in g.nodes and pkg.name not in read_by:
                 g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
     return checks, made
-
-
-def _note_links(checks: dict[str, StepChecks]) -> None:
-    """The links each step goes by to other rows: one whose code runs other steps, by those of these steps too, or of every
-    step where it does not say which."""
-    found = {sid: c.links_read() for sid, c in checks.items()}
-    names = [(sid, {c.step.label, f"{c.pkg.name}.{c.step.label}"}) for sid, c in checks.items()]
-    for sid, c in checks.items():
-        c.touched.links, c.touched.named = found[sid]
-        if c.code.other_steps != set():
-            runs = steps_named(c.code.other_steps, c.step.options.get("with"), names)
-            c.touched.links = c.touched.links.union(*(found[other][0] for other in runs))
 
 
 def _put_in_order(g: SystemGraph, checks: dict[str, StepChecks]) -> list[Touched]:

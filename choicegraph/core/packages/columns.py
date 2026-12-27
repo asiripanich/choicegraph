@@ -194,7 +194,7 @@ def to_markdown(decl: Declarations, needs: list | None = None) -> str:
         links = [link for link in decl.links.values() if link.source == e.name]
         if links:
             out += [
-                f"- `{k.name}` links to {'many ' if k.many else ''}`{k.target}`"
+                f"- `{k.name}` links to {'many ' if k.many else ''}`{k.target}`{', may be empty' if k.missing else ''}"
                 + (
                     f" (input must fill it, first read by {needed[e.name, k.name].first})"
                     if (e.name, k.name) in needed

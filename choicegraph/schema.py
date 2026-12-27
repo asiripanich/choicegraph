@@ -373,6 +373,9 @@ ENTITY = obj(
                     "to": described(STR, "the entity the link points to"),
                     "many": BOOL,
                     "back": described(STR, "the name of the rows that point here"),
+                    "missing": described(
+                        {"enum": ["ok"]}, "rows of the inputs may leave the link empty (without this, that is an error)"
+                    ),
                 },
                 ("to",),
             ),

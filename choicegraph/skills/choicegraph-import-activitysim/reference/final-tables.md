@@ -50,8 +50,9 @@ trips:
 
 The households are dealt out in chunks of `chunk_mb` (default 256 MB of working memory), the derived columns and link hops are
 worked out for one chunk at a time, and each chunk is written before the next is made, so a table is never held whole.
-The exception is a table with a column worked out from the rows of other households, such as a friend's age or the homes of the
-zone: it is worked out whole, as those may be in another chunk.
+The exception is a table with a column worked out from the rows of other households, such as the number of homes in the
+zone: it is worked out whole, as those may be in another chunk. What a row reads of a person of another household, through a link
+such as `persons.friend`, is empty when that household is in another chunk: a `chunk_mb` that holds every household at once fills it.
 In a run in blocks (`--blocks`, `--workers`) every block writes its own households' files in the blocks phase, and the combine phase puts the files one
 after another; a table of no household (zones) is written once. Rows are in key order within a block, not across blocks.
 

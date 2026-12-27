@@ -94,7 +94,7 @@ What runs where:
   process and the plan says so. The blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
 - **Blocks:** each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
   that belongs to no household too: what these choose, and the trips `od_matrices` counts of them, count once in the run.
-  A person whose household is empty is in the first block, with that person's tours and trips.
+  A person whose household is empty, where entities.yaml allows it (`missing: ok`), is in the first block, with that person's tours and trips.
 - **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
 
@@ -102,19 +102,9 @@ Some steps can't run in blocks, such as one that counts the choices of every hou
 names each of them, and why ([what a step of your own may do](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks)).
 
 A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
-such as a lift with a driver and a rider or a person with a friend, may be in one block and what it links to in another.
-The run keeps such a link, and goes on while no step of the blocks reads through it. A step that does, by `friend.age` or
-by a derived column worked out from it, stops the run, which names the step and the link: before the first step, unless a
-step makes the link or its rows on the way. So does a step of the shared phase that several processes run, and a check of
-the input tables. The friend's id alone, as in `isnull(friend)` or `friend != person_id`, is in the person's own row, so
-reading it stops nothing. A summary may read through the link: the combine phase works it out from every household's rows.
-
-A step in Python, a model kind and a step of an extension stop the run when their code or their `with:` has a path through
-the link (`"friend.age"`) or names a derived column worked out from it. One that names the link alone runs, and once it has
-run a note names the step and the link: it may only carry the ids or test them, or it may look the friend up, as
-`join(ages, on="friend")` does, and in a block it then finds no row. If yours does, use `--blocks 1`. `write_tables` writes
-the ids that its rows hold, so it may list the link. Neither the stop nor the note sees a link that a step of the blocks
-makes itself to a person of another block.
+such as a lift with a driver and a rider, may be in one block and what it links to in another. With
+`--workers` such a row of an input file stops the run. With `--blocks` or `--memory` the run goes on, and what a step
+reads through the link is empty. Use `--blocks 1` for a project whose models read through one.
 
 With `--workers`, a run also stops when persons of several households move to one new household (a care home, say) before
 the blocks: each process holds some of the movers, and the household is in one block. `--blocks 1` runs the project in one

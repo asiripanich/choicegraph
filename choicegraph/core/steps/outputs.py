@@ -25,8 +25,8 @@ writes just those.
 The households go through in chunks (`chunk_mb`): one copy of the world holds a chunk's households (their persons,
 tours and trips), every table's rows for them are worked out from it (derived columns, link hops, logsums read from the
 log for those rows alone) and appended to each file, and the copy is let go before the next chunk. So no table is ever
-held widened whole, and the step holds one chunk above the world, whatever the number of households. A table that reads
-through a link to a row of another chunk (a friend's age) is the exception: it is written whole. In a run in blocks, each block
+held widened whole, and the step holds one chunk above the world, whatever the number of households. A table that
+counts the rows of other chunks (the homes of a zone) is the exception: it is written whole. In a run in blocks, each block
 writes its own households' file and the combine phase puts them one after another.
 """
 
@@ -46,8 +46,9 @@ import polars as pl
 from ...errors import SpecError
 from ...narrow import wide_type
 from ..packages.decl import HOUSEHOLDS, STREAM_CHUNK_MB
-from ..packages.depends import followed, stored
+from ..packages.depends import read_by, stored
 from ..reporting.progress import counted
+from ..tables import expr as cexpr
 from ..tables.stack import stack_files
 from ..world.layout import Layout
 from ..world.links import household_links
@@ -204,29 +205,14 @@ class Chunks:
         return pl.DataFrame({"key": keys}).join(tags, on="key", how="left", maintain_order="left")["chunk"]
 
     def hold(self, project: Project, spec: dict[str, Any]) -> bool:
-        """Whether a chunk has every row that the columns of its rows of a table are worked out from."""
+        """Whether a chunk's rows are all that the columns of a table count. The homes of a zone are in many chunks, and
+        each has the whole table of zones, so a column that reads their number is worked out for every row at once."""
         decl, table = project.declarations, spec["table"]
-        written = [what for _, what in spec["columns"] or ()]
-        derived = decl.entities[table].derived.keys()
-        columns = {column_of(what) for what in written} & derived if spec["only"] else derived
-        paths = [(table, what) for what in written if path_of(what)]
-        whose = {links[0].id for links in household_links(decl).values()}  # they say whose a row is
-        reads = stored(decl, {(table, c) for c in columns})
-        undivided = {(t, c) for t, c in reads if t not in self.ids}  # a zone's count of its homes, which no chunk has
-        if not self.ids.keys().isdisjoint(t for t, _ in stored(decl, undivided)):
-            return False
-        for link in (decl.links[f"{at}.{name}"] for at, name in followed(decl, paths, [(table, c) for c in columns])):
-            if link.id in whose or link.target not in self.ids:
-                continue
-            if link.source not in self.ids:
-                return False
-            if link.many:
-                here, ends = self.links[link.id], project.world.snapshot().links(link.id)["target"]
-            else:
-                here, ends = self.ids[link.source], project.world.snapshot().columns(link.source, set())[link.name]
-            if (pl.Series(here) != self.of(project, link.target, ends)).any():
-                return False
-        return True
+        written, derived = [what for _, what in spec["columns"] or ()], decl.entities[table].derived.keys()
+        read = {(table, c) for c in ({column_of(what) for what in written} & derived if spec["only"] else derived)}
+        read = read.union(*(read_by(decl, table, cexpr.parse(what)) for what in written if path_of(what)))
+        whole = {(t, c) for t, c in stored(decl, read) if t not in self.ids}
+        return self.ids.keys().isdisjoint(t for t, _ in stored(decl, whole))
 
 
 def household_chunks(project: Project, chunk_mb: float) -> Chunks:

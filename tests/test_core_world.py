@@ -8,7 +8,6 @@ import pytest
 
 from choicegraph.core.packages.decl import Declarations
 from choicegraph.core.steps.package_files import load_package
-from choicegraph.core.world.crossing import crossings_of_blocks
 from choicegraph.core.world.links import end_households, end_others, household_links, households_of, linked_keys
 from choicegraph.core.world.store import World, child_keys
 from choicegraph.errors import DataError, SpecError
@@ -293,109 +292,6 @@ def test_a_row_of_a_saved_world_is_in_its_households_share_or_the_first(tmp_path
         assert homes and share["persons"] == homes | (of_none - set(range(31, 36)))
         assert share["tours"] == homes | of_none
         assert share["trips"] == {t for t in homes if t <= 10} | of_none | (set() if i else set(range(11, 21)))
-
-
-@pytest.mark.parametrize("link", ["trips.tour", "tours.parent", "households.head"])
-def test_a_share_knows_the_links_that_lead_out_of_it(tmp_path, link):
-    """By a second link, by one to its own table and by one to a table further down: what it leads to is missing there. The
-    link itself stays."""
-    w, own = _people(tmp_path), np.arange(1, 21)
-    w.link("trips.person", own, own)
-    w.link(link, own, own)
-    w.link(link, [5], [999])  # leads nowhere in one piece too
-    _in_shares(w, tmp_path / "saved")
-    w.link(link, own, np.roll(own, 1))
-    w.save(tmp_path / "crossed")
-    parts = [World.load(tmp_path / "crossed", w.decl, slice=(i, 3)) for i in range(3)]
-    assert {name for part in parts for name in part._crossing} == {link}
-    known = crossings_of_blocks(w, [link], 3)[link]
-    assert sum(part._crossing[link].rows for part in parts if part._crossing) == known.rows > 0
-    for part in parts:
-        for name, rows in part._rows.items():  # each block's rows are those of the whole, with their links
-            assert rows.equals(w._rows[name].join(rows.select(w.decl.entities[name].key), on=w.decl.entities[name].key))
-    whole = World.load(tmp_path / "crossed", w.decl, slice=(0, 1))
-    assert not whole._crossing and not crossings_of_blocks(w, [link], 1)
-    assert all(whole._rows[name].equals(rows) for name, rows in w._rows.items())
-
-
-@pytest.mark.parametrize("saves, blocks", [(2, 6), (3, 3)])
-def test_what_a_process_made_is_in_one_block_of_those_that_go_on_from_its_save(tmp_path, saves, blocks):
-    """A household that a person starts has a key that may fall in any share, and a new row may be of no household."""
-    w = _people(tmp_path)
-    w.save(tmp_path / "all")
-    parts = [World.load(tmp_path / "all", w.decl, slice=(r, saves)) for r in range(saves)]
-    for r, part in enumerate(parts):
-        movers = part._rows["persons"].drop_nulls("household")["person_id"]
-        part.add("households", pl.DataFrame({"household_id": 1000 + movers}))
-        part.link("persons.household", movers, 1000 + movers)
-        part.add("tours", pl.DataFrame({"tour_id": [1000 + r]}))
-        hostels = np.arange(2000, 2012)  # a step that also reads persons makes these in every process, all alike
-        part.add("households", pl.DataFrame({"household_id": hostels}))
-        part.add("persons", pl.DataFrame({"person_id": hostels}))
-        part.link("persons.household", hostels, hostels)
-        part.add("tours", pl.DataFrame({"tour_id": [3000, 3001]}))
-        part.save(tmp_path / str(r))
-    each, folders = blocks // saves, [tmp_path / str(r) for r in range(saves)]
-    shares = [World.load(folders[b // each], w.decl, slice=(b, blocks), saves=folders) for b in range(blocks)]
-    for table in ("households", "persons", "tours", "trips"):
-        made, held = ([k for one in worlds for k in one._rows[table][:, 0]] for worlds in (parts, shares))
-        assert sorted(held) == sorted(set(made)), table
-    for share in shares:
-        assert set(share._rows["persons"]["household"].drop_nulls()) <= set(share._rows["households"]["household_id"])
-
-
-def test_two_rows_that_processes_gave_one_key_are_both_kept(tmp_path):
-    """They are no copies of one row, and the combine phase stops at the key; to drop one would lose it without a word."""
-    w = _people(tmp_path)
-    folders = [tmp_path / "0", tmp_path / "1"]
-    for r, folder in enumerate(folders):
-        one = w._copy()
-        one.add("tours", pl.DataFrame({"tour_id": [3000, 3001]}))
-        if r:
-            one.link("tours.parent", [3001], [9999])  # which has no row
-        one.save(folder)
-    shares = [World.load(folders[r], w.decl, slice=(r, 2), saves=folders) for r in range(2)]
-    assert [3000 in s._rows["tours"]["tour_id"] for s in shares] == [True, False]
-    assert [3001 in s._rows["tours"]["tour_id"] for s in shares] == [True, True]
-
-
-@pytest.mark.parametrize("table, link", [("persons", "household"), ("trips", "tour")])
-def test_a_row_that_two_processes_made_and_linked_rows_of_their_own_to_is_an_error(tmp_path, table, link):
-    """A care home that persons of both move to: one save would keep it, and the persons of the other would be in none."""
-    w = _people(tmp_path)
-    w.link("trips.person", np.arange(1, 21), np.arange(1, 21))
-    w.save(tmp_path / "all")
-    folders = [tmp_path / "0", tmp_path / "1"]
-    for r, folder in enumerate(folders):
-        part = World.load(tmp_path / "all", w.decl, slice=(r, 2))
-        part.add(f"{link}s", pl.DataFrame({f"{link}_id": [3000, 3001]}))
-        rows = part._rows[table].drop_nulls("household" if table == "persons" else "person")[f"{table[:-1]}_id"][:2]
-        part.add(table, pl.DataFrame({f"{table[:-1]}_id": rows}))  # with none of the links they had
-        part.link(f"{table}.{link}", rows, [3000, 3000])
-        part.save(folder)
-    says = rf"^{link}s 3000: two processes of the run made this row, and each linked {table} of its own to it, e\.g\. "
-    with pytest.raises(DataError, match=says + rf"{table[:-1]}_id \d+, \d+\..* --blocks 1$"):
-        for r in range(2):
-            World.load(folders[r], w.decl, slice=(r, 2), saves=folders)
-
-
-def test_a_copy_is_a_copy_whatever_each_save_stores_its_columns_as(tmp_path):
-    """The other rows of a process give a column its type, and the table its weights; NumPy's blank is NaN."""
-    decl = Declarations()
-    trucks = PEOPLE.replace("tours: {key: tour_id,", "tours: {key: tour_id, attrs: [tonnes, stops, kind],")
-    decl.add(load_package(_pkg(tmp_path, trucks)))
-    folders = [tmp_path / "0", tmp_path / "1"]
-    alike = {"tour_id": [3000, 3001, 3002], "tonnes": [3.5, np.nan, None], "stops": [1, 2, None], "kind": None}
-    for r, folder in enumerate(folders):
-        w = World(decl)
-        w.add("households", pl.DataFrame({"household_id": range(1, 21)}))
-        if r == 0:  # a tour of its own
-            own = {"tour_id": [1], "tonnes": [1.0], "stops": [2.5], "kind": ["van"], "weight": [2.0]}
-            w.add("tours", pl.DataFrame(own))
-        w.add("tours", pl.DataFrame(alike))
-        w.save(folder)
-    shares = [World.load(folders[r], decl, slice=(r, 2), saves=folders) for r in range(2)]
-    assert [sorted(s._rows["tours"]["tour_id"]) for s in shares] == [[1, 3000, 3001, 3002], []]
 
 
 def test_the_rows_of_a_table_whose_owners_have_no_table_yet_are_in_the_first_share(tmp_path):

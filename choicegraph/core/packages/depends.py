@@ -32,7 +32,6 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -86,10 +85,6 @@ class Touched:
     # what the link paths under its with: lead to. It may read them, or a text only looks like a path, so that status goes
     # by them and nothing has to fill them
     pointed: Names = field(default_factory=set)
-    # the links it goes by to other rows, as far as its spec, its settings and its Python say; None: not worked out, as the
-    # system has problems
-    links: Names | None = None
-    named: Names = field(default_factory=set)  # those that its code or its settings name besides
 
     def read(self, where: str, names: Iterable[str]) -> None:
         self.reads |= {(where, n) for n in names}
@@ -151,26 +146,6 @@ def stored(decl: Declarations, names: Names) -> Names:
             tree = cexpr.parse(entity.derived[pair[1]])
             todo += read_by(decl, entity.name, tree)
             todo += [("skims", name) for name, _ in cexpr.skims_used(tree)]
-    return out
-
-
-def followed(decl: Declarations, formulas: Iterable[tuple[str, str]], columns: Iterable[tuple[str, str]] = ()) -> Names:
-    """The links by which formulas (table, text) and columns read other rows, also in the derived columns they are worked out
-    from: friend of friend.age, and that of the rows which count and sum go over. One that only names a link, as
-    isnull(friend), reads the id that the row itself holds."""
-    trees = [(table, cexpr.parse(text)) for table, text in formulas]
-    for table, name in stored(decl, set(columns).union(*(read_by(decl, *at) for at in trees))):
-        if table in decl.entities and name in decl.entities[table].derived:
-            trees.append((table, cexpr.parse(decl.entities[table].derived[name])))
-    out: Names = set()
-    for table, tree in trees:  # which grows
-        for path in cexpr.paths(tree):
-            out |= read_by(decl, table, cexpr.parse(path.rpartition(".")[0]))
-        for rows, *given in (agg.args for agg in cexpr.aggregates(tree)):
-            with suppress(SpecError):  # lint reports it
-                link, related = decl.rows_of(table, ast.unparse(rows))
-                out.add((link.source, link.name))
-                trees += [(related, each) for each in given]
     return out
 
 

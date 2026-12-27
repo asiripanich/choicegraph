@@ -32,7 +32,7 @@ import shutil
 import tempfile
 import time
 import weakref
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -62,7 +62,7 @@ from .choices.reasons import Reasons, Scope, parse_reasons
 from .choices.skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
 from .packages.contract import Contract
 from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
-from .packages.depends import StepReads, node_id
+from .packages.depends import StepReads
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
 from .panels import kept as panels_kept
 from .reporting import runlog
@@ -90,8 +90,7 @@ from .tables.matrices import OdMatrices
 from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
-from .world.checks import check_inputs, check_needed
-from .world.crossing import Crossing, links_of, refused
+from .world.checks import check_inputs, check_needed, empty_links
 from .world.inputs import (
     SAMPLE_OPTION,
     LeftOut,
@@ -263,6 +262,7 @@ class Project:
             self._fill(self.world, left)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
+            empty = empty_links(self.world)
             elsewhere = keep_share(self.world, left)
             if decl.data and not team.alone:
                 check_numbered(self.world, decl.data, team.gather)
@@ -270,7 +270,7 @@ class Project:
             if not team.alone:  # the limit is one for the whole run: a share of every process's households
                 self._skip.share_total(team)
             if decl.inputs or decl.data:
-                check_inputs(self.world, elsewhere)
+                check_inputs(self.world, elsewhere, empty)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
                 check_needed(self.world, self.graph, self._team.gather)
 
@@ -681,24 +681,10 @@ class Project:
         steps before ran in unless `mode` says another. loops: False runs the steps of a loop once each, for a run in
         blocks, which goes round the loop itself (core.parallel.passes)."""
         first = 0 if self._upto is None else self._upto[0]
-        self._refuse_crossing(self.world._crossing, range(first, stop))
         self._mode, self._upto = mode or self._mode, None
         self._walk(self.plan, first, stop, self._mode, loops=loops)
         if stop < len(self.plan):
             self._upto = (stop, False)
-
-    def _refuse_crossing(self, found: Mapping[str, Crossing], places: Iterable[int], blocks: bool = False) -> None:
-        """Raise DataError when a step at one of these places of the plan reads through a link by which rows lead to
-        those of another process or, with `blocks`, of another block (core.world.crossing)."""
-        if not found:
-            return
-        decl, blocks = self.declarations, blocks or isinstance(self._team, BlockTeam)
-        links = {t.step: links_of(decl, t) for t in self.graph.touched}
-        for package, i in (self.plan.steps[place] for place in places):
-            read = sorted(found.keys() & links[node_id(package, i)])
-            if read:
-                step = f"{package}.{decl.packages[package].steps[i].label}"
-                raise refused(read[0], found[read[0]], step, "block" if blocks else "process")
 
     def _run_on_to(self, stop: int) -> None:
         """Run on to the place `stop` of the run plan and stop before the step there: the loops before it whole, and

@@ -185,8 +185,8 @@ def test_a_handle_runs_often_on_all_rows_or_some_and_replaces_a_prepared_column(
 PATHS_ENTITIES = """
 entities:
   households: {key: hh_id, attrs: [cars, income]}
-  persons:    {key: person_id, attrs: [age, works], links: {household: {to: households}}}
-  tours:      {key: tour_id, attrs: [stops], links: {person: {to: persons}}}
+  persons:    {key: person_id, attrs: [age, works], links: {household: {to: households, missing: ok}}}
+  tours:      {key: tour_id, attrs: [stops], links: {person: {to: persons, missing: ok}}}
 """
 
 PATHS_DATA = """

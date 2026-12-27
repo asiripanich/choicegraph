@@ -28,7 +28,7 @@ import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -43,9 +43,6 @@ from ..packages.depends import ALL, Names, stored
 from ..tables.stack import is_empty, mixes, sort_of
 from .catalog import SkimCatalog, SkimSource
 from .snapshot import Snapshot
-
-if TYPE_CHECKING:
-    from .crossing import Crossing
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000
@@ -229,7 +226,6 @@ class World:
         self._links: dict[str, pl.DataFrame] = {}
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
-        self._crossing: dict[str, Crossing] = {}  # the links that lead from its share to rows of another, by their ids
         self._numbered: dict[str, list[np.ndarray]] | None = None  # the keys new_keys counted on to, where they matter
         self._snapshot: Snapshot | None = None
         self._skims = self.skim_catalog.copy()  # the skims that the snapshot and the derived columns kept read
@@ -766,14 +762,6 @@ class World:
                     lazy = lazy.select([c for c in have if c in wanted])
                 tables[name] = lazy.collect()
         world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_bytes()).items()}
-        if slice is not None and only is None:
-            from .crossing import crossings
-
-            def everywhere(table: str) -> pl.Series:
-                files = [f for save in saves or [folder] if (f := Path(save) / "entity" / f"{table}.parquet").exists()]
-                return pl.concat([pl.read_parquet(f, columns=[decl.entities[table].key]).to_series() for f in files])
-
-            world._crossing = crossings(world, {k: pl.Series(v) for k, v in keep.items()}, everywhere)
         return world
 
     def memory(self) -> dict[str, int]:

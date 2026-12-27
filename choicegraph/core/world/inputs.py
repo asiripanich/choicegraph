@@ -15,7 +15,7 @@ Files are looked up in the project's inputs/ folder, or in the one that `inputs_
     comment     a CSV's comment prefix, as "#": lines that start with it are not rows
     number_rows true: a file with no key column gets one, its row numbers from 0 (alternatives files)
     links       {link: column}: the column that holds the link's target key. The default is
-                the column named like the link, or like it with _id. A row's null leaves that link unset
+                the column named like the link, or like it with _id. A row's null needs missing: ok at the link
     python      file.py:function, one function for one table: function(world, table, **args)
                 gets the table as read (renamed) and returns the table to use. Arguments it calls
                 project, inputs_dir and skims_dir are the project folder, the inputs folder and the folder of
@@ -61,7 +61,6 @@ from ..packages.decl import HOUSEHOLDS, PERSONS
 from ..packages.own_code import load_file
 from ..packages.step_changes import merge
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
-from .crossing import crossings
 from .links import household_links, of_households, partitioned_entities
 
 if TYPE_CHECKING:
@@ -348,8 +347,8 @@ def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
     """Once every table is filled: end the rows that a data: function, which may know nothing of the sample and of the
     share of the households that this process holds, made for the others. They go as the rows of a file do
     (`load_inputs`). The rows of no household are left to the first process. A link that leads to a row out of the sample
-    from one that stays is unset; one that leads to a row of another process stays (`World._crossing`), and one to a row
-    that an adapter left out, for the input checks to report. The keys of the rows that the other processes hold, by table."""
+    from one that stays is unset; one that leads to a row of another process, or to one that
+    an adapter left out, stays for the input checks to report. The keys of the rows that the other processes hold, by table."""
     if HOUSEHOLDS not in world._rows or (world._slice is None and not any(k.len() for k in left.dropped.values())):
         return {}
     decl, first = world.decl, world._slice is None or world._slice[0] == 0
@@ -377,8 +376,6 @@ def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
         unsampled[table] = pl.concat([unsampled.get(table, keys.clear()), keys.filter(gone & apart)])
         others[table] = pl.concat([left.elsewhere.get(table, keys.clear()), keys.filter(~gone & ~mine)])
         held[table], ends[table] = keys.filter(~gone & mine), keys.filter(gone | ~mine)
-    if world._slice is not None:
-        world._crossing = crossings(world, held, others.__getitem__)
     for table, keys in ends.items():  # last, as the links say whose a row is
         world._remove(table, keys, unlink=False)
         world._unlink_from(table, unsampled[table])

@@ -79,6 +79,7 @@ class LinkDecl:
     many: bool = False  # a source can hold several targets at once
     packages: list[str] = field(default_factory=list)
     back: str | None = None  # name of the reverse rows, seen from the target (members)
+    missing: bool = False  # rows of the inputs may leave it empty
 
     @property
     def id(self) -> str:
@@ -396,7 +397,7 @@ class Declarations:
             lhave = self.links.get(link.id)
             if lhave is None:
                 self.links[link.id] = LinkDecl(
-                    link.name, link.source, link.target, link.many, list(link.packages), link.back
+                    link.name, link.source, link.target, link.many, list(link.packages), link.back, link.missing
                 )
             elif (lhave.target, lhave.many) != (link.target, link.many):
                 raise SpecError(f"link {link.id!r} is declared differently in {pkg.name} and {lhave.packages}")
@@ -404,6 +405,7 @@ class Declarations:
                 raise SpecError(f"link {link.id!r}: back: is {link.back!r} in {pkg.name} but {lhave.back!r} elsewhere")
             else:
                 lhave.back = lhave.back or link.back
+                lhave.missing = lhave.missing or link.missing
                 lhave.packages.append(pkg.name)
         for m in pkg.publishes.values():
             self.measures[m.qualified] = m

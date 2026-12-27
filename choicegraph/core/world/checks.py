@@ -22,7 +22,7 @@ import polars as pl
 from ...errors import DataError, SpecError
 from ...narrow import widen_series
 from ..packages.columns import ColumnDecl
-from .crossing import read_across
+from .links import household_links
 
 if TYPE_CHECKING:
     from .store import World
@@ -30,11 +30,15 @@ if TYPE_CHECKING:
 EXAMPLES = 5  # ids and values named per problem
 
 
-def check_inputs(world: World, elsewhere: Mapping[str, pl.Series] | None = None) -> None:
+def check_inputs(
+    world: World, elsewhere: Mapping[str, pl.Series] | None = None, empty: list[str] | None = None
+) -> None:
     """Raise DataError with every problem in the tables as they stand.
     Checks of level warn never stop a run; on their own they are a warning.
-    elsewhere: the keys of the rows that other processes hold, by table: a link may lead to them."""
+    elsewhere: the keys of the rows that other processes hold, by table. empty: what `empty_links` found, before the
+    sample left out the rows that some links lead to."""
     errors, notes = problems(world, elsewhere)
+    errors = [*(empty_links(world) if empty is None else empty), *errors]
     if errors:
         raise DataError(_report(errors + [f"{n} (warning)" for n in notes]))
     if notes:
@@ -60,6 +64,28 @@ def _report(found: list[str]) -> str:
     return f"input checks found {len(found)} problem{'s' * (len(found) != 1)}:\n  " + "\n  ".join(found)
 
 
+def empty_links(world: World) -> list[str]:
+    """A line for each link that rows of the inputs leave empty, unless entities.yaml says missing: ok. One that no row has
+    is a step's to fill, and `check_needed` reports it where a step reads it before. Not so when it leaves the rows of a
+    table with no household: whose they are is there from the start."""
+    decl, out, whose = world.decl, list[str](), set[str]()
+    for table, links in household_links(decl).items():
+        rows = world._rows.get(table)
+        if rows is not None and all(rows[link.name].null_count() == rows.height for link in links):
+            whose.add(links[0].id)
+    for link in decl.links.values():
+        rows = world._rows.get(link.source)
+        if rows is None or link.many or link.missing:
+            continue
+        keys = rows[decl.entities[link.source].key].filter(rows[link.name].is_null())
+        if keys.len() and (keys.len() < rows.height or link.id in whose):
+            out.append(
+                f"{link.id}: {_rows(keys.len())} with no value, e.g. {keys.name} {_some(keys)}; fill it in, or write "
+                f"missing: ok at the link in entities.yaml if it may be empty"
+            )
+    return out
+
+
 def problems(world: World, elsewhere: Mapping[str, pl.Series] | None = None) -> tuple[list[str], list[str]]:
     """(errors, warnings), one line each."""
     snap, decl = world.snapshot(), world.decl
@@ -78,7 +104,14 @@ def problems(world: World, elsewhere: Mapping[str, pl.Series] | None = None) -> 
             ids = snap.raw(entity)[decl.entities[entity].key]
             lost = rows.filter(~pl.col(side).is_in(ids.implode()))
             if lost.height and elsewhere and entity in elsewhere:
-                lost = lost.filter(~pl.col(side).is_in(elsewhere[entity].implode()))
+                there = lost[side].is_in(elsewhere[entity].implode())
+                if side == "target" and there.any():
+                    errors.append(
+                        f"{link.id}: {_rows(int(there.sum()))} {'lead' if there.sum() > 1 else 'leads'} to {entity} of "
+                        f"another household, which another process holds, e.g. {decl.entities[link.source].key} "
+                        f"{_some(lost['source'].filter(there))}: run the project in one piece, with --blocks 1"
+                    )
+                lost = lost.filter(~there)
             if lost.height and side == "target":
                 errors.append(
                     f"{link.id}: {_rows(lost.height)} {'point' if lost.height > 1 else 'points'} to {entity} that "
@@ -92,12 +125,6 @@ def problems(world: World, elsewhere: Mapping[str, pl.Series] | None = None) -> 
             if not snap.raw(e.name).height:
                 continue
             says = f": {check.says}" if check.says else ""
-            if across := read_across(world, e.name, [check.that]):
-                errors.append(
-                    f"{e.name}: check {check.that!r} reads through {across[0]}, which leads to rows that another process "
-                    "holds: run the project in one piece, with --blocks 1"
-                )
-                continue
             try:
                 good = snap.formula(e.name, check.that).cast(pl.Boolean)
             except (pl.exceptions.PolarsError, SpecError, DataError) as exc:

@@ -311,8 +311,8 @@ nothing_either = nothing
 HOSTEL_TABLES = """entities:
   zones: {key: zone_id}
   households: {key: household_id}
-  persons: {key: person_id, links: {household: {to: households}}}
-  trips: {key: trip_id, links: {person: {to: persons}}}
+  persons: {key: person_id, links: {household: {to: households, missing: ok}}}
+  trips: {key: trip_id, links: {person: {to: persons, missing: ok}}}
 """
 
 

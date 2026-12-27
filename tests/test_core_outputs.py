@@ -203,45 +203,36 @@ def test_a_trip_that_names_its_tour_alone_is_written_with_what_it_reads_of_the_t
     assert read(tmp_path / "out", "trips").sort("trip_id")["kind"].to_list() == list(range(1, 41))
 
 
-FRIENDS = """import polars as pl
+PAIRS = """import polars as pl
 
 
 def build(world, households=None, **_):
     keys = pl.Series(range(1, 41))
     world.add("households", pl.DataFrame({"household_id": keys}))
     world.add("zones", pl.DataFrame({"zone_id": keys}))
-    world.add("clubs", pl.DataFrame({"club_id": keys}))
-    of = {"household": keys, "friend": 41 - keys, "club": 41 - keys, "zone": [min(k, 41 - k) for k in keys]}
+    of = {"household": keys, "zone": [min(k, 41 - k) for k in keys]}
     world.add_rows("persons", pl.DataFrame({"person_id": keys, "age": keys}), of)
-    world.link("clubs.head", keys, keys)
 """
-OF_FRIENDS = ["friend.household", "friend_age", "fans_age", "head_age", "club_head", "zone_years"]
 
 
-@pytest.mark.parametrize("column", OF_FRIENDS)
-def test_what_a_table_reads_of_a_row_of_another_chunk_is_written(tmp_path, column):
-    """A person's friend, and the head of the club, live in another household, which is in another chunk. The zones are in every
-    chunk, and not all the persons whose years they add up."""
+@pytest.mark.parametrize("column", ["others", "zone.years", "zone.old"])
+def test_a_table_counts_the_people_of_a_zone_whatever_chunk_they_are_in(tmp_path, column):
+    """Two persons live in each zone, in two households of two chunks. By a derived column, and by a path."""
     people = """entities:
   households: {key: household_id}
   persons:
     key: person_id
     attrs: [age]
-    links: {household: {to: households}, friend: {to: persons, back: fans}, club: {to: clubs}, zone: {to: zones, back: people}}
-    derived:
-      friend_age: friend.age
-      fans_age: sum(fans, age)
-      zone_years: zone.years - age
-      head_age: club.head.age
-      club_head: club.head_years
-  clubs: {key: club_id, links: {head: {to: persons}}, derived: {head_years: head.age}}
-  zones: {key: zone_id, derived: {years: "sum(people, age)"}}
+    links: {household: {to: households}, zone: {to: zones, back: people}}
+    derived: {others: zone.years - age}
+  zones: {key: zone_id, derived: {years: "sum(people, age)", old: years > 40}}
 """
-    proj = write_project(tmp_path / "friends", FRIENDS, people, STEP.format(more=", chunk_mb: 0.0001"))
-    tables = f"persons: {{columns: [person_id, {{theirs: {column}}}], only: true}}\n"
+    proj = write_project(tmp_path / "pairs", PAIRS, people, STEP.format(more=", chunk_mb: 0.0001"))
+    tables = f"persons: {{columns: [person_id, {{found: {column}}}], only: true}}\n"
     (proj / "packages" / "travel" / "tables.yaml").write_text(tables)
     run(proj, tmp_path / "out")
-    assert read(tmp_path / "out", "persons").sort("person_id")["theirs"].to_list() == list(range(40, 0, -1))
+    wanted = {"others": range(40, 0, -1), "zone.years": [41] * 40, "zone.old": [True] * 40}[column]
+    assert read(tmp_path / "out", "persons").sort("person_id")["found"].to_list() == list(wanted)
 
 
 def test_status_lists_the_final_tables_when_a_step_that_writes_the_end_of_a_path_changes(tmp_path):
