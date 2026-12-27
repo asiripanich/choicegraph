@@ -6,6 +6,8 @@ import json
 import os
 import re
 import signal
+import sys
+import time
 
 import polars as pl
 import pytest
@@ -210,3 +212,19 @@ def test_a_loop_in_blocks_names_the_pass(tmp_path, capsys):
     log = (loop / "runs" / "base" / "run.log").read_text()
     for place, step in (("before the loop", "make_tours"), ("pass 1, block 2", "tour_mode")):
         assert re.search(rf"^{place} \|.* {step} ", log, re.M), place
+
+
+def test_ctrl_c_is_not_lost_as_python_clears_an_object_away(ctrl_c):
+    """Python ignores what is raised there: the run went on until the step was over."""
+
+    class Pressed:
+        def __del__(self):
+            signal.raise_signal(signal.SIGINT)
+            sum(range(3))  # the answer to Ctrl-C runs here at the latest
+
+    was, start = sys.unraisablehook, time.monotonic()
+    with pytest.raises(KeyboardInterrupt), interrupt.noted():
+        gone = Pressed()
+        del gone
+        time.sleep(20)
+    assert time.monotonic() - start < 10 and sys.unraisablehook is was
