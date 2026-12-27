@@ -1,6 +1,6 @@
 # What's new in 0.4
 
-**See your model on a map, from the zone file that you have.** Version 0.4 is not released yet: what is on this page is on the main branch,
+**See your model on a map from the zone file that you have, and run one inside a browser tab.** Version 0.4 is not released yet: what is on this page is on the main branch,
 and the [roadmap](../roadmap.md) says what else is on its way.
 
 ## Bring your own map
@@ -21,3 +21,16 @@ map:
 
 **Try it:** the [quickstart](../quickstart.md#see-it-on-a-map) has the command that brings the shapes of MTC's zones. For your own, see
 [The shapes of the zones](../models/inputs.md#the-shapes-of-the-zones).
+
+## Run a model in your browser
+
+Send someone a link, and they have a model to change and run: nothing to install, and no server behind it. The page holds the whole browser app and
+ActivitySim's example of 25 zones and 5,000 households. All 45 steps take about half a minute, and they make the same choices as an installed choicegraph.
+
+```{clips} in-your-browser
+```
+
+![In one browser tab, the page asks a worker that holds the app and the project's files. A run is a second worker, which sends its progress and results
+back](../_static/in-your-browser.svg)
+
+**Try it:** [Run a model in your browser](../in-your-browser.md).
