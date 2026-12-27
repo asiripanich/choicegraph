@@ -924,14 +924,14 @@ class Project:
         others = dict.fromkeys(self.declarations.entities.keys() - partitioned_entities(self.declarations))
         return World.load(Layout.of(self._saved_run).world, self.declarations, only=others, streams=self.streams)
 
-    def _of_household(self, key: int) -> "Project":
-        """The saved run that this project was loaded from, with the rows of one household and what belongs to it, read from
-        the run's folder now; the tables that belong to no household are whole. A copy that shares everything else, so
-        a project loaded without its tables (`_load(only={})`) gives one household after another."""
+    def _of_household(self, *households: int) -> "Project":
+        """The saved run that this project was loaded from, with the rows of one household, or of some, and what belongs to
+        them, read from the run's folder now; the tables that belong to no household are whole. A copy that shares everything
+        else, so a project loaded without its tables (`_load(only={})`) gives one household after another."""
         assert self._saved_run is not None and self._read_back is not None, "a saved run, loaded to be read"
         here, part = Layout.of(self._saved_run), copy.copy(self)
         mine = dict.fromkeys(partitioned_entities(self.declarations))
-        part.world = World.load(here.world, self.declarations, households=[key], only=mine, streams=self.streams)
+        part.world = World.load(here.world, self.declarations, households=households, only=mine, streams=self.streams)
         part.world._borrow(self._of_no_household)
         part.world.skim_catalog, part.world.zones = self.world.skim_catalog, self.world.zones
         made = {

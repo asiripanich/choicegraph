@@ -514,6 +514,72 @@ def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
     page.get_by_role("button", name="Change the filter income >= 20000 and income < 50000").wait_for()
 
 
+def test_what_people_could_choose_beside_what_they_chose(app, page, city):
+    """The shares are those of the server, which tests/test_choice_sets.py counts; here: that they are in the right cells."""
+    go(page, app, "compare?base=base&runs=short_walks")
+    page.get_by_role("heading", name="short_walks beside base").wait_for()
+    page.get_by_role("button", name="What they could choose").click()
+    card = page.get_by_role("article", name="tour_mode")
+    row = lambda name: re.split(r"\s+", card.get_by_role("row", name=re.compile(f"^{name}")).inner_text())
+    card.get_by_role(
+        "row", name=re.compile("^Auto")
+    ).wait_for()  # a nest, with its options under it once they are asked for
+    assert "show=could" in page.url and not page.get_by_role("heading", name="short_walks beside base").count()
+    card.get_by_role("button", name="Show all").click()
+
+    def expected(run: str, where: str = "true") -> tuple[str, ...]:
+        """Who could drive alone in a run and who did, counted from its tables by the rule of the spec."""
+        tours = dashboard_city.tours(city / "runs" / run).filter(pl.sql_expr(where))
+        could = tours.filter(pl.col("age") >= 17, pl.col("cars") > 0, pl.col("has_licence").cast(pl.Boolean))
+        took = tours.filter(pl.col("mode") == "drive_alone")
+        shares = [100 * part.height / tours.height for part in (could, took)]
+        return tuple(f"{share:.{0 if share >= 10 else 1}f}%" for share in shares)
+
+    def shows(run: str, where: str = "true") -> None:
+        for text in expected(run, where):
+            card.get_by_role("row", name=re.compile("^Drive alone")).get_by_text(text, exact=True).first.wait_for()
+
+    shows("base")
+    assert row("Drive alone")[2:4] == list(expected("base"))  # for everyone, the first group
+    page.get_by_role("button", name="short_walks", exact=True).click()
+    shows("short_walks")
+    page.get_by_label("Saved segment").select_option("low_income")
+    shows("short_walks", "income < 60000")
+    page.get_by_label("Group by").select_option("households.cars")
+    card.get_by_role("columnheader", name=re.compile("^One car")).wait_for()
+    page.get_by_role("button", name="had a 5% chance or more").click()
+    card.get_by_role("columnheader", name="Chosen when likely enough").wait_for()
+    for part in ("of=short_walks", "by=households.cars", "likely=1", "f.households=income"):
+        assert part in page.url
+    page.reload()
+    card.get_by_role("columnheader", name=re.compile("^One car")).wait_for()  # the address has it all
+    page.get_by_role("button", name="What they chose").click()
+    page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
+
+
+def test_the_last_click_is_the_one_that_is_answered(app, page):
+    """The answer of a click that was taken back comes after it, and is not shown."""
+    late: list = []
+    page.route(re.compile("dashboard/could.*likely=1"), lambda route: late.append(route))
+    go(page, app, "compare?base=base&show=could")
+    card = page.get_by_role("article", name="tour_mode")
+    card.get_by_role("columnheader", name="Chosen when available").wait_for()
+    page.get_by_role("button", name="had a 5% chance or more").click()
+    page.wait_for_function("document.querySelector('.cresult.cdim')")
+    page.get_by_role("button", name="was available").click()
+    page.wait_for_function("!document.querySelector('.cresult.cdim')")
+    with page.expect_response(re.compile("likely=1")):
+        late[0].continue_()
+    page.wait_for_timeout(200)  # it is drawn, if it is
+    assert card.get_by_role("columnheader", name="Chosen when available").is_visible()
+    assert not page.locator(".cresult.cdim").count()
+
+
+def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
+    go(page, app, "compare?base=base&show=could&open=tour_periods")
+    page.get_by_role("article", name="tour_mode").wait_for()
+
+
 def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     """What is shown of it stays while it is made, though it is no finished run then."""
     answers: list[str] = []
@@ -764,11 +830,18 @@ def test_the_demo_answers_as_the_app_does(recorded, page, tmp_path):
         for filters in ({}, {"households": "income < 60000"}):
             question = record.ask("dashboard", base="base", runs="short_walks", filters=json.dumps(filters))
             same(question)
+            these = {"run": "short_walks", "filters": json.dumps(filters)}
+            by = same(record.ask("dashboard/could", **these))["by"]
+            groups = f"{by['table']}.{by['column']}"
+            same(record.ask("dashboard/could", **these, panel="tour_mode", likely="1", by=groups))
         # nothing that it has no answer for is answered as if it had
         for question, body in (
             ("edit", {**number("b_pass", "value", "1"), "op": "delete_term"}),
             ("edit", number("b_pass", "value", "much")),
             ("dashboard?base=base&runs=short_walks&filters=" + '{"persons":"age > 50"}', None),
+            ('dashboard/could?run=base&filters={"persons":"age > 50"}', None),
+            ("dashboard/could?run=base&by=households.income", None),
+            ("dashboard/could?run=base&panel=workplace", None),
             ("dashboard/save", {"base": "base", "runs": ["short_walks"]}),
             ("run", {"name": "mine", "scenario": "short_walks"}),
         ):

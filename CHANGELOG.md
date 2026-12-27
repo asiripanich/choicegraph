@@ -272,6 +272,10 @@ can change between releases, and no compatibility shims are kept.
 - **The report of a calibration** in `choicegraph ui`: open its run on the Results tab. It says how many target rows are met and which are still
   off, draws every row before and after beside its target, and shows what the calibration changed. Click a row to see which changes moved it, and
   by how much. The sample behind each target is beside it, marked where it is small.
+- **What people could choose**, beside what they chose: a switch on the Compare tab shows, for each option of a decision and each group of its
+  choosers, how many it was available to and how many chose it. Count only the options with a 5% chance or more, group by any column of
+  the choosers, their person or their household, and narrow it with the filters of the tab
+  ([What people could choose](docs/ui.md#what-people-could-choose)). It is worked out from a saved run, so nothing has to be run again.
 - **Compare uncertainty studies** on the Compare tab: a card says what each study takes as uncertain, side by side, and the Values view shows
   the range of every value, over the draws of a study or over seeds. Click a row of an open decision to see each run as a dot, and what moves it.
 - **What you type is what is kept.** A setting typed over while the one before was being saved could write a number nobody typed (7 and then 20 gave 70), and

@@ -3,6 +3,7 @@
 // (compare-panels.js) on the right. What is asked stands in the address, so a reload and the back button show the same.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, first, plural, soft, stageName } from "./common.js";
+import { Could, couldDecide, useCould, Which } from "./compare-could.js";
 import { Who } from "./compare-filters.js";
 import { drawnWords, largest, Mark, rankOf, whole } from "./compare-numbers.js";
 import { Uncertain } from "./compare-spread.js";
@@ -66,6 +67,11 @@ export function CompareScreen({ hash, visit, signature }) {
     });
   }, [ready, key, again, signature]);
 
+  // what they could choose, of one run: once the filters are known to be right
+  const lookedAt = here.includes(state.of) ? state.of : state.base;
+  const decision = !!answer && answer.view.panels.some((p) => p.name === state.open && p.step === null) ? "" : state.open;  // a summary has no choosers
+  const could = useCould({ on: state.could && ready && !!answer && answer.key === key && !Object.keys(answer.view.wrong).length, page: PAGE, run: lookedAt, made, panel: decision, filters: state.filters, by: state.by, likely: state.likely });
+
   const drawn = !!answer;
   useEffect(() => {  // a decision that opens is shown from its top; closing it goes back to where it stands among the others
     if (!charts.current) return;  // an address that names one: when the first answer is there
@@ -97,7 +103,9 @@ export function CompareScreen({ hash, visit, signature }) {
     const places = take(state.places, name);
     go({ base: name, places: state.places.includes(name) && known.has(state.base) ? put(places, state.base, taken) : places, open: state.open });
   };
-  const open = (name) => go({ open: name, row: "" });
+  // another decision is of other people, who may have no such groups
+  const open = (name) => go({ open: name, row: "", ...(state.could ? { by: "" } : {}) });
+  const decisions = !view ? [] : state.could ? couldDecide(view.panels, could.view) : view.panels;
   const some = Object.keys(state.filters).length > 0;
   const wrong = fresh ? Object.entries(view.wrong) : [];
   const clear = () => { focusOn(document.querySelector(".cwho-head select")); go({ filters: {} }); };
@@ -106,10 +114,11 @@ export function CompareScreen({ hash, visit, signature }) {
     <aside class="rail" aria-label="Runs and decisions">
       <${Runs} runs=${runs} state=${state} view=${fresh ? view : null} columns=${columns} gone=${gone} toggle=${toggle} rebase=${rebase}
         anyway=${(name) => go({ anyway: [...state.anyway, name] })} drop=${(name) => go({ places: take(state.places, name) })} />
-      ${view && view.panels.length && !wrong.length ? html`<${Decisions} panels=${view.panels} columns=${columns} rank=${rank} order=${state.order} current=${state.open} open=${open} faded=${!fresh} />` : null}
+      ${view && view.panels.length && !wrong.length ? html`<${Decisions} panels=${decisions} columns=${state.could ? [] : columns} rank=${rank} order=${state.order} current=${state.could ? decision || (could.view ? could.view.panel : "") : state.open} open=${open} faded=${!fresh} />` : null}
     </aside>
     <main class="main" aria-busy=${wait}>
-      <${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />
+      <${Which} could=${state.could} go=${go} />
+      ${state.could ? html`<header class="ctitle"><div><h1>What people could choose <span>in</span> ${called(run(lookedAt)) || lookedAt}${view && fresh && view.segment ? html` <span>for</span> ${view.segment}` : null}</h1></div></header>` : html`<${Title} state=${state} view=${fresh ? view : null} columns=${columns} here=${here} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />`}
       ${fresh && Object.keys(view.warned).length ? html`<div class="cwarned" role="note">${Object.entries(view.warned).map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${ticked(sentence(why, [...known]))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusOn(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view && ready ? html`<${Who} run=${state.base} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
@@ -119,7 +128,8 @@ export function CompareScreen({ hash, visit, signature }) {
         <div class="row-gap">${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
       ${wait ? html`<${Waiting} first=${!view} />` : null}
       ${wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${(table) => { const next = { ...state.filters }; delete next[table]; go({ filters: next }); }} />` : null}
-      ${view && !failed && ready && !wrong.length ? html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
+      ${view && !failed && ready && !wrong.length && state.could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${could} go=${go} some=${some} clear=${clear} />`
+        : view && !failed && ready && !wrong.length ? html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
         <${Results} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway, made }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
         ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}</div>` : null}
     </main>
@@ -217,7 +227,7 @@ function Decisions({ panels, columns, rank, order, current, open, faded }) {
     : any ? `${says_}, each with its largest clear change.` : "In run order. No change is clear yet.";
   const item = (p) => {
     const big = columns.length ? largest(p, rank) : null;
-    return html`<button key=${p.name} class="step" aria-current=${p.name === current ? "true" : "false"} title=${big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>
+    return html`<button key=${p.name} class="step" aria-current=${p.name === current ? "true" : "false"} disabled=${!!p.cannot} title=${p.cannot ? `${p.name}: ${p.cannot}` : big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>
       <span class="sn">${place.get(p)}</span><span class="cstep">${soft(p.name)}</span>${big ? html`<${Mark} slot=${big.column.slot} size=${9} hollow=${!big.clear} /><span class="cnum">${big.text}</span>` : null}</button>`;
   };
   return html`<nav class=${`cdecisions${faded ? " cdim" : ""}`} aria-label="Decisions">

@@ -44,6 +44,7 @@ from ..choices.chunks import chunk_rows, chunked, cut, opened
 from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel
 from ..choices.rounds import Windowed
+from ..choices.sets import sets
 from ..choices.switch import Switches, switches
 from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
@@ -51,7 +52,7 @@ from ..packages.extensions import Kind, find_kind
 from .steps import ModelStep
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Collection, Iterator, Sequence
 
     from ..project import Project
 
@@ -258,6 +259,20 @@ class ModelCall:
         }
         found = later_writes(p.declarations, g.touched, at)
         return {name: list(dict.fromkeys(said.get(s, s) for s in steps)) for name, steps in found.items()}
+
+    def counted_over_all(self) -> list[str]:
+        """The columns that the model reads of zones and other tables of no household, and that are worked out from the rows of
+        all households: the rows of a few households give another number."""
+        from ..packages.depends import node_id, stored
+        from ..world.links import partitioned_entities
+
+        decl, mine = self.project.declarations, partitioned_entities(self.project.declarations)
+        at = node_id(self.package.name, self.package.steps.index(self.step))
+        reads = next((touched.reads for touched in self.project.graph.touched if touched.step == at), set())
+        derived = ((t, c) for t, c in stored(decl, reads) if t in decl.entities and c in decl.entities[t].derived)
+        return sorted(
+            f"{t}.{c}" for t, c in derived if t not in mine and any(of in mine for of, _ in stored(decl, {(t, c)}))
+        )
 
     def _warn_later_columns(self) -> None:
         """A finished run: columns that steps after the model wrote, which the model reads, hold
@@ -477,10 +492,12 @@ class ModelCall:
             over = self.rounds_seen.filter(pl.col(self._key).is_in(mine[self._key].implode()))
             self.project.world.update(table, over)
 
-    def _parts(self, keys=None):
+    def _parts(self, keys=None, chunks: bool = False):
         """The BoundModels that hold the choosers whose utilities are computed (those with these keys): one for a model
-        that is not streamed, one per chunk for a streamed one, bound as they are asked for."""
-        if not self._streamed:
+        that is not streamed, one per chunk for a streamed one, bound as they are asked for. chunks: also a chunk at a time for
+        a model that has the same options for all."""
+        whole = not chunks or self.entity is not None or self.spec.sample is not None
+        if not self._streamed and whole:
             yield self._bound
             return
         rows = self._prepared[1]
@@ -489,16 +506,16 @@ class ModelCall:
         for part in self._pieces(rows):
             yield self._bind(part)
 
-    def _each(self, make, keys=None) -> list:
+    def _each(self, make, keys=None, chunks: bool = False) -> list:
         """make(bound) for each bound part of the call, in order: the one bound model, the chunks of
-        a streamed one, or each round of a model that chooses in rounds."""
+        a streamed one, or each round of a model that chooses in rounds. chunks: as for `_parts`."""
         if self._replayed:
             from .replay import replay
 
             return replay(self, make, keys if keys is None else pl.Series(keys).explode())
         if self._by_kind:
             return self._bound_by_kind(make, keys if keys is None else pl.Series(keys).explode())
-        return [make(b) for b in self._parts(keys)]
+        return [make(b) for b in self._parts(keys, chunks)]
 
     def _bound_by_kind(self, make, keys: pl.Series | None) -> list:
         """make(bound) for each bound model that the kind gives (Kind.again) of the choosers asked for."""
@@ -804,6 +821,31 @@ class ModelCall:
         stream = self.project.streams.step(self.spec.name) if draws and eet else None
         keys = choices["key"].implode()
         return Weighed.together(self._each(lambda b: weigh(b, choices, inside, rivals, stream), keys))
+
+    def options(self, of: pl.Series) -> tuple[list[int], pl.DataFrame | None]:
+        """What the choice log stores for each option of the model, and the rows that say what they are, by the option in the
+        first column, where the model has them in a table. of: the keys of its choosers, whose first is asked where it is
+        bound a part at a time."""
+        spec, name = self.spec, self.spec.alternatives_from
+        if self.entity is not None or spec.sample is not None:
+            raise SpecError(f"{spec.name}: it chooses among the rows of a table")
+        options = self._each(lambda b: b.option_values(), of[:1].implode(), chunks=True)[0]
+        if options.ndim > 1:  # each chooser has a few of them: the hours that are left of the day
+            has = lambda b: np.unique(b.option_values()[np.isfinite(b.utilities())])
+            options = np.unique(np.concatenate(self._each(has, of.implode(), chunks=True)))
+        if name is None:
+            return options.tolist(), None
+        if spec.alternatives_table is not None:
+            return options.tolist(), spec.alternatives_table
+        data = self._prepared[0]
+        table, key = data.table(name), data.id_column(name)
+        return options.tolist(), table.select(key, pl.all().exclude(key))
+
+    def sets(self, choices: pl.DataFrame, lines: Sequence[Collection[int]], least: float) -> pl.DataFrame:
+        """Which lines of options the choosers of these choices of the log (key, option) had, and which had at least this
+        chance (core.choices.sets)."""
+        some = lambda b: sets(b, choices, lines, least)
+        return pl.concat(self._each(some, choices["key"].implode(), chunks=True))
 
     def switches(self, choices: pl.DataFrame, change: dict[str, float] | None = None, turns: bool = False) -> Switches:
         """These choices of the log (key, option, prob, margin) made again with the run's own random draws and parts of the
