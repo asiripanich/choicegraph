@@ -1597,3 +1597,25 @@ def test_going_back_closes_the_filter_editor(app, page):
     page.go_back()
     page.get_by_role("button", name="Change the filter income < 60000").wait_for(state="detached")
     editor.wait_for(state="detached")
+
+
+def test_every_run_of_a_row_waits_for_a_run_made_again(app, page, city):
+    """The dots of the run as it was are not shown under the numbers of the run as it is."""
+    dashboard_city.drawn(city)
+    asked: list = []
+    go(page, app, "compare?base=base&runs=limits")
+    page.get_by_role("button", name="Open tour_mode").click()
+    page.locator("#panel-tour_mode").get_by_role("button", name="Walk").first.click()
+    runs = page.get_by_role("region", name=re.compile("^Walk in every run"))
+    runs.wait_for()
+    page.route(re.compile("dashboard/spread"), lambda route: asked.append(route))
+    dashboard_city.edit_meta(city / "runs/base", ended="2030-01-01T00:00:00")
+    for _ in range(100):
+        if asked:
+            break
+        page.wait_for_timeout(100)
+    assert asked
+    page.wait_for_timeout(300)  # it is drawn
+    assert not runs.count() and page.get_by_text("Reading every run").count()
+    asked[0].continue_()
+    runs.wait_for()

@@ -100,6 +100,8 @@ can change between releases, and no compatibility shims are kept.
 - **Compare: a filter that is being written counts in the run that is compared with now.** When another run was picked under "Compared with", the open
   editor kept "Keeps … tours", the columns and the numbers beside the values of the run before. It asks again now, and it closes when you go back to
   other filters.
+- **Compare: "Every run" of a row waits for its new numbers when a run was made again.** The dots of the run as it was stayed under the numbers of the
+  run as it is, until the answer came.
 
 ## 0.3.1 (2026-12-27)
 
