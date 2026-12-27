@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Performance and parity - choicegraph 0.2.0</title>
+        <title>Performance and parity - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -210,7 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3, not released yet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
@@ -620,7 +620,7 @@ measured again with that fix. The ActivitySim figures are from 17 and 18 Decembe
 </div>
 <p>choicegraph's peak with files is the higher of the two, and each ActivitySim figure is for a tenth of the households.</p>
 <ul class="simple">
-<li><p>choicegraph's figures are three runs (seeds 0, 1 and 2) of main with #579 on 24 December, which reads a chunk's link paths one at a time. Before it, on 23 December at <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>, three runs took 357, 392 and 434 s and held 19.1 to 20.7 GB of their own memory (26.2 to 27.9 GB with files), 3 to 4 GB more than the 0.1.0 benchmark commit (<code class="docutils literal notranslate"><span class="pre">6069dc1</span></code>: 383 s, 16.0 GB). The rest of this page is still from <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>.</p></li>
+<li><p>choicegraph's figures are three runs (seeds 0, 1 and 2) of main with #579 on 24 December, which reads a chunk's link paths one at a time. The rest of this page is from <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>.</p></li>
 <li><p>ActivitySim could not run the region in one process: at 20% of the households location choice already held 23.6 GB, because it joins all households before it splits them into chunks. The ten runs give the same values as one run (on 287,519 households run both ways, every value matched except the sample rate and 181 logsums that differ by less than 5e-7).</p></li>
 <li><p>ActivitySim used 8 threads in one process, not its multiprocessing, so this is not its best possible time.</p></li>
 <li><p>ActivitySim ran with the stop frequency fix (see below) and did not write trip matrices. choicegraph did.</p></li>
@@ -1740,7 +1740,7 @@ says how to rerun it.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="_static/documentation_options.js?v=e259d695"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Status - choicegraph 0.2.0</title>
+        <title>Status - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -210,7 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3, not released yet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
@@ -367,8 +367,7 @@
           <section class="tex2jax_ignore mathjax_ignore" id="status">
 <h1>Status<a class="headerlink" href="#status" title="Link to this heading">¶</a></h1>
 <p><strong>Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does</strong>, but for faults of ActivitySim's own that we
-know of. This page lists what works in version 0.2, what is experimental and what is missing. What is marked
-<em>since 0.2</em> is on the main branch and not released yet. What comes next is on the <a class="reference internal" href="roadmap.html"><span class="std std-doc">roadmap</span></a>.</p>
+know of. This page lists what works in version 0.3, what is experimental and what is missing. What comes next is on the <a class="reference internal" href="roadmap.html"><span class="std std-doc">roadmap</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -444,12 +443,14 @@ never in a kernel (<a class="reference internal" href="models/inputs.html#consta
 numbers named, and the starters read theirs as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>.</p></li>
 <li><p><strong>Ask why.</strong> <a class="reference internal" href="explain.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">explain</span></code></span></a> says in plain sentences why a choice of any saved run was made, beside its
 best rival, or in a table with <code class="docutils literal notranslate"><span class="pre">--detail</span></code>, and <a class="reference internal" href="explain.html#what-would-have-changed-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--what-if</span></code></span></a> what would
-have changed it. Joint tour participation and trip destination need reasons kept
-during the run, and CDAP <a class="reference internal" href="explain.html#what-explain-cannot-say"><span class="std std-ref">keeps none</span></a>.</p></li>
+have changed it, for <a class="reference internal" href="explain.html#choices-that-hang-together"><span class="std std-ref">choices that hang together</span></a> too. A few kinds of step
+<a class="reference internal" href="explain.html#what-explain-cannot-say"><span class="std std-ref">can't be explained in full</span></a>.</p></li>
 <li><p><strong>Start a run from Python.</strong> <a class="reference internal" href="mtc-loop.html#the-same-in-python"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph.run(folder)</span></code></span></a> does what
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> does.</p></li>
 <li><p><strong>Call one model.</strong> <a class="reference internal" href="models/call.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">cg.model(name)</span></code></span></a> computes one model's utilities on a saved run, and
 again with new coefficients.</p></li>
+<li><p><strong>A model made from open data.</strong> <a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane, step by step</span></a>: from downloads to a calibrated model of
+South East Queensland. It cannot forecast yet.</p></li>
 <li><p><strong>Checkpoints and resume.</strong> Off by default: <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>, <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--resume-after</span></code>.</p></li>
 <li><p><strong>Choosers with no alternative, or blank utilities.</strong> The run stops and names the clause or the term.
 <code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code> is opt-in.</p></li>
@@ -461,14 +462,14 @@ imported, SEMCOG's without its four university models, and with
 (<a class="reference internal" href="import-activitysim.html#which-activitysim-examples-import"><span class="std std-ref">which examples import</span></a>).</p></li>
 <li><p><strong>Telework.</strong> <a class="reference internal" href="extensions/activitysim/telework.html"><span class="std std-doc">Two models</span></a> of who works at home for some hours of the day and for
 how long, as in ActivitySim's main version after 1.6.0, also from an import.</p></li>
-<li><p><strong>Park and ride</strong> (<em>since 0.2</em>). <a class="reference internal" href="extensions/activitysim/park-and-ride.html"><span class="std std-doc">Lots</span></a> that tours choose, that fill up,
+<li><p><strong>Park and ride.</strong> <a class="reference internal" href="extensions/activitysim/park-and-ride.html"><span class="std std-doc">Lots</span></a> that tours choose, that fill up,
 and that destination choice sees, also from an import. Checked choice by choice with made-up lots, as no example of
 ActivitySim's has any.</p></li>
 <li><p><strong>Targets.</strong> The values a <a class="reference internal" href="models/summaries.html#targets"><span class="std std-ref">summary</span></a> should have. Every run says how many are
 inside their tolerance.</p></li>
 <li><p><strong>Calibration.</strong> <a class="reference internal" href="calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span></code></span></a> moves coefficients of several models together
-until the targets are met, and keeps the result as a scenario. No calibration to counts or vehicle distance
-yet.</p></li>
+until the targets are met, and keeps the result as a scenario. Targets can be worked out from a survey or be any
+number a run gives, and the report says how sure each one is. No calibration to counts or vehicle distance yet.</p></li>
 <li><p><strong>Unavailable alternatives.</strong> <code class="docutils literal notranslate"><span class="pre">availability:</span></code> skips an alternative (no utilities, no skim reads). The shipped
 specs use it in place of -999 terms, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> notes coefficients at or below -999.</p></li>
 <li><p><strong>Linux, macOS and Windows.</strong> Every change is tested on Linux and Windows before it is merged and on macOS right after, with every
@@ -480,13 +481,22 @@ It holds more memory there: 0.78 GB at its peak, against 0.37 GB on Linux.</p></
 <h2>Experimental<a class="headerlink" href="#experimental" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>Browser app.</strong> <a class="reference internal" href="ui.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code></span></a> reads and edits models, settings and the run order, starts and follows
-runs, and puts runs and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> side by side, for everyone or for one <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a>. It also
-reads the <a class="reference internal" href="ui.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a> and follows <a class="reference internal" href="ui.html#households"><span class="std std-ref">one household</span></a> of a run through its
-day on a map, with the reasons for each choice (both <em>since 0.2</em>). Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.</p></li>
+runs, and puts runs and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> side by side, for everyone or for one <a class="reference internal" href="segments.html"><span class="std std-doc">segment</span></a>. It shows
+<a class="reference internal" href="ui.html#what-people-could-choose"><span class="std std-ref">what people could choose</span></a> beside what they chose. It also reads the <a class="reference internal" href="ui.html#the-report-of-a-calibration"><span class="std std-ref">report of a calibration</span></a> and follows <a class="reference internal" href="ui.html#households"><span class="std std-ref">one household</span></a> of a run through its
+day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.</p></li>
 <li><p><strong>Estimation (experimental).</strong> <a class="reference internal" href="estimation.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span></code></span></a> fits plain and nested logit models
 to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
 day patterns, joint tour participation, trip destination, vehicle type and vehicle allocation. It is checked on ActivitySim's <a class="reference internal" href="examples.html#mtc-estimation"><span class="std std-ref">example survey</span></a>, which a model
 run made; no real survey has been fitted.</p></li>
+</ul>
+</section>
+<section id="known-faults">
+<h2>Known faults<a class="headerlink" href="#known-faults" title="Link to this heading">¶</a></h2>
+<p>One fault is known to be open in 0.3 and to give no message. Version 0.4 is for repairs.</p>
+<ul class="simple">
+<li><p><strong>A link to a person of another household, in blocks.</strong> With <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--memory</span></code>, what a step reads through a
+link to a person of another household, such as a friend or a driver, can be empty. Use <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> for a project
+whose models read through one (<a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">more</span></a>).</p></li>
 </ul>
 </section>
 <section id="not-yet">
@@ -519,8 +529,9 @@ run holds, table by table, and <code class="docutils literal notranslate"><span 
 <details>
 <summary>What a call on one model cannot do yet</summary>
 <p><code class="docutils literal notranslate"><span class="pre">cg.model(name)</span></code> covers plain choices, destination and location models (with shadow
-prices), tour frequency, scheduling and vehicle type. It cannot yet call stops, trip
-departures, leg departures, participation, allocation, od or CDAP.</p>
+prices), tour frequency, scheduling, stops, trip scheduling, joint tour participation,
+CDAP, vehicle type and vehicle allocation. It cannot yet call a choice among entities
+(such as firms among buildings), origin-destination choices or leg departures.</p>
 </details>
 <details>
 <summary>Gaps against ActivitySim</summary>
@@ -595,6 +606,7 @@ not replace review. Before you rely on a result, check it against a model you tr
 <li><a class="reference internal" href="#">Status</a><ul>
 <li><a class="reference internal" href="#works">Works</a></li>
 <li><a class="reference internal" href="#experimental">Experimental</a></li>
+<li><a class="reference internal" href="#known-faults">Known faults</a></li>
 <li><a class="reference internal" href="#not-yet">Not yet</a></li>
 <li><a class="reference internal" href="#about-this-project">About this project</a></li>
 </ul>
@@ -608,7 +620,7 @@ not replace review. Before you rely on a result, check it against a model you tr
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="_static/documentation_options.js?v=e259d695"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

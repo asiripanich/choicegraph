@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Changelog - choicegraph 0.2.0</title>
+        <title>Changelog - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -210,7 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">What's new</a><input aria-label="Toggle navigation of What's new" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
-<li class="toctree-l2"><a class="reference internal" href="0.3.html">0.3, not released yet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.1.html">0.1</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Every change</a></li>
@@ -368,8 +368,18 @@
 <h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">¶</a></h1>
 <p>All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.</p>
-<section id="unreleased">
-<span id="030-unreleased"></span><h2>0.3.0 (unreleased)<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
+<section id="id1">
+<span id="030-2026-12-27"></span><h2>0.3.0 (2026-12-27)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
+<section id="a-new-example-brisbane">
+<h3>A new example: Brisbane<a class="headerlink" href="#a-new-example-brisbane" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>A model of South East Queensland, made only from open data</strong> (<code class="docutils literal notranslate"><span class="pre">examples/brisbane</span></code>): a travel survey, the map,
+the timetable and the census. It builds the zones, the network and the tables, estimates the models, runs households that add up to the
+census, and calibrates to the newest survey. No data is in the repository or the package: <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads each file from its owner,
+and warns and goes on when a file is newer. <a class="reference internal" href="../brisbane.html"><span class="std std-doc">Brisbane, step by step</span></a> says what was done at each step, and what the model
+cannot do yet.</p></li>
+</ul>
+</section>
 <section id="runs">
 <h3>Runs<a class="headerlink" href="#runs" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -587,50 +597,26 @@ says why (<a class="reference internal" href="../estimation.html#what-is-held"><
 <section id="settings-files">
 <h3>Settings files<a class="headerlink" href="#settings-files" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span></code> gives you every file of the starter</strong>, yours to change: each model with its coefficients beside it, and a <code class="docutils literal notranslate"><span class="pre">README.md</span></code> that
-says where to find what. A copy of a project folder has its segments, scenarios, studies, calibrations and estimations too.
-<code class="docutils literal notranslate"><span class="pre">--extends</span> <span class="pre">STARTER</span></code> in place of <code class="docutils literal notranslate"><span class="pre">--from</span></code> makes a project that holds only what you change and gets later fixes to the starter
-(<a class="reference internal" href="../cli.html#new"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">new</span></code></span></a>). <strong>Coming from 0.2.0:</strong> your projects read as they did. A script that calls <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">--from</span></code> for a project that
-extends the starter now needs <code class="docutils literal notranslate"><span class="pre">--extends</span></code>, and one that calls it with <code class="docutils literal notranslate"><span class="pre">--copy</span></code> leaves that out.</p></li>
-<li><p><strong>A model's file says less.</strong> <code class="docutils literal notranslate"><span class="pre">tour_mode.yaml</span></code> is the model <code class="docutils literal notranslate"><span class="pre">tour_mode</span></code> with its coefficients in <code class="docutils literal notranslate"><span class="pre">tour_mode.csv</span></code>, so <code class="docutils literal notranslate"><span class="pre">model:</span></code> and
-<code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> are needed only for another name. A choice among the rows of a table (<code class="docutils literal notranslate"><span class="pre">alternatives_from:</span> <span class="pre">zones</span></code>) needs no <code class="docutils literal notranslate"><span class="pre">alternatives:</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">availability:</span></code> may be one condition for every alternative.</p></li>
-<li><p><strong>A sample of zones needs no spec of its own.</strong> <code class="docutils literal notranslate"><span class="pre">sample:</span> <span class="pre">{size:</span> <span class="pre">30}</span></code> draws with the model's own utility without its logsums.
-<code class="docutils literal notranslate"><span class="pre">leave_out:</span> <span class="pre">[calib_*]</span></code> takes more of its terms out of the draws, and <code class="docutils literal notranslate"><span class="pre">spec:</span></code> still names another spec for them
-(<a class="reference internal" href="../models/spec.html#sampling-alternatives"><span class="std std-ref">Sampling alternatives</span></a>). Of the starters' 12 sample specs 10 are gone, and the import of
-ActivitySim configs writes one only where its terms or values are not the model's. Models choose as before. <strong>Coming from 0.2.0:</strong> your
-files read as they did, but a project that extends a starter no longer reads its own copy of a sample spec that is gone, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> names such a
-copy. To keep it, name it in a copy of the model: <code class="docutils literal notranslate"><span class="pre">sample:</span> <span class="pre">{size:</span> <span class="pre">30,</span> <span class="pre">spec:</span> <span class="pre">school_location_sample.yaml}</span></code>. A changed coefficient that you wrote
-as <code class="docutils literal notranslate"><span class="pre">sample.dist_0_1</span></code> is now <code class="docutils literal notranslate"><span class="pre">dist_0_1</span></code>, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so.</p></li>
-<li><p><strong>A few coefficients can stand in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> or a scenario itself</strong>, without a CSV for them: <code class="docutils literal notranslate"><span class="pre">coef_ivt[work]:</span> <span class="pre">-0.02</span></code> under
-<code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> and the model, and <code class="docutils literal notranslate"><span class="pre">asc[*/WALK]:</span> <span class="pre">0.3</span></code> for every purpose. <code class="docutils literal notranslate"><span class="pre">lint</span></code> says what each goes over and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> which file
-the final value comes from, and <code class="docutils literal notranslate"><span class="pre">--accept</span></code> changes a value where it stands. The CSV beside the model stays the home of its values, and a CSV
-of changed rows the place for more than about ten (<a class="reference internal" href="../concepts/packages.html#id2"><span class="std std-ref">Changing a few coefficients</span></a>).
-<code class="docutils literal notranslate"><span class="pre">lint</span></code> also says when <code class="docutils literal notranslate"><span class="pre">steps:</span></code> goes over the project's own <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code> or its file of a step.
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">coefficients</span> <span class="pre">SPEC</span></code> prints the values that the spec's project uses, with its changes.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code> writes the fitted values into the CSV beside the model</strong> when that file is the project's own, as
-<code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">--accept</span></code> does. Before, they always went to <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, and the CSV beside the model kept the numbers
-the fit had started from. A value of the project that yours <code class="docutils literal notranslate"><span class="pre">extends:</span></code>, or of an extension, still goes there. A value you changed by hand in the
-scenario <code class="docutils literal notranslate"><span class="pre">NAME_estimated</span></code> is the one that is written; before, <code class="docutils literal notranslate"><span class="pre">--accept</span></code> refused it.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">inputs:</span></code> of a scenario, and of a project that extends another, holds only what changes.</strong> <code class="docutils literal notranslate"><span class="pre">land_use:</span> <span class="pre">land_use_2030.csv</span></code> gives the table
-another file and keeps its <code class="docutils literal notranslate"><span class="pre">rename:</span></code>, <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">python:</span></code>; <code class="docutils literal notranslate"><span class="pre">null</span></code> takes a key or a table out. A table of <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> merges
-by key along <code class="docutils literal notranslate"><span class="pre">extends:</span></code> in the same way. <strong>Coming from 0.2.0:</strong> an entry used to replace the one below it whole, and a <code class="docutils literal notranslate"><span class="pre">python:</span></code> that it did not
-repeat was lost without a word. Look at each entry you wrote, with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span> <span class="pre">--scenario</span> <span class="pre">NAME</span></code>: a <code class="docutils literal notranslate"><span class="pre">rename:</span></code>, <code class="docutils literal notranslate"><span class="pre">links:</span></code> or
-<code class="docutils literal notranslate"><span class="pre">python:</span></code> that you left out on purpose now needs <code class="docutils literal notranslate"><span class="pre">null</span></code>.</p></li>
-<li><p><strong>A new project shows what it can set.</strong> The <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> that <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span></code> writes, and the import of ActivitySim configs, ends with the
-settings that people change most and that it does not have, as comments: a sample, a seed, checkpoints, one step, a few coefficients. Take the
-<code class="docutils literal notranslate"><span class="pre">#</span> </code> off a line to use it.</p></li>
-<li><p><strong>A mistake in <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code> or <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> names its line</strong>, as one in the other settings files does, and
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">schema</span> <span class="pre">--vscode</span></code> makes VS Code check <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code> too as you type.</p></li>
-<li><p><strong>A <code class="docutils literal notranslate"><span class="pre">rename:</span></code> whose column the file lacks</strong> no longer stops a run when the file has the table's own name for it.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">1e-3</span></code> is a number</strong> in every settings file. Before, only <code class="docutils literal notranslate"><span class="pre">1.0e-3</span></code> was, and <code class="docutils literal notranslate"><span class="pre">1e-3</span></code> was read as text.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span></code> copies every file of the starter</strong>, yours to change: each model with its coefficients beside it, and a <code class="docutils literal notranslate"><span class="pre">README.md</span></code>.
+<code class="docutils literal notranslate"><span class="pre">--extends</span> <span class="pre">STARTER</span></code> makes a project that holds only what you change (<a class="reference internal" href="../cli.html#new"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">new</span></code></span></a>).</p></li>
+<li><p><strong>A model's file says less.</strong> <code class="docutils literal notranslate"><span class="pre">model:</span></code>, <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> and <code class="docutils literal notranslate"><span class="pre">alternatives:</span></code> are needed only where they add something, and a sample of zones
+needs no spec of its own (<a class="reference internal" href="../models/spec.html#sampling-alternatives"><span class="std std-ref">Sampling alternatives</span></a>). Models choose as before.</p></li>
+<li><p><strong>A few coefficients can stand in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> or a scenario</strong>, without a CSV
+(<a class="reference internal" href="../concepts/packages.html#id2"><span class="std std-ref">Changing a few coefficients</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">inputs:</span></code> and <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> of a scenario, and of a project that extends another, hold only what changes.</strong> The rest stays, and <code class="docutils literal notranslate"><span class="pre">null</span></code>
+takes a key or a table out.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code> writes the fitted values into the CSV beside the model</strong> when that file is the project's own, as
+<code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">--accept</span></code> does.</p></li>
+<li><p><strong>Smaller things:</strong> a mistake in <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code> or <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> names its line, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">schema</span> <span class="pre">--vscode</span></code> checks
+the first two as you type, a new <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> shows the common settings as comments, a <code class="docutils literal notranslate"><span class="pre">rename:</span></code> of a column that the file lacks no longer
+stops a run when the file has the table's own name for it, and <code class="docutils literal notranslate"><span class="pre">1e-3</span></code> is a number.</p></li>
 </ul>
 </section>
 <section id="the-browser-app">
 <h3>The browser app<a class="headerlink" href="#the-browser-app" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>The Households tab follows one household of a saved run through its day</strong>, on a map and a timeline, with the chance of every choice. Open
-a choice to see what else was open, why it was not taken, and what would have changed it. The list of households begins with the least
+a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
 likely choices of the run (<a class="reference internal" href="../ui.html#households"><span class="std std-ref">Households</span></a>). The demo in the docs has the tab too, with nine households.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names a GeoJSON file with the shapes of the zones</strong>, and the map of the tab draws them. Without it each zone is a dot.
 No run reads the file, and the runs that you have show the shapes too (<a class="reference internal" href="../models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">The shapes of the zones</span></a>).</p></li>
@@ -805,8 +791,8 @@ took 18 seconds, now 2. The time went with the square of the rows.</p></li>
 </ul>
 </section>
 </section>
-<section id="id1">
-<span id="020-2026-12-26"></span><h2>0.2.0 (2026-12-26)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
+<section id="id2">
+<span id="020-2026-12-26"></span><h2>0.2.0 (2026-12-26)<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
 <p>Calibration, estimation, uncertainty studies, a browser app (experimental), <code class="docutils literal notranslate"><span class="pre">explain</span></code> in plain sentences, a comparison with
 ActivitySim choice by choice, Windows, a faster demand and supply loop, and a review of the whole code: bugs put right, faster
 start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The
@@ -1285,8 +1271,8 @@ runs on.</p></li>
 </ul>
 </section>
 </section>
-<section id="id2">
-<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
+<section id="id3">
+<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h2>
 <p>First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.</p>
 <section id="projects">
 <h3>Projects<a class="headerlink" href="#projects" title="Link to this heading">¶</a></h3>
@@ -1315,8 +1301,8 @@ the trips settle.</p></li>
 <li><p>Your own steps, in Python: a function in the project, or a pip package that imports from <code class="docutils literal notranslate"><span class="pre">choicegraph.extend</span></code>.</p></li>
 </ul>
 </section>
-<section id="id3">
-<span id="runs-1"></span><h3>Runs<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
+<section id="id4">
+<span id="runs-1"></span><h3>Runs<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> keeps a run inside a memory budget by running households in blocks, and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at
 once. The choices are the same as in one piece.</p></li>
@@ -1410,7 +1396,8 @@ the steps depend on each other and what an edit made stale.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Changelog</a><ul>
-<li><a class="reference internal" href="#unreleased">0.3.0 (unreleased)</a><ul>
+<li><a class="reference internal" href="#id1">0.3.0 (2026-12-27)</a><ul>
+<li><a class="reference internal" href="#a-new-example-brisbane">A new example: Brisbane</a></li>
 <li><a class="reference internal" href="#runs">Runs</a></li>
 <li><a class="reference internal" href="#python-steps">Python steps</a></li>
 <li><a class="reference internal" href="#calibration">Calibration</a></li>
@@ -1424,7 +1411,7 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#speed">Speed</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id1">0.2.0 (2026-12-26)</a><ul>
+<li><a class="reference internal" href="#id2">0.2.0 (2026-12-26)</a><ul>
 <li><a class="reference internal" href="#studies-and-scenarios">Studies and scenarios</a></li>
 <li><a class="reference internal" href="#explain">Explain</a></li>
 <li><a class="reference internal" href="#roads-and-transit-in-a-loop">Roads and transit in a loop</a></li>
@@ -1440,10 +1427,10 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#python">Python</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id2">0.1.0 (2026-12-25)</a><ul>
+<li><a class="reference internal" href="#id3">0.1.0 (2026-12-25)</a><ul>
 <li><a class="reference internal" href="#projects">Projects</a></li>
 <li><a class="reference internal" href="#models">Models</a></li>
-<li><a class="reference internal" href="#id3">Runs</a></li>
+<li><a class="reference internal" href="#id4">Runs</a></li>
 <li><a class="reference internal" href="#checks-and-questions">Checks and questions</a></li>
 <li><a class="reference internal" href="#known-limits">Known limits</a></li>
 </ul>
@@ -1459,7 +1446,7 @@ the steps depend on each other and what an edit made stale.</p></li>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

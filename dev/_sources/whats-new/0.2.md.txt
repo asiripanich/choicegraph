@@ -129,18 +129,18 @@ $ choicegraph compare activitysim ASIM_OUTPUT PROJECT
 
 ## Shadow prices and telework from ActivitySim
 
-The import now writes ActivitySim's shadow pricing settings into each location model, and takes its two telework models. It also covers the
+The import writes ActivitySim's shadow pricing settings into each location model, and takes its two telework models. It also covers the
 extended MTC example, and SEMCOG's but for four university models.
 
 ```{clips} shadow-prices telework
 ```
 
-**Try it:** import your configs again: `choicegraph import activitysim CONFIGS OUT` ([how](../import-activitysim.md#shadow-prices)).
+**Try it:** import your configs: `choicegraph import activitysim CONFIGS OUT` ([how](../import-activitysim.md#shadow-prices)).
 
 ## A faster demand and supply loop
 
 Roads go on from where the last pass ended, and transit is worked out again only where buses changed. The Bay Area with 50,000 households
-and transit went from 41 to 32 minutes, and from 3.8 to 2.6 GB at its peak.
+and transit takes 32 minutes, and 2.6 GB at its peak.
 
 ```{clips} faster-loop
 ```
@@ -160,13 +160,3 @@ A colour means the same in every command: green worked, red did not, yellow asks
 
 - **Windows** is supported and tested.
 - **Skills for an AI agent** cover calibration, estimation, `explain` and the browser app too ([how](../agent-skills.md)).
-- **`lint` takes a third of the time**, and a run needs less memory.
-
-## Before you update
-
-- The first run compiles the kernels again.
-- Run your base again: `explain` and `compare` may not read a run that 0.1 saved.
-- Import ActivitySim configs again, to get the import's fixes.
-- Run `choicegraph skills install` again, if an agent uses the skills.
-- The MWCOG starter is gone: import prototype_mwcog in its place.
-- Wrote your own steps or extensions? See "Python" under 0.2.0 in [every change](changelog.md).

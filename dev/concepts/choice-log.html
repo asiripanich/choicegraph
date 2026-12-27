@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>The choice log - choicegraph 0.2.0</title>
+        <title>The choice log - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -210,7 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.3.html">0.3, not released yet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.1.html">0.1</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/changelog.html">Every change</a></li>
@@ -568,36 +568,22 @@ are put together when the last block is done.</p>
 </section>
 <section id="how-big-it-is">
 <h2>How big it is<a class="headerlink" href="#how-big-it-is" title="Link to this heading">¶</a></h2>
-<p>A run of the whole Bay Area with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, 2.9 million households, makes 174 million choices. Their log takes 1.34 GB on the disk; in
-0.2.0 it took 3.26 GB, a third of it <code class="docutils literal notranslate"><span class="pre">margin</span></code>.</p>
+<p>A run of the whole Bay Area with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, 2.9 million households, makes 174 million choices. Their log takes 1.34 GB on the disk.</p>
 <div class="cg-figure">
-<svg role="img" aria-label="The choice log of that run by what it holds: 3.26 GB in 0.2.0, 1.34 GB now, without the margin and with half the bytes for probabilities and logsums" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 196">
+<svg role="img" aria-label="The choice log of that run, 1.34 GB, by what it holds: who chose what, probabilities and logsums" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 116">
   <text class="cg-title" x="20" y="28">The choice log on the disk, by what it holds</text>
-  <text class="cg-name" x="20" y="70">Before</text>
-  <text class="cg-sub" x="20" y="88">0.2.0</text>
-  <rect x="110.0" y="50" width="78.9" height="34" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-  <text class="cg-sub" x="149.4" y="101" text-anchor="middle">who, what</text>
-  <rect x="190.9" y="50" width="151.3" height="34" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
-  <text class="cg-sub" x="266.5" y="101" text-anchor="middle">probability</text>
-  <rect x="344.2" y="50" width="136.6" height="34" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
-  <text class="cg-sub" x="412.5" y="101" text-anchor="middle">logsum</text>
-  <rect x="482.8" y="50" width="185.2" height="34" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
-  <text class="cg-sub" x="575.4" y="101" text-anchor="middle">margin</text>
-  <text class="cg-name" x="676.0" y="72">3.26 GB</text>
-  <text class="cg-name" x="20" y="152">Now</text>
-  <text class="cg-sub" x="20" y="170"></text>
-  <rect x="110.0" y="132" width="78.7" height="34" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-  <text class="cg-sub" x="149.3" y="183" text-anchor="middle">who, what</text>
-  <rect x="190.7" y="132" width="76.8" height="34" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
-  <text class="cg-sub" x="229.0" y="183" text-anchor="middle">probability</text>
-  <rect x="269.4" y="132" width="69.6" height="34" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
-  <text class="cg-sub" x="304.2" y="183" text-anchor="middle">logsum</text>
-  <text class="cg-name" x="347.0" y="154">1.34 GB</text>
+  <rect x="20.0" y="50" width="78.7" height="34" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="59.3" y="101" text-anchor="middle">who, what</text>
+  <rect x="100.7" y="50" width="76.8" height="34" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+  <text class="cg-sub" x="139.0" y="101" text-anchor="middle">probability</text>
+  <rect x="179.4" y="50" width="69.6" height="34" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+  <text class="cg-sub" x="214.2" y="101" text-anchor="middle">logsum</text>
+  <text class="cg-name" x="257.0" y="72">1.34 GB</text>
 </svg>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">margin</span></code> is left out because it takes the most room and is seldom asked for. It is the chosen option's utility plus its random error, less the
 runner-up's, so it says how close a call each choice was (<code class="docutils literal notranslate"><span class="pre">inf</span></code> when the chooser had one option). Only <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> has it: a
-choice drawn against probabilities has no runner-up, and its log is 39% smaller than in 0.2.0. To keep it, ask before the run:</p>
+choice drawn against probabilities has no runner-up, so its log has no margin to keep. To keep it, ask before the run:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">save</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">margin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">          </span><span class="c1"># or, for one run: choicegraph run --option save.margin=true</span>
 </pre></div>
@@ -695,7 +681,7 @@ its own name.</p></li>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

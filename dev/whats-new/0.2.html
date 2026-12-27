@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>What&#39;s new in 0.2 - choicegraph 0.2.0</title>
+        <title>What&#39;s new in 0.2 - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -210,7 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">What's new</a><input aria-label="Toggle navigation of What's new" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
-<li class="toctree-l2"><a class="reference internal" href="0.3.html">0.3, not released yet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="0.3.html">0.3</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.1.html">0.1</a></li>
 <li class="toctree-l2"><a class="reference internal" href="changelog.html">Every change</a></li>
@@ -549,7 +549,7 @@ Both use the same random numbers, so no difference is chance.</p>
 </section>
 <section id="shadow-prices-and-telework-from-activitysim">
 <h2>Shadow prices and telework from ActivitySim<a class="headerlink" href="#shadow-prices-and-telework-from-activitysim" title="Link to this heading">¶</a></h2>
-<p>The import now writes ActivitySim's shadow pricing settings into each location model, and takes its two telework models. It also covers the
+<p>The import writes ActivitySim's shadow pricing settings into each location model, and takes its two telework models. It also covers the
 extended MTC example, and SEMCOG's but for four university models.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
@@ -561,12 +561,12 @@ extended MTC example, and SEMCOG's but for four university models.</p>
 <img src="../_static/video/telework.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Two telework models</strong> <span>0:59</span></figcaption></figure>
 </div>
-<p><strong>Try it:</strong> import your configs again: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span> <span class="pre">CONFIGS</span> <span class="pre">OUT</span></code> (<a class="reference internal" href="../import-activitysim.html#shadow-prices"><span class="std std-ref">how</span></a>).</p>
+<p><strong>Try it:</strong> import your configs: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span> <span class="pre">CONFIGS</span> <span class="pre">OUT</span></code> (<a class="reference internal" href="../import-activitysim.html#shadow-prices"><span class="std std-ref">how</span></a>).</p>
 </section>
 <section id="a-faster-demand-and-supply-loop">
 <h2>A faster demand and supply loop<a class="headerlink" href="#a-faster-demand-and-supply-loop" title="Link to this heading">¶</a></h2>
 <p>Roads go on from where the last pass ended, and transit is worked out again only where buses changed. The Bay Area with 50,000 households
-and transit went from 41 to 32 minutes, and from 3.8 to 2.6 GB at its peak.</p>
+and transit takes 32 minutes, and 2.6 GB at its peak.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../extensions/aequilibrae.html#in-a-loop" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/faster-loop.mp4" aria-label="Play the video: A faster loop, 1:15">
@@ -591,18 +591,6 @@ and transit went from 41 to 32 minutes, and from 3.8 to 2.6 GB at its peak.</p>
 <ul class="simple">
 <li><p><strong>Windows</strong> is supported and tested.</p></li>
 <li><p><strong>Skills for an AI agent</strong> cover calibration, estimation, <code class="docutils literal notranslate"><span class="pre">explain</span></code> and the browser app too (<a class="reference internal" href="../agent-skills.html"><span class="std std-doc">how</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">lint</span></code> takes a third of the time</strong>, and a run needs less memory.</p></li>
-</ul>
-</section>
-<section id="before-you-update">
-<h2>Before you update<a class="headerlink" href="#before-you-update" title="Link to this heading">¶</a></h2>
-<ul class="simple">
-<li><p>The first run compiles the kernels again.</p></li>
-<li><p>Run your base again: <code class="docutils literal notranslate"><span class="pre">explain</span></code> and <code class="docutils literal notranslate"><span class="pre">compare</span></code> may not read a run that 0.1 saved.</p></li>
-<li><p>Import ActivitySim configs again, to get the import's fixes.</p></li>
-<li><p>Run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">skills</span> <span class="pre">install</span></code> again, if an agent uses the skills.</p></li>
-<li><p>The MWCOG starter is gone: import prototype_mwcog in its place.</p></li>
-<li><p>Wrote your own steps or extensions? See &quot;Python&quot; under 0.2.0 in <a class="reference internal" href="changelog.html"><span class="std std-doc">every change</span></a>.</p></li>
 </ul>
 </section>
 </section>
@@ -674,7 +662,6 @@ and transit went from 41 to 32 minutes, and from 3.8 to 2.6 GB at its peak.</p>
 <li><a class="reference internal" href="#a-faster-demand-and-supply-loop">A faster demand and supply loop</a></li>
 <li><a class="reference internal" href="#read-the-terminal-by-its-colours">Read the terminal by its colours</a></li>
 <li><a class="reference internal" href="#also-new">Also new</a></li>
-<li><a class="reference internal" href="#before-you-update">Before you update</a></li>
 </ul>
 </li>
 </ul>
@@ -686,7 +673,7 @@ and transit went from 41 to 32 minutes, and from 3.8 to 2.6 GB at its peak.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -44,7 +44,7 @@ function useAnswer(name, question, again) {
   }, [question, again, tries]);
   return { answer: got && got.answer, fresh: !!got && got.question === question, error: wrong && wrong.question === question ? wrong.text : null };
 }
-const recent = new Map();  // the last answers by their questions: what was open a moment ago is there at once, while it is asked again
+const recent = new Map();  // the last answers by their questions: what was shown a moment ago is there at once, while it is asked again
 function remember(got) {
   recent.delete(got.question);
   recent.set(got.question, got);
@@ -259,7 +259,7 @@ function Day({ h, n, choice, zones, clock, open, again }) {
   const person = n ? h.people[n - 1] : null, there = zones.fresh ? zones.answer : null;
   const none = !h.trips.length ? h.timed ? "Nobody left home on this day." : "There are no trips to draw." : person && !person.trips.length ? `${person.name} stayed at home.` : null;
   const drawing = useMemo(() => there && there.points ? drawingOf(h, n, choice, there, (to) => go.current(to)) : null, [h, n, choice, there]);
-  // what else was open is asked for once a choice is open
+  // what else was available is asked for once a choice is open
   const got = useAnswer("choice", choice ? asks("choice", { run: h.run, id: h.id, choice: choice.id }) : null, again);
   const seen = useChoice({ h, choice, got, places: there, drawing }), its = { h, n, choice, clock, open, seen };
   const map = () => {

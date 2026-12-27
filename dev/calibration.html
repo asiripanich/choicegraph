@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Calibration - choicegraph 0.2.0</title>
+        <title>Calibration - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -210,7 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3, not released yet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
@@ -776,9 +776,7 @@ sees both effects, then moves all the shifts together to make one sum as small a
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>sum over all target rows of   weight x (gap / tolerance) squared
 </pre></div>
 </div>
-<p>When the smallest sum leaves a row outside its tolerance and other shifts have every row inside, it takes the ones of those with the smallest sum.
-Before 0.3 it kept the smallest sum, and it measured only once how the targets answer the shifts. So a calibration made before may give other shifts
-when you run it again, most of all where its targets cannot all be met.</p>
+<p>When the smallest sum leaves a row outside its tolerance and other shifts have every row inside, it takes the ones of those with the smallest sum.</p>
 <p>So three things decide who gives way when not all targets can be met:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -1065,7 +1063,7 @@ tours by bike. It is the share times <code class="docutils literal notranslate">
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/can-you-trust.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/7977e94330e060379548d2f99d7f0fe0cbc99644/videos/can-you-trust.mp4" aria-label="Video: Can you trust a calibrated number?, 1:50"></video>
-<figcaption><strong>Video, 1:50.</strong> Every target can be met and a number still be wrong. A calibration now says how far off each could be, and fits closer. Recorded with the development version, December 2026; the voice is computer-generated,
+<figcaption><strong>Video, 1:50.</strong> Every target can be met and a number still be wrong. A calibration says how far off each could be. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p>A calibration can meet every target and still find the wrong number, when the targets would be met as well with another one. So
@@ -2215,7 +2213,7 @@ real gain from another pass, when two passes in a row got no nearer, or at <code
 output says which reason it was.</p>
 <details>
 <summary>Time and memory</summary>
-<p>Measured on 2026-12-21, before the setting files moved; the work modes run above now takes 33 s without <code class="docutils literal notranslate"><span class="pre">watch:</span></code>.</p>
+<p>Measured on 2026-12-21; the work modes run above takes 33 s without <code class="docutils literal notranslate"><span class="pre">watch:</span></code>.</p>
 <p>Measured on a 4 core cloud machine, the MTC region's zones, no shadow pricing, invented targets:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -2454,7 +2452,7 @@ processes, so a pass needs the memory of a run in one piece and of its saved cho
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="_static/documentation_options.js?v=e259d695"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

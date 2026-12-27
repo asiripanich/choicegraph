@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>What&#39;s new in 0.3 - choicegraph 0.2.0</title>
+        <title>What&#39;s new in 0.3 - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -210,7 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">What's new</a><input aria-label="Toggle navigation of What's new" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
-<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">0.3, not released yet</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.1.html">0.1</a></li>
 <li class="toctree-l2"><a class="reference internal" href="changelog.html">Every change</a></li>
@@ -366,8 +366,9 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-3">
 <span id="whats-new-in-03"></span><h1>What's new in 0.3<a class="headerlink" href="#what-s-new-in-0-3" title="Link to this heading">¶</a></h1>
-<p><strong>Follow a whole city from downloads to a calibrated model, with simpler settings files, and see how far to trust each calibrated number.</strong> Version 0.3 is not released
-yet: what is on this page is on the main branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
+<p><strong>Follow a whole city from downloads to a calibrated model, follow a household through its day, and see how far to trust each
+calibrated number.</strong> Version 0.3 came out on
+27 December 2026. The <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what comes next.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -385,34 +386,31 @@ yet: what is on this page is on the main branch, and the <a class="reference int
 <tr class="row-even"><td><p><a class="reference internal" href="#see-what-people-could-choose">What people could choose</a></p></td>
 <td><p>tell &quot;they can't&quot; from &quot;they'd rather not&quot;</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#read-and-change-a-project-with-less-to-learn">Simpler settings files</a></p></td>
-<td><p>find every model and its numbers in your own folder</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#calibrate-to-your-survey">Targets from a survey</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate-to-your-survey">Targets from a survey</a></p></td>
 <td><p>calibrate with no target file to prepare</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate-to-any-number">Any number as a target</a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#calibrate-to-any-number">Any number as a target</a></p></td>
 <td><p>calibrate to what no model's probabilities give</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#see-how-far-to-trust-a-calibration">How sure is it?</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#see-how-far-to-trust-a-calibration">How sure is it?</a></p></td>
 <td><p>see which targets and which results rest on little</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on</a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on</a></p></td>
 <td><p>lose nothing when a calibration stops</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#calibrate-in-the-browser">Calibrate in the browser</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate-in-the-browser">Calibrate in the browser</a></p></td>
 <td><p>start one, follow it and read its report</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#compare-studies-in-the-browser">Studies side by side</a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#compare-studies-in-the-browser">Studies side by side</a></p></td>
 <td><p>see which decision is the surer one</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#set-how-long-a-loop-runs">Limits of a loop</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#set-how-long-a-loop-runs">Limits of a loop</a></p></td>
 <td><p>change them in the browser app</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#ask-why-about-choices-that-hang-together">More of <code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ask-why-about-choices-that-hang-together">More of <code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>ask why someone stays at home, or stops where they do</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#park-and-ride">Park and ride</a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#park-and-ride">Park and ride</a></p></td>
 <td><p>import it from ActivitySim, and let destinations see the lots</p></td>
 </tr>
 </tbody>
@@ -433,7 +431,7 @@ timetable and the census. Its pages say what we did at each step and why, so tha
 <section id="see-a-household-s-day-on-a-map">
 <span id="see-a-households-day-on-a-map"></span><h2>See a household's day on a map<a class="headerlink" href="#see-a-household-s-day-on-a-map" title="Link to this heading">¶</a></h2>
 <p>Open one household of a run and follow its people through the day, on a map and a timeline. Click a trip or a place to see why it was
-chosen: how likely it was, what else was open, and what would have changed it. So you can see whether a day makes sense before you trust
+chosen: how likely it was, what else was available, and what would have changed it. So you can see whether a day makes sense before you trust
 the totals.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
@@ -456,24 +454,6 @@ people, how many it was available to beside how many chose it.</p>
 </div>
 <p><strong>Try it:</strong> open a run on the Compare tab and press <strong>What they could choose</strong> (<a class="reference internal" href="../ui.html#what-people-could-choose"><span class="std std-ref">how to read it</span></a>). The
 <a class="reference internal" href="../demo.html"><span class="std std-doc">demo</span></a> has it too, with nothing to install.</p>
-</section>
-<section id="read-and-change-a-project-with-less-to-learn">
-<h2>Read and change a project with less to learn<a class="headerlink" href="#read-and-change-a-project-with-less-to-learn" title="Link to this heading">¶</a></h2>
-<p>A new project now has every model of the starter in it, with its coefficients beside it, for you to change. A model's file says each thing
-once, and a scenario names only what differs from the base.</p>
-<div class="cg-clips">
-<figure class="cg-clip">
-<a href="../concepts/packages.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/7fbac440b5e8bad6e78761b33a1db0bfd3117f59/videos/simpler-settings.mp4" aria-label="Play the video: Simpler settings files, 2:21">
-<img src="../_static/video/simpler-settings.jpg" alt="" width="1280" height="720" loading="lazy"></a>
-<figcaption><strong>Simpler settings files</strong> <span>2:21</span></figcaption></figure>
-</div>
-<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">my_city</span> <span class="pre">--from</span> <span class="pre">mtc</span></code>. To change a few coefficients, write them in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> or a scenario, with no CSV:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">coefficients</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tour_mode_choice</span><span class="p">:</span>
-<span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">coef_ivt[work]</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-0.02</span>
-</pre></div>
-</div>
-<p><a class="reference internal" href="../concepts/packages.html#id2"><span class="std std-ref">Projects and packages</span></a> has the rest.</p>
 </section>
 <section id="calibrate-to-your-survey">
 <h2>Calibrate to your survey<a class="headerlink" href="#calibrate-to-your-survey" title="Link to this heading">¶</a></h2>
@@ -499,7 +479,7 @@ mean the same thing.</p>
 <section id="calibrate-to-any-number">
 <h2>Calibrate to any number<a class="headerlink" href="#calibrate-to-any-number" title="Link to this heading">¶</a></h2>
 <p>Some numbers follow from no model's probabilities, such as the share of households where everybody stays at home. They can be
-targets now. choicegraph runs the models again in each pass, counts the number, and learns how strongly each shift moves it.</p>
+targets too. choicegraph runs the models again in each pass, counts the number, and learns how strongly each shift moves it.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../calibration.html#any-number-a-run-gives" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/126a43bac658f85a60278656f80b76be9decc1f0/videos/calibrate-to-any-number.mp4" aria-label="Play the video: Calibrate to any number a run gives, 1:40">
@@ -511,7 +491,7 @@ targets now. choicegraph runs the models again in each pass, counts the number, 
 </section>
 <section id="see-how-far-to-trust-a-calibration">
 <h2>See how far to trust a calibration<a class="headerlink" href="#see-how-far-to-trust-a-calibration" title="Link to this heading">¶</a></h2>
-<p>A calibration can meet every target and still end in a wrong number. Two checks now tell you when.</p>
+<p>A calibration can meet every target and still end in a wrong number. Two checks tell you when.</p>
 <ul class="simple">
 <li><p><strong>How sure is a target?</strong> Put the number of observations behind each row in an <code class="docutils literal notranslate"><span class="pre">n</span></code> column. A row from a few people then pulls less,
 and you are warned.</p></li>
@@ -588,7 +568,7 @@ when it stops early.</p>
 </section>
 <section id="ask-why-about-choices-that-hang-together">
 <h2>Ask why about choices that hang together<a class="headerlink" href="#ask-why-about-choices-that-hang-together" title="Link to this heading">¶</a></h2>
-<p>Some choices are part of a larger one, such as the day that a household's people plan together. <code class="docutils literal notranslate"><span class="pre">explain</span></code> now answers for them too: the
+<p>Some choices are part of a larger one, such as the day that a household's people plan together. <code class="docutils literal notranslate"><span class="pre">explain</span></code> answers for them too: the
 daily activity pattern, joint tours, stops, the hours of tours and trips, and the vehicle taken.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
@@ -596,7 +576,7 @@ daily activity pattern, joint tours, stops, the hours of tours and trips, and th
 <img src="../_static/video/explain-more.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Explain choices that hang together</strong> <span>1:14</span></figcaption></figure>
 </div>
-<p><strong>Try it:</strong> ask about one person's day in a run you made with 0.3 (<a class="reference internal" href="../explain.html#choices-that-hang-together"><span class="std std-ref">more to ask</span></a>).</p>
+<p><strong>Try it:</strong> ask about one person's day in a run of your own (<a class="reference internal" href="../explain.html#choices-that-hang-together"><span class="std std-ref">more to ask</span></a>).</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> base cdap <span class="na">--where</span> person=42
 </pre></div>
 </div>
@@ -611,7 +591,7 @@ sends tours elsewhere. On ActivitySim's example with made-up lots, all 5,000 hou
 <img src="../_static/video/park-and-ride.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Park and ride</strong> <span>1:26</span></figcaption></figure>
 </div>
-<p><strong>Try it:</strong> import your ActivitySim configs again. The import now takes the park and ride settings with it
+<p><strong>Try it:</strong> import your ActivitySim configs. The import takes the park and ride settings with it
 (<a class="reference internal" href="../extensions/activitysim/park-and-ride.html"><span class="std std-doc">how</span></a>).</p>
 </section>
 <section id="also-new">
@@ -619,22 +599,20 @@ sends tours elsewhere. On ActivitySim's example with made-up lots, all 5,000 hou
 <ul class="simple">
 <li><p><strong>A run says at once what is missing</strong>: an input file, the skims or a Python package, with the command that brings it
 (<a class="reference internal" href="../models/inputs.html#say-where-the-files-come-from"><span class="std std-ref">how</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">lint</span></code> finds more mistakes</strong> that used to run without a word and give other results than were meant.</p></li>
-<li><p><strong>A smaller choice log</strong>: 1.34 GB in place of 3.26 GB for the whole Bay Area (<a class="reference internal" href="../concepts/choice-log.html"><span class="std std-doc">what it holds</span></a>).</p></li>
-<li><p><strong>A run in blocks</strong> gives what a run in one piece gives in more cases, and refuses at the start what it cannot do.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">lint</span></code> finds mistakes</strong> that would give other results than you meant.</p></li>
+<li><p><strong>A small choice log</strong>: 1.34 GB for the whole Bay Area (<a class="reference internal" href="../concepts/choice-log.html"><span class="std std-doc">what it holds</span></a>).</p></li>
+<li><p><strong>A run in blocks</strong> refuses at the start what it cannot do.</p></li>
+<li><p><strong>Faults are fixed</strong>, in runs in blocks, the ActivitySim import, estimation, transit and more (<a class="reference internal" href="changelog.html"><span class="std std-doc">every change</span></a>).</p></li>
 <li><p><strong>Cars count to the zone they park in</strong> in the trip matrices (<a class="reference internal" href="../import-activitysim.html#where-a-trip-parks"><span class="std std-ref">how</span></a>).</p></li>
 </ul>
 </section>
-<section id="before-you-update">
-<h2>Before you update<a class="headerlink" href="#before-you-update" title="Link to this heading">¶</a></h2>
+<section id="results-that-can-differ">
+<h2>Results that can differ<a class="headerlink" href="#results-that-can-differ" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p>A calibration may give other shifts than in 0.2, most of all where its targets cannot all be met or its CSV already has an <code class="docutils literal notranslate"><span class="pre">n</span></code> column.</p></li>
+<li><p>Some results differ because a fault is fixed: transit where zones share a stop, two-zone models that sample with <code class="docutils literal notranslate"><span class="pre">via:</span> <span class="pre">alt</span></code>, zones
+that choose among zones, a weighted run with <code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code> in percent, and an estimated nest that holds every alternative.</p></li>
 <li><p>The choice log's <code class="docutils literal notranslate"><span class="pre">margin</span></code> column is empty unless a run asks for it with <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{margin:</span> <span class="pre">true}</span></code>.</p></li>
-<li><p>Your projects read as they did, but look at <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> in your scenarios and in projects that extend another. An entry now keeps the
-<code class="docutils literal notranslate"><span class="pre">rename:</span></code>, <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">python:</span></code> of the one below it. If you left one out on purpose, set it to <code class="docutils literal notranslate"><span class="pre">null</span></code>.</p></li>
-<li><p>To ask about a scheduling model in a run that 0.2 saved, you may have to run it again: <code class="docutils literal notranslate"><span class="pre">explain</span></code> then says so.</p></li>
-<li><p>In a script, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">--from</span></code> now copies the starter. Write <code class="docutils literal notranslate"><span class="pre">--extends</span></code> to extend it, as before.</p></li>
-<li><p>Import ActivitySim configs again, to get park and ride and the parking zones.</p></li>
 </ul>
 <p><a class="reference internal" href="changelog.html"><span class="std std-doc">Every change of 0.3</span></a> has the details.</p>
 </section>
@@ -699,7 +677,6 @@ sends tours elsewhere. On ActivitySim's example with made-up lots, all 5,000 hou
 <li><a class="reference internal" href="#build-a-model-of-your-city-from-open-data">Build a model of your city from open data</a></li>
 <li><a class="reference internal" href="#see-a-household-s-day-on-a-map">See a household's day on a map</a></li>
 <li><a class="reference internal" href="#see-what-people-could-choose">See what people could choose</a></li>
-<li><a class="reference internal" href="#read-and-change-a-project-with-less-to-learn">Read and change a project with less to learn</a></li>
 <li><a class="reference internal" href="#calibrate-to-your-survey">Calibrate to your survey</a></li>
 <li><a class="reference internal" href="#calibrate-to-any-number">Calibrate to any number</a></li>
 <li><a class="reference internal" href="#see-how-far-to-trust-a-calibration">See how far to trust a calibration</a></li>
@@ -710,7 +687,7 @@ sends tours elsewhere. On ActivitySim's example with made-up lots, all 5,000 hou
 <li><a class="reference internal" href="#ask-why-about-choices-that-hang-together">Ask why about choices that hang together</a></li>
 <li><a class="reference internal" href="#park-and-ride">Park and ride</a></li>
 <li><a class="reference internal" href="#also-new">Also new</a></li>
-<li><a class="reference internal" href="#before-you-update">Before you update</a></li>
+<li><a class="reference internal" href="#results-that-can-differ">Results that can differ</a></li>
 </ul>
 </li>
 </ul>
@@ -722,7 +699,7 @@ sends tours elsewhere. On ActivitySim's example with made-up lots, all 5,000 hou
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
