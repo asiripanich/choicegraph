@@ -239,7 +239,7 @@ function Choices({ run, table, column, unit, others, was, write }) {
       setNone(false);
       setEnds(next);
       const [from, to] = [next.from, next.to].map((v) => v.trim() === "" ? null : Number(v.replace(/,/g, "")));
-      write(Number.isNaN(from) || Number.isNaN(to) || from !== null && to !== null && from > to ? "" : between(column, from, to));
+      write(Number.isNaN(from) || Number.isNaN(to) || from !== null && to !== null && from > to ? "" : between(column, from, to, was));
     };
     const [from, to] = [ends.from, ends.to].map((v) => Number(v.replace(/,/g, "")));
     const wrong = Number.isNaN(from) || Number.isNaN(to) || ends.from.trim() && ends.to.trim() && from > to;

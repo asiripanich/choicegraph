@@ -8,9 +8,11 @@ import pytest
 import choicegraph
 from choicegraph.core.choices.rounds import Chain
 from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.panels.columns import _joined
 from choicegraph.core.steps.package_files import load_package
+from choicegraph.core.tables.stack import stack_files
 from choicegraph.core.world.store import World
-from choicegraph.narrow import label_type, narrow, wide_numpy, widen
+from choicegraph.narrow import label_type, narrow, narrow_frame, wide_numpy, widen
 from projects import write_project
 
 
@@ -22,6 +24,17 @@ def test_an_integer_column_takes_the_smallest_type_that_holds_twice_its_range():
     assert narrow(pl.Series([0, 2**40])).dtype == pl.Int64
     assert narrow(pl.Series([1.0, 2.0])).dtype == pl.Float64  # real values stay as they are
     assert narrow(pl.Series([None, None], dtype=pl.Int64)).dtype == pl.Int64  # no values yet
+
+
+def test_an_unsigned_column_is_stored_and_computed_signed():
+    s = pl.Series("n", [1, 2, 300], dtype=pl.UInt64)
+    assert narrow(s).dtype == pl.Int16 and narrow(pl.Series([2**40], dtype=pl.UInt64)).dtype == pl.Int64
+    assert (wide_numpy(s) - wide_numpy(s)[::-1]).tolist() == [-299, 0, 299]  # not 2**64 - 299
+    past = pl.Series([1, 2**63], dtype=pl.UInt64)  # an id that no signed integer holds
+    assert narrow(past).dtype == pl.UInt64 and wide_numpy(past).tolist() == [1, 2**63]
+    assert narrow(past.clear(2)).dtype == pl.Int64  # no values: the type that the column's other parts have
+    assert narrow(past.cast(pl.Int128)).dtype == pl.UInt64
+    assert narrow(pl.Series([-1, 2**63], dtype=pl.Int128)).dtype == pl.Float64
 
 
 def test_widen_gives_int64_and_shares_the_other_columns():
@@ -66,6 +79,52 @@ def test_a_stored_column_is_narrow_and_its_derived_formula_computes_wide(world):
     n100 = world.snapshot().table("things")["n100"]
     assert n100.to_list() == [100, 200, 300]  # an Int8 would give 100, -56, 44
     assert n100.dtype == pl.Int16  # and the derived column is stored narrow too
+
+
+def test_a_difference_of_unsigned_columns_may_be_below_0(world):
+    world.decl.entities["things"].derived["gap"] = "n - x"
+    counts = pl.DataFrame({"n": [1, 2, 3], "x": [3, 2, 1]}, schema={"n": pl.UInt64, "x": pl.UInt64})
+    fresh = World(world.decl)
+    fresh.add("things", counts.with_columns(thing_id=pl.col("n"), tag=pl.lit("a")))
+    assert fresh.snapshot().table("things")["gap"].to_list() == [-2, 0, 2]
+
+
+PAST = 2**63 + 5  # an id that no signed integer holds
+
+
+@pytest.mark.parametrize(
+    "first, second, dtype",
+    [([2, 1], [None, None], pl.Int64), ([7, None], [PAST, 8], pl.UInt64), ([PAST, 8], [None, 7], pl.UInt64)],
+)
+def test_the_parts_of_an_unsigned_column_make_one_that_numpy_reads(world, tmp_path, first, second, dtype):
+    """Polars stacks a signed column and one of UInt64 as 128-bit integers, which NumPy cannot read, or as real numbers."""
+    fresh, files = World(world.decl), []
+    for k, values in enumerate((first, second)):
+        n = pl.Series("n", values, dtype=pl.UInt64)
+        fresh.add(
+            "things", pl.DataFrame({"thing_id": [2 * k + 1, 2 * k + 2], "n": n, "x": [0.5, 1.5], "tag": ["a", "b"]})
+        )
+        files.append(tmp_path / f"{k}.parquet")
+        narrow_frame(n.to_frame()).write_parquet(files[-1])
+    stored = fresh._rows["things"]["n"]
+    assert stored.dtype == dtype and stored.to_list() == [*first, *second]
+    assert len(stored.to_numpy()) == 4
+    stack_files(files, tmp_path / "things.parquet")  # the blocks of a run in blocks
+    assert pl.read_parquet(tmp_path / "things.parquet")["n"].equals(stored)
+    assert _joined([pl.read_parquet(f)["n"] for f in files]).equals(stored)  # a column of the Compare page
+
+
+def test_an_update_beside_an_id_past_the_largest_signed_number_keeps_every_id(world):
+    ids = lambda *n: pl.Series(n, dtype=pl.UInt64)
+    world.update("things", pl.DataFrame({"thing_id": [1, 2, 3], "n": ids(PAST, 2**62 + 1, 7)}))
+    world.update("things", pl.DataFrame({"thing_id": [2], "n": ids(2**62 + 9)}))
+    stored = world._rows["things"]["n"]
+    assert stored.dtype == pl.UInt64 and stored.to_numpy().tolist() == [PAST, 2**62 + 9, 7]
+    world.update("things", pl.DataFrame({"thing_id": [3], "n": [-1]}))  # no type of whole numbers holds both
+    assert world._rows["things"]["n"].dtype == pl.Float64
+    world.update("things", pl.DataFrame({"thing_id": [1, 2], "n": [1, 2]}))
+    world.update("things", pl.DataFrame({"thing_id": [1], "n": ids(PAST)}))
+    assert world._rows["things"]["n"].to_numpy().tolist() == [float(PAST), 2.0, -1.0]
 
 
 def test_a_column_widens_when_a_later_update_needs_it_and_never_truncates(world):
@@ -183,3 +242,30 @@ def test_a_spec_term_a_derived_formula_a_prepare_formula_and_a_python_step_compu
     # age * 100 - 3500 is above 0 for the first two, which an Int8 would wrap around
     assert persons["going"].to_list() == ["go", "go", "stay", "stay"]
     assert not np.isin(["a100", "d100"], persons.columns).any()
+
+
+def test_a_formula_of_a_large_unsigned_id_and_a_count_is_read(tmp_path):
+    data = f"""
+import polars as pl
+
+def build(world, **_):
+    ids = pl.Series([{PAST}, 2**62 + 1, 7], dtype=pl.UInt64)
+    world.add("persons", pl.DataFrame({{"person_id": [1, 2, 3], "cell": ids, "n": [1, 2, 3]}}))
+"""
+    entities = "entities:\n  persons: {key: person_id, attrs: [cell, n], derived: {next: cell + n}}\n"
+    spec = """
+model: go
+unit: persons
+alternatives: [stay, go]
+coefficients: coef.csv
+prepare: {derived: {after: cell + n, least: "min(cell, n)"}}
+utilities:
+  - p.b[alt] * (chooser.after == chooser.next) * (chooser.least - 2.5)
+"""
+    models = {"go.yaml": spec, "coef.csv": "name,index,value,stay,go\nb,,,,100\n"}
+    write_project(tmp_path, data, entities, "  - model: models/go.yaml\n    as: going\n", models)
+    cg = choicegraph.open(tmp_path)
+    cg.simulate()
+    persons = cg.view("persons")
+    assert persons["next"].to_numpy()[2] == 10
+    assert persons["going"].to_list() == ["stay", "stay", "go"]

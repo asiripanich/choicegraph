@@ -91,14 +91,14 @@ def folder() -> Path:
 
 
 def prune_kernels(now: float | None = None) -> list[str]:
-    """Remove generated kernels not loaded for STALE_DAYS days: the source (its time is
-    set when it is loaded), its lock and Numba's files for it. Gives the names removed."""
+    """Remove generated kernels not loaded for STALE_DAYS days: the source (a load sets
+    the time it was last read), its lock and Numba's files for it. Gives the names removed."""
     here = folder()
     limit = (time.time() if now is None else now) - STALE_DAYS * 86400
     gone = []
     for source in (here / "kernels").glob(f"{PREFIX}*.py"):
         try:
-            if source.stat().st_mtime >= limit:
+            if source.stat().st_atime >= limit:
                 continue
             for kept in [*(here / "numba").rglob(f"{source.stem}.*"), *source.parent.glob(f"{source.stem}.*")]:
                 kept.unlink(missing_ok=True)

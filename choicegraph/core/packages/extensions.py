@@ -212,7 +212,8 @@ class Kind:
     reason (a short text, "shadow pricing") or None. Every kind says it, with `meets=never`
     when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.
     `summed` says that `run` adds up what they meet over with `step.team`, so that several processes can run the step
-    together, each on its share of the households; without it the step, and those before it, run in one process.
+    together, each on its share of the households; without it, or when the choosers have no households (firms), the
+    step, and those before it, run in one process.
 
     `micro` says why the kind needs one choice for each chooser ("each stop starts where the one before ended"), or is a
     function of the model and the options that does ("" when it doesn't): a fractional run is refused before it starts.
@@ -334,6 +335,8 @@ class ExtensionStep:
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
     `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a
     run in blocks runs any other step once in each block, on that block's households alone. `summed` is a Kind's too.
+    `runs_models`: it runs the models of other steps in a sandbox, those its with: names or any of them, which read
+    columns that `reads` does not name.
     `micro` says why the step needs one choice for each chooser, so that a fractional run is refused before it starts.
     `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables).
     `libraries` are the Python packages it needs beside those of its extension (`Library`)."""
@@ -349,6 +352,7 @@ class ExtensionStep:
     rest: str = ""
     meets: Callable[[dict[str, Any]], str | None] | None = None
     summed: bool = False
+    runs_models: bool = False
     libraries: tuple[Library, ...] = ()
     micro: str = ""
 

@@ -44,7 +44,7 @@ from .no_alternative import BlankUtilities, NoAlternative, blank_availability
 from .rng import PARALLEL_PICK_MIN, StepStream, alt_keys, sample_rows, tally
 from .shadow import ShadowPrices
 from .spec import SAMPLE_METHODS, ChoiceModel
-from .spec_tree import ALT, SKIM_NS, Expr, Ref
+from .spec_tree import ALT, SKIM_NS, Expr, Ref, of_alternative
 from .twozone import TwoZoneSkims
 
 if TYPE_CHECKING:
@@ -54,7 +54,6 @@ BLOCK_MB = 64  # working memory of one block of choosers who draw by large zones
 SAMPLE_BLOCK_MB = 128  # the same when NumPy computes the utilities of every zone; also what a run keeps of them
 SAMPLE_FUSED_ROWS = 1 << 15  # groups of like choosers the sample kernel draws for at a time: its memory is theirs
 MOST_CORRECTION = 60.0  # the correction for a sample goes no higher, as in ActivitySim
-_PLACE = ("dest", "alt")  # columns of a small zone
 # the sample model's rows kept from one chunk of choosers to the next (keeping_sample_rows)
 _SAMPLE_ROWS: ContextVar[dict | None] = ContextVar("sample_rows", default=None)
 
@@ -89,7 +88,7 @@ def split(spec: ChoiceModel, skims: TwoZoneSkims) -> Split | str:
 
     def side(expr: Expr) -> str | None:
         large = [r for r in expr.refs if r.ns in SKIM_NS]
-        small = [r for r in expr.refs if r.ns in _PLACE]
+        small = [r for r in expr.refs if of_alternative(r, spec.od)]
         pairs = [r for r in large if r.skim in skims.small.pairs]
         if pairs:
             return f"{pairs[0]} is a skim between pairs of small zones"
@@ -521,7 +520,7 @@ class _Sampling:
         for coef, expr in parts.small:
             refs |= expr.refs | (sampler.spec.effective[coef].refs if coef is not None else frozenset())
         refs |= parts.small_available.refs if parts.small_available is not None else frozenset()
-        codes = [by_large.factor(r)[1] for r in sorted(refs, key=str) if r.ns not in _PLACE]
+        codes = [by_large.factor(r)[1] for r in sorted(refs, key=str) if not of_alternative(r, sampler.spec.od)]
         if self.prices is not None:
             codes.append(self.prices[1][rows])
         codes.append(np.zeros(choosers.height, np.int64))

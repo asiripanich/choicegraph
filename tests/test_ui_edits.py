@@ -7,14 +7,17 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+import yaml
 
 import choicegraph
-from choicegraph.ui.changes import changes_between
+from choicegraph.engine import load_coefficients
+from choicegraph.ui.changes import changes_between, without
 from choicegraph.ui.edits import EditError, edit_rows, edit_terms
 from choicegraph.ui.model import read_rows
 from choicegraph.ui.server import App
+from choicegraph.ui.step_edits import entry_value
 from choicegraph.ui.workspace import Workspace
-from citydata import copy_city
+from citydata import copy_city, copy_with_destination
 
 SPEC = """\
 model: m
@@ -49,6 +52,14 @@ def test_set_term_replaces_only_that_terms_lines_and_keeps_comments():
 def test_a_term_that_would_not_read_back_plainly_is_written_as_a_block():
     out = edit_terms(SPEC, "set_term", 0, "p.asc[alt] * where(x, 'a: b', 1)", expect=None)
     assert "  - >-\n    p.asc[alt] * where(x, 'a: b', 1)\n" in out
+
+
+def test_a_term_keeps_the_spaces_of_a_text_in_quotes():
+    out = edit_terms(SPEC, "set_term", 2, "p.b_x  * (chooser.band == '20  to 30')", expect=None)
+    assert "  - p.b_x * (chooser.band == '20  to 30')  # per x\n" in out
+    again = edit_terms(out, "set_term", 2, "p.b_x", expect="p.b_x * (chooser.band == '20  to 30')")
+    assert "  - p.b_x  # per x\n" in again
+    assert entry_value("chooser.band  == '20  to 30'", words=True) == "chooser.band == '20  to 30'"
 
 
 def test_add_and_delete_term():
@@ -125,6 +136,29 @@ def test_a_value_for_a_column_the_csv_lacks_adds_it_before_note_and_keeps_commen
 
 
 @pytest.mark.parametrize(
+    "note", ['"per dollar\nof 2015"', '"per dollar\n# of 2015"', '"per dollar\u2028of 2015"', 'per dollar\n# say,"so']
+)
+def test_a_row_below_a_note_with_a_line_break_is_edited_as_any_other(tmp_path, note):
+    """Alt+Enter in a cell of Excel: a run reads the two lines of the note as one row. A quote in a comment opens none."""
+    file = tmp_path / "m.csv"
+    text = CSV.replace("per dollar", note) + "b_time,,,-0.02,,\n"
+    file.write_text(text, encoding="utf-8")
+    was, (*_, row) = load_coefficients(file), read_rows(file)[1]
+    assert row.key == "b_time"
+
+    out = edit_rows(text, "set_cells", row.line, row.key, {"c": "2"})  # a column that the CSV lacks
+    file.write_text(out, encoding="utf-8")
+    new = load_coefficients(file).join(was, on=["name", "index", "value", "alt"], how="anti")
+    assert new.rows() == [("b_time", "", 2.0, "c")]
+    (change,) = changes_between(text, out, ".csv")
+    assert (change.name, change.now) == ("b_time", "2")
+    assert edit_rows(text, "delete_row", row.line, row.key, {}) == text.removesuffix("b_time,,,-0.02,,\n")
+    out = edit_rows(text, "set_cells", row.line, row.key, {"a": "-0.03"})
+    assert out == text.replace("-0.02", "-0.03")
+    assert without(text, out, ".csv", [c.id for c in changes_between(text, out, ".csv")]) == text
+
+
+@pytest.mark.parametrize(
     ("op", "line", "expect", "values", "match"),
     [
         ("set_cells", 4, "b_cost", {"value": "cheap"}, "not a number"),
@@ -187,6 +221,18 @@ def test_a_term_and_the_rows_of_its_new_coefficient_are_one_edit(child):
 
     ws.undo({"all": True})
     assert not own.exists()
+
+
+def test_an_edit_does_not_parse_the_models_that_it_leaves_as_they_are(tmp_path, monkeypatch):
+    """A project has some fifty of them, and the answer to every typed number would wait for it."""
+    ws = Workspace(copy_with_destination(tmp_path / "city"))
+    ws.state()
+    parsed, load = [], yaml.load
+    monkeypatch.setattr(yaml, "load", lambda text, *a, **k: parsed.append(text) or load(text, *a, **k))
+    cell = {"line": 5, "expect": "b_cost", "column": "value", "value": "-0.9"}
+    assert ws.edit("travel.tour_mode", None, "set_cells", {"cells": [cell]})["changes"]["total"] == 1
+    assert any("model: tour_mode" in text for text in parsed)
+    assert not any("model: tour_destination" in text for text in parsed)
 
 
 def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copies_away(child):

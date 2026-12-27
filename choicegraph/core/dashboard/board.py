@@ -45,7 +45,7 @@ from ..panels.index import Index, Table
 from ..panels.levels import Level, above, levels
 from ..panels.panels import Panel, Panels, panels
 from ..saved import runs as saved_runs, seeds, study_runs
-from ..saved.beside import OtherPeople, other_people, told_differently
+from ..saved.beside import OtherPeople, other_people, retyped, told_differently, types_in_all
 from ..saved.results import Results
 from ..saved.study_ranges import FEW as FEW_DRAWS
 from ..settings import extends, segments
@@ -619,20 +619,29 @@ def _panels(
         every = [seen.tables.get(name) for seen in own]
         every += [tables.get(name) for side in sides for pair in side.pairs for tables in pair]
         narrowed = any(t is not None and t.narrowed for t in every)
-        base = [t for seen in own if (t := usable(seen.tables.get(name), narrowed)) is not None]
+        whole = written(top.folder, panel) if panel.summary.kind == "python" else None
+        ranged = [of[name] for side in sides for of in (side.ranges, side.of_value) if name in of]
+        frames = [*(t.frame for t in every if t is not None), *ranged, *([] if whole is None else [whole])]
+        types = types_in_all(frames)
+        base = [t for seen in own if (t := usable(seen.tables.get(name), narrowed, types)) is not None]
         columns = []
         gone = {} if base else {called: _why(name, [seen.tables for seen in own])}
         for side in sides:
             theirs = side.panels.shown.get(name)
-            pairs = [(usable(a.get(name), narrowed), usable(b.get(name), narrowed)) for a, b in side.pairs]
+            pairs = [
+                (usable(a.get(name), narrowed, types), usable(b.get(name), narrowed, types)) for a, b in side.pairs
+            ]
             if theirs is None or all(b is None for _, b in pairs):
                 gone[side.run] = _why(name, [b for _, b in side.pairs])
                 continue
             same = _same_columns([*base, *(t for pair in pairs for t in pair if t is not None)])
             if same and alike(panel, theirs):
                 nests = f"{name}/groups"
-                ranges, of_value = ((of.get(name), of.get(nests)) for of in (side.ranges, side.of_value))
-                columns.append(Column(side.name, pairs, *ranges, side.of_change, *of_value))
+                ranges, of_value = (
+                    {n: retyped(of[n], types) for n in (name, nests) if n in of} for of in (side.ranges, side.of_value)
+                )
+                its = ranges.get(name), ranges.get(nests), side.of_change, of_value.get(name), of_value.get(nests)
+                columns.append(Column(side.name, pairs, *its))
             elif name not in unlike.setdefault(side.run, []):
                 unlike[side.run].append(name)
         tables = base or [b for c in columns for _, b in c.pairs if b is not None]
@@ -644,7 +653,7 @@ def _panels(
         for run, why in gone.items():
             if why:
                 lacks.setdefault((run, why), []).append(name)
-        whole = written(top.folder, panel) if panel.summary.kind == "python" else None
+        whole = None if whole is None else retyped(whole, types)
         shown.append(Shown(panel, about(decl), keys_for(panel, tables, whole), base, columns))
     notes = [(run, f"no {', '.join(names)}: {why}") for (run, why), names in lacks.items()]
     for run, names in unlike.items():

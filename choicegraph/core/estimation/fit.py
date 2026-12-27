@@ -65,6 +65,9 @@ DONE = 1e-8  # the log-likelihood a step still promises, in choosers of average 
 # of one (a constant of -70 no one is expected to take) its own unit would be too small for any damping to hold the step
 LEAST_UNIT = 1e-3
 SHORT = 2  # steps to a tenth of itself, each of little gain, after which a cost is taken to be on its way past its limit of 0
+# how far the last step may still move the utilities that a coefficient is in, before the fit asks whether it grows for
+# ever: then a step moves them by 1 or more, and at a top by their error times the root of DONE
+STILL_MOVES = 0.01
 LOG_STEP = 2.0  # the furthest the log of a weight goes in one step
 NEAR = 1.0  # the same promise, below which the fit is near the top
 LEAST_SCALE = 0.01  # a nest's scale stops here: below it only the best of the nest counts
@@ -111,15 +114,17 @@ class Choosers:
 
     def evaluate(self, x: np.ndarray, second: bool = False, straight: np.ndarray | None = None) -> Point:
         """The log-likelihood at x, its gradient, the expected information, and the scores by household; with second,
-        minus the second derivatives as well, straight marking the parameters whose products they leave out."""
+        minus the second derivatives as well, straight marking the parameters whose products they leave out. A plain logit
+        whose utilities are linear in the parameters has them in any case: they are what is expected."""
         raise NotImplementedError
 
     def equal_shares(self) -> float:
         """The log-likelihood when everyone takes each alternative they have with the same chance."""
         raise NotImplementedError
 
-    def support(self, x: np.ndarray) -> Support:
-        """How many choosers each parameter can be told from, with the parameters at x."""
+    def support(self, x: np.ndarray, scales: bool = True) -> Support:
+        """How many choosers each parameter can be told from, with the parameters at x. scales: whether those of the
+        nests are asked about too, which takes a look at the likelihood."""
         raise NotImplementedError
 
     def scales(self) -> list[tuple[int, float, int, float]]:
@@ -207,6 +212,10 @@ class Choosers:
             for j, *those in set(zip(which.tolist(), *(b.tolist() for b in by))):
                 if j >= 0:
                     yield j, tuple(b for b in those if b >= 0)
+
+    def _linear(self) -> bool:
+        """Whether every coefficient that is fitted is one parameter, so that `_bend` has nothing to add."""
+        return all(self._text.get(id(self._trees[k])) == text for k, text, _ in self.reads)
 
     def _bend(
         self, curvature: np.ndarray, residual: np.ndarray, x: np.ndarray, straight: np.ndarray | None = None
@@ -372,8 +381,10 @@ class Data(Choosers):
             first = last
 
     def evaluate(self, x: np.ndarray, second: bool = False, straight: np.ndarray | None = None) -> Point:
-        N = self.n_parameters
-        out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [], [np.zeros(self.J)])
+        N, plain, linear = self.n_parameters, len(self.nests) == 1, self._linear()
+        out = Point(0.0, np.zeros(N), np.zeros((N, N)), None, [], [np.zeros(self.J)])
+        if second and not plain:
+            out.curvature = np.zeros((N, N))
         residual = np.zeros((len(self.names), len(self.patterns)))  # d log-likelihood / d coefficient
         moving = [self._scale(q)[0] for q in range(len(self.nests))] if self.n else []
         for first, last, here, V, dV, scales in self._chunks(x):
@@ -385,7 +396,7 @@ class Data(Choosers):
             value: list[np.ndarray] = [np.empty(0)] * len(self.nests)
             mu = [np.ones(last - first) if s is None else s for s in scales]
             for q, nest in enumerate(self.nests):  # from the innermost nests up
-                whole = len(nest.members) == self.J and not nest.nests
+                whole = not nest.nests and np.array_equal(nest.members, np.arange(self.J))  # V as it is, in its order
                 value[q] = V if whole else np.column_stack([V[:, nest.members], *[iv[c] for c in nest.nests]])
                 d = dV if whole else np.concatenate([dV[:, nest.members], *[slope[c][:, None] for c in nest.nests]], 1)
                 A = value[q] / mu[q][:, None]
@@ -440,7 +451,7 @@ class Data(Choosers):
             score *= w[:, None]
             out.gradient[here] += score.sum(axis=0)
             out.scores.append((self.households[first:last], here, score))
-            if out.curvature is not None and self.reads:
+            if second and not linear:
                 R = np.zeros((last - first, self.J))
                 for q, nest in enumerate(self.nests):
                     R[:, nest.members] = into[q][:, : len(nest.members)]
@@ -448,14 +459,16 @@ class Data(Choosers):
                 cell, k = self.x_cell[a:b] - first * self.J, self.x_of[a:b]
                 r = cell // self.J
                 np.add.at(residual, (k, self.pattern[first:last][r]), self.x[a:b] * R.ravel()[cell] * w[r])
-        if out.curvature is not None:
+        if plain and (second or linear):
+            out.curvature = out.information.copy()
+        if out.curvature is not None and not linear:
             self._bend(out.curvature, residual, x, straight)
         return out
 
     def equal_shares(self) -> float:
         return float(-(self.weight @ np.log(np.bincount(self.cell // self.J, minlength=self.n))))
 
-    def support(self, x: np.ndarray) -> Support:
+    def support(self, x: np.ndarray, scales: bool = True) -> Support:
         out = Support.none(self.n_parameters)
         for first, last, here, V, dV, _ in self._chunks(x):
             if not len(here):
@@ -472,9 +485,9 @@ class Data(Choosers):
             out.spread[here] += ((top - low) ** 2 * w).sum(axis=0)
             out.chosen[here] += (mine * w).sum(axis=0)
         # a scale adds nothing to a utility: its choosers are told by which way it would make their choice likelier
-        scales = [j for j in {self._scale(q)[0] for q in range(len(self.nests))} if j >= 0] if self.n else []
-        for _, here, score in self.evaluate(x).scores if scales else ():
-            for j in np.intersect1d(scales, here):
+        those = [j for j in {self._scale(q)[0] for q in range(len(self.nests))} if j >= 0] if scales and self.n else []
+        for _, here, score in self.evaluate(x).scores if those else ():
+            for j in np.intersect1d(those, here):
                 says = score[:, np.searchsorted(here, j)]
                 out.up[j] += (says > ROUNDING).sum()
                 out.down[j] += (says < -ROUNDING).sum()
@@ -516,7 +529,7 @@ class Point:
     value: float
     gradient: np.ndarray
     information: np.ndarray  # expected
-    curvature: np.ndarray | None  # minus the second derivatives
+    curvature: np.ndarray | None  # minus the second derivatives, where they were asked for or cost nothing
     scores: list[tuple[np.ndarray, np.ndarray, np.ndarray]]  # (household, parameters, score) of each chunk
     # by bundle, the sum over its choosers of weight x the chance of each of Data.alternatives; none for Zones
     shares: list[np.ndarray] = field(default_factory=list)
@@ -566,8 +579,7 @@ def evaluate(
         out.value += p.value
         out.gradient += p.gradient
         out.information += p.information
-        if out.curvature is not None and p.curvature is not None:
-            out.curvature += p.curvature
+        out.curvature = None if out.curvature is None or p.curvature is None else out.curvature + p.curvature
         # a chooser of no household has a number below 0: another in each bundle
         below = min((int(h.min()) for h, _, _ in out.scores), default=0)
         out.scores += [(np.where(h < 0, h + min(below, 0), h), here, score) for h, here, score in p.scores]
@@ -749,10 +761,11 @@ def fit(
     logs: np.ndarray | None = None,
     max_steps: int = 100,
     say: Callable[[str], None] = lambda text: None,
+    at: Point | None = None,
 ) -> Fitted:
     """The values of the parameters of `free`, from x and within [lo, hi], that make the choices of the bundles most
-    likely. The others stay at x. logs: those above 0 that are looked for by their logs. Raises ScaleOrder when the
-    nests' scales are not in order at x."""
+    likely. The others stay at x. logs: those above 0 that are looked for by their logs. at: the likelihood at x, where it
+    is known. Raises ScaleOrder when the nests' scales are not in order at x."""
     x, free = np.asarray(x, float).copy(), np.asarray(free, bool)
     logs = np.zeros(len(x), bool) if logs is None else np.asarray(logs, bool) & free
     low, high, pairs = _in_order(data, x, np.where(free, lo, x), np.where(free, hi, x), free)
@@ -784,6 +797,11 @@ def fit(
         to[v] = x[v] + move[v] * x[c] / to[c]
         return _within(to, low, high, pairs)
 
+    def bent(at: Point) -> np.ndarray:
+        """What a step solves: the second derivatives, where they are there and bend down, or what is expected of them."""
+        there = at.curvature
+        return at.information if there is None or not _bends_down(there, low < high) else there
+
     def held_up(x: np.ndarray, to: np.ndarray) -> np.ndarray:
         """Those of `keeps` that a step takes as near their limit of 0 as it may."""
         return keeps[(x[keeps] != 0) & (np.abs(to[keeps]) < 0.1001 * np.abs(x[keeps]))]
@@ -804,9 +822,9 @@ def fit(
         return out
 
     x, low, high = log(x), log(low), log(high)
-    first, now = x, look(x)
+    first, now = x, look(x) if at is None or logs.any() else at
     left_0: set[int] = set()  # the costs that `leave_0` took away from 0: once each
-    start, damp, converged, steps = now.value, 0.0, False, 0
+    start, damp, converged, steps, last = now.value, 0.0, False, 0, np.zeros(len(x))
     average = sum(float(d.weight.sum()) for d in data) / sum(d.n for d in data)
     H, newton = now.information, False
     short = np.zeros(len(x), np.int64)  # how often each stopped short of its limit of 0 since it last left it
@@ -818,7 +836,7 @@ def fit(
         # at 0 whatever is read only times this one has no slope, which looks like the top: stop short of it
         near_low[keeps] = np.where(x > 0, np.maximum(low, x / 10), low)[keeps]
         near_high[keeps] = np.where(x < 0, np.minimum(high, x / 10), high)[keeps]
-        move = _step(H, now.gradient, x, near_low, near_high, 0.0, pairs)
+        move = last = _step(H, now.gradient, x, near_low, near_high, 0.0, pairs)
         promised = float(now.gradient @ move) / average
         if abs(promised) < DONE:
             short[held_up(x, x + move)] = SHORT
@@ -857,10 +875,9 @@ def fit(
         x, now = there, then
         damp = damp / 10 if damp > 1e-6 else 0.0
         if not newton and promised < NEAR and not 0.4 < gave / promised < 0.6:
-            newton, now = True, look(x, True, straight)
-        bends = now.curvature if newton else None
-        H = now.information if bends is None or not _bends_down(bends, low < high) else bends
-    end = look(x, second=True)
+            newton, now = True, now if now.curvature is not None else look(x, True, straight)
+        H = bent(now) if newton else now.information
+    end = now if now.scores and now.curvature is not None and not straight.any() else look(x, second=True)
     assert end.curvature is not None
     N = len(x)
     limit = free & ((x <= low) | (x >= high))
@@ -885,8 +902,8 @@ def fit(
     if len(told):
         T, H = T[:, told], H[np.ix_(told, told)]
         d = np.sqrt(np.diag(H))
-        C = H / np.outer(d, d)
-        size, vectors = np.linalg.eigh(C)
+        scaled = H / np.outer(d, d)
+        size, vectors = np.linalg.eigh(scaled)
 
         def peak(way: np.ndarray, h: float) -> bool:
             """Whether the likelihood falls on both sides, two errors away along `way`, whose information is h: by about
@@ -900,19 +917,40 @@ def fit(
             if not scales & set(out.weak) and not peak(T @ (vectors[:, 0] / d), size[0]):
                 out.flat[out.weak[0]] = out.weak[1:]  # they run away together
                 out.weak = []
-        half = np.linalg.solve(C, (T.T @ middle @ T) / np.outer(d, d))
-        cov = np.linalg.solve(C, half.T) / np.outer(d, d)
+        half = np.linalg.solve(scaled, (T.T @ middle @ T) / np.outer(d, d))
+        cov = np.linalg.solve(scaled, half.T) / np.outer(d, d)
         groups = out.households
         stretch = np.where(logs, out.x, 1.0)
         out.cov = (T @ cov @ T.T) * (groups / max(groups - 1, 1)) * np.outer(stretch, stretch)
         known = T.any(axis=1)
         out.se[known] = np.sqrt(np.maximum(np.diag(out.cov)[known], 0.0))
-        support = sum((s.support(out.x) for s in data[1:]), data[0].support(out.x))
+        support = sum((s.support(out.x, scales=False) for s in data[1:]), data[0].support(out.x, scales=False))
         mean = support.spread * stretch**2 / np.maximum(support.reached, 1)
 
         out.loose = [
             int(j) for j, h in zip(alone[told], np.diag(H)) if 4 * h < mean[j] and not peak(np.eye(1, N, j)[0], h)
         ]
+        # Several can settle the choices between them, for ever better as they grow, though each has its peak while the
+        # others stay. Then the last step promises nothing and yet moves the utilities, and so do the steps after it.
+        units = np.sqrt(mean / average)  # how far a step of 1 moves the utilities, whatever the unit of the weights
+        moves = np.abs(last) * units
+        grow = [int(j) for j in np.argsort(-moves) if moves[j] > STILL_MOVES and j not in out.loose]
+        if converged and not out.flat and len(grow) > 1:
+
+            def ahead(x: np.ndarray, at: Point) -> np.ndarray:
+                """The step from x by the second derivatives: near a top each is far shorter than the one before. A step by
+                what is expected of them can be nearly as long."""
+                return _step(bent(at), at.gradient, x, low, high, 0.0, pairs)
+
+            one = ahead(x, now if now.curvature is not None else look(x, True, straight))
+            there = go(x, one)
+            two = ahead(there, look(there, True, straight))
+            if (np.abs(two) * units)[grow].max() > 0.75 * (np.abs(one) * units)[grow].max():
+                # those of another segment may grow too, but apart from these: name the ones it moves with
+                d = np.sqrt(np.maximum(np.diag(end.curvature), 0.0))
+                tied = np.abs(end.curvature[grow[0]]) > 0.1 * d[grow[0]] * d
+                out.flat[grow[0]] = [j for j in grow[1:] if tied[j]] or grow[1:]
+                out.weak = []
     return out
 
 

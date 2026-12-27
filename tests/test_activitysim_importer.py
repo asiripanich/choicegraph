@@ -6,13 +6,21 @@ import ast
 import numpy as np
 import polars as pl
 import pytest
+import yaml
 
 from choicegraph.core.tables.expr import to_polars
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.extensions.activitysim.importer import cdap, escorting, segments as asim_segments, spec as imp, ties
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
-from choicegraph.extensions.activitysim.importer.configs import Configs, cut_rows, expression_rows, header, read_table
+from choicegraph.extensions.activitysim.importer.configs import (
+    Configs,
+    cut_rows,
+    expression_rows,
+    header,
+    read_numbers,
+    read_table,
+)
 from choicegraph.extensions.activitysim.importer.periods import Periods
 from choicegraph.extensions.activitysim.importer.translator import CALLS, ImportError_, Translator
 from choicegraph.extensions.activitysim.importer.vehicles import Fleet
@@ -41,6 +49,11 @@ def _coefficients(coefs, template=None):
     if isinstance(coefs, Coefficients):
         return coefs
     return Coefficients(dict(coefs), template or {}, "chooser.purpose" if template else None)
+
+
+def test_a_column_of_numbers_may_be_whole_in_a_hundred_rows_before_one_that_is_not(tmp_path):
+    (tmp_path / "fleet.csv").write_text("age,range\n" + "1,300\n" * 100 + "NA,212.5\n")
+    assert read_numbers(tmp_path / "fleet.csv")["range"].to_list() == [300.0] * 100 + [212.5]
 
 
 def test_a_row_is_a_term_and_its_cells_a_csv_row(tmp_path):
@@ -249,9 +262,107 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
     assert any(u.startswith("p.fixed_0_5[purpose]") for u in utilities)
 
 
+def _merged(**utilities: list[str]) -> tuple[list[str], dict[tuple[str, str], float]]:
+    """The merged terms of segments whose coefficients a, b, a_1 and a_2 are 1, 2, 3 and 4, and the merged values."""
+    table = pl.DataFrame({"name": ["a", "b", "a_1", "a_2"], "index": [""] * 4, "value": [1.0, 2.0, 3.0, 4.0]})
+    specs = {segment: {"utilities": terms} for segment, terms in utilities.items()}
+    got, values, _ = asim_segments.merge(specs, dict.fromkeys(specs, table), "chooser.purpose")
+    return got, {(name, index): value for name, index, value in values.select("name", "index", "value").rows()}
+
+
+def test_a_row_given_twice_in_one_segment_adds_twice_there():
+    terms, values = _merged(work=["p.a * x", "p.b * y", "p.a * x"], shop=["p.a * x"])
+    assert terms == ["p.a_1[purpose] * x", "p.b[purpose] * y", "p.a_2[purpose] * x"]
+    assert (values["a_1", "work"], values["a_2", "work"]) == (1.0, 1.0)
+    assert (values["a_1", "shop"], values["a_2", "shop"]) == (1.0, 0.0)
+
+
+def test_the_numbered_name_of_a_merged_term_is_no_other_terms():
+    terms, values = _merged(work=["p.a * x", "p.a_2 * z"], shop=["p.a * y", "p.a_1 * z"])
+    assert terms == ["p.a_3[purpose] * x", "p.a_2[purpose] * z", "p.a_4[purpose] * y", "p.a_1[purpose] * z"]
+    assert (values["a_2", "work"], values["a_3", "work"], values["a_4", "shop"]) == (4.0, 1.0, 1.0)
+
+
+@pytest.mark.parametrize(
+    "term, name, merged",
+    [
+        ("2e-05 * x", "fixed_2em05", "p.fixed_2em05[purpose] * x"),
+        ("-1e+20 * x", "fixed_m1e20", "p.fixed_m1e20[purpose] * x"),
+        ("0.5", "fixed_0_5", "p.fixed_0_5[purpose]"),
+    ],
+)
+def test_any_number_can_be_the_coefficient_of_a_segments_term(term, name, merged):
+    terms, values = _merged(work=[term], shop=["p.a"])
+    assert terms == [merged, "p.a[purpose]"]
+    assert values[name, "work"] == float(term.split(" ")[0]) and values[name, "shop"] == 0
+
+
+@pytest.mark.parametrize("asim", ["@df.mode ==  'Walk  Local'", "mode == 'Walk  Local'", "mode ==\n 'Walk  Local'"])
+def test_a_text_keeps_its_spaces(asim):
+    assert _t(asim) == "chooser.mode == 'Walk  Local'"
+
+
+def test_a_spec_is_written_as_pyyaml_writes_it_and_reads_back():
+    """By libyaml's emitter, where PyYAML has it, which is several times as fast."""
+    long = " + ".join(f"p.coef_{i} * chooser.time_{i}" for i in range(9))
+    body = {"model": "m", "keys": {"a": [1, "2", None, True]}, "utilities": ["p.asc[alt]", "a: b # c", 2e-05, 0]}
+    assert imp.dump_yaml(body) == yaml.dump(body, sort_keys=False, width=110)
+    text = imp.dump_yaml({**body, "utilities": [long, "chooser.mode == 'Zürich  😀'"]})
+    assert f"utilities:\n- |-\n  {long}\n- " in text  # a long formula is a block of its own
+    assert yaml.safe_load(text)["utilities"] == [long, "chooser.mode == 'Zürich  😀'"]
+
+
 def test_isna_and_notna_are_isnull():
     assert _t("df.parking_hourly.isna()") == "isnull(chooser.parking_hourly)"
     assert _t("df.parking_hourly.notna()") == "not isnull(chooser.parking_hourly)"
+
+
+@pytest.mark.parametrize(
+    "row, holds",
+    [
+        ("df.hours < 30", [0, 1, 0, 0]),
+        ("df.hours != 40", [0, 1, 1, 1]),
+        ("df.hours.fillna(0) < 30", [0, 1, 1, 1]),
+        ("np.where(df.age > 30, df.hours, 0) < 30", [0, 1, 0, 1]),
+        ("((df.hours > 30) * 1) == 0", [0, 1, 1, 1]),
+        ("(df.hours > 30) == (df.age > 30)", [1, 1, 0, 1]),
+        ("df.half < 15", [0, 1, 0, 0]),  # columns that the model's own preprocessor makes
+        ("df.half != 20", [0, 1, 1, 1]),
+        ("(df.half < 15) | (df.half * 2 > 30)", [1, 1, 0, 0]),
+        ("df.short", [0, 1, 0, 0]),
+        ("~df.short & (df.half.fillna(0) < 15)", [0, 0, 1, 1]),
+        ("df.paid == 1", [0, 1, 1, 1]),
+    ],
+)
+def test_a_999_row_that_compares_a_blank_closes_what_it_closes_in_pandas(tmp_path, row, holds):
+    (tmp_path / "s.csv").write_text(f'Label,Description,Expression,car,bus\nutil_off,,"@{row}",,-999\n')
+    given = {"blanks": {"hours"}, "chosen": {"free"}}  # free: a no where it is a blank
+    given["derived"] = {"half": "chooser.hours / 2", "short": "half < 15", "paid": "chooser.free == False"}
+    got = imp.import_spec(read_table(tmp_path / "s.csv"), _coefficients({}), model="m", unit="persons", **given)
+    columns = {"age": [50, 20, 50, 20], "hours": [40.0, 20.0, None, None], "free": [True, False, None, None]}
+    persons = pl.DataFrame({"id": range(4), **columns})
+    bound = compile_model(parse_spec(got.yaml), got.coefficients).bind(
+        DataContext({"persons": persons}, {"persons": "id"}, {})
+    )
+    assert (~bound.avail[:, 1]).tolist() == [h == 1 for h in holds]
+
+
+def test_a_term_reads_a_column_of_a_preprocessor_that_asks_for_a_no_as_activitysim_does(tmp_path):
+    """free is a yes or no that a model gives its choosers only: a blank here for everyone else, and False there."""
+    derived = {
+        "pays": "(chooser.free == False) * 1",
+        "paid": "where(chooser.free == 0, 1, 0)",
+        "not_free": "not chooser.free",
+        "twice": "pays * 2",
+    }
+    rows = "".join(f"util_{name},,{name},1,\n" for name in derived)
+    (tmp_path / "s.csv").write_text("Label,Description,Expression,car,bus\n" + rows)
+    sheet, given = read_table(tmp_path / "s.csv"), {"chosen": {"free"}, "derived": derived}
+    got = imp.import_spec(sheet, _coefficients({}), model="m", unit="persons", **given)
+    persons = pl.DataFrame({"id": [1, 2, 3], "free": [True, False, None]})
+    data = DataContext({"persons": persons}, {"persons": "id"}, {})
+    utilities = compile_model(parse_spec(got.yaml), got.coefficients).bind(data).utilities()
+    assert utilities[:, 0].tolist() == [0, 5, 5]
 
 
 def test_pandas_eval_precedence_joins_whole_comparisons():
@@ -259,6 +370,29 @@ def test_pandas_eval_precedence_joins_whole_comparisons():
     assert _t("ptype == 1 & work_from_home") == "chooser.ptype == 1 and chooser.work_from_home"
     with pytest.raises(ImportError_, match="work on their bits"):  # an @ row keeps Python's: 1 & x comes first
         _t("@df.ptype == 1 & df.work_from_home")
+
+
+@pytest.mark.parametrize(
+    "asim, ours",
+    [
+        ("~(adult & ptype == 1)", "not (chooser.adult and chooser.ptype == 1)"),
+        ("not (adult | ptype == 7)", "not (chooser.adult or chooser.ptype == 7)"),
+        ("(adult & ptype == 5) * 2", "(chooser.adult and chooser.ptype == 5) * 2"),
+        ("adult & (1 + (ptype == 1 & adult) > 1)", "chooser.adult and 1 + (chooser.ptype == 1 and chooser.adult) > 1"),
+        ("adult and ptype == 1 & student", "(chooser.adult and chooser.ptype == 1) and chooser.student"),
+        ("adult & not ptype == 1", "chooser.adult and (not chooser.ptype == 1)"),
+        ("mode == 'P&R (x' & adult", "chooser.mode == 'P&R (x' and chooser.adult"),
+    ],
+)
+def test_pandas_eval_joins_whole_comparisons_inside_brackets_too(asim, ours):
+    """DataFrame.eval reads & and | as the words `and` and `or`, wherever they stand."""
+    assert _t(asim) == ours
+
+
+@pytest.mark.parametrize("asim", ["ptype and 1", "~(ptype or 2)", "not (ptype + 1)"])
+def test_pandas_eval_works_out_the_words_on_the_bits_of_a_number(asim):
+    with pytest.raises(ImportError_, match="works? on (their|its) bits"):
+        _t(asim)
 
 
 def test_a_flag_and_a_count_of_free_hours_is_whether_the_count_is_odd():

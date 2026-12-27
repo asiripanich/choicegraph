@@ -98,16 +98,11 @@ def test_households_count_persons_while_persons_read_household_columns(tmp_path)
 
 
 def test_aggregates_over_the_same_rows_are_worked_out_together(tmp_path, monkeypatch):
-    """A household's aggregates of its members join and group the persons once, the one that reads a person
-    column not worked out yet (child) with them when the table asks for every column; asked for one column
-    alone, no column is worked out early: the aggregate that reads child waits."""
-    with_child = ENTITIES.replace(
-        "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {child: age < 18}\n"
-    )
-    with_child = with_child.replace(
-        "      n_people: count(members)", "      n_children: count(members, child)\n      n_people: count(members)"
-    )
-    snap = choicegraph.open(make(tmp_path, with_child)).world.snapshot()
+    """The aggregates of its members that a household is asked for join and group the persons once, also the one in a
+    column that reads another column (olders); one that no column asked for reads is not worked out."""
+    derived = "      n_people: count(members)"
+    more = ENTITIES.replace(derived, "      olders: n_workers + count(members, age > 60)\n" + derived)
+    snap = choicegraph.open(make(tmp_path, more)).world.snapshot()
     asked = []
     real = type(snap)._aggregates
     monkeypatch.setattr(
@@ -116,13 +111,25 @@ def test_aggregates_over_the_same_rows_are_worked_out_together(tmp_path, monkeyp
         lambda self, name, df, aggs: asked.append((name, len(aggs))) or real(self, name, df, aggs),
     )
     snap.columns("households", {"n_people"})
-    assert asked == [("households", 4)] and "child" not in snap.columns("persons", set()).columns
-    asked.clear()
+    snap.columns("households", {"olders"})
+    assert asked == [("households", 1), ("households", 2)]
     hh = snap.table("households").sort("hh_id")
-    assert asked == [("households", 1)]  # n_children, once child is worked out
-    assert hh["n_children"].to_list() == [1, 0, 0] and hh["n_people"].to_list() == [3, 1, 0]
+    assert asked[2:] == [("households", 2)]  # has_child and total_age
+    assert hh["olders"].to_list() == [2, 1, 0] and hh["n_people"].to_list() == [3, 1, 0]
     assert hh["n_workers"].to_list() == [2, 0, 0] and hh["has_child"].to_list() == [True, False, False]
     assert hh["total_age"].to_list() == [87, 70, 0] and hh["workers_per_car"].to_list() == [1.0, 0.0, 0.0]
+
+
+def test_an_aggregate_of_a_derived_column_works_it_out_when_its_turn_comes(tmp_path):
+    with_child = ENTITIES.replace(
+        "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {child: age < 18}\n"
+    ).replace(
+        "      n_people: count(members)", "      few: n_people - count(members, child)\n      n_people: count(members)"
+    )
+    snap = choicegraph.open(make(tmp_path, with_child)).world.snapshot()
+    snap.columns("households", {"n_people"})
+    assert "child" not in snap.columns("persons", set()).columns
+    assert snap.table("households").sort("hh_id")["few"].to_list() == [2, 1, 0]
 
 
 def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):

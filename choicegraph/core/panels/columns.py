@@ -27,7 +27,7 @@ import polars as pl
 from ..._near import near
 from ...data import Skims
 from ...errors import DataError, SpecError
-from ...narrow import WEIGHT, widen_series
+from ...narrow import WEIGHT, stacked, widen_series, without_int128
 from ..packages.decl import Declarations, LinkDecl
 from ..settings.segments import end_of
 from ..tables import expr as cexpr
@@ -168,7 +168,8 @@ class Columns:
 
     def _worked_out(self, df: pl.DataFrame, tree: ast.AST) -> pl.Series:
         value = cexpr.to_polars(tree, self._skims, df.schema, self._decl.constants)
-        return df.with_columns(value.alias("__value"))["__value"]  # not select: a formula of no column has df's height
+        # not select: a formula of no column has df's height
+        return without_int128(df.with_columns(value.alias("__value")))["__value"]
 
     # ---------------------------------------------------------------- making them
     def _make(self, table: str, name: str) -> Column | None:
@@ -297,7 +298,7 @@ def _one_array(columns: dict[str, Column]) -> str | None:
 
 def _joined(parts: list[pl.Series]) -> pl.Series:
     """One after the other, in a type that holds them all."""
-    return pl.concat([p.to_frame("value") for p in parts], how="vertical_relaxed")["value"]
+    return stacked([p.to_frame("value") for p in parts])["value"]
 
 
 def _plain(dtype: pl.DataType) -> bool:

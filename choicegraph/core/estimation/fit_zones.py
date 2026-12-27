@@ -271,6 +271,8 @@ class Zones(Choosers):
             out.scores.append(scores)
         if out.curvature is not None:
             self._bend(out.curvature, residual, x, straight)
+        elif not self.sizes and self._linear():
+            out.curvature = out.information.copy()
         return out
 
     def _by_parameter(
@@ -321,7 +323,7 @@ class Zones(Choosers):
 
         return sum(self._over(one))
 
-    def support(self, x: np.ndarray) -> Support:
+    def support(self, x: np.ndarray, scales: bool = True) -> Support:
         N = self.n_parameters
         beta, slopes, _ = self._coefficients(x)
         sizes = self._sized(beta)

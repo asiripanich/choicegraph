@@ -27,7 +27,7 @@ import numpy as np
 
 from .data import RowIndex
 from .errors import DataError
-from .machine import cores as _capped
+from .machine import cores
 from .skimstore import ALL, Entry, SkimStore, SkimStoreWriter, writing
 
 
@@ -134,7 +134,7 @@ def convert_omx(
     skims = sorted(by_name.values(), key=len, reverse=True)
     if workers is None:
         big = len(plan.matrices) * w.shape[0] * w.shape[1] >= _PARALLEL_CELLS
-        workers = min(_cores(), 8) if big else 1
+        workers = min(cores.available(), 8) if big else 1
     workers = min(workers, len(skims))
     if workers > 1:
         _convert_in_processes(w, skims, plan.rows, codes == "exact", workers)
@@ -221,13 +221,6 @@ def _read_omx(paths: list[Path], mapping: str | None, rename: dict[str, str], in
 
 
 _PARALLEL_CELLS = 1 << 27  # cells in a conversion (matrices x zones^2) that repay starting processes
-
-
-def _cores() -> int:
-    n = _capped.machine()
-    if sys.platform == "linux":  # a container or a scheduler may give a process fewer
-        n = len(os.sched_getaffinity(0))
-    return min(n, _capped.available())  # --cores caps it
 
 
 def _convert_in_processes(
@@ -359,7 +352,7 @@ def write_omx(path: str | Path, zone_ids, tables, *, mapping: str = "zone_number
     zone_ids = np.asarray(zone_ids)
     Z = len(zone_ids)
     rows = min(64, Z)  # of a chunk
-    with h5py.File(path, "w") as f, ThreadPoolExecutor(_capped.threads()) as pool:
+    with h5py.File(path, "w") as f, ThreadPoolExecutor(cores.threads()) as pool:
         f.attrs["OMX_VERSION"] = np.bytes_("0.2")
         f.attrs["SHAPE"] = np.array([Z, Z], np.int32)
         f.create_group("lookup").create_dataset(mapping, data=zone_ids)

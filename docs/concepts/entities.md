@@ -56,7 +56,7 @@ entities:
     key: person_id
     links:
       household: {to: households}
-      work_zone: {to: zones}
+      work_zone: {to: zones, missing: ok}   # only who works has one
   tours:
     key: tour_id
     links:
@@ -84,6 +84,14 @@ so persons and vehicles can each have a `household`. When two links from one
 entity point at the same table, the name says the role (`home_zone`, `work_zone`).
 A link to many rows takes a plural (`participants`). A link's name can't clash with
 an attribute of its entity, because it reads as a column there.
+
+Every row needs a value for each of its links: a person with an empty household stops the run before the first model,
+which names the rows. Write `missing: ok` at a link that may be empty, as `work_zone` above. A link that is empty in
+every row counts as one that a model fills in later, except the link that says whose household the row belongs to.
+
+A link may lead back to its own table (`persons.friend`, `tours.parent_tour`): a spec for persons reads `friend.age`
+like any other linked column, whichever rows choose together. It reads the stored and derived columns and those a step
+made, not the `prepare:` columns of the model.
 
 ## Where does this formula go?
 

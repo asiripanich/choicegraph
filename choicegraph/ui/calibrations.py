@@ -6,10 +6,9 @@ no data and writes nothing. Words are those of the project (words.py).
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..errors import DataError, SpecError
+from ..errors import SpecError
 from .calibration import _bins_of, _few, _key_said, _shift_said
 
 if TYPE_CHECKING:
@@ -67,14 +66,14 @@ def _stopped(loaded: "_Loaded", name: str, flow: str | None) -> dict | None:
 def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     """What calibration `name` would do, on the project read with the flow it runs: the target rows it aims at, the numbers it
     may move, and the steps that a pass runs again. `problems`: why it cannot run. Targets from a survey are the ones it gave
-    last, and are worked out here when it has given none."""
+    last, and are worked out here when it has given none that fit."""
     from ..core.calibration import calibrate, observed
     from ..core.project import Project
+    from ..core.reporting import failure
     from ..core.settings import calibration
     from ..core.settings.project_decl import ProjectDecl
 
-    asked = calibration.read(loaded.decl.chain, name)
-    cal = observed.as_last(loaded.decl, asked)
+    cal = calibration.read(loaded.decl.chain, name)
     out: dict = {
         "name": name,
         "file": ws._shown(cal.file),
@@ -84,13 +83,11 @@ def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     }
     if loaded.graph.problems:  # lint says them, and the command would stop at them
         return {**out, "plan": None}
-    if any(
-        g.surveyed and not Path(last.file or "").is_file() for g, last in zip(asked.targets, cal.targets, strict=True)
-    ):
-        try:
-            cal = observed.worked_out(loaded.decl, asked, say=lambda _: None)
-        except (SpecError, DataError) as exc:
-            return {**out, "problems": [str(exc)], "plan": None}
+    try:
+        cal = observed.as_last(loaded.decl, cal) or observed.worked_out(loaded.decl, cal, say=lambda _: None)
+    except Exception as exc:  # the survey's own Python and its files may fail in any way
+        why = failure.summary(exc)
+        return {**out, "problems": [why if why.startswith(cal.label) else f"{cal.label}: survey: {why}"], "plan": None}
     # read afresh: the plan declares the calibration's own summaries in the project it is given
     light = Project(ProjectDecl.load(ws.root, flow=loaded.graph.flow), None, build=False)
     light.graph = loaded.graph

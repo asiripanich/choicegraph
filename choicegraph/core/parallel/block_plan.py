@@ -320,6 +320,7 @@ def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned
     """A step that runs after the split must not read what the shared phase made out of reach or what the combine phase makes:
     the matrices of an od_matrices step (summed in the combine phase), the matrices or choices of a step in the shared phase."""
     made_in_1: dict[tuple[str, str], Planned] = {}
+    a_blocks_own = ""  # the last model that chose in the blocks
     for (pkg, i), planned in zip(order, plan.steps):
         t = touched.get(node_id(pkg.name, i))
         if t is None:
@@ -338,9 +339,10 @@ def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned
             if w == ("log", ALL) and planned.phase == BLOCKS and not pkg.steps[i].joins():  # which looks in the saves
                 chosen = [name for where, name in made_in_1 if where == "log" and name != ALL]
                 if chosen:
+                    way_out = f'. Name the model it needs: step.log.choices("{a_blocks_own}")' if a_blocks_own else ""
                     plan.problems.append(
                         f"--blocks: {planned} reads the choice log, and a block's holds only what the block chose: not the "
-                        f"choices of {', '.join(sorted(chosen))}, made in the shared phase"
+                        f"choices of {', '.join(sorted(chosen))}, made in the shared phase{way_out}"
                     )
             if w[0] == "log" and w in made_in_1 and planned.phase == BLOCKS:
                 plan.problems.append(
@@ -357,6 +359,7 @@ def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned
                     f"--blocks: {planned} reads od_matrices.{w[1]}, which {writes_od[w[1]]} adds up over the blocks "
                     f"in the combine phase, so {planned} would see one block's trips"
                 )
+        a_blocks_own = next((name for where, name in sorted(t.writes) if where == "log" and name != ALL), a_blocks_own)
 
 
 def _rows_made(plan: Plan, order, touched, partitioned: frozenset[str]) -> dict[str, str]:

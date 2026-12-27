@@ -32,9 +32,19 @@ POOLS = (  # the variables that size a thread pool; a cap sets every one of them
 )
 
 
-def machine() -> int:
-    """The cores the machine has."""
+def _allowed() -> int:
+    if sys.platform == "linux":
+        return len(os.sched_getaffinity(0))
     return os.cpu_count() or 1
+
+
+_MACHINE = _allowed()  # asked once, before OpenMP can hold this thread to one core (OMP_PROC_BIND)
+
+
+def machine() -> int:
+    """The cores the machine has for this process: on Linux a container's set of cores, a batch scheduler or taskset may
+    hold it to some of them. A limit on processor time (docker run --cpus) is not looked at."""
+    return _MACHINE
 
 
 def capped() -> bool:
@@ -48,7 +58,7 @@ def _cap() -> int | None:
 
 
 def available() -> int:
-    """The cores this run may use: the cap, else every core of the machine. Every count of threads or processes
+    """The cores this run may use: the cap, else every core the machine has for it. Every count of threads or processes
     starts from this, never from os.cpu_count()."""
     cap = _cap()
     return cap if cap is not None else machine()
@@ -95,12 +105,13 @@ def apply(wanted: int | None, restart: list[str] | None) -> tuple[int | None, st
             return None, None
     note = None
     if wanted > machine():
-        note = f"cores: this machine has {machine()}, so the run uses {machine()}, not {wanted}"
+        of = "" if machine() == os.cpu_count() else " for this process"
+        note = f"cores: this machine has {machine()}{of}, so the run uses {machine()}, not {wanted}"
         wanted = machine()
     env = pools(wanted)
     if all(os.environ.get(k) == v for k, v in env.items()):
         return None, note
-    if wanted == machine() and ENV not in os.environ:  # all of them: nothing to cap
+    if wanted == os.cpu_count() and ENV not in os.environ:  # all of them: nothing to cap
         return None, note
     os.environ.update(env)
     if restart is None:

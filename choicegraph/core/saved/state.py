@@ -13,6 +13,7 @@ part that is small and not tables in run.json under "state":
                                              finished; a finished run's loops keep theirs in the log (demand.parquet)
     run.json state.upto                      the step the run stopped before (run_until), or null
     run.json state.given                     what the command set for the run over project.yaml (--option save.reasons, ...)
+    run.json state.packages                  the packages the command named (--packages), or null: all of the project's
     state/skims/iter_NN/                     the skim versions the run wrote and still has, reopened from there
     run.json state.skim_versions             their folders, relative to the save's own
     run.json state.reads, state.steps        what the steps run so far read (core.saved.resume), checked on resume
@@ -138,6 +139,11 @@ class Held:
                 pl.when(hit).then(None).otherwise(pl.col(c)).alias(c) for c in columns if c in have.columns
             )
 
+    def only_rows_of(self, entity: str, keys: pl.Series) -> None:
+        """Leave out the rows that are not among these keys, the table's."""
+        if entity in self._frames:
+            self._frames[entity] = self._rows(entity, self._frames[entity], keys)
+
     def onto(self, entity: str, df: pl.DataFrame, columns: frozenset[str] | None = None) -> pl.DataFrame:
         """df, rows of the entity, with the columns made for them: those asked for, or all."""
         key, have = self._key(entity), self._frames.get(entity)
@@ -235,6 +241,8 @@ class Held:
                     self.timetables[owner, alternatives] = Timetable(**got)
         for n, (choosers, previous_by, alternatives) in enumerate(saved["chains"]):
             df = pl.read_parquet(state / "chains" / f"{n}.parquet")
+            if "chooser" not in df.columns:  # choicegraph 0.2.0 saved it; only a run in blocks reads who chose
+                df = df.with_columns(chooser=pl.lit(-1, pl.Int64))
             if choosers in keep:  # those that these rows began: a chain's own key is of whatever previous_by names
                 df = df.filter(pl.col("chooser").is_in(pl.Series(keep[choosers]).implode()))
             self.chains[choosers, previous_by, alternatives] = Chain(*(df[c].to_numpy() for c in df.columns))
@@ -265,6 +273,7 @@ def write(project: Project, folder: Path, part: bool, kept: bool = True) -> dict
     said = {
         **resume.record(project),
         "given": project._given,
+        **({"packages": project._packages_named} if project._packages_told else {}),
         "mode": project._mode,
         "upto": project._upto,
         "ran": list(project._ran),

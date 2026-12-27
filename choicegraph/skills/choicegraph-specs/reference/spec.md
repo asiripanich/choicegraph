@@ -217,6 +217,11 @@ A blank term of an unavailable alternative is not an error. The file holds every
 chooser and term. A division by 0 gives a utility of plus infinity, which has no
 probability, and stops the run the same way.
 
+Only a blank that reaches the utility as a number is found this way. A comparison with a blank is
+false, and `!=` is true, also between two blanks, so `p.b * (chooser.wage < 12)` is 0 for a person
+with no wage and the run goes on. Where a blank matters, give it a term of its own:
+`p.b_no_wage * isnull(chooser.wage)`.
+
 **Blank values in `availability:`.** A rule that needs a value the chooser (or the zone)
 doesn't have can't say yes or no, so it stops the run. Say what a blank means and it
 doesn't: `isnull(chooser.x) or chooser.x > 0`, or `chooser.has_x and chooser.x > 0`,
@@ -241,7 +246,7 @@ skip_failed_households=0.01%` for one run.
 - A run that would skip more than the limit stops with the error above, checked after
   every chunk.
 - Nothing is scaled up for the missing households. The run's last line and `run.json`
-  say how many were skipped and their share. A comparison of two scenarios should leave
+  say how many were skipped and their share by weight. A comparison of two scenarios should leave
   out the households either one skipped.
 - The skipped households are not a random sample (they have tight schedules), so a share
   above a few hundredths of a percent says the spec needs fixing, not a bigger limit.
@@ -293,14 +298,16 @@ A name the utilities do not read is an error.
 | `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
 | `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](https://cg.amarin.dev/stable/models/inputs.html#constants)) |
 
-Functions: `log`, `exp`, `log1p`, `isnull` (a missing number), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
+Functions: `log`, `exp`, `log1p`, `isnull` (a missing value), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
 `clip`, `where` and `boxcox`; `min` and `max` take any number of values. Of a text code, `left(x, 2)` is the
-first two letters and `to_number(x)` the number it is (missing when it is none); a compiled kernel reads neither,
-so make them columns in `prepare:` or `derived:`. The same functions work in entity
+first two letters and `to_number(x)` the number it is (missing when it is none). Both are missing for an empty
+cell. A compiled kernel reads neither, so make them columns in `prepare:` or `derived:`. The same functions work in entity
 expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
 are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
 Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as
-`hh.cars == 1` counts as 1 or 0 in a utility. `x in [6, 7, 8]` and `x not in [...]`
+`hh.cars == 1` counts as 1 or 0 in a utility. So does a column of true and false in arithmetic,
+in `min`, `max`, `clip` and `abs`, and beside a number: `person.worker + person.student - person.retired`
+goes from -1 to 2. `x in [6, 7, 8]` and `x not in [...]`
 test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
 
 ## `for alt in`
@@ -675,6 +682,9 @@ utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.size   * log(dwellings)
 ```
+
+A filter reads the columns of its table and, through links, those of others (`households[home_zone.is_cbd == 1]`). A count
+or a sum of other rows is a [derived column](https://cg.amarin.dev/stable/concepts/entities.html#links-to-many-rows) first.
 
 Such a model takes a `shadow_pricing:` block too
 ([shadow pricing](shadow-pricing.md#choices-among-other-entities)).

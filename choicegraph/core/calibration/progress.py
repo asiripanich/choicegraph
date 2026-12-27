@@ -19,6 +19,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import SpecError
+from ...machine.files import discard
 from ..reporting.words import and_
 from ..saved import runs
 from .solve import SpsaState, reason_text
@@ -69,9 +70,12 @@ class Progress:
     start: np.ndarray | None = None
 
     # ------------------------------------------------------------------ on disk
-    def write(self, folder: Path) -> None:
-        """Into runs/<name>/calibration/. The file is replaced whole, so one cut short leaves the pass before."""
+    def write(self, folder: Path, anew: bool = False) -> None:
+        """Into runs/<name>/calibration/. The file is replaced whole, so one cut short leaves the pass before.
+        anew: this is the first pass of a calibration, so the summaries of one before it go."""
         into = Path(folder) / FOLDER
+        if anew:
+            discard(into / DRAWN)
         if self.drawn_before and not (into / DRAWN).is_dir():
             made = into / f"{DRAWN}.new"
             shutil.rmtree(made, ignore_errors=True)

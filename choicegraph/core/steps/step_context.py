@@ -14,7 +14,7 @@ from ...data import DataContext
 from ...engine import CompiledModel, compile_model
 from ...errors import DataError, SpecError
 from ...kept_logsums import KeptLogsums
-from ...narrow import WEIGHT, narrow_frame, weighted, widen
+from ...narrow import WEIGHT, narrow_frame, weighted, widen, without_int128
 from ...rng import RandomStreams
 from ...spec import ChoiceModel, Lookup
 from ...timetable import Timetable
@@ -26,11 +26,12 @@ from ..packages.decl import Declarations, PackageDecl, StepDecl
 from ..tables import expr as cexpr
 from ..tables.matrices import OdMatrices
 from ..world.layout import Layout
+from ..world.links import partitioned_entities
 from ..world.log import LOOP_COLUMNS, ChoiceLog
 from ..world.store import World
 from .loop import LoopState
 from .step_checks import not_to_hide
-from .steps import ONE_FOR_ALL, ModelStep
+from .steps import ONE_FOR_ALL, OWN_LAST_KEY, ModelStep
 from .team import BlockTeam, Team
 
 if TYPE_CHECKING:
@@ -83,7 +84,7 @@ class _Formulas:
                 df = df.with_columns([cexpr.to_polars(tree, skims, df.schema, constants).alias(n) for n, tree in group])
                 if paths:
                     df = df.drop(paths)
-        return df
+        return without_int128(df)
 
 
 class _Prepare:
@@ -114,6 +115,7 @@ class _Prepare:
         self._table = table or (lambda name: ctx.table(name, small=name in kept_narrow))
         self.key = project.declarations.entities[model.choosers].key
         self.positions: dict = {}  # the data contexts' row positions, shared by every chunk
+        self._every: pl.DataFrame | None = None  # every row of the choosers, made ready (_looked_up)
         others = {snap.world.zones, model.alternatives_from, *(t for t, _ in snap.relations(model.choosers).values())}
         # the other tables as they stand now: one that the step changes from here on would be read beside rows from before
         read = (others & project.declarations.entities.keys()) - {model.choosers}
@@ -171,6 +173,16 @@ class _Prepare:
             found = self._tables[name] = self._table(name)
         return found
 
+    def _looked_up(self, name: str) -> pl.DataFrame:
+        """A table as the data context reads it. Zones that choose among the zones (or start from one) are read column by
+        column like the others, so they are wide and have their prepare: columns, every one of them in every chunk."""
+        if name != self.model.choosers or name not in (self.snap.world.zones, self.model.alternatives_from):
+            return self.table(name)
+        if self._every is None:
+            self._every = widen(self.table(name))  # what a probabilities: lookup's filter reads while they are made
+            self._every = self.chunk(self.rows)
+        return self._every
+
     def context(self, choosers: pl.DataFrame):
         """The data context of one chunk of prepared choosers. Its skims are those of now, as the prepare: formulas read
         them, not those of when the rows were prepared: a step may write a skim version between two runs. A derived column
@@ -178,7 +190,7 @@ class _Prepare:
         return self.snap.context(
             self.model.choosers,
             choosers=choosers,
-            table=self.table,
+            table=self._looked_up,
             positions=self.positions,
             also=self.model.alternatives_entity,
             skims=self.project.world.current_skims(),
@@ -505,11 +517,19 @@ class StepContext:
         (core.world.store.child_keys). A row keeps its key from run to run whatever other rows
         are made, so a scenario's tours draw the random numbers the base run's did.
         ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered
-        in the order given."""
+        in the order given. A key that a row of the table has stops the run, unless the step
+        made that row when it ran before (a loop's last pass)."""
         if self.contract is not None:
             self.contract.rows_of(entity, "makes keys for")
-        maker = self.project._key_maker(self.step, entity)
-        return self.project.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=maker)
+        p = self.project
+        keys = p.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=p._key_maker(self.step, entity))
+        if not p._ran_before(self.step) and len(taken := p.world._keys_there(entity, keys)):
+            raise DataError(
+                f"{self.step.package}.{self.step.label}: step.new_keys gives {len(taken):,} new row"
+                f"{'s' if len(taken) > 1 else ''} of {entity} a key that a row has, such as {taken[0]}, whose place it would "
+                f"take. Use keys above every key of the table, such as 10**9 + the parent's key"
+            )
+        return keys
 
     # A kind computes utilities in chunks that fit the step's chunk_mb, through run(), model_chunks(),
     # chunks() or row_chunks(), or all at once with a reason (all_at_once()); it never binds a model to
@@ -780,8 +800,11 @@ class DeclaredWorld:
         self._w.add_rows(name, rows, links)
 
     def new_keys(self, name: str, n: int) -> np.ndarray:
-        """The next unused keys. Keys made from parent rows come from step.new_keys."""
+        """The next unused keys. Keys made from parent rows come from step.new_keys. A process that holds a share of the
+        households has no last key to count on from in their tables; the plan of a run in blocks refuses what it sees."""
         self._c.rows_of(name, "makes keys for")
+        if self._w._slice is not None and self._w._slice[1] > 1 and name in partitioned_entities(self._w.decl):
+            raise SpecError(f"{self._c.where}: numbers new rows of {name} {OWN_LAST_KEY}")
         return self._w.new_keys(name, n)
 
     def remove(self, name: str, keys) -> None:

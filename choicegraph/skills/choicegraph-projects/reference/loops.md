@@ -252,9 +252,10 @@ by zones, one per class and period, in the zone order of the skims. A matrix
 holds only the cells that have trips, so memory follows the trips and not the zones
 squared. The step listed as `demand` makes the matrices `demand`, which other steps read as
 `od_matrices.demand`. Its classes are the `classes:` of its own file, `models/demand.yaml`, or of a
-file beside it (`classes: classes.yaml#classes` under `od_matrices:`), which the assignment step can read too:
+file beside it, which the assignment step can read too:
 
 ```yaml
+# models/classes.yaml, named by `classes: classes.yaml#classes` under od_matrices: and by the assignment
 classes:
   car:   {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}, pce: 1}
   truck: {from: trucks, pce: 2.5}      # summed by an od_matrices step with from: trucks
@@ -263,8 +264,9 @@ classes:
 
 - A class sums the rows whose mode it lists, each counting its weight divided by
   the mode's `occupancy`, so a class counts vehicles where occupancy is given and
-  people where it isn't. Keys other than `modes`, `occupancy` and `from` are for
-  the assignment step.
+  people where it isn't. Keys other than `modes`, `occupancy`, `where` and `from` (here
+  `pce` and `trips`) are for the assignment step, so they are taken only in a file of
+  their own like this one, and are an error in `models/demand.yaml`.
 - A class with no `modes:` counts every row of its table by its `weight` column
   (or 1). A class with `from:` belongs to the `od_matrices` step that reads that
   table, and one with only `trips:` to the assignment, which

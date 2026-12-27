@@ -15,7 +15,7 @@ Files are looked up in the project's inputs/ folder, or in the one that `inputs_
     comment     a CSV's comment prefix, as "#": lines that start with it are not rows
     number_rows true: a file with no key column gets one, its row numbers from 0 (alternatives files)
     links       {link: column}: the column that holds the link's target key. The default is
-                the column named like the link, or like it with _id. A row's null leaves that link unset
+                the column named like the link, or like it with _id. A row's null needs missing: ok at the link
     python      file.py:function, one function for one table: function(world, table, **args)
                 gets the table as read (renamed) and returns the table to use. Arguments it calls
                 project, inputs_dir and skims_dir are the project folder, the inputs folder and the folder of
@@ -33,13 +33,16 @@ a whole table.
 
 Tables load in the order written, so list the tables others link to first. The households are those `sample:`
 picks (all of them without it), and a table that links to households, or to a table with `python:`, keeps only
-the rows that point to a row that was kept.
+the rows that point to a row that was kept. Where a row has several links to households, or to what belongs to one, the
+row is kept when what all of them point to is. A person is kept with the household: another link of a person that leads to
+a row that was not kept is unset, as is any link from a table to itself.
 Declared columns the file lacks start empty (the columns models choose); a column the file
 has and the table does not declare is left out.
 """
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import inspect
 import re
@@ -49,15 +52,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import polars as pl
 
 from ..._near import near
 from ...errors import DataError, SpecError
-from ..packages.decl import HOUSEHOLDS
+from ..packages.decl import HOUSEHOLDS, PERSONS
 from ..packages.own_code import load_file
 from ..packages.step_changes import merge
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
-from .links import end_households
+from .links import household_links, of_households, partitioned_entities
 
 if TYPE_CHECKING:
     from .store import World
@@ -196,10 +200,10 @@ def sample_file(options: dict, root: Path) -> Path | None:
     return inputs_folder(root, options) / str(which) if named else None
 
 
-def sample_after(world: World, fill: Callable[[], object], options: dict, root: Path) -> None:
-    """Run `fill`, which makes the households and knows nothing of the run's `sample:`, and end those that it does not
-    pick. In the shared phase on several processes the households are drawn from all of them, before each process keeps
-    its share."""
+def sample_after(world: World, fill: Callable[[], object], options: dict, root: Path, left: LeftOut) -> None:
+    """Run `fill`, which makes the households and knows nothing of the run's `sample:`, and leave out those that it does
+    not pick; what belongs to them goes with `keep_share`. In the shared phase on several processes the households are
+    drawn from all of them, before each process keeps its share."""
     share, world._slice = world._slice, None
     try:
         fill()
@@ -210,7 +214,9 @@ def sample_after(world: World, fill: Callable[[], object], options: dict, root: 
         kept = world.sample(HOUSEHOLDS, have, read_sample(options, root, key))
         if (rate := rate * world.sample_rates.get(HOUSEHOLDS, 1.0)) < 1:
             world.sample_rates[HOUSEHOLDS] = rate
-        end_households(world, have.join(kept, on=key, how="anti")[key])
+        left.dropped[HOUSEHOLDS] = have.join(kept, on=key, how="anti")[key]
+        left.unsampled[HOUSEHOLDS] = left.dropped[HOUSEHOLDS]
+        world._remove(HOUSEHOLDS, left.dropped[HOUSEHOLDS], unlink=False)
     finally:
         world._slice = share
 
@@ -224,7 +230,7 @@ def read_sample(options: dict, root: Path, key: str) -> Any:
     ids = read_input(path)
     if key not in ids.columns:
         raise DataError(f"sample: {path} has no column {key!r}; it has {', '.join(ids.columns)}")
-    return ids[key].to_list()
+    return _ids(ids[key], f"sample: {path}").drop_nulls().to_list()
 
 
 def adapter(folders: Sequence[Path], ref: str, key: str = "python"):
@@ -240,6 +246,15 @@ def adapter(folders: Sequence[Path], ref: str, key: str = "python"):
     return getattr(module, fn)
 
 
+@dataclass(frozen=True)
+class LeftOut:
+    """The rows that the files have and the world was not given, by table: their keys."""
+
+    dropped: dict[str, pl.Series] = field(default_factory=dict)  # not in the run: out of the sample, or by an adapter
+    unsampled: dict[str, pl.Series] = field(default_factory=dict)  # of these, those that the sample alone leaves out
+    elsewhere: dict[str, pl.Series] = field(default_factory=dict)  # of the households that another process holds
+
+
 def load_inputs(
     world,
     entries: dict[str, InputDecl],
@@ -247,17 +262,18 @@ def load_inputs(
     options: dict,
     whole: bool = True,
     folders: Sequence[Path] | None = None,
-) -> None:
-    """Read every table inputs: names into the world, with its links. A run of some of the
+) -> LeftOut:
+    """Read every table inputs: names into the world, with its links, and say what it left out. A run of some of the
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
     the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
     project's config, a saved run's config/, and the projects it extends."""
     places = {"project": root, INPUTS_OPTION: inputs_folder(root, options), SKIMS_OPTION: skims_folder(root, options)}
-    # the households and the tables with python:, whose rows may be fewer than the file's: the keys the file has, and
-    # those kept. Rows that belong to a dropped one go with it; a row that names a key the file never had stays, for
-    # the input checks to report.
+    # the households, the tables with python: and those that link to them, whose rows may be fewer than the file's: the
+    # keys the file has, and those kept. Rows that belong to a dropped one go with it; a row that names a key the file
+    # never had stays, for the input checks to report.
     listed: dict[str, pl.Series] = {}
     kept: dict[str, pl.Series] = {}
+    left = LeftOut()
     for table, d in entries.items():
         at = f"inputs.{table}"
         entity = world.decl.entities.get(table)
@@ -277,7 +293,8 @@ def load_inputs(
         if df is not None and d.number_rows and entity.key not in df.columns:
             df = df.with_row_index(entity.key)
         if df is not None and entity.key in df.columns:
-            listed[table] = df[entity.key]
+            with contextlib.suppress(DataError):  # python: may yet make ids of texts
+                listed[table] = _ids(df[entity.key], at)
         if d.python is not None:
             function = adapter(folders or [root], d.python)
             args = {k: fill(v, options, f"{at}.args") for k, v in d.args.items()}
@@ -287,20 +304,136 @@ def load_inputs(
             if not isinstance(df, pl.DataFrame):
                 raise DataError(f"{at}: {d.python} returned {type(df).__name__}, not a table (a polars DataFrame)")
         assert df is not None
+        if entity.key not in df.columns:
+            raise DataError(f"{at}: key column {entity.key!r} missing")
+        df = df.with_columns(_ids(df[entity.key], at))
+        had = df[entity.key]
         if table == HOUSEHOLDS:
-            df = world.sample(table, df, read_sample(options, root, entity.key))
-        links = _links(world, table, d, df, at)
-        for link, column in links.items():
-            target = world.decl.links[f"{table}.{link}"].target
+            df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
+            left.unsampled[table] = had.filter(~had.is_in(df[entity.key].implode()))
+        links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}
+        before = df.height
+        whose = [link.name for link in household_links(world.decl).get(table, ()) if link.name in links]
+        gone, apart, unowned = (pl.repeat(x, before, eager=True) for x in (False, False, True))
+        for link in [*whose, *(link for link in links if link not in whose)]:
+            ids, target = links[link], world.decl.links[f"{table}.{link}"].target
             if target in kept:
-                stays = pl.col(column).is_null() | pl.col(column).is_in(kept[target].implode())
+                away = ids.is_not_null() & ~ids.is_in(kept[target].implode())
                 if target in listed:
-                    stays |= ~pl.col(column).is_in(listed[target].implode())
-                df = df.filter(stays)
-        declared = df.select(c for c in df.columns if c in entity.columns)
-        world.add_rows(table, declared, {link: df[column] for link, column in links.items()})
-        if table == HOUSEHOLDS or d.python is not None:
+                    away &= ids.is_in(listed[target].implode())
+                of_sample = away & ids.is_in(left.unsampled[target].implode())
+                gone |= away & ~of_sample
+                apart |= of_sample & unowned if table == PERSONS else of_sample
+            if link in whose:
+                unowned &= ids.is_null()  # the first of them says whose member a person is
+        left.unsampled.setdefault(table, df[entity.key].filter(apart & ~gone))
+        gone |= apart
+        df, links = df.filter(~gone), {link: ids.filter(~gone) for link, ids in links.items()}
+        if table == HOUSEHOLDS or d.python is not None or df.height < before:
             kept[table] = df[entity.key]
+            had = pl.concat([had, listed.get(table, had.clear())])
+            left.dropped[table] = had.filter(~had.is_in(kept[table].implode()))
+        if world._slice is not None:
+            world._check_keys(table, df[entity.key])  # its rows of one key may be in two processes
+            if df.height:  # new_keys counts on from the last key of the table, whoever holds it
+                world._max_key[table] = max(world._max_key.get(table, 0), int(df[entity.key].max()))
+            mine = _mine(world, table, df[entity.key], links, left.elsewhere)
+            df, links = df.filter(mine), {name: ids.filter(mine) for name, ids in links.items()}
+        world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
+    return left
+
+
+def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
+    """Once every table is filled: end the rows that a data: function, which may know nothing of the sample and of the
+    share of the households that this process holds, made for the others. They go as the rows of a file do
+    (`load_inputs`). The rows of no household are left to the first process. A link that leads to a row out of the sample
+    from one that stays is unset; one that leads to a row of another process, or to one that
+    an adapter left out, stays for the input checks to report. The keys of the rows that the other processes hold, by table."""
+    if HOUSEHOLDS not in world._rows or (world._slice is None and not any(k.len() for k in left.dropped.values())):
+        return {}
+    decl, first = world.decl, world._slice is None or world._slice[0] == 0
+    held: dict[str, pl.Series] = {}  # the keys that stay, by table
+    others: dict[str, pl.Series] = {}  # those in other processes
+    ends: dict[str, pl.Series] = {}
+    dropped = {  # those of the files that are not in the run, less those that the function made again
+        table: keys.filter(~keys.is_in(world._rows[table][keys.name].implode())) for table, keys in left.dropped.items()
+    }
+    unsampled = {t: keys.filter(keys.is_in(dropped[t].implode())) for t, keys in left.unsampled.items() if t in dropped}
+    for table, whose in {HOUSEHOLDS: [], **household_links(decl)}.items():
+        if table not in world._rows:
+            continue
+        rows, keys = world._rows[table], world._rows[table][decl.entities[table].key]
+        gone, apart = pl.repeat(False, len(keys), eager=True), pl.repeat(True, len(keys), eager=True)
+        for links in [whose] if table == PERSONS else [[link] for link in whose]:
+            out, by_sample = (rows.select(of_households(links, held)).to_series() for held in (dropped, unsampled))
+            gone, apart = gone | out, apart & (by_sample | ~out)
+        if table == HOUSEHOLDS:
+            mine = pl.Series(world._in_slice(keys))
+        else:  # the first process: all but the rows of the others' households
+            belongs = rows.select(of_households(whose, others if first else held)).to_series()
+            mine = ~belongs if first else belongs
+        dropped[table] = pl.concat([dropped.get(table, keys.clear()), keys.filter(gone)])
+        unsampled[table] = pl.concat([unsampled.get(table, keys.clear()), keys.filter(gone & apart)])
+        others[table] = pl.concat([left.elsewhere.get(table, keys.clear()), keys.filter(~gone & ~mine)])
+        held[table], ends[table] = keys.filter(~gone & mine), keys.filter(gone | ~mine)
+    for table, keys in ends.items():  # last, as the links say whose a row is
+        world._remove(table, keys, unlink=False)
+        world._unlink_from(table, unsampled[table])
+    return others
+
+
+def check_numbered(world: World, data: str, gather: Callable[[str, dict], list[dict]]) -> None:
+    """Raise DataError when new rows of two processes have one key: the data: function took it from world.new_keys for the
+    households that its process holds, and not for all of the run's. gather: every process's keys, by table (`Team.gather`)."""
+    mine, numbered = {}, world._numbered or {}
+    for table in partitioned_entities(world.decl) & world._rows.keys() & numbered.keys():
+        keys, given = world._rows[table][world.decl.entities[table].key], np.concatenate(numbered[table])
+        mine[table] = keys.filter(keys.is_in(pl.Series(given).implode())).to_numpy()
+    each = gather("the keys that data: took from world.new_keys", mine)
+    for table in sorted({table for keys in each for table in keys}):
+        found = pl.Series(np.concatenate([keys[table] for keys in each if table in keys]))
+        twice = found.filter(found.is_duplicated()).unique().sort()
+        if twice.len():
+            raise DataError(
+                f"data: {data} gives new {table} of two processes one {world.decl.entities[table].key}, in {twice.len():,} "
+                f"rows, e.g. {', '.join(map(str, twice.head(5)))}: each process of a run with --workers holds a share of the "
+                "households, and world.new_keys counts on from the last key of the file in all of them. Make each key from "
+                f"the row it is for, above every key of the file, as 10**9 + {world.decl.entities[HOUSEHOLDS].key}, or run "
+                "the project in one piece, with --blocks 1"
+            )
+
+
+def _mine(
+    world: World,
+    table: str,
+    keys: pl.Series,
+    links: dict[str, pl.Series],
+    elsewhere: dict[str, pl.Series],
+) -> pl.Series:
+    """Which rows go with this process's share of the households, by the links through which a block takes its rows from
+    a save (`share.share_keys`). The keys of the others are kept in `elsewhere`. (A row of no household is in every
+    process here: `keep_share` leaves it to the first.)"""
+    whose = [link for link in household_links(world.decl).get(table, ()) if link.name in links]
+    if table == HOUSEHOLDS:
+        mine = pl.Series(world._in_slice(keys))
+    elif whose:
+        mine = ~pl.DataFrame(links).select(of_households(whose, elsewhere)).to_series()
+    else:
+        mine = pl.repeat(True, keys.len(), eager=True)
+    elsewhere[table] = pl.concat([elsewhere.get(table, keys.clear()), keys.filter(~mine)])
+    return mine
+
+
+def _ids(column: pl.Series, at: str) -> pl.Series:
+    """A column of keys as the whole numbers they are. A file may hold them as floats: pandas does when one is missing."""
+    ids = column.cast(pl.Int64, strict=False)
+    wrong = ids.is_null() & column.is_not_null()
+    if column.dtype.is_float():
+        wrong = column.is_not_nan() & (wrong | (column % 1 != 0))
+    if wrong.any():
+        off = column.filter(wrong)
+        raise DataError(f"{at}: {column.name} has {off[0]} ({off.len():,} of its rows); an id is a whole number")
+    return ids
 
 
 def renames(d: InputDecl, columns: Collection[str], decl, file: Path | str) -> tuple[dict[str, str], list[str]]:
@@ -494,9 +627,10 @@ def need_problems(
     return out
 
 
-def missing_columns(world, needs) -> list[str]:
-    """The needed columns the loaded tables lack, or hold nothing in: one line each."""
-    out = []
+def missing_columns(world, needs) -> list[str | None]:
+    """For each needed column: the line that says that the loaded tables lack it or hold nothing in it, "" when a row has
+    a value, None when its table has no rows."""
+    out: list[str | None] = []
     snap = world.snapshot()
     for n in needs:
         what = f"link {n.name}" if n.link else n.name
@@ -505,11 +639,14 @@ def missing_columns(world, needs) -> list[str]:
         except (DataError, KeyError):
             out.append(f"{what}: no input fills table {n.entity}; {n.first} reads it")
             continue
-        if n.link:
-            if df.height and not snap.links(f"{n.entity}.{n.column}").height:
-                out.append(f"{what}: no row has one; {n.first} reads it")
-        elif n.column not in df.columns:
+        if not n.link and n.column not in df.columns:
             out.append(f"{what}: no input fills it; {n.first} reads it")
-        elif df.height and df[n.column].null_count() == df.height:
-            out.append(f"{what}: no row has a value; {n.first} reads it")
+        elif not df.height:
+            out.append(None)
+        elif n.link:
+            filled = snap.links(f"{n.entity}.{n.column}").height
+            out.append("" if filled else f"{what}: no row has one; {n.first} reads it")
+        else:
+            filled = df[n.column].null_count() < df.height
+            out.append("" if filled else f"{what}: no row has a value; {n.first} reads it")
     return out

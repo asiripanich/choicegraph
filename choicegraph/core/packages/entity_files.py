@@ -61,7 +61,7 @@ def _unite_attrs(have: dict, new: dict, where: str) -> dict:
 
 
 def _unite_link(have: object, new: object, where: str) -> object:
-    """One link in two files: the same target and many:, and the reverse name from whichever says it."""
+    """One link in two files: the same target and many:, and back: and missing: from whichever says it."""
     if not (isinstance(have, dict) and isinstance(new, dict)):
         if have == new:
             return have
@@ -69,9 +69,9 @@ def _unite_link(have: object, new: object, where: str) -> object:
     mine, theirs = have.get("back"), new.get("back")
     if mine and theirs and mine != theirs:
         raise SpecError(f"{where}: back: is {theirs!r} in one entities.yaml but {mine!r} in another")
-    if {k: v for k, v in have.items() if k != "back"} != {k: v for k, v in new.items() if k != "back"}:
+    if any(have.get(k) != new.get(k) for k in {*have, *new} - {"back", "missing"}):
         raise SpecError(f"{where}: two entities.yaml files declare this link differently")
-    return {**have, **({"back": theirs} if theirs and not mine else {})}
+    return {**new, **have, **({"back": theirs} if theirs and not mine else {})}
 
 
 def _unite_map(have: dict, new: dict, what: str, where: str) -> dict:
@@ -179,7 +179,7 @@ def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
 
 
 def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
-    """The links an entity declares under links:, each {to:, many:, back:}."""
+    """The links an entity declares under links:, each {to:, many:, back:, missing:}."""
     raw = body.get("links") or {}
     if not isinstance(raw, dict):
         raise SpecError(f"{pkg}.entities.{entity}.links: must map each link's name to {{to: entity, ...}}")
@@ -188,12 +188,14 @@ def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
         where = f"{pkg}.entities.{entity}.links.{name}"
         if not isinstance(b, dict) or "to" not in b:
             raise SpecError(f"{where}: needs 'to' (the entity it points to)")
-        unknown = set(b) - {"to", "many", "back"}
+        unknown = set(b) - {"to", "many", "back", "missing"}
         if unknown:
             raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
         back = b.get("back")
         if back is not None and (not str(back).isidentifier() or b.get("many")):
             raise SpecError(f"{where}: back: names the rows that point here, as one word, on a link to one row")
+        if "missing" in b and (b["missing"] != "ok" or b.get("many")):
+            raise SpecError(f"{where}: missing: takes ok, on a link to one row; without it, an empty link is an error")
         out.append(
             LinkDecl(
                 str(name),
@@ -202,6 +204,7 @@ def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
                 bool(b.get("many", False)),
                 [pkg],
                 str(back) if back is not None else None,
+                "missing" in b,
             )
         )
     return out

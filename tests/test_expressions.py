@@ -248,11 +248,136 @@ def test_a_product_of_whole_numbers_does_not_wrap_at_32_bits():
         assert got == eval(text, {"a": 1, "c": SimpleNamespace(feet=5280)})  # our own text
 
 
+OF_NUMBERS = [name for name, (_, kinds) in CASES.items() if set(kinds) == {"n"}]  # which count a flag as 1 or 0
+
+
+@pytest.mark.parametrize("name", OF_NUMBERS)
+def test_a_flag_counts_as_1_or_0_in_every_evaluator(ctx, plain_logsums, name):
+    template, kinds = CASES[name]
+    df = rows("f" * len(kinds))
+    if name in POLARS_FINITE_OPS:  # whole numbers divided by 0 are missing in Polars, not infinite
+        df = df.filter(pl.col("b"))
+    want = reference(OPERATIONS[name], df.cast(pl.Float64))
+    tree = expr.parse(expression(template, len(kinds)), name)
+    got = df.select(expr.to_polars(tree, None, df.schema).alias("v"))["v"]
+    same(got.cast(pl.Float64).to_numpy(), want, name)
+    text = template.format(*[f"chooser.{c}" for c in df.columns])
+    same(bind(text, df).utilities()[:, 0], want, name)
+
+    tours = ctx.table("tours")
+    zone_ids, row, zone = every_pair(ctx, tours.height)
+    for args in kernel_arguments("f" * len(kinds)):
+        m = named_model([f"is_a * p.b * ({template.format(*args)})", "is_z * p.b * do.dist"], **A_Z)
+        with np.errstate(all="ignore"):
+            wanted = numpy_logsums(m, ctx, tours, zone_ids, row, zone)
+            kernel = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+        same(kernel, wanted, f"{name} {args}")
+
+
+@pytest.mark.parametrize("name", OF_NUMBERS)
+def test_a_blank_flag_is_a_blank_number_in_the_engine(name):
+    template, kinds = CASES[name]
+    values = list(itertools.product([True, False, None], repeat=len(kinds)))
+    df = pl.DataFrame(values, list(NAMES[: len(kinds)]), orient="row")
+    text = template.format(*[f"chooser.{c}" for c in df.columns])
+    got = bind(text, df).utilities()[:, 0]
+    same(got, bind(text, df.cast(pl.Float64)).utilities()[:, 0], name)
+    # flags, blanks and a number in one column
+    either = template.format(*[f"where(isnull(chooser.a), chooser.{c}, 0)" for c in df.columns])
+    same(bind(either, df).utilities()[:, 0], bind(either, df.cast(pl.Float64)).utilities()[:, 0], either)
+
+
+def test_two_blanks_of_text_are_not_equal_as_two_blank_numbers_are_not():
+    codes = [("x", "x"), ("x", "y"), ("x", None), (None, "x"), (None, None)]
+    df = pl.DataFrame(codes, ["a", "b"], orient="row")
+    for text, want in (
+        ("chooser.a == chooser.b", [1, 0, 0, 0, 0]),
+        ("chooser.a != chooser.b", [0, 1, 1, 1, 1]),
+        ("chooser.a == 'x'", [1, 1, 1, 0, 0]),
+        ("chooser.a == None", [0, 0, 0, 1, 1]),  # written out, it asks for the blanks
+    ):
+        assert bind(text, df).utilities()[:, 0].tolist() == want, text
+
+
+@pytest.mark.parametrize("rows", [slice(None), slice(3, None)])  # the last two have no text in a
+def test_the_first_letters_of_a_blank_are_a_blank(rows):
+    codes = [("56", "561"), ("57", "561"), ("56", None), (None, "561"), (None, None)]
+    df = pl.DataFrame(codes, {"a": pl.String, "b": pl.String}, orient="row")[rows]
+    for text, want in (
+        ("left({a}, 2) == left({b}, 2)", [1, 0, 0, 0, 0]),
+        ("left({a}, 2) != left({b}, 2)", [0, 1, 1, 1, 1]),
+        ("left({a}, 2) == ''", [0, 0, 0, 0, 0]),
+        ("isnull(left({a}, 2))", [0, 0, 0, 1, 1]),
+        ("left({a}, 2) < '57'", [1, 0, 1, 0, 0]),
+        ("'57' <= {a}", [0, 1, 0, 0, 0]),  # text has an order, and a blank has none
+    ):
+        assert bind(text.format(a="chooser.a", b="chooser.b"), df).utilities()[:, 0].tolist() == want[rows], text
+        polars = expr.to_polars(expr.parse(text.format(a="a", b="b"), "t")).fill_null("!=" in text)
+        assert df.select(polars.cast(pl.Int64).alias("v"))["v"].to_list() == want[rows], text
+
+
+def test_flags_in_a_formula_are_whole_numbers():
+    """Polars adds two flags in a type with no number below 0, and has no product, difference or minimum of them."""
+    df = pl.DataFrame({"a": [True, False, False], "b": [True, True, False], "c": [False, True, True], "n": [3, -1, 0]})
+    df = df.with_columns(pl.col("a").alias("home.open"), pl.col("b").alias("any(members, worker)"))
+    for text, want in (
+        ("a + b - c", [2, 0, -1]),
+        ("a + b - c < 0", [False, False, True]),
+        ("-(a + b)", [-2, -1, 0]),
+        ("a * b", [1, 0, 0]),
+        ("a * (not b)", [0, 0, 0]),
+        ("isnull(n) + isnull(a) - b", [-1, -1, 0]),
+        ("where(a, b, c) - c", [1, 0, 0]),
+        ("where(b, c, None) * b", [0, 1, None]),
+        ("home.open * any(members, worker) - c", [1, -1, -1]),
+        ("a - True", [0, -1, -1]),
+        ("min(max(n > 0, 0), 1)", [1, 0, 0]),
+        ("-(n > 0)", [-1, 0, 0]),
+        ("abs(+a)", [1, 0, 0]),
+        ("a ** n", [1, INF, 1]),
+    ):
+        got = df.select(expr.to_polars(expr.parse(text, "t"), None, df.schema).alias("v"))["v"]
+        assert got.to_list() == want, text
+    tree = expr.parse("a + b - c", "t")
+    assert df.select(expr.to_polars(tree, None, df.schema).alias("v")).schema["v"] == pl.Int64
+
+
 def test_polars_reads_the_list_after_in():
     df = pl.DataFrame({"a": [1.0, 2.5, 0.0, -1.0]})
     for name, template in LIST_CASES.items():
         got = df.select(expr.to_polars(expr.parse(template.format("a"), name)).alias("v"))["v"].to_list()
         assert got == [name == "in", name == "in", name != "in", name == "in"]
+
+
+def test_in_is_a_list_of_equals_for_any_column_of_numbers_or_flags():
+    big = 2**60 + 1  # a real number cannot tell it from 2**60
+    df = pl.DataFrame({"n": [1, 2, big, None], "x": [1.0, 2.5, NAN, None], "f": [True, False, True, None]})
+    for text, want in (
+        ("{x} in [1, 2]", [True, False, False]),
+        ("{x} in [1, 2.5]", [True, True, False]),
+        ("{x} not in [1, 2]", [False, True, True]),
+        ("{n} in [1.0, 2.5]", [True, False, False]),
+        (f"{{n}} in [2, {big}]", [False, True, True]),
+        (f"{{n}} in [2, {big - 1}]", [False, True, False]),
+        (f"{{n}} not in [{big}]", [True, True, False]),
+        (f"{{x}} in [1, {2**53}]", [True, False, False]),
+        ("{n} in [True, 2]", [True, True, False]),
+        ("{f} in [1]", [True, False, True]),
+        ("{f} in [True]", [True, False, True]),
+        ("({n} > 1) in [0]", [True, False, False]),
+    ):
+        tree = expr.parse(text.format(n="n", x="x", f="f"), "t")
+        got = df.select(expr.to_polars(tree, None, df.schema).alias("v"))["v"]
+        assert got.to_list() == [*want, None], text
+        engine = bind(text.format(n="chooser.n", x="chooser.x", f="chooser.f"), df.head(3)).utilities()[:, 0]
+        assert engine.tolist() == want, text
+
+
+def test_numbers_are_not_looked_for_in_a_column_of_text():
+    df = pl.DataFrame({"code": ["1", "2"]})
+    for text in ("code in [1, 2]", f"code not in [1, {2**53}]"):
+        with pytest.raises(pl.exceptions.PolarsError, match="^'is_in' cannot check for .*String"):
+            df.select(expr.to_polars(expr.parse(text, "t"), None, df.schema))
 
 
 def test_min_and_max_take_any_number_of_values_in_polars():
@@ -314,10 +439,11 @@ def test_the_engine_reads_the_list_after_in(name):
     assert got.tolist() == (want if name == "in" else ~want).astype(float).tolist()
 
 
+@pytest.mark.parametrize("step", [1, -1], ids=["", "the first cell is empty"])
 @pytest.mark.parametrize("name", sorted(TEXT_CASES))
-def test_a_function_of_text_gives_the_same_in_polars_and_the_engine(name):
-    template, want = TEXT_CASES[name]
-    df = pl.DataFrame({"a": CODES})
+def test_a_function_of_text_gives_the_same_in_polars_and_the_engine(name, step):
+    template, want = TEXT_CASES[name][0], TEXT_CASES[name][1][::step]
+    df = pl.DataFrame({"a": CODES[::step]})
     assert df.select(expr.to_polars(expr.parse(template.format("a"), name)).alias("v"))["v"].to_list() == want
     got = bind(template.format("chooser.a"), df).utilities()[:, 0]
     same(got, [NAN if v is None else v for v in want], name)
@@ -334,6 +460,22 @@ def test_the_first_letters_of_a_code_compare_with_text():
         False,
     ]
     assert bind(text.format("chooser.a"), df).utilities()[:, 0].tolist() == [1, 1, 0, 0, 0]
+
+
+def test_a_function_of_text_reads_the_choosers_and_the_rows_that_they_choose_among():
+    persons = pl.DataFrame({"id": [1, 2, 3], "job": [None, "56a", "9"]})
+    zones = pl.DataFrame({"id": [7, 8], "x": [1.0, 2.0], "code": ["5", "9z"]})
+    ctx = DataContext({"persons": persons, "zones": zones}, {"persons": "id", "zones": "id"})
+    for text, want in (
+        ("(left(chooser.job, 2) == '56') * dest.x", [[0, 0], [1, 2], [0, 0]]),
+        ("(to_number(left(chooser.job, 2)) > 9) * dest.x", [[0, 0], [1, 2], [0, 0]]),
+        ("(to_number(chooser.job) == 9) * dest.x", [[0, 0], [0, 0], [1, 2]]),
+        ("left(dest.code, 1) == left(chooser.job, 1)", [[0, 0], [1, 0], [0, 1]]),
+        ("isnull(to_number(dest.code))", [[0, 1], [0, 1], [0, 1]]),
+    ):
+        m = {"model": "m", "unit": "persons", "alternatives_from": "zones", "alternatives": ["zone"]}
+        got = compile_model(parse_spec({**m, "utilities": [text]}), {}).bind(ctx).utilities()
+        assert got.tolist() == want, text
 
 
 # ---------------------------------------------------------------- the generated kernels

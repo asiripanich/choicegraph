@@ -27,11 +27,16 @@ export function CompareScreen({ hash, visit, signature }) {
   const go = (what) => visit(writeHash({ ...state, ...what }));
   const list = () => api("dashboard/runs").then((d) => setRuns(d.runs), (e) => { setRuns((r) => r || []); setError({ key: null, text: String(e.message || e) }); });
 
+  const shown = useRef([]);  // the runs that are asked for
   useEffect(() => {  // the runs, and again when the person comes back to the page
     list();
     const on = () => { if (!document.hidden) list(); };
+    // and every 4 seconds, as the Results screen does. A run that is being made again is in no list until it has finished:
+    // till then what is shown of it stays
+    const later = (runs) => (old) => old && (JSON.stringify(old) === JSON.stringify(runs) || shown.current.some((n) => nameIn(old, n) && !nameIn(runs, n))) ? old : runs;
+    const timer = setInterval(() => { if (!document.hidden) api("dashboard/runs").then((d) => setRuns(later(d.runs)), () => {}); }, 4000);
     document.addEventListener("visibilitychange", on);
-    return () => document.removeEventListener("visibilitychange", on);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", on); };
   }, []);
   useEffect(() => {  // the first time there is nothing in the address: show what is most likely wanted
     if (runs && runs.length && !state.base && bases(runs).length) visit(writeHash({ ...state, ...start(runs) }), true);
@@ -42,7 +47,10 @@ export function CompareScreen({ hash, visit, signature }) {
   const here = picked.filter((r) => known.has(r));
   const gone = runs ? [state.base, ...picked].filter((r) => r && !known.has(r)) : [];
   const ready = runs && known.has(state.base);
-  const key = JSON.stringify([state.base, here, state.filters, state.anyway]);
+  shown.current = [state.base, ...picked];
+  // when each was made: one made again under its name has other numbers
+  const made = (runs || []).filter((r) => shown.current.includes(r.name)).map((r) => `${r.name} ${r.ended} ${r.about}`).join("|");
+  const key = JSON.stringify([state.base, here, made, state.filters, state.anyway]);
   useEffect(() => {  // the last click wins: an answer to an older question is dropped here, or not worked out at all
     if (!ready) return;
     const n = ++asked;
@@ -112,12 +120,14 @@ export function CompareScreen({ hash, visit, signature }) {
       ${wait ? html`<${Waiting} first=${!view} />` : null}
       ${wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${(table) => { const next = { ...state.filters }; delete next[table]; go({ filters: next }); }} />` : null}
       ${view && !failed && ready && !wrong.length ? html`<div class=${fresh ? "cresult" : "cresult cdim"} inert=${!fresh}>
-        <${Results} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
-        ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}</div>` : null}
+        <${Results} view=${view} ask=${{ base: state.base, runs: here, filters: state.filters, anyway: state.anyway, made }} columns=${columns} rank=${rank} base=${shortBase} state=${state} go=${go} open=${open} charts=${charts} runs=${runs} clear=${clear} />
+        ${columns.length ? html`<${Beside} key=${state.base} base=${state.base} made=${made} columns=${columns} anyway=${state.anyway} filtered=${some} />` : null}</div>` : null}
     </main>
     <${Tip} />
   </div>`;
 }
+
+const nameIn = (runs, name) => runs.some((r) => r.name === name);
 
 // where the keyboard goes on when the button that was pressed goes away
 const focusOn = (what) => { if (what) what.focus({ preventScroll: true }); };
@@ -309,14 +319,14 @@ function Waiting({ first }) {
 // ---------------------------------------------------------------------- what no filter reaches: roads, transit, trips in the matrices, time and memory
 const TABLES = { roads: "Roads", transit: "Transit", trips: "Trips in the matrices", runs: "Time and memory" };
 
-function Beside({ base, columns, anyway, filtered }) {
+function Beside({ base, made, columns, anyway, filtered }) {
   const runs = [...new Set(columns.filter((c) => c.kind !== "study").map((c) => c.run))];
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
   const [got, setGot] = useState({});  // run -> its tables, or {error}
   const run = runs.includes(pick) ? pick : runs[0];
   const forced = anyway.includes(run);
-  const key = `${run}|${forced}`;
+  const key = `${run}|${forced}|${made}`;
   useEffect(() => {
     if (!open || !run || got[key]) return;
     api(`dashboard/beside?base=${encodeURIComponent(base)}&run=${encodeURIComponent(run)}${forced ? "&anyway=1" : ""}`).then(

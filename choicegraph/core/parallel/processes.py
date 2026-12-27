@@ -75,9 +75,10 @@ class Job:
         return self.request.mode or "micro"
 
     @property
-    def skipped(self) -> int:
-        """The households skipped before the phase, which its count goes on from."""
-        return 0 if self.carried is None else len(self.carried.skipped)
+    def skipped(self) -> tuple[int, float]:
+        """The households skipped before the phase and what they weigh, which its count goes on from."""
+        before = {} if self.carried is None else self.carried.skipped
+        return len(before), sum(before.values())
 
     @property
     def log(self) -> Path | None:
@@ -96,8 +97,8 @@ def hand_over_specs() -> Path | None:
     takes over as it starts (`Job.specs`): a spawned process starts with nothing, and parsing and
     compiling a project's specs again costs each block seconds. The file's path, for the caller to remove when
     the run ends; None when there was nothing to write.
-    The processes of the shared phase do not take it: they read few of the specs, so holding them all would
-    cost them more memory than the parsing costs time."""
+    The processes of the shared phase do not take it: they compile few of the specs, and to take them all over costs
+    about what it saves."""
     handle, name = tempfile.mkstemp(prefix="choicegraph-specs-", suffix=".pkl")
     os.close(handle)
     if not save_kept(name):
@@ -271,7 +272,7 @@ def run_team(size: int, job: Job, work: Work, board: Board | None = None) -> lis
     board: what is told how far they are."""
     if board is not None:
         job = for_board(job, board)
-    skipped = SPAWN.Value("q", job.skipped)
+    skipped = SPAWN.Array("d", job.skipped)
     processes: dict[int, _Process] = {}
     results: dict[int, Any] = {}
     waiting: dict[int, tuple[str, str, Any]] = {}  # the call each process waits for the answer of
@@ -337,7 +338,7 @@ def run_blocks(job: Job, work: Callable[[int, int, Job, Team], PhaseResult], boa
     assert board.phase_now is not None
     phase = board.phase_now
     phase.blocks = (0, blocks)
-    skipped = SPAWN.Value("q", job.skipped)
+    skipped = SPAWN.Array("d", job.skipped)
     processes: dict[int, _Process] = {}
     results: dict[int, PhaseResult] = {}
     took: list[float] = []  # seconds, of the blocks that ended

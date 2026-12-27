@@ -36,7 +36,7 @@ from choicegraph.schema import (
     problems,
     schema,
 )
-from choicegraph.spec import GRID_KEYS, PREPARE_KEYS, PROBABILITY_KEYS, SAMPLE_KEYS, SHADOW_KEYS
+from choicegraph.spec import GRID_KEYS, PREPARE_KEYS, PROBABILITY_KEYS, SAMPLE_KEYS, SHADOW_KEYS, parse_spec
 from choicegraph.spec_files import with_named_specs
 from citydata import CITY, PACKAGES, copy_city
 
@@ -134,6 +134,15 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
 def test_problems_name_the_key_and_what_is_wrong(data, kind, expected):
     found = problems(data, kind)
     assert any(expected in p for p in found), found
+
+
+def test_whole_number_alternatives_are_members_of_a_nest_as_they_are_alternatives():
+    spec = {"model": "cars", "unit": "households", "alternatives": [0, 1, 2], "utilities": ["p.asc[alt]"]}
+    numbers, texts = ({**spec, "nests": {"own": members}} for members in ([1, 2], ["1", "2"]))
+    assert problems(numbers, "model") == problems(texts, "model") == []
+    assert parse_spec(numbers).nests == parse_spec(texts).nests
+    wrong = problems({**spec, "nests": {"own": 1}}, "model")
+    assert wrong == ["nests.own: a list of members, or a set's name, got an integer"]
 
 
 def test_the_schemas_of_an_estimation_take_the_keys_its_reader_takes():

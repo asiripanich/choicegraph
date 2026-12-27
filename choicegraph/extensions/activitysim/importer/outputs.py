@@ -14,8 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import yaml
-
+from choicegraph._yaml import to_yaml
 from choicegraph.core.packages.decl import Declarations
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.outputs import column_of, logsum_of, parse_tables, path_of, problems_of
@@ -104,15 +103,11 @@ def add_outputs(
     if made:
         # steps: is the file's last key, and models its last stage
         with (package / "package.yaml").open("a", encoding="utf-8") as f:
-            f.write(
-                yaml.dump({"outputs": made}, sort_keys=False, width=110, default_flow_style=None).replace(
-                    "outputs:", "  outputs:", 1
-                )
-            )
+            f.write(to_yaml({"outputs": made}, default_flow_style=None).replace("outputs:", "  outputs:", 1))
 
 
 def _dump(path: Path, comment: str, body: Any) -> None:
-    path.write_text(comment + yaml.dump(body, sort_keys=False, width=110, default_flow_style=None), encoding="utf-8")
+    path.write_text(comment + to_yaml(body, default_flow_style=None), encoding="utf-8")
 
 
 def _known(decl, table: str) -> set[str]:
@@ -382,8 +377,7 @@ def _summaries(out: Path, decl: Declarations, asked: bool) -> tuple[str, list[st
     if not kept:
         raise _Skip("no summary of the MTC starter fits the project's columns")
     lines = "".join(
-        f"  {name}: {yaml.dump(body, sort_keys=False, width=1000, default_flow_style=True).strip()}\n"
-        for name, body in kept.items()
+        f"  {name}: {to_yaml(body, width=1000, default_flow_style=True).strip()}\n" for name, body in kept.items()
     )
     (out / "packages/activitysim/models" / SUMMARIES_FILE).write_text(
         "# Written to the run's summaries folder, one CSV each; `choicegraph compare` sets two runs' side by side.\n"

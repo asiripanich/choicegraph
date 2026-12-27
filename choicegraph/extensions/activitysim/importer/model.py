@@ -32,6 +32,13 @@ OLD_NAMES = {
     "PREPROCESSOR": "preprocessor",
 }
 
+# ActivitySim's columns of a mode choice's logsum, as a spec reads them here
+LOGSUMS = {
+    "mode_choice_logsum": "chooser.mode_choice_logsum",
+    "od_logsum": "logsum.trip_mode_out",
+    "dp_logsum": "logsum.trip_mode_back",
+}
+
 
 @dataclass
 class Planned:
@@ -201,7 +208,14 @@ class Model:
     def _cdap(self) -> None:
         names = self.tables.names_for(self.unit)
         indiv, n_inter, self.line.with_ = cdap.import_cdap(
-            self.yml, self.cfgs, constants=self.constants, names=names, kinds=self.kinds, folder=self.folder
+            self.yml,
+            self.cfgs,
+            constants=self.constants,
+            names=names,
+            kinds=self.kinds,
+            blanks=self.tables.with_blanks(),
+            chosen=self.tables.chosen(),
+            folder=self.folder,
         )
         file = str(self.yml["INDIV_AND_HHSIZE1_SPEC"])
         self._count(file, indiv.rows, indiv.skipped, indiv.unavailable, indiv.remarks)
@@ -583,7 +597,8 @@ class Model:
             kinds=self.kinds,
             members=lambda cond: self.tables.count_members(cond, self.constants, self._choosers()),
             missing=self.tables.missing(self.unit),
-            blanks=blank_with(self.prepare, self.tables.lookups()),
+            blanks=blank_with(self.prepare, self.tables.with_blanks()),
+            chosen=self.tables.chosen() - self.prepare.keys(),
             also="" if self.lots is None else str(self.over["spec"].get("filter", "")),
         )
 
@@ -688,7 +703,8 @@ class Model:
         if any("ov." in u for u in got.yaml.get("utilities", [])):  # ARC's op_skims: origin to the primary destination
             top["od"]["via"] = top["od"]["primary"]
         got.insert(top)
-        got.insert({"logsum_inputs": {"trip_mode_back": {"origin": "alt.zone_id"}}}, after="logsums")
+        if "logsums" in top:
+            got.insert({"logsum_inputs": {"trip_mode_back": {"origin": "alt.zone_id"}}}, after="logsums")
         if sample is not None:
             location.trip_destination(sample, self.yml, self.cfgs)
             sample.insert({k: top[k] for k in ("alternatives_from", "od")})
@@ -724,7 +740,7 @@ class Model:
         if self.unit == "persons" and segment and segment not in self.tables.columns.get("persons", []):
             if segment in self.tables.columns.get("households", []):  # as persons_merged has it
                 self.prepare = {segment: f"household.{segment}", **self.prepare}
-        if inputs:
+        if inputs and "logsums" in top:
             got.insert({"logsum_inputs": {next(iter(top["logsums"])): inputs}}, after="logsums")
         if sample is not None:
             location.destination(sample, yml, cfgs, selector=selector)
@@ -837,13 +853,16 @@ class Model:
         for name, setting in (over.get("numbered") or {}).items():  # the name that models.yaml's as: has for it
             if (given := alternatives[int(self.yml.get(setting, 0))]) != name:
                 got.rename_alternatives({given: name, name: given})
-        if not self.yml.get("LOGSUM_SETTINGS") and "chooser.mode_choice_logsum" in str(got.yaml):
-            # ActivitySim computes mode_choice_logsum only for a model with LOGSUM_SETTINGS; elsewhere the column is not
-            # there to read, and a row that reads it can only be evaluated as nothing
-            got.yaml = _replace_text(got.yaml, "chooser.mode_choice_logsum", "0")
-            self.report.notes.append(
-                f"{self.asim}: reads mode_choice_logsum without LOGSUM_SETTINGS (ActivitySim does not set it): read as 0"
-            )
+        if not self.yml.get("LOGSUM_SETTINGS"):
+            # ActivitySim computes a mode choice's logsum only for a model with LOGSUM_SETTINGS. A destination choice without
+            # has 0 for it; elsewhere the column is not there to read, and a row that reads it can only be evaluated as nothing
+            sets = "gives it 0" if over.get("destination") is not None else "does not set it"
+            for name, ours in LOGSUMS.items():
+                if ours in str(got.yaml):
+                    got.yaml = _replace_text(got.yaml, ours, "0")
+                    self.report.notes.append(
+                        f"{self.asim}: reads {name} without LOGSUM_SETTINGS (ActivitySim {sets}): read as 0"
+                    )
         if rename := over.get("alternatives_rename"):
             got.rename_alternatives(rename)
             if rename.get("alt") == "tdd" and "duration" not in self.tables.all_columns("tdd_alts"):
