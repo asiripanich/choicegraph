@@ -226,6 +226,7 @@ def test_a_destination_without_logsum_settings_reads_its_logsums_as_0(tmp_path):
     assert not any("logsum" in str(problem) for problem in describe(tmp_path / "out").problems)
 
 
+@pytest.mark.slow
 def test_a_mode_choice_that_only_a_logsum_reads_is_a_spec_without_a_step(tmp_path):
     """settings.yaml need not run it: ActivitySim reads the yaml that LOGSUM_SETTINGS names, whatever its name."""
     work, school = (theirs("prototype_mtc", f"{name}_location.yaml") for name in ("workplace", "school"))
