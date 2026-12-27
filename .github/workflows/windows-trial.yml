@@ -1,0 +1,127 @@
+name: windows trial
+
+# The whole Bay Area on Windows, beside Linux on the same kind of machine. Started by hand only, from a branch:
+#   gh api -X POST repos/asiripanich/choicegraph/actions/workflows/windows-trial.yml/dispatches -f ref=BRANCH -f 'inputs[households]=5000'
+# It keeps times, memory and hashes of the results. The region's data are downloaded from their publishers on each machine
+# and go away with it: they are not cached and not in an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      households: { default: "5000", description: "a number, or all" }
+      projects: { default: "models loop", description: "models (the MTC starter alone), loop (examples/mtc_region)" }
+      flags: { default: "", description: "options of choicegraph run" }
+      systems: { default: '["windows-latest", "ubuntu-latest"]', description: "machines, as JSON" }
+      minutes: { default: "60", description: "limit of a job" }
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: ${{ matrix.os }}, ${{ inputs.households }} households
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.systems) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOUSEHOLDS: ${{ inputs.households }}
+      FLAGS: ${{ inputs.flags }}
+      UV_COMPILE_BYTECODE: 1
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --extra aequilibrae && uv pip install psutil
+
+      - name: The machine
+        run: |
+          df -h || true
+          uv run --no-sync python - <<'P'
+          import os, platform, shutil, psutil
+          print(platform.platform(), platform.processor(), os.cpu_count(), "cores")
+          print("memory", psutil.virtual_memory()); print("swap", psutil.swap_memory())
+          for d in ("C:/", "D:/", "/", "/mnt"):
+              if os.path.exists(d): print(d, [round(x / 1e9, 1) for x in shutil.disk_usage(d)], "GB total, used, free")
+          P
+          if [ "$RUNNER_OS" = Windows ]; then powershell -c "(Get-CimInstance Win32_Processor).Name; Get-CimInstance Win32_PageFileUsage | Format-List"; else lscpu | grep 'Model name'; fi
+
+      - name: What a process holds before it has any data
+        run: uv run --no-sync python .github/windows-trial/imports.py
+
+      - name: Where to work
+        run: |
+          mkdir -p "$RUNNER_TEMP/w" numbers
+          echo "W=$RUNNER_TEMP/w" >> "$GITHUB_ENV"
+
+      - name: Download the region's data and make the project
+        run: |
+          time uv run --no-sync python .github/windows-trial/watch.py numbers/build.csv uv run --no-sync python examples/mtc_region/build.py "$W" --households "$HOUSEHOLDS"
+
+      - name: The models alone
+        if: contains(inputs.projects, 'models')
+        run: |
+          uv run --no-sync python benchmarks/kernels/region_project.py "$W/models" shadow
+          printf 'inputs_dir: %s\nskims_dir: %s\n' "${W//\\//}/data" "${W//\\//}" > "$W/models/local.yaml"; cat "$W/models/local.yaml"
+          time uv run --no-sync choicegraph compile "$W/models" | tail -3
+          uv run --no-sync python .github/windows-trial/watch.py numbers/models.csv \
+            uv run --no-sync choicegraph run "$W/models" --name trial $FLAGS
+          cp "$W/models/runs/trial/steps.csv" numbers/models-steps.csv
+          cp "$W/models/runs/trial/run.log" numbers/models-run.log
+          uv run --no-sync python .github/windows-trial/hashes.py make "$W/models/runs/trial" numbers/models.npz
+
+      - name: With the road assignment loop
+        if: ${{ !cancelled() && contains(inputs.projects, 'loop') }}
+        run: |
+          uv run --no-sync choicegraph compile "$W/project" | tail -3
+          uv run --no-sync python .github/windows-trial/watch.py numbers/loop.csv \
+            uv run --no-sync choicegraph run "$W/project" --name trial $FLAGS
+          cp "$W/project/runs/trial/steps.csv" numbers/loop-steps.csv
+          cp "$W/project/runs/trial/run.log" numbers/loop-run.log
+          uv run --no-sync python .github/windows-trial/hashes.py make "$W/project/runs/trial" numbers/loop.npz
+
+      - name: What is on the disk, and what was printed
+        if: ${{ !cancelled() }}
+        run: |
+          df -h || true
+          du -sh "$W"/* "$W"/*/runs/* || true
+          for f in "$W"/*/runs/trial/run.log; do echo "=== $f"; cat "$f" | tail -400; done
+          for f in "$W"/*/runs/trial/steps.csv; do echo "=== $f"; cut -d, -f2,3,5,7,8,9,15,16,17 "$f"; done
+          for f in "$W"/*/runs/trial/outputs/loop.parquet; do uv run --no-sync python -c "import polars as pl,sys; pl.Config.set_tbl_cols(-1); print(pl.read_parquet(sys.argv[1]))" "$f"; done || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: numbers-${{ matrix.os }}
+          path: numbers
+          retention-days: 14
+
+  compare:
+    needs: run
+    if: ${{ !cancelled() && contains(inputs.systems, 'windows') && contains(inputs.systems, 'ubuntu') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - name: Windows' choices against Linux'
+        run: |
+          pip install --quiet numpy polars
+          for p in models loop; do
+            if [ -f "numbers-windows-latest/$p.npz" ] && [ -f "numbers-ubuntu-latest/$p.npz" ]; then
+              echo "=== $p"; python .github/windows-trial/hashes.py compare "numbers-windows-latest/$p.npz" "numbers-ubuntu-latest/$p.npz"; fi
+          done
