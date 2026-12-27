@@ -458,9 +458,9 @@ covariance of estimated coefficients come later.</p></li>
 <li><p><strong><a class="reference internal" href="calibration.html"><span class="std std-doc">Calibration</span></a></strong> of several models together to targets, with how sure each target is. Not to counts or vehicle
 distance yet.</p></li>
 </ul>
-<p><strong>Where it runs.</strong> Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. On
-ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux, and holds more memory: 0.78 GB at its peak,
-against 0.37 GB.</p>
+<p><strong>Where it runs.</strong> Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
+whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB: 25 minutes and 4.4 GB for the models, 93 minutes and
+6.0 GB with the roads, and the same choices as on Linux (<a class="reference internal" href="performance.html#id1"><span class="std std-ref">figures</span></a>).</p>
 </section>
 <section id="experimental">
 <h2>Experimental<a class="headerlink" href="#experimental" title="Link to this heading">¶</a></h2>
@@ -489,8 +489,6 @@ whose models read through one (<a class="reference internal" href="workers-memor
 <section id="not-yet">
 <h2>Not yet<a class="headerlink" href="#not-yet" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>A whole region on Windows has not been tried.</strong> The largest run there had 5,000 households, so there is no run
-time or memory figure for a bigger one. No fault is known that would stop it.</p></li>
 <li><p><strong>The rest of the ActivitySim import.</strong></p>
 <ul>
 <li><p>production_semcog's four university models are left out on purpose.</p></li>

@@ -761,6 +761,49 @@ whole-region row is our own run of both tools; read it with the notes in &quot;T
 </details>
 </section>
 </section>
+<section id="windows">
+<span id="id1"></span><h2>Windows<a class="headerlink" href="#windows" title="Link to this heading">¶</a></h2>
+<p><strong>The whole Bay Area runs on Windows in 16 GB, and chooses what it chooses on Linux.</strong> Measured on 27 December 2026 on GitHub's own
+machines, which have 4 cores and 16 GB, with <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">12</span></code> for the whole region:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>Windows</p></th>
+<th class="head"><p>Linux</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>The models, 5,000 households</p></td>
+<td><p>16 s, 0.44 GB</p></td>
+<td><p>15 s, 0.41 GB</p></td>
+</tr>
+<tr class="row-odd"><td><p>The models, 50,000 households</p></td>
+<td><p>61 s, 0.96 GB</p></td>
+<td><p>34 s, 0.97 GB</p></td>
+</tr>
+<tr class="row-even"><td><p>The models, the whole region: 2.9 million households</p></td>
+<td><p>25 min, 4.4 GB</p></td>
+<td><p>20 min, 4.3 GB</p></td>
+</tr>
+<tr class="row-odd"><td><p>The models and the roads, the whole region, 3 passes</p></td>
+<td><p>93 min, 6.0 GB</p></td>
+<td><p>57 min, 5.7 GB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>The choices are the same.</strong> Every whole number, name and yes or no in the final tables is equal in every row: 302 columns, and 27.4 million trips for
+the whole region.</p></li>
+<li><p><strong>The times do not say how much slower Windows is.</strong> GitHub gives each run one of several processors, and no pair here had the same one.</p></li>
+<li><p><strong>Memory is what the run holds in RAM</strong>, all its processes together, without the skims.</p></li>
+<li><p><strong>The last row</strong> is <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region"><code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code></a> with the trips
+of the households' cars on the roads, and no transit.</p></li>
+</ul>
+<p>&quot;Commit size&quot; in Windows' Task Manager is larger, 5.7 GB for the models of the whole region. It also counts memory that a program has asked for and never
+used, which takes no RAM. choicegraph does not count it.</p>
+</section>
 <section id="compiled-kernels">
 <h2>Compiled kernels<a class="headerlink" href="#compiled-kernels" title="Link to this heading">¶</a></h2>
 <p>The larger models run as machine code that Numba compiles on the first run and every later run loads.</p>
@@ -777,7 +820,7 @@ longer, and the run says so.</p></li>
 it (<a class="reference internal" href="develop/kernels.html#where-compiled-kernels-are-kept"><span class="std std-ref">how it works</span></a>).</p>
 </section>
 <section id="many-cores-workers">
-<span id="id1"></span><span id="many-cores---workers"></span><h2>Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#many-cores-workers" title="Link to this heading">¶</a></h2>
+<span id="id2"></span><span id="many-cores---workers"></span><h2>Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#many-cores-workers" title="Link to this heading">¶</a></h2>
 <p>Threads alone stop near 1.6 times: only the compiled kernels use them well, and the rest of a run is NumPy, Polars and Python that
 runs one call at a time. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks of households at once instead
 (<a class="reference internal" href="workers-memory-chunks.html#workers-workers"><span class="std std-ref">how it works</span></a>).</p>
@@ -923,6 +966,7 @@ when several scenarios share a machine that is short of memory. <code class="doc
 <li><a class="reference internal" href="#memory-over-a-whole-region-run">Memory over a whole-region run</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#windows">Windows</a></li>
 <li><a class="reference internal" href="#compiled-kernels">Compiled kernels</a></li>
 <li><a class="reference internal" href="#many-cores-workers">Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code></a></li>
 <li><a class="reference internal" href="#less-memory-say-how-much-you-have">Less memory: <code class="docutils literal notranslate"><span class="pre">--memory</span></code></a></li>

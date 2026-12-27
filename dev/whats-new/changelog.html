@@ -408,6 +408,13 @@ command that downloads it. The Households tab of <code class="docutils literal n
 place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.</p></li>
 <li><p><strong>choicegraph runs where Numba does not exist</strong>, such as in a browser tab. NumPy then computes everything and the choices are the same; the run says so.
 With <code class="docutils literal notranslate"><span class="pre">kernels=require</span></code> it is an error. Numba is still installed with choicegraph, and a large run needs it for its speed.</p></li>
+<li><p><strong>On Windows a run's memory is what it holds in RAM</strong>, as on Linux. The memory columns, the <code class="docutils literal notranslate"><span class="pre">memory:</span></code> line and <code class="docutils literal notranslate"><span class="pre">run.log</span></code> also counted memory that
+libraries ask for and never use, about 0.3 GB for each process, so a small run seemed to need twice what it does on Linux. A Windows
+from before September 2023 cannot tell the two apart and still shows the larger figure.</p></li>
+<li><p><strong>A whole region was run on Windows</strong>: 2.9 million households in 25 minutes and 4.4 GB on 4 cores, or 93 minutes and 6.0 GB
+with the roads in three passes, with the choices of Linux (<a class="reference internal" href="../performance.html#id1"><span class="std std-ref">figures</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">examples/mtc_region/build.py</span></code> waits for a busy server</strong> and asks it again for some minutes, where it stopped before, and on Windows it no longer
+needs the right to make symbolic links.</p></li>
 <li><p><strong>A run that has just started is no longer listed as &quot;unreadable&quot;.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> and the browser app could read <code class="docutils literal notranslate"><span class="pre">run.json</span></code> while it was
 being written for the first time.</p></li>
 </ul>
