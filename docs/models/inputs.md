@@ -195,6 +195,10 @@ map:
   credit: "Zones: MTC"             # whose shapes they are, for the corner of the map
 ```
 
+```{raw} html
+:file: ../_generated/showcase/video-zone-map.html
+```
+
 Name the file you have. Choicegraph reads four kinds itself, with nothing more to install, such as GDAL:
 
 ![Four files, a GeoJSON file, a shapefile, a GeoPackage and a GeoParquet file, each give the same map of the zones](zone-files.svg)

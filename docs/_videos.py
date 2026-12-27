@@ -382,6 +382,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "zone-map",
+        "Bring your own map",
+        "1:00",
+        "models/inputs",
+        "Name the file with your zones, a shapefile, GeoPackage, GeoParquet or GeoJSON, and the browser app has a map.",
+        commit="abd056286ba25373bc885d19bfbc824ac9b1059c",
+        section="#the-shapes-of-the-zones",
+        group="videos-app",
+    ),
+    Video(
         "graph-tab",
         "Your whole model on one page",
         "1:02",
