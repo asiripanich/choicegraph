@@ -151,7 +151,7 @@ VIDEOS = (
         "2:51",
         "brisbane",
         "From a travel survey, a map and a timetable to a calibrated model of a whole region, tested on what it has not seen.",
-        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026. The model was calibrated again after it, so a few numbers differ a little",
         commit="a839d62b7608b523cf1cbc2d9f49672ceb6c10e6",
     ),
     Video(
