@@ -27,7 +27,7 @@ Translink publishes how often its cards and tickets are used. No target knows of
 
 ![Boardings of buses, trains, trams and ferries on a weekday, in thousands, by tickets and in the run before and after](_static/brisbane/boardings.svg)
 
-**The total is right to within 3%**: 606,000 boardings, and 592,000 by the tickets. Before the calibration it was 18% too high. But the day has the
+**The total is right to within 2%**: 601,000 boardings, and 592,000 by the tickets. Before the calibration it was 14% too high. But the day has the
 wrong shape: too many board early, and too few in the middle of the day and in the evening. The survey has the same fault. It has 23% of its trips by
 transit between 8:30 and 15:00, and the tickets have 33%. A calibration to a survey copies what the survey misses, and only another
 source can show it. Visitors to the city are one group that no household survey asks.
@@ -42,7 +42,7 @@ The census counted the cars of every home in 2021.
   worse: homes with three cars or more went from 17% of all to 11%, and the census has 20%. The survey of 2025 and 2026 has only 9%, as it hears from
   too few of them. So the target is now the census.
 - **Where they are is still a test.** No model was given the cars of a suburb. From suburb to suburb the run goes up and down with the census (a correlation of
-  0.87 to 0.93, for each number of cars), and 5% of a suburb's homes have another number of cars than in the census.
+  0.82 to 0.92, for each number of cars), and 6% of a suburb's homes have another number of cars than in the census.
 
 **A calibration is as good as its targets.** Where a count of everyone exists, take it before a survey of 5,000 homes.
 
@@ -81,9 +81,9 @@ bringing one of them in would take others further from the survey. Most rest on 
   their own.
 - **Pick-ups at 13:00.** The model has twice as many as the survey, because it has one number for 12:00 to 14:00.
 - **Tours by park-and-ride and ridehail.** Some of their trips are by another mode than in the survey. Few people in the survey go this way.
-- **More cars out than there are.** In 4% of the homes, at some hour more cars are away than the home has. In the survey it is under 1%. Each
+- **More cars out than there are.** In 3% of the homes, at some hour more cars are away than the home has. In the survey it is under 1%. Each
   person chooses a mode alone, as in ActivitySim, and does not see that the car is taken.
-- **Numbers that the survey hardly holds.** `calibrate` warns of 29 of the 213 shifts, because the targets [would hardly show it](calibration.md#does-anything-hold-this-shift) if they
+- **Numbers that the survey hardly holds.** `calibrate` warns of 31 of the 213 shifts, because the targets [would hardly show it](calibration.md#does-anything-hold-this-shift) if they
   were far off. Most are for hours when few tours leave or end, and for places within 2 km. School tours that leave after 17:00 are 0.2% of all in the survey, and in the model
   almost none.
 - **Transit by the hour**, as the tickets show. We left it as it is, because the tickets are for the test.
@@ -97,9 +97,9 @@ adjusted to these, and **they should stay out of any calibration, or nothing is 
 | --- | --- | --- |
 | **The third of the households kept aside**, 1,527 of them | every step of the day, but with the same questions and faults as the rest of the survey | tested above |
 | **Tickets** of buses, trains, trams and ferries | how many ride, and when | tested above |
-| **Where people work, census 2021** | who goes from which area to which. (How many work in each area is given to the run) | 93% of the workers go between the same two areas, and 91% before |
+| **Where people work, census 2021** | who goes from which area to which. (How many work in each area is given to the run) | 94% of the workers go between the same two areas, and 91% before |
 | **Traffic counts** on state roads | the number of cars, and where | after the model's own trips make the traffic |
-| **Which suburbs have the cars, census 2021** | who owns none, one, or more. (How many there are in all is a target) | tested above: 5% of a suburb's homes are off |
+| **Which suburbs have the cars, census 2021** | who owns none, one, or more. (How many there are in all is a target) | tested above: 6% of a suburb's homes are off |
 
 Two thirds and one third come from the same survey, so if it missed a kind of person, both parts did. Tickets and counts do not have
 that fault, which is why the next step is the roads.
