@@ -35,7 +35,8 @@ Read a reference page when you need its rules, not all of them first:
 2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs_dir: FOLDER` in `local.yaml`
    (`--inputs-dir FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
-   `choicegraph tables PROJECT` lists what exists.
+   `choicegraph tables PROJECT` lists what exists. `map:` in `project.yaml` names a GeoJSON file with the
+   zones' shapes, for the map of the browser app; no run needs it (`reference/inputs.md`).
 3. **Check without running.** `choicegraph lint PROJECT` checks every spec, link and file header without
    loading data, and lists each column a step reads that no input file holds, with the nearest name.
    Fix every problem before a run. Its notes don't stop one. What it lists as "not on this machine yet, and a run needs it"
@@ -241,9 +242,10 @@ rounds" and "What it cannot do yet" first, and for vehicles "Vehicles").
 
 `choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). Offer it when the
 user wants to see or change things themselves: a model as a table of terms and alternatives, coefficients, settings and
-the run order and a loop's limits, starting and watching a run, and saved runs side by side. It works on the project's own files, so their
-edits and yours show up for each other. You don't need it for your own work, as `lint`, `spec show` and `compare` say
-the same in text. A calibration or an estimation is started from the command line.
+the run order and a loop's limits, starting and watching a run, and saved runs side by side. Its Households tab shows one
+household's day on a map with the reasons for each choice: offer it when the user asks whether the days of a run make sense.
+It works on the project's own files, so their edits and yours show up for each other. You don't need it for your own work, as
+`lint`, `spec show`, `compare` and `explain` say the same in text. A calibration or an estimation is started from the command line.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from
