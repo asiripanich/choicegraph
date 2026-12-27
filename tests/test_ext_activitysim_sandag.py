@@ -8,6 +8,8 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.tables import expr as cexpr
 
 SANDAG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "sandag"
 
@@ -99,3 +101,12 @@ def test_trips_that_carry_school_children_cannot_be_drive_alone():
 
     spec = yaml.safe_load((SANDAG / "packages" / "activitysim" / "models" / "trip_mode_choice.yaml").read_text())
     assert "chooser.num_escortees == 0" in spec["availability"]["DRIVEALONE"]
+
+
+def test_the_hours_of_the_half_hours_are_those_of_the_skims_periods():
+    """`clock` says at what hour a half hour begins, for the Households screen; `depart_period` says whose skims it reads."""
+    trips = ProjectDecl.load(SANDAG).declarations().entities["trips"].derived
+    half_hours = pl.DataFrame({"depart": range(1, 49)})
+    said = {name: cexpr.to_polars(cexpr.parse(trips[name])).alias(name) for name in ("clock", "depart_period")}
+    first = half_hours.select(**said).group_by("depart_period", maintain_order=True).agg(pl.col("clock").first())
+    assert dict(first.iter_rows()) == {"EA": 3, "AM": 6, "MD": 9, "PM": 15.5, "EV": 19}

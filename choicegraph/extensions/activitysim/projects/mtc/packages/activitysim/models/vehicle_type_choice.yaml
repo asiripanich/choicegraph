@@ -5,6 +5,14 @@
 unit: vehicles
 alternatives_from: vehicle_types
 files: {vehicle_types: vehicle_type_data.csv}
+labels:
+  price when new: [NewPrice]
+  makes and models to choose from: [NumMakes, NumModels]
+  miles per gallon: [MPG]
+  electric range: [Range]
+  body type: [body_type]
+  fuel: [fuel_type]
+  vehicle age: [age]
 utilities:
   - p.coef_ln_nmods * (log(1 + alt.NumModels))
   - p.coef_ln_nmakes * (log(1 + alt.NumMakes))

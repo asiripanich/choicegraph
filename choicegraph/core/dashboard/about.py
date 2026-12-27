@@ -24,7 +24,7 @@ from ..world.inputs import read_input
 from ..world.links import partitioned_entities
 
 HOURS = ("start", "end", "depart", "first_depart")  # the columns that a schedule fills
-DAY = 24  # a schedule whose last period is a later one counts in half hours, or less
+DAY = 24  # a schedule whose last period is a later one counts in half hours, or less; before noon, in parts of a day
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class About:
             lists |= {*files}
             if table is not None and {"start", "end"} <= set(table.columns):
                 ends += [table[c].max() for c in ("start", "end")]
-        clock = bool(ends) and all(isinstance(e, int | float) and e <= DAY for e in ends)
+        clock = bool(ends) and all(isinstance(e, int | float) and DAY / 2 < e <= DAY for e in ends)
         homes, zones, todo = partitioned_entities(decl), list[str](), [HOUSEHOLDS]
         while todo:  # where the households live, and what that is in: a zone, or a parcel and its zone
             more = {k.target for k in decl.one_links(todo.pop())} - {*homes, *lists, *zones}

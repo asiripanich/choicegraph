@@ -261,6 +261,16 @@ can change between releases, and no compatibility shims are kept.
 
 ### The browser app
 
+- **The Households tab follows one household of a saved run through its day**, on a map and a timeline, with the chance of every choice. Open
+  a choice to see what else was open, why it was not taken, and what would have changed it. The list of households begins with the least
+  likely choices of the run ([Households](docs/ui.md#households)). The demo in the docs has the tab too, with nine households.
+- **`map:` in `project.yaml` names a GeoJSON file with the shapes of the zones**, and the map of the tab draws them. Without it each zone is a dot.
+  No run reads the file, and the runs that you have show the shapes too ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
+- **What a run needs for the tab:** its tables, so not `save: {state: false}`, and whole choices, so not `--mode fractional`. With
+  `method: monte_carlo` the tab does not say what would have changed a choice. Three derived columns
+  of the trips, which no model reads, tell it more: `minutes`, how long a trip takes; `uses_car`, whether it takes a car of the household; and
+  `clock`, the hour at which a period begins that is not an hour long. The MTC starter now has `minutes` and `uses_car`, the SANDAG starter
+  `uses_car` and `clock` ([What a project can tell the page](docs/ui.md#what-a-project-can-tell-the-page)).
 - **A loop has its own page**, opened by clicking it in the run order, where its two limits are edited: its most passes (`max_iterations`) and the share of demand it stops under
   (`until: {demand_change}`, typed in percent). The numbers are changed where they stand in `run:` of project.yaml, listed with your other
   changes, and undone like them.

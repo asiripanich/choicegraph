@@ -161,11 +161,21 @@ def test_a_column_has_its_text_at_the_end_of_a_link_path_too():
         ({"shop": [0, 2], "eat": [0, 1]}, {7: "none", 8: "shop 2, eat 1"}),
         ({"shop": [1, 2], "eat": [0, 1], "all": [1, 3]}, {7: "shop 1", 8: "shop 2, eat 1"}),  # not the total
         ({"cost": [1.5, 2.0]}, {}),
+        (
+            {"body": ["SUV", "SUV"], "models": [3, 3], "year": [2016, 2015]},
+            {7: "SUV, 2016", 8: "SUV, 2015"},
+        ),  # told apart
+        ({"body": ["SUV", "SUV"], "models": [3, 3]}, {7: "SUV", 8: "SUV"}),
         ({}, {}),
     ],
 )
 def test_what_the_row_of_a_file_says(columns, says):
     assert _says(pl.DataFrame({"alt": [7, 8], **columns}), "alt") == says
+
+
+def test_a_word_in_the_row_of_a_file_has_the_text_of_its_code():
+    rows = pl.DataFrame({"alt": [7, 8], "body": ["Van", "Car"], "fuel": ["PEV", "Gas"]})
+    assert _says(rows, "alt", {"fuel": {"PEV": "plug-in hybrid"}}) == {7: "Van, plug-in hybrid", 8: "Car, Gas"}
 
 
 # --------------------------------------------------------------------------- nests

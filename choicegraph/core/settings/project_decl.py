@@ -26,6 +26,7 @@ from .fetch import KEY as FETCH, Fetch, parse as parse_fetch
 from .options import KERNELS_OPTION
 from .save import KEY as SAVE, Save, parse as parse_save
 from .scenarios import Scenario
+from .zone_map import KEY as MAP, ZoneMap, parse as parse_map
 
 # keys that save: took over: {key: how it is written now}
 MOVED = {
@@ -79,6 +80,7 @@ class ProjectDecl:
     # coefficients: of project.yaml and the projects it extends, in the order they apply (core.settings.coefficient_rows)
     changed_rows: coefficient_rows.Rows = field(default_factory=list)
     fetch: list[Fetch] = field(default_factory=list)  # the commands that bring the data files (core.settings.fetch)
+    zone_map: ZoneMap | None = None  # map: the shapes of the zones, for the app's maps alone (core.settings.zone_map)
     # a survey project read for an estimation (core.estimation): package -> the steps whose models it reads, which are
     # there whether its package.yaml lists them or not, and choose nothing. None: a project as any other
     estimated: dict[str, tuple[str, ...]] | None = None
@@ -204,6 +206,7 @@ class ProjectDecl:
                 fetch=parse_fetch(
                     raw.get(FETCH), resolved.origins, {layer.label: layer.folder for layer in resolved.chain}
                 ),
+                zone_map=parse_map(raw.get(MAP), [root, *(layer.folder for layer in resolved.chain[1:])], options),
             )
         if chosen is not None and chosen.options:
             base = replace(decl, options={k: v for k, v in options.items() if k in declared})

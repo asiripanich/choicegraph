@@ -387,6 +387,19 @@ entities:
       tour_leg_dest: where(outbound, tour.destination, tour_origin)
       # the density is read at the trip's own origin, even in trip destination's logsum from a stop to the half tour's end
       origin_density_measure: (origin.TOTPOP + origin.TOTEMP) / (origin.TOTACRE / 640)
+      # for the Households screen of `choicegraph ui`, which no model reads: how long the trip takes in the middle of the day,
+      # and whether it takes one of the household's cars for certain (a shared one may be a friend's)
+      transit_minutes: >-
+        (skim('WLK_TRN_WLK_IVT', 'MD', origin, destination) + skim('WLK_TRN_WLK_IWAIT', 'MD', origin, destination)
+        + skim('WLK_TRN_WLK_XWAIT', 'MD', origin, destination) + skim('WLK_TRN_WLK_WACC', 'MD', origin, destination)
+        + skim('WLK_TRN_WLK_WAUX', 'MD', origin, destination) + skim('WLK_TRN_WLK_WEGR', 'MD', origin, destination)) / 100
+      minutes: >-
+        where(trip_mode == 'WALK', skim('DISTWALK', 'MD', origin, destination) * 60 / c.walkSpeed,
+        where(trip_mode == 'BIKE', skim('DISTBIKE', 'MD', origin, destination) * 60 / 12,
+        where(major_trip_mode == 'Transit' and transit_minutes > 0, transit_minutes, skim('SOV_TIME', 'MD', origin, destination))))
+      drives_to_transit: >-
+        trip_mode in ['DRIVE_LOC', 'DRIVE_LRF', 'DRIVE_EXP', 'DRIVE_HVY', 'DRIVE_COM']
+      uses_car: major_trip_mode == 'SOV' or drives_to_transit or (is_joint and major_trip_mode == 'HOV')
   jtfc_alts:
     key: alt
     attrs: []

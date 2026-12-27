@@ -87,7 +87,7 @@ def switches(
     else:
         for label, value in adds():
             if turns:
-                for times, cols in _turns(total, value, at):
+                for times, cols in turning_points(total, value, at):
                     add(turned, label, times, cols, np.isfinite(times))
                 continue
             for f in TIMES:
@@ -102,7 +102,7 @@ def switches(
     )
 
 
-def _turns(total: np.ndarray, value: np.ndarray, at: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+def turning_points(total: np.ndarray, value: np.ndarray, at: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
     """How many times as much a part must count before another column passes the one taken, and which: as it counts for
     less, down to nothing, and for more. NaN where none does."""
     rows = np.arange(len(total))

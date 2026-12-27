@@ -24,5 +24,6 @@ is a face on it, and nothing can be done only in the app.
     calibration.py  the report of a calibration: its target rows, what moved each, and what it changed
     calibrations.py the calibrations the project can run, and what each would do
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
+    households.py one household of a run: its people's day and every choice behind it, in plain words (core.diary)
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """
