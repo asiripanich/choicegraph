@@ -213,6 +213,37 @@ def test_a_person_whose_car_an_adapter_leaves_out_goes_with_it(tmp_path, sample,
     assert parts.sort("person_id").equals(held)
 
 
+@pytest.mark.parametrize("by", ["data:", "a file"])
+@pytest.mark.parametrize("sample", [None, [4, 9]])
+def test_a_link_to_a_row_that_an_adapter_leaves_out_is_reported_where_the_person_stays(tmp_path, sample, by):
+    """The cars go after the persons are there: a data: function makes them, or their file is listed first."""
+    cars, persons = "  cars: {file: cars.csv, python: 'adapters.py:new'}\n", "  persons:\n    file: persons\n"
+    people = INPUTS[INPUTS.index(persons) :].partition("  alts:")[0]
+    data = "\ndata: adapters.py:people\n" if by == "data:" else ""
+    inputs = (
+        project(tmp_path, INPUTS.replace(people, "" if data else people + cars) + (cars if data else ""), data)
+        / "inputs"
+    )
+    (tmp_path / "adapters.py").write_text(
+        "import polars as pl\n\n\n"
+        "def new(world, table):\n    return table.filter(table['car_id'] != 9)\n\n\n"
+        "def people(world, **_):\n"
+        "    world.add_rows('persons', pl.DataFrame({'person_id': [1, 2, 3]}), {'household': [4, 9, 9], 'car': [50, 9, 4]})\n"
+    )
+    link = "{household: {to: households, back: members}, car: {to: cars}, "
+    more = "  cars: {key: car_id, links: {owner: {to: households}}}\n"
+    entities = tmp_path / "packages" / "base" / "entities.yaml"
+    entities.write_text(ENTITIES.replace("{household: {to: households, back: members}, ", link) + more)
+    ids = pl.Series("car_id", range(1, N + 1))
+    pl.DataFrame({"car_id": ids, "owner": ids}).write_csv(inputs / "cars.csv")
+    persons = pl.DataFrame({"PERID": [1, 2, 3], "household": [4, 9, 9], "car": [50, 9, 4], "age": [1, 2, 3]})
+    persons.write_csv(inputs / "persons.csv")
+    with pytest.raises(
+        DataError, match=r"persons\.car: 1 row points to cars that don't exist \(9\), e\.g\. person_id 2"
+    ):
+        choicegraph.open(tmp_path, sample=sample)
+
+
 def test_a_row_without_its_first_link_is_in_the_share_that_its_other_link_leads_to(tmp_path):
     """A lift with no driver is in the process that holds its rider, once."""
     with_two_links(tmp_path, range(2 * N, N, -1))

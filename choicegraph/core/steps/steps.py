@@ -54,12 +54,11 @@ from ..packages.contract import LOG, Contract, parse
 from ..packages.decl import Declarations, StepDecl
 from ..packages.depends import lacking, measure_id, table_id
 from ..packages.extensions import ExtensionStep, ask, find_kind, find_step
-from ..packages.own_code import leaves
 from ..packages.phases import COMBINE, ONCE, InBlocks, Meets
 from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..world.links import partitioned_entities
 from ..world.log import choice_column
-from .step_checks import BAD_SPEC, MODELS, SETTINGS, Code, read_code
+from .step_checks import BAD_SPEC, MODELS, SETTINGS, Code, read_code, steps_named
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
@@ -917,12 +916,11 @@ def models_run(models: Models, step: StepDecl) -> list[ModelStep]:
         code = read_code(packages[step.package], function) if function else Code()
     if not code.runs_models:
         return []
-    said = set(code.model_names or ())
-    said |= {str(v) for v in leaves(step.options.get("with"))} if SETTINGS in said else set()
-    every = [s for pkg in packages.values() for s in pkg.models]
     # a model may go by another name than its step's, as in Project._step
-    named = [s for s in every if said & {s.label, f"{s.package}.{s.label}", models.of(s)[0].name}]
-    return named or every
+    names = [
+        (s, {s.label, f"{s.package}.{s.label}", models.of(s)[0].name}) for p in packages.values() for s in p.models
+    ]
+    return steps_named(code.model_names, step.options.get("with"), names)
 
 
 @dataclass

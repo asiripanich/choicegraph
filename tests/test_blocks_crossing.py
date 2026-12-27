@@ -105,12 +105,13 @@ def test_a_step_of_the_blocks_that_reads_of_a_friend_stops_the_run_before_its_fi
             False,
         ),  # finds no friend of another block, as the note says
         ('step.world.snapshot().formula("persons", "count(fans)")', False),
+        ('p.rename({"seg": "fans"})', None),  # a name of the step's own
         ('pl.read_csv(step.file("friend.csv"))', False),
         ('step.log.choices("commute_mode").join(p.select(key="friend"), on="key")', False),
     ],
 )
 def test_python_goes_by_a_link_when_it_has_a_path_through_it(tmp_path, code, goes):
-    """The ids alone, which it may only carry or test, are noted."""
+    """The ids alone, which it may only carry or test, are noted. goes: None for neither."""
     reads = "tours" if "person." in code else "persons"  # the table that the path starts from, alone
     work = with_friends(tmp_path, "nobody") / "packages/work"
     head = "import numpy as np\nimport polars as pl\n\n\ndef make_tours(step):\n"
@@ -122,21 +123,32 @@ def test_python_goes_by_a_link_when_it_has_a_path_through_it(tmp_path, code, goe
     graph = describe(tmp_path, None, None)
     step = next(t for t in graph.touched if t.step == node_id("work", 1))
     assert not graph.problems and step.links is not None
-    assert (LINK in step.links, LINK in step.named) == (goes, not goes)
+    assert (LINK in step.links, LINK in step.named) == (goes is True, goes is False)
 
 
-@pytest.mark.parametrize("model", ["commute_mode", "workplace_location", "work.workplace_location", "which"])
-def test_a_step_that_runs_the_model_of_another_goes_by_the_links_of_that_one(tmp_path, model):
-    """Of any, where its code does not say which."""
+@pytest.mark.parametrize(
+    "code, goes",
+    [
+        ('step.other_step("commute_mode")', False),
+        ('step.other_step("workplace_location")', True),
+        ('step.other_step("work.workplace_location")', True),
+        ("step.other_step(which)", True),  # it does not say which
+        ('step.other_step(step.options["mode"])', False),
+        ('[step.other_step(name) for name in step.options["all"]]', True),
+        ('step.other_step({"to work": "commute_mode"}["to work"])', False),
+        ('step.sandbox().model("workplace_location")', False),  # of persons that it makes up
+    ],
+)
+def test_a_step_that_runs_the_model_of_another_goes_by_the_links_of_that_one(tmp_path, code, goes):
     work = with_friends(tmp_path, "the shared phase") / "packages/work"
-    named = model if model == "which" else repr(model)
     with open(work / "steps.py", "a") as f:
-        f.write(f"\n\ndef again(step, which=None):\n    step.other_step({named})\n")
+        f.write(f"\n\ndef again(step, which=None):\n    {code}\n")
+    given = "{mode: commute_mode}" if "mode" in code else "{all: [commute_mode, workplace_location]}"
     with open(work / "package.yaml", "a") as f:
-        f.write("  - python: steps.again\n    reads: [persons, tours]\n    writes: []\n")
+        f.write(f"  - python: steps.again\n    reads: [persons, tours]\n    writes: []\n    with: {given}\n")
     graph = describe(tmp_path, None, None)
     assert not graph.problems
-    assert (LINK in graph.touched[-1].links) == (model != "commute_mode")
+    assert (LINK in graph.touched[-1].links) == goes
 
 
 @pytest.mark.parametrize(
@@ -144,6 +156,9 @@ def test_a_step_that_runs_the_model_of_another_goes_by_the_links_of_that_one(tmp
     [
         ("tables: {persons: {columns: [person_id, friend, seg], only: true}}", (), ()),  # the ids of the rows it writes
         ("tables: {persons: {columns: [person_id, {theirs: friend.household}], only: true}}", ("persons",), ()),
+        # a path or a logsum does not make the step work out friend_seg, which it does not list
+        ("tables: {tours: {columns: [tour_id, {household_id: person.household}], only: true}}", (), ()),
+        ("tables: {persons: {columns: [person_id, {ls: logsum(commute_mode)}], only: true}}", (), ()),
         ("tables: {persons: {}}", ("persons",), ()),  # with friend_seg, as every column is written
         # the path is of the persons: the tours have a link of that name too
         (

@@ -55,7 +55,7 @@ from ..settings import segments
 from ..settings.coefficient_rows import new_keys
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
-from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
+from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, steps_named, these
 from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
@@ -447,16 +447,14 @@ def _describe_steps(
 
 
 def _note_links(checks: dict[str, StepChecks]) -> None:
-    """The links each step goes by to other rows: one whose code runs the models of other steps, by those of these steps
-    too, or of every step where it does not say which."""
+    """The links each step goes by to other rows: one whose code runs other steps, by those of these steps too, or of every
+    step where it does not say which."""
     found = {sid: c.links_read() for sid, c in checks.items()}
-    names = {sid: {c.step.label, f"{c.pkg.name}.{c.step.label}"} for sid, c in checks.items()}
+    names = [(sid, {c.step.label, f"{c.pkg.name}.{c.step.label}"}) for sid, c in checks.items()]
     for sid, c in checks.items():
         c.touched.links, c.touched.named = found[sid]
-        if c.code.runs_models:
-            said = c.code.model_names or set()
-            known = said and said <= set().union(*names.values())
-            runs = [other for other in checks if not known or names[other] & said]
+        if c.code.other_steps != set():
+            runs = steps_named(c.code.other_steps, c.step.options.get("with"), names)
             c.touched.links = c.touched.links.union(*(found[other][0] for other in runs))
 
 

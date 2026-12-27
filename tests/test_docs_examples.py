@@ -60,6 +60,7 @@ def _on_the_mtc_starter(root: Path, models: dict[str, str], entities: str = "", 
     return describe(root).problems
 
 
+@pytest.mark.slow  # lint of the MTC starter
 def test_the_telework_models_pass_lint_when_copied(tmp_path: Path) -> None:
     _, arrangement, duration, entities = _blocks("extensions/activitysim/telework.md")
     steps = "steps:\n  telework_arrangement: {after: cdap}\n  telework_duration: {after: telework_arrangement}\n"
@@ -72,6 +73,7 @@ def test_the_telework_models_pass_lint_when_copied(tmp_path: Path) -> None:
     assert _on_the_mtc_starter(tmp_path, models, entities, steps) == []
 
 
+@pytest.mark.slow  # lint of the MTC starter
 def test_the_file_of_final_tables_passes_lint_when_copied(tmp_path: Path) -> None:
     tables = _blocks("extensions/activitysim/final-tables.md")[1]
     assert _on_the_mtc_starter(tmp_path, {"write_tables.yaml": tables}) == []

@@ -39,8 +39,9 @@ row, and so do the tables that link to it: a [sample](#run-on-a-sample) of house
 persons, and their tours. Where a row links to several households or persons, as a lift does to its driver and its rider,
 it is in the sample only when all of them are. The `persons` always come with their household: another link of a person
 that leads out of the sample, such as `parents`, is unset, and so is a link from a table to itself, such as a person's
-`friend`. A model that reads through such a link leaves out the persons who have none (`filter: 1 - isnull(parents)`). A row
-that points to one the file never had, as a person whose household is missing, stops the run. A column the file has and
+`friend`. A model that reads through such a link leaves out the persons who have none (`filter: 1 - isnull(parents)`). A person
+who points to a row that a `python:` function left out goes with it, and one whom a `data:` function makes stops the run. A row
+that points to one the file never had, as a person whose household is missing, stops the run too. A column the file has and
 the table doesn't declare is left out. A declared column the file lacks starts empty (the columns models choose).
 
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store

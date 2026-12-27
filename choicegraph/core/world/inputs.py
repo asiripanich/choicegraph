@@ -195,6 +195,7 @@ def sample_after(world: World, fill: Callable[[], object], options: dict, root: 
         if (rate := rate * world.sample_rates.get(HOUSEHOLDS, 1.0)) < 1:
             world.sample_rates[HOUSEHOLDS] = rate
         left.dropped[HOUSEHOLDS] = have.join(kept, on=key, how="anti")[key]
+        left.unsampled[HOUSEHOLDS] = left.dropped[HOUSEHOLDS]
         world._remove(HOUSEHOLDS, left.dropped[HOUSEHOLDS], unlink=False)
     finally:
         world._slice = share
@@ -230,6 +231,7 @@ class LeftOut:
     """The rows that the files have and the world was not given, by table: their keys."""
 
     dropped: dict[str, pl.Series] = field(default_factory=dict)  # not in the run: out of the sample, or by an adapter
+    unsampled: dict[str, pl.Series] = field(default_factory=dict)  # of these, those that the sample alone leaves out
     elsewhere: dict[str, pl.Series] = field(default_factory=dict)  # of the households that another process holds
 
 
@@ -252,7 +254,6 @@ def load_inputs(
     listed: dict[str, pl.Series] = {}
     kept: dict[str, pl.Series] = {}
     left = LeftOut()
-    unsampled: dict[str, pl.Series] = {}  # of the rows left out, those that only the sample leaves out
     for table, d in entries.items():
         at = f"inputs.{table}"
         entity = world.decl.entities.get(table)
@@ -289,7 +290,7 @@ def load_inputs(
         had = df[entity.key]
         if table == HOUSEHOLDS:
             df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
-            unsampled[table] = had.filter(~had.is_in(df[entity.key].implode()))
+            left.unsampled[table] = had.filter(~had.is_in(df[entity.key].implode()))
         links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}
         before = df.height
         whose = [link.name for link in household_links(world.decl).get(table, ()) if link.name in links]
@@ -300,12 +301,12 @@ def load_inputs(
                 away = ids.is_not_null() & ~ids.is_in(kept[target].implode())
                 if target in listed:
                     away &= ids.is_in(listed[target].implode())
-                of_sample = away & ids.is_in(unsampled[target].implode())
+                of_sample = away & ids.is_in(left.unsampled[target].implode())
                 gone |= away & ~of_sample
                 apart |= of_sample & unowned if table == PERSONS else of_sample
             if link in whose:
                 unowned &= ids.is_null()  # the first of them says whose member a person is
-        unsampled.setdefault(table, df[entity.key].filter(apart & ~gone))
+        left.unsampled.setdefault(table, df[entity.key].filter(apart & ~gone))
         gone |= apart
         df, links = df.filter(~gone), {link: ids.filter(~gone) for link, ids in links.items()}
         if table == HOUSEHOLDS or d.python is not None or df.height < before:
@@ -326,8 +327,8 @@ def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
     """Once every table is filled: end the rows that a data: function, which may know nothing of the sample and of the
     share of the households that this process holds, made for the others. They go as the rows of a file do
     (`load_inputs`). The rows of no household are left to the first process. A link that leads to a row out of the sample
-    from one that stays is unset; one that leads to a row of another process stays (`World._crossing`). The keys of the
-    rows that the other processes hold, by table."""
+    from one that stays is unset; one that leads to a row of another process stays (`World._crossing`), and one to a row
+    that an adapter left out, for the input checks to report. The keys of the rows that the other processes hold, by table."""
     if HOUSEHOLDS not in world._rows or (world._slice is None and not any(k.len() for k in left.dropped.values())):
         return {}
     decl, first = world.decl, world._slice is None or world._slice[0] == 0
@@ -337,26 +338,29 @@ def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
     dropped = {  # those of the files that are not in the run, less those that the function made again
         table: keys.filter(~keys.is_in(world._rows[table][keys.name].implode())) for table, keys in left.dropped.items()
     }
+    unsampled = {t: keys.filter(keys.is_in(dropped[t].implode())) for t, keys in left.unsampled.items() if t in dropped}
     for table, whose in {HOUSEHOLDS: [], **household_links(decl)}.items():
         if table not in world._rows:
             continue
         rows, keys = world._rows[table], world._rows[table][decl.entities[table].key]
-        gone = pl.repeat(False, len(keys), eager=True)
+        gone, apart = pl.repeat(False, len(keys), eager=True), pl.repeat(True, len(keys), eager=True)
         for links in [whose] if table == PERSONS else [[link] for link in whose]:
-            gone |= rows.select(of_households(links, dropped)).to_series()
+            out, by_sample = (rows.select(of_households(links, held)).to_series() for held in (dropped, unsampled))
+            gone, apart = gone | out, apart & (by_sample | ~out)
         if table == HOUSEHOLDS:
             mine = pl.Series(world._in_slice(keys))
         else:  # the first process: all but the rows of the others' households
             belongs = rows.select(of_households(whose, others if first else held)).to_series()
             mine = ~belongs if first else belongs
         dropped[table] = pl.concat([dropped.get(table, keys.clear()), keys.filter(gone)])
+        unsampled[table] = pl.concat([unsampled.get(table, keys.clear()), keys.filter(gone & apart)])
         others[table] = pl.concat([left.elsewhere.get(table, keys.clear()), keys.filter(~gone & ~mine)])
         held[table], ends[table] = keys.filter(~gone & mine), keys.filter(gone | ~mine)
     if world._slice is not None:
         world._crossing = crossings(world, held, others.__getitem__)
     for table, keys in ends.items():  # last, as the links say whose a row is
         world._remove(table, keys, unlink=False)
-        world._unlink_from(table, dropped[table])
+        world._unlink_from(table, unsampled[table])
     return others
 
 

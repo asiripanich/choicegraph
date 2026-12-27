@@ -14,7 +14,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 import polars as pl
 
@@ -38,6 +38,8 @@ from ..world.links import relations_of
 
 if TYPE_CHECKING:
     from ..lint.graph import SystemGraph
+
+Step = TypeVar("Step")
 
 _WRITES = {
     "attach": "attach",
@@ -81,6 +83,9 @@ class Code:
     counts_keys: set[str] = field(default_factory=set)  # tables it asks step.world.new_keys for the next keys of
     runs_models: bool = False  # step.sandbox or step.other_step: the models of other steps
     model_names: set[str] | None = None  # those it runs, SETTINGS for what its with: names; None: it does not say which
+    # of these, those it runs on the run's own tables, as step.other_step does and not a sandbox, whose rows are made up
+    other_steps: set[str] | None = field(default_factory=set)
+    counted: set[str] = field(default_factory=set)  # the rows that its texts count or sum: fans of "count(fans)"
 
 
 def _with_named(tree: ast.Module, func: ast.FunctionDef) -> list[ast.AST]:
@@ -117,6 +122,14 @@ def _paths(values: Iterable[object]) -> set[str]:
     return {path.split(".", k)[-1] for path in found for k in range(path.count("."))}
 
 
+_COUNTED = re.compile(rf"\b(?:{'|'.join(sorted(cexpr.AGGREGATES))})\(\s*([^\W\d]\w*)\s*[,)]")
+
+
+def _counted(values: Iterable[object]) -> set[str]:
+    """What the texts among these values count or sum, as a formula does: fans of "count(fans) > 1"."""
+    return {rows for v in values if isinstance(v, str) for rows in _COUNTED.findall(v)}
+
+
 def _told(given: object, table: str, tables: Container[str]) -> list[object]:
     """The plain values of a step's settings, less those under the name of another table."""
     if isinstance(given, dict):
@@ -125,6 +138,8 @@ def _told(given: object, table: str, tables: Container[str]) -> list[object]:
 
 
 Values = dict[str, list[ast.AST]]  # a name in a step's code -> what it may hold
+# the methods that put a value into a list, a set or a dict
+_PUT_IN = ("append", "add", "extend", "insert", "update", "setdefault")
 
 
 def _set(target: ast.AST) -> list[str]:
@@ -153,7 +168,7 @@ def _values(code: list[ast.AST], tree: ast.Module) -> Values:
             args = n.func.args if isinstance(n.func, ast.Lambda) else functions.get(getattr(n.func, "id", ""))
             if args is not None:
                 given += [*zip((a.arg for a in args.args), n.args), *((k.arg, k.value) for k in n.keywords)]
-            elif isinstance(n.func, ast.Attribute) and n.func.attr in ("append", "add", "extend", "insert", "update"):
+            elif isinstance(n.func, ast.Attribute) and n.func.attr in _PUT_IN:
                 given += [(name, value) for name in _set(n.func.value) for value in n.args]
         elif isinstance(n, (ast.For, ast.comprehension)):
             given += [(name, n.iter) for name in _set(n.target)]
@@ -216,19 +231,30 @@ def _texts(node: ast.AST, values: Values) -> set[str] | None:
     return out
 
 
-def _model_names(code: list[ast.AST], values: Values) -> set[str] | None:
-    """The names given to sandbox.model(...) and step.other_step(...); None where the code does not say one."""
+def _model_names(code: list[ast.AST], values: Values, by: Collection[str]) -> set[str] | None:
+    """The names given to sandbox.model(...) and step.other_step(...), as `by` has them; None where the code does not say
+    one."""
     called = {id(n.func): n for n in code if isinstance(n, ast.Call)}
     out = set[str]()
     for n in code:
-        if isinstance(n, ast.Attribute) and n.attr in ("model", "other_step"):
+        if isinstance(n, ast.Attribute) and n.attr in by:
             call = called.get(id(n))
             given = [*call.args[:1], *(k.value for k in call.keywords if k.arg == "name")] if call else []
             names = _texts(given[0], values) if given else None
-            if names is None:
+            if not names:  # or only the None that an argument has when it is not given
                 return None
             out |= names
     return out
+
+
+def steps_named(
+    said: Collection[str] | None, given: object, names: Iterable[tuple[Step, Collection[str]]]
+) -> list[Step]:
+    """Of these steps, each with its names, those that code runs which names these (`Code.model_names`): all where it does
+    not say which. given: its with:."""
+    every, known = list(names), set(said or ())
+    known |= {str(v) for v in leaves(given)} if SETTINGS in known else set()
+    return [step for step, its in every if not known.isdisjoint(its)] or [step for step, _ in every]
 
 
 def _says(node: ast.AST, text: str, values: Values) -> bool:
@@ -367,7 +393,9 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     out.words = _words(texts) | {n.attr for n in code if isinstance(n, ast.Attribute)}
     out.paths = _paths(texts)
     out.runs_models = any(isinstance(n, ast.Attribute) and n.attr in ("sandbox", "other_step") for n in code)
-    out.model_names = _model_names(code, values)
+    out.model_names = _model_names(code, values, ("model", "other_step"))
+    out.other_steps = _model_names(code, values, ("other_step",))
+    out.counted = _counted(texts)
     writers = {  # names bound by `with step.write_skims() as w`
         item.optional_vars.id
         for node in ast.walk(func)
@@ -683,6 +711,9 @@ class StepChecks:
             head, _, rest = name.partition(".")
             if name in self.decl.entities:
                 self.touched.read(name, c.columns_read(name) or [ALL])
+                for path in _paths(_told(self.step.options.get("with"), name, self.decl.entities)):
+                    if self.decl.resolve_path(name, path, self.made):  # household.home_zone
+                        self.touched.reads |= read_by(self.decl, name, cexpr.parse(path))
             elif name in self.decl.measures:
                 self.touched.read("measures", [name])
             elif head == OD_MATRICES:
@@ -962,7 +993,7 @@ class StepChecks:
         named: Names = set()
         for table in tables if t.any_table else given:
             told, names = _told(self.step.options.get("with"), table, tables), given.get(table, set())
-            words = self.words | _words(told)
+            words, counted = self.words | _words(told), self.code.counted | _counted(told)
             formulas |= {(table, p) for p in self.paths | _paths(told) if self.decl.resolve_path(table, p, self.made)}
             for path in (name for name in names if "." in name):
                 with suppress(SpecError):  # not one
@@ -980,7 +1011,7 @@ class StepChecks:
                 at = (link.source, link.name)
                 if link.source == table and (link.name in words or at in self.unseen):
                     named.add(at)
-                elif link.target == table and link.back in words:  # count(fans)
+                elif link.target == table and link.back in counted:
                     named.add(at)
         links = followed(self.decl, formulas, columns)
         return links, named - links

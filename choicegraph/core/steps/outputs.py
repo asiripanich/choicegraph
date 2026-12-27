@@ -46,7 +46,7 @@ import polars as pl
 from ...errors import SpecError
 from ...narrow import wide_type
 from ..packages.decl import HOUSEHOLDS, STREAM_CHUNK_MB
-from ..packages.depends import followed
+from ..packages.depends import followed, stored
 from ..reporting.progress import counted
 from ..tables.stack import stack_files
 from ..world.layout import Layout
@@ -137,17 +137,14 @@ def column_of(what: str) -> str:
 
 
 def reads_of(tables: dict[str, dict[str, Any]]) -> list[str]:
-    """What the tables read, as a python step lists it: a table whole unless it has only: true, or when it has a link path or
-    a logsum (the others it hops to are read as the tables they are), else its columns; log for a logsum."""
+    """What the tables read, as a python step lists it: a table whole, or with only: true its columns, and of a link path the
+    first link (`StepChecks.touch` finds the others); log for a logsum."""
     reads: list[str] = []
     for t in tables.values():
-        table, columns = t["table"], t["columns"]
-        if not t["only"] or columns is None or any(path_of(w) or logsum_of(w) for _, w in columns):
-            reads.append(table)
-        else:
-            reads += [f"{table}.{column_of(w)}" for _, w in columns]
-        if columns and any(logsum_of(w) for _, w in columns) and "log" not in reads:
-            reads.append("log")
+        table, columns = t["table"], t["columns"] or []
+        named = [f"{table}.{column_of(w).partition('.')[0]}" for _, w in columns if logsum_of(w) is None]
+        reads += named if t["only"] and named else [table]
+        reads += ["log"] if len(named) < len(columns) and "log" not in reads else []
     return reads
 
 
@@ -214,12 +211,20 @@ class Chunks:
         columns = {column_of(what) for what in written} & derived if spec["only"] else derived
         paths = [(table, what) for what in written if path_of(what)]
         whose = {links[0].id for links in household_links(decl).values()}  # they say whose a row is
+        reads = stored(decl, {(table, c) for c in columns})
+        undivided = {(t, c) for t, c in reads if t not in self.ids}  # a zone's count of its homes, which no chunk has
+        if not self.ids.keys().isdisjoint(t for t, _ in stored(decl, undivided)):
+            return False
         for link in (decl.links[f"{at}.{name}"] for at, name in followed(decl, paths, [(table, c) for c in columns])):
-            if link.id in whose or not {link.source, link.target} <= self.ids.keys():
+            if link.id in whose or link.target not in self.ids:
                 continue
-            pairs = project.world.snapshot().links(link.id)
-            here, there = self.of(project, link.source, pairs["source"]), self.of(project, link.target, pairs["target"])
-            if (here != there).any():
+            if link.source not in self.ids:
+                return False
+            if link.many:
+                here, ends = self.links[link.id], project.world.snapshot().links(link.id)["target"]
+            else:
+                here, ends = self.ids[link.source], project.world.snapshot().columns(link.source, set())[link.name]
+            if (pl.Series(here) != self.of(project, link.target, ends)).any():
                 return False
         return True
 

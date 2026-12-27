@@ -97,7 +97,7 @@ def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
             if text.dtype.kind == "U" and other.dtype.kind == "f" and np.isnan(other).all():
                 return op(x.astype(object), y.astype(object)).astype(bool)
         if x.dtype.kind == y.dtype.kind == "O" and x.ndim and y.ndim:
-            empty = np.equal(x, None)
+            empty = np.equal(x, np.array(None))
             return op(x, y) | empty if op is np.not_equal else op(x, y) & ~empty
         return op(a, b)
 

@@ -105,8 +105,11 @@ can change between releases, and no compatibility shims are kept.
 - **A sample holds every member of its households.** A person of a file whose other link leads to a household or a person out of the sample was left out. That
   person now stays, with that link empty. A row of another table that links to two households or persons, such as a lift, is in the sample only when both are,
   as before.
-- **`write_tables` writes what a row reads of another household, such as a friend's age, in a run of one piece too.** It works through the households a chunk at
-  a time, and left the value empty without a word when the friend was in another chunk: with the default settings, in a run of 1.4 million persons.
+- **`write_tables` writes what a row reads of other households, such as a friend's age or the number of homes in the zone, in a run of one piece too.** It works
+  through the households a chunk at a time. Without a word, it left the value empty when the friend was in another chunk, and counted the homes of the
+  chunk only: with the default settings, in a run of 1.4 million persons.
+- `status` lists `write_tables` when the end of a path in its file changes, such as `household.home_zone`. It called the step up to date when the file wrote no
+  table of households.
 - **A key that an input file has twice stops a run with `--workers` as the tables load**, with the message of a run in one piece. The run went on when two
   processes held the two rows.
 - **`--sample FILE` works in a project whose `data:` function takes `sample`**: the function gets the list of the ids in the file. It got the file's name, and the
