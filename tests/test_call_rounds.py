@@ -1,10 +1,13 @@
 """A call on a model that chooses in rounds (a sequence: with a timetable) replays the step's rounds on scratch state."""
 
+import shutil
+
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.steps.call import ModelCall
 from choicegraph.errors import DataError
 from choicegraph.testing import LOG_DIGITS
 from sequence_project import make, make_group  # the scheduling project: work tours, then the other tours, in rounds
@@ -53,28 +56,100 @@ import polars as pl
 
 def renumber(step):
     tours = step.table("tours")
-    step.world.update("tours", tours.select("tour_id", tour_num=pl.lit(1)))
+    step.world.update("tours", tours.select("tour_id", tour_num=pl.lit(1), tour_count=pl.lit(9)))
 """
 
 
-def test_a_call_after_a_step_that_numbered_the_tours_again_is_refused(tmp_path):
+def renumbered(tmp_path):
+    """The tours, whose schedule reads their number, their count and a column worked out from the number, and a last step
+    that writes both again."""
     root = make(tmp_path)
     package = root / "packages" / "travel"
+    for file, old, new in (
+        (package / "entities.yaml", "tour_num], links", "tour_num, tour_count], derived: {later: tour_num > 1}, links"),
+        (root / "data.py", '"tour_num": [1, 2, 3, 1, 1, 2, 1]', '"tour_num": [1, 2, 3, 1, 1, 2, 1], "tour_count": [3, 3, 3, 1, 3, 3, 3]'),
+        (package / "models" / "work_schedule.yaml", "  - p.b_free", "  - p.b_dur * chooser.later * alt.start\n  - -p.b_dur * (chooser.tour_count > 1) * alt.duration\n  - p.b_free"),
+    ):  # fmt: skip
+        text = file.read_text()
+        assert old in text
+        file.write_text(text.replace(old, new, 1))
     listed = (package / "package.yaml").read_text()
-    step = "  - python: steps.renumber\n    reads: [tours]\n    writes: [tours.tour_num]\n"
+    step = "  - python: steps.renumber\n    reads: [tours]\n    writes: [tours.tour_num, tours.tour_count]\n"
     (package / "package.yaml").write_text(listed + step)
     (package / "steps.py").write_text(RENUMBER)
-    cg = choicegraph.open(root)
+    return root
+
+
+def test_a_call_after_a_step_that_numbered_the_tours_again_reads_the_numbers_the_model_read(tmp_path):
+    cg = choicegraph.open(renumbered(tmp_path))
     cg.run_until("renumber")
-    before = cg.model("work_schedule").probabilities()
-    assert before.height
+    before = {m: cg.model(m).probabilities() for m in ("work_schedule", "other_schedule")}
     cg.finish()
-    told = "chose in rounds by tours.tour_num, which travel.renumber has changed since"
-    with pytest.raises(DataError, match=told):
-        cg.model("work_schedule").probabilities()
     saved = choicegraph.load(cg.save(tmp_path / "out"))
-    with pytest.raises(DataError, match=told):
-        saved.model("work_schedule").probabilities()
+    for project in (cg, saved):
+        assert project.view("tours")["tour_num"].to_list() == [1] * 7
+        for model, probabilities in before.items():
+            call = project.model(model)
+            assert call.probabilities().equals(probabilities)
+            assert not any("tour_num" in note for note in call.warnings)
+            got = chosen_probability(project, model)
+            assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=LOG_DIGITS)
+        assert project.view("tours")["tour_num"].to_list() == [1] * 7  # the project's own stay
+    assert cg.log.read_by("work_schedule", cg.run_id).columns == ["tour_id", "tour_num", "tour_count"]
+    assert cg.log.read_by("other_schedule", cg.run_id).columns == ["tour_id", "tour_num"]  # it reads no count
+    assert "Note:" not in saved.explain("work_schedule", key=11).text
+
+
+def test_a_run_that_did_not_keep_the_numbers_is_refused(tmp_path):
+    cg = choicegraph.open(renumbered(tmp_path))
+    cg.simulate()
+    out = cg.save(tmp_path / "out")
+    shutil.rmtree(out / "state" / "log" / "read")
+    with pytest.raises(DataError, match="chose in rounds by tours.tour_num, which travel.renumber has changed since"):
+        choicegraph.load(out).model("work_schedule").probabilities()
+
+
+def test_nothing_is_kept_when_no_later_step_numbers_the_tours_again(done):
+    assert done.log.read_by("work_schedule", done.run_id) is None
+
+
+@pytest.mark.parametrize(
+    "model, key, rounds", [("work_schedule", 11, [10, 11]), ("other_schedule", 31, [30, 31]), ("work", 10, [10])]
+)
+def test_the_rounds_of_some_choosers_have_only_those_that_theirs_read(tmp_path, monkeypatch, model, key, rounds):
+    cg = choicegraph.open((make if "_" in model else make_group)(tmp_path))
+    cg.simulate()
+    everyone = cg.model(model).probabilities()
+    seen, long = [], ModelCall._long
+    monkeypatch.setattr(ModelCall, "_long", staticmethod(lambda b: seen.extend(b.ids.tolist()) or long(b)))
+    asked = cg.model(model).probabilities(keys=[key])
+    assert asked.equals(everyone.filter(pl.col("key") == key)) and seen == rounds
+
+
+def test_a_joint_tour_reads_what_every_participant_and_the_household_scheduled(tmp_path):
+    """Tours 51 and 52 share a person, and 53 shares only the household of 52's chain."""
+    root = make_group(tmp_path, kinds=("joint",))
+    data = """
+import polars as pl
+
+def build(world, **_):
+    world.add("households", pl.DataFrame({"household_id": [1, 2, 3]}))
+    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5]}))
+    world.link("persons.household", [1, 2, 3, 4, 5], [1, 1, 2, 2, 3])
+    tours = [50, 51, 52, 53]
+    world.add("tours", pl.DataFrame({"tour_id": tours, "kind": ["joint"] * 4, "tour_num": [1, 1, 2, 3]}))
+    world.link("tours.tour_household", tours, [3, 1, 2, 2])
+    world.link("tours.participants", [50, 51, 51, 52, 52, 53], [5, 1, 2, 2, 3, 4])
+"""
+    (root / "data.py").write_text(data)
+    spec = root / "packages" / "travel" / "models" / "joint.yaml"
+    text = spec.read_text().replace("keep: [start, end]", "carry: [start, end], keep: [start, end]")
+    spec.write_text(text.replace("  - p.b_free", "  - -p.b_dur * (alt.start < chooser.end_previous)\n  - p.b_free"))
+    cg = choicegraph.open(root)
+    cg.simulate()
+    everyone = cg.model("joint").probabilities()
+    for key in (50, 51, 52, 53):
+        assert cg.model("joint").probabilities(keys=[key]).equals(everyone.filter(pl.col("key") == key))
 
 
 def test_a_call_leaves_no_trace(done):

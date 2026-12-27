@@ -29,6 +29,7 @@ from ..world.layout import Layout
 from ..world.log import LOOP_COLUMNS, ChoiceLog
 from ..world.store import World
 from .loop import LoopState
+from .step_checks import not_to_hide
 from .steps import ONE_FOR_ALL, ModelStep
 from .team import BlockTeam, Team
 
@@ -123,13 +124,14 @@ class _Prepare:
         if p is None:
             return
         where = f"{model.name}.prepare"
-        clash = sorted(set(p.columns) & set(self.rows.columns))
-        if clash:
-            raise SpecError(f"{where}: {clash} already exist on {model.choosers}; prepare: only adds columns")
+        if (taken := not_to_hide(project.declarations, model)) is not None:
+            raise SpecError(taken)
         trees = {n: cexpr.parse(src, f"{where}.derived.{n}") for n, src in p.derived.items()}
         self.derived = _Formulas(project, snap, model.choosers, trees, where)
         if p.python:
             self.adds = self._python(ctx, p.python, p.adds)
+        # a column of the table with the name of one of these is hidden from the model, whether the step is given it or not
+        self.rows = self.rows.drop(p.columns, strict=False)
 
     def _python(self, ctx: "StepContext", name: str, adds: tuple[str, ...]) -> pl.DataFrame:
         """The python function's key and adds for every row, kept in narrow types."""
