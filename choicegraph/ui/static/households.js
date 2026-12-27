@@ -199,12 +199,12 @@ function Homes({ place, list, finder, setFinder, pick }) {
     <input class="find" ref=${field} type="search" placeholder="A number, or a place" aria-label="The number of a household, or the place it lives in"
       value=${text} onInput=${(e) => setText(e.target.value)} />
     <div class="hh-sorts"><div class="segs" role="group" aria-label="Which first">${Object.keys(SORTS).map(sort)}</div>${rare ? html`<span class="mut">Of each kind of choice in turn</span>` : null}</div>
-    <div class="hh-homes" aria-busy=${!list.fresh}>
+    <div class="hh-homes" aria-busy=${!list.fresh && !list.error}>
       ${none || rows.map((r) => html`<button key=${r.id} aria-current=${String(r.id) === place.id ? "true" : null} onClick=${() => pick(r.id)}>
         <span><b>${people(r.people)}${r.home ? ` in ${r.home}` : ""}</b><br /><span class="mut">${r.rare ? rareSays(r.rare) : `Number ${r.id}`}</span></span>
         <span class="mut hh-of">${tripsSay(r.trips)}${r.cars === null ? null : html`<br />${carsSay(r.cars)}`}</span></button>`)}</div>
     <div class="hh-pages"><button class="btn" disabled=${finder.page < 1} onClick=${() => turn(finder.page - 1)}>‹ Earlier</button>
-      <span class="mut">${!list.fresh && !list.error ? "Looking…" : of ? `${n(from + 1)} to ${n(from + rows.length)} of ${n(of)}` : ""}</span>
+      <span class="mut">${list.error ? "" : !list.fresh ? "Looking…" : of ? `${n(from + 1)} to ${n(from + rows.length)} of ${n(of)}` : ""}</span>
       <button class="btn" disabled=${finder.page + 1 >= pages} onClick=${() => turn(finder.page + 1)}>Next ›</button></div>
   </div>`;
 }
@@ -388,6 +388,7 @@ function Everyone({ h, clock, open }) {
     <span><b>${p.name}</b> <span class="mut">${lower(p.about)}</span>${h.timed && h.trips.length ? html`<br /><${Now} h=${h} person=${p} clock=${clock} />` : null}</span></button>`;
   return html`<p class="mut">${[people(h.people.length), tripsSay(h.trips.length), h.cars && carsSay(h.cars.owned), `household ${h.id}`].filter(Boolean).join(", ")}</p>
     <div>${h.people.map(person)}</div>
+    <${Facts} list=${h.facts} />
     ${notes.length ? html`<div class="hh-notes">${notes.map((text) => html`<p>${sentence(text)}</p>`)}</div>` : null}
     ${h.timed ? null : html`<${Trips} h=${h} trips=${h.trips} open=${open} />`}
     ${unlikely.length ? html`<section><h2>The least likely choices of the day</h2>${unlikely.map((c) => html`<${Choice} key=${c.id} h=${h} c=${c} who=${true} open=${open} />`)}
@@ -399,13 +400,18 @@ function Everyone({ h, clock, open }) {
 
 function OnePerson({ h, person: p, clock, open }) {
   const mine = h.choices.filter((c) => c.who.includes(p.n)), stages = [...new Set(mine.map((c) => c.stage))];
-  const fact = (f) => html`<div title=${f.description || null}><dt>${f.says}</dt><dd>${f.value}${f.unit && /^[-\d.,e+]+$/.test(f.value) ? ` ${f.unit}` : ""}</dd></div>`;
   return html`<div class="hh-one"><${Disc} n=${p.n} /><div><h2>${p.name}</h2><p class="mut">${p.about}</p>${h.timed && h.trips.length ? html`<p><${Now} h=${h} person=${p} clock=${clock} /></p>` : null}</div></div>
-    ${p.facts.length ? html`<details class="hh-facts"><summary>What the run knows about them</summary><dl>${p.facts.map(fact)}</dl></details>` : null}
+    <${Facts} list=${p.facts} />
     ${h.timed ? null : html`<${Trips} h=${h} trips=${p.trips.map(h.trip)} open=${open} />`}
     <p class="mut">${plural(mine.length, "choice")}, in the order they were made:</p>
     ${stages.map((stage) => html`<${Choices} key=${stage} h=${h} name=${stage || "Choices"} list=${mine.filter((c) => c.stage === stage)} open=${open} />`)}
     <p class="hh-foot"><i class="hh-rare"></i> marks a choice in the least likely 1% of its kind in this run. The chances come from the choice log.</p>`;
+}
+
+// what the run has of a person or a household besides their choices, folded
+function Facts({ list }) {
+  const fact = (f) => html`<div title=${f.description || null}><dt>${f.says}</dt><dd>${f.value}${f.unit && /^[-\d.,e+]+$/.test(f.value) ? ` ${f.unit}` : ""}</dd></div>`;
+  return list.length ? html`<details class="hh-facts"><summary>What the run knows about them</summary><dl>${list.map(fact)}</dl></details>` : null;
 }
 
 // a group of choices; those with nothing else to choose are in one folded line at its end

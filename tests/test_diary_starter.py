@@ -117,3 +117,8 @@ def test_the_screen_shows_every_choice_of_a_family(run, folder):
         assert c["title"] != plain_name(c["model"]) and c["sentence"] and c["stage"] and c["took"], c["model"]
         its = plain(screen, "choice", id=family, choice=c["id"])
         assert its["why"] or its["options"]["says"][its["options"]["took"]] == c["took"]
+        known = its["options"]["parts"] + its["reach"] if its["options"] else []
+        assert not [part["says"] for part in known if "_" in part["says"].split()[0]]  # a coefficient's own name
+    facts = {fact["name"]: fact["says"] for fact in said["facts"] + said["people"][0]["facts"]}
+    assert facts["hhsize"] == "People in the household" and facts["age"] == "Age"
+    assert not {"auto_ownership", "cdap_activity"} & facts.keys()  # those stand among the choices

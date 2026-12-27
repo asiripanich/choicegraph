@@ -32,6 +32,7 @@ utilities:
   - p.mode_logsum * logsum.mode_back
 labels:
   distance: [CAR_DIST]
+  places to stop: [shops]
   ease of travel: [mode_logsum]
 availability: >-
   dest.in_use and not (chooser.tour_mode == 'WALK' and max(od.WALK_DIST, dp.WALK_DIST) >= 10)

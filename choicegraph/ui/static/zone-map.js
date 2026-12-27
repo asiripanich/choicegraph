@@ -1151,7 +1151,8 @@ function keyOf(i) {
 const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d} /></svg>`;
 
 export function ZoneMap(props) {
-  const box = useRef(null), map = useRef(null), { credit, unit } = props.zones;
+  const box = useRef(null), map = useRef(null), { credit, unit, why } = props.zones;
+  const foot = [credit, why && why[0].toUpperCase() + why.slice(1)].filter(Boolean);  // whose shapes they are, and which are missing
   useLayoutEffect(() => {
     map.current = start(box.current);
     return () => map.current.stop();
@@ -1168,7 +1169,7 @@ export function ZoneMap(props) {
       ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all())}
     </div>
     <div class="zm-foot">
-      ${credit ? html`<span class="zm-credit">${credit}</span>` : null}
+      ${foot.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}</div>` : null}
       <span class="zm-scale" aria-hidden="true" hidden=${unit !== "metres" && unit !== "feet"}></span>
     </div>
     <div class="zm-tip" aria-hidden="true" hidden></div>

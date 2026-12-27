@@ -39,6 +39,9 @@ utilities:
   - p.mode_logsum * logsum.tour_mode_choice
 labels:
   distance: [CAR_DIST]
+  home zone: [same_zone]
+  places to work: [offices]
+  city centre: [to_city]
   ease of travel: [mode_logsum]
 availability: dest.any_place
 # A run sends as many workers to each zone as it has of the region's jobs (../../../../jobs.py). Estimation leaves this out.

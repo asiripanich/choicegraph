@@ -84,7 +84,7 @@ class ChoiceInWords:
             "utility": _shorts(its.utility),
             "draw": None if its.draw is None else _shorts(its.draw),
             "parts": [
-                {"says": sentence(label), "adds": _shorts(adds)} for label, adds in its.parts.items() if any(adds)
+                {"says": self._part(c, label), "adds": _shorts(adds)} for label, adds in its.parts.items() if any(adds)
             ],
         }
 
@@ -99,11 +99,17 @@ class ChoiceInWords:
             return None
         at = {option: i for i, option in enumerate(its.options)}
         said = [
-            {"part": sentence(turn.part), "times": _short(turn.times), "then": at[turn.option]}
+            {"part": self._part(c, turn.part), "times": _short(turn.times), "then": at[turn.option]}
             for turn in moved
             if turn.option in at
         ]
-        return {"moved": said, "still": [sentence(label) for label in still]}
+        return {"moved": said, "still": [self._part(c, label) for label in still]}
+
+    def _part(self, c: Choice, label: str) -> str:
+        """A part of the utility in words. One without a label in the spec goes by the name of its coefficient."""
+        step, terms = self.r.options.step(c.model), self.words.terms
+        said = terms.get(f"{c.model if step is None else step.label}.{label}") or terms.get(label)
+        return sentence(said or (label if " " in label else plain_name(label)))
 
     def _neighbours(self, c: Choice) -> dict | None:
         """Where those who live in the same zone went, by the same model of the run."""
@@ -126,7 +132,7 @@ class ChoiceInWords:
             out.append(
                 {
                     "name": known.column,
-                    "says": plain_name(known.column),
+                    "says": self._of_zone(known.column),
                     "unit": "" if about is None else about.unit,
                     "description": "" if about is None else about.description,
                     "zone": known.zone,
@@ -136,6 +142,11 @@ class ChoiceInWords:
                 }
             )
         return out
+
+    def _of_zone(self, column: str) -> str:
+        """A column of the zones in words, as those for `orig.` or `dest.` in an expression say it."""
+        said = (self.words.data.get(f"{end}.{column}") for end in ("orig", "dest"))
+        return sentence(next(filter(None, said), "")) or self.words.name(column)
 
 
 def _finite(value: float | None) -> float | None:

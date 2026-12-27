@@ -239,7 +239,7 @@ export function Timeline({ h, n, choice, clock, open }) {
   };
   return html`<section class=${`hh-time${rows.length > 6 ? " hh-many" : ""}`} aria-label="The day, hour by hour">
     <div class="hh-hours"><div class="hh-lab">${choice ? html`<span class="mut">Faded: chosen later</span>` : n && !h.people[n - 1].trips.length ? null : html`<${Play} clock=${clock} />`}</div>
-      <${Axis} clock=${clock} still=${!!choice} from=${from} to=${to} at=${at}>${marks.map((t) => html`<span class="hh-tick" style=${{ left: at(t) }}>${hm(t)}</span>`)}<//></div>
+      <${Axis} clock=${clock} still=${!!choice} from=${from} to=${to} at=${at} marks=${marks} near=${36 * (to - from) / wide} /></div>
     <div class="hh-rows">
       ${rows.map((row) => html`<div class="hh-row" key=${row.person ? row.person.n : row.name}>
         ${row.person ? html`<button class="hh-lab" title=${`See the day of ${lower(row.person.name)}`} onClick=${() => open({ n: row.person.n })}><${Disc} n=${row.person.n} /> <span>${row.person.name}</span></button>` : html`<span class="hh-lab">${row.name}</span>`}
@@ -279,8 +279,9 @@ function Play({ clock }) {
 
 const KEYS = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -HOUR, PageUp: HOUR };
 
-// the hours, and the cursor's flag with the time: drag it, or move it with the keys. still: an open choice has no time of the day
-function Axis({ clock, still, from, to, at, children }) {
+// the hours, and the cursor's flag with the time: drag it, or move it with the keys. still: an open choice has no time of the day;
+// near: so many minutes from the flag an hour would stand half under it, and is not shown
+function Axis({ clock, still, from, to, at, marks, near }) {
   const box = useRef(null);
   const flag = useRef(null);
   const t = useClock(clock, (c) => Math.floor(c.t));
@@ -290,7 +291,11 @@ function Axis({ clock, still, from, to, at, children }) {
     move();
     return clock.on(move);
   }, [clock, from, to, still]);
-  if (still) return html`<div class="hh-axis">${children}</div>`;
+  const ticks = marks.map((mark) => {
+    const under = !still && Math.abs(mark - t) < near;
+    return html`<span class="hh-tick" style=${{ left: at(mark), visibility: under ? "hidden" : null }}>${hm(mark)}</span>`;
+  });
+  if (still) return html`<div class="hh-axis">${ticks}</div>`;
   const put = (minute) => clock.set(Math.max(from, Math.min(to, Math.round(minute))));
   const drag = (e) => { const { left, width } = box.current.getBoundingClientRect(); put(from + (to - from) * (e.clientX - left) / width); };
   const key = (e) => {
@@ -301,5 +306,5 @@ function Axis({ clock, still, from, to, at, children }) {
   };
   return html`<div class="hh-axis hh-drag" ref=${box} role="slider" tabindex="0" aria-label="Time of day" aria-valuemin=${from} aria-valuemax=${to} aria-valuenow=${t} aria-valuetext=${hm(t)}
     onPointerDown=${(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(e); }} onPointerMove=${(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(e); }} onKeyDown=${key}>
-    ${children}<b class="hh-flag" ref=${flag} aria-hidden="true"></b></div>`;
+    ${ticks}<b class="hh-flag" ref=${flag} aria-hidden="true"></b></div>`;
 }

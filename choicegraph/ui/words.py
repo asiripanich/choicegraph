@@ -19,14 +19,17 @@ from typing import Any
 from .._yaml import load_yaml
 
 FILE = "words.yaml"
-_JARGON = re.compile(r"\b(coef|shift effects?|interaction|constants?)\b", re.IGNORECASE)
+_JARGON = re.compile(
+    r"\b(coef(ficients?)?|alternative specific constants?( for)?|dummy( for)?|shift effects?|interaction|constants?)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
 class Words:
     steps: dict[str, str] = field(default_factory=dict)  # a step -> one sentence
     asks: dict[str, str] = field(default_factory=dict)  # a step -> the question that each of its choices answers
-    names: dict[str, str] = field(default_factory=dict)  # an alternative, nest or key's value
+    names: dict[str, str] = field(default_factory=dict)  # an alternative, nest, key's value, column or stage of a run
     codes: dict[str, dict] = field(default_factory=dict)  # a key or a model -> its values
     short: dict[str, str] = field(default_factory=dict)  # an alternative under its nest's name
     only: dict[str, dict] = field(default_factory=dict)  # a step -> key -> the values its choosers have

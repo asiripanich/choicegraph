@@ -242,7 +242,8 @@ def test_a_mode_with_its_parts_and_what_would_have_changed_it(app):
     options = said["options"]
     assert options["says"] == ["By car", "By bus", "On foot"] and options["look"] == ["car", "transit", "walk"]
     assert options["says"][options["took"]] == "On foot" and options["draw"] is not None
-    assert [part["says"] for part in options["parts"]] == ["The way", "Car", "Bus"]
+    # a label of the spec, the words for a coefficient, and its name
+    assert [part["says"] for part in options["parts"]] == ["The way", "A car of one's own", "Bus"]
     [turn] = said["turns"]["moved"]
     assert (turn["part"], options["says"][turn["then"]]) == ("The way", "By car") and turn["times"] > 1
 
@@ -263,7 +264,7 @@ def test_what_the_car_model_knows_of_the_home_zone(app):
     [known] = ask(app, "choice", id=MADE_UP + 3, choice="auto_ownership:103")["reach"]
     assert known == {
         "name": "access",
-        "says": "Access",
+        "says": "Jobs in reach",
         "unit": "",
         "description": "how much there is in reach",
         "zone": 12,

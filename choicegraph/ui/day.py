@@ -43,10 +43,12 @@ class DayInWords:
         self.r, self.part, self.day, self.words = r, part, day, words
         self.number = {person: n for n, person in enumerate(day.people, 1)}
         self.zones: set[int] = set()
+        self.chosen: set[str] = set()  # the columns that hold what was chosen
 
     def household(self, chosen: Sequence[Choice]) -> dict:
         from ..core.diary.choices import behind
 
+        self.chosen = {choice.took.column for choice in chosen}
         day, people = self.day, self._people()
         why = behind(day, chosen)
         self._zone(day.zone)
@@ -118,19 +120,20 @@ class DayInWords:
         return f"{who} in {home}" if home else who
 
     def _facts(self, table: str, key: int) -> list[dict]:
-        """What the run knows of a row: each column that entities.yaml declares and that has a value."""
+        """What the run knows of a row: each column that entities.yaml declares and that has a value. What was chosen stands among
+        the choices."""
         entity = self.r.run.decl.entities[table]
         rows = self.r.run.rows(self.part, table, ())
         row = next(r for r in rows.iter_rows(named=True) if r[entity.key] == key)
         out = []
         for name, about in entity.attrs.items():
-            if (value := row.get(name)) is None or value == "":
+            if (value := row.get(name)) is None or value == "" or name in self.chosen:
                 continue
             said = self._text(table, name, value) or plain_value(self.words, value, str(value), name)
             out.append(
                 {
                     "name": name,
-                    "says": plain_name(name),
+                    "says": self.words.name(name),
                     "value": said if not isinstance(value, float) else f"{value:,.4g}",
                     "unit": about.unit,
                     "description": about.description,
@@ -210,7 +213,7 @@ class DayInWords:
             "kind": c.kind,
             "model": c.model,
             "key": c.key,
-            "stage": "" if step is None else plain_name(step.stage),
+            "stage": "" if step is None else self.words.name(step.stage),
             "who": self._who(c.who),
             "tour": c.tour,
             "trip": c.trip,
