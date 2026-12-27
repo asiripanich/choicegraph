@@ -7,7 +7,7 @@ and so on. By chance alone the list would hold nothing but places, as a zone amo
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -50,19 +50,23 @@ class Finder:
     def __init__(self, run: OpenRun) -> None:
         self.run = run
 
-    def page(self, sort: str, page: int, size: int) -> tuple[list[Row], int]:
-        """The households on a page (from 0), and how many are in the whole list."""
+    def page(self, sort: str, page: int, size: int, among: Collection[int] | None = None) -> tuple[list[Row], int]:
+        """The households on a page (from 0), and how many are in the whole list. among: of these households only."""
         first = page * size
         if sort == RARE:
-            some = self._rare[first : first + size]
-            return self._rows([key for key, _ in some], dict(some)), len(self._rare)
+            rare = self._rare if among is None else self._least(among)
+            some = rare[first : first + size]
+            return self._rows([key for key, _ in some], dict(some)), len(rare)
         frame = self._counts if sort == NUMBER else self._by_trips
+        if among is not None:
+            frame = frame.filter(pl.col(ROOT).is_in(list(among)))
         return self._rows(frame[ROOT].slice(first, size).to_list(), {}), frame.height
 
     def _rows(self, keys: Sequence[int], rare: dict[int, Rare]) -> list[Row]:
         found = self._counts.filter(pl.col(ROOT).is_in(keys))
-        about = {row[0]: row[1:] for row in found.select(ROOT, "people", "trips", "cars").iter_rows()}
-        return [Row(key, *about[key], rare.get(key)) for key in keys if key in about]
+        about = {row[ROOT]: row for row in found.iter_rows(named=True)}
+        each = (about[key] for key in keys if key in about)
+        return [Row(x[ROOT], x["people"], x["trips"], x["cars"], rare.get(x[ROOT])) for x in each]
 
     # ------------------------------------------------------------------ what is read once
     @cached_property
@@ -91,12 +95,19 @@ class Finder:
 
     @cached_property
     def _rare(self) -> list[tuple[int, Rare]]:
+        return self._least()
+
+    def _least(self, among: Collection[int] | None = None) -> list[tuple[int, Rare]]:
         """The least likely choices of each model: the first of each, then the second. A household is listed once."""
         log, name = self.run.project.log, self.run.project.run_id
         scans = {
             m: log._scan("choices", m, name) for m, info in log.models.items() if info.chooser in self.run.tables.tree
         }
         some = {model: scan for model, scan in scans.items() if scan is not None}
+        if among is not None:
+            tables, mine = {log.models[model].chooser for model in some}, pl.Series(list(among), dtype=pl.Int64)
+            each = {t: self._roots(t).filter(pl.col(ROOT).is_in(mine.implode()))[KEY].implode() for t in tables}
+            some = {m: scan.filter(pl.col(KEY).is_in(each[log.models[m].chooser])) for m, scan in some.items()}
         least = [scan.select(KEY, "option", "prob").bottom_k(EACH, by="prob") for scan in some.values()]
         sizes = [int(df.item()) for df in pl.collect_all([scan.select(pl.len()) for scan in some.values()])]
         order = {model: i for i, (_, model) in enumerate(sorted((-n, model) for model, n in zip(some, sizes)))}
@@ -140,5 +151,6 @@ class Finder:
                 out = out.select(KEY, pl.col("up").alias(ROOT))
         if out is not None:
             return out
-        assert keys is not None  # of the households themselves only some are asked for
-        return pl.DataFrame({KEY: keys.unique(), ROOT: keys.unique()})
+        own = stored(table, self.run.decl.entities[table].key) if keys is None else keys.unique()
+        assert own is not None
+        return pl.DataFrame({KEY: own.cast(pl.Int64), ROOT: own.cast(pl.Int64)})

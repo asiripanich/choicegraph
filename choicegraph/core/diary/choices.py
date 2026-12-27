@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 import polars as pl
 
 from ..packages.decl import HOUSEHOLDS
 from ..project import Project
-from .day import Day
+from .day import MODE, TOUR_MODE, Day, Trip
 from .opened import OpenRun
 from .options import Option, Options
 from .rarity import Rarity
 
 ONLY = 0.9995  # a chance above this: there was nothing else to choose
+WHERE, WHEN, HOW, WHAT = "where", "when", "how", "what"  # what a choice is about
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,23 @@ class Choice:
     chance: float
     below: float  # the share of the model's choices in the run that had a higher chance (core.diary.rarity)
 
+    @property
+    def kind(self) -> str:
+        if self.took.zone is not None:
+            return WHERE
+        if self.took.hours is not None:
+            return WHEN
+        return HOW if self.took.column in (MODE, TOUR_MODE) else WHAT
+
+
+@dataclass(frozen=True)
+class Behind:
+    """The choices that a trip comes from; None where the log has none. where: the place it goes to."""
+
+    where: Choice | None
+    when: Choice | None
+    how: Choice | None
+
 
 def of_household(run: OpenRun, part: Project, day: Day, options: Options, rarity: Rarity) -> list[Choice]:
     """The household's choices. day: of the same household."""
@@ -43,6 +61,38 @@ def of_household(run: OpenRun, part: Project, day: Day, options: Options, rarity
         took, below = options.of(model, option), rarity.below(model, prob)
         out.append(Choice(model, table, key, who, tour, trip, option, took, prob, below))
     return out
+
+
+def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
+    """trip -> the choices that say where it goes, when it leaves and how it is made. Each is the trip's own, or its tour's, or,
+    of a place one goes to every day, the person's. A trip home goes to no place that was chosen."""
+    own, tours, people = dict[tuple, Choice](), dict[tuple, Choice](), dict[tuple, Choice]()
+    for c in choices:
+        if c.trip is not None:
+            own[c.kind, c.trip] = c
+        elif c.tour is not None:
+            tours[c.kind, c.tour] = c
+        elif c.took.zone is not None:
+            people.update({(person, c.took.zone): c for person in c.who})
+
+    def where(trip: Trip) -> Choice | None:
+        if trip.destination is None or trip.destination == day.zone:
+            return None
+        usual = (people.get((person, trip.destination)) for person in trip.who)
+        return _that(trip.destination, (own.get((WHERE, trip.id)), tours.get((WHERE, trip.tour)), *usual))
+
+    def when(trip: Trip) -> Choice | None:
+        its, of = own.get((WHEN, trip.id)), tours.get((WHEN, trip.tour))
+        return its if its is not None and (its.chance < ONLY or of is None) else of
+
+    return {
+        k: Behind(where(trip), when(trip), own.get((HOW, k)) or tours.get((HOW, trip.tour)))
+        for k, trip in day.trips.items()
+    }
+
+
+def _that(zone: int, choices: Iterable[Choice | None]) -> Choice | None:
+    return next((c for c in choices if c is not None and c.took.zone == zone), None)
 
 
 def _about(

@@ -18,12 +18,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import polars as pl
+
 from ..errors import SpecError
 from .dashboard import Dashboard, plain_value
 from .words import Words, plain_name
 
 if TYPE_CHECKING:
-    from ..core.diary.choices import Choice
+    from ..core.diary.choices import Behind, Choice
     from ..core.diary.day import Day, Trip
     from ..core.diary.finding import Finder
     from ..core.diary.opened import OpenRun
@@ -55,21 +57,24 @@ class Households:
         self._open: OrderedDict[str, _Run] = OrderedDict()
 
     # ------------------------------------------------------------------ questions
-    def list_of(self, run: str, sort: str, page: int) -> dict:
-        """A page (from 0) of the run's households. run: "" for the newest of the runs that can be looked at."""
+    def list_of(self, run: str, sort: str, page: int, find: str = "") -> dict:
+        """A page (from 0) of the run's households. run: "" for the newest of the runs that can be looked at. find: the number of
+        a household, or a part of the name of the place it lives in."""
         from ..core.diary.finding import RARE, SORTS
 
         runs = self._runs()
         if not runs:
-            return {"run": None, "runs": [], "rows": [], "of": 0, "page": 0, "pages": 0, "sort": sort}
+            return {"run": None, "runs": [], "rows": [], "of": 0, "page": 0, "pages": 0, "sort": sort, "find": find}
         run, sort = run or runs[0]["name"], sort or RARE
         if sort not in SORTS:
             raise SpecError(f"sort is one of {', '.join(SORTS)}, not {sort!r}")
         with self._run(run) as r:
-            rows, of = r.finder.page(sort, max(page, 0), PAGE)
+            among = r.found(find) if find.strip() else None
+            rows, of = r.finder.page(sort, max(page, 0), PAGE, among)
             homes = r.homes([row.id for row in rows])
             said = [{**self._row(r, row), "home": homes.get(row.id, "")} for row in rows]
-        return {"run": run, "runs": runs, "rows": said, "of": of, "page": page, "pages": -(-of // PAGE), "sort": sort}
+        about = {"of": of, "page": page, "pages": -(-of // PAGE), "sort": sort, "find": find}
+        return {"run": run, "runs": runs, "rows": said, **about}
 
     def household(self, run: str, key: int) -> dict:
         with self._run(run) as r:
@@ -159,8 +164,14 @@ class _Run:
 
     def homes(self, keys: Sequence[int]) -> dict[int, str]:
         """The name of the zone that each household lives in."""
-        zones = self.run.homes(keys)
-        return {key: self.places.name(zone) for key, zone in zones.items()}
+        return {key: self.places.name(zone) for key, zone in self.run.homes(keys).iter_rows()}
+
+    def found(self, text: str) -> list[int]:
+        """The households that this finds: the one of this number, else those that live in a place of this name."""
+        homes = self.run.homes()
+        if re.fullmatch(r"[0-9]{1,18}", text.strip()):
+            return [int(text)]
+        return homes.filter(pl.col("zone").is_in(self.places.called(text)))["household"].to_list()
 
 
 class _Said:
@@ -173,7 +184,10 @@ class _Said:
         self.zones: set[int] = set()
 
     def household(self, chosen: Sequence[Choice]) -> dict:
+        from ..core.diary.choices import behind
+
         day, people = self.day, self._people()
+        why = behind(day, chosen)
         self._zone(day.zone)
         out = {
             "id": day.key,
@@ -182,7 +196,7 @@ class _Said:
             "facts": self._facts("households", day.key),
             "people": people,
             "tours": [self._tour(tour) for tour in day.tours],
-            "trips": [self._trip(trip) for trip in day.trips.values()],
+            "trips": [{**self._trip(trip), "why": _ids(why[trip.id])} for trip in day.trips.values()],
             "cars": None if day.out is None else {"owned": day.owned, "out": day.out},
             "choices": [self._choice(choice) for choice in chosen],
             "notes": list(dict.fromkeys(day.notes)),
@@ -301,7 +315,8 @@ class _Said:
 
     def _stay(self, stay: Any) -> dict:
         says = self._purpose(self.r.run.tables.trips or "", "purpose", stay.purpose)
-        return {"from": stay.start, "to": stay.end, "zone": self._zone(stay.zone), "for": stay.purpose, "says": says}
+        about = {"zone": self._zone(stay.zone), "for": stay.purpose, "says": says, "by": stay.by}
+        return {"from": stay.start, "to": stay.end, **about}
 
     def _purpose(self, table: str, column: str, value: str | None) -> str:
         if value is None:
@@ -329,7 +344,8 @@ class _Said:
         self._zone(took.zone)
         said = _took(self.words, self.r.places, took, label)
         return {
-            "id": f"{c.model}:{c.key}",
+            "id": _id(c),
+            "kind": c.kind,
             "model": c.model,
             "key": c.key,
             "stage": "" if step is None else plain_name(step.stage),
@@ -352,6 +368,17 @@ def look_of(says: str) -> str:
     """How a mode is drawn: "" for one whose words say none of these."""
     said = says.lower()
     return next((look for look, words in LOOKS if re.search(words, said)), "")
+
+
+def _id(c: Choice) -> str:
+    return f"{c.model}:{c.key}"
+
+
+def _ids(why: Behind) -> dict:
+    """The choices behind a trip, by their ids."""
+    return {
+        name: None if c is None else _id(c) for name, c in (("where", why.where), ("when", why.when), ("how", why.how))
+    }
 
 
 def _asks(words: Words, step: str) -> str:
@@ -397,7 +424,8 @@ def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | 
     """The answer to GET /api/households, /api/household and /api/map; None for no such route."""
     run = query.get("run", "")
     if route == "households":
-        return households.list_of(run, query.get("sort", ""), _number(query.get("page") or "0", "page"))
+        page = _number(query.get("page") or "0", "page")
+        return households.list_of(run, query.get("sort", ""), page, query.get("find", ""))
     if route == "household":
         return households.household(run, _number(query.get("id", ""), "id"))
     if route == "map":

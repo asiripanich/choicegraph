@@ -80,18 +80,22 @@ class OpenRun:
             raise SpecError(f"{self.folder.name} has no household {key}")
         return part
 
-    def homes(self, keys: Sequence[int]) -> dict[int, int]:
-        """The zone that each of these households lives in, of those that have one."""
-        found = pl.DataFrame({"household": pl.Series(keys, dtype=pl.Int64), "at": pl.Series(keys, dtype=pl.Int64)})
-        table = HOUSEHOLDS
-        for name in self.tables.home:
+    def homes(self, keys: Sequence[int] | None = None) -> pl.DataFrame:
+        """household and zone: where each household lives, of those that live in one. keys: of these households only."""
+        out, table = pl.DataFrame(schema={"household": pl.Int64, "zone": pl.Int64}), HOUSEHOLDS
+        for i, name in enumerate(self.tables.home):
             link = self.decl.link(table, name)
             own, to = (self.columns.stored(table, column) for column in (self.decl.entities[table].key, name))
             if link is None or own is None or to is None:
-                return {}
-            rows = pl.DataFrame({"at": own.cast(pl.Int64), "to": to.cast(pl.Int64)})
-            found, table = found.join(rows, on="at").select("household", pl.col("to").alias("at")), link.target
-        return dict(found.drop_nulls().iter_rows()) if self.tables.home else {}
+                return out.clear()
+            rows = pl.DataFrame({"household": own.cast(pl.Int64), "zone": to.cast(pl.Int64)})
+            if i:  # from a building, say, to the zone it stands in
+                out = out.join(rows.rename({"household": "zone", "zone": "at"}), on="zone")
+                out = out.select("household", pl.col("at").alias("zone"))
+            else:
+                out = rows if keys is None else rows.filter(pl.col("household").is_in(keys))
+            table = link.target
+        return out.drop_nulls()
 
     def rows(
         self, part: Project, table: str, derived: Iterable[str] = (), notes: list[str] | None = None

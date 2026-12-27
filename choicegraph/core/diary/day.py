@@ -81,6 +81,7 @@ class Stay:
     end: int
     zone: int | None
     purpose: str | None
+    by: int | None = None  # the trip that ended there; None: where they are as the day begins
 
 
 @dataclass
@@ -244,13 +245,14 @@ def _stays(home: int | None, trips: Iterable[Trip], tours: Sequence[Tour]) -> li
     out = list[Stay]()
     since, zone = FIRST, home
     purpose: str | None = HOME
+    by: int | None = None
     for trip in trips:
         assert trip.at is not None
-        out.append(Stay(min(since, trip.at.leave), trip.at.leave, zone, purpose))
-        since, zone, tour = trip.at.arrive, trip.destination, each.get(trip.tour or -1)
+        out.append(Stay(min(since, trip.at.leave), trip.at.leave, zone, purpose, by))
+        since, zone, tour, by = trip.at.arrive, trip.destination, each.get(trip.tour or -1), trip.id
         # the purpose of a trip to the end of a tour from work only says that it is such a tour
         purpose = tour.kind if tour is not None and trip.purpose == tour.category else trip.purpose
-    return [*out, Stay(since, max(since, MIDNIGHT), zone, purpose)]
+    return [*out, Stay(since, max(since, MIDNIGHT), zone, purpose, by)]
 
 
 def _cars_out(tours: Sequence[Tour], trips: Mapping[int, Trip]) -> list[tuple[int, int, int]]:

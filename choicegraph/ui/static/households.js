@@ -1,0 +1,423 @@
+// The Households screen: one household of a saved run, through its day. The bar picks the household and the person; under it the map
+// (zone-map.js) lies over the timeline (day-timeline.js), and the panel beside them says what each person does and leads from every
+// trip and place to the choice behind it (household-choice.js). What is picked stands in the address:
+//
+// #households/RUN/HOUSEHOLD/N/CHOICE      N: the number of a person, 0 for everyone; CHOICE: the id of a choice, model:key
+import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
+import { api, first, plural, useAway, useKept } from "./common.js";
+import {
+  atHome, chanceSays, colourOf, Disc, goesHome, hm, Icon, iconOf, lower, makeClock, ONLY, RARE, read, startOf, Timeline, useClock, whereIs, whoseSays,
+} from "./day-timeline.js";
+import { HouseholdChoice } from "./household-choice.js";
+import { ZoneMap } from "./zone-map.js";
+
+const SORTS = { rare: "Least likely", trips: "Most trips", id: "Number" };
+const people = (n) => n === 1 ? "1 person" : `${n} people`;
+const tripsSay = (n) => n ? plural(n, "trip") : "no trips";
+const carsSay = (n) => n ? plural(n, "car") : "no car";
+const ended = (text) => text.trim() + (/[.!?]$/.test(text.trim()) ? "" : ".");  // an error of the server; it may begin with a run's name
+const sentence = (text) => first(ended(text)).split("`").map((part, i) => i % 2 ? html`<span class="mono">${part}</span>` : part);
+
+// ---------------------------------------------------------------------- what the server says
+// The answer to a question of the server, kept when the screen is left. It stays as it was until the next one is there, and when that is an
+// error: fresh says whether it is the answer to this question, error what the server said of this question. Asked again, an answer
+// that says the same is the same object, so nothing is drawn again. again: changes when it is to be asked again
+function useAnswer(name, question, again) {
+  const [got, setGot] = useKept(`households.${name}`, null);
+  const [wrong, setWrong] = useState(null);
+  const last = useRef(got);
+  useEffect(() => {
+    if (!question) return;
+    let stop = false;
+    api(question).then((answer) => {
+      if (stop) return;
+      const text = JSON.stringify(answer);
+      if (!last.current || last.current.question !== question || last.current.text !== text) setGot(last.current = { question, text, answer });
+      setWrong(null);
+    }, (e) => { if (!stop && !e.stopped) setWrong({ question, text: String(e.message || e) }); });
+    return () => { stop = true; };
+  }, [question, again]);
+  return { answer: got && got.answer, fresh: !!got && got.question === question, error: wrong && wrong.question === question ? wrong.text : null };
+}
+const asks = (route, query) => `${route}?${new URLSearchParams(query)}`;
+
+// ---------------------------------------------------------------------- the screen
+// place: {run, id, n, choice}, as the address has it; visit(place, replace): goes to another; toRun(): the Run screen;
+// signature: changes with the project's files
+export function HouseholdsScreen({ place, visit, toRun, signature }) {
+  const [finder, setFinder] = useKept("households.finder", { sort: "rare", page: 0, find: "" });
+  const [back, setBack] = useState(0);
+  const [moving, setMoving] = useState(false);  // on the way to another run
+  const again = `${back}|${signature}`;
+  const { run, id } = place;
+  const list = useAnswer("list", asks("households", { run, ...finder }), again);
+  const home = useAnswer("home", run && id ? asks("household", { run, id }) : null, again);
+  const zones = useAnswer("map", run ? asks("map", { run }) : null, again);
+  const h = useMemo(() => home.answer && read(home.answer), [home.answer]);
+  const clock = useMemo(() => makeClock(h ? startOf(h) : 0), [h]);
+  const shown = useRef(null);  // {h, n, choice}: what is shown stays until the answer about the next household is there
+  if (h && home.fresh) shown.current = { h, n: h.people[place.n - 1] ? place.n : 0, choice: h.choice(place.choice) };
+  const { n, choice } = shown.current || {};
+
+  useEffect(() => {  // a run may have ended or gone when the person comes back to the page
+    const on = () => { if (!document.hidden) setBack((k) => k + 1); };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+  const all = list.answer;
+  useEffect(() => {  // an address that does not say which: the newest run, the first household of its list
+    if (!list.fresh || !all.run || run && id) return;
+    if (id) visit({ ...place, run: all.run }, true);
+    else if (finder.page) setFinder({ ...finder, page: 0 });
+    else if (all.rows.length) visit({ run: all.run, id: String(all.rows[0].id) }, true);
+    else if (finder.find) setFinder({ ...finder, find: "" });  // this run has nothing of what was looked for in another
+  }, [all, list.fresh, run, id]);
+  useEffect(() => () => clock.stop(), [clock]);
+  useEffect(() => {
+    if (!h) return;
+    clock.follow(h.trips.filter((x) => h.timed && (!n || x.who.includes(n))));
+    if (choice) clock.stop();
+  }, [clock, h, n, choice]);
+
+  const lone = (head, body, way) => html`<main class="hh"><div class="hh-lone"><h1>${head}</h1><p>${body} <button class="link" onClick=${toRun}>${way}</button></p></div></main>`;
+  if (all && !all.run) return lone("No finished runs yet", "This screen follows a household of a saved run through its day.", "Make the first run on the Run screen");
+  if (list.fresh && !all.of && !finder.find && !id) return lone("No households", `The run ${all.run} has no households to look at.`, "Make another on the Run screen");
+  const failed = home.error || !h && list.error;
+  if (!shown.current && !failed) return html`<main class="hh" aria-busy="true"><p class="loading">Reading the run…</p></main>`;
+
+  // goes to a household, a person or a choice of the one that is shown; what stands after it in the address goes
+  const open = (to) => {
+    const c = to.choice && shown.current.h.choice(to.choice);
+    if (to.id !== undefined) visit({ run, id: String(to.id) });
+    else visit({ run, id, n: c ? c.who.length === 1 ? c.who[0] : c.who.includes(n) ? n : 0 : to.n, choice: c && c.id });
+  };
+  // the same household in another run, or its first one when it is not in that run
+  const rerun = async (name) => {
+    setMoving(true);
+    const there = await api(asks("household", { run: name, id })).then(() => true, () => false);
+    if (!there) setFinder({ ...finder, page: 0, find: "" });
+    visit(there ? { run: name, id, n: place.n } : { run: name });
+    setMoving(false);
+  };
+  // an error about what is shown stands over it; one about another household or run comes with a way out
+  const gone = failed && !(h && home.fresh), here = home.error && !list.error;
+  const out = () => { setFinder({ ...finder, page: 0, find: "" }); visit(here ? { run } : {}); };
+  return html`<main class="hh" aria-busy=${moving || !home.fresh && !failed}>
+    <${Bar} place=${place} h=${gone ? null : shown.current.h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} />
+    ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>
+      ${gone ? html`<button class="link" onClick=${out}>${here ? "Open the first household of this run" : "Open the newest run"}</button>` : null}</div>` : null}
+    ${gone ? null : html`<${Day} ...${shown.current} zones=${zones} clock=${clock} open=${open} />`}
+  </main>`;
+}
+
+// ---------------------------------------------------------------------- the bar
+function Bar({ place, h, n, list, finder, setFinder, open, rerun }) {
+  const all = list.answer;
+  const chips = useRef(null);
+  const over = useRef(0);  // 1 or -1: gone over the end of the page, so the first or last household of the next one is wanted
+  const rows = all ? all.rows : [], at = rows.findIndex((r) => String(r.id) === place.id);
+  const more = (by) => all && (at < 0 ? by > 0 && rows.length > 0 : !!rows[at + by] || all.page + by >= 0 && all.page + by < all.pages);
+  const step = (by) => {
+    if (!list.fresh) return;
+    if (rows[at + by]) { open({ id: rows[at + by].id }); return; }
+    over.current = by;
+    setFinder({ ...finder, page: all.page + by });
+  };
+  useEffect(() => {
+    if (!list.fresh && !list.error) return;
+    const next = over.current && list.fresh && rows[over.current > 0 ? 0 : rows.length - 1];
+    over.current = 0;
+    if (next) open({ id: next.id });
+  }, [all, list.fresh, list.error]);
+  useEffect(() => {  // the pressed chip is in sight in its row; the page itself does not move
+    const row = chips.current, on = row && row.querySelector('[aria-pressed="true"]');
+    if (!on) return;
+    const a = on.offsetLeft - row.offsetLeft - 14, b = a + on.offsetWidth + 28;
+    if (a < row.scrollLeft) row.scrollLeft = a; else if (b > row.scrollLeft + row.clientWidth) row.scrollLeft = b - row.clientWidth;
+  }, [h, n]);
+  const stepper = (by, sign, says) => html`<button aria-label=${says} title=${`${says} in the list`} disabled=${!more(by)} onClick=${() => step(by)}>${sign}</button>`;
+  const chip = (k, body) => html`<button class="hh-chip" aria-pressed=${n === k} onClick=${() => open({ n: k })}>${body}</button>`;
+  const runs = all ? all.runs : [], its = runs.find((r) => r.name === place.run);
+  return html`<div class="hh-bar">
+    <div class="hh-step" role="group" aria-label="The list of households">${stepper(-1, "‹", "The household before")}${stepper(1, "›", "The next household")}</div>
+    <h1>${h ? h.title : `Household ${place.id}`}</h1>
+    <div class="hh-chips" role="group" aria-label="Whose day" ref=${chips} onWheel=${(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
+      ${h && h.people.length ? html`${chip(0, "Everyone")}${h.people.map((p) => chip(p.n, html`<${Disc} n=${p.n} /> ${p.name}`))}` : null}</div>
+    <div class="hh-right">
+      ${runs.length > 1 ? html`<select class="mono" aria-label="The run" title=${its && its.about} value=${place.run} onChange=${(e) => rerun(e.target.value)}>
+        ${its ? null : html`<option value=${place.run}>${place.run} (gone)</option>`}${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select>` : null}
+      <${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} /></div>
+  </div>`;
+}
+
+// the button that opens the list of the run's households, and the list
+function Finder({ place, list, finder, setFinder, open }) {
+  const [on, setOn] = useState(false);
+  const box = useRef(null);
+  const button = useRef(null);
+  const close = () => { if (box.current && box.current.contains(document.activeElement)) button.current.focus(); setOn(false); };
+  useAway(box, close);
+  return html`<div ref=${box}>
+    <button class="btn" ref=${button} aria-expanded=${on} aria-haspopup="dialog" aria-label="Find a household" onClick=${() => setOn(!on)}>
+      <${Icon} is="find" /><span class="hh-word">Find a household</span></button>
+    ${on ? html`<${Homes} place=${place} list=${list} finder=${finder} setFinder=${setFinder} pick=${(id) => { close(); open({ id }); }} />` : null}</div>`;
+}
+
+function Homes({ place, list, finder, setFinder, pick }) {
+  const [text, setText] = useState(finder.find);
+  const field = useRef(null);
+  useEffect(() => { field.current.focus(); }, []);
+  useEffect(() => {  // the list is asked for once the typing rests
+    if (text === finder.find) return;
+    const later = setTimeout(() => setFinder({ ...finder, page: 0, find: text }), 300);
+    return () => clearTimeout(later);
+  }, [text, finder]);
+  const { rows, of, page, pages } = list.answer || { rows: [], of: 0, page: 0, pages: 0 };
+  const rare = finder.sort === "rare", from = page * 20, n = (k) => k.toLocaleString("en");
+  const turn = (to) => setFinder({ ...finder, page: to });
+  const sort = (k) => html`<button class=${finder.sort === k ? "seg on" : "seg"} aria-pressed=${finder.sort === k} onClick=${() => setFinder({ ...finder, page: 0, sort: k })}>${SORTS[k]}</button>`;
+  const none = list.error ? html`<p class="error">${ended(list.error)}</p>` : !list.answer ? html`<p class="mut">Reading the run…</p>` :
+    !rows.length ? html`<p class="mut">${finder.find ? "No household has this number or lives in a place of this name." : "The run has no households."}</p>` : null;
+  return html`<div class="hh-pop" role="dialog" aria-label="Find a household">
+    <input class="find" ref=${field} type="search" placeholder="A number, or a place" aria-label="The number of a household, or the place it lives in"
+      value=${text} onInput=${(e) => setText(e.target.value)} />
+    <div class="hh-sorts"><div class="segs" role="group" aria-label="Which first">${Object.keys(SORTS).map(sort)}</div>${rare ? html`<span class="mut">Of each kind of choice in turn</span>` : null}</div>
+    <div class="hh-homes" aria-busy=${!list.fresh}>
+      ${none || rows.map((r) => html`<button key=${r.id} aria-current=${String(r.id) === place.id ? "true" : null} onClick=${() => pick(r.id)}>
+        <span><b>${people(r.people)}${r.home ? ` in ${r.home}` : ""}</b><br /><span class="mut">${r.rare ? rareSays(r.rare) : `Number ${r.id}`}</span></span>
+        <span class="mut hh-of">${tripsSay(r.trips)}${r.cars === null ? null : html`<br />${carsSay(r.cars)}`}</span></button>`)}</div>
+    <div class="hh-pages"><button class="btn" disabled=${finder.page < 1} onClick=${() => turn(finder.page - 1)}>‹ Earlier</button>
+      <span class="mut">${!list.fresh && !list.error ? "Looking…" : of ? `${n(from + 1)} to ${n(from + rows.length)} of ${n(of)}` : ""}</span>
+      <button class="btn" disabled=${finder.page + 1 >= pages} onClick=${() => turn(finder.page + 1)}>Next ›</button></div>
+  </div>`;
+}
+
+// the choice that a household is listed for: "How to get there: walk, 0.02%". The name of a place keeps its capital
+const rareSays = ({ title, took, chance }) => `${title}: ${/^where\b/i.test(title) ? took : lower(took)}, ${chanceSays(chance)}`;
+
+// ---------------------------------------------------------------------- the map, the timeline and the panel
+function Day({ h, n, choice, zones, clock, open }) {
+  const panel = useRef(null);
+  const house = `${h.run}|${h.id}`, key = `${house}|${n}|${choice ? choice.id : ""}`;
+  const was = useRef({ house, key });
+  useLayoutEffect(() => {
+    if (was.current.key === key) return;
+    const other = was.current.house !== house, box = panel.current, page = box.closest(".hh"), head = box.firstElementChild;
+    was.current = { house, key };
+    box.scrollTop = 0;
+    if (document.activeElement === document.body) box.focus({ preventScroll: true });  // what was pressed is not there any more
+    if (page.scrollHeight <= page.clientHeight) return;
+    // in a small window it is the page that scrolls: to its top for another household, down to the head of the panel only for a choice
+    const past = head.getBoundingClientRect().top < page.getBoundingClientRect().top, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (other) page.scrollTop = 0;
+    else if (choice || past) head.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [key]);
+  const person = n ? h.people[n - 1] : null, there = zones.fresh || !zones.error ? zones.answer : null;  // the last map stays until the next is there
+  const none = !h.trips.length ? "Nobody left home on this day." : person && !person.trips.length ? `${person.name} stayed at home.` : null;
+  const its = { h, n, choice, clock, open };
+  const map = () => {
+    if (there && !there.points) return html`<p class="hh-why mut">There is no map. ${sentence(there.why || "the run does not say where its zones are")}</p>${none ? html`<p class="hh-why">${none}</p>` : null}`;
+    if (!there && zones.error) return html`<p class="hh-why error">${ended(zones.error)}</p>`;
+    return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} zones=${there} none=${none} />` : null}</div>`;
+  };
+  return html`<div class="hh-body">
+    <div class="hh-left">${map()}${h.timed && h.trips.length ? html`<${Timeline} key=${house} ...${its} />` : null}</div>
+    <aside class="hh-panel" ref=${panel} tabindex="-1" aria-label=${choice ? "The choice" : n ? "The person" : "The household"}>
+      ${choice ? html`<${HouseholdChoice} ...${its} />` : n ? html`<${OnePerson} ...${its} person=${person} />` : html`<${Everyone} ...${its} />`}
+    </aside>
+  </div>`;
+}
+
+function DayMap({ h, n, choice, zones, clock, none, open }) {
+  const go = useRef(open);
+  go.current = open;
+  const drawing = useMemo(() => drawingOf(h, n, choice, zones, (to) => go.current(to)), [h, n, choice, zones]);
+  const small = matchMedia("(max-width: 560px)").matches;
+  const pad = small ? { left: 40, top: 76, right: 62, bottom: 40 } : { left: 80, top: 84, right: 80, bottom: 46 };
+  const what = choice ? `the choice "${choice.title}"` : n ? `the day of ${lower(h.people[n - 1].name)}` : "the day of the household";
+  return html`<${ZoneMap} zones=${zones} frame=${drawing.frame} frameKey=${drawing.key} pad=${pad} scene=${() => drawing.items(clock)} clock=${h.timed && !choice ? clock : undefined}
+    says=${`Map of ${what}: trips as straight lines between zones. The timeline and the panel lead to the same.`}>
+    ${choice ? null : none ? html`<div class="hh-card">${none}</div>` : html`<${Card} clock=${clock} timed=${h.timed} n=${n} />`}<//>`;
+}
+
+// the clock over the map; its digits follow without a render
+function Card({ clock, timed, n }) {
+  const digits = useRef(null);
+  const some = useClock(clock, (c) => c.upto && !c.playing);
+  useLayoutEffect(() => {
+    if (!timed) return;
+    const show = () => { digits.current.textContent = hm(clock.t); };
+    show();
+    return clock.on(show);
+  }, [clock, timed]);
+  return html`<div class="hh-card">${timed ? html`<span class="hh-clock" ref=${digits} aria-hidden="true"></span>` : null}<span class="mut">${n || !timed ? "Click a place or a trip to see why" : "Click a person, a place or a trip"}</span>
+    ${some ? html`<button class="btn" onClick=${() => clock.whole()}>Whole day</button>` : null}</div>`;
+}
+
+// ---------------------------------------------------------------------- what the map draws
+const WIDE = 4, APART = 5.5;  // pixels: how wide a trip is drawn, and from the middle of one to the middle of the one beside it
+const PALE = 0.2, GREY = "#a9abb8", INK = "#17171c";
+
+// {frame, key, items(clock)}. What does not move is worked out here once. There are always as many items, in the same order, so that
+// the map looks for the places of its labels only once
+function drawingOf(h, n, choice, zones, open) {
+  const index = new Map(zones.ids.map((id, i) => [id, i])), { x, y } = zones.points;
+  const at = (zone) => { const i = index.get(zone); return i === undefined || x[i] === null || y[i] === null ? null : [x[i], y[i]]; };
+  const who = n ? [h.people[n - 1]] : h.people, home = at(h.home);
+  const paths = pathsOf(h, n, choice, who, at, open), strong = paths.filter((p) => p.hot);
+  const stops = stopsOf(h, n, choice, who, at, new Set(strong.flatMap(({ trip }) => [trip.from, trip.to])), open);
+  const own = choice && choice.zone !== null ? at(choice.zone) : null;  // the place that was chosen, also when nobody goes there on this day
+  const still = [
+    own && { kind: "ring", zone: index.get(choice.zone), colour: INK },
+    ...stops.marks,
+    home && { kind: "home", at: home },
+    ...stops.labels,
+    own && !stops.labels.some((l) => l.main) && { kind: "label", at: own, text: choice.took, main: true, must: true, gap: 16 },
+  ].filter(Boolean);
+  const discs = choice || !h.timed ? [] : who.map((p) => ({ p, item: { kind: "person", n: p.n, colour: colourOf(p.n),
+    says: n ? p.name : `See the day of ${lower(p.name)}`, go: n ? undefined : () => open({ n: p.n }) } }));
+  const items = (clock) => {
+    const t = !choice && h.timed && clock.upto ? clock.t : Infinity;  // by when the trips are drawn
+    return [...paths.flatMap((path) => soFar(path, t)), ...still, ...discs.map(({ p, item }) => ({ ...item, at: spotOf(h, p, clock.t, at) })).filter((d) => d.at)];
+  };
+  // what is about no trip or tour, such as where to work, is seen from home
+  const fromHome = !choice || choice.trip === null && choice.tour === null || !strong.length;
+  const frame = [...(strong.length || own ? strong : paths).flatMap(({ item }) => [item.from, item.to]), own, fromHome ? home : null].filter(Boolean);
+  return { frame, key: `${h.run}|${JSON.stringify(frame)}`, items };
+}
+
+// whether a choice is about a trip: its own, one of its tour, the one to the place it chose, or one of its people's
+function isAbout(choice, trip) {
+  if (!choice) return true;
+  if (choice.trip !== null) return trip.id === choice.trip;
+  if (choice.tour !== null) return trip.tour === choice.tour;
+  if (choice.kind === "where") return trip.why.where === choice.id;
+  return !choice.who.length || trip.who.some((k) => choice.who.includes(k));
+}
+
+// a line for each trip of each person: side by side where several go the same way, and there and back on two sides
+function pathsOf(h, n, choice, who, at, open) {
+  const legs = who.flatMap((p) => p.trips.map((id) => ({ p, trip: h.trip(id) }))).filter(({ trip }) => at(trip.from) && at(trip.to));
+  const way = (a, b) => legs.filter(({ trip }) => trip.from === a && trip.to === b);
+  return legs.map((leg) => {
+    const { p, trip } = leg, hot = isAbout(choice, trip), same = way(trip.from, trip.to), k = same.indexOf(leg);
+    const back = trip.from === trip.to || way(trip.to, trip.from).length > 0;
+    const says = `${modeOf(trip)} ${goesHome(h, trip) ? "home" : `to ${h.place(trip.to)}`}${h.timed ? `, ${hm(trip.leave)} to ${hm(trip.arrive)}` : ""}`;
+    return { trip, hot, item: { kind: "path", from: at(trip.from), to: at(trip.to), side: APART * (back ? k + 0.5 : k - (same.length - 1) / 2),
+      colour: colourOf(p.n), width: choice && hot ? WIDE + 1 : WIDE, look: trip.mode ? trip.mode.look : "", n: n || choice && !hot ? undefined : p.n,
+      says: n ? first(says) : `${p.name}: ${says}`, go: () => open(trip.why.how ? { choice: trip.why.how } : { n: p.n }) } };
+  });
+}
+
+// a trip, twice: pale all the way while it is not over, and as far as it got by the minute t
+function soFar({ trip, hot, item }, t) {
+  const part = t === Infinity ? 1 : Math.min(1, Math.max(0, (t - trip.leave) / (trip.arrive - trip.leave || 1)));
+  return [{ ...item, n: undefined, alpha: PALE, upto: part < 1 ? 1 : 0 }, { ...item, alpha: hot ? 1 : PALE, upto: part }];
+}
+
+function spotOf(h, person, t, at) {
+  const { trip, share, stay } = whereIs(h, person, t);
+  if (!trip) return at(stay.zone);
+  const a = at(trip.from), b = at(trip.to);
+  return a && b ? [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share] : a || b;
+}
+
+// where a person stops, with the trip that ends there
+const stopsBy = (h, p) => h.timed ? p.stays.filter((s) => s.by !== null && !atHome(h, s)).map((s) => ({ ...s, trip: h.trip(s.by) })) :
+  p.trips.map(h.trip).filter((x) => !goesHome(h, x)).map((x) => ({ zone: x.to, says: x.for, trip: x }));
+
+// {marks, labels}: one for each zone where somebody stops, and one for each thing that is done there.
+// ends: the zones where the trips that are drawn strong begin and end; the marks of others are grey, without a label
+function stopsOf(h, n, choice, who, at, ends, open) {
+  const marks = new Map(), labels = new Map();
+  const why = (trip) => trip.why.where ? () => open({ choice: trip.why.where }) : undefined;
+  for (const p of who) {
+    for (const { zone, says, from, to, trip } of stopsBy(h, p)) {
+      if (zone === h.home || !at(zone)) continue;
+      const mark = marks.get(zone) || { kind: "place", at: at(zone), colours: ends.has(zone) ? [] : [GREY], says: h.place(zone), go: why(trip) };
+      marks.set(zone, mark);
+      if (!ends.has(zone)) continue;
+      mark.colours = [...new Set([...mark.colours, colourOf(p.n)])];
+      const main = !!choice && zone === choice.zone, what = `${zone}|${says}`;
+      const label = labels.get(what) || { kind: "label", at: at(zone), text: says || "Stop", more: h.place(zone), says: `${says || "Stop"}, ${h.place(zone)}`, go: why(trip), main, must: main, times: [] };
+      labels.set(what, label);
+      label.times.push(h.timed ? `${hm(from)} to ${hm(to)}` : "");
+    }
+  }
+  const timely = n && !choice && h.timed;  // on one person's day there is room for the times
+  return { marks: [...marks.values()], labels: [...labels.values()].map(({ times, ...label }) => timely ? { ...label, more: times.length > 2 ? `${times.length} times` : times.join(", ") } : label) };
+}
+
+// ---------------------------------------------------------------------- the panel
+const GOING = { car: "in a car", taxi: "in a taxi", transit: "on public transport", bike: "cycling", walk: "walking" };
+const modeOf = (trip) => (trip.mode && GOING[trip.mode.look]) || "on the way";
+
+// what a person does at a minute of the day: "At work in Chermside", "In a car to New Farm (school)"
+function doing(h, person, t) {
+  const { trip, stay } = whereIs(h, person, t);
+  if (!trip && atHome(h, stay)) return "At home";
+  if (!trip) return `${/^(work|school|university)$/i.test(stay.says) ? `At ${lower(stay.says)}` : stay.says || "Out"} in ${h.place(stay.zone)}`;
+  return `${first(modeOf(trip))} ${goesHome(h, trip) ? "home" : `to ${h.place(trip.to)}${trip.for ? ` (${lower(trip.for)})` : ""}`}`;
+}
+const Now = ({ h, person, clock }) => html`<span>${useClock(clock, (c) => `${hm(c.t)} ${doing(h, person, c.t)}`)}</span>`;
+
+function Everyone({ h, clock, open }) {
+  const unlikely = h.choices.filter((c) => c.chance <= 0.5).sort((a, b) => b.below - a.below).slice(0, 4);
+  const late = h.trips.filter((x) => x.late).length, notes = [...h.notes];
+  if (late) notes.push(`${late === 1 ? "One trip leaves" : `${late} trips leave`} after the hour that was chosen, as the trips before take too long`);
+  const person = (p) => html`<button class="hh-per" key=${p.n} title=${`See the day of ${lower(p.name)}`} onClick=${() => open({ n: p.n })}><${Disc} n=${p.n} />${" "}
+    <span><b>${p.name}</b> <span class="mut">${lower(p.about)}</span>${h.timed && h.trips.length ? html`<br /><${Now} h=${h} person=${p} clock=${clock} />` : null}</span></button>`;
+  return html`<p class="mut">${[people(h.people.length), tripsSay(h.trips.length), h.cars && carsSay(h.cars.owned), `household ${h.id}`].filter(Boolean).join(", ")}</p>
+    <div>${h.people.map(person)}</div>
+    ${notes.length ? html`<div class="hh-notes">${notes.map((text) => html`<p>${sentence(text)}</p>`)}</div>` : null}
+    ${h.timed ? null : html`<${Trips} h=${h} trips=${h.trips} open=${open} />`}
+    ${unlikely.length ? html`<section><h2>The least likely choices of the day</h2>${unlikely.map((c) => html`<${Choice} key=${c.id} h=${h} c=${c} who=${true} open=${open} />`)}
+      ${unlikely[0].below < RARE ? html`<p class="mut">None is in the least likely 1% of its kind in this run.</p>` : null}</section>` : null}
+    <${Choices} h=${h} name="Chosen together" list=${h.choices.filter((c) => c.who.length !== 1)} open=${open} />
+    <p class="hh-foot">These people are simulated. ${h.timed ? "The run knows the zone and the hour of each trip: the minute inside the hour and the straight lines are drawn here." :
+      "The run knows the zones of each trip: the straight lines are drawn here."}</p>`;
+}
+
+function OnePerson({ h, person: p, clock, open }) {
+  const mine = h.choices.filter((c) => c.who.includes(p.n)), stages = [...new Set(mine.map((c) => c.stage))];
+  const fact = (f) => html`<div title=${f.description || null}><dt>${f.says}</dt><dd>${f.value}${f.unit && /^[-\d.,e+]+$/.test(f.value) ? ` ${f.unit}` : ""}</dd></div>`;
+  return html`<div class="hh-one"><${Disc} n=${p.n} /><div><h2>${p.name}</h2><p class="mut">${p.about}</p>${h.timed && h.trips.length ? html`<p><${Now} h=${h} person=${p} clock=${clock} /></p>` : null}</div></div>
+    ${p.facts.length ? html`<details class="hh-facts"><summary>What the run knows about them</summary><dl>${p.facts.map(fact)}</dl></details>` : null}
+    ${h.timed ? null : html`<${Trips} h=${h} trips=${p.trips.map(h.trip)} open=${open} />`}
+    <p class="mut">${plural(mine.length, "choice")}, in the order they were made:</p>
+    ${stages.map((stage) => html`<${Choices} key=${stage} h=${h} name=${stage || "Choices"} list=${mine.filter((c) => c.stage === stage)} open=${open} />`)}
+    <p class="hh-foot"><i class="hh-rare"></i> marks a choice in the least likely 1% of its kind in this run. The chances come from the choice log.</p>`;
+}
+
+// a group of choices; those with nothing else to choose are in one folded line at its end
+function Choices({ h, name, list, open }) {
+  const some = list.filter((c) => c.chance <= ONLY), only = list.filter((c) => c.chance > ONLY);
+  const line = (c) => html`<${Choice} key=${c.id} h=${h} c=${c} open=${open} />`;
+  if (!list.length) return null;
+  return html`<section><h2>${name}</h2>${some.map(line)}
+    ${only.length ? html`<details class="hh-only"><summary>${only.length} with only one option</summary>${only.map(line)}</details>` : null}</section>`;
+}
+
+const KINDS = { where: "where", when: "when", how: "bus" };
+const kindIcon = (c) => c.kind === "how" && c.look ? iconOf(c.look) : KINDS[c.kind] || (c.who.length ? "dot" : "home");
+const Whose = ({ who }) => html`<span class="hh-whose">${who.slice(0, 3).map((k) => html`<${Disc} n=${k} small=${true} />`)}</span>`;
+
+// one line: what was chosen, the question, and the chance. who: say whose it is, where a list has those of several people
+function Choice({ h, c, who, open }) {
+  const trip = c.trip === null ? null : h.trip(c.trip), rare = c.below >= RARE && c.chance <= 0.5;
+  const when = trip && h.timed && c.kind !== "when" ? `, the trip at ${hm(trip.leave)}` : "";
+  const says = `${c.title}: ${c.took}. ${whoseSays(h, c)}${when}. Chance ${chanceSays(c.chance)}${rare ? ", in the least likely 1% of its kind" : ""}`;
+  return html`<button class="hh-ch" title=${says} aria-label=${says} onClick=${() => open({ choice: c.id })}><${Icon} is=${kindIcon(c)} />
+    <span class="hh-took"><b>${c.took}</b> <span class="mut">${lower(c.title)}</span></span>${who && c.who.length ? html`<${Whose} who=${c.who} />` : null}
+    <span class="hh-meter"><i style=${{ width: `${Math.max(2, c.chance * 100)}%` }}></i></span>
+    <span class="hh-chance">${rare ? html`<i class="hh-rare"></i>` : null}${chanceSays(c.chance)}</span></button>`;
+}
+
+// the trips as a list, in a run that does not say when they are made
+function Trips({ h, trips, open }) {
+  if (!trips.length) return null;
+  const line = (x) => html`<button class="hh-ch hh-trips" key=${x.id} disabled=${!x.why.how} onClick=${() => open({ choice: x.why.how })}><${Icon} is=${iconOf(x.mode && x.mode.look)} />
+    <span class="hh-took"><b>${goesHome(h, x) ? "Home" : h.place(x.to)}</b> <span class="mut">${[goesHome(h, x) ? "" : lower(x.for), x.mode && lower(x.mode.says)].filter(Boolean).join(", ")}</span></span>
+    <${Whose} who=${x.who} /></button>`;
+  return html`<section><h2>The trips</h2>${trips.map(line)}</section>`;
+}

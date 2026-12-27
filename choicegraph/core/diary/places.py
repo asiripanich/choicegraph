@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import polars as pl
 
@@ -38,7 +39,12 @@ class Places:
     def name(self, zone: int | None) -> str:
         return "" if zone is None else self._names.get(zone) or f"zone {zone}"
 
-    @property
+    def called(self, text: str) -> list[int]:
+        """The zones with this in their name."""
+        part = text.strip().casefold()
+        return [zone for zone, name in zip(self.ids, self.names) if part in (name or f"zone {zone}").casefold()]
+
+    @cached_property
     def _names(self) -> dict[int, str]:
         return dict(zip(self.ids, self.names))
 
