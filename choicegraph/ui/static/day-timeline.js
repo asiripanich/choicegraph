@@ -23,7 +23,7 @@ export function hm(t) {
 // a time in a sentence, and from one to another: "0:36 to 8:29 the next day"
 export const timeSays = (t) => Math.floor(t) > 1440 ? `${hm(t)} the next day` : hm(t);
 export const span = (a, b) => `${hm(a)} to ${timeSays(b)}`;
-export const ONLY = 0.9995;  // a chance above this is as good as certain, whatever else was open
+export const ONLY = 0.9995;  // a chance above this is as good as certain, whatever else was available
 export const RARE = 0.99;  // in the least likely 1% of its kind: the share of the run's choices of that kind that were more likely
 export function chanceSays(p) {
   const q = p * 100;
@@ -31,7 +31,7 @@ export function chanceSays(p) {
   if (q >= 99) return `${q.toFixed(1)}%`;
   return q >= 10 ? `${q.toFixed(0)}%` : q >= 1 ? `${q.toFixed(1)}%` : q >= 0.01 ? `${q.toFixed(2)}%` : q > 0 ? "<0.01%" : "0%";
 }
-// In place of a chance of 0: the draws found nothing that was open, as for a trip that has no hour left, and the model set what is there
+// In place of a chance of 0: the draws found nothing that was available, as for a trip that has no hour left, and the model set what is there
 export const notDrawn = (c) => `The draw found no ${{ where: "zone", when: "hour" }[c.kind] || "option"}, so the model set this one`;
 // a name or an option inside a sentence; "SUV" stays as it is
 export const lower = (s) => !s || /^[A-Z][A-Z\d]/.test(s) ? s : s[0].toLowerCase() + s.slice(1);

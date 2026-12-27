@@ -76,7 +76,7 @@ Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (choi
 
 choicegraph's peak with files is the higher of the two, and each ActivitySim figure is for a tenth of the households.
 
-- choicegraph's figures are three runs (seeds 0, 1 and 2) of main with #579 on 24 December, which reads a chunk's link paths one at a time. Before it, on 23 December at `bd2cfa4d`, three runs took 357, 392 and 434 s and held 19.1 to 20.7 GB of their own memory (26.2 to 27.9 GB with files), 3 to 4 GB more than the 0.1.0 benchmark commit (`6069dc1`: 383 s, 16.0 GB). The rest of this page is still from `bd2cfa4d`.
+- choicegraph's figures are three runs (seeds 0, 1 and 2) of main with #579 on 24 December, which reads a chunk's link paths one at a time. The rest of this page is from `bd2cfa4d`.
 - ActivitySim could not run the region in one process: at 20% of the households location choice already held 23.6 GB, because it joins all households before it splits them into chunks. The ten runs give the same values as one run (on 287,519 households run both ways, every value matched except the sample rate and 181 logsums that differ by less than 5e-7).
 - ActivitySim used 8 threads in one process, not its multiprocessing, so this is not its best possible time.
 - ActivitySim ran with the stop frequency fix (see below) and did not write trip matrices. choicegraph did.

@@ -2,8 +2,8 @@
   <defs><marker id="cg-rmhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="6" y="10" width="194" height="124" rx="10"/>
   <text class="cg-title" x="103.0" y="42" text-anchor="middle">0.3</text>
-  <text class="cg-name" x="103.0" y="68" text-anchor="middle">The next release</text>
-  <text class="cg-sub" x="103.0" y="94" text-anchor="middle">Brisbane, new settings,</text>
+  <text class="cg-name" x="103.0" y="68" text-anchor="middle">Released</text>
+  <text class="cg-sub" x="103.0" y="94" text-anchor="middle">Brisbane, and</text>
   <text class="cg-sub" x="103.0" y="112" text-anchor="middle">households on a map</text>
   <path class="cg-arrow" d="M202,72 L221,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M103.0,136 L103.0,158"/>

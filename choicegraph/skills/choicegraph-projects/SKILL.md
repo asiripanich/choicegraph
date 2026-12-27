@@ -57,9 +57,9 @@ Read a reference page when you need its rules, not all of them first:
    --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
    key=ID`, it says why, from the saved run (no rerun needed); `--detail` adds a table of every term. `--what-if` says
    what would have changed the choices, but only for a run made with `method: eet` (the default): the ActivitySim starters
-   set `monte_carlo`, so set `method: eet` in `project.yaml` and run again first, and say that you did. The reasons of joint
-   tour participation, trip destination and choices among entities need a run with `--option save.reasons=all`; `cdap`,
-   trip scheduling, vehicle allocation and origin-destination choices keep none (`reference/explain.md`).
+   set `monte_carlo`, so set `method: eet` in `project.yaml` and run again first, and say that you did. Choices among
+   entities need a run with `--option save.reasons=all` for their reasons; origin-destination choices and leg departures keep
+   none (`reference/explain.md`).
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
    (`--checkpoint all`, or `save: {checkpoints: all}` in `project.yaml`; the default is none). Then
@@ -82,8 +82,8 @@ sample: 10%                     # only when not all households: 5000, 10%, a lis
 
 Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as
 ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders
-(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key from an older version stops `lint`
-with a message that says what to write instead: do that, as no old name still works.
+(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `lint` does not know stops it,
+with a message: do what it says.
 
 ### Change a model
 

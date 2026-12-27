@@ -166,7 +166,7 @@ def test_shadow_prices_are_a_term_and_prices_that_closed_zones_are_left_out(tmp_
     simulated = choicegraph.open(shadow_project.make(tmp_path / "simulated", "method: simulation"))
     simulated.simulate()
     told = simulated.explain("workplace_location")
-    assert "the run keeps only its last shadow prices, which close zones that were open earlier" in told.text
+    assert "the run keeps only its last shadow prices, which close zones that were available earlier" in told.text
     assert "cannot be made again from what the run saved" in told.text  # chosen from the sample of a later round
 
 

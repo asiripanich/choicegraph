@@ -16,16 +16,16 @@ Choice simulation for strategic transport models, built to be faster than Activi
 less memory. The demand models are YAML specs and CSV coefficients, with a road assignment that
 repeats until trips settle.
 
-> **Early release.** Names and file formats may still change, with no backward compatibility.
-> [What works today](https://cg.amarin.dev/stable/status.html).
+> **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps. For a project that
+> must stay the same, pin the version you use: `choicegraph==X.Y.Z`. [What works today](https://cg.amarin.dev/stable/status.html).
 
 > **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
 > against a model you trust before relying on them.
 
 <p align="center">
-  <a href="https://cg.amarin.dev/dev/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch choicegraph in one minute" width="560"></a><br>
-  <a href="https://cg.amarin.dev/dev/">Watch choicegraph in one minute</a>
+  <a href="https://cg.amarin.dev/stable/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch choicegraph in one minute" width="560"></a><br>
+  <a href="https://cg.amarin.dev/stable/">Watch choicegraph in one minute</a>
 </p>
 
 ## Faster than ActivitySim, in less memory

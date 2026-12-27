@@ -82,7 +82,7 @@ class Asked:
         if other.height or (gone and not priced):
             because = "steps after the model changed what it reads; take the reasons as a guide"
             if not priced:
-                because = "the run keeps only its last shadow prices, which close zones that were open earlier; the chances here are without them"
+                because = "the run keeps only its last shadow prices, which close zones that were available earlier; the chances here are without them"
             logged = f"the run gave this choice {percent(choices['prob'][0])}, not the chance here"
             many = f"{other.height:,} of these {n:,} chances are not what the run had"
             out.append(f"{logged if n == 1 else many}, because {because}")

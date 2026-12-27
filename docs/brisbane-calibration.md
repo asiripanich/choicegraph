@@ -8,7 +8,7 @@ Then the only fair question is how the model does on something that it was not a
 ## Is it better?
 
 **Yes, in 12 of the 14 things that we count.** The other two (tours made together, and how far tours go that are not to work or school) are up to a
-point further off than before. In 13 of the 14 the run is now within a point of how close the rest of the survey is. The
+point further off than before the calibration. In 13 of the 14 the run is now within a point of how close the rest of the survey is. The
 largest gain is how far from home people work: half of the tours to work go further than 12.5 km. The survey says 12.4, and the estimated
 models said 15.5.
 
@@ -38,9 +38,8 @@ The census counted the cars of every home in 2021.
 
 ![Homes by number of cars, in the census and in the run before and after the calibration, and for each of 318 suburbs the share of homes with two cars or more, in the census and in the calibrated run](_static/brisbane/cars-by-suburb.svg)
 
-- **How many cars there are is a target.** At first we took it from the survey, like all others. Then this test showed that the calibration had made it
-  worse: homes with three cars or more went from 17% of all to 11%, and the census has 20%. The survey of 2025 and 2026 has only 9%, as it hears from
-  too few of them. So the target is now the census.
+- **How many cars there are is a target, from the census.** The survey of 2025 and 2026 hears from too few homes with three cars or
+  more: it has 9% of them, where the census has 20%. So a calibration to the survey would take them away.
 - **Where they are is still a test.** No model was given the cars of a suburb. From suburb to suburb the run goes up and down with the census (a correlation of
   0.82 to 0.92, for each number of cars), and 6% of a suburb's homes have another number of cars than in the census.
 

@@ -22,10 +22,10 @@
   <path class="cg-arrow" d="M565,125 L587,125" marker-end="url(#cg-wnhead)"/>
   <rect class="cg-cmd" x="590" y="10" width="264" height="230" rx="10"/>
   <text class="cg-title" x="610" y="44" style="fill: var(--cg-focus, #6d28e8)">0.3</text>
-  <text class="cg-sub" x="834" y="44" text-anchor="end">not released yet</text>
+  <text class="cg-sub" x="834" y="44" text-anchor="end">27 December 2026</text>
   <text class="cg-name" x="610" y="76">Trust the numbers</text>
   <text class="cg-label" x="610" y="112">A new city from open data</text>
-  <text class="cg-label" x="610" y="138">Simpler settings files</text>
+  <text class="cg-label" x="610" y="138">Households on a map</text>
   <text class="cg-label" x="610" y="164">Targets from your survey</text>
   <text class="cg-label" x="610" y="190">How sure each number is</text>
   <text class="cg-label" x="610" y="216">Calibrate in the browser</text>

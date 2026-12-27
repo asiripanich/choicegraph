@@ -326,8 +326,6 @@ sum over all target rows of   weight x (gap / tolerance) squared
 ```
 
 When the smallest sum leaves a row outside its tolerance and other shifts have every row inside, it takes the ones of those with the smallest sum.
-Before 0.3 it kept the smallest sum, and it measured only once how the targets answer the shifts. So a calibration made before may give other shifts
-when you run it again, most of all where its targets cannot all be met.
 
 So three things decide who gives way when not all targets can be met:
 
@@ -1177,7 +1175,7 @@ output says which reason it was.
 <details>
 <summary>Time and memory</summary>
 
-Measured on 2026-12-21, before the setting files moved; the work modes run above now takes 33 s without `watch:`.
+Measured on 2026-12-21; the work modes run above takes 33 s without `watch:`.
 
 Measured on a 4 core cloud machine, the MTC region's zones, no shadow pricing, invented targets:
 

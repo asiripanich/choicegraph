@@ -517,7 +517,7 @@ Is something wrong with the model? Click the choice to find out.
 - **The box at the top** says how likely the choice was. Of 2,121 zones 784 were likelier than Bundamba, and its chance was less than
   0.01%. A run does not look at every zone for each choice: it [draws some](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives), here 31, and
   chooses among these. There the chance was 0.88%, still lower than for 99.2% of all choices of a school in this run.
-- **What was open** lists the likeliest zones, and on the map a darker zone has a higher chance. The buttons over the map show
+- **What was available** lists the likeliest zones, and on the map a darker zone has a higher chance. The buttons over the map show
   the zones that the run looked at, or what the others who live in the same zone chose. Click a zone, on the map or in the list, to
   set it beside the one that was taken.
 
@@ -559,7 +559,7 @@ Tab goes to everything that you can click, with a way past the timeline to the p
 | --- | --- |
 | the time | left and right arrow for five minutes, Page Up and Page Down for an hour, Home and End for the ends of the day |
 | the map | the arrows move it, `+` and `-` zoom, and `0` goes back to the whole day |
-| a list of what was open | the arrows, Page Up and Page Down for ten rows, Home and End, and Enter to set a row beside what was taken |
+| a list of what was available | the arrows, Page Up and Page Down for ten rows, Home and End, and Enter to set a row beside what was taken |
 | the table of hours | the arrows |
 
 ### What a project can tell the page

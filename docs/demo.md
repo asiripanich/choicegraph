@@ -21,7 +21,7 @@ The strip at the top of the demo leads you through these three steps, in about a
 3. **Compare.** The new run stands beside the project as it was: how many more tours go by bike, and which modes lose them.
 
 The strip then leads to **one household's day**, of somebody who now goes by bike. A map and a timeline show where they are at each
-minute. Click a trip or a place to see why it was chosen, and what else was open. The menu at the top right shows the same day
+minute. Click a trip or a place to see why it was chosen, and what else was available. The menu at the top right shows the same day
 without your change.
 
 Then look around: every step under **Models**, the whole model on one page under **Graph**, dearer driving and free transit as

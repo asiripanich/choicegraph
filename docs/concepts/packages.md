@@ -8,9 +8,13 @@ folder, and `extends:` does the job of laying several `-c` folders over each oth
 memory and cores go in [local.yaml](../cli.md#local-yaml), not in `project.yaml`, so a project runs the same
 on any machine.
 
-```{raw} html
-:file: ../_generated/showcase/video-simpler-settings.html
-```
+**Each thing is said once:**
+
+| you have | so you write |
+| --- | --- |
+| a new project | nothing: every model is in it, with its coefficients beside it |
+| a model in `tour_mode.yaml`, its numbers in `tour_mode.csv` | no `model:` and no `coefficients:`, as the file's name says both |
+| a scenario, or a project that [extends](#extending-another-project) another | only what differs: an input's new file, a constant, a few coefficients |
 
 ## Projects
 
