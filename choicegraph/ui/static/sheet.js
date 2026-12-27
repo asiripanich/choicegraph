@@ -76,6 +76,9 @@ export function useNumbers(model, changes) {
   }, [model, changes]);
 }
 
+// a number in the table is the same box before and after its cell is blank: what is typed in it stays (cells: see NO_CELL)
+const boxOf = (cells) => cells.map((c) => c < NO_CELL ? -c - 2 : c).join();
+
 // One number that can be edited, in every cell it stands for. Enter saves it and goes to the number below. A number typed
 // while the one before is on its way to the file waits for the answer, and is then an edit of what the file holds. It is
 // sent wherever the keyboard is by then: only what is typed since it came back to the cell waits, or goes with Escape.
@@ -231,7 +234,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
 
   // ---- cells
   const cellsOf = (ref) => ref.cells[ref.picks.map((i) => picked[i] || 0).join(",")] || [];
-  const number = (ids, label, more) => html`<${Num} key=${ids.join()} cells=${ids.map(numbers.at)} label=${label} edit=${edit} locked=${locked} ...${more || {}} />`;
+  const number = (ids, label, more) => html`<${Num} key=${boxOf(ids)} cells=${ids.map(numbers.at)} label=${label} edit=${edit} locked=${locked} ...${more || {}} />`;
   // whether the term does anything for one of a head's options: what it is multiplied by may be 0 there
   const touches = (ref, h) => sheet.columns.slice(h.from, h.from + h.count).some((c) => !ref.off.includes(c.id));
   const td = (ids, h, ref, name) => {
@@ -558,7 +561,7 @@ export function Together({ step, edit, find, changes }) {
   const words = find.trim().toLowerCase();
   const locked = !!model.coefficients_changed;
   const cell = (at, label) => at === undefined || at === NO_CELL ? html`<${Empty} />` : html`<span class="td" style=${`background: ${tint(numbers.at(at).value, numbers.scale)}`}>
-    <${Num} key=${at} cells=${[numbers.at(at)]} label=${label} edit=${edit} locked=${locked} /></span>`;
+    <${Num} key=${boxOf([at])} cells=${[numbers.at(at)]} label=${label} edit=${edit} locked=${locked} /></span>`;
   const head = (title, heads, cols) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">${title}</span>${heads.map((h) => html`<span class="hc">${h}</span>`)}</div>`;
   const row = (label, body, cols) => html`<div class="tr plain" key=${label} style=${`grid-template-columns: ${cols}`}><span></span><span class="tl pad">${label}</span>${body}</div>`;
   const pairs = new Map(sheet.sets.filter((s) => s.types.length === 2).map((s) => [s.types.join("|"), s.cells]));

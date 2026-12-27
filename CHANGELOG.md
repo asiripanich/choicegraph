@@ -116,6 +116,8 @@ can change between releases, and no compatibility shims are kept.
   command and the app's "Carry on" button named, goes by the file's `passes:`, so it made no other pass when more than those were done. Both now give the
   number of passes too.
 - **Codes that start with a zero show as they are in the Results tab.** A summary by county showed `06075` as 6,075; the saved CSV was right.
+- **A number typed over one that was just put in a blank cell is saved whole.** In the browser app's tables, `-0.7` typed while the number before was
+  still being saved could end in the file as `-0`. The same happened over a cell that was just emptied.
 
 ## 0.3.1 (2026-12-27)
 

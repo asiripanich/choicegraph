@@ -315,6 +315,30 @@ def type_over(page, written, box, typed: list[str], first_saved: str) -> None:
     assert box.input_value() == typed[-1]
 
 
+@pytest.mark.parametrize("was, typed", [("", "5"), ("-0.35", "")])
+def test_a_number_typed_while_its_blank_cell_is_filled_or_emptied_is_the_one_kept(
+    app, page, city, monkeypatch, was, typed
+):
+    go_on, edit = threading.Event(), app.workspace.edit
+    monkeypatch.setattr(app.workspace, "edit", lambda *a: go_on.wait(10) and edit(*a))
+    go(page, app, "travel.tour_mode")
+    cell = page.get_by_label(re.compile("^B bike dist, " + ("Bike" if was else "Walk")))
+    cell.click()
+    assert cell.input_value() == was
+    page.keyboard.press("Delete")
+    page.keyboard.type(typed)
+    page.keyboard.press("Enter")
+    cell.click()
+    page.keyboard.type("-0")
+    go_on.set()
+    sees(page, "1 number changed", ".savebar")
+    page.keyboard.type(".7")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(500)
+    row = next(line for line in (city / CSV).read_text().splitlines() if line.startswith("b_bike_dist"))
+    assert "-0.7" in row and cell.input_value() == "-0.7"
+
+
 @pytest.mark.parametrize("typed", [["7", "20"], ["7", "5"], ["7", "6", "7"]])
 def test_a_setting_typed_while_the_one_before_is_saved_is_the_one_kept(app, page, city, written, typed):
     file = with_settings(city, "{rounds: 5}")
