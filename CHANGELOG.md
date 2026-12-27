@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The MTC loop examples have a map.** The Households tab of `choicegraph ui` draws the zones of `examples/mtc_small` and `examples/mtc_region`.
+  `benchmarks/aequilibrae/zone_shapes.py` downloads their shapes from MTC and makes the file that `map:` names; `choicegraph lint
+  examples/mtc_small` shows the command.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
 

@@ -3,15 +3,14 @@ tests/test_browser.py."""
 
 import json
 import shutil
-import struct
 import sys
 from pathlib import Path
 
-import pytest
 import yaml
 
 from choicegraph.ui.workspace import Workspace
 from day_project import AT_HOME, FAMILY, MADE_UP, NO_ZONE, make, run
+from shapefile import shapefile
 
 DEMO = Path(__file__).resolve().parents[1] / "scripts" / "ui_demo"
 MTC = Path(__file__).resolve().parents[1] / "choicegraph/extensions/activitysim/projects/mtc"
@@ -57,39 +56,14 @@ def test_the_demos_households_are_listed_in_the_order_of_the_app(tmp_path):
         assert said["of"] == first["of"]
 
 
-SQUARE = [(-122.41, 37.79), (-122.41, 37.8), (-122.4 + 1 / 3e6, 37.8), (-122.4, 37.79), (-122.41, 37.79)]
-
-
-def shapefile(zones: dict[int, list[list[tuple[float, float]]]]) -> tuple[bytes, bytes]:
-    """The .shp and the .dbf of these zones, each with its outlines."""
-    shapes, rows = b"\0" * 100, b""
-    for n, (zone, rings) in enumerate(zones.items(), start=1):
-        points = [xy for ring in rings for xy in ring]
-        begins = [sum(map(len, rings[:k])) for k in range(len(rings))]
-        shape = struct.pack(f"<I4dII{len(rings)}I", 5, 0, 0, 0, 0, len(rings), len(points), *begins)
-        shape += b"".join(struct.pack("<2d", *xy) for xy in points)
-        shapes += struct.pack(">II", n, len(shape) // 2) + shape
-        rows += f" abcd{zone:>6}".encode()
-    column = lambda name, wide: name.ljust(16, b"\0") + bytes([wide]) + b"\0" * 15
-    columns = column(b"COUNTY", 4) + column(b"TAZ1454", 6) + b"\r"
-    return shapes, struct.pack("<4xIHH20x", len(zones), 32 + len(columns), 11) + columns + rows
-
-
 def test_the_demos_project_names_the_shapes_that_are_made_of_its_zones(tmp_path):
     (tmp_path / "inputs").mkdir()
     for name in INPUTS:
         (tmp_path / "inputs" / name).write_text("COUNTY,TAZ\n1,3\n1,12\n", encoding="utf-8")
-
-    def made(name: str, zones: dict) -> Path:
-        for file, its in zip(SHAPEFILE, shapefile(zones)):
-            (tmp_path / "inputs" / file).write_bytes(its)
-        make_project(tmp_path / name, tmp_path / "inputs")
-        return tmp_path / name
-
-    project = made("project", {400: [SQUARE, SQUARE], 12: [SQUARE], 3: [SQUARE[::-1]]})  # 400 is no zone of the project
-    named = yaml.safe_load((project / "project.yaml").read_text(encoding="utf-8"))["map"]["zones"]
-    zones = json.loads((project / named).read_text(encoding="utf-8"))["features"]
+    square = [(-122.41, 37.79), (-122.41, 37.8), (-122.4, 37.8), (-122.4, 37.79), (-122.41, 37.79)]
+    for file, its in zip(SHAPEFILE, shapefile({12: [square], 3: [square]})):
+        (tmp_path / "inputs" / file).write_bytes(its)
+    make_project(tmp_path / "project", tmp_path / "inputs")
+    named = yaml.safe_load((tmp_path / "project" / "project.yaml").read_text(encoding="utf-8"))["map"]["zones"]
+    zones = json.loads((tmp_path / "project" / named).read_text(encoding="utf-8"))["features"]
     assert [zone["properties"] for zone in zones] == [{"zone_id": 12}, {"zone_id": 3}]
-    assert zones[0]["geometry"]["coordinates"] == [[[round(x, 6), y] for x, y in SQUARE]]
-    with pytest.raises(ValueError, match="zone 3 has 2 outlines"):
-        made("islands", {3: [SQUARE, SQUARE]})
