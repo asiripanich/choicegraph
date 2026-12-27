@@ -29,6 +29,8 @@ terms:
   discr: Leisure
   eatout: Eating out
   second: A second tour
+  no_drivers: Each car, where nobody has a licence
+  no_cars_work: No car at home, to work
   children_at_school_discr: Children at school that day, for leisure
   children_at_school_other: Children at school that day, for the rest
   children_without_school_discr: Children without school that day, for leisure

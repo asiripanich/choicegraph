@@ -64,6 +64,7 @@ utilities:
 - p.bike_other * (bike * for_other)
 - p.hired_km * hired_km
 - p.no_cars[alt] * chooser.no_cars
+- p.no_cars_work[alt] * (chooser.no_cars and chooser.purpose == 'work')   # half drive a car that is not the home's
 - p.few_cars[alt] * chooser.few_cars
 - p.few_cars_work[alt] * (chooser.few_cars and chooser.purpose == 'work')
 - p.lives_alone[alt] * (chooser.hhsize == 1)
