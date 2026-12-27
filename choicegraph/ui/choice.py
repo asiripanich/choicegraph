@@ -33,8 +33,9 @@ class ChoiceInWords:
         out = {"id": id_of(c), "kind": c.kind, "chance": _short(c.chance), "options": None, "every": None, "why": ""}
         near, reach = self._neighbours(c), self._reach(c)
         try:
+            self.r.run.lend_skims(self.part)
             its = space.read(self.part, c.model, c.key)
-            every = space.read(self.part, c.model, c.key, every_zone=True) if self._draws_zones(c) else None
+            every = space.read(self.part, c.model, c.key, every_zone=True) if self._draws(c) else None
         except space.CANNOT as exc:
             return {**out, "why": _line(exc), "notes": [], "turns": None, "neighbours": near, "reach": reach}
         return {
@@ -47,10 +48,10 @@ class ChoiceInWords:
             "reach": reach,
         }
 
-    def _draws_zones(self, c: Choice) -> bool:
+    def _draws(self, c: Choice) -> bool:
         from ..core.diary import space
 
-        return c.took.zone is not None and space.samples(self.part, c.model)
+        return space.draws_zones(self.r.run, self.r.options, c.model)
 
     def _options(self, c: Choice, its: Space) -> dict:
         """A list for each thing we know of the options, all in one order. took: the place in it of the one taken."""
@@ -106,7 +107,7 @@ class ChoiceInWords:
         table = self.r.run.tables.zones
         out = []
         for known in space.zones_read(self.r.run, self.part, self.r.options, c.model, c.key):
-            about = self.r.run.decl.entities[table or ""].attrs[known.column]
+            about = self.r.run.decl.entities[table or ""].attrs.get(known.column)
             there = known.values[known.at]
             others = [v for v in known.values if v is not None]
             lower = None if there is None or not others else sum(v < there for v in others) / len(others)
@@ -114,8 +115,8 @@ class ChoiceInWords:
                 {
                     "name": known.column,
                     "says": plain_name(known.column),
-                    "unit": about.unit,
-                    "description": about.description,
+                    "unit": "" if about is None else about.unit,
+                    "description": "" if about is None else about.description,
                     "zone": known.zone,
                     "value": None if there is None else plain_value(self.words, there, f"{there:,.4g}", known.column),
                     "higher": _short(lower),

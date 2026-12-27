@@ -80,6 +80,12 @@ class OpenRun:
             raise SpecError(f"{self.folder.name} has no household {key}")
         return part
 
+    def lend_skims(self, part: Project) -> None:
+        """Give the rows of a household the skims of the run, whole, so that its models can be called again. Raises DataError where
+        they are not there any more, or are others."""
+        if self.skims is not None:
+            part.world.skim_catalog = self.skims.catalog()
+
     def homes(self, keys: Sequence[int] | None = None) -> pl.DataFrame:
         """household and zone: where each household lives, of those that live in one. keys: of these households only."""
         out, table = pl.DataFrame(schema={"household": pl.Int64, "zone": pl.Int64}), HOUSEHOLDS

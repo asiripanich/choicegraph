@@ -71,10 +71,10 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
     )
 
 
-def samples(part: Project, model: str) -> bool:
+def draws_zones(run: OpenRun, options: Options, model: str) -> bool:
     """Whether the model chooses among a sample of the zones."""
-    spec = part.model(model).spec
-    return isinstance(spec, ChoiceModel) and spec.sample is not None
+    spec = _spec(options, model)
+    return spec is not None and spec.sample is not None and spec.alternatives_from == run.tables.zones
 
 
 def turns(part: Project, model: str, key: int) -> tuple[list[Turn], list[str]]:
@@ -94,8 +94,7 @@ def turns(part: Project, model: str, key: int) -> tuple[list[Turn], list[str]]:
 def _asked(part: Project, model: str, key: int, sample: str) -> tuple[Asked, pl.DataFrame]:
     """The question about one choice, and the choice: its last one, for a model that chose in several iterations."""
     log = part.log
-    scan = log._scan("choices", model, part.run_id) if model in log.models else None
-    rows = None if scan is None else scan.filter(pl.col("key") == key).collect()
+    rows = log.choices(model).filter(pl.col("key") == key) if model in log.models else None
     if rows is None or not rows.height:
         raise DataError(f"{model}: the run has no choice of {key}")
     choice = rows[-1:].select("key", "option", "prob", "weight", "margin")
@@ -116,43 +115,45 @@ class Known:
 def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: int) -> list[Known]:
     """The numbers of a zone that this model knows of its chooser: how much there is in reach of home, say. Of a model that chooses
     a zone they are parts of each option, so there are none here."""
-    zones, step = run.tables.zones, options.step(model)
-    if zones is None or step is None or run.project.log.models[model].alternatives == zones:
+    zones, spec = run.tables.zones, _spec(options, model)
+    if zones is None or spec is None or spec.alternatives_from == zones:
         return []
-    try:
-        spec = step.load()
-    except CANNOT:
-        return []
-    if not isinstance(spec, ChoiceModel):
-        return []
-    table, has = spec.choosers, run.decl.entities[zones].attrs
+    table, entity = spec.choosers, run.decl.entities[zones]
+    has = {name for name, about in entity.attrs.items() if not about.codes} | run.columns.made(zones)
     found = dict[tuple[str, str], None]()  # (the links to the zone, a column of it), in the order they are met
     for ref in sorted(spec.requires(), key=str):
         if ref.ns == ORIGIN and ref.name in has and (at := spec.od.get(ORIGIN)) is not None:
-            found[_path(run, table, at), ref.name] = None
+            found[_path(table, at), ref.name] = None
     derived = {} if spec.prepare is None else spec.prepare.derived
     for formula in derived.values():
         for name in sorted(cexpr.reads(formula).paths) if isinstance(formula, str) else ():
             path, _, column = name.rpartition(".")
-            links = run.decl.resolve_path(table, name) if column in has else None
+            links = run.decl.resolve_path(table, name, {zones: {column}}) if column in has else None
             if links is not None and links[0] and links[0][-1].target == zones:
                 found[path, column] = None
-    out, keys = [], run.columns.stored(zones, run.decl.entities[zones].key) if found else None
+    out, keys = [], run.columns.stored(zones, entity.key) if found else None
     for path, column in found:
-        values = run.columns.stored(zones, column)
-        zone = _reached(part, table, key, path) if path else None
-        at = None if keys is None or zone is None else keys.index_of(zone)
-        if at is not None and zone is not None and values is not None and values.dtype.is_numeric():
-            out.append(Known(column, zone, at, values.cast(pl.Float64).to_list()))
+        values, zone = run.columns.stored(zones, column), _reached(part, table, key, path)
+        at_zone = None if keys is None or zone is None else keys.index_of(zone)
+        if at_zone is not None and zone is not None and values is not None and values.dtype.is_numeric():
+            out.append(Known(column, zone, at_zone, values.cast(pl.Float64).to_list()))
     return out
 
 
-def _path(run: OpenRun, table: str, at: object) -> str:
+def _spec(options: Options, model: str) -> ChoiceModel | None:
+    """The spec of a model as the run has it; None for one of another kind, or one that can't be read."""
+    step = options.step(model)
+    try:
+        spec = None if step is None else step.load()
+    except CANNOT:
+        return None
+    return spec if isinstance(spec, ChoiceModel) else None
+
+
+def _path(table: str, at: object) -> str:
     """The links that a spec's `orig:` stands for, from its choosers."""
     ns, name = getattr(at, "ns", ""), getattr(at, "name", "")
-    if ns in ("", "chooser", table):
-        return name
-    return f"{ns}.{name}"
+    return name if ns in ("", "chooser", table) else f"{ns}.{name}"
 
 
 def _reached(part: Project, table: str, key: int, path: str) -> int | None:

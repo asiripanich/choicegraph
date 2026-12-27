@@ -51,15 +51,18 @@ class Behind:
 
 def of_household(run: OpenRun, part: Project, day: Day, options: Options, rarity: Rarity) -> list[Choice]:
     """The household's choices. day: of the same household."""
-    keys = {table: part._keys(table) for table in run.tables.tree}
-    rows = run.project.log.of_choosers(keys, run.project.run_id)
+    log = part.log
     about = {table: _about(run, part, day, table) for table in run.tables.tree}
     out = []
-    for model, key, option, prob in rows.iter_rows():
-        table = run.project.log.models[model].chooser
-        who, tour, trip = about[table].get(key, ((), None, None))
-        took, below = options.of(model, option), rarity.below(model, prob)
-        out.append(Choice(model, table, key, who, tour, trip, option, took, prob, below))
+    for model, info in log.models.items():
+        if info.chooser not in about:
+            continue
+        rows = log.choices(model, columns=["key", "option", "prob"])
+        # a model that chose again in a later iteration has its last choice
+        for key, option, prob in rows.unique("key", keep="last", maintain_order=True).iter_rows():
+            who, tour, trip = about[info.chooser].get(key, ((), None, None))
+            took, below = options.of(model, option), rarity.below(model, prob)
+            out.append(Choice(model, info.chooser, key, who, tour, trip, option, took, prob, below))
     return out
 
 

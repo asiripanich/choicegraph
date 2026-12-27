@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from ..core.project import Project
 
 OPEN = 4  # runs that stay open for the next question
+KEPT = 4  # households of each that stay read
 PAGE = 20  # households on a page
 
 
@@ -145,6 +146,7 @@ class OneRun:
         self.rarity: Rarity = Rarity(self.run.project.log, self.run.project.run_id)
         self.finder: Finder = Finder(self.run)
         self.places: Places = places.of(self.run)
+        self._days: OrderedDict[int, tuple[Project, Day, list[Choice]]] = OrderedDict()
         self._lock = threading.RLock()
 
     def __enter__(self) -> OneRun:
@@ -155,12 +157,19 @@ class OneRun:
         self._lock.release()
 
     def household(self, key: int) -> tuple[Project, Day, list[Choice]]:
-        """The rows of a household, its day, and its choices."""
+        """The rows of a household, its day, and its choices. The last few are kept, as the page asks for one choice after another
+        of the same household."""
         from ..core.diary import choices, day
 
-        part = self.run.household(key)
-        its = day.read(self.run, part)
-        return part, its, choices.of_household(self.run, part, its, self.options, self.rarity)
+        found = self._days.pop(key, None)
+        if found is None:
+            part = self.run.household(key)
+            its = day.read(self.run, part)
+            found = part, its, choices.of_household(self.run, part, its, self.options, self.rarity)
+        self._days[key] = found
+        while len(self._days) > KEPT:
+            self._days.popitem(last=False)
+        return found
 
     @property
     def households(self) -> int:

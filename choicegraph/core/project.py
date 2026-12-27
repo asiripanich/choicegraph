@@ -919,6 +919,8 @@ class Project:
         }  # none is asked for
         part._held = saved_state.Held(self.declarations, self._read_back["views"])
         part._held.read(here.state, made, part.world._share or {})
+        keys = {table: part._keys(table) for table in partitioned_entities(self.declarations)}
+        part.log = self.log._of_rows(keys, self.run_id, part.world)
         return part
 
     def _sandbox(self) -> "Project":
