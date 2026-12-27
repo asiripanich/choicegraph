@@ -756,6 +756,8 @@ measured again with that fix. The ActivitySim figures are from 17 and 18 Decembe
 <li><p><strong>How long it takes:</strong> about 55 seconds for the 34 kernels of the MTC starter on 4 cores (2026-12-26). It depends on the models' utilities, not on
 the number of households, so a run of 3 million households compiles for as long as one of 5,000.</p></li>
 <li><p><strong>Whether to keep them:</strong> you can delete the folder (23 MB for the MTC starter) when nothing runs. No choice changes; the next run compiles again.</p></li>
+<li><p><strong>Without them:</strong> where Numba does not exist, such as in a browser tab, NumPy computes everything. The choices are the same, a large run takes much
+longer, and the run says so.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compile</span> <span class="pre">PROJECT</span></code> compiles them ahead of a run (<a class="reference internal" href="cli.html#compile"><span class="std std-ref">compile</span></a>).</p>
 <details>

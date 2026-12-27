@@ -380,6 +380,8 @@ command that downloads it. The Households tab of <code class="docutils literal n
 <li><p><strong>Polars 1.36.1 is the oldest that choicegraph installs with</strong>: older ones stop at a GeoParquet file as GeoPandas writes it.</p></li>
 <li><p><strong>Households in the browser app: &quot;Sampled&quot; names the zones a run drew for a choice</strong>, and each button that shades the map of a choice of a
 place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.</p></li>
+<li><p><strong>choicegraph runs where Numba does not exist</strong>, such as in a browser tab. NumPy then computes everything and the choices are the same; the run says so.
+With <code class="docutils literal notranslate"><span class="pre">kernels=require</span></code> it is an error. Numba is still installed with choicegraph, and a large run needs it for its speed.</p></li>
 <li><p><strong>A run that has just started is no longer listed as &quot;unreadable&quot;.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> and the browser app could read <code class="docutils literal notranslate"><span class="pre">run.json</span></code> while it was
 being written for the first time.</p></li>
 </ul>
