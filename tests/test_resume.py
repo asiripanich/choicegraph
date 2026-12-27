@@ -571,6 +571,24 @@ def cars(tmp_path):
     return root
 
 
+def test_a_python_step_that_reads_such_a_table_is_stale_too(cars, tmp_path):
+    """It names the table under reads:, and not the file."""
+    travel = cars / "packages" / "travel"
+    look = "def look(households, cars):\n    return households.select('household_id', low=cars['price'].min())\n"
+    (travel / "steps.py").write_text(look)
+    edit(travel / "entities.yaml", "{income: ,", "{income: , low: ,")
+    step = "  - {python: steps.look, reads: [households, cars], writes: [households.low]}\n"
+    edit(travel / "package.yaml", "steps:\n", f"steps:\n{step}")
+    choicegraph.open(cars).run_until("car", save=tmp_path / "ck")
+    choicegraph.resume(tmp_path / "ck").finish().save(tmp_path / "whole")
+    assert status(tmp_path / "whole", cars).stale == []
+    edit(travel / "models" / "cars.csv", "10\n", "5\n")
+    found = {s.step: s.reason for s in status(tmp_path / "whole", cars).stale}
+    assert found == {"look": "coefficients changed: cars.csv", "car": "coefficients changed: cars.csv"}
+    with pytest.raises(SpecError, match=r"models/cars.csv changed, read by travel.look\n"):
+        choicegraph.resume(tmp_path / "ck")
+
+
 def edit(file, old, new):
     text = file.read_text()
     assert old in text

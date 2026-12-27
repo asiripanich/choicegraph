@@ -207,6 +207,7 @@ class Project:
         self._earlier_saves: list[Path] = []  # a block after a loop: the saves before that one, whose choices it lacks
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
+        self._files: dict[str, str] = {}  # table -> the hash of the file that a model's spec names for it
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.saved.resume)
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
@@ -257,7 +258,9 @@ class Project:
             if decl.inputs:
                 left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders)
             # the tables the models' specs name under files: (alternatives files)
-            read_model_files(self.world, model_files(self._specs()), whole=whole)
+            files = model_files(self._specs())
+            self._files = saved_resume.hashes(files)
+            read_model_files(self.world, files, whole=whole)
             self.world._numbered = None if team.alone else {}
             self._fill(self.world, left)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
@@ -1504,7 +1507,7 @@ class Project:
         if saved is not None:
             project.settings = saved.get("project", project.settings)
             project._mode, project._ran = saved.get("mode", "micro"), list(saved["ran"])
-            project._made = saved_resume.noted(saved)
+            project._made, project._files = saved_resume.noted(saved), saved.get("files", {})
             project._upto = None if saved["upto"] is None else (saved["upto"][0], saved["upto"][1])
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)

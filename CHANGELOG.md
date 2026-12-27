@@ -56,6 +56,8 @@ can change between releases, and no compatibility shims are kept.
   with an error of Polars.
 - **`cg.model(...)` on a finished run also warns when the model's own step changed what the model reads**, after the choice: the prices that a
   `then:` sets, or the link of the chosen row. It gave the probabilities at the new prices, and said nothing.
+- **`status` and `run --from` see an edited alternatives file that a Python step reads.** A step that reads such a table (`files:` of a spec)
+  without naming its file was not listed as stale, and `run --from` kept what it had made of the old table, and said nothing.
 
 ## 0.3.1 (2026-12-27)
 

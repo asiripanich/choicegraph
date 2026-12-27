@@ -35,6 +35,7 @@ steps before that either, unless nothing they read was edited.
     run.json state.constants {"steps": {"<package>.<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
     run.json state.tables   {"<package>.<step label>": {"<table>": "<hash>"}}  (not checked on resume; read by status)
     run.json state.writes   {"<package>.<step label>": ["<table>.<column>"]}  (read by status)
+    run.json state.files    {"<table>": "<sha256>"}: the tables that the models' specs name under files:, as a run starts
     run.json state.draws    {"<table>.<column>": "<normal or uniform> <name>"}
     run.json state.plan     the run plan: the step ids (package.label) in order, and each loop's first and last step
 
@@ -64,7 +65,7 @@ from ..packages.decl import StepDecl
 from ..packages.depends import ALL, Touched, node_id, stored
 from ..reporting.words import and_
 from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
-from ..steps.steps import models_run
+from ..steps.steps import ModelStep, models_run
 from ..tables import expr as cexpr
 from ..world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from ..world.model_files import model_files, read_model_files
@@ -168,6 +169,19 @@ def constants_changed(saved: dict[str, str], now: dict[str, str]) -> str:
         if now.get(name) != digest:
             return f"{CONSTANT_PREFIX}{name}"
     return ""
+
+
+def hashes(files: dict[str, tuple[str, str]]) -> dict[str, str]:
+    """{table: the hash of its file} of what `model_files` finds."""
+    return {table: sha256_of(Path(path)) for table, (path, _) in files.items()}
+
+
+def file_tables_changed(saved: dict, steps: Iterable[StepDecl]) -> dict[str, Path]:
+    """{table: its file} of the tables that a spec names under files: and whose file is not as the run read it. steps: those
+    of the run now. A step may read such a table and not name the file, as a python step does."""
+    models = [(Path(s.target).name, s.load()) for s in steps if isinstance(s, ModelStep)]
+    was, files = saved.get("files", {}), model_files(models)
+    return {t: Path(files[t][0]) for t, digest in hashes(files).items() if was.get(t, digest) != digest}
 
 
 def tables_changed(saved: dict[str, str] | None, now: dict[str, str]) -> list[str]:
@@ -368,6 +382,7 @@ def record(project: Project) -> dict:
         "writes": {key: m.writes for key, m in made.items() if not m.early},
         "plan": runplan.saved(project.declarations, project.plan),
         "declared": tables,
+        "files": project._files,
         "draws": _draws(project),
         "changed": _changed_by_scenario(project),
         "summaries": summaries_digest(project.declarations.packages.values()),
@@ -438,6 +453,8 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             elif sha256_of(path) != digest:
                 problems.setdefault(shown, []).append((step_key, CHANGED))
     ran, constants_as_now = noted(saved), constants_now(models)
+    packages = project.declarations.packages
+    tables = {} if problems else file_tables_changed(saved, [packages[p].steps[i] for p, i in project.plan.steps])
     for step_key in saved["reads"] if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
         package, _, label = step_key.partition(".")
@@ -453,6 +470,8 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         changed = constants_changed(was.constants, constants_as_now)
         if changed:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, CHANGED))
+        for table in tables.keys() & (was.tables or {}).keys():
+            problems.setdefault(shown_as(models, tables[table]), []).append((step_key, CHANGED))
         if not what and "settings" in saved and was.settings != now.settings:
             problems.setdefault(f"steps: {step.label} (its settings)", []).append((step_key, CHANGED))
     scenario = project.decl.scenario.ref if project.decl.scenario else None
@@ -527,3 +546,4 @@ def read_files_again(project: Project, saved: dict) -> None:
     for table in files:
         project.world._rows.pop(table, None)
     read_model_files(project.world, files, whole=set(project.packages) == set(project.decl.packages))
+    project._files = {**project._files, **hashes(files)}
