@@ -185,7 +185,7 @@ VIDEOS = (
         "brisbane",
         "From a travel survey, a map and a timetable to a calibrated model of a whole region, tested on what it has not seen.",
         "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
-        commit="72cc104c4873945285f86713388f0de8a182e08b",
+        commit="d0d7bc4df562ced42513eca97b832310e04db68a",
     ),
     Video(
         "how-sure-is-a-target",
