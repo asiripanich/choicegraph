@@ -1,0 +1,23 @@
+# What's new in 0.4
+
+**See your model on a map, from the zone file that you have.** Version 0.4 is not released yet: what is on this page is on the main branch,
+and the [roadmap](../roadmap.md) says what else is on its way.
+
+## Bring your own map
+
+The browser app draws the day of a household on your zones. Name the file with their shapes, as your GIS saves it: a shapefile, a GeoPackage,
+GeoParquet or GeoJSON, in degrees or in metres or feet. There is nothing to convert, and nothing more to install.
+
+```{clips} zone-map
+```
+
+![Four files, a GeoJSON file, a shapefile, a GeoPackage and a GeoParquet file, each give the same map of the zones](../models/zone-files.svg)
+
+```yaml
+map:
+  zones: inputs/zones.shp
+  id: TAZ
+```
+
+**Try it:** the [quickstart](../quickstart.md#see-it-on-a-map) has the command that brings the shapes of MTC's zones. For your own, see
+[The shapes of the zones](../models/inputs.md#the-shapes-of-the-zones).

@@ -210,6 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">What's new</a><input aria-label="Toggle navigation of What's new" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.1.html">0.1</a></li>
@@ -371,10 +372,14 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> reads the zones' shapes from a shapefile, GeoPackage or GeoParquet file too</strong>, beside GeoJSON, in degrees or in the metres or
+feet of a flat map. GDAL is not needed. <code class="docutils literal notranslate"><span class="pre">layer:</span></code> under <code class="docutils literal notranslate"><span class="pre">map:</span></code> names the layer of a GeoPackage that has several. A file that says no coordinate
+system, or is of another kind, gets a clear message (<a class="reference internal" href="../models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">The shapes of the zones</span></a>).</p></li>
+<li><p><strong>The MTC starter and the MTC loop examples have a map.</strong> <code class="docutils literal notranslate"><span class="pre">map:</span></code> of the starter names the shapefile of MTC's zones, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> shows the
+command that downloads it. The Households tab of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> then draws the zones, also for the runs that you have.</p></li>
+<li><p><strong>Polars 1.36.1 is the oldest that choicegraph installs with</strong>: older ones stop at a GeoParquet file as GeoPandas writes it.</p></li>
 <li><p><strong>Households in the browser app: &quot;Sampled&quot; names the zones a run drew for a choice</strong>, and each button that shades the map of a choice of a
 place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.</p></li>
-<li><p><strong>The MTC loop examples have a map.</strong> The Households tab of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> draws the zones of <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> and <code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code>.
-<code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae/zone_shapes.py</span></code> downloads their shapes from MTC and makes the file that <code class="docutils literal notranslate"><span class="pre">map:</span></code> names; <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">examples/mtc_small</span></code> shows the command.</p></li>
 <li><p><strong>A run that has just started is no longer listed as &quot;unreadable&quot;.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> and the browser app could read <code class="docutils literal notranslate"><span class="pre">run.json</span></code> while it was
 being written for the first time.</p></li>
 </ul>

@@ -210,6 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
@@ -423,14 +424,14 @@ scaled up by 120 to load the sample's roads, so the run shows that the parts fit
 <span class="gp">$ </span>B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 <span class="gp">$ </span><span class="k">mkdir</span> <span class="na">-p</span> examples/mtc_small/inputs
 <span class="gp">$ </span>(<span class="k">cd</span> examples/mtc_small/inputs &amp;&amp; <span class="k">curl</span> <span class="na">-fsSLO</span> $B/land_use.csv <span class="na">-O</span> $B/households.csv <span class="na">-O</span> $B/persons.csv <span class="na">-O</span> $B/skims.omx)
+<span class="gp">$ </span>(<span class="k">cd</span> examples/mtc_small/inputs &amp;&amp; <span class="k">curl</span> <span class="na">-fsSL</span> <span class="na">--remote-name-all</span> <span class="s">"https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"</span>)
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
-<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/zone_shapes.py /tmp/cache examples/mtc_small/inputs/zones.geojson
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/mtc_small <span class="na">--name</span> mtc_small
 </pre></div>
 </div>
-<p>On a Mac, run <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code> first; on Windows, run these lines in Git Bash. The <code class="docutils literal notranslate"><span class="pre">curl</span></code> line downloads the example's data (4.7 MB), and the three scripts
-make its roads, its transit lines and the shapes of its zones (17 MB). If you skip one of these lines, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, a run and the browser app name what is missing, with the command that brings it.</p>
+<p>On a Mac, run <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code> first; on Windows, run these lines in Git Bash. The two <code class="docutils literal notranslate"><span class="pre">curl</span></code> lines download the example's data (4.7 MB) and the
+shapes of its zones (3 MB), and the two scripts make its roads and its transit lines (14 MB). If you skip one of these lines, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, a run and the browser app name what is missing, with the command that brings it.</p>
 <p><strong>See a household's day.</strong> <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">choicegraph</span> <span class="pre">ui</span> <span class="pre">examples/mtc_small</span></code> opens <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>, whose <strong>Households</strong> tab draws where each
 person goes, on MTC's zones of downtown San Francisco:</p>
 <p><img alt="A household of two men in the app: a map of the 25 zones with a line for each of their trips, from home in zone 19 to work and to shops; thetimeline of their day below it; and beside it their least likely choices" src="_images/ui-household-mtc.png" /></p>

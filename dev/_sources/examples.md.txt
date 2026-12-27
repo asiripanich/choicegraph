@@ -39,14 +39,14 @@ $ uv sync --extra aequilibrae
 $ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 $ mkdir -p examples/mtc_small/inputs
 $ (cd examples/mtc_small/inputs && curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
+$ (cd examples/mtc_small/inputs && curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}")
 $ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
 $ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
-$ uv run python benchmarks/aequilibrae/zone_shapes.py /tmp/cache examples/mtc_small/inputs/zones.geojson
 $ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
-On a Mac, run `brew install libomp` first; on Windows, run these lines in Git Bash. The `curl` line downloads the example's data (4.7 MB), and the three scripts
-make its roads, its transit lines and the shapes of its zones (17 MB). If you skip one of these lines, `choicegraph lint`, a run and the browser app name what is missing, with the command that brings it.
+On a Mac, run `brew install libomp` first; on Windows, run these lines in Git Bash. The two `curl` lines download the example's data (4.7 MB) and the
+shapes of its zones (3 MB), and the two scripts make its roads and its transit lines (14 MB). If you skip one of these lines, `choicegraph lint`, a run and the browser app name what is missing, with the command that brings it.
 
 **See a household's day.** `uv run choicegraph ui examples/mtc_small` opens [the browser app](ui.md), whose **Households** tab draws where each
 person goes, on MTC's zones of downtown San Francisco:

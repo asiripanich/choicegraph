@@ -210,6 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
@@ -602,10 +603,6 @@ extension), the road network's files under <code class="docutils literal notrans
 <span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/links</span><span class="p p-Indicator">,</span><span class="nt"> python</span><span class="p">:</span><span class="w"> </span><span class="nv">adapters.py</span><span class="p p-Indicator">:</span><span class="nv">region_links</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">transit_segments</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/transit_segments</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">walk_links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/walk_links</span><span class="p p-Indicator">}</span>
-<span class="nt">map</span><span class="p">:</span><span class="w">                             </span><span class="c1"># what the maps of `choicegraph ui` draw; no run reads it</span>
-<span class="w">  </span><span class="nt">zones</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">inputs/zones.geojson</span>
-<span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zone_id</span>
-<span class="w">  </span><span class="nt">credit</span><span class="p">:</span><span class="w"> </span><span class="s">"Zones:</span><span class="nv"> </span><span class="s">Metropolitan</span><span class="nv"> </span><span class="s">Transportation</span><span class="nv"> </span><span class="s">Commission"</span>
 <span class="nt">fetch</span><span class="p">:</span><span class="w">                           </span><span class="c1"># shown when a file is not there, beside the starter's for its data</span>
 <span class="w">  </span><span class="nt">the roads</span><span class="p">:</span><span class="w">                     </span><span class="c1"># 11 MB</span>
 <span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/links</span><span class="p p-Indicator">]</span>
@@ -613,9 +610,6 @@ extension), the road network's files under <code class="docutils literal notrans
 <span class="w">  </span><span class="nt">the transit lines</span><span class="p">:</span><span class="w">             </span><span class="c1"># 3 MB</span>
 <span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/transit_segments</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network/walk_links</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../benchmarks/aequilibrae/transit.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/network"</span>
-<span class="w">  </span><span class="nt">the shapes of the zones</span><span class="p">:</span><span class="w">       </span><span class="c1"># 3 MB</span>
-<span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">zones.geojson</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../benchmarks/aequilibrae/zone_shapes.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/zones.geojson"</span>
 <span class="nt">save</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">reasons</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">72220</span><span class="p p-Indicator">]}</span><span class="w">   </span><span class="c1"># for the docs' `choicegraph explain` example</span>
 </pre></div>

@@ -210,6 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
@@ -466,6 +467,18 @@ writes some: ActivitySim's final tables (<code class="docutils literal notransla
 </pre></div>
 </div>
 <p>A rerun replaces <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> once it finishes; <code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">other</span></code> keeps both.</p>
+<section id="see-it-on-a-map">
+<h3>See it on a map<a class="headerlink" href="#see-it-on-a-map" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="ui.html"><span class="std std-doc">The browser app</span></a> draws the day of each household on MTC's zones. Bring their shapes (3 MB), which no run needs, and open it:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">cd</span> inputs
+<span class="gp">$ </span><span class="k">curl</span> <span class="na">-fsSL</span> <span class="na">--remote-name-all</span> <span class="s">"https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"</span>
+<span class="gp">$ </span><span class="k">cd</span> ..
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">ui</span> .
+</pre></div>
+</div>
+<p>Its <strong>Households</strong> tab has a map, the times of the day, and the reasons for each choice:</p>
+<p><img alt="Three adults of zone 11 in San Francisco, in the browser app: a map of the zones with a line for each of their 12 trips, to work, for leisure and onerrands; the timeline of their day below it; and beside it who they are and their least likely choices" src="_images/ui-household-starter.png" /></p>
+</section>
 </section>
 <section id="make-it-yours">
 <span id="5-make-it-yours"></span><h2>5. Make it yours<a class="headerlink" href="#make-it-yours" title="Link to this heading">¶</a></h2>
@@ -578,7 +591,10 @@ runs four blocks at once. See <a class="reference internal" href="workers-memory
 <li><a class="reference internal" href="#install-and-make-a-project">1. Install and make a project</a></li>
 <li><a class="reference internal" href="#bring-the-data">2. Bring the data</a></li>
 <li><a class="reference internal" href="#run-it">3. Run it</a></li>
-<li><a class="reference internal" href="#read-the-results">4. Read the results</a></li>
+<li><a class="reference internal" href="#read-the-results">4. Read the results</a><ul>
+<li><a class="reference internal" href="#see-it-on-a-map">See it on a map</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#make-it-yours">5. Make it yours</a></li>
 <li><a class="reference internal" href="#bigger-runs">Bigger runs</a></li>
 <li><a class="reference internal" href="#next">Next</a></li>

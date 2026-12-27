@@ -10,6 +10,7 @@ trust the numbers: a new city from open data, a household's day on a map, target
 
 | Release | In one line |
 | --- | --- |
+| [**0.4**](0.4.md), not released yet | A map from the zone file that you have. |
 | [**0.3**](0.3.md), 27 December 2026 | A model of Brisbane from open data, a household's day on a map, and calibrations that say how far to trust them. |
 | [**0.2**](0.2.md), 26 December 2026 | Calibration, estimation, studies of uncertainty, a browser app, and `explain` in plain sentences. |
 | [**0.1**](0.1.md), 25 December 2026 | The first release: ActivitySim's models, faster and in less memory. |
@@ -36,6 +37,7 @@ Watch what it is for in one minute, then follow the [quickstart](../quickstart.m
 ```{toctree}
 :hidden:
 
+0.4 <0.4>
 0.3 <0.3>
 0.2 <0.2>
 0.1 <0.1>

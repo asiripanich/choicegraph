@@ -210,6 +210,7 @@
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
@@ -584,6 +585,9 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <div class="cg-wrap highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span>
 <span class=" -Cg -Cg-Quiet">extends activitysim/mtc</span>
 <span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> runs activitysim</span>
+<span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> </span><span class=" -Cg -Cg-Care">1 note</span>
+<span class="go">  - map: inputs/bayarea_rtaz1454_rev1_WGS84.shp is not there, so </span><span class=" -Cg -Cg-Next">`choicegraph ui`</span><span class="go"> draws its maps without the shapes of the zones. To bring the shapes of the zones, run:</span>
+<span class="go">      curl -fsSL --create-dirs --output-dir inputs --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"</span>
 <span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> </span><span class=" -Cg -Cg-Care">not on this machine yet, and a run needs it:</span>
 <span class="go">  - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:</span>
 <span class="go">      </span><span class=" -Cg -Cg-Next">curl -fsSL --create-dirs --output-dir inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"</span>
