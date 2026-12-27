@@ -1,4 +1,4 @@
-// One choice of a household's day: what was taken and how likely that was, what else was open, why this and not that, and what would have
+// One choice of a household's day: what was taken and how likely that was, what else was available, why this and not that, and what would have
 // changed it. What the household's own answer has stands there at once; the rest is /api/choice's, which choice-space.js reads.
 // What is picked here is seen on the map as well: useChoice() holds it for both, and says what the map draws and shades.
 import { html, useEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
@@ -85,7 +85,7 @@ function makePointer() {
 function viewsOf({ all, every, looked, near, nouns, taken }, c) {
   const n = looked.keys.length;
   const odds = (list, none) => (zone) => { const at = list.at(zone); return at < 0 ? none : oddsSay(list.chance[at], at, list, nouns); };
-  const views = [{ key: "all", name: "Every zone", short: "Every zone", list: all, says: odds(all, "Not open for this choice"), line: halfSays(all, nouns) }];
+  const views = [{ key: "all", name: "Every zone", short: "Every zone", list: all, says: odds(all, "Not available for this choice"), line: halfSays(all, nouns) }];
   if (every) views.push({
     key: "looked", name: `The ${n === 1 ? "one" : n} the run looked at`, short: "Looked at", list: looked, says: odds(looked, "The run did not look at it"),
     line: `The run draws some zones for each choice, and ${n === 1 ? "here it drew only this one" : `chooses from these ${n}`}.`,
@@ -224,9 +224,9 @@ export function HouseholdChoice({ h, choice: c, n, open, seen }) {
       <p class="mut">${whoseSays(h, c)}${aboutSays(h, c)}</p></header>
     <${Taken} ...${its} />
     ${c.now ? html`<p>A later step of the run changed this to <b>${c.now}</b>.</p>` : null}
-    ${seen.wait ? html`<p class="mut hh-slow" role="status">Working out what else was open…</p>` : null}
-    ${seen.error ? html`<p class="error">${ended(`What else was open can't be shown: ${seen.error}`)}</p>` : null}
-    ${space && space.why ? html`<div class="hh-notes"><p>What else was open can't be worked out again. ${ended(space.why)}</p></div>` : null}
+    ${seen.wait ? html`<p class="mut hh-slow" role="status">Working out what else was available…</p>` : null}
+    ${seen.error ? html`<p class="error">${ended(`What else was available can't be shown: ${seen.error}`)}</p>` : null}
+    ${space && space.why ? html`<div class="hh-notes"><p>What else was available can't be worked out again. ${ended(space.why)}</p></div>` : null}
     ${known && known.all.keys.length > 1 ? html`<${Options} key=${c.id} ...${its} />
       <${Beside} ...${its} /><${Turns} ...${its} /><${Parts} ...${its} />` : null}
     ${known ? html`<${Known} ...${its} />` : null}
@@ -271,11 +271,11 @@ function Taken({ h, c, seen: { known, wait } }) {
       ${" "}of such choices in this run</span>` : null}</div>`;
 }
 
-// ---------------------------------------------------------------------- what was open
+// ---------------------------------------------------------------------- what was available
 function Options({ seen }) {
   const { known, view, zones } = seen, { hours } = known.looked, list = view ? view.list : known.looked;
   const line = view ? view.line : list.keys.length > SHORT ? halfSays(list, known.nouns) : "";
-  return html`<section><h2>What was open</h2>
+  return html`<section><h2>What was available</h2>
     ${zones ? null : html`<${Views} seen=${seen} narrow=${true} />`}
     ${line ? html`<p class="mut">${line}</p>` : null}
     ${hours && hours[0].length > 1 ? html`<${Hours} seen=${seen} />` : html`<${List} seen=${seen} list=${list} />`}</section>`;
@@ -314,10 +314,10 @@ function List({ seen, list }) {
       <span class="hh-took"><span>${list.says[i]}</span>${sub ? html` <span class="mut">${sub}</span>` : null}</span>
       <span class="hh-meter"><i style=${{ width: `${Math.max(1.5, 100 * list.share[i] / most)}%` }}></i></span><span class="hh-chance">${chance}</span></button>`;
   };
-  return html`${looks ? html`<input class="find" type="search" aria-label="Find in what was open" value=${find} onInput=${(e) => setFind(e.target.value)}
+  return html`${looks ? html`<input class="find" type="search" aria-label="Find in what was available" value=${find} onInput=${(e) => setFind(e.target.value)}
       placeholder=${known.zoned ? "A place, or the number of a zone" : "A word of an option"} />` : null}
     <div class=${`hh-ops${open && many > 14 ? " hh-box" : ""}${list.look ? " hh-looks" : ""}`} ref=${box} role="listbox"
-      aria-label="What was open. Choose one to compare it" onScroll=${open ? more : null} onKeyDown=${walk}
+      aria-label="What was available. Choose one to compare it" onScroll=${open ? more : null} onKeyDown=${walk}
       onPointerOver=${zone} onPointerLeave=${() => point(-1)} onfocusin=${zone} onfocusout=${() => point(-1)}>${rows.map(row)}</div>
     ${short ? html`<button class="link" aria-expanded=${all} onClick=${() => { setAll(!all); setFind(""); }}>
       ${all ? "Show fewer" : `Show all ${count(many)}`}</button>` : null}`;
@@ -332,7 +332,7 @@ function walk(e) {
   all[Math.max(0, Math.min(all.length - 1, at + by))].focus();
 }
 
-// Pairs of hours as a grid: when to leave down, when to come back across, dark where it is likely. An hour that was not open has no cell
+// Pairs of hours as a grid: when to leave down, when to come back across, dark where it is likely. An hour that was not available has no cell
 function Hours({ seen: { known, rival, pick } }) {
   const { hours, says, share, keys, took } = known.looked;
   const [over, setOver] = useState(-1);  // the cell at the pointer or the keyboard
@@ -346,7 +346,7 @@ function Hours({ seen: { known, rival, pick } }) {
     if (!step || Number.isNaN(from)) return;
     e.preventDefault();
     let r = leave.indexOf(hours[from][0]), k = back.indexOf(hours[from][1]), to;
-    do {  // over the hours that were not open
+    do {  // over the hours that were not available
       r += step[0];
       k += step[1];
       to = at.get(`${leave[r]},${back[k]}`);

@@ -238,7 +238,7 @@ can change between releases, and no compatibility shims are kept.
 ### The browser app
 
 - **The Households tab follows one household of a saved run through its day**, on a map and a timeline, with the chance of every choice. Open
-  a choice to see what else was open, why it was not taken, and what would have changed it. The list of households begins with the least
+  a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
   likely choices of the run ([Households](docs/ui.md#households)). The demo in the docs has the tab too, with nine households.
 - **`map:` in `project.yaml` names a GeoJSON file with the shapes of the zones**, and the map of the tab draws them. Without it each zone is a dot.
   No run reads the file, and the runs that you have show the shapes too ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).

@@ -1378,7 +1378,7 @@ def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
     tab_to(page, one.get_by_role("button", name=re.compile(f"^{choice['title']}: {choice['took']}")))
     assert page.evaluate(CLOCK) == stopped
     page.keyboard.press("Enter")
-    why.get_by_role("heading", name="What was open").wait_for()
+    why.get_by_role("heading", name="What was available").wait_for()
     page.wait_for_function("document.activeElement.matches('.hh-panel')")  # what was pressed is not there any more
     tab_to(page, why.get_by_role("option", selected=True))
     page.keyboard.press("End")  # of the options, to compare the least likely one
@@ -1464,7 +1464,7 @@ def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
     for choice in (workplace(shaped), when):
         beside.get_by_role("button", name=re.compile(f"^{choice['title']}: {choice['took']}")).first.click()
         in_sight(beside.get_by_role("heading", name=choice["title"]))  # the page goes to what was picked
-        beside.get_by_role("heading", name="What was open").wait_for()
+        beside.get_by_role("heading", name="What was available").wait_for()
         fits()
         foot.scroll_into_view_if_needed()
         in_sight(foot)

@@ -60,7 +60,7 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
     if not places.height or found.choosers["taken"].null_count():
         why = "this choice cannot be made again from what the run saved"
         if by_simulation(saved_prices(part, model)):
-            why = "the run keeps only its last shadow prices, which close zones that were open earlier"
+            why = "the run keeps only its last shadow prices, which close zones that were available earlier"
         raise DataError(f"{model}: {why}")
     # a sample may hold a zone twice: its chance is that of both
     rows = places.group_by("option", maintain_order=True).agg(pl.sum("prob"), pl.first("utility", "draw", "place"))

@@ -34,7 +34,7 @@ class Camera:
         self.page.locator(".hh-panel").wait_for()
         # the list of the households comes last, and with it the button that goes to the next one
         self.page.get_by_role("button", name="The next household", disabled=False).wait_for()
-        self.page.get_by_text("Working out what else was open").wait_for(state="hidden")
+        self.page.get_by_text("Working out what else was available").wait_for(state="hidden")
         self.page.mouse.move(400, 1)  # away from the rows and the map, which say what is under it
         self.page.wait_for_timeout(1200)  # the map comes to rest
 
