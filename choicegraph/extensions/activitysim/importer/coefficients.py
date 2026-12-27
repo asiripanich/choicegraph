@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .configs import read_table
-from .translator import attribute, call, isin
+from .translator import ImportError_, attribute, call, isin
 
 UNAVAILABLE = -999.0
 HELD = {"t", "true", "1", "yes", "y"}  # a `constrain` cell of a coefficient that ActivitySim does not estimate
@@ -33,8 +33,13 @@ class Coefficients:
     ) -> Coefficients:
         """From ActivitySim's files; a model may have only one of the two."""
         values, cells, held = {}, {}, set()
-        for row in _rows(csv):
-            values[row["coefficient_name"]] = float(row["value"])
+        for row in _rows(csv, "value"):
+            name = row["coefficient_name"]
+            try:
+                values[name] = float(row["value"] or "")
+            except ValueError:
+                has = f"the value {row['value']!r}, which is not a number" if row["value"] else "no value"
+                raise ImportError_(f"{Path(csv or '').name}: coefficient {name} has {has}") from None
             if (row.get("constrain") or "").lower() in HELD:
                 held.add(row["coefficient_name"])
         for row in _rows(template):
@@ -96,11 +101,11 @@ class Coefficients:
         return out
 
 
-def _rows(csv: str | Path | None) -> list[dict[str, Any]]:
+def _rows(csv: str | Path | None, *needs: str) -> list[dict[str, Any]]:
     """The rows of a coefficients file that name a coefficient."""
     if csv is None:
         return []
-    df = read_table(csv, "coefficient_name")
+    df = read_table(csv, "coefficient_name", *needs)
     rows = [{column: cell and cell.strip() for column, cell in row.items()} for row in df.iter_rows(named=True)]
     return [row for row in rows if row["coefficient_name"]]
 

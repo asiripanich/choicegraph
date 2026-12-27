@@ -6,7 +6,7 @@ prepare:
   derived:
     origin: tour_origin
     return_purpose: where(tour_category == 'atwork', 'work', 'home')
-    km: min(where(isnull(destination), 0, skim('CAR_DIST', 'MD', tour_origin, destination)), 60)
+    capped_km: min(where(isnull(destination), 0, skim('CAR_DIST', 'MD', tour_origin, destination)), 60)
     female: person.female
     adult: person.adult
     parent: person.adult and person.household.num_children > 0
@@ -46,8 +46,8 @@ utilities:
 - p.hours_out * (first_out * log(1 + chooser.duration))
 - p.hours_back * (first_back * log(1 + chooser.duration))
 - p.hours_more * ((second_out + second_back) * log(1 + chooser.duration))
-- p.km_out * (out * log(1 + chooser.km))
-- p.km_back * (back * log(1 + chooser.km))
+- p.km_out * (out * log(1 + chooser.capped_km))
+- p.km_back * (back * log(1 + chooser.capped_km))
 - p.joint * (stops * chooser.is_joint)
 - p.female * (stops * (chooser.adult and chooser.female))
 - p.parent_out * (out * chooser.parent)

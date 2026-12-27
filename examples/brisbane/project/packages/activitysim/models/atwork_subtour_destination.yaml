@@ -15,6 +15,7 @@ prepare:
     party: 1
     parent_mode: parent_tour.tour_mode
     age: person.age
+    licence: person.licence
     female: person.female
     hhsize: person.household.hhsize
     no_cars: person.household.no_cars

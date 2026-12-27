@@ -415,12 +415,13 @@ def new_keys(rows: Rows, pkg: PackageDecl) -> list[str]:
 
 
 def of_csvs(changes: Rows) -> tuple[str, str] | None:
-    """(`3 rows`, the CSVs they are in) of one model's changes, a row that two CSVs give counted once; None without a
-    CSV."""
+    """(`3 rows`, the CSVs they are in) of one model's changes; None without a CSV. A row that two CSVs give is counted
+    once, also when one of them writes its key as 1 and the other as 1.0."""
     files = [named.file for named in changes if named.value is None]
     if not files:
         return None
-    n = pl.concat([read(path, KEY) for path in files]).select("name", "index").n_unique()
+    given = pl.concat([read(path, KEY) for path in files]).select("name", "index").unique()
+    n = given.height if len(files) == 1 else len({row(*r) for r in given.iter_rows()})
     return _many(n, "row"), ", ".join(path.name for path in files)
 
 

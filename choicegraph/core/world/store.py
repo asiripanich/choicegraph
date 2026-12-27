@@ -146,7 +146,7 @@ def _same_weight(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.Da
         have = True
     if unit and not have:
         return current, new.drop(WEIGHT)
-    return current, new
+    return current, new if current is None else new.select(current.columns)
 
 
 def _same_sort(name: str, current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.DataFrame | None, pl.DataFrame]:

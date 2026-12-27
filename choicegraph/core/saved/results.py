@@ -38,7 +38,7 @@ class Results:
         """Those of the run in `folder`, which must have finished. reader: who asks, for the message."""
         meta = runs.read(folder)
         if meta.get("status") != "finished":
-            raise SpecError(f"{folder}: the run is {meta.get('status', 'not finished')}; {reader} reads finished runs")
+            raise SpecError(f"{folder}: the run is {runs.status(meta) or 'not finished'}; {reader} reads finished runs")
         return cls(Path(folder), meta)
 
     @property

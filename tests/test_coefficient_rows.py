@@ -428,3 +428,9 @@ def test_two_models_may_not_change_the_same_row_in_two_forms(tmp_path):
     project = two_models(tmp_path, "coefficients: {go: one.csv, again: float.csv}")
     with pytest.raises(SpecError, match=r"a row of go\.csv is given twice, by go: t and by again: t"):
         ProjectDecl.load(project).load_package("travel")
+
+
+def test_a_row_that_two_files_write_in_two_forms_is_counted_once(tmp_path):
+    project = two_models(tmp_path, "coefficients: {go: one.csv}")
+    twice = [coefficient_rows.Named("go", project / name, "project.yaml", 1) for name in ("one.csv", "float.csv")]
+    assert coefficient_rows.of_csvs(twice) == ("1 row", "one.csv, float.csv")

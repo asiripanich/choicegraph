@@ -7,7 +7,7 @@ alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 prepare:
   derived:
-    km: min(skim('CAR_DIST', 'MD', person.home_zone_id, destination), 60)
+    capped_km: min(skim('CAR_DIST', 'MD', person.home_zone_id, destination), 60)
     num_mand: person.num_mand
     child: not person.adult
     retired: person.ptype == 5
@@ -38,8 +38,8 @@ utilities:
   - p.hours_4_to_5[tour_type] * (4 <= alt.duration < 6)
   - p.hours_6_to_7[tour_type] * (6 <= alt.duration < 8)
   - p.hours_8_up[tour_type] * (alt.duration >= 8)
-  - p.km_duration * (chooser.km * alt.duration)
-  - p.km_start * (chooser.km * alt.start)
+  - p.km_duration * (chooser.capped_km * alt.duration)
+  - p.km_start * (chooser.capped_km * alt.start)
   - p.worked_or_studied_start * (chooser.num_mand * alt.start)
   - p.worked_or_studied_duration * (chooser.num_mand * alt.duration)
   - p.child_start * (chooser.child * alt.start)

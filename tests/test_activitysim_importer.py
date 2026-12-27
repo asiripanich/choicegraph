@@ -642,3 +642,9 @@ def test_a_temporary_of_the_escorting_preprocessor_is_a_column():
     """Given twice it is one for each time, and a row that only gives a column another name is left out."""
     rows = [("_t", "a + 1"), ("_t", "_t * 2"), ("b", "_t"), ("_c", "b"), ("d", "_c + _t")]
     assert escorting.as_columns(rows) == [("t_1", "a + 1"), ("t", "t_1 * 2"), ("b", "t"), ("d", "b + t")]
+
+
+def test_a_bin_that_cannot_be_read_is_shown_as_it_is_written():
+    with pytest.raises(ImportError_, match=r"^\w+\(.*\) is not a number, a text or a constant$") as e:
+        _t("pd.cut(df.age, bins=[0, max(1, 2), 99], labels=[1, 2])")
+    assert " at 0x" not in str(e.value)

@@ -1,4 +1,4 @@
-# What every run counts of its synthetic people. ../../../../targets.py has the same counted of the survey, for the calibrations.
+# What every run counts of its people. ../../../../targets.py has the same counted of the survey, for the calibrations.
 summaries:
   # who they are and where they work and study
   cars: {from: households, share_of: auto_ownership}

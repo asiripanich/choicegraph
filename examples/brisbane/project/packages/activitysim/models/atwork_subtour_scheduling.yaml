@@ -7,7 +7,7 @@ alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 prepare:
   derived:
-    km: min(skim('CAR_DIST', 'MD', parent_tour.destination, destination), 60)
+    capped_km: min(skim('CAR_DIST', 'MD', parent_tour.destination, destination), 60)
 utilities:
   - p.start_to_9 * (alt.start <= 9)
   - p.start_10 * (alt.start == 10)
@@ -23,7 +23,7 @@ utilities:
   - p.business_duration * ((chooser.tour_type == 'business') * alt.duration)
   - p.lunch * (chooser.tour_type == 'eat' and (alt.start == 12 or alt.start == 13))
   - p.eat_duration * ((chooser.tour_type == 'eat') * alt.duration)
-  - p.km_duration * (chooser.km * alt.duration)
+  - p.km_duration * (chooser.capped_km * alt.duration)
 labels:
   time of day: [start]
   duration: [duration]

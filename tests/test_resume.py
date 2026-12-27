@@ -641,3 +641,19 @@ def test_the_settings_file_of_a_matrices_step_is_one_of_its_files(loop):
     project = choicegraph.open(loop, options={"households": 10})
     (step,) = [s for s in project.declarations.packages["travel"].steps if s.label == "od_matrices.demand"]
     assert [f.name for f in step.files(project._models)] == ["demand.yaml"]
+
+
+def test_a_stop_inside_a_loop_does_not_offer_a_run_that_cannot_be(loop, tmp_path, capsys):
+    opt = ["--option", "households=40", "-q", "--no-compile"]
+    assert run_cli(loop, "--until", "tour_mode", "--out", tmp_path / "ck", *opt) == 0
+    said = capsys.readouterr().out
+    assert "no run can carry on from there, only from a checkpoint before the loop" in said and "--from" not in said
+
+
+def test_a_step_to_resume_after_needs_a_run_with_checkpoints(city, tmp_path, capsys):
+    opt = ["--option", "households=30", "-q", "--no-compile"]
+    assert run_cli(city, "--out", tmp_path / "whole", *opt) == 0
+    capsys.readouterr()
+    assert run_cli("--from", tmp_path / "whole", "--resume-after", "tour_mode", "--no-save") == 2
+    said = capsys.readouterr().err
+    assert "has no checkpoints, so there is none after 'tour_mode'" in said and "is a checkpoint itself" not in said

@@ -7,16 +7,16 @@ Then the only fair question is how the model does on something that it was not a
 
 ## Is it better?
 
-**Yes, in 12 of the 15 things that we count.** The other three (what other tours are for, how far they go, and tours made
-together) are up to a point further off than before. In all 15 the run is now within a point of how close the rest of the survey is. The
-largest gain is how far from home people work: half of the tours to work go further than 12.5 km. The survey says 12.4, and the estimated
+**Yes, in 13 of the 15 things that we count.** The other two (tours made together, and how far tours go that are not to work or school) are up to a
+point further off than before. In 14 of the 15 the run is now within a point of how close the rest of the survey is. The
+largest gain is how far from home people work: half of the tours to work go further than 12.6 km. The survey says 12.4, and the estimated
 models said 15.5.
 
 ![For fifteen things that are counted, how much of the run differs from the households kept aside, before and after the calibration](_static/brisbane/nearer.svg)
 
 **How to read it.** 10% means that one in ten tours, trips or people would have to be in another group for the run to match. The black
 line is how far the *survey's own* other households are from the ones kept aside. Two samples of people never agree completely, so
-no model can be expected to get far left of it. (Some of the synthetic households were copied from
+no model can be expected to get far left of it. (Some of the households of the run were copied from
 the ones kept aside, so this tests what people do, and not who they are.)
 
 ![Share of trips by hour of departure, in the survey kept aside and in the run before and after the calibration](_static/brisbane/calibrated-hours.svg)
@@ -27,10 +27,25 @@ Translink publishes how often its cards and tickets are used. No target knows of
 
 ![Boardings of buses, trains, trams and ferries on a weekday, in thousands, by tickets and in the run before and after](_static/brisbane/boardings.svg)
 
-**The total is as far off as before, on the other side**: 7% too many before the calibration, and 6% too few after. And the day has the
+**The total is right**: 593,000 boardings, and 592,000 by the tickets. Before the calibration it was 18% too high. But the day has the
 wrong shape: too many board early, and too few in the middle of the day and in the evening. The survey has the same fault. It has 23% of its trips by
 transit between 8:30 and 15:00, and the tickets have 33%. A calibration to a survey copies what the survey misses, and only another
 source can show it. Visitors to the city are one group that no household survey asks.
+
+### On the census, suburb by suburb
+
+The census counted the cars of every home. No model was given that number, so it is a test of who owns how many cars, and where.
+
+![Homes by number of cars, in the census and in the run before and after the calibration. In the census 20% have three or more, 17% as estimated and 11% when calibrated. In a dot for each of 318 suburbs the calibrated run follows the census, a little too low](_static/brisbane/cars-by-suburb.svg)
+
+- **The model knows where the cars are.** From suburb to suburb it goes up and down with the census (a correlation of 0.84 to 0.93, for each number of cars).
+  With people made without the census, in our first version, it was 0.52 to 0.68.
+- **The calibration made this one worse.** As estimated, 6% of the homes of a suburb have another number of cars than in the census. Calibrated, it
+  is 10%. The survey of 2025 and 2026 has few homes with three cars or more, 9%, and the census has 20%. So the calibration took cars away
+  that are there.
+
+**A calibration is as good as its targets.** For cars, the count of everyone is a better target than a survey of 5,000 homes. We have not changed it,
+so that this page shows what the test found.
 
 ## Five stages, in the order of the day
 
@@ -38,7 +53,7 @@ A model that chooses early changes everything after it. So each stage starts fro
 
 | Stage | What a run must match | What may move | Matched |
 | --- | --- | --- | ---: |
-| `homes` | cars, who works at home and how often, how far work and school are | constants, and how a kilometre counts | 47 of 47 |
+| `homes` | cars, who works at home and how often, how far work and school are | constants, and how a kilometre counts | 45 of 47 |
 | `day` | who goes to work, goes out or stays, how many tours for what | constants by kind of person and purpose | 51 of 57 |
 | `hours` | when tours leave, and leave for home | one number for each hour or group of hours | 176 of 191 |
 | `tours` | how far other tours go, and how all tours travel | constants by mode, and how a kilometre counts | 76 of 76 |
@@ -59,13 +74,15 @@ $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane
 
 ## What did not come right
 
-24 of the 424 numbers stayed outside, and nothing that may move brings them in. Most rest on few people or few hours. These say something:
+26 of the 424 numbers stayed outside, and nothing that may move brings them in. Most rest on few people or few hours. These say something:
 
 - **Students who go to work.** Of the university students who went to work or class on a day, one in four went to work, and one in twenty in
   the model. Their constants are shared with school pupils who may work. Only 75 students stand behind that number, so we did not give them
   their own.
 - **Pick-ups at 13:00.** The model has twice as many as the survey, because it has one number for 12:00 to 14:00.
 - **Tours by park-and-ride and ridehail.** Some of their trips are by another mode than in the survey. Few people in the survey go this way.
+- **More cars out than there are.** In 6% of the homes, at some hour more cars are away than the home has. In the survey it is under 1%. Each
+  person chooses a mode alone, as in ActivitySim, and does not see that the car is taken. Too few cars, as above, make it worse: as estimated it is 4%.
 - **Transit by the hour**, as the tickets show. We left it as it is, because the tickets are for the test.
 
 ## What is left to check against
@@ -77,15 +94,15 @@ adjusted to these, and **they should stay out of any calibration, or nothing is 
 | --- | --- | --- |
 | **The third of the households kept aside**, 1,527 of them | every step of the day, but with the same questions and faults as the rest of the survey | tested above |
 | **Tickets** of buses, trains, trams and ferries | how many ride, and when | tested above |
-| **Where people work, census 2021** | who goes from which area to which. (How many work in each area is given to the run) | 94% of the workers go between the same two areas, and 91% before |
+| **Where people work, census 2021** | who goes from which area to which. (How many work in each area is given to the run) | 93% of the workers go between the same two areas, and 91% before |
 | **Traffic counts** on state roads | the number of cars, and where | after the model's own trips make the traffic |
-| **The census tables of people**, from January 2027 | cars and workers in each suburb | when they replace the synthetic people |
+| **Cars by suburb, census 2021** | how many homes have no car, one, or more | tested above: 10% of a suburb's homes are off, and 6% before |
 
 Two thirds and one third come from the same survey, so if it missed a kind of person, both parts did. Tickets and counts do not have
 that fault, which is why the next step is the roads.
 
-We did look at the third kept aside and at the tickets while we worked. They showed [a fault in the survey's tables](brisbane-run.md#what-only-a-run-could-show),
-which we corrected for all years, and then did everything again. No number was moved to fit them.
+We did look at the third kept aside and at the tickets while we worked. They showed [faults in the tables and the models](brisbane-run.md#what-only-a-run-could-show),
+which we corrected, and then did everything again. No number was moved to fit them.
 
 ## Do the same in your project
 

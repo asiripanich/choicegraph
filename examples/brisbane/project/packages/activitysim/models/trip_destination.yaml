@@ -7,7 +7,9 @@ logsums: {mode_out: trip_mode_choice.yaml, mode_back: trip_mode_choice.yaml}
 sample: {size: 30}
 prepare:
   derived:
-    trip_period: depart_period
+    # the hour that this half of the tour starts or ends in: trips get their own hours later, in trip_scheduling
+    hour: where(outbound, tour.start, tour.end)
+    trip_period: where(hour < 6, 'EA', where(hour < 9, 'AM', where(hour < 15, 'MD', where(hour < 19, 'PM', 'EV'))))
     on_foot_or_bike: tour.on_foot_or_bike
     by_transit: tour.by_transit
 

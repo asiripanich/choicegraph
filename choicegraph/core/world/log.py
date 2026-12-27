@@ -393,12 +393,20 @@ class ChoiceLog:
     ) -> pl.DataFrame:
         """The choices of one model (default: all) in one run (default: every run logged), read from only its
         partitions. columns: the only ones to read; a log of millions of choices is large as a whole."""
+        self._known(model)
         scan = self._scan("choices", model, run)
         frame = pl.DataFrame(schema=SCHEMA).lazy() if scan is None else scan
         return (frame if columns is None else frame.select(columns)).collect()
 
+    def _known(self, model: str | None) -> None:
+        """Refuse the name of a model that has no choices here."""
+        if model is not None and model not in self.models:
+            have = f"it has {', '.join(self.models)}" if self.models else "it has none"
+            raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}; {have}")
+
     def reasons_for(self, model: str | None = None) -> pl.DataFrame:
         """The reasons of one model (default: all), read from only its partitions."""
+        self._known(model)
         scan = self._scan("reasons", model)
         return pl.DataFrame(schema=REASON_SCHEMA) if scan is None else scan.collect()
 
@@ -480,9 +488,8 @@ class ChoiceLog:
         Micro runs give one row per chooser. Fractional runs give one row per
         chooser and option, the weight being the chooser's weight x probability.
         """
-        info = self.models.get(model)
-        if info is None:
-            raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}")
+        self._known(model)
+        info = self.models[model]
         df = self.choices(model, run=run, columns=["run", "model", "key", "option", "prob", "weight"])
         runs = df["run"].unique()
         if len(runs) > 1:
@@ -498,10 +505,7 @@ class ChoiceLog:
     def where(self, **filters) -> "LogQuery":
         """Choices filtered by log columns or chosen attributes; model= reads
         only its partitions of a streamed log."""
-        model = filters.get("model")
-        if model is not None and model not in self.models:
-            raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}")
-        return LogQuery(self, self.choices(model), {}).where(**filters)
+        return LogQuery(self, self.choices(filters.get("model")), {}).where(**filters)
 
     # ---------------------------------------------------------------- storage
     def _save(self, folder: str | Path, link: bool = False, record: str | Path | None = None) -> None:

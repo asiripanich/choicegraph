@@ -640,7 +640,11 @@ class Translator(ast.NodeTransformer):
                 return [self._literal(e) for e in elts]
             case ast.Name(name):
                 return plain(self.constants[name])
-        return ast.literal_eval(re.sub(r"\bnp\.inf\b", repr(INFINITE), ast.unparse(node)))
+        text = ast.unparse(node)
+        try:
+            return ast.literal_eval(re.sub(r"\bnp\.inf\b", repr(INFINITE), text))
+        except ValueError:  # its words are the tree's, with the address of a node
+            raise ImportError_(f"{text} is not a number, a text or a constant") from None
 
     def visit_List(self, node):
         return ast.List([self.visit(e) for e in node.elts], ast.Load())

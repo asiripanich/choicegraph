@@ -21,7 +21,9 @@ SLOWER = {"EA": 1.14, "AM": 1.31, "MD": 1.24, "PM": 1.37, "EV": 1.14}
 WALK_KMH, TO_BUS, TO_TRAIN, CHANGE = 4.8, 1.2, 2.0, 0.5  # the farthest walks to a stop and between stops, in km
 FELT = {"walk": 2, "wait": 2, "transfer": 5}  # a minute's walk or wait feels like two on board, a change like five
 STATIONS = "train", "ferry"  # what people drive to
-DRIVE_FEELS = 1.5  # a minute driving to a station, so that people leave the car at one near home
+# A minute driving to a station feels like this many on board. Large, as it stands for all that keeps people from driving on towards the
+# city: traffic and full car parks. With 4, half of the survey's park-and-ride tours drive less than 5.4 km, and the survey says 5.5
+DRIVE_FEELS = 4
 
 
 def car(links: pl.DataFrame, zones: np.ndarray) -> dict[str, np.ndarray]:

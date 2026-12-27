@@ -14,6 +14,7 @@ prepare:
     party: number_of_participants
     parent_mode: where(tour_category == 'atwork', parent_tour.tour_mode, '')
     age: person.age
+    licence: person.licence
     female: person.female
     hhsize: person.household.hhsize
     no_cars: person.household.no_cars
@@ -83,12 +84,12 @@ labels:
   cars owned: [no_cars, few_cars]
   age: [age]
 availability:   # a mode that fewer than ten of the survey's tours used for a purpose, or at an age, is left out for it
-  DRIVEALONE: chooser.age >= 16 and not chooser.joint and not (chooser.purpose == 'atwork' and not parent_drove)
+  DRIVEALONE: chooser.licence and chooser.age >= 16 and not chooser.joint and not (chooser.purpose == 'atwork' and not parent_drove)
   SHARED2: not (chooser.joint and chooser.party > 2)
   WALK: max(od.WALK_DIST, do.WALK_DIST) < 10
   BIKE: max(od.WALK_DIST, do.WALK_DIST) < 40 and chooser.purpose != 'atwork'
   WALK_TRANSIT: od.TRANSIT_BOARDS > 0 and do.TRANSIT_BOARDS > 0 and chooser.purpose != 'atwork'
-  PARK_RIDE: od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.age >= 18 and regular and not chooser.no_cars
+  PARK_RIDE: od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.licence and chooser.age >= 18 and regular and not chooser.no_cars
   KISS_RIDE: od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.age >= 12 and regular
   SCHOOL_BUS: chooser.purpose == 'school' and chooser.age < 18
   RIDEHAIL: chooser.age >= 12 and chooser.purpose != 'escort' and chooser.purpose != 'univ'

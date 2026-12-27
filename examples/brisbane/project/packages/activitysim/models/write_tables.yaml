@@ -13,6 +13,7 @@ persons:
     - {school_zone_id: "fill(school_zone_id, -1)"}
     - {workplace_zone_id: "fill(workplace_zone_id, -1)"}
     - age
+    - licence
     - sex
     - pemploy
     - ptype

@@ -103,12 +103,12 @@ def test_lint_names_the_step_a_retry_or_a_matrix_file_points_at(tmp_path):
     (project / "project.yaml").write_text("extends: activitysim/mtc\n" + yaml.safe_dump({"steps": changes}))
     every = describe(project).problems
     problems = [p for p in every if "trip_purpos" in p or "trip_matrix" in p]
-    at = {(p.file, p.line) for p in problems if "with:" in p}
-    assert at == {(str(project / "project.yaml"), line) for line in (8, 11)}
+    at = [(p.file, p.line) for p in problems]  # one problem for each, at the setting to change
+    assert sorted(at) == [(str(project / "project.yaml"), line) for line in (8, 11)]
     assert any("with: purpose: 'trip_purpos' is not a model step of the project" in p for p in problems), problems
     wrong = "columns: d: 'DRIVEALONFREE' is not a mode of the trips; did you mean 'DRIVEALONEFREE'?"
     assert any(wrong in p for p in every), every
-    assert any("with: matrices: no od_matrices step sums 'trip_matrix'" in p for p in problems), problems
+    assert any("no od_matrices step is named 'trip_matrix'" in p for p in problems), problems
 
 
 VEHICLES = """
