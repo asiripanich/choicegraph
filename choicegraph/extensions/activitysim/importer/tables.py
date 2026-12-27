@@ -434,12 +434,12 @@ def targets(csv: str | Path) -> list[str]:
 
 def identity_targets(csv: str | Path) -> set[str]:
     """Targets of an annotate CSV that copy the column of the same name (`home_zone_id = households.home_zone_id`,
-    `sex = persons['sex']`): they change nothing, and the input column keeps its name."""
-    return {
-        target
-        for target, expr in expression_rows(csv)
-        if re.fullmatch(rf"\w+(?:\.{re.escape(target)}|\[['\"]{re.escape(target)}['\"]\])", expr)
-    }
+    `sex = persons['sex']`) in every row that gives them: they change nothing, and the input column keeps its name."""
+    copies: dict[str, bool] = {}
+    for target, expr in expression_rows(csv):
+        same = re.fullmatch(rf"\w+(?:\.{re.escape(target)}|\[['\"]{re.escape(target)}['\"]\])", expr) is not None
+        copies[target] = same and copies.get(target, True)
+    return {target for target, same in copies.items() if same}
 
 
 def self_reads(csv: str | Path, table: str) -> list[str]:

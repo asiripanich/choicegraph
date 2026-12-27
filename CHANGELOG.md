@@ -79,6 +79,8 @@ can change between releases, and no compatibility shims are kept.
   gave bare numbers (`took 8` for `took kind 8`), and in a loop a pass with no choosers beside one with some stopped the run.
 - **A run of the SANDAG starter in more blocks than its few households fill goes on.** A block with no persons stopped at `cdap` with "'NoneType' object
   has no attribute 'select'".
+- **Import from ActivitySim: a row that changes a column counts, also where an earlier row of the same file copies that column** (`age, persons.age`, then
+  `age, np.where(...)`). The project kept the data file's values and said nothing. Import such configs again.
 
 ## 0.3.1 (2026-12-27)
 
