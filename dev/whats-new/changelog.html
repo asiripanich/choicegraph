@@ -417,6 +417,9 @@ with the roads in three passes, with the choices of Linux (<a class="reference i
 needs the right to make symbolic links.</p></li>
 <li><p><strong>A run that has just started is no longer listed as &quot;unreadable&quot;.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> and the browser app could read <code class="docutils literal notranslate"><span class="pre">run.json</span></code> while it was
 being written for the first time.</p></li>
+<li><p><strong>Converting the skims of a small region takes a Mac under a second, not 25</strong> (826 matrices of 25 zones). A matrix of up to 128 zones stays in
+memory until the store is written, where it had up to three files of its own on the way. The store is the same byte for byte, and bigger matrices
+are converted as before. In Python, <code class="docutils literal notranslate"><span class="pre">SkimStoreWriter.filling</span></code>, a <code class="docutils literal notranslate"><span class="pre">with</span></code> block, is in place of <code class="docutils literal notranslate"><span class="pre">SkimStoreWriter.target</span></code>.</p></li>
 </ul>
 </section>
 <section id="id1">
