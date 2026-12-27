@@ -243,7 +243,7 @@ These convert, but may not do what they seem to. The report's notes name them, b
 | a destination choice with no `LOGSUM_SETTINGS`, or a blank one | a row that reads a logsum reads 0, as in ActivitySim |
 | a `#` outside quotes | ends its row, as in ActivitySim. The notes name the lines where that leaves out cells. A row with a note in quotes that starts with `#` counts |
 | an empty Expression | the row is left out, as in ActivitySim. The notes name it if it has a coefficient |
-| a column of your data that could be numbers or flags | a flag beside `&`, <code>&#124;</code> and `~`; a number beside `+`, and everywhere if some row compares it with a number other than 0 or 1. `.astype(int)` leaves it as it is. Look at a row that adds up two columns of true and false: in pandas that is `or` |
+| a column of your data that could hold fractions, whole numbers or flags | the import looks in your data file, if it is in the data folder next to the configs. `.astype(int)` then cuts the fractions off, and two columns of true and false that a row adds up are `or`, as in pandas. Without the file, or for a name that two tables have with different kinds of values, it is a flag beside `&`, <code>&#124;</code> and `~`, a number beside `+`, and `.astype(int)` leaves it as it is. A column that some row compares with a number other than 0 or 1 is a number everywhere |
 
 ActivitySim also keeps some numbers [in fewer bits](import-check.md#numbers-in-fewer-bits), such as the hours of a tour in
 `(df.duration ** 2) / 100`, so the two can choose differently there.

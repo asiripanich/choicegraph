@@ -486,6 +486,30 @@ def test_a_999_row_reads_the_blanks_that_the_configs_test_for_or_make_as_pandas_
     assert spec["availability"] == {"pay": f"not ({rule})"}
 
 
+def test_the_data_file_says_which_columns_have_fractions_and_which_are_true_or_false(tmp_path):
+    """The configs do not say it, and pandas cuts wage off in .astype(int) and makes True + True one True."""
+    rows = ",whole_wage,persons.wage.astype(int)\n,whole_age,persons.age.astype(int)\n,either,persons.licence + persons.card\n"
+    rows += (
+        ",whole_size,persons.size.astype(int)\n"  # the households' size is a whole number, and a kind goes by the name
+    )
+    configs = _with_persons_rows(tmp_path / "ex" / "configs", rows)
+    settings = yaml.safe_load((configs / "settings.yaml").read_text())
+    settings["input_table_list"][1]["keep_columns"] += ["wage", "licence", "card", "size"]
+    (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
+    report = import_project([configs], tmp_path / "unseen")
+    made = _derived(tmp_path / "unseen", "persons")
+    assert (made["whole_wage"], made["either"]) == ("wage", "licence + card")
+    assert any("`x.astype(int)` keeps the fraction" in note for note in report.notes)
+    (configs.parent / "data").mkdir()
+    persons = "PERID,household_id,age,wage,licence,card,size\n1,1,30,10.9,True,True,1.5\n2,1,8,-7.2,True,False,2\n"
+    (configs.parent / "data" / "persons.csv").write_text(persons)
+    (configs.parent / "data" / "households.csv").write_text("household_id,size\n1,2\n")
+    import_project([configs], tmp_path / "seen")
+    made = _derived(tmp_path / "seen", "persons")
+    assert made["whole_wage"] == "where(wage >= 0, wage // 1, -(-wage // 1))"
+    assert (made["whole_age"], made["either"], made["whole_size"]) == ("age", "licence or card", "size")
+
+
 def test_a_column_with_blanks_that_the_file_gives_again_has_them_under_its_other_name(tmp_path):
     """The rows before it, and persons.hours after it, read the data file's column, which is hours_input here."""
     configs = _with_persons_rows(tmp_path / "configs", f"{OTHER_HOURS},hours,persons.hours.fillna(0)\n")
