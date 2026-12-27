@@ -609,6 +609,8 @@ why, and shows the day without them. A run with `--mode fractional` has no singl
 SANDAG starters, a run draws one random number for each choice and not one for each option: then there is no bar for
 the random draw, and nothing on what would have changed the choice. The demo has `method: eet`, and shows both.
 
+A run that is made again under its name shows what its households do now a few seconds after it has finished.
+
 ## The files stay the truth
 
 The app keeps nothing of its own: every edit is a change to a file you could make by hand. It reads `project.yaml`, the packages and the specs, and reads them again when

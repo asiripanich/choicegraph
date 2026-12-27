@@ -104,6 +104,8 @@ can change between releases, and no compatibility shims are kept.
   run as it is, until the answer came.
 - **Compare: "Saved to …" is said only of the tables that were saved.** When other filters or runs were picked while the tables were written, it
   appeared under those.
+- **Households: a run that is made again under its name is shown as it is now.** While the page stayed open, a household kept the choices of the run
+  before, and a click on one of them could open that of the new run.
 
 ## 0.3.1 (2026-12-27)
 

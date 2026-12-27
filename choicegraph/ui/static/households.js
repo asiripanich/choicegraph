@@ -81,6 +81,23 @@ export function HouseholdsScreen({ place, visit, toRun, signature }) {
     document.addEventListener("visibilitychange", on);
     return () => document.removeEventListener("visibilitychange", on);
   }, []);
+  // A run made again under its name has other people and choices: it is asked for again a few seconds after it has finished
+  // (till then it is in no list), as the Compare screen does
+  const made = useRef({});  // {run, ended} of the one that is shown
+  const saw = (runs) => {
+    const now = runs.find((r) => r.name === run) || runs.find((r) => r.name === run.split("/")[0]);  // base/seed_1 is a part of base
+    if (!now) return;
+    if (made.current.run === run && made.current.ended !== now.ended) setBack((k) => k + 1);
+    made.current = { run, ended: now.ended };
+  };
+  useEffect(() => {
+    if (!run) return;
+    let stop = false;
+    const look = () => { if (!document.hidden) api("dashboard/runs").then((d) => { if (!stop) saw(d.runs); }, () => {}); };
+    look();
+    const timer = setInterval(look, 4000);
+    return () => { stop = true; clearInterval(timer); };
+  }, [run]);
   const all = list.answer;
   useEffect(() => {  // an address that does not say which: the newest run, the first household of its list
     if (!list.fresh || !all.run || run && (id || all.refused)) return;

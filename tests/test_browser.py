@@ -1635,3 +1635,23 @@ def test_where_tables_were_saved_is_not_said_of_other_tables(app, page):
         late[0].continue_()
     page.wait_for_timeout(500)  # it is drawn, if it is
     assert not page.get_by_text("Saved to").count()
+
+
+def test_a_household_of_a_run_made_again_is_shown_as_it_is_now(app, page, city):
+    """The page stays in sight while the run is made again, as in a terminal beside it, so nobody comes back to it."""
+
+    def choices(run: str) -> dict[tuple, dict]:
+        """What each person of the first households chose alone, by household and choice."""
+        homes = [row["id"] for row in told(app, "households", run, sort="id")["rows"]]
+        each = [(id, c) for id in homes for c in told(app, "household", run, id=id)["choices"] if len(c["who"]) == 1]
+        return {(id, c["id"]): c for id, c in each}
+
+    before, after = choices("base"), choices("short_walks")
+    home, its = next(k for k, c in before.items() if k in after and after[k]["took"] != c["took"])
+    was, now = before[home, its], after[home, its]
+    go(page, app, address("base", home, was["who"][0]))
+    says = lambda c: panel(page, "The person").get_by_role("button", name=re.compile(f"^{c['title']}: {c['took']}"))
+    says(was).first.wait_for()
+    n = says(now).count()
+    assert main(["run", str(city), "--scenario", "short_walks", "--name", "base", *dashboard_city.OPT]) == 0
+    says(now).nth(n).wait_for()
