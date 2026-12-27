@@ -52,8 +52,8 @@ saved run, so you can ask as many questions as you like without running again.
 
 You need Python 3.11 or newer, a clone of the repository and AequilibraE (on a Mac, first `brew install libomp`, see
 [install](install.md#road-assignment)). One script then downloads ActivitySim's data (1.0 GB, checked against
-ActivitySim's own fingerprints, and once only) and MTC's road network (11 MB; it is not in this repository because its
-source states no licence), draws the households and writes the project:
+ActivitySim's own fingerprints, and once only), MTC's road and transit networks (14 MB) and the shapes of its zones (3 MB; none of MTC's files is in this
+repository, because their source states no licence), draws the households and writes the project:
 
 ```console
 $ uv sync --extra aequilibrae
@@ -376,7 +376,7 @@ seconds); the pages of the guide that show its YAML say so.
 
 `examples/mtc_small` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
-4.7 MB of data and 14 MB for the roads and transit lines, takes a little over a minute on 4 cores once its kernels are
+4.7 MB of data and 17 MB for the roads, the transit lines and the shapes of the zones, takes a little over a minute on 4 cores once its kernels are
 compiled, peaks near 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
 shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
 [README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small) has the commands, and

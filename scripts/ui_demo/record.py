@@ -30,16 +30,15 @@ import json
 import os
 import re
 import shutil
-import struct
+import sys
 import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
-from csv import DictReader
 from multiprocessing import get_context
 from pathlib import Path
 from typing import NamedTuple
@@ -47,13 +46,13 @@ from urllib.parse import quote, urljoin
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.append(str(ROOT / "benchmarks" / "aequilibrae"))
+from zone_shapes import DBF, SHP, SOURCE as SHAPES, as_geojson  # found on the path set above
+
 OUT = ROOT / "docs" / "_generated" / "demo"  # conf.py serves docs/_generated
 DATA = "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/"
 INPUTS = ("land_use.csv", "households.csv", "persons.csv", "skims.omx")
-# the shapes of all the zones of the Bay Area, of which the example has the first 25: a shapefile, in degrees
-MTC = "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/"
-SHAPES = MTC + "utilities/geographies/"
-SHAPEFILE = ("bayarea_rtaz1454_rev1_WGS84.shp", "bayarea_rtaz1454_rev1_WGS84.dbf")
+SHAPEFILE = (SHP, DBF)  # all the zones of the Bay Area, of which the example has the first 25
 SAID_AS = "/home/you/myregion"  # in place of the folder this ran in
 TOKEN = "demo"
 EVERY = 0.4  # seconds between two frames of a run
@@ -416,15 +415,13 @@ def make_project(folder: Path, inputs: Path | None) -> None:
     shutil.copytree(HERE / "project", folder)
     into = folder / "inputs"
     into.mkdir()
-    for at, names in ((DATA, INPUTS), (SHAPES, SHAPEFILE)):
+    for at, names in ((DATA, INPUTS), (f"{SHAPES}/", SHAPEFILE)):
         for name in names:
             if inputs is not None and (inputs / name).is_file():
                 shutil.copy(inputs / name, into / name)
             else:
                 fetch(at + name, into / name)
-    with (into / INPUTS[0]).open(encoding="utf-8", newline="") as f:
-        zones = {int(row["TAZ"]) for row in DictReader(f)}
-    shapes = as_geojson(*((into / name).read_bytes() for name in SHAPEFILE), "TAZ1454", zones)
+    shapes = as_geojson(into / SHP, into / DBF)
     (into / "zones.geojson").write_text(json.dumps(shapes), encoding="utf-8")
 
 
@@ -437,31 +434,6 @@ def fetch(address: str, file: Path) -> None:
             if wait is None:
                 raise
             time.sleep(wait)
-
-
-def as_geojson(shp: bytes, dbf: bytes, column: str, zones: Collection[int]) -> dict:
-    """The outlines of these zones out of a shapefile: its .shp has an outline for each row of its .dbf, where `column` is the
-    zone's number."""
-    rows, head, wide = struct.unpack("<IHH", dbf[4:12])  # how many, and how long the head and each row are
-    within, at = {}, 1  # column -> where in a row it stands; a mark comes first
-    for k in range(32, head - 1, 32):
-        name, size = dbf[k : k + 11].partition(b"\0")[0].decode(), dbf[k + 16]
-        within[name], at = (at, at + size), at + size
-    first, last = within[column]
-    features, at = [], 100
-    for row in range(head, head + rows * wide, wide):
-        zone = int(dbf[row + first : row + last])
-        [size] = struct.unpack(">I", shp[at + 4 : at + 8])  # in words of two bytes, without the 8 bytes that say it
-        if zone in zones:
-            parts, points = struct.unpack("<II", shp[at + 44 : at + 52])
-            if parts != 1:
-                raise ValueError(f"zone {zone} has {parts} outlines, and this reads one")
-            xy = struct.unpack(f"<{2 * points}d", shp[at + 56 : at + 56 + 16 * points])
-            ring = [[round(x, 6), round(y, 6)] for x, y in zip(xy[::2], xy[1::2])]
-            shape = {"type": "Polygon", "coordinates": [ring]}
-            features.append({"type": "Feature", "properties": {"zone_id": zone}, "geometry": shape})
-        at += 8 + 2 * size
-    return {"type": "FeatureCollection", "features": features}
 
 
 def record(
