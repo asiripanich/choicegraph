@@ -36,12 +36,12 @@ Most entries need only `file` and `rename`. All the keys:
 Tables load in the order written, so list the tables that others link to first. A table
 that links to the households, or to a table with `python:`, keeps only the rows that point to a kept
 row, and so do the tables that link to it: a [sample](#run-on-a-sample) of households takes along its
-persons, and their tours. Where a row links to several households or persons, the first of these links that is set says
-whose it is. When another one leads out of the sample, the row goes if every row of the table has that link, as a lift
-has its driver and its rider. If some row leaves it empty, as persons with no parents elsewhere do, the row stays and
-the link is unset. A row that points to one the file never had, as a person whose household is missing, stops the run.
-A column the file has and the table doesn't declare is left out. A declared
-column the file lacks starts empty (the columns models choose).
+persons, and their tours. Where a row links to several households or persons, as a lift does to its driver and its rider,
+it is in the sample only when all of them are. The `persons` always come with their household: another link of a person
+that leads out of the sample, such as `parents`, is unset, and so is a link from a table to itself, such as a person's
+`friend`. A model that reads through such a link leaves out the persons who have none (`filter: 1 - isnull(parents)`). A row
+that points to one the file never had, as a person whose household is missing, stops the run. A column the file has and
+the table doesn't declare is left out. A declared column the file lacks starts empty (the columns models choose).
 
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
 (see [the skims catalog](../skims.md)).

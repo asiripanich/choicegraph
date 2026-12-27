@@ -263,7 +263,7 @@ class Project:
             self._fill(self.world, left)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
-            elsewhere = keep_share(self.world, left, team.gather)
+            elsewhere = keep_share(self.world, left)
             if decl.data and not team.alone:
                 check_numbered(self.world, decl.data, team.gather)
                 self.world._numbered = None
@@ -694,7 +694,7 @@ class Project:
             read = sorted(found.keys() & links[node_id(package, i)])
             if read:
                 step = f"{package}.{decl.packages[package].steps[i].label}"
-                raise refused(decl, read[0], found[read[0]], step, "block" if blocks else "process")
+                raise refused(read[0], found[read[0]], step, "block" if blocks else "process")
 
     def _run_on_to(self, stop: int) -> None:
         """Run on to the place `stop` of the run plan and stop before the step there: the loops before it whole, and

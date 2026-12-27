@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Container, Iterable
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -114,6 +114,13 @@ def _ways(values: Iterable[object]) -> set[str]:
     """The names that the link paths in the texts among these values go through, friend of "friend.age > 30"."""
     texts = [v for v in values if isinstance(v, str)]
     return {word for v in texts for word in re.findall(r"([^\W\d]\w*)\.(?=[^\W\d])", v)}
+
+
+def _told(given: object, table: str, tables: Container[str]) -> list[object]:
+    """The plain values of a step's settings, less those under the name of another table."""
+    if isinstance(given, dict):
+        return [x for k, v in given.items() if k == table or k not in tables for x in _told(v, table, tables)]
+    return [x for v in given for x in _told(v, table, tables)] if isinstance(given, (list, tuple)) else [given]
 
 
 Values = dict[str, list[ast.AST]]  # a name in a step's code -> what it may hold
@@ -944,21 +951,18 @@ class StepChecks:
                         self.report(line)
 
     def links_read(self) -> tuple[Names, Names]:
-        """The links a step goes by to other rows, once it is described, and those that its Python only names, whose ids it
-        may carry or look a row up by. It goes by those of its spec, of the formulas and the derived columns it reads, and
-        of the paths in the texts of its Python (friend.age). The code of a kind or of an extension is not read here: it may
-        go by any link that it says it reads or its settings name, and read every derived column of a table that it reads
-        whole."""
+        """The links a step goes by to other rows, once it is described, and those that its code or its settings only name,
+        whose ids it may carry or look a row up by. It goes by those of its spec, of the formulas and the derived columns
+        it reads, and of the paths in the texts of its Python and under with: (friend.age). The code of a kind or of an
+        extension's step is not read here: it may read every derived column of a table that it reads whole."""
         t, tables, formulas, columns = self.touched, self.decl.entities, set(self.formulas), set[tuple[str, str]]()
-        settings, unseen = leaves(self.step.options.get("with")), self.says is not None or not self.code.found
-        told = _words(settings)
-        words, ways = self.words | told, self.ways | _ways(settings) | (told if unseen else set())
-        links = {(table, name) for table, name in self.unseen if self.decl.link(table, name)}
-        named: Names = set()
+        unseen, writes_rows = self.says is not None or not self.code.found, self.step.joins()
         given = {table: {name for at, name in t.reads if at == table} for table, _ in t.reads if table in tables}
-        among = tables if t.any_table else given
-        for table in among:
-            names = given.get(table, set())
+        links: Names = set()
+        named: Names = set()
+        for table in tables if t.any_table else given:
+            told, names = _told(self.step.options.get("with"), table, tables), given.get(table, set())
+            words, ways = self.words | _words(told), self.ways | _ways(told)
             for path in (name for name in names if "." in name):
                 with suppress(SpecError):  # not one
                     cexpr.parse(path)
@@ -969,11 +973,14 @@ class StepChecks:
             if ALL in names or t.any_table:
                 names = names | (derived & words)
             columns |= {(table, name) for name in names}
+            if table not in given and table not in words:
+                continue  # code that may read any table, and does not name this one
             for link in (link for link in self.decl.links.values() if link.source == table):
+                at, whole = (table, link.name), link.target in given or t.any_table
                 if link.name in ways:
-                    links.add((table, link.name))
-                elif link.name in words and link.target in among:
-                    named.add((table, link.name))
+                    links.add(at)
+                elif not writes_rows and whole and (link.name in words or at in self.unseen):
+                    named.add(at)
         links |= followed(self.decl, formulas, columns)
         return links, named - links
 

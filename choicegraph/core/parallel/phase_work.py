@@ -13,7 +13,6 @@ the hub (core.parallel.hub) a `PhaseResult` back.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -26,12 +25,10 @@ from ..packages.depends import ALL, node_id
 from ..packages.phases import BLOCKS, ONCE
 from ..panels import kept
 from ..project import Project
-from ..reporting import runlog
-from ..reporting.words import note
 from ..saved import runs
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
-from ..world.crossing import Crossing, crossings_of_blocks, links_named, links_of, noted
+from ..world.crossing import Crossing, crossings_of_blocks, links_named, links_of
 from ..world.layout import Layout, block_saves, shared_saves
 from ..world.links import household_links, partitioned_entities
 from .block_plan import Plan
@@ -49,6 +46,7 @@ class PhaseResult:
     peak: int | None  # the most memory it held, in bytes
     steps: list[dict]  # a row for each step it ran (core.reporting.progress)
     made: dict[str, Made]  # what the steps so far were made of (core.saved.resume)
+    named: dict[tuple[str, str], Crossing]  # by step and link: `_named`
 
 
 def _watched(project: Project, job: Job) -> Project:
@@ -74,7 +72,17 @@ def _result(project: Project, logged: int = 0) -> PhaseResult:
         peak=memory().peak,
         steps=project.progress.rows,
         made=project._made,
+        named=_named(project),
     )
+
+
+def _named(project: Project) -> dict[tuple[str, str], Crossing]:
+    """The links to rows that another process or block holds, that the steps which ran name and do not visibly go by."""
+    if not (found := project.world._crossing):
+        return {}
+    ran = {node_id(r["package"], r["step"] - 1): f"{r['package']}.{r['name']}" for r in project.progress.rows}
+    steps = [t for t in project.graph.touched if t.step in ran]
+    return {(ran[t.step], link): found[link] for t in steps for link in sorted(found.keys() & links_named(t))}
 
 
 def together(results: list[PhaseResult]) -> PhaseResult:
@@ -87,6 +95,7 @@ def together(results: list[PhaseResult]) -> PhaseResult:
         rows=sum(r.rows for r in results),
         households=sum(r.households for r in results),
         peak=sum(peaks) if len(peaks) == len(results) else None,
+        named={at: Crossing.together(r.named[at] for r in results if at in r.named) for r in results for at in r.named},
     )
 
 
@@ -110,17 +119,15 @@ def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
     _watched(project, job).warm = job.warm
     project.log._stream_to(where / "log")
     project._skip.total()  # worked out before any household is skipped, for the phases after this one
-    stop, show = plan.split.position if plan.loop is None else plan.loop.first, not job.request.quiet
-    _refuse_crossing(project, plan, job.blocks, show)
-    _note_crossing(project, project.world._crossing, range(stop), "process", show)
-    project._run_to(stop, job.mode)
+    _refuse_crossing(project, plan, job.blocks)
+    project._run_to(plan.split.position if plan.loop is None else plan.loop.first, job.mode)
     project.save(where, final=False)
     if plan.loop is not None:
         project._start_loop(plan.loop)
     return _result(project)
 
 
-def _refuse_crossing(project: Project, plan: Plan, blocks: int, show: bool = True) -> None:
+def _refuse_crossing(project: Project, plan: Plan, blocks: int) -> None:
     """Stop before the first step, and not once the shared phase is done, when a step of the blocks reads through a link of
     the inputs that leads from one block to another. What a step of the shared phase changes on the way, the blocks see
     for themselves (`Project._run_to`)."""
@@ -133,27 +140,12 @@ def _refuse_crossing(project: Project, plan: Plan, blocks: int, show: bool = Tru
         return  # persons move
     first = {links[0].id for links in whose.values()}  # they say whose a row is, so they lead to no other block
     links = []
-    read = set().union(*(links_of(decl, steps[k]) | links_named(steps[k]) for k in places)) - first
-    for link in (decl.links[name] for name in read):
+    for link in (decl.links[name] for name in set().union(*(links_of(decl, steps[k]) for k in places)) - first):
         ends = {link.source, link.target}
         if ends <= {HOUSEHOLDS, *whose} and before.isdisjoint({(link.source, link.name), *((e, ALL) for e in ends)}):
             links.append(link.id)
-    found = crossings_of_blocks(world, links, blocks)
-    found |= {name: some for name, some in world._crossing.items() if name in links}
-    project._refuse_crossing(found, places, blocks=True)
-    _note_crossing(project, found, places, "block", show)
-
-
-def _note_crossing(
-    project: Project, found: Mapping[str, Crossing], places: Iterable[int], part: str, show: bool
-) -> None:
-    """Say, once for the phase, which steps at these places of the plan have code that names such a link, and does not
-    visibly go by it. show: False only logs it."""
-    decl, named = project.declarations, {t.step: links_named(t) for t in project.graph.touched}
-    for package, i in (project.plan.steps[k] for k in places) if project._team.rank == 0 else ():
-        for link in sorted(found.keys() & named[node_id(package, i)]):
-            step = f"{package}.{decl.packages[package].steps[i].label}"
-            runlog.say(note(noted(decl, link, found[link], step, part)), show)
+    found = {name: some for name, some in world._crossing.items() if name in links}
+    project._refuse_crossing(crossings_of_blocks(world, links, blocks) | found, places, blocks=True)
 
 
 # --------------------------------------------------------------------------- a loop in passes

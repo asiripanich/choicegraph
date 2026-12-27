@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from ..tables.constants import Constants
 
 HOUSEHOLDS = "households"  # the entity a run in blocks divides, and a skipped household ends
+PERSONS = "persons"  # its members, whom a sample of households never leaves out
 
 
 @dataclass

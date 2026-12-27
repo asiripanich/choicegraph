@@ -145,8 +145,7 @@ def shares(root, sample=None):
     for rank in range(3):
         world = World(decl.declarations(None), streams=RandomStreams(decl.seed))
         world._slice = rank, 3
-        left = load_inputs(world, decl.inputs, decl.root, {**decl.options, "sample": sample})
-        keep_share(world, left, Team().gather)
+        keep_share(world, load_inputs(world, decl.inputs, decl.root, {**decl.options, "sample": sample}))
         yield world
 
 
@@ -319,20 +318,10 @@ def build(world, **_):
 """
 
 
-class Told(OneOf):
-    """One of the processes, which hears what the others said when they were opened before."""
-
-    said: dict
-
-    def gather(self, what, value):
-        self.said.setdefault(what, {})[self.rank] = value
-        return list(self.said[what].values())
-
-
 @pytest.mark.parametrize("made", ["nothing", "lifts", "its own lifts", "everything"])
-def test_a_row_goes_when_a_link_that_every_row_of_its_table_has_leads_out_of_the_sample(tmp_path, made):
+def test_a_row_goes_when_a_link_of_it_leads_out_of_the_sample(tmp_path, made):
     """A lift needs its driver and its rider, whether a file or a data: function makes it, for everyone or for the persons
-    that the process holds. Once one lift has no rider, any can do without."""
+    that the process holds. A lift with no rider takes no other with it, and leaves none with an empty rider."""
     with_two_links(tmp_path, [{4: 9, 9: 50}.get(driver, N + driver) for driver in range(1, N + 1)])
     inputs = tmp_path / "inputs"
     pl.read_parquet(inputs / "households.parquet").select(household_id="HHID").write_csv(inputs / "households.csv")
@@ -345,11 +334,7 @@ def test_a_row_goes_when_a_link_that_every_row_of_its_table_has_leads_out_of_the
 
     def held(table):
         one = sorted(rows(choicegraph.open(tmp_path, sample=[4, 9, 15]), table).rows())
-        Told.said = {}
-        for _ in range(2):
-            teams = [Told(rank, 3) for rank in range(3)]
-            parts = [Project(ProjectDecl.load(tmp_path), None, {"sample": [4, 9, 15]}, team=team) for team in teams]
-        found = [rows(part, table).rows() for part in parts]
+        found = [rows(part, table).rows() for part in each_process(tmp_path, sample=[4, 9, 15])]
         assert sum(map(bool, found)) > 1 and sorted(sum(found, [])) == one
         return one
 
@@ -357,7 +342,7 @@ def test_a_row_goes_when_a_link_that_every_row_of_its_table_has_leads_out_of_the
     for table, key, link in [("lifts", "lift_id", "rider"), ("visits", "visit_id", "guest")]:
         file = inputs / f"{table}.csv"
         pl.read_csv(file).with_columns(pl.when(pl.col(key) != 15).then(link).alias(link)).write_csv(file)
-        assert held(table) == [(4, 4, 9), (9, 9, None), (15, 15, None)]
+        assert held(table) == [(4, 4, 9), (15, 15, None)]
 
 
 LODGERS = """import polars as pl

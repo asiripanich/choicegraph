@@ -25,8 +25,8 @@ Files are looked up in the project's inputs/ folder, or in the one that `inputs_
 Tables load in the order written, so list the tables others link to first. The households are those `sample:`
 picks (all of them without it), and a table that links to households, or to a table with `python:`, keeps only
 the rows that point to a row that was kept. Where a row has several links to households, or to what belongs to one, the
-first says whose it is, and another that leads to a row that was not kept is unset, if some row of the table does without
-that link; if every row has it, the row goes.
+row is kept when what all of them point to is. A person is kept with the household: another link of a person that leads to
+a row that was not kept is unset, as is any link from a table to itself.
 Declared columns the file lacks start empty (the columns models choose); a column the file
 has and the table does not declare is left out.
 """
@@ -48,7 +48,7 @@ import polars as pl
 
 from ..._near import near
 from ...errors import DataError, SpecError
-from ..packages.decl import HOUSEHOLDS
+from ..packages.decl import HOUSEHOLDS, PERSONS
 from ..packages.own_code import load_file
 from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 from .crossing import crossings
@@ -231,7 +231,6 @@ class LeftOut:
 
     dropped: dict[str, pl.Series] = field(default_factory=dict)  # not in the run: out of the sample, or by an adapter
     elsewhere: dict[str, pl.Series] = field(default_factory=dict)  # of the households that another process holds
-    optional: set[str] = field(default_factory=set)  # the links that some row of the files does without, by their ids
 
 
 def load_inputs(
@@ -290,19 +289,17 @@ def load_inputs(
         if table == HOUSEHOLDS:
             df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
         links = {link: _ids(df[column], at) for link, column in _links(world, table, d, df, at).items()}
-        left.optional.update(f"{table}.{link}" for link, ids in links.items() if ids.has_nulls())
         before = df.height
         whose = [link.name for link in household_links(world.decl).get(table, ()) if link.name in links]
         gone, unowned = pl.repeat(False, before, eager=True), pl.repeat(True, before, eager=True)
         for link in [*whose, *(link for link in links if link not in whose)]:
-            ids, name = links[link], f"{table}.{link}"
-            target = world.decl.links[name].target
+            ids, target = links[link], world.decl.links[f"{table}.{link}"].target
             if target in kept:
                 away = ids.is_not_null() & ~ids.is_in(kept[target].implode())
                 if target in listed:
                     away &= ids.is_in(listed[target].implode())
-                gone |= away & unowned if link in whose and name in left.optional else away
-            unowned &= ids.is_null()  # the first of its links to a household's rows says whose a row is
+                gone |= away & unowned if link in whose and table == PERSONS else away
+            unowned &= ids.is_null()  # the first of the links says whose member a person is
         df, links = df.filter(~gone), {link: ids.filter(~gone) for link, ids in links.items()}
         if table == HOUSEHOLDS or d.python is not None or df.height < before:
             kept[table] = df[entity.key]
@@ -318,30 +315,27 @@ def load_inputs(
     return left
 
 
-def keep_share(world: World, left: LeftOut, gather: Callable[[str, set[str]], list[set[str]]]) -> dict[str, pl.Series]:
+def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
     """Once every table is filled: end the rows that a data: function, which may know nothing of the sample and of the
     share of the households that this process holds, made for the others. They go as the rows of a file do
     (`load_inputs`). The rows of no household are left to the first process. A link that leads to a row out of the sample
     from one that stays is unset; one that leads to a row of another process stays (`World._crossing`). The keys of the
-    rows that the other processes hold, by table. gather: the sets of links of every process (`Team.gather`)."""
-    if world._slice is None and not any(k.len() for k in left.dropped.values()):
+    rows that the other processes hold, by table."""
+    if HOUSEHOLDS not in world._rows or (world._slice is None and not any(k.len() for k in left.dropped.values())):
         return {}
     decl, first = world.decl, world._slice is None or world._slice[0] == 0
-    of_table = {table: links for table, links in household_links(decl).items() if table in world._rows}
-    empty = {link.id for t, links in of_table.items() for link in links if world._rows[t][link.name].has_nulls()}
-    optional = set().union(*gather("the links that some row does without", left.optional | empty))
-    if HOUSEHOLDS not in world._rows:
-        return {}
     held: dict[str, pl.Series] = {}  # the keys that stay, by table
     others: dict[str, pl.Series] = {}  # those in other processes
     ends: dict[str, pl.Series] = {}
     dropped = {  # those of the files that are not in the run, less those that the function made again
         table: keys.filter(~keys.is_in(world._rows[table][keys.name].implode())) for table, keys in left.dropped.items()
     }
-    for table, whose in {HOUSEHOLDS: [], **of_table}.items():
+    for table, whose in {HOUSEHOLDS: [], **household_links(decl)}.items():
+        if table not in world._rows:
+            continue
         rows, keys = world._rows[table], world._rows[table][decl.entities[table].key]
         gone = pl.repeat(False, len(keys), eager=True)
-        for links in filter(None, [whose, *([link] for link in whose if link.id not in optional)]):
+        for links in [whose] if table == PERSONS else [[link] for link in whose]:
             gone |= rows.select(of_households(links, dropped)).to_series()
         if table == HOUSEHOLDS:
             mine = pl.Series(world._in_slice(keys))

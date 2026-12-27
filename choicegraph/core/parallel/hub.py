@@ -16,7 +16,10 @@ from typing import TYPE_CHECKING
 from ...machine.memory import PeakWatch
 from ..choices.skip import skipped_share
 from ..packages.phases import COMBINE
+from ..reporting import runlog
 from ..reporting.board import Board
+from ..reporting.words import note
+from ..world.crossing import noted
 from ..world.layout import block_saves, shared_saves
 from .combine import finish
 from .phase_work import PhaseResult, together
@@ -52,6 +55,7 @@ class Hub:
         self.seconds = 0.0  # what the last phase took
         self._peaks: dict[str, int] = {}  # the most memory of the phases of each kind, in bytes
         self._blocks: list[PhaseResult] = []  # of the last blocks that ran
+        self._noted: set[tuple[str, str]] = set()  # the steps and links that a note named, of an earlier pass too
 
     def run(
         self,
@@ -76,7 +80,7 @@ class Hub:
                 done = run_alone(job, work, self.board)
             else:
                 done = together(run_team(processes, job, work, self.board))
-        self._go_on(done)
+        self._go_on(done, "process")
         return done, shared_saves(job.base, processes)
 
     def blocks(
@@ -87,7 +91,7 @@ class Hub:
         with self._phase("blocks", name, steps):
             self._blocks = run_blocks(job, work, self.board)
         done = together(self._blocks)
-        self._go_on(done)
+        self._go_on(done, "block")
         return done, block_saves(job.base, job.blocks)
 
     def combine(self, before: list[Path], saves: list[Path], looped: Looped | None = None) -> None:
@@ -124,9 +128,12 @@ class Hub:
         if watch.peak is not None:
             self._peaks[kind] = max(self._peaks.get(kind, 0), watch.peak)
 
-    def _go_on(self, done: PhaseResult) -> None:
+    def _go_on(self, done: PhaseResult, part: str) -> None:
         """The next phase starts with what this one left. A catalog keeps the newest few skim versions: the files of those
-        it dropped go."""
+        it dropped go. part: what held a share of the households each."""
+        for step, link in sorted(done.named.keys() - self._noted):
+            runlog.say(note(noted(link, done.named[step, link], step, part)), self.board.show)
+        self._noted |= done.named.keys()
         if self.job.carried is not None:
             kept = {v["folder"] for v in done.carried.versions}
             for v in self.job.carried.versions:

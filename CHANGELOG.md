@@ -88,7 +88,8 @@ can change between releases, and no compatibility shims are kept.
   piece. The run names the step and the link, before its first step where it can, and asks for `--blocks 1`, which is one piece. A link that no step of the
   blocks reads through stops nothing and stays in the tables, and a summary that reads through it is worked out from every household's rows: its file held
   only part of them. The id alone, as in `isnull(friend)` or `friend != person_id`, is in the person's own row and stops nothing. A Python step stops the run
-  when its code has a path through the link (`"friend.age"`). When it only names the link, a note says to use `--blocks 1` if it looks the row up.
+  when its code has a path through the link (`"friend.age"`). When it only names the link, a note after the step's phase says to use `--blocks 1` if it looks
+  the row up.
 - **New households, tours and trips no longer get one key in two blocks.** `step.world.new_keys` counts on from the last key, and each block has its own, so the
   first new household of every block was one household. A run in blocks now refuses it for a table that the blocks divide, and stops when two blocks gave
   a row the same key in another way. Make the key from the row it is for, with `step.new_keys`, or as `10**9 + person_id` for a person who moves out.
@@ -102,8 +103,8 @@ can change between releases, and no compatibility shims are kept.
 - **A `data:` function may add persons to the households of a file, also with `--workers` and `--sample`.** Both stopped the run. The persons of households
   that are not in the run, or in another process, go.
 - **A sample holds every member of its households.** A person of a file whose other link leads to a household or a person out of the sample was left out. That
-  person now stays, with that link empty. Where every row of the table has the link, such as the host of a visit or the rider of a lift, the row is in the
-  sample only when both sides are.
+  person now stays, with that link empty. A row of another table that links to two households or persons, such as a lift, is in the sample only when both are,
+  as before.
 - **A key that an input file has twice stops a run with `--workers` as the tables load**, with the message of a run in one piece. The run went on when two
   processes held the two rows.
 - **`--sample FILE` works in a project whose `data:` function takes `sample`**: the function gets the list of the ids in the file. It got the file's name, and the

@@ -15,7 +15,7 @@ import numpy as np
 import polars as pl
 
 from ...errors import DataError
-from ..packages.decl import HOUSEHOLDS, Declarations
+from ..packages.decl import HOUSEHOLDS, Declarations, LinkDecl
 from ..packages.depends import Touched, followed
 from .links import reached
 
@@ -29,6 +29,14 @@ class Crossing:
 
     rows: int
     some: tuple[int, ...]  # the keys of a few of them
+    key: str  # what those are called: person_id
+
+    @staticmethod
+    def together(shares: Iterable[Crossing]) -> Crossing:
+        """That of one link, which each share found among its own rows."""
+        first, *rest = shares
+        some = sorted({k for c in (first, *rest) for k in c.some})[:5]
+        return Crossing(first.rows + sum(c.rows for c in rest), tuple(some), first.key)
 
 
 def crossings(world: World, held: Mapping[str, pl.Series], others: Callable[[str], pl.Series]) -> dict[str, Crossing]:
@@ -44,8 +52,12 @@ def crossings(world: World, held: Mapping[str, pl.Series], others: Callable[[str
         if away.height:  # to a row of another share, or to no row, as a step may leave a link
             away = away.filter(pl.col("target").is_in(others(link.target).implode()))
         if away.height:
-            out[link.id] = Crossing(away.height, tuple(away["source"].head(5)))
+            out[link.id] = _found(world.decl, link, away)
     return out
+
+
+def _found(decl: Declarations, link: LinkDecl, away: pl.DataFrame) -> Crossing:
+    return Crossing(away.height, tuple(away["source"].head(5)), decl.entities[link.source].key)
 
 
 def crossings_of_blocks(world: World, links: Iterable[str], blocks: int) -> dict[str, Crossing]:
@@ -70,7 +82,7 @@ def crossings_of_blocks(world: World, links: Iterable[str], blocks: int) -> dict
             .filter(pl.col("block") != pl.col("block_of_target"))
         )
         if away.height:
-            out[link.id] = Crossing(away.height, tuple(away["source"].head(5)))
+            out[link.id] = _found(world.decl, link, away)
     return out
 
 
@@ -80,7 +92,7 @@ def links_of(decl: Declarations, step: Touched) -> set[str]:
 
 
 def links_named(step: Touched) -> set[str]:
-    """The links that a step's Python names and does not visibly go by, by their ids."""
+    """The links that a step's code or settings name and that it does not visibly go by, by their ids."""
     return {f"{table}.{name}" for table, name in step.named}
 
 
@@ -92,24 +104,23 @@ def read_across(world: World, table: str, formulas: Iterable[str]) -> list[str]:
     return sorted(world._crossing.keys() & {f"{at}.{name}" for at, name in read})
 
 
-def _leads(decl: Declarations, link: str, found: Crossing, part: str) -> str:
+def _leads(link: str, found: Crossing, part: str) -> str:
     """part: what has a share each, process or block."""
-    key = decl.entities[decl.links[link].source].key
-    some = ", ".join(map(str, found.some))
-    return f"{link}, which leads to a row that another {part} holds, in {found.rows:,} rows, e.g. {key} {some}"
+    rows, some = f"{found.rows:,} row{'' if found.rows == 1 else 's'}", ", ".join(map(str, found.some))
+    return f"{link}, which leads to a row that another {part} holds, in {rows}, e.g. {found.key} {some}"
 
 
-def refused(decl: Declarations, link: str, found: Crossing, step: str, part: str) -> DataError:
+def refused(link: str, found: Crossing, step: str, part: str) -> DataError:
     """What to say of a step that reads through such a link."""
     return DataError(
-        f"{step} reads through {_leads(decl, link, found, part)}. A row is in one {part}, with a whole household: run the "
+        f"{step} reads through {_leads(link, found, part)}. A row is in one {part}, with a whole household: run the "
         "project in one piece, with --blocks 1, which holds every household in memory at once"
     )
 
 
-def noted(decl: Declarations, link: str, found: Crossing, step: str, part: str) -> str:
-    """What to say of a step whose Python names such a link, and may only carry or test its ids."""
+def noted(link: str, found: Crossing, step: str, part: str) -> str:
+    """What to say of a step that names such a link, and may only carry or test its ids."""
     return (
-        f"the code of {step} names {_leads(decl, link, found, part)}. The {part} does not have that row: if the code looks "
-        "it up, run the project in one piece, with --blocks 1"
+        f"{step} names {_leads(link, found, part)}. The {part} does not have that row: if the step looks it up, run the "
+        "project in one piece, with --blocks 1"
     )

@@ -86,7 +86,7 @@ class Touched:
     # the links it goes by to other rows, as far as its spec, its settings and its Python say; None: not worked out, as the
     # system has problems
     links: Names | None = None
-    named: Names = field(default_factory=set)  # those that its Python names besides, and does not visibly go by
+    named: Names = field(default_factory=set)  # those that its code or its settings name besides
 
     def read(self, where: str, names: Iterable[str]) -> None:
         self.reads |= {(where, n) for n in names}
