@@ -801,9 +801,3 @@ other skills alone; a link of the same name is refused. `lint` and `run` print a
 - `choicegraph check`: everything `lint` checks, plus input files against
   `inputs:`, constants and scenarios; runs no model.
 :::
-
-```{toctree}
-:hidden:
-
-run-output
-```

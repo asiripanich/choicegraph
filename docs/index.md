@@ -69,15 +69,11 @@ tests. The whole MTC region, 2.9 million households, takes **6.3 minutes on 8 co
 :hidden:
 :caption: Get started
 
-demo
-install
 quickstart
-agent-skills
-videos
 activitysim-users
-status
-What's new <whats-new/index>
-roadmap
+demo
+videos
+agent-skills
 ```
 
 ```{toctree}
@@ -112,7 +108,7 @@ Fit a model to a survey <estimation>
 :caption: Run it
 
 ui
-cli
+run-output
 models/loops
 workers-memory-chunks
 explain
@@ -136,23 +132,16 @@ Studies: how sure is it? <studies>
 
 ```{toctree}
 :hidden:
-:caption: How it works
+:caption: Reference
 
-concepts/index
-skims
-two-zone
-why-faster
-performance
-parity
-```
-
-```{toctree}
-:hidden:
-:caption: Model reference
-
+cli
 extensions/activitysim/index
 extensions/aequilibrae
 api/index
+concepts/index
+skims
+performance
+parity
 ```
 
 ```{toctree}
@@ -164,4 +153,13 @@ develop/kernels
 develop/skims
 develop/workflow
 develop/extensions
+```
+
+```{toctree}
+:hidden:
+:caption: About
+
+status
+What's new <whats-new/index>
+roadmap
 ```

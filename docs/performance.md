@@ -180,3 +180,9 @@ compare the rows with each other and not with that table.
   when several scenarios share a machine that is short of memory. `benchmarks/memory/` reports what is really held, table by table.
 
 </details>
+
+```{toctree}
+:hidden:
+
+why-faster
+```
