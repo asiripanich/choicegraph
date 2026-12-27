@@ -298,6 +298,7 @@ def test_a_scenario_takes_the_road_times_of_its_base_and_not_what_a_step_kept_be
     assert np.array_equal(SkimStore(copy).matrix("time", "AM"), SkimStore(base).matrix("time", "AM"))
 
 
+@pytest.mark.slow
 def test_a_scenario_carried_on_from_a_checkpoint_starts_its_loop_where_its_run_did(loop, capsys):
     runs, first = loop / "runs", "state/checkpoints/001_travel_make_tours"
     scenario = ["run", str(loop), "--scenario", "dear", "--checkpoint", "make_tours", *OPT]

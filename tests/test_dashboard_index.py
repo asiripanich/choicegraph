@@ -152,6 +152,7 @@ def plain(run):
     return Plain(Project.load(run))
 
 
+@pytest.mark.slow
 def test_the_index_gives_what_the_filtered_tables_give(run, plain):
     for filters in FILTERS.values():
         check(opened(run), plain, filters)
@@ -352,6 +353,7 @@ def test_so_is_one_whose_summaries_changed(own):
     assert opened(run).tables({})["miles_by_how"].frame.columns == ["purpose", "count", "mean"]
 
 
+@pytest.mark.slow
 def test_a_folder_with_something_missing_is_made_again(own, plain):
     run = own / "runs" / "base"
     opened(run)

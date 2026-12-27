@@ -277,6 +277,7 @@ def test_a_study_that_was_killed_reads_the_run_that_had_finished(city):
     assert read.stat().st_mtime_ns == was and not left.exists()
 
 
+@pytest.mark.slow
 def test_a_study_that_was_killed_during_its_first_run_reads_that_run(city, capsys):
     assert city.study("--runs", "1") == 0
     meta = study_runs.read(city.folder)

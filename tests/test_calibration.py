@@ -1166,6 +1166,7 @@ def test_the_pass_that_finds_every_row_inside_is_the_one_kept(city, capsys, monk
     assert pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")["inside"].all()
 
 
+@pytest.mark.slow
 def test_a_mistake_leaves_the_earlier_calibrations_result_as_it_was(done, capsys):
     """And a calibration takes away only the files of its own scenario."""
     city = done
@@ -1243,6 +1244,7 @@ def test_accept_leaves_every_other_byte_of_the_csv(tmp_path, written):
     assert edits.texts == {file: written(want)}
 
 
+@pytest.mark.slow
 def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, capsys, monkeypatch):
     """The CSV is the parent's: the cells go to a CSV of changed rows, which project.yaml's coefficients: names."""
     child = tmp_path / "child"

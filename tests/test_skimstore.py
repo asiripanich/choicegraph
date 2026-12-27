@@ -447,6 +447,7 @@ def _store_files(folder):
     return files, manifest
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("zones", [6, 150])  # small matrices stay in memory, and each big one gets a file
 def test_converting_in_several_processes_makes_the_same_store_as_one(tmp_path, zones):
     """`workers=2` in a script with no `__main__` guard (`multiprocessing`'s spawn would run it again):

@@ -401,6 +401,7 @@ def test_runs_are_where_local_yaml_puts_them_and_are_not_watched(tmp_path):
     assert "local.yaml" in ws.project()["error"]
 
 
+@pytest.mark.slow
 def test_a_calibration_from_the_app_shows_its_passes_and_a_stopped_one_puts_the_last_result_back(tmp_path):
     root = calibration_city.make(tmp_path / "city")
     (root / "local.yaml").write_text("options: {households: 600}\n")
@@ -427,6 +428,7 @@ def test_a_calibration_from_the_app_shows_its_passes_and_a_stopped_one_puts_the_
     assert {f: f.read_bytes() for f in (root / "scenarios").iterdir()} == was
 
 
+@pytest.mark.slow
 def test_a_stopped_calibration_is_carried_on_from_the_app(tmp_path):
     root = calibration_city.make(tmp_path / "city")
     (root / "local.yaml").write_text("options: {households: 600}\n")
