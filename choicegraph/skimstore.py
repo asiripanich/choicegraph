@@ -67,6 +67,7 @@ FILES = {"manifest.json", "zones.npy", "skims.bin", "transposed"}  # a store's o
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this
 MAX_CODES = 1 << 16  # distinct values a matrix may have to be kept as codes
+SMALL = 1 << 16  # bytes of a matrix (128 zones) that its writer keeps in memory, as files of its own take far longer
 ALL = "ALL"
 
 
@@ -509,6 +510,8 @@ class Entry:
     source: str | None = None
     codes: str | None = None  # the type of a coded matrix's codes; the scratch file then holds them
     values: str | None = None  # and the scratch file of its distinct values
+    cells: np.ndarray | None = None  # what the scratch file would hold, of a small matrix, which has none
+    table: np.ndarray | None = None  # and its distinct values
     distinct: int | None = None
     offset: int = 0  # where its cells start in skims.bin (set by close)
     dtype: str = ""
@@ -517,7 +520,7 @@ class Entry:
 
 
 class SkimStoreWriter:
-    """Write a store one matrix at a time (never holds more than one in memory).
+    """Write a store one matrix at a time (never holds more than one in memory, but for small ones).
 
     with SkimStoreWriter("skims/2026_base", zone_ids) as w:
         w.add("CAR_TIME", "AM", array)
@@ -526,6 +529,7 @@ class SkimStoreWriter:
     recoded there by ``encode``); ``close()`` packs them one by one into ``skims.bin``, deleting
     each scratch file once it is in, then writes the manifest. The store is valid only when the
     manifest exists. Disk use peaks at the scratch matrices plus the pack, as the loose files did.
+    A matrix of up to ``SMALL`` bytes has no scratch file: it stays in memory until it is packed.
 
     A pickled copy of a writer adds matrices to the same store from another process: it gives back
     its `entries`, which the writer that closes the store adds to its own.
@@ -551,25 +555,57 @@ class SkimStoreWriter:
         Z = len(self.zone_ids)
         self.shape = (Z, Z)
 
-    def target(self, name: str, period: str | None, source: str | None = None) -> np.memmap:
-        """A writable, file-backed (Z, Z) array to fill in place."""
+    @contextmanager
+    def filling(self, name: str, period: str | None, source: str | None = None) -> Iterator[np.ndarray]:
+        """A (Z, Z) array of zeros to fill in place: what it holds as the ``with`` block ends is the matrix. Let go of
+        it then (``del``): it can be a mapped file, which Windows does not let the writer replace or delete before."""
+        self._check_open()
         check_name(name)
         period = period or ALL
         check_name(period)
         if any(e.name == name and e.period == period for e in self.entries):
             raise DataError(f"skim {name}/{period} added twice")
-        fname = f"{name}__{period}.npy"
-        self.entries.append(Entry(name, period, fname, source))
-        return np.lib.format.open_memmap(self.scratch / fname, mode="w+", dtype=np.float32, shape=self.shape)
+        entry = Entry(name, period, f"{name}__{period}.npy", source)
+        self.entries.append(entry)
+        if self.shape[0] * self.shape[1] * 4 <= SMALL:
+            entry.cells = np.zeros(self.shape, np.float32)
+            yield entry.cells
+        else:
+            cells = np.lib.format.open_memmap(self.scratch / entry.file, mode="w+", dtype=np.float32, shape=self.shape)
+            yield cells
+            cells.flush()
+
+    def _check_open(self) -> None:
+        """Stop when this writer has ended, or another has since written the store: matrices would be missing from it."""
+        if not self.scratch.is_dir():
+            raise DataError(
+                f"{self.folder}: this writer of skims is closed. Add every matrix inside its `with` block, and write a "
+                "store with one writer at a time"
+            )
+
+    def _check_case(self) -> None:
+        """Stop when two matrices differ in name only by case, on a disk that takes the names of their files for the same."""
+        if not self.scratch.with_name(self.scratch.name.upper()).is_dir():
+            return
+        seen: dict[str, Entry] = {}
+        for e in self.entries:
+            first = seen.setdefault(e.file.lower(), e)
+            if first is not e:
+                raise DataError(
+                    f"{self.folder}: the skims {first.name}/{first.period} and {e.name}/{e.period} have names that differ only "
+                    "in case, which this disk does not tell apart. Rename one of them"
+                )
+
+    def _cells(self, entry: Entry) -> np.ndarray:
+        """A matrix as it was added, or its codes once it is coded."""
+        return np.load(self.scratch / entry.file, mmap_mode="r") if entry.cells is None else entry.cells
 
     def add(self, name: str, period: str | None, array, source: str | None = None) -> None:
         array = np.asarray(array)
         if array.shape != self.shape:
             raise DataError(f"skim {name}/{period}: shape {array.shape}, store is {self.shape}")
-        t = self.target(name, period, source)
-        t[:] = array
-        t.flush()
-        del t
+        with self.filling(name, period, source) as cells:
+            cells[:] = array
 
     def encode(self, name: str) -> bool:
         """Keep a skim's float32 matrices, all written (flushed and closed), as codes and a table of
@@ -581,14 +617,19 @@ class SkimStoreWriter:
         entries = [e for e in self.entries if e.name == name]
         found = []
         for e in entries:
-            values = _distinct_values(self.scratch / e.file)
+            values = _distinct_values(self._cells(e), e.file)
             if values is None:
                 return False
             found.append(values)
         kind = np.uint8 if max(len(v) for v in found) <= 256 else np.uint16
         for e, values in zip(entries, found):
-            e.values = f"{e.name}__{e.period}__V.npy"
-            _write_codes(self.scratch / e.file, self.scratch / e.values, values, kind)
+            if e.cells is None:
+                e.values = f"{e.name}__{e.period}__V.npy"
+                _write_codes(self.scratch / e.file, self.scratch / e.values, values, kind)
+            else:
+                codes = np.empty(self.shape, kind)
+                _fill_codes(codes, e.cells, values, e.file)
+                e.cells, e.table = codes, values.view(np.float32)
             e.codes, e.distinct = np.dtype(kind).name, len(values)
         return True
 
@@ -625,13 +666,13 @@ class SkimStoreWriter:
         """Append every scratch matrix to ``skims.bin.partial`` (each at a multiple of ALIGN, then
         deleted), then the tables of values (at a multiple of VALUES_ALIGN), and rename it to
         skims.bin. Returns the file's size."""
+        self._check_open()
+        self._check_case()
         partial = self.folder / "skims.bin.partial"
-        tables: list[tuple[Entry, np.ndarray]] = []
         pos = 0
         with open(partial, "wb") as out:
             for e in self.entries:
-                path = self.scratch / e.file
-                cells = np.load(path, mmap_mode="r")
+                cells = self._cells(e)
                 pos = _pad_to(out, pos, ALIGN)
                 e.offset, e.dtype = pos, cells.dtype.name
                 step = _band_rows(cells.shape, cells.dtype.itemsize)
@@ -639,15 +680,19 @@ class SkimStoreWriter:
                     out.write(np.ascontiguousarray(cells[first : first + step]).data)
                 pos += cells.nbytes
                 del cells
-                path.unlink()
+                if e.cells is None:
+                    (self.scratch / e.file).unlink()
                 if e.values:
-                    tables.append((e, np.load(self.scratch / e.values)))
+                    e.table = np.load(self.scratch / e.values)
                     (self.scratch / e.values).unlink()
-            for e, table in tables:
-                pos = _pad_to(out, pos, VALUES_ALIGN)
-                e.values_offset = pos
-                out.write(table.data)
-                pos += table.nbytes
+                e.cells = None
+            for e in self.entries:
+                if e.table is not None:
+                    pos = _pad_to(out, pos, VALUES_ALIGN)
+                    e.values_offset = pos
+                    out.write(e.table.data)
+                    pos += e.table.nbytes
+                    e.table = None
             out.flush()
             os.fsync(out.fileno())
         os.chmod(partial, 0o644)
@@ -685,16 +730,15 @@ def _band_rows(shape: tuple[int, ...], itemsize: int) -> int:
     return max(1, (32 << 20) // max(1, shape[1] * itemsize))
 
 
-def _distinct_values(path: Path) -> np.ndarray | None:
-    """The distinct values of the float32 matrix at `path` as bit patterns, sorted, or None when
+def _distinct_values(cells: np.ndarray, name: str) -> np.ndarray | None:
+    """The distinct values of a float32 matrix as bit patterns, sorted, or None when
     there are more than MAX_CODES. Cells are compared by bit pattern, so -0.0, every NaN payload
     and infinity are values of their own and come back exactly. Reads one band at a time; a band's
     values come from one sort (NumPy's vectorised sort is several times faster than `np.unique`,
     which sorts and then copies twice more)."""
-    source = np.load(path, mmap_mode="r")
-    if source.dtype != np.float32 or source.ndim != 2:
-        raise DataError(f"{path} is not a float32 matrix")
-    bits = source.view(np.uint32)
+    if cells.dtype != np.float32 or cells.ndim != 2:
+        raise DataError(f"{name} is not a float32 matrix")
+    bits = cells.view(np.uint32)
     found = np.empty(0, dtype=np.uint32)
     step = _band_rows(bits.shape, 4)
     for first in range(0, bits.shape[0], step):
@@ -725,7 +769,7 @@ def _write_codes(path: Path, values_path: Path, found: np.ndarray, kind: type) -
     handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     os.close(handle)
     try:
-        _fill_codes(path, scratch, found, kind)  # both files are closed again: Windows replaces no open one
+        _map_codes(path, scratch, found, kind)  # both files are closed again: Windows replaces no open one
         np.save(values_path, found.view(np.float32))
         os.chmod(scratch, 0o644)
         os.replace(scratch, path)
@@ -734,15 +778,21 @@ def _write_codes(path: Path, values_path: Path, found: np.ndarray, kind: type) -
         raise
 
 
-def _fill_codes(path: Path, scratch: str, found: np.ndarray, kind: type) -> None:
-    """Write the codes of the matrix at `path` to `scratch`, one band at a time, each checked against its cells."""
-    bits = np.load(path, mmap_mode="r").view(np.uint32)
+def _map_codes(path: Path, scratch: str, found: np.ndarray, kind: type) -> None:
+    """Write the codes of the matrix at `path` to `scratch`."""
+    cells = np.load(path, mmap_mode="r")
+    codes = np.lib.format.open_memmap(scratch, mode="w+", dtype=kind, shape=cells.shape)
+    _fill_codes(codes, cells, found, path.name)
+    codes.flush()
+
+
+def _fill_codes(out: np.ndarray, cells: np.ndarray, found: np.ndarray, name: str) -> None:
+    """Fill `out` with the codes of a matrix, one band at a time, each checked against its cells."""
+    bits = cells.view(np.uint32)
     step = _band_rows(bits.shape, 4)
-    out = np.lib.format.open_memmap(scratch, mode="w+", dtype=kind, shape=bits.shape)
     for first in range(0, bits.shape[0], step):
         band = bits[first : first + step]
-        codes = _codes_of(band, found, kind)
+        codes = _codes_of(band, found, out.dtype.type)
         if not (np.take(found, codes) == band).all():
-            raise DataError(f"{path.name}: its codes do not give back its cells")
+            raise DataError(f"{name}: its codes do not give back its cells")
         out[first : first + step] = codes
-    out.flush()

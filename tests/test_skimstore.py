@@ -182,6 +182,53 @@ def test_half_written_store_is_not_a_store(tmp_path):
         SkimStoreWriter(tmp_path / "s", [1, 2])
 
 
+@pytest.mark.parametrize("zones", [2, 129])  # matrices that stay in memory, and big ones, which have files
+def test_a_writer_that_is_closed_takes_no_more_and_leaves_the_store_as_it_is(tmp_path, zones):
+    def writer(folder):
+        return SkimStoreWriter(tmp_path / folder, np.arange(zones), overwrite=True)
+
+    m = np.ones((zones, zones))
+    with writer("whole") as w:
+        w.add("X", "AM", m)
+    with pytest.raises(DataError, match="is closed"):
+        w.add("LATE", "AM", m)  # a line that is not in the block, say
+    with pytest.raises(DataError, match="is closed"):
+        w.close()
+    assert SkimStore(tmp_path / "whole").names() == {"X"}
+
+    with pytest.raises(ZeroDivisionError), writer("failed") as w:
+        w.add("X", "AM", m)
+        raise ZeroDivisionError
+    with pytest.raises(DataError, match="is closed"):
+        w.close()  # which would make a store that lacks what was to come
+    with pytest.raises(DataError, match="not a skim store"):
+        SkimStore(tmp_path / "failed")
+
+    older = writer("two")
+    older.add("OLD", "AM", m)
+    with writer("two") as w:
+        w.add("NEW", "AM", m)
+    with pytest.raises(DataError, match="one writer at a time"):
+        older.close()
+    assert SkimStore(tmp_path / "two").names() == {"NEW"}
+
+
+@pytest.mark.parametrize("zones", [2, 129])  # matrices that stay in memory, and big ones, which have files
+def test_names_that_differ_only_in_case_need_a_disk_that_tells_them_apart(tmp_path, zones):
+    (tmp_path / "probe").touch()
+    w = SkimStoreWriter(tmp_path / "s", np.arange(zones))
+    for number, name in enumerate(("TIME", "time")):
+        w.add(name, "AM", np.full((zones, zones), number))
+    if (tmp_path / "PROBE").exists():  # as on Windows and most Macs
+        with pytest.raises(DataError, match="TIME/AM and time/AM have names that differ only in case"):
+            w.close()
+        with pytest.raises(DataError, match="not a skim store"):
+            SkimStore(tmp_path / "s")
+    else:
+        store = SkimStore(w.close())
+        assert [store.matrix(name, "AM")[0, 1] for name in ("TIME", "time")] == [0, 1]
+
+
 def test_writer_refuses_bad_shapes_names_and_duplicate_zones(tmp_path):
     w = SkimStoreWriter(tmp_path / "s", [1, 2])
     with pytest.raises(DataError, match="shape"):
@@ -400,19 +447,20 @@ def _store_files(folder):
     return files, manifest
 
 
-def test_converting_in_several_processes_makes_the_same_store_as_one(omx, tmp_path):
+@pytest.mark.parametrize("zones", [6, 150])  # small matrices stay in memory, and each big one gets a file
+def test_converting_in_several_processes_makes_the_same_store_as_one(tmp_path, zones):
     """`workers=2` in a script with no `__main__` guard (`multiprocessing`'s spawn would run it again):
     the same files and manifest as `workers=1`, with matrices of two OMX files in the manifest's order."""
     import subprocess
     import sys
 
-    path, mats, zones = omx
     rng = np.random.default_rng(1)
-    other = _write_omx(
-        tmp_path / "more.omx",
-        {"CAR_TIME__EV": rng.uniform(1, 60, (6, 6)), "FARE__AM": np.round(rng.uniform(0, 8, (6, 6)), 2)},
-        zones,
-    )
+    times = {f"CAR_TIME__{p}": rng.uniform(1, 60, (zones, zones)) for p in ("AM", "PM", "EV")}
+    fares = {f"{name}__AM": np.round(rng.uniform(0, 8, (zones, zones)), 2) for name in ("PT_FARE", "FARE")}
+    mats, ids = {**times, **fares, "DIST": rng.uniform(0.5, 30, (zones, zones))}, np.arange(zones) * 3 + 11
+    first = ("CAR_TIME__AM", "CAR_TIME__PM", "DIST", "PT_FARE__AM")
+    path = _write_omx(tmp_path / "skims.omx", {k: mats[k] for k in first}, ids)
+    other = _write_omx(tmp_path / "more.omx", {k: mats[k] for k in mats if k not in first}, ids)
     convert_omx([path, other], tmp_path / "one", workers=1)
     script = tmp_path / "convert.py"
     script.write_text(

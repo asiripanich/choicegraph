@@ -27,6 +27,9 @@ can change between releases, and no compatibility shims are kept.
   needs the right to make symbolic links.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
+- **Converting the skims of a small region takes a Mac under a second, not 25** (826 matrices of 25 zones). A matrix of up to 128 zones stays in
+  memory until the store is written, where it had up to three files of its own on the way. The store is the same byte for byte, and bigger matrices
+  are converted as before. In Python, `SkimStoreWriter.filling`, a `with` block, is in place of `SkimStoreWriter.target`.
 
 ## 0.3.1 (2026-12-27)
 

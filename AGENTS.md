@@ -127,7 +127,8 @@ of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_m
 A test that needs a tiny project of its own writes it with `write_project` (`tests/projects.py`); one that several test files run is a module
 `tests/<name>_project.py`, and `citydata.add_step` puts one more step in a copy of the city. No test module imports another
 (`tests/test_layout.py`): what two of them share is in a helper module (`citydata.py`, `blockdata.py`, `toy_models.py`, `kerneldata.py` for the
-compiled kernels) or a fixture of `tests/conftest.py`.
+compiled kernels) or a fixture of `tests/conftest.py`. Slow tests that share a module fixture which runs a whole model are marked `xdist_group` with one name, so that one
+core runs them all and the fixture is made once.
 
 ## Map
 
