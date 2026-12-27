@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Households in the browser app: "Sampled" names the zones a run drew for a choice**, and each button that shades the map of a choice of a
+  place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.
 - **The MTC loop examples have a map.** The Households tab of `choicegraph ui` draws the zones of `examples/mtc_small` and `examples/mtc_region`.
   `benchmarks/aequilibrae/zone_shapes.py` downloads their shapes from MTC and makes the file that `map:` names; `choicegraph lint
   examples/mtc_small` shows the command.
