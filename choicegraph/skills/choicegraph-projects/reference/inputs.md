@@ -142,6 +142,8 @@ or `project`, and gets that folder. With no `file:`, `table` is `None` and the f
 makes the table. The project's [`data:`](packages.md#projects) function, if it
 has one, runs after `inputs:`. It may add rows for every household of a file: those of a household that
 the run's `sample:`, or a process of `--workers`, does not hold are left out, as the rows of a file are.
+With `--workers` it may find a part of the households in the tables, so work out a mean or a total over all of them in the
+`python:` function of their file, which always gets the whole table.
 A row that it makes for some households only, such as the lodger of a household, takes its key from the row it is for, above
 every key of the file: `10**9 + household_id`. With `world.new_keys`, which counts on from the file's last key, two processes
 of `--workers` that each number the lodgers of their own households would give one key twice, and the run stops.

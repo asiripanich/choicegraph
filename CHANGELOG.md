@@ -146,6 +146,8 @@ can change between releases, and no compatibility shims are kept.
   parent's table and `bus` keeps its fare. That is allowed, as a new key can be meant, and lint now asks "did you mean 'bus'?".
 - **A `null` that takes nothing out is refused**, in `inputs:` and `coefficients:` as it was in `steps:`. With a misspelt name (`persosn: null`) the setting
   of the project that yours extends stayed, and nothing said so.
+- **The docs say what a Python step gets when it works out a mean, a total or a rank of all the households in a run in blocks**: that of its own block. Work
+  it out in the `python:` function of the input, which gets the whole table ([Blocks and chunks](docs/models/write-your-own-step.md#5-blocks-and-chunks)).
 
 ## 0.3.1 (2026-12-27)
 

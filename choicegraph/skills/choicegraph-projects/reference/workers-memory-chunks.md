@@ -167,3 +167,6 @@ must bind every row at once says why in the `all_at_once` column of steps.csv.
 Every draw depends only on the seed, the step and the chooser. So any number of blocks, any number of workers and any
 chunk size give the same choices (on 50,000 MTC households, 0 of 3,026,371 differ between one piece and 4 workers).
 Sums such as trip totals can differ in the last digit, from the order blocks are added.
+
+One thing can change them: a Python step of your own that works out a number from all the households, such as their mean income,
+gets that of its block. [Where to work it out instead](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks).
