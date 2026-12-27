@@ -418,6 +418,7 @@ So a rare choice needs a far larger survey than a common one:
 
 ## Does anything hold this shift?
 
+
 A calibration can meet every target and still find the wrong number, when the targets would be met as well with another one. So
 at the end `newton` measures how far each shift **could be off**: how far it could go, the other shifts making up for it, before
 the target rows came out one tolerance further off. The report and `shifts.csv` say it for every shift, and `calibrate` warns of
