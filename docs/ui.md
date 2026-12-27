@@ -480,6 +480,10 @@ The **Households** tab follows one household of a saved run through its day, and
 at a few before you trust the totals of a run, when you look for a fault in a model, or when you explain a result to someone who is
 no modeller. All these people are simulated.
 
+```{raw} html
+:file: _generated/showcase/video-households.html
+```
+
 There is nothing to switch on: the tab reads the tables of the run and its [choice log](concepts/choice-log.md).
 [The demo](demo.md) has nine households to click through. The family in these pictures lives in The Gap, a suburb in the west of
 Brisbane. It is from an earlier run of [our example](brisbane.md), so yours has other people.
