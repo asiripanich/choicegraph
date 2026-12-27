@@ -13,7 +13,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
   files are wrong), `DataError` (its data is), `Declarations` (the tables, links and packages of the project, which a check of settings is given).
 - Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `TAP`, `combine`,
   `extension_model`, `Layout` (a run's folder, or the save of a block of one).
-- Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
+- Draw: `RandomStreams`, `StepStream`, `alt_keys`, `error_terms`, `pick`, `pick_counts`, `pick_with_errors`.
 - Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `Evaluator`, `DataContext`, `check_bind`,
   `as_coef_table`, `logsumexp`, `softmax`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
@@ -63,7 +63,7 @@ from .expressions import apply_numpy
 from .kept_logsums import KeptLogsums
 from .narrow import widen
 from .omx import write_omx
-from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
+from .rng import RandomStreams, StepStream, alt_keys, error_terms, pick, pick_counts, pick_with_errors
 from .schema import BOOL, INT, STR, described, obj
 from .shadow import ShadowPrices
 from .spec import ChoiceModel
@@ -114,6 +114,7 @@ __all__ = [
     "combine",
     "compile_model",
     "described",
+    "error_terms",
     "expected",
     "extension_model",
     "key_text",

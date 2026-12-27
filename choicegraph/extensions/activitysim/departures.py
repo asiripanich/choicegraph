@@ -32,11 +32,12 @@ cut to the window, and no trip fails.
 from __future__ import annotations
 
 from contextvars import ContextVar
+from typing import NamedTuple
 
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, never, positions
+from choicegraph.extend import ChoiceResult, Kind, Larger, SpecError, never, positions
 
 from . import settings
 
@@ -54,21 +55,49 @@ def options(model, given, decl) -> dict:
 
 
 def departures(step, model, compiled):
+    trips = legs(step)
+    if not trips.height:
+        return None
+    hours, _P, _rows = _depart(step, model, compiled, trips)
+    keys = trips["trip_id"].to_numpy()
+    leave, prob = hours.hour.astype(np.int64), hours.prob.astype(np.float64)
+    return ChoiceResult(
+        model.name,
+        model.choosers,
+        keys,
+        leave,
+        prob,
+        np.zeros(len(keys)),
+        np.ones(len(keys)),
+        "micro",
+    )
+
+
+class Hours(NamedTuple):
+    """What each trip drew, in the trips' order, and the window it drew in."""
+
+    hour: np.ndarray
+    prob: np.ndarray
+    earliest: np.ndarray
+    latest: np.ndarray
+    scaled: np.ndarray  # whether the shares of its window were scaled to 1
+
+
+def _depart(step, model, compiled, trips, some: bool = False) -> tuple[Hours, np.ndarray, np.ndarray]:
+    """(the hours of these trips, of whole tours; the shares they drew from; each trip's row of them, -1 for a trip that
+    draws no hour). some: they are not all the trips."""
     where = f"{model.name} (kind activitysim.departures)"
     opts = step.options
     if model.prepare is None or model.prepare.lookup is None:
         raise SpecError(f"{where}: the spec is a probabilities: table, one column per hour")
-    trips = legs(step)
-    if not trips.height:
-        return None
     hours = opts["first_hour"] + np.arange(len(model.alternative_names))
     if opts["relative"]:
-        depart = relative(step, model, trips, hours, where)
-        return _result(model, trips, depart)
+        return relative(step, model, trips, hours, where)
 
     # the table's row for every trip that draws (the spec's filter: picks them)
     id_parts, P_parts = [], []
-    for bound in step.model_chunks(compiled, model):  # a chunk of the trips at a time, each prepared as it is bound
+    of = step.table(model.choosers).filter(pl.col("tour").is_in(trips["tour"].implode())) if some else None
+    for bound in step.model_chunks(compiled, model, of):  # a chunk of the trips at a time, each prepared as it is bound
         id_parts.append(np.asarray(bound.ids).astype(np.int64))
         P_parts.append(np.asarray(bound.probabilities(), dtype=np.float64))
         del bound
@@ -84,27 +113,46 @@ def departures(step, model, compiled):
     rows = np.full(trips.height, -1)  # each trip's row of P, -1 for the trips that do not draw
     rows[positions(trips["trip_id"].to_numpy(), ids)] = np.arange(len(ids))
 
-    depart = schedule(trips, P, rows, hours, opts["max_iterations"], step.streams, model.name)
-    return _result(model, trips, depart)
+    return schedule(trips, P, rows, hours, opts["max_iterations"], step.streams, model.name), P, rows
 
 
-def _result(model, trips, depart) -> ChoiceResult:
-    keys = trips["trip_id"].to_numpy()
-    leave, prob = depart[0].astype(np.int64), depart[1].astype(np.float64)
-    return ChoiceResult(
-        model.name,
-        model.choosers,
-        keys,
-        leave,
-        prob,
-        np.zeros(len(keys)),
-        np.ones(len(keys)),
-        "micro",
+def again(step, model, compiled, keys):
+    """Each trip among the hours that the trips around it left open, which the tours of these trips draw again; a trip
+    that draws none has one hour."""
+    trips = legs(step, keys)
+    if not trips.height:
+        return
+    hours, P, rows = _depart(step, model, compiled, trips, some=keys is not None)
+    if keys is not None:
+        asked = trips["trip_id"].is_in(keys.implode()).to_numpy()
+        trips, rows, hours = trips.filter(pl.Series(asked)), rows[asked], Hours(*(a[asked] for a in hours))
+    relative, J = step.options["relative"], len(model.alternative_names)
+    options = np.arange(J) + step.options["first_hour"]
+    if relative:
+        options = hours.earliest.astype(np.int64)[:, None] + options
+    drew = (rows >= 0) & (hours.prob > 0)
+    shares = np.zeros((trips.height, J))
+    shares[drew] = P[rows[drew]]
+    if not relative:
+        shares[drew] *= _inside(options, hours.earliest[drew], hours.latest[drew])
+    shares[~drew] = hours.hour[~drew, None] == (options[~drew] if relative else options)
+    left = shares.sum(axis=1)
+    chance = np.where(drew, np.where(hours.scaled, 1.0, left), hours.prob)
+    some = left > 0  # a trip may leave at an hour the table has no column for
+    names = model.prepare.lookup.columns
+    key = step.key(model.choosers)
+    given = pl.DataFrame({key: trips["trip_id"], **dict(zip(names, shares.T, strict=True))}).filter(pl.Series(some))
+    rows = given.join(step.table(model.choosers), on=key, how="left", maintain_order="left")
+    bound = compiled.bind(
+        step.snapshot.context(model.choosers, choosers=rows, table=step.table), rows, apply_filter=False
+    )
+    yield bound.within(
+        Larger(errors=lambda stream: None, chance=chance[some], options=options[some] if relative else options)
     )
 
 
-def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray]:
-    """Each trip's hour and probability in relative mode, in the trips' order: one draw a trip, round by round."""
+def relative(step, model, trips, offsets, where) -> tuple[Hours, np.ndarray, np.ndarray]:
+    """What _depart gives, in relative mode: one draw a trip, round by round."""
     decl = step.declarations
     key = decl.entities["trips"].key
     table = step.table("trips")
@@ -116,12 +164,15 @@ def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray
     hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
     u = step.streams.step(f"{model.name}.i1")
     columns = list(model.prepare.lookup.columns)
+    shares, rows = np.zeros((int((~fixed).sum()), len(offsets))), np.full(len(ids), -1)
+    rows[~fixed] = np.arange(len(shares))
 
     def draw(sel):
         df = pl.DataFrame({key: ids[sel], "earliest": earliest[sel], "latest": latest[sel]})
         df = df.join(table.drop("earliest", "latest", strict=False), on=key, how="left", maintain_order="left")
         df = df.with_columns(pl.col(key).cast(table.schema[key]))
         P = step.prepare(model, df).columns(columns).select(columns).to_numpy().astype(np.float64)
+        shares[rows[sel]] = P
         r = u.uniform(ids[sel])[:, 0]
         j = (np.cumsum(P, axis=1) <= r[:, None]).sum(axis=1)
         if (j >= P.shape[1]).any():
@@ -153,7 +204,7 @@ def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray
             if sel.size:
                 draw(sel)
                 later(sel, direction & ~fixed, r)
-    return hour, prob
+    return Hours(hour, prob, earliest, latest, np.zeros(len(ids), dtype=bool)), shares, rows
 
 
 def reads(model, options) -> list[str]:
@@ -163,16 +214,26 @@ def reads(model, options) -> list[str]:
     return [*(f"tours.{c}" for c in tours), *(f"trips.{c}" for c in trips)]
 
 
-KIND = Kind(run=departures, options=options, reads=reads, meets=never, micro="each trip leaves after the one before")
+KIND = Kind(
+    run=departures,
+    options=options,
+    reads=reads,
+    meets=never,
+    again=again,
+    micro="each trip leaves after the one before",
+)
 
 
-def legs(step) -> pl.DataFrame:
+def legs(step, keys=None) -> pl.DataFrame:
     """trip_id, tour, outbound, trip_num, trip_count, tour_hour, earliest, latest, fixed:
-    each trip with the hours its tour allows (ActivitySim's set_tour_hour)."""
+    each trip with the hours its tour allows (ActivitySim's set_tour_hour). keys: only the tours of these trips."""
     decl = step.declarations
     tkey = decl.entities["tours"].key
     tours = step.table("tours", small=True)  # as stored: the columns below are the ones the trips are given
     trips = step.table("trips", small=True)
+    if keys is not None:
+        asked = trips.filter(pl.col(decl.entities["trips"].key).is_in(keys.implode()))["tour"]
+        trips = trips.filter(pl.col("tour").is_in(asked.implode()))
     if "school_escort" in trips.columns:  # activitysim.school_escort_trips gave these their hour
         trips = trips.filter(~pl.col("school_escort").fill_null(False))
     trips = trips.select(
@@ -208,21 +269,24 @@ def legs(step) -> pl.DataFrame:
     )
 
 
-def schedule(trips, P, rows, hours, max_iterations, streams, name) -> tuple[np.ndarray, np.ndarray]:
-    """Each trip's hour and probability, in the trips' order: ActivitySim's iterations over
+def schedule(trips, P, rows, hours, max_iterations, streams, name) -> Hours:
+    """Each trip's hour and probability, with the window it drew in, in the trips' order: ActivitySim's iterations over
     failed directions. rows[i] is trip i's row of P (-1: it does not draw)."""
     n = trips.height
-    hour_out, prob_out = np.zeros(n, dtype=np.int64), np.zeros(n)
+    out = Hours(np.zeros(n, dtype=np.int64), np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n, dtype=bool))
     done = np.zeros(n, dtype=bool)
     todo = trips.with_row_index("pos")
     for it in range(1, max_iterations + 1):
         last = it == max_iterations
         pos = todo["pos"].to_numpy()
-        hour, prob = _iteration(todo, P, rows[pos], hours, streams.step(f"{name}.i{it}"), last)
-        bad = todo.filter(pl.Series(np.isnan(hour))).select("tour", "outbound").unique()
+        got = _iteration(todo, P, rows[pos], hours, streams.step(f"{name}.i{it}"), last)
+        failed = np.isnan(got.hour)
+        bad = todo.filter(pl.Series(failed)).select("tour", "outbound").unique()
         again = todo.join(bad, on=["tour", "outbound"], how="semi")
-        keep = ~np.isnan(hour) & (last | ~np.isin(pos, again["pos"].to_numpy()))
-        hour_out[pos[keep]], prob_out[pos[keep]], done[pos[keep]] = hour[keep].astype(np.int64), prob[keep], True
+        keep = ~failed & (last | ~np.isin(pos, again["pos"].to_numpy()))
+        for whole, part in zip(out, got, strict=True):
+            whole[pos[keep]] = part[keep]
+        done[pos[keep]] = True
         todo = again.select(
             "pos", "trip_id", "tour", "outbound", "trip_num", "trip_count", "tour_hour", "earliest", "latest", "fixed"
         )
@@ -231,7 +295,7 @@ def schedule(trips, P, rows, hours, max_iterations, streams, name) -> tuple[np.n
     if not done.all():
         missing = trips["trip_id"].to_numpy()[~done]
         raise SpecError(f"{name}: {missing.size} trips found no hour to leave (e.g. {missing[:5].tolist()})")
-    return hour_out, prob_out
+    return out
 
 
 def _neighbours(tour: np.ndarray, out: np.ndarray, num: np.ndarray) -> np.ndarray:
@@ -248,15 +312,14 @@ def _neighbours(tour: np.ndarray, out: np.ndarray, num: np.ndarray) -> np.ndarra
     return nxt
 
 
-def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
-    """One pass of ActivitySim's run_trip_scheduling over these trips: each trip's hour
-    (nan where it failed) and its probability."""
+def _iteration(trips, P, rows, hours, u, last) -> Hours:
+    """One pass of ActivitySim's run_trip_scheduling over these trips: each trip's hour is nan where it failed."""
     t = {c: trips[c].to_numpy() for c in trips.columns}
     n = trips.height
     ids, out, fixed = t["trip_id"].astype(np.int64, copy=False), t["outbound"].astype(bool), t["fixed"].astype(bool)
     num, count = t["trip_num"].astype(np.int64, copy=False), t["trip_count"].astype(np.int64, copy=False)
     earliest, latest = t["earliest"].astype(np.float64), t["latest"].astype(np.float64)
-    hour, prob = np.full(n, np.nan), np.zeros(n)
+    hour, prob, scaled = np.full(n, np.nan), np.zeros(n), np.zeros(n, dtype=bool)
     hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
     nxt = _neighbours(t["tour"].astype(np.int64, copy=False), out, num)
     prow = rows
@@ -264,10 +327,11 @@ def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
     def draw(sel, first, adjust):
         if not sel.size:
             return
-        p = P[prow[sel]] * ((hours >= earliest[sel, None]) & (hours <= latest[sel, None]))  # nan window: none
+        p = P[prow[sel]] * _inside(hours, earliest[sel], latest[sel])
         if first:  # the first trip drawn in a direction: its window's shares scaled to 1
             s = p.sum(axis=1, keepdims=True)
             p = np.divide(p, s, out=np.zeros_like(p), where=s > 0)
+            scaled[sel] = True
         r = u.uniform(ids[sel])[:, 0]
         j = (np.cumsum(p, axis=1) <= r[:, None]).sum(axis=1)  # past the last column: the trip fails
         ok = j < len(hours)
@@ -306,4 +370,9 @@ def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
             sel = sched[num[sched] == count[sched] - r]
             draw(sel, r == lo, latest)
             pass_on(sel, latest, num == 1)
-    return hour, prob
+    return Hours(hour, prob, earliest, latest, scaled)
+
+
+def _inside(hours, earliest, latest) -> np.ndarray:
+    """(trips, hours): whether each hour is in the trip's window; none where an end of it is nan."""
+    return (hours >= earliest[:, None]) & (hours <= latest[:, None])
