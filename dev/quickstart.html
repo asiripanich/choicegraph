@@ -399,9 +399,9 @@ compiling the models' kernels.</p>
 </div>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/getting-started.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/getting-started.mp4" aria-label="Video: Getting started, 3:02"></video>
-<figcaption><strong>Video, 3:02.</strong> Install it, run a model, read the results and try a change. Recorded with choicegraph 0.1.0; the voice is computer-generated,
-and every sentence is also on screen. <strong>Note:</strong> a new project has every file of the starter in it, for you to change. <a href="videos.html">All videos</a></figcaption>
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/8b123a9422e5c7336ec3f9d90b6ec69420333ff7/videos/getting-started.mp4" aria-label="Video: Getting started, 3:22"></video>
+<figcaption><strong>Video, 3:22.</strong> Install it, run a model, follow a household through its day on a map, and try a change. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p>You need Python 3.11 or newer (see <a class="reference internal" href="install.html"><span class="std std-doc">Install</span></a>).</p>
 <section id="install-and-make-a-project">
@@ -516,6 +516,21 @@ line of a mistake. Put the project in Git first, and <code class="docutils liter
 Take the <code class="docutils literal notranslate"><span class="pre">#</span> </code> off a line to use it, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> says what it goes over.</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--extends</span> <span class="pre">mtc</span></code> makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes (<a class="reference internal" href="cli.html#hold-only-what-you-change"><span class="std std-ref">which one to use</span></a>).</p>
+<section id="ask-what-if">
+<h3>Ask what if<a class="headerlink" href="#ask-what-if" title="Link to this heading">¶</a></h3>
+<p>To see what a change does, keep it in a <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a>: a small file with only what differs from the base. This one, <code class="docutils literal notranslate"><span class="pre">scenarios/slower_walking.yaml</span></code>,
+makes people walk more slowly:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">people walk at 2.5 miles an hour, not 3</span>
+<span class="nt">constants</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">walkSpeed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2.5</span>
+</pre></div>
+</div>
+<p>Run it, and compare it with the base run:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--sample</span> <span class="m">1000</span> <span class="na">--scenario</span> slower_walking
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> slower_walking
+</pre></div>
+</div>
+</section>
 </section>
 <section id="bigger-runs">
 <h2>Bigger runs<a class="headerlink" href="#bigger-runs" title="Link to this heading">¶</a></h2>
@@ -595,7 +610,10 @@ runs four blocks at once. See <a class="reference internal" href="workers-memory
 <li><a class="reference internal" href="#see-it-on-a-map">See it on a map</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#make-it-yours">5. Make it yours</a></li>
+<li><a class="reference internal" href="#make-it-yours">5. Make it yours</a><ul>
+<li><a class="reference internal" href="#ask-what-if">Ask what if</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#bigger-runs">Bigger runs</a></li>
 <li><a class="reference internal" href="#next">Next</a></li>
 </ul>
