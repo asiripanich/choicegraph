@@ -32,6 +32,9 @@ can change between releases, and no compatibility shims are kept.
   have done that, run again.
 - **Two-zone skims are made again when `pair_skims:` or `ignore_skims:` changes**, as in the SANDAG project (`pairs` and `ignore` of
   `write_two_zone_store`). The run went on reading the skims as they were first made, and nothing said so.
+- **`where: worker` works on a column that holds 0 and 1**, as a CSV often has it: in a summary, in a calibration's targets worked out
+  from a survey, and as `firms[relocating]` in a choice among entities. It stopped with an error from Polars, while a model's
+  `filter:` took it.
 
 ## 0.3.1 (2026-12-27)
 

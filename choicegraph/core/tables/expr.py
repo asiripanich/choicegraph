@@ -335,3 +335,13 @@ def to_polars(
         raise SpecError(f"unsupported expression {ast.unparse(n)!r}")
 
     return go(tree)
+
+
+def condition(
+    tree: ast.AST,
+    skims=None,
+    schema: Mapping[str, pl.DataType] | None = None,
+    constants: "Constants | None" = None,
+) -> pl.Expr:
+    """`to_polars` of a formula that says which rows to keep: a column of 0 and 1 says it as one of true and false does."""
+    return to_polars(tree, skims, schema, constants).cast(pl.Boolean)
