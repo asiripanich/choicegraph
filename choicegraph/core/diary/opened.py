@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
 
@@ -79,6 +79,19 @@ class OpenRun:
         if not part._keys(HOUSEHOLDS).len():
             raise SpecError(f"{self.folder.name} has no household {key}")
         return part
+
+    def homes(self, keys: Sequence[int]) -> dict[int, int]:
+        """The zone that each of these households lives in, of those that have one."""
+        found = pl.DataFrame({"household": pl.Series(keys, dtype=pl.Int64), "at": pl.Series(keys, dtype=pl.Int64)})
+        table = HOUSEHOLDS
+        for name in self.tables.home:
+            link = self.decl.link(table, name)
+            own, to = (self.columns.stored(table, column) for column in (self.decl.entities[table].key, name))
+            if link is None or own is None or to is None:
+                return {}
+            rows = pl.DataFrame({"at": own.cast(pl.Int64), "to": to.cast(pl.Int64)})
+            found, table = found.join(rows, on="at").select("household", pl.col("to").alias("at")), link.target
+        return dict(found.drop_nulls().iter_rows()) if self.tables.home else {}
 
     def rows(
         self, part: Project, table: str, derived: Iterable[str] = (), notes: list[str] | None = None

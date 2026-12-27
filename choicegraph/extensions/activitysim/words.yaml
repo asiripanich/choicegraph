@@ -52,6 +52,42 @@ steps:
   trip_distances: Looks up how far each trip goes, by the mode it uses.
   write_tables: Writes the final tables of the run, with ActivitySim's column names.
 
+# The question that each choice of a step answers, for the Households screen.
+asks:
+  workplace_location: Where to work
+  school_location: Where to go to school
+  auto_ownership: How many cars to own
+  work_from_home: Work at home for good, or go in
+  telecommute_frequency: How often to work at home
+  free_parking: Free parking at work, or not
+  vehicle_type_choice: What kind of car it is
+  cdap: What kind of day to have
+  mandatory_tour_frequency: How often to go to work or school
+  mandatory_tour_scheduling_work: When to leave for work and come back
+  mandatory_tour_scheduling_school: When to leave for school and come back
+  school_escorting_outbound: Who takes the children to school
+  school_escorting_inbound: Who brings the children home
+  school_escorting_outbound_cond: Who takes the children, now that the way home is known
+  joint_tour_frequency: What to do together
+  joint_tour_composition: Who it is for
+  joint_tour_participation: Come along, or not
+  joint_tour_destination: Where to go together
+  joint_tour_scheduling: When to go together
+  non_mandatory_tour_frequency: What else to go out for
+  non_mandatory_tour_destination: Where to go
+  non_mandatory_tour_scheduling: When to go
+  vehicle_allocation: Which car to take
+  tour_mode_choice: How to get there
+  atwork_subtour_frequency: Go out during work, or not
+  atwork_subtour_destination: Where to go from work
+  atwork_subtour_scheduling: When to go out from work
+  atwork_subtour_mode_choice: How to get there from work
+  stop_frequency: How many stops on the way
+  trip_purpose: What the stop is for
+  trip_destination: Where to stop
+  trip_scheduling: Which hour to leave
+  trip_mode_choice: How to make this trip
+
 # Alternatives, nests and the values of keys, in the order they are listed.
 names:
   work: Work

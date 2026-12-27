@@ -162,6 +162,22 @@ class Board:
                 continue  # it is not finished, or not a run
         return out
 
+    def singles(self) -> list[dict]:
+        """The runs that keep their tables, as `runs` has them, to look at one of them: a folder of seeds is each of its seeds,
+        NAME/seed_K. The newest comes first."""
+        out = []
+        for about in self.runs():
+            if about["filters"] and about["kind"] == SEEDS:
+                each = (r.folder.name for r in self._run(about["name"]).each.values())
+                out += [{**about, "name": f"{about['name']}/{name}", "kind": RUN} for name in each]
+            elif about["filters"]:
+                out.append(about)
+        return sorted(out, key=lambda about: str(about["ended"] or ""), reverse=True)
+
+    def folder(self, name: str) -> Path:
+        """Where the run of this name is; of several, the first."""
+        return self._run(name).first.folder
+
     def view(
         self,
         base: str,

@@ -16,6 +16,9 @@
                              the report of a calibration (calibration.py)
     GET /api/dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Compare screen
     GET /api/dashboard/...   runs, reading, columns, values, rows, spread, beside: what else that screen asks (dashboard.py)
+    GET /api/households?run=&sort=&page=   the households of a saved run, a page of them, for the Households screen (households.py)
+    GET /api/household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
+    GET /api/map?run=        where the run's zones are, and what they are called
     POST /api/dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST /api/dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
@@ -49,7 +52,7 @@ from urllib.parse import parse_qs, urlparse
 from ..core.lint.render import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
 from ..errors import ChoicegraphError, SpecError
-from . import dashboard
+from . import dashboard, households
 from .workspace import Workspace
 
 STATIC = Path(__file__).parent / "static"
@@ -73,6 +76,7 @@ class App(ThreadingHTTPServer):
         super().__init__((HOST, port), Handler)
         self.workspace = workspace
         self.dashboard = dashboard.Dashboard(workspace)
+        self.households = households.Households(self.dashboard)
         self.token = token or secrets.token_urlsafe(24)
 
     @property
@@ -202,6 +206,8 @@ class Handler(BaseHTTPRequestHandler):
                 found = dashboard.ask(self.server.dashboard, route.partition("/")[2], query)
                 if found is not None:
                     return self._json(found)
+            if (said := households.ask(self.server.households, route, query)) is not None:
+                return self._json(said)
         except ChoicegraphError as exc:  # a run that cannot be read: the page says why
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:

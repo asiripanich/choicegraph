@@ -1,0 +1,28 @@
+# Plain words for the browser app (`choicegraph ui`) that hold for this example alone. The rest are in the extension's
+# words.yaml.
+steps:
+  work_from_home: Each worker works at home for good, or has a workplace.
+  telecommute_frequency: Each worker with a workplace chooses how many days a week to work at home.
+
+names:
+  WALK_TRANSIT: Bus, train or ferry
+  PARK_RIDE: Park and ride
+  KISS_RIDE: Dropped off at a station
+  SCHOOL_BUS: School bus
+  RIDEHAIL: Taxi or ride-hail
+  work_at_home: At home
+  work_away_from_home: Goes in
+  No_Telecommute: Never
+  1_day_week: 1 day a week
+  2_days_week: 2 days a week
+  3_days_week: 3 days a week
+  4_days_week: 4 days a week
+
+codes:
+  composition:
+    adults: Adults only
+    children: Children only
+    mixed: Adults and children
+
+data:
+  od.CAR_DIST: Kilometres to the zone
