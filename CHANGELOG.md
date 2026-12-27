@@ -73,6 +73,8 @@ can change between releases, and no compatibility shims are kept.
   it out in the `python:` function of the input, which gets the whole table ([Blocks and chunks](docs/models/write-your-own-step.md#5-blocks-and-chunks)).
 - **`explain` answers for a model that chooses in rounds before the households are divided**, such as SANDAG's vehicle type choice, also after a run in
   blocks. It said that a later step had changed the rounds, which none had. A run in blocks that you have needs to run again.
+- **A run of the SANDAG starter in which nobody makes a joint tour goes on**, such as one of a few households or a small block. It stopped at
+  `joint_tour_scheduling` with "cannot write 'Object' datatype". So did any project whose step makes rows with `slots:`.
 
 ## 0.3.1 (2026-12-27)
 

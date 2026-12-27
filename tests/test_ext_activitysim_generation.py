@@ -372,6 +372,18 @@ def test_slots_make_a_row_per_filled_slot_in_slot_order(tmp_path):
     assert set(t["tour_category"]) == {"joint"}
 
 
+def test_slots_that_nobody_fills_leave_columns_of_the_same_types(tmp_path):
+    root = make_slots(tmp_path)
+    data = root / "data.py"
+    nobody = data.read_text().replace('"purpose1": [5, 5, 6]', '"purpose1": [0, 0, 0]')
+    data.write_text(nobody.replace('"purpose2": [0, 5, 5]', '"purpose2": [0, 0, 0]'))
+    cg = choicegraph.open(root)
+    cg.simulate()
+    tours = cg.view("tours")
+    assert tours.height == 0
+    assert tours.schema["composition"] == pl.String  # a column of objects cannot be written to a file
+
+
 @pytest.mark.parametrize(
     "with_, msg",
     [
