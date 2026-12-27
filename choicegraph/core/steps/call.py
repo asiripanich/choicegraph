@@ -34,6 +34,7 @@ from ... import coef_edit
 from ...blank_keys import blank_keys
 from ...engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ...errors import DataError, SpecError
+from ...narrow import widen
 from ...shadow import for_takers
 from ...spec import ChoiceModel
 from ..choices import entity_choice, expected
@@ -135,8 +136,8 @@ class ModelCall:
             p.world.skim_catalog = catalog
 
     @contextlib.contextmanager
-    def _numbers_as_read(self):
-        """For a model that chooses in rounds: the tables on scratch state (Project._scratch), with the numbers of its
+    def _columns_as_read(self):
+        """For a model that chooses in rounds: the tables on scratch state (Project._scratch), with the columns of its
         choosers that a later step wrote again as the model read them (ChoiceLog.read_by)."""
         p, model = self.project, self.spec
         with p._scratch():
@@ -144,14 +145,15 @@ class ModelCall:
             if read is not None:
                 from .step_context import StepContext
 
-                ctx, names = (
-                    StepContext(p, self.package, self.step, "micro"),
-                    [c for c in read.columns if c != self._key],
-                )
-                now = ctx.table(model.choosers, small=True).select(self._key, *names)
-                read = read.unique(self._key, keep="last").join(now, on=self._key, how="semi")  # the last iteration's
-                if read.join(now, on=[self._key, *names], how="anti", nulls_equal=True).height:
-                    ctx.keep_columns(model, read[self._key], {c: read[c] for c in names})
+                ctx = StepContext(p, self.package, self.step, "micro")
+                now = widen(ctx.table(model.choosers, small=True).select(read.columns))
+                was = widen(read.unique(self._key, keep="last"))  # the last iteration's
+                was = now.select(self._key).join(was, on=self._key, how="inner", maintain_order="left")
+                now = now.join(was.select(self._key), on=self._key, how="semi", maintain_order="left")
+                was = was.with_columns(pl.col(c).cast(now.schema[c]) for c, t in was.schema.items() if t == pl.Null)
+                changed = {c: was[c] for c in was.columns if not was[c].equals(now[c])}
+                if changed:
+                    ctx.keep_columns(model, was[self._key], changed)
             yield
 
     def note(self, text: str) -> None:
@@ -194,7 +196,7 @@ class ModelCall:
         found.pop(
             f"{self.spec.choosers} rows", None
         )  # more rows of the chooser table: only the logged ones have their utilities computed
-        if self._replayed:  # what is put back: the windows, from the log's choices (core.steps.replay), and the numbers
+        if self._replayed:  # what is put back: the windows, from the log (core.steps.replay), and the columns
             read = self.project.log.read_by(self.spec.name, self.project.run_id)
             back = set() if read is None else {f"{self.spec.choosers}.{c}" for c in read.columns}
             found = {k: v for k, v in found.items() if not k.endswith(" time windows") and k not in back}
@@ -222,7 +224,7 @@ class ModelCall:
             if self.entity is not None:
                 return entity_choice.inputs(ctx, self.entity, logged)
             if self._replayed:  # rounds prepare their rows a round (and a chunk) at a time (core.steps.replay)
-                with self._numbers_as_read():
+                with self._columns_as_read():
                     rows = ctx.table(model.choosers)
                     data = p.world.snapshot().context(
                         model.choosers, choosers=rows, table=ctx.table, also=model.alternatives_entity

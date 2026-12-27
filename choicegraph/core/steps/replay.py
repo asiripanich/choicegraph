@@ -12,8 +12,9 @@ coefficients then computes utilities for the run's own history, which is what ca
 stopped before the step (run_until) has no choices to replay and is refused; drawing the earlier rounds on scratch state
 was left out.
 
-A later step may have numbered the choosers again (tours, once more of them were made). The numbers that the model read
-are in the log (ChoiceLog.read_by) and are put back first.
+A later step may have written what the model read of its choosers, such as the tours' numbers once more tours were made. The
+columns that the model read are in the log (ChoiceLog.read_by) and are put back first. So are the windows that a step of
+another kind wrote (ChoiceLog.windows_of), such as those of the parents who take a child to school.
 
 What is not put back: a kept column the input data held before the step (it is empty, not as it was), and
 anything else that steps after this one wrote.
@@ -31,6 +32,7 @@ from ...spec import ChoiceModel
 from ..choices import rounds
 from ..choices.choice import Tap, choosing, tapping
 from ..choices.chunks import chunked
+from ..packages.runplan import step_id
 from ..world.log import round_mark
 from .steps import ModelStep
 
@@ -58,7 +60,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any], keys: Any = None) -> lis
     out: list = []
     tap = Tap(see=lambda b: out.append(make(b)), logged=logged)
     mb = p._step_chunk_mb(call.step)
-    with call._skims_as_read(), call._numbers_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb):
+    with call._skims_as_read(), call._columns_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb):
         rounds.rewind(ctx, model, _before(call))
         some = rows if keys is None else rounds.sharing(ctx, model, rows, keys)
         rounds.choose(ctx, model, call.compiled, some)
@@ -83,14 +85,17 @@ def _same_rounds(call: ModelCall, rows: pl.DataFrame) -> None:
     )
 
 
-def _before(call: ModelCall) -> Iterator[ChoiceModel]:
-    """The models that choose in rounds of the steps that ran before this one, in run order."""
+def _before(call: ModelCall) -> Iterator[ChoiceModel | pl.DataFrame]:
+    """The models that choose in rounds of the steps that ran before this one, in run order, and among them the windows that
+    a step of another kind left."""
     p = call.project
     for name, i in p.plan.steps:
         pkg = p.declarations.packages[name]
         step = pkg.steps[i]
         if pkg is call.package and step is call.step:
             return
+        if (wrote := p.log.windows_of(step_id(step), p.run_id)) is not None:
+            yield wrote
         if isinstance(step, ModelStep):
             model, _ = p._compiled(step)
             if isinstance(model, ChoiceModel) and model.sequence is not None:

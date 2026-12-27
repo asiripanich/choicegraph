@@ -63,7 +63,7 @@ from .choices.skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
 from .packages.contract import Contract
 from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
 from .packages.depends import StepReads
-from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan
+from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan, step_id
 from .panels import kept as panels_kept
 from .reporting import runlog
 from .reporting.progress import Progress, saved_steps
@@ -746,7 +746,22 @@ class Project:
     def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
         if not isinstance(step, ModelStep):  # _compiled notes a model
             saved_resume.note(self, step)
-        return step.run(StepContext(self, pkg, step, mode))
+        result = step.run(StepContext(self, pkg, step, mode))
+        self._log_windows(step)
+        return result
+
+    def _log_windows(self, step: StepDecl) -> None:
+        """Log the time windows that the step wrote through StepContext.timetable: a call on a finished run sets the windows
+        back from the log (core.choices.rounds.rewind), and these are in no model's choices."""
+        wrote = []
+        for (owner, alternatives), tt in self._held.timetables.items():
+            if (changed := tt.changes()) is not None:
+                keys, windows = changed
+                states = pl.Series("window", windows, dtype=pl.Array(pl.Int8, windows.shape[1])).cast(pl.List(pl.Int8))
+                frame = pl.DataFrame({"key": pl.Series(keys, dtype=pl.Int64), "window": states})
+                wrote.append(frame.with_columns(of=pl.lit(owner), alternatives=pl.lit(alternatives)))
+        if wrote:
+            self.log._record_windows(run=self.run_id, step=step_id(step), windows=wrote)
 
     def _explain_stop(self, exc: NoAlternative, reason: str | None = None) -> NoAlternative:
         """The error of a model that stops on choosers with no available alternative or blank

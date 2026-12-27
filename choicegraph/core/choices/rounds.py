@@ -213,12 +213,13 @@ def _homes(ctx: StepContext, model: ChoiceModel) -> pl.DataFrame | None:
 def rewind(
     ctx: StepContext,
     model: ChoiceModel,
-    before: Iterable[ChoiceModel],
+    before: Iterable[ChoiceModel | pl.DataFrame],
     chose: Callable[[ChoiceModel], pl.DataFrame | None] | None = None,
 ) -> None:
     """Set what choose() reads back to what it was when the model's step ran: the windows and chains hold the choices of
     the models `before` it, and the columns the model keeps are empty. chose(model): the key and the option of each of
     its choices, in the order they were made, None for a model that made none; the ones the run logged when left out.
+    A step of another kind that wrote windows stands among the models with those it left (ChoiceLog.windows_of).
     This changes what the project holds, so it is for a copy (Project._scratch)."""
     seq = _sequence(model)
     log, run = ctx.project.log, ctx.project.run_id
@@ -235,6 +236,12 @@ def rewind(
         tt = _windows(ctx, model)
         tt.windows[:] = 0
     for m in before:
+        if isinstance(m, pl.DataFrame):
+            if windows is not None:
+                left = m.filter(of=windows[0], alternatives=windows[1]).filter(pl.col("key").is_in(tt.owners))
+                if left.height:
+                    tt.set_windows(left["key"].to_numpy(), np.stack(left["window"].to_list()))
+            continue
         filled = windows is not None and _windows_key(m, decl) == windows
         continued = _chain_key(m) == _chain_key(model)
         if not (filled or continued):
@@ -427,7 +434,7 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
     if seq.rounds not in first.columns:
         raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
     values = sorted(first[seq.rounds].drop_nulls().unique().to_list())
-    numbers = first.select(key, *_numbers(ctx, model, first))
+    read = first.select(key, *_written_again(ctx, model, first))
     del first
     parts, marks = [], []
     for r in values:  # a round's rows are cut out of the table, and only they are prepared
@@ -445,21 +452,24 @@ def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataF
         parts.append(res)
         marks.append(round_mark(res.keys, r))
     result = combine(parts, model)
-    result.rounds, result.read = add_marks(marks), _read(ctx, model, numbers, result)
+    result.rounds, result.read = add_marks(marks), _read(ctx, model, read, result)
     return result
 
 
-def _numbers(ctx: StepContext, model: ChoiceModel, rows: pl.DataFrame) -> list[str]:
-    """The columns that say in which round a chooser is, and which of how many, that a later step writes again."""
-    seq = _sequence(model)
-    found = ctx.project._step_reads.numbered_again(ctx.step, model.choosers, seq.rounds)
-    return [c for c in found if c in rows.columns and c not in seq.keep]
+def _written_again(ctx: StepContext, model: ChoiceModel, rows: pl.DataFrame) -> list[str]:
+    """The columns of the choosers that the model reads and that a later step writes again, but for those it writes itself:
+    the round of each chooser first."""
+    seq, entity = _sequence(model), ctx.project.declarations.entities[model.choosers]
+    found = ctx.project._step_reads.written_again(ctx.step, model.choosers)
+    names = {seq.rounds} if found is None else found - set(seq.keep)
+    own = {entity.key, *entity.derived, *(link.name for link in ctx.project.declarations.one_links(model.choosers))}
+    return sorted((c for c in names - own if c in rows.columns), key=lambda c: (c != seq.rounds, c))
 
 
 def _read(ctx: StepContext, model: ChoiceModel, rows: pl.DataFrame, result: ChoiceResult) -> pl.DataFrame | None:
     """These columns of those that chose, for the log: a call on the finished run puts them back (core.steps.replay)."""
     key = ctx.project.declarations.entities[model.choosers].key
-    names = _numbers(ctx, model, rows)
+    names = _written_again(ctx, model, rows)
     if not names:
         return None
     return rows.select(key, *names).filter(pl.col(key).is_in(pl.Series(result.keys).implode()))

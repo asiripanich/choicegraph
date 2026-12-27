@@ -139,7 +139,8 @@ class ChoiceLog:
 
         log/choices/iteration=0/model=tour_mode/part.parquet
         log/reasons/iteration=0/model=tour_mode/part.parquet
-        log/read/iteration=0/model=tour_scheduling/part.parquet     (numbers that a later step writes again)
+        log/read/iteration=0/model=tour_scheduling/part.parquet     (columns that a later step writes again)
+        log/windows/iteration=0/model=travel.escort_tours/part.parquet  (time windows that a step of another kind writes)
         log/models.json, log/skims.parquet
 
     A run in blocks ends with the same files: those of its blocks are put together (_merge).
@@ -239,21 +240,32 @@ class ChoiceLog:
         read = None if result.read is None else result.read.with_columns(run=pl.lit(run))
         used = self.world.skim_catalog.record() if self.world is not None else None
         iteration = int((used or {}).get("iteration") or 0)
-        # a re-run replaces the earlier record of the same run and model (and of
-        # earlier iterations too, unless keep_iterations)
-        for k in [k for k in self._parts if self._replaces(k, (run, iteration, model))]:
-            del self._parts[k]
-        if self.folder is None:
-            self._parts[(run, iteration, model)] = (part, why, read)
-        else:
-            self._drop_partitions(iteration, model)
-            _write(self.folder, iteration, model, (part, why, read))
+        self._put((run, iteration, model), (part, why, read, None))
         self._skims.pop((run, model), None)
         if used is not None:
             self._skims[(run, model)] = used
         if self.folder is not None:
             self._write_meta(models=changed)
         self._frame = self._reason_frame = None
+
+    def _put(self, at: tuple[str, int, str], frames: tuple[pl.DataFrame | None, ...]) -> None:
+        """Hold or write the frame of each of TABLES. A re-run replaces the earlier record of the same run and model (and of
+        earlier iterations too, unless keep_iterations)."""
+        for k in [k for k in self._parts if self._replaces(k, at)]:
+            del self._parts[k]
+        if self.folder is None:
+            self._parts[at] = frames
+        else:
+            self._drop_partitions(*at[1:])
+            _write(self.folder, *at[1:], frames)
+
+    def _record_windows(self, *, run: str, step: str, windows: list[pl.DataFrame]) -> None:
+        """The time windows that a step wrote itself, not as a model's choices: `of` (their owner's table),
+        `alternatives` (the table of hours), `key` (the owner) and `window`, its periods' states as the step left them."""
+        used = self.world.skim_catalog.record() if self.world is not None else None
+        wrote = pl.concat(windows).with_columns(run=pl.lit(run))
+        at = (run, int((used or {}).get("iteration") or 0), step)
+        self._put(at, (None, None, None, wrote if wrote.height else None))
 
     def _forget(self, run: str, model: str) -> None:
         """Drop a model's choices: a loop's last iteration did not run it. With
@@ -422,10 +434,16 @@ class ChoiceLog:
         return pl.DataFrame(schema=REASON_SCHEMA) if scan is None else scan.collect()
 
     def read_by(self, model: str, run: str) -> pl.DataFrame | None:
-        """What a model that chooses in rounds read of its choosers and a later step writes again (their numbers), with
-        the key; None when there is no such column."""
+        """What a model that chooses in rounds read of its choosers and a later step writes again, such as their
+        numbers, with the key; None when there is no such column."""
         scan = self._scan("read", model, run)
         return None if scan is None else scan.drop("run").collect()
+
+    def windows_of(self, step: str, run: str) -> pl.DataFrame | None:
+        """The time windows that a step which is no model wrote (`_record_windows`), as it left them; None when it
+        wrote none."""
+        scan = self._scan("windows", step, run)
+        return None if scan is None else scan.collect().unique(["of", "alternatives", "key"], keep="last")
 
     def count(self, choosers: Collection[str] | None = None) -> int:
         """How many choice rows the log holds, without reading them. choosers: the tables whose choices to count
@@ -597,10 +615,12 @@ class ChoiceLog:
                         shared = info["chooser"] in partitioned
                         info["rounds"] = add_marks((have["rounds"], info["rounds"])) if shared else have["rounds"]
                 models[model] = info
-                for path in (p for kind in TABLES for p in _files(save, kind, model)):
+                for path in (p for kind in TABLES[:-1] for p in _files(save, kind, model)):
                     held = parts.setdefault(path.relative_to(save), [])
                     if not held or info["chooser"] in partitioned:
                         held.append(path)
+            for path in _files(save, "windows", None):  # of steps, which models.json does not list
+                parts.setdefault(path.relative_to(save), []).append(path)
         for file, paths in parts.items():
             if len(paths) == 1:
                 (folder / file).parent.mkdir(parents=True, exist_ok=True)
@@ -643,7 +663,7 @@ class ChoiceLog:
         return log
 
 
-TABLES = ("choices", "reasons", "read")
+TABLES = ("choices", "reasons", "read", "windows")
 
 
 def drop_choices(folder: Path) -> None:

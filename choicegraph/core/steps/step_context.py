@@ -734,7 +734,7 @@ class StepContext:
                 raise SpecError(f"{self.step.label}: timetable names {name!r}, which is not a table")
         alts = self.table(alternatives)
         owners = self.table(owner)[decl.entities[owner].key].to_numpy()
-        return timetable_for(
+        found = timetable_for(
             self.project._held.timetables,
             (owner, alternatives),
             alts,
@@ -742,6 +742,8 @@ class StepContext:
             owners,
             self.step.label,
         )
+        found.note_changes()  # what the step writes is in no model's choices: the project logs it (Project._run_step)
+        return found
 
     def publish(self, measure: str, df: pl.DataFrame) -> None:
         if self.contract is not None:
