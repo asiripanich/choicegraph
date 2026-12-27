@@ -54,6 +54,8 @@ can change between releases, and no compatibility shims are kept.
 - **`choicegraph run --from` refuses an edit to `entities.yaml` that only a new run can take in**: another `draw:` of a column, where the
   steps were made again with the old random numbers and nothing said so, and a new column of the inputs that a step reads, which stopped the run
   with an error of Polars.
+- **`cg.model(...)` on a finished run also warns when the model's own step changed what the model reads**, after the choice: the prices that a
+  `then:` sets, or the link of the chosen row. It gave the probabilities at the new prices, and said nothing.
 
 ## 0.3.1 (2026-12-27)
 

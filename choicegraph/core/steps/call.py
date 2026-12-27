@@ -236,20 +236,30 @@ class ModelCall:
         self.warnings.append(text)
         warnings.warn(text, stacklevel=4)
 
+    @functools.cached_property
+    def _place(self) -> int | None:
+        """The place of the step among those of the project's graph."""
+        from ..packages.depends import node_id
+
+        me = node_id(self.package.name, self.package.steps.index(self.step))
+        return next((i for i, t in enumerate(self.project.graph.touched) if t.step == me), None)
+
+    def _written_by_itself(self) -> list[str]:
+        """What the model reads that its own step writes once it has chosen: the link to the chosen row, or what then:
+        changes. A kind puts back what it writes (Kind.before), and rounds what they keep."""
+        from ..packages.depends import label, stored
+
+        if self._place is None or self.step.options.get("kind") is not None or self.spec.sequence is not None:
+            return []
+        me = self.project.graph.touched[self._place]
+        return sorted(label(*pair) for pair in stored(self.project.declarations, me.reads) & me.writes)
+
     def _written_later(self) -> dict[str, list[str]]:
         """What the model reads that steps after it write: label -> the steps, by package and name."""
         from ..packages.depends import later_writes, node_id
 
-        p = self.project
+        p, at = self.project, self._place
         g = p.graph
-        at = next(
-            (
-                i
-                for i, t in enumerate(g.touched)
-                if t.step == node_id(self.package.name, self.package.steps.index(self.step))
-            ),
-            None,
-        )
         if at is None:
             return {}
         said = {
@@ -275,8 +285,8 @@ class ModelCall:
         )
 
     def _warn_later_columns(self) -> None:
-        """A finished run: columns that steps after the model wrote, which the model reads, hold
-        what they ended as, not what the model saw."""
+        """A finished run: columns that the model reads and that its own step wrote once it had chosen, or steps after it,
+        hold what they ended as, not what the model saw."""
         if (
             self.project._upto is not None
         ):  # a run stopped just after a model that chooses in rounds: what is later has not run
@@ -290,6 +300,11 @@ class ModelCall:
             read = self.project.log._read_by(self.spec.name, self.project.run_id)
             back = set() if read is None else {f"{self.spec.choosers}.{c}" for c in read.columns}
             found = {k: v for k, v in found.items() if not k.endswith(" time windows") and k not in back}
+        if own := self._written_by_itself():
+            self.note(
+                f"{self.spec.name} has its utilities computed on the tables as the run ended, and its own step wrote what it reads "
+                f"after the choice: {', '.join(own)}"
+            )
         if found:
             shown = "; ".join(f"{name} (written by {', '.join(steps)})" for name, steps in sorted(found.items()))
             self.note(

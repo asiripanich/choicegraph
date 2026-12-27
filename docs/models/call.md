@@ -255,7 +255,7 @@ get the model's own view back:
 - it reads the skim version the log says the model read (a loop's last iteration sees the
   version before it), and says so if that version is no longer on disk;
 - it warns, naming the columns and steps, when a step after the model wrote a column the
-  model reads. A model whose `prepare:` runs Python gets a softer warning, as what that
+  model reads, or the model's own step did once it had chosen (its `link:`, or a `then:` that sets new prices). A model whose `prepare:` runs Python gets a softer warning, as what that
   function reads is not known. `m.warnings` keeps the same texts.
 
 Not saved: random streams (a draw depends only on the seed, the step and the chooser), and,
