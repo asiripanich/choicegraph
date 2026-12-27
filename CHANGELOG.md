@@ -148,6 +148,9 @@ can change between releases, and no compatibility shims are kept.
   of the project that yours extends stayed, and nothing said so.
 - **The docs say what a Python step gets when it works out a mean, a total or a rank of all the households in a run in blocks**: that of its own block. Work
   it out in the `python:` function of the input, which gets the whole table ([Blocks and chunks](docs/models/write-your-own-step.md#5-blocks-and-chunks)).
+- **A note says where a Python step of your own gets a block's mean, total or rank in place of that of all households.** `choicegraph lint`, and a run in
+  more than one block before it starts (also when choicegraph picks the blocks), name the file and line and what to do instead. Nothing said so
+  ([A number from all the rows](docs/models/write-your-own-step.md#a-number-from-all-the-rows)).
 
 ## 0.3.1 (2026-12-27)
 

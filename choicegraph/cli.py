@@ -780,7 +780,13 @@ def cmd_lint(args) -> int:
         show(f"{name} {are.format(', '.join(left))} not checked (--scenario NAME checks one)")
     if g.order_text:
         show(f"{name} runs {g.order_text}")
-    notes = [*g.notes, *g.details] if args.verbose else g.notes
+    notes = [*g.notes, *g.details] if args.verbose else [*g.notes]
+    if not g.problems:
+        options = option_pairs(args.option, "--option")
+        plan = make_plan(Project(decl, package_list(args.packages), options, build=False), g)
+        # a project that blocks cannot run is always in one piece
+        if not plan.problems and (own := plan.own_note(shared=True, mark=" (with `--workers`)")):
+            notes.insert(len(g.notes), own)
     if notes:
         show(f"{name} {mark('care', _many(len(notes), 'note'))}")
         for n in notes:

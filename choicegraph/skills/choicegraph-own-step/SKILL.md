@@ -142,6 +142,7 @@ A run in blocks (`--blocks`, `--memory`, `--workers`) cuts the households into p
 | the step | in a run in blocks |
 |---|---|
 | reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows |
+| works out one number from all the rows (the mean income, a total, a rank) | runs in every block and **gets its block's number**. `lint` and the run name the line in a note, where the code shows it. Work it out in the `python:` function of the input, or run with `--blocks 1` |
 | reads a table the blocks divide (tours, persons...) and writes a column of a table every block holds whole (zones) | **refused**, with the step named: each block would write its own households' answer. Write the total as a summary instead (a per-zone total is a Python summary, which runs once at the end) |
 | writes a whole table | **refused**, with the step named: write the total as a summary instead |
 | reads only `log` and writes nothing | runs once, in the combine phase, on the whole log |

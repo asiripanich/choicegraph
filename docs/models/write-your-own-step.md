@@ -202,7 +202,7 @@ or side by side. A step of your own meets that in three ways:
 | the step | in a run in blocks |
 |---|---|
 | a Python step that reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows. The columns it names under `reads:` and `writes:` are what it touches |
-| a Python step that works out one number from all the rows, such as the mean income of the households or a rank | runs in every block, and **gets the number of that block's rows**, with no message. Work it out where the table is read: the [`python:` function of an input](inputs.md#adapters) gets the whole table |
+| a Python step that works out one number from all the rows, such as the mean income of the households or a rank | runs in every block, and **gets the number of that block's rows**. `choicegraph lint` and a run in blocks [say so in a note](#a-number-from-all-the-rows), where the code shows it. Work it out where the table is read: the [`python:` function of an input](inputs.md#adapters) gets the whole table |
 | a step that reads a table the blocks divide, or `log`, and writes a whole table (`zones`) or a measure | **refused**, with the step named: each block would count its own households only. Write the count as a [summary](summaries.md) instead: it runs once on every household |
 | a step that adds rows of trips (or of another table the blocks divide) and reads whole tables only, such as truck trips made from `zones`, or a model that makes the tours of firms | runs in every block, and each row stays in one of them: with the person, tour or household it links to, or in the first when it links to none. (A row of a person that the run does not hold, such as one left out by `sample:`, is in no block.) Make such rows in a step of their own: one that also reads persons gives every block's copy of a row of no household, and the run stops when it puts the blocks together |
 | a `then:` hook that writes a whole table or a measure | **refused** in the same way, as a block hands it only its own households' choices |
@@ -213,6 +213,24 @@ or side by side. A step of your own meets that in three ways:
 | a step or a `then:` hook that asks `step.world.new_keys` for the keys of new households, persons, tours or trips | **refused**: each block counts on from its own last key, so two would give the same one. Make a key [from the row it is for](steps.md#keys-of-new-rows) |
 
 A file that a step writes anywhere else, with a path of its own, is written once by every block, over the one before.
+
+### A number from all the rows
+
+`choicegraph lint`, and a run in more than one block before it starts, read the code of your Python steps, `then:` hooks, `prepare:` functions and
+`data:` function, and name each line that works out one number from all the rows of a table that blocks divide:
+
+```text
+note: in a run in blocks, this code gets the number of its block's rows, not of all rows: packages/travel/steps.py:8
+(travel.relative_income) mean() over households. Work it out in the `python:` function of the input, which gets the whole
+table, or run with `--blocks 1` (docs/models/write-your-own-step.md, Blocks and chunks)
+```
+
+- It is a note: lint finds no problem and the run goes on. A number that is only a limit or a check may be fine as it is.
+- A column that a model of the run chose is in no input. Run such a step with `--blocks 1`, which needs the memory for every household.
+- It looks for `mean`, `sum`, `median`, `quantile`, `rank`, `std`, `var`, `max`, `min`, `n_unique`, `qcut`, `cum_sum` and `pl.len()`, and leaves out what goes group
+  by group (`.over("household")`, `group_by(...).agg(...)`), tables that every block holds whole (`zones`) and steps that run once for everybody.
+- It says only what the code shows. It does not see `households.height`, the first rows of a sorted table, SQL, or what another file or
+  an extension works out, so no note does not mean that there is no such number.
 
 A step that has to hold many rows at once splits its work itself with `step.row_chunks(frame, bytes_per_row)`, and a kind that binds a model
 uses `step.model_chunks(...)`, so it obeys the run's `chunk_mb`. [Extensions](../develop/extensions.md)

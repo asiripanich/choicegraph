@@ -359,6 +359,8 @@ adds up or what the shared phase chose, a step that writes skims, a block step a
 phase, a step or `then:` hook that writes a whole table or a measure from divided tables or the choice log, a choice among divided rows).
 Every block holds the whole tables, so only block 0's part of what they choose or ship counts (`ChoiceLog._merge`, `MatricesStep.run`). Every kind says whether households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error). An
 extension's step may say it with `meets(options)`; without it the step runs once per block, on that block's households.
+A project's own Python that works out one number from all of a divided table's rows gets its block's: `core/steps/own_block.py` finds such lines in the source
+(`Plan.own_numbers`, a note of `lint` and of the run). It stays silent where the code does not say, so that it is seldom wrong.
 
 A loop that reaches past the shared phase runs in passes (`passes.run_passes`): the steps before the loop in one child (`phase_work.shared`); each
 pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeting step, saved to `passes/k/shared`), the blocks up to the first

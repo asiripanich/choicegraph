@@ -136,6 +136,11 @@ class StepDecl:
         named = [find(f"{self.folder}{name}") for name in file_names(self.options)]
         return [f.resolve() for f in (self.module(models, self.options.get("then")), own, *named) if f]
 
+    def functions(self) -> list[tuple[str, str]]:
+        """The Python functions its file names that are given rows, as module.function, each with the table whose rows its
+        second argument holds ('' for one that takes tables by their names, or the step)."""
+        return []
+
     def settings(self) -> str:
         """A hash of what the step is told besides its files: its settings, with the changes project.yaml makes."""
         told = {k: v for k, v in self.options.items() if k not in ("description", "chunk_mb")}

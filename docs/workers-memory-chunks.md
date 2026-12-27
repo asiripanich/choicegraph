@@ -176,4 +176,4 @@ chunk size give the same choices (on 50,000 MTC households, 0 of 3,026,371 diffe
 Sums such as trip totals can differ in the last digit, from the order blocks are added.
 
 One thing can change them: a Python step of your own that works out a number from all the households, such as their mean income,
-gets that of its block. [Where to work it out instead](models/write-your-own-step.md#5-blocks-and-chunks).
+gets that of its block. `choicegraph lint` and the run name such a line in a note, where the code shows it. [Where to work it out instead](models/write-your-own-step.md#5-blocks-and-chunks).

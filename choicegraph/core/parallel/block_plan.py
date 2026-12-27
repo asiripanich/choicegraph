@@ -14,10 +14,14 @@ Both are allowed only when no step that runs in a block reads what they make.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ...yaml_lines import shown
+from ..packages.contract import LOG
 from ..packages.depends import ALL, node_id, stored
 from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED
+from ..steps.own_block import one_number
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import whole_region
 from ..world.links import partitioned_entities
@@ -60,6 +64,21 @@ class Plan:
     # the summaries the combine phase works out from every household's rows, with why: it loads the columns they read
     # (the others each block adds up for its households, core.parallel.combine)
     whole_summaries: dict[str, str] = field(default_factory=dict)
+    # where the project's own Python works out one number from all the rows of a table of which each block, or each process
+    # of the shared phase (True), holds a part
+    own_numbers: list[tuple[str, bool]] = field(default_factory=list)
+
+    def own_note(self, shared: bool, mark: str = "") -> str:
+        """What to say of own_numbers, '' for none. shared: also of those that only several processes of the shared phase
+        divide, with `mark` behind each."""
+        said = [f"{text}{mark if of_shared else ''}" for text, of_shared in self.own_numbers if shared or not of_shared]
+        if not said:
+            return ""
+        return (
+            f"in a run in blocks, this code gets the number of its block's rows, not of all rows: {'; '.join(said)}. Work "
+            "it out in the `python:` function of the input, which gets the whole table, or run with `--blocks 1` "
+            "(docs/models/write-your-own-step.md, Blocks and chunks)"
+        )
 
     @property
     def summaries(self) -> int:
@@ -246,6 +265,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         _check_loop_order(plan)
     plan.shared_alone = _shared_alone(project, plan, order, partitioned)
     _check_reads(plan, order, touched, where, writes_od)
+    plan.own_numbers = _own_numbers(project, plan, order, partitioned)
     made = plan.made = _rows_made(plan, order, touched, partitioned)
     if made and last >= 0:
         last_step = plan.steps[last]
@@ -278,6 +298,26 @@ def _shared_alone(project: Project, plan: Plan, order, partitioned: frozenset[st
         if why:
             return f"{planned} {why}"
     return ""
+
+
+def _own_numbers(project: Project, plan: Plan, order, partitioned: frozenset[str]) -> list[tuple[str, bool]]:
+    """Plan.own_numbers, of the files of the project and of those it extends: an extension's code is not the user's."""
+    folders, lp = project.decl.folders, plan.loop
+    code: list[tuple[str, Path | None, str, str, bool]] = []  # whose, its file, the function, its second argument
+    if project.decl.data and lp is None:  # before a loop in passes, one process loads the tables
+        file, _, function = project.decl.data.partition(":")
+        code.append(("data:", next((f / file for f in folders if (f / file).exists()), None), function, "", True))
+    for (pkg, i), s in zip(order, plan.steps):
+        if s.phase == BLOCKS or (s.phase == SHARED and (lp is None or lp.holds(s.position))):
+            for name, second in pkg.steps[i].functions():
+                module, _, function = name.rpartition(".")
+                code.append((str(s), pkg.find(f"{module}.py"), function, second, s.phase == SHARED))
+    return [
+        (f"{shown(path)}:{line} ({whose}) {what}", shared)
+        for whose, path, function, second, shared in code
+        if path is not None and any(path.is_relative_to(f) for f in folders) and not (shared and plan.shared_alone)
+        for line, what in one_number(path, function, partitioned | {LOG}, second)
+    ]
 
 
 def _check_loop_order(plan: Plan) -> None:
