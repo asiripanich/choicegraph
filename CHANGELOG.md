@@ -15,6 +15,13 @@ can change between releases, and no compatibility shims are kept.
   place (every zone, sampled, neighbours) says what it shows when you point at it or reach it with the keyboard.
 - **choicegraph runs where Numba does not exist**, such as in a browser tab. NumPy then computes everything and the choices are the same; the run says so.
   With `kernels=require` it is an error. Numba is still installed with choicegraph, and a large run needs it for its speed.
+- **On Windows a run's memory is what it holds in RAM**, as on Linux. The memory columns, the `memory:` line and `run.log` also counted memory that
+  libraries ask for and never use, about 0.3 GB for each process, so a small run seemed to need twice what it does on Linux. A Windows
+  from before September 2023 cannot tell the two apart and still shows the larger figure.
+- **A whole region was run on Windows**: 2.9 million households in 25 minutes and 4.4 GB on 4 cores, with the choices of Linux
+  ([figures](docs/performance.md#windows)).
+- **`examples/mtc_region/build.py` waits for a busy server** and asks it again for some minutes, where it stopped before, and on Windows it no longer
+  needs the right to make symbolic links.
 - **A run that has just started is no longer listed as "unreadable".** `choicegraph list` and the browser app could read `run.json` while it was
   being written for the first time.
 

@@ -335,6 +335,27 @@ The sharrow figures are for runs with its code already compiled. Compiling took 
 32 minutes over two runs. The first ran out of memory at 14.3 GB after 21 minutes. The
 second finished in 11 minutes and peaked at 6.7 GB.
 
+(windows)=
+### Windows
+
+**The whole Bay Area runs on Windows in 16 GB, and chooses what it chooses on Linux.** Measured on 27 December 2026 on GitHub's own
+machines, which have 4 cores and 16 GB, with `--memory 12` for the whole region:
+
+| | Windows | Linux |
+| --- | --- | --- |
+| The models, 5,000 households | 16 s, 0.44 GB | 15 s, 0.41 GB |
+| The models, 50,000 households | 61 s, 0.96 GB | 34 s, 0.97 GB |
+| The models, the whole region: 2.9 million households, 20 blocks, 4 at once | 25 min, 4.4 GB | 20 min, 4.3 GB |
+
+- **The choices are the same.** Every whole number, name and yes or no in the final tables is equal in every row: 302 columns, and 27.4 million trips for
+  the whole region.
+- **The times are not a race between the two systems.** GitHub gives a run any of several processors, and those of the Linux runs at 50,000
+  households and more were newer.
+- **Memory is what the run holds in RAM**, all its processes together, without the skims.
+
+"Commit size" in Windows' Task Manager is larger, 5.7 GB for the whole region. It also counts memory that a program has asked for and never
+used, which takes no RAM. choicegraph does not count it.
+
 ### Memory on macOS
 
 On a Mac, the footprint that Activity Monitor shows includes large freed blocks that

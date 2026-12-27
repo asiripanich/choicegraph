@@ -86,8 +86,9 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 - **Linux, macOS and Windows.** Every change is tested on Linux and Windows before it is merged and on macOS right after, with every
-  model of the MTC starter, runs in blocks and the road assignment. On ActivitySim's 5,000 example households a run on Windows chooses the same as on Linux.
-  It holds more memory there: 0.78 GB at its peak, against 0.37 GB on Linux.
+  model of the MTC starter, runs in blocks and the road assignment. A run of the whole Bay Area,
+  2.9 million households, takes 25 minutes and 4.4 GB on a Windows machine with 4 cores and 16 GB, and chooses the same as on Linux
+  ([figures](performance.md#windows)).
 
 ## Experimental
 
@@ -110,8 +111,6 @@ One fault is known to be open in 0.3 and to give no message. Version 0.4 is for 
 
 ## Not yet
 
-- **A whole region on Windows has not been tried.** The largest run there had 5,000 households, so there is no run
-  time or memory figure for a bigger one. No fault is known that would stop it.
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.
