@@ -35,6 +35,8 @@ can change between releases, and no compatibility shims are kept.
 - **`where: worker` works on a column that holds 0 and 1**, as a CSV often has it: in a summary, in a calibration's targets worked out
   from a survey, and as `firms[relocating]` in a choice among entities. It stopped with an error from Polars, while a model's
   `filter:` took it.
+- **A target for a code such as `01` finds its row.** A code of text that reads as a number (a county's `001`, a class called `1.50`, `True`) was read
+  as that number, so every run set its rows beside a model value of 0, and a calibration left them out as misspelt.
 
 ## 0.3.1 (2026-12-27)
 

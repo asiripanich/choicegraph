@@ -77,7 +77,7 @@ from ..steps.step_context import StepContext
 from ..steps.steps import ModelStep, models_run
 from ..tables import expr as cexpr, summaries
 from ..tables.summaries import Summary
-from ..tables.targets import COUNT, Target, against, few, lacking, one_target, scaled, used
+from ..tables.targets import COUNT, Target, against, as_in, few, lacking, one_target, scaled, used
 from ..world.log import choice_column
 from . import progress
 from .observed import as_last
@@ -790,7 +790,7 @@ def reachable(view: View, m: "Matched") -> np.ndarray:
     for part in view.parts:
         groups = part.groups
         try:
-            mine = rows.select(pl.col(c).cast(groups[c].dtype, strict=True) for c in keys)
+            mine = rows.select(as_in(rows, groups.schema, keys))
         except pl.exceptions.PolarsError:
             continue  # a value of another type than the column's: no chooser has it
         found = mine.with_row_index("__row").join(groups, on=keys, how="semi", nulls_equal=True)["__row"].to_numpy()

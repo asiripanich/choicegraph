@@ -69,6 +69,32 @@ def test_a_summary_is_set_beside_its_target_row_by_row(tmp_path):
     assert out[1]["note"] == "few"
 
 
+@pytest.mark.parametrize(
+    "codes, written",
+    [
+        (["01", "02", "10"], ["01", "02", "10"]),  # a county's number: text that reads as a number
+        (["2", "2.5", "1.50"], ["2", "2.5", "1.50"]),
+        (["True", "False"], ["True", "False"]),
+        ([True, False], ["True", "false"]),
+        ([1, 2, 10], ["01", "2.0", "10"]),  # numbers in the run, however the file writes them
+        ([1.5, 2.0, 10.0], ["1.50", "2", "10"]),
+    ],
+)
+def test_a_code_that_looks_like_a_number_finds_its_row_as_the_file_has_it(tmp_path, codes, written):
+    s = _summary({"from": "trips", "share_of": "mode", "within": ["county"]})
+    target = Target("s", tmp_path / "t.csv", tolerance=0.01, relative=False)
+    target.file.write_text("county,mode,target\n" + "".join(f"{c},car,0.5\n" for c in written))
+    shares = [0.1 * (k + 1) for k in range(len(codes))]
+    table = pl.DataFrame({"county": codes, "mode": "car", "count": 1.0, "share": shares})
+    out = against(s, target, table)
+    assert out["model"].to_list() == shares
+    assert not lacking(s, target, table, target.rows(s)).any()
+    folder = tmp_path / "outputs" / "travel" / "targets"
+    folder.mkdir(parents=True)
+    out.write_csv(folder / "s.csv")
+    assert f"furthest: {out['county'][0]!s}, car is".lower() in lines_of(tmp_path)[0].lower()
+
+
 @pytest.mark.parametrize("start", [0, -0.3])
 def test_a_target_finds_the_equal_bins_that_its_edges_name(tmp_path, start):
     """Three times 0.1 is 0.30000000000000004 on a computer; a person writes 0.3, or copies what the summary's file has."""
