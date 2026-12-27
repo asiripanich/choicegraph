@@ -119,6 +119,7 @@ def test_more_passes_than_the_first_time(two, capsys):
     assert "carried on from" in notes[1]
 
 
+@pytest.mark.slow  # starts a calibration three times: over 3 s of CPU on a slow machine
 def test_a_killed_calibration_is_carried_on(two, capsys, monkeypatch):
     """kill -9, twice: once as a pass runs, and once before the first pass of the one that carries on has ended."""
     with monkeypatch.context() as patch:
