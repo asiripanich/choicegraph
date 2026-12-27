@@ -11,7 +11,7 @@ so the numbers differ a little from ours. `--copies` says where older files are 
 
 `--estimate` fits every model from its starting values in the order they need each other, in a copy of the project under WORK, and
 says how far the result is from the values in `project/coefficients/`. About 7 minutes. `--calibrate` does the same with the
-calibrations and `calibrated/coefficients/`, from the values in `project/`. About 29 minutes."""
+calibrations and `calibrated/coefficients/`, from the values in `project/`. About 36 minutes."""
 
 from __future__ import annotations
 
