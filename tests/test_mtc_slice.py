@@ -19,6 +19,7 @@ from choicegraph.testing import LOG_DIGITS
 from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 pytestmark = pytest.mark.slow
+shares_the_run = pytest.mark.xdist_group("mtc slice")  # so that `whole` is run once
 
 ROOT = Path(__file__).resolve().parents[1]
 FINAL = ("final_households", "final_persons", "final_tours", "final_trips")
@@ -64,6 +65,7 @@ def whole(tmp_path_factory, data):
     return project
 
 
+@shares_the_run
 def test_the_starter_runs_every_step_on_the_slice(whole):
     steps = pl.read_csv(whole / "runs/base/steps.csv")
     planned = [n for n in describe(whole).nodes.values() if n.order]
@@ -77,12 +79,14 @@ def test_the_starter_runs_every_step_on_the_slice(whole):
     assert set(trips["tour_id"]) <= set(tours["tour_id"])
 
 
+@shares_the_run
 @pytest.mark.filterwarnings("ignore:.* has its utilities computed on the tables as the run ended")
 def test_a_finished_run_goes_through_the_rounds_of_its_scheduling_models_again(whole):
     """renumber_tours has numbered the tours again since: the numbers that the models read come from the log."""
     _chances_are_the_logged_ones(whole / "runs/base")
 
 
+@shares_the_run
 @pytest.mark.filterwarnings("ignore:.* has its utilities computed on the tables as the run ended")
 def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, monkeypatch):
     """Households are drawn by their own streams, so the blocks choose what the one piece did: the same rows, the same

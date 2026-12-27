@@ -1,11 +1,13 @@
 """Compact skims: a matrix with few distinct values is stored as integer codes and a table
 of its exact float32 values, and every read gives the same bits as the plain store."""
 
+import json
+
 import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph import SkimStore, convert_omx, export_omx
+from choicegraph import DataError, SkimStore, convert_omx, export_omx, skimstore
 from choicegraph.data import CodedMatrix, DataContext
 from choicegraph.engine import compile_model
 from choicegraph.skimstore import MAX_CODES, SkimStoreWriter, store_digest, sync_store
@@ -55,6 +57,9 @@ def test_encoding_keeps_every_cell_bit_for_bit_and_picks_the_narrowest_codes(tmp
     w = SkimStoreWriter(tmp_path / "store", np.arange(1, m.shape[0] + 1))
     w.add("X", "AM", m)
     assert w.encode("X") == (width is not None)
+    if width is not None:
+        with pytest.raises(DataError, match="X__AM.npy is not a float32 matrix"):  # it is codes by now
+            w.encode("X")
     w.close()
     store = SkimStore(tmp_path / "store")
     got = store.matrix("X", "AM")
@@ -127,6 +132,38 @@ def test_a_converted_store_reads_like_the_float_store_and_is_smaller(tmp_path):
     assert np.array_equal(_bits(SkimStore(copy).matrix("A", "AM")[:]), _bits(mats["A__AM"]))
     with h5py.File(export_omx(coded, tmp_path / "back.omx")) as f:  # and exporting decodes
         assert np.array_equal(_bits(f["data"]["B__AM"][:]), _bits(mats["B__AM"]))
+
+
+@pytest.mark.parametrize("codes", ["exact", "off"])
+def test_a_small_matrix_gets_no_file_of_its_own_and_the_store_is_the_same(tmp_path, monkeypatch, codes):
+    """The writer keeps small matrices, as those of most tests, in memory, and gives a region's a mapped file each."""
+    mats = {"A__AM": _with_distinct(40), "B__AM": _with_distinct(3000), "C__AM": _with_distinct(70_000)}
+    omx, files = _omx(tmp_path, mats), []
+    memmap = np.lib.format.open_memmap
+    monkeypatch.setattr(np.lib.format, "open_memmap", lambda name, **k: files.append(name) or memmap(name, **k))
+    stores = [convert_omx(omx, tmp_path / "big", codes=codes)]
+    assert len(files) >= len(mats)
+    files.clear()
+    monkeypatch.setattr(skimstore, "SMALL", 300 * 300 * 4)
+    stores.append(convert_omx(omx, tmp_path / "small", codes=codes))
+    assert not files
+    big, small = ((folder / "skims.bin").read_bytes() for folder in stores)
+    assert big == small
+    big, small = (json.loads((folder / "manifest.json").read_text()) | {"created": ""} for folder in stores)
+    assert big == small
+
+
+@pytest.mark.parametrize("zones", [100, 300])  # a small matrix and a big one
+def test_a_matrix_is_the_same_however_it_is_written(tmp_path, zones):
+    m = np.asfortranarray(_with_distinct(300, zones).astype(np.float64))
+    with SkimStoreWriter(tmp_path / "store", np.arange(1, zones + 1)) as w:
+        w.add("ADDED", "AM", m)
+        with w.filling("FILLED", "AM") as cells:
+            cells[:] = m
+        del cells
+    store = SkimStore(tmp_path / "store")
+    for name in ("ADDED", "FILLED"):
+        assert np.array_equal(_bits(store.matrix(name, "AM")), _bits(m)), name
 
 
 def test_a_coded_matrix_is_transposed_by_its_codes_and_shares_its_values(tmp_path):

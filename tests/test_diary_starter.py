@@ -21,7 +21,7 @@ from choicegraph.ui.workspace import Workspace
 from day_project import chosen_by, unlike, untrue, wrong_with
 from mtcdata import copy_slice, copy_starter
 
-pytestmark = pytest.mark.slow
+pytestmark = [pytest.mark.slow, pytest.mark.xdist_group("diary starter")]  # they share a run of the starter
 
 # people whom the last shadow prices moved choose on draws of their own, and an hour that was left over was not drawn at all
 PRICED, NO_DRAWS = {"workplace_location", "school_location"}, {"trip_scheduling"}

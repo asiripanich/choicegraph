@@ -125,6 +125,9 @@ can change between releases, and no compatibility shims are kept.
   models and their coefficients are the same.
 - **The Brisbane example's page on travel times said that they include 3 minutes to get in and out of the car.** The travel times that the models read
   do not: only the chart adds them. The page now says so.
+- **Converting the skims of a small region takes a Mac under a second, not 25** (826 matrices of 25 zones). A matrix of up to 128 zones stays in
+  memory until the store is written, where it had up to three files of its own on the way. The store is the same byte for byte, and bigger matrices
+  are converted as before. In Python, `SkimStoreWriter.filling`, a `with` block, is in place of `SkimStoreWriter.target`.
 
 ## 0.3.1 (2026-12-27)
 
