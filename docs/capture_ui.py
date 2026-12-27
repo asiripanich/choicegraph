@@ -4,7 +4,7 @@ and of calibrations).
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
 DATA is the folder of ActivitySim's prototype_mtc data (land_use.csv, households.csv, persons.csv, skims.omx), and CHROMIUM a
-browser to use instead of Playwright's own. It makes a project `my_region` as `choicegraph new` does, opens it in the app and
+browser to use instead of Playwright's own. It makes a project `my_region` that extends the MTC starter, opens it in the app and
 clicks to each screen, so the pictures can be made again when the app changes. The runs take 200 households.
 """
 
@@ -33,7 +33,7 @@ def command(project: Path, *words: str) -> subprocess.Popen:
 
 
 def new(folder: Path, name: str, data: Path) -> Path:
-    command(folder, "new", name, "--from", "mtc").wait()
+    command(folder, "new", name, "--extends", "mtc").wait()
     for file in ("land_use.csv", "households.csv", "persons.csv", "skims.omx"):
         shutil.copy(data / file, folder / name / "inputs" / file)
     with (folder / name / "project.yaml").open("a", encoding="utf-8") as f:

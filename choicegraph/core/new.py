@@ -1,10 +1,12 @@
 """`choicegraph new NAME`: make a project folder from a starter.
 
-The new project's project.yaml holds `extends: <starter>` and nothing else, so it keeps only what it changes and every
-fix to the starter reaches it (core.settings.extends); `choicegraph copy STEP` brings in the files of a step to edit
-(core.own_files). With `copy_it=True` it gets all the starter's files instead (project.yaml, adapters, and the specs and
-coefficients under packages/), resolved the way a run's config/ is (a starter that extends another is flattened).
-Either way the folder also gets `inputs/` (with a note on which files go there), `runs/` and a `.gitignore`.
+The new project is a full copy: it has every file the starter is made of (project.yaml, constants, adapters, and the specs
+and coefficients under packages/) and changes them in place. A starter that extends another is flattened, the way a run's
+config/ is. With `extend=True` its project.yaml says `extends: <starter>` and nothing else, so it keeps only what it changes
+and every fix to the starter reaches it (core.settings.extends); `choicegraph copy STEP` brings in the files of a step to
+edit (core.own_files). Either way project.yaml ends with the settings that people change most and that it does not have, as
+comments (`often_changed`), and the folder also gets `inputs/` (with a note on which files go there), `runs/` and a
+`.gitignore`.
 """
 
 from __future__ import annotations
@@ -12,22 +14,49 @@ from __future__ import annotations
 import re
 import shutil
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
 
+from .. import __version__
+from .._yaml import load_yaml
 from ..errors import SpecError
+from .estimation import estimation
 from .packages import extensions
 from .saved.runs import CONFIG, relative_to, write_config
-from .settings import extends
+from .settings import calibration, extends, scenarios, segments, studies
+from .tables import constants
 from .world.catalog import parse_catalog
 
 GITIGNORE = "inputs/\nruns/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
+OFTEN = "new.yaml"  # a starter's own part of what people change most: what a project that extends it would write
+# what a project may hold beside its models, looked up along `extends:` file by file: a copy has these too
+_FOLDERS = [Path(part) for part in (scenarios.FOLDER, studies.FOLDER, calibration.FOLDER, estimation.FOLDER)]
+# the part that any project may write
+_OFTEN = """\
+sample: 10%                      # run on some of the households: a percent, or how many
+seed: 1                          # other random draws (0 when left out)
+save: {checkpoints: all}         # keep every step's tables, to carry on from one: run --from base --name other
+"""
+_OFTEN_HEAD = """
+# What people change most. Take the "# " off a line to use it, and `choicegraph lint` checks it. All the settings:
+# https://cg.amarin.dev/stable/concepts/packages.html
+"""
+
+
+def often_changed(raw: dict, more: str = "") -> str:
+    """The settings that people change most, as comments for the end of a project.yaml that says `raw`: the ones it does
+    not have. more: YAML to go below them (a starter's OFTEN), whose blank lines set its groups of settings apart."""
+    groups = [re.split(r"(?m)^(?=\w+:)", group) for group in (_OFTEN.strip(), *more.strip().split("\n\n"))]
+    left = ["".join(f"{s.rstrip()}\n" for s in group if s and s.partition(":")[0] not in raw) for group in groups]
+    text = "\n".join(group for group in left if group)
+    return _OFTEN_HEAD + "\n" + re.sub(r"(?m)^(?=.)", "# ", text) if text else ""
 
 
 def find_starter(ref: str) -> tuple[Path, str]:
-    """The project folder `--from ref` names, and the text for `extends:`. ref is a path to a project
-    folder, `extension/starter`, or a starter's own name when one extension has it (`mtc`)."""
+    """The project folder that ref names, and the text for `extends:`. ref is a path to a project folder,
+    `extension/starter`, or a starter's own name when one extension has it (`mtc`)."""
     here = Path(ref).expanduser()
     if (here / "project.yaml").is_file():
         return here.resolve(), ""
@@ -39,10 +68,8 @@ def find_starter(ref: str) -> tuple[Path, str]:
         return known[named[0]], named[0]
     shown = ", ".join(sorted(p.partition("/")[2] for p in known)) or "none installed"
     if len(named) > 1:
-        raise SpecError(f"--from {ref}: more than one starter has that name ({', '.join(named)}); name the extension")
-    raise SpecError(
-        f"--from {ref} is no project folder (no {here / 'project.yaml'}) and no starter (starters: {shown})"
-    )
+        raise SpecError(f"{ref}: more than one starter has that name ({', '.join(named)}); name the extension")
+    raise SpecError(f"{ref} is no project folder (no {here / 'project.yaml'}) and no starter (starters: {shown})")
 
 
 def _inputs_note(root: Path) -> str:
@@ -64,8 +91,64 @@ def _inputs_note(root: Path) -> str:
     return "\n".join(lines)
 
 
-def make(name: str | Path, source: str = "mtc", copy_it: bool = False) -> Path:
-    """Make the project folder `name` from the starter `source`; returns the folder."""
+def _often_changed_of(start: Path) -> str:
+    """A starter's own part of what people change most, less the comment that heads it."""
+    own = start / OFTEN
+    return re.sub(r"\A(#.*\n)+", "", own.read_text(encoding="utf-8")) if own.is_file() else ""
+
+
+def _copy(start: Path, folder: Path) -> None:
+    """Every file that the project `start` is made of, into `folder`: all but its data, its runs, its README and what is
+    this machine's (local.yaml). Of a project that extends another it is one project with the files of both, and the
+    rows of coefficients: in the packages' CSVs."""
+    from .settings.project_decl import ProjectDecl
+
+    decl = ProjectDecl.load(start.resolve())
+    layers = [layer.folder for layer in decl.chain]
+    rows = {named.file for named in decl.changed_rows if named.value is None}  # the CSVs that coefficients: names
+    alone = len(layers) == 1 and all(csv.is_relative_to(layers[0]) for csv in rows)
+    with tempfile.TemporaryDirectory() as tmp:
+        write_config(replace(decl, changed_rows=[]) if alone else decl, tmp)  # alone: project.yaml as it is
+        shutil.copytree(Path(tmp) / CONFIG, folder, dirs_exist_ok=True)
+    more = [(layers[0], csv.relative_to(layers[0])) for csv in rows] if alone else []
+    for layer in layers:
+        for part in _FOLDERS:
+            if (layer / part).is_dir():
+                more += [(layer, part / rel) for rel in extends.package_files(layer / part)]
+    for layer, rel in more:  # nearest first: a file already copied is the one that wins
+        if not (folder / rel).exists():
+            (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(layer / rel, folder / rel)
+    united = {
+        constants.FILE: lambda: constants.dump(decl.constants),
+        segments.FILE: lambda: "".join(f"{line}\n" for s in segments.read(decl.chain).values() for line in s.lines()),
+    }
+    for name, text in united.items():
+        have = [layer / name for layer in layers if (layer / name).is_file()]
+        if len(have) == 1:
+            shutil.copyfile(have[0], folder / name)  # as it is, with its comments
+        elif have:
+            (folder / name).write_text(text(), encoding="utf-8")
+
+
+def _where(folder: Path) -> str:
+    """Where to look in a project that has its own models, as a table of its README."""
+    names = [p.name for p in (folder / "packages").glob("*") if p.is_dir()]
+    package = f"packages/{names[0] if len(names) == 1 else '*'}"
+    rows = [
+        ("a model, and its coefficients beside it", f"{package}/models", "`NAME.yaml` and `NAME.csv` in "),
+        ("which steps run, in order", f"{package}/package.yaml", ""),
+        ("fixed numbers, such as a cost per mile", constants.FILE, ""),
+        ("the columns of the tables", f"{package}/entities.yaml", ""),
+        ("the input files, and the settings of a run", extends.OWN, ""),
+    ]
+    here = [f"| {what} | {more}`{file}` |" for what, file, more in rows if next(folder.glob(file), None)]
+    return "\n".join(["| to see or change | look in |", "| --- | --- |", *here])
+
+
+def make(name: str | Path, source: str = "mtc", extend: bool = False) -> Path:
+    """Make the project folder `name` from the starter `source`; returns the folder. extend: only what it changes will be
+    in it, and the starter gives the rest."""
     folder = Path(name)
     if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
         raise SpecError(f"{folder} already exists and is not empty: give a new folder name")
@@ -75,25 +158,24 @@ def make(name: str | Path, source: str = "mtc", copy_it: bool = False) -> Path:
     start, ref = find_starter(source)
     folder.mkdir(parents=True, exist_ok=True)
     try:
-        if copy_it:
-            from .settings.project_decl import ProjectDecl
-
-            with tempfile.TemporaryDirectory() as tmp:
-                write_config(ProjectDecl.load(start), tmp)
-                shutil.copytree(Path(tmp) / CONFIG, folder, dirs_exist_ok=True)
-            path = folder / "project.yaml"
-            path.write_text(
-                re.sub(r"(?m)^name:.*\n", "", path.read_text(encoding="utf-8"), count=1), encoding="utf-8"
-            )  # a project goes by its folder's name
+        path, more = folder / extends.OWN, _often_changed_of(start)
+        if not extend:
+            _copy(start, folder)
+            # a project goes by its folder's name
+            text = re.sub(r"(?m)^name:.*\n", "", path.read_text(encoding="utf-8"), count=1)
+            if _OFTEN_HEAD not in text:  # it is there in a copy of a project that this command made
+                text += often_changed(load_yaml(text), more)
+            path.write_text(text, encoding="utf-8")
             about = (
-                f"A choicegraph project (a copy of {ref or start}).\n\n"
-                "The model specs and coefficients are in `packages/`: edit them there."
+                f"A choicegraph project. It began as a copy of {ref or start.name} (choicegraph {__version__}), and every\n"
+                f"file in it is yours to change.\n\n{_where(folder)}"
             )
         else:
             ref = ref or relative_to(start, folder)
-            (folder / "project.yaml").write_text(
+            path.write_text(
                 "# Everything this file does not say comes from the project it extends. `choicegraph config` shows it all.\n"
-                + yaml.safe_dump({"extends": ref}, sort_keys=False),
+                + yaml.safe_dump({"extends": ref}, sort_keys=False)
+                + often_changed({}, more),
                 encoding="utf-8",
             )
             about = (

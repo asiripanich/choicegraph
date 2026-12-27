@@ -2,13 +2,11 @@
 # Each trip between a leg's first and last gets utilities for every number of hours at the stop before it; the
 # kind adds up a leg's trips for each split of the leg's hours. ARC's row that marks too many hours compares
 # them with the hours out for trips back as well; kept.
-model: trip_departure_choice
 type: mnl
 unit: trips
 filter: chooser.trip_num > 1 and chooser.trip_num < chooser.trip_count
 alternatives_from:
   grid: {stop_time_duration: 0..23}
-coefficients: trip_departure_choice.csv
 prepare:
   derived:
     leg_duration: where(outbound, tour.outbound_duration, tour.inbound_duration)

@@ -107,6 +107,46 @@ can change between releases, and no compatibility shims are kept.
 - A calibration that stopped at one of its `bounds:` can be run again after `--accept`. The rounding of the shift could leave a coefficient less than
   a millionth over the bound, and the next `lint` or `calibrate` then refused it.
 
+### Settings files
+
+- **`choicegraph new` gives you every file of the starter**, yours to change: each model with its coefficients beside it, and a `README.md` that
+  says where to find what. A copy of a project folder has its segments, scenarios, studies, calibrations and estimations too.
+  `--extends STARTER` in place of `--from` makes a project that holds only what you change and gets later fixes to the starter
+  ([`new`](docs/cli.md#new)). **Coming from 0.2.0:** your projects read as they did. A script that calls `choicegraph new --from` for a project that
+  extends the starter now needs `--extends`, and one that calls it with `--copy` leaves that out.
+- **A model's file says less.** `tour_mode.yaml` is the model `tour_mode` with its coefficients in `tour_mode.csv`, so `model:` and
+  `coefficients:` are needed only for another name. A choice among the rows of a table (`alternatives_from: zones`) needs no `alternatives:`, and
+  `availability:` may be one condition for every alternative.
+- **A sample of zones needs no spec of its own.** `sample: {size: 30}` draws with the model's own utility without its logsums.
+  `leave_out: [calib_*]` takes more of its terms out of the draws, and `spec:` still names another spec for them
+  ([Sampling alternatives](docs/models/spec.md#sampling-alternatives)). Of the starters' 12 sample specs 10 are gone, and the import of
+  ActivitySim configs writes one only where its terms or values are not the model's. Models choose as before. **Coming from 0.2.0:** your
+  files read as they did, but a project that extends a starter no longer reads its own copy of a sample spec that is gone, and `lint` names such a
+  copy. To keep it, name it in a copy of the model: `sample: {size: 30, spec: school_location_sample.yaml}`. A changed coefficient that you wrote
+  as `sample.dist_0_1` is now `dist_0_1`, and `lint` says so.
+- **A few coefficients can stand in `project.yaml` or a scenario itself**, without a CSV for them: `coef_ivt[work]: -0.02` under
+  `coefficients:` and the model, and `asc[*/WALK]: 0.3` for every purpose. `lint` says what each goes over and `choicegraph config` which file
+  the final value comes from, and `--accept` changes a value where it stands. The CSV beside the model stays the home of its values, and a CSV
+  of changed rows the place for more than about ten ([Changing a few coefficients](docs/concepts/packages.md#changing-a-few-coefficients)).
+  `lint` also says when `steps:` goes over the project's own `package.yaml` or its file of a step.
+  `choicegraph coefficients SPEC` prints the values that the spec's project uses, with its changes.
+- **`choicegraph estimate NAME --accept` writes the fitted values into the CSV beside the model** when that file is the project's own, as
+  `calibrate --accept` does. Before, they always went to `coefficients/<model>.csv`, and the CSV beside the model kept the numbers
+  the fit had started from. A value of the project that yours `extends:`, or of an extension, still goes there. A value you changed by hand in the
+  scenario `NAME_estimated` is the one that is written; before, `--accept` refused it.
+- **`inputs:` of a scenario, and of a project that extends another, holds only what changes.** `land_use: land_use_2030.csv` gives the table
+  another file and keeps its `rename:`, `links:` and `python:`; `null` takes a key or a table out. A table of `constants.yaml` merges
+  by key along `extends:` in the same way. **Coming from 0.2.0:** an entry used to replace the one below it whole, and a `python:` that it did not
+  repeat was lost without a word. Look at each entry you wrote, with `choicegraph config PROJECT --scenario NAME`: a `rename:`, `links:` or
+  `python:` that you left out on purpose now needs `null`.
+- **A new project shows what it can set.** The `project.yaml` that `choicegraph new` writes, and the import of ActivitySim configs, ends with the
+  settings that people change most and that it does not have, as comments: a sample, a seed, checkpoints, one step, a few coefficients. Take the
+  `# ` off a line to use it.
+- **A mistake in `local.yaml`, `calibration.yaml` or `estimation.yaml` names its line**, as one in the other settings files does, and
+  `choicegraph schema --vscode` makes VS Code check `local.yaml` and `calibration.yaml` too as you type.
+- **A `rename:` whose column the file lacks** no longer stops a run when the file has the table's own name for it.
+- **`1e-3` is a number** in every settings file. Before, only `1.0e-3` was, and `1e-3` was read as text.
+
 ### The browser app
 
 - **A loop has its own page**, opened by clicking it in the run order, where its two limits are edited: its most passes (`max_iterations`) and the share of demand it stops under
@@ -181,6 +221,8 @@ your own are no longer read as writes to a table.
 - School and workplace location with `ctramp` or `daysim` shadow prices read the mode choice logsum of a zone that a person draws again from the
   round before. Over 10 rounds for 500,000 MTC households the two steps took 132 s in place of 190 s, and 141 s in place of 160 s with
   `method: monte_carlo`. The choices are the same. An extension's kind that runs its model in rounds can do so too, with `KeptLogsums`.
+- A project that changes thousands of coefficient rows, as an accepted estimation can, loads and lints at once: with 12,000 changed rows `lint`
+  took 18 seconds, now 2. The time went with the square of the rows.
 
 ## 0.2.0 (2026-12-26)
 

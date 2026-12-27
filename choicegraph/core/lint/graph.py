@@ -51,8 +51,7 @@ from ..packages.depends import (
 )
 from ..packages.extensions import package_roots
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
-from ..settings import segments
-from ..settings.coefficient_rows import new_keys
+from ..settings import coefficient_rows, extends, segments
 from ..settings.options import problems as option_problems
 from ..settings.project_decl import ProjectDecl
 from ..steps.step_checks import BAD_SPEC, StepChecks, known, read_at, read_code, these
@@ -61,12 +60,20 @@ from ..tables.constants import Constants
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import Summary
 from ..world.catalog import held_periods, held_skims, store_folders
-from ..world.inputs import SAMPLE_OPTION, InputDecl, input_problems, need_notes, need_problems, sample_file
+from ..world.inputs import (
+    SAMPLE_OPTION,
+    InputDecl,
+    input_problems,
+    need_notes,
+    need_problems,
+    rename_problems,
+    sample_file,
+)
 from ..world.model_files import model_files
 from ..world.store import parse_sample
 from .problems import Problem
 from .ready import ToGet, missing_skims, to_get
-from .unread import packages_never_run, unread_rows
+from .unread import packages_never_run, unread_rows, unread_specs
 
 
 @dataclass
@@ -307,14 +314,19 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         *_derived_skim_problems(decl, pdecl, all_options, checks.values()),
     )
     if whole:
-        g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options))
+        g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options, pdecl.input_places))
         g.report(*segments.lint(pdecl.chain, decl, made))
         g.constants_read |= segments.constants_read(pdecl.chain)
         g.report(*packages_never_run(pdecl.config, names))
         g.notes += missing_skims(pdecl, all_options)[1]
+        files = {name: {step.label: step.file for step in pkg.steps} for name, pkg in decl.packages.items()}
+        g.notes += extends.over_own_files(pdecl.chain[0].folder, files, pdecl.step_changes, pdecl.step_places)
         if rows := pdecl.coefficient_rows:
-            g.said_by_run += [n for p in decl.packages.values() for n in new_keys(rows, pdecl.with_named(p))]
+            for pkg in map(pdecl.with_named, decl.packages.values()):
+                g.notes += coefficient_rows.notes(rows, pkg)
+                g.said_by_run += coefficient_rows.new_keys(rows, pkg)
             g.notes += g.said_by_run
+        g.notes += unread_specs(pdecl.folders, decl.packages.values())
         g.notes += unread_rows((model for _, model in _models(decl)), pdecl.root)
         g.notes += [
             f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"
@@ -510,12 +522,14 @@ def _check_loops(g: SystemGraph) -> None:
 
 
 def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options: dict) -> None:
-    """Whether the inputs hold what the steps read before any step writes it (g.needs)."""
+    """Whether the inputs hold what the steps read before any step writes it (g.needs), under the names rename: gives."""
     entries = dict(pdecl.inputs)
     if entries:  # the files the specs name (files:) fill their tables too
         g.make_details.append(lambda: need_notes(g.needs))
         entries.update(_spec_files(g, decl))
-    at = (entries, decl, pdecl.root, options, bool(pdecl.data))
+    renamed = rename_problems(entries, decl, pdecl.root, options, pdecl.input_places)
+    g.problems += [Problem(p).located() for p in renamed]
+    at = (entries, decl, pdecl.root, options, bool(pdecl.data), pdecl.input_places)
     needs = g.needs
     if pdecl.estimated is not None and not g.not_loaded:
         g.lacking += [(n, p) for n in needs if n.entity in entries for p in need_problems([n], *at)]

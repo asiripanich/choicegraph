@@ -194,7 +194,7 @@ def test_the_report_says_what_the_import_leaves_out(tmp_path):
     assert "school_location: shadow_pricing.yaml: the ctramp method needs a spec with the size term" in notes
     assert "(method `ctramp`), and school_location runs without shadow prices" in notes
     spec = yaml.safe_load((tmp_path / "out/packages/activitysim/models/workplace_location.yaml").read_text())
-    assert spec["availability"]["zone"].endswith("and not (od.DIST > 60)")
+    assert spec["availability"].endswith("and not (od.DIST > 60)")
     assert spec["shadow_pricing"]["method"] == "ctramp"
     assert "| workplace_location | workplace_location.csv | util_far | zone |" in report.markdown()
 

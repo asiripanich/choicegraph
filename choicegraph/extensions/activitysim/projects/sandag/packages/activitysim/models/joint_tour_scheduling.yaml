@@ -1,14 +1,12 @@
 # ABM3 has a block of some 45 terms for each tour type. They have one shape, so here they are one set with
 # coefficients by tour type: constants for the usual half hours, and for what comes before and after them a
 # constant and a slope (<name>_each). Terms with coefficients of 0 are left out.
-model: joint_tour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'joint'
 sequence: {rounds: tour_num, previous_by: household, timetable: participants, keep: [start, end, duration]}
 alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
-coefficients: joint_tour_scheduling.csv
 prepare:
   derived:
     household: person.household
@@ -29,7 +27,6 @@ attributes:
   is_eatout: chooser.tour_type == 'eatout'
 keys:
   tour_type: {from: chooser.tour_type, values: [shopping, othmaint, eatout, social, othdiscr]}
-alternatives: [tdd]
 utilities:
   - p.shorter_miles[tour_type] * chooser.miles * shorter
   - p.longer_miles[tour_type] * chooser.miles * longer
@@ -86,5 +83,4 @@ utilities:
   - p.duration_5[tour_type] * (alt.duration == 5)
   - p.long[tour_type] * (alt.duration >= long)
   - p.long_each[tour_type] * max(alt.duration - long, 0)
-availability:
-  tdd: tt.fits
+availability: tt.fits

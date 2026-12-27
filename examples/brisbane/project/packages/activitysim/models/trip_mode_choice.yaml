@@ -1,10 +1,8 @@
 # How each trip of a tour is made, given the tour's own mode. trip_destination uses it for how easy each stop is to reach,
 # with trip_period from its own prepare: block.
-model: trip_mode_choice
 type: mnl
 unit: trips
 od: {orig: chooser.origin, dest: chooser.destination, period: chooser.trip_period}
-coefficients: trip_mode_choice.csv
 prepare:
   derived:
     trip_period: depart_period

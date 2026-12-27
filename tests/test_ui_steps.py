@@ -117,6 +117,9 @@ def test_project_yaml_steps_entries_are_added_replaced_and_taken_out():
     assert b == a + "  activitysim.free_parking:\n    with: {x: null}\n"
     assert set_step_change(b, "activitysim.cdap", {"with": {"workers": [2]}}) == b.replace("[1]", "[2]")
     assert set_step_change(set_step_change(b, "activitysim.cdap", None), "activitysim.free_parking", None) == top
+    listed = top + "\n# seed: 1   # other draws\n"  # as `choicegraph new` lists settings: they are not about steps:
+    c = set_step_change(listed, "cdap", TAKE_OUT)
+    assert c == listed + "\nsteps:\n  cdap: null\n" and set_step_change(c, "cdap", None) == listed
 
 
 @pytest.fixture
@@ -463,7 +466,7 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
 @pytest.mark.slow
 def test_in_a_project_that_owns_steps_listed_by_name_their_own_files_change(tmp_path):
     root = tmp_path / "own"
-    assert main(["new", str(root), "--from", "mtc", "--copy"]) == 0
+    assert main(["new", str(root), "--from", "mtc"]) == 0
     package = root / "packages" / "activitysim"
     listed, step = package / "package.yaml", package / "models" / "trip_scheduling.yaml"
     before, order = step.read_text(), listed.read_text()

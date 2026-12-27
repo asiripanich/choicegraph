@@ -27,10 +27,11 @@ Read a reference page when you need its rules, not all of them first:
 
 ## Steps
 
-1. **Make the project.** `choicegraph new NAME --from mtc` (or `sandag`, or the folder of another
-   project). It extends the starter, holds only what you change and takes later fixes to the starter; `--copy`
-   gives it every file instead. The starter's `README.md` says where to get its data, and the command prints the
-   next step. Then change as little as will do ("Change a starter" below).
+1. **Make the project.** `choicegraph new NAME --from mtc` (or `sandag`, or the folder of another project) makes one with
+   every file of the starter, yours to change: its `README.md` says where to find what, and `project.yaml` lists the
+   settings that people change most as comments (take the `# ` off a line to use it). `--extends mtc` in place of
+   `--from mtc` makes one that reads the starter each time, with its later fixes, and holds only what it changes: for a
+   variant of a model. `choicegraph lint` prints the command that gets the starter's example data.
 2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs_dir: FOLDER` in `local.yaml`
    (`--inputs-dir FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
@@ -83,28 +84,29 @@ ActivitySim does). This machine's settings go in `local.yaml`, which is not in G
 (`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key from an older version stops `lint`
 with a message that says what to write instead: do that, as no old name still works.
 
-### Change a starter
+### Change a model
 
-Take the first of these that does it, all in the project's own folder:
+Look first whether `project.yaml` says `extends:`. Suggest Git before the first change, so that `git diff` shows them all.
 
-| to change | write | the parent's fixes still arrive |
+| to change | in a project with models of its own | in one that says `extends:` |
 |---|---|---|
-| a named number | the one line in `constants.yaml` | yes |
-| a few coefficients | `coefficients: {STEP: my_rows.csv}` in `project.yaml`, a CSV of only the changed rows (`name,index,value`) | yes |
-| a step's settings, or which steps run | `steps:` in `project.yaml` (below); never copy `package.yaml` | yes |
-| a model's terms | `choicegraph copy STEP`, then edit the copies in `packages/NAME/models/` (the `choicegraph-specs` skill, if installed, says how) | not to that step's files |
+| a named number | `constants.yaml` | the one line in its `constants.yaml` |
+| a coefficient | the CSV beside the model in `packages/NAME/models/` | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`) |
+| a step's settings, or which steps run | `packages/NAME/models/STEP.yaml`, or the names in `packages/NAME/package.yaml` | `steps:` in `project.yaml` (below); never copy `package.yaml` |
+| a model's terms | `packages/NAME/models/STEP.yaml` (see the `choicegraph-specs` skill) | `choicegraph copy STEP`, then edit the copies; the parent's fixes to those files no longer arrive |
+
+`coefficients:` and `steps:` go over a project's own files too. `lint` notes it: read that before you quote a number of a CSV.
 
 ```yaml
 steps:
   school_location: {shadow_pricing: null}         # null takes a setting out
   trip_scheduling: {with: {max_iterations: 50}}   # the step's other settings stay
-  free_parking: null                              # takes the step out; lint names the steps that read what it made
+  write_trip_matrices: null                       # takes the step out; lint names a column that others then miss
   cdap: {after: vehicle_type_choice}              # moves it; also before: STEP, first_in: STAGE
   my_step: {after: auto_ownership}                # adds a step that has a file in the package's models/
 ```
 
-Write `PACKAGE.STEP` when two packages have a step of that name. A copied file that you did not edit does nothing: `lint`
-says to delete it.
+Write `PACKAGE.STEP` when two packages have a step of that name. `lint` says to delete a copy that you did not edit.
 
 ### The other keys
 
@@ -132,7 +134,9 @@ A scenario is the project with a few things changed, in `scenarios/NAME.yaml` (`
 ```yaml
 description: driving costs 25 cents a mile
 constants: {costPerMile: 25}
-coefficients: {tour_mode_choice: dearer.csv}   # only the changed rows: name,index,value; the CSV is beside this file
+coefficients:
+  tour_mode_choice:
+    coef_ivt[work]: -0.03   # name[index/alternative]; for many, a CSV beside this file: tour_mode_choice: dearer.csv
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household
@@ -182,40 +186,34 @@ the ranges, and each run behind a number.
 
 ## A calibration
 
-A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs.
-`targets:` holds each target: a `summary:` written there with `file:` (a CSV beside it with the
-summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
-`models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
-With a survey project (the one an estimation reads), write `survey: ../../../survey` at the top and leave `file:` out: each target
-with a `tolerance:` is then worked out from the survey, `n` included (`survey: {project: ..., weights: {tours: COLUMN}}` with
-expansion weights, which a count or a sum needs).
-When you have only numbers from a survey, give the CSV an `n` column: all the observations of the row's group (every work
-tour of the car group, not the ones by bike). The row is then held no tighter than twice its sampling error, and lint
-warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them,
-leave a row out with `no` in a `use` column, or take small groups together.
-A target that no probabilities give (a Python summary, a `min` or `max`, trips by the mode of their tour) needs
-`link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}` when a higher
-coefficient lowers it): each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above
-that noise. Name columns under the summary's `reads:`, not whole tables, or a pass runs too far.
-`parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with
-`*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target
-rows a parameter follows, for such a target and for `method: log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}`
-says where a pass stops; left out, it stops after the last model a target needs. Check it with
-`choicegraph lint . --calibration NAME` (it writes `calibrations/NAME/parameters.csv`, every parameter
-with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read
-`runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes
-until `choicegraph calibrate NAME --accept`, which writes the project's own coefficients CSV, or, for a
-parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in
-project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's
-are held to its share. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume`
-(`--passes N` counts the ones done too), also after a target was changed.
-At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and warns of those the targets
-barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target that tells the
-shift from the others, group its cells with others, or leave it out. Set `move:` and `bounds:` for a coefficient that is no constant (the default range,
-5 either way, is made for constants; a nest's scale `mu[NEST]` keeps its valid range by itself), and leave time and cost as they were estimated. Lint names a target value no model can choose; fix it, as the row is left out.
-Day pattern (`cdap`) is calibrated from each member's own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models' choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour cannot be calibrated yet. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table,
-and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
-(`reference/calibration.md`).
+A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs. `targets:` holds each target: a `summary:` written
+there with `file:` (a CSV beside it with the summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
+`models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`). With a survey project (the one an estimation reads), write
+`survey: ../../../survey` at the top and leave `file:` out: each target with a `tolerance:` is then worked out from the survey, `n` included (`survey:
+{project: ..., weights: {tours: COLUMN}}` with expansion weights, which a count or a sum needs). When you have only numbers from a survey, give the
+CSV an `n` column: all the observations of the row's group (every work tour of the car group, not the ones by bike). The row is then held no tighter
+than twice its sampling error, and lint warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**:
+keep them, leave a row out with `no` in a `use` column, or take small groups together. A target that no probabilities give (a Python summary, a `min`
+or `max`, trips by the mode of their tour) needs `link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}`
+when a higher coefficient lowers it): each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above that noise. Name
+columns under the summary's `reads:`, not whole tables, or a pass runs too far. `parameters:` names the coefficient cells to move (`rows: {model:
+"name[index/alt]"}` patterns with `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target rows a
+parameter follows, for such a target and for `method: log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}` says where a pass
+stops; left out, it stops after the last model a target needs. Check it with `choicegraph lint . --calibration NAME` (it writes
+`calibrations/NAME/parameters.csv`, every parameter with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read
+`runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`,
+which writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
+`coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its
+share. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also
+after a target was changed. At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and
+warns of those the targets barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target
+that tells the shift from the others, group its cells with others, or leave it out. Set `move:` and `bounds:` for a coefficient that is no constant
+(the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps its valid range by itself), and leave time and cost as they
+were estimated. Lint names a target value no model can choose; fix it, as the row is left out. Day pattern (`cdap`) is calibrated from each member's
+own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models'
+choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour
+cannot be calibrated yet. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table, and a
+model inside a loop needs `run: {flow: NAME}` naming a flow without the loop (`reference/calibration.md`).
 
 In a project with a demand and supply loop, a pass holds the road and transit times fixed. Run the loop first and
 lay its newest skims over the project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of

@@ -28,10 +28,8 @@
 # transit, two-person households, ages 6 to 12 for school bus), the limited stop and rapid bus
 # multipliers of 1, self-driving cars where somebody has one (nobody does) and TNC_SHARED as an ordinary shared
 # ride-hail, as in tour mode choice.
-model: trip_mode_choice
 type: nested_logit
 unit: trips
-coefficients: trip_mode_choice.csv
 od:
   orig: chooser.origin
   dest: chooser.destination

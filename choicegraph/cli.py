@@ -8,7 +8,7 @@ choicegraph config  examples/mtc_small                  # what project.yaml reso
 choicegraph compile examples/mtc_small                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_small              # the run order in project.yaml; saved to examples/mtc_small/runs/base
 choicegraph run     examples/mtc_small --mode fractional
-choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
+choicegraph new     my_project --from mtc              # a project with all the files of the MTC starter, yours to edit
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph list                                       # the saved runs of the project this folder is in
 choicegraph estimate mode_2023                         # fit coefficients to what a survey's people chose
@@ -45,7 +45,7 @@ from .core import agent_skills, new, own_files, status
 from .core.calibration import calibrate, observed
 from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
-from .core.choices.models import overlay_constants
+from .core.choices.models import overlay_coefficients, overlay_constants
 from .core.estimation import estimate, estimation
 from .core.launch import (
     NotRun,
@@ -491,21 +491,35 @@ def _say_resume(folder: Path, name: str, run: str, began: str) -> None:
 
 def add_new(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
-        "new", help="make a project folder that extends a starter and holds only your changes (--copy: all its files)"
+        "new", help="make a project folder with every file of a starter, yours to edit (--extends: only your changes)"
     )
     p.add_argument("name", help="the new project's folder")
-    p.add_argument(
-        "--from", dest="source", default="mtc", help="a starter (mtc, sandag) or a project folder (default mtc)"
+    of = p.add_mutually_exclusive_group()
+    of.add_argument(
+        "--from",
+        dest="source",
+        metavar="STARTER",  # no default=: Python 3.11 lets a value that is the default stand beside --extends
+        help="copy every file of this starter (mtc, sandag) or project folder (default mtc)",
     )
-    p.add_argument(
-        "--copy", action="store_true", help="copy every file of the starter instead: later fixes to it don't reach you"
+    of.add_argument(
+        "--extends",
+        metavar="STARTER",
+        help="hold only what you change: the rest is read from this starter or project folder, with its later fixes",
     )
     p.set_defaults(fn=cmd_new)
 
 
 def cmd_new(args) -> int:
-    folder = new.make(args.name, args.source, args.copy)
-    show(f"{mark('good', f'made {folder}')}: {'a copy of' if args.copy else 'extends'} {args.source}")
+    if args.extends is None:
+        source = args.source or "mtc"
+        folder = new.make(args.name, source)
+        about = f"a copy of {source}"
+        if (folder / "packages").is_dir():
+            about += f"; its models and their coefficients are in {folder / 'packages'}"
+    else:
+        folder = new.make(args.name, args.extends, extend=True)
+        about = f"extends {args.extends}, and holds only what you change"
+    show(f"{mark('good', f'made {folder}')}: {about}")
     go, lint = mark("next", f"cd {folder}"), mark("next", "choicegraph lint")
     show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {lint}")
     install = mark("next", f"choicegraph skills install {folder}")
@@ -1076,7 +1090,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         "--scenario",
         metavar="NAME|FILE",
         help="run the project with scenarios/NAME.yaml applied, or with the scenario file FILE, a path that ends in .yaml: "
-        "the constants, coefficient rows, inputs, skims and options it changes. The run is saved to runs/NAME (the "
+        "the constants, coefficients, inputs, skims and options it changes. The run is saved to runs/NAME (the "
         "file's name without .yaml) unless --name is given, and keeps the base's seed. Several, a,b, run side by side",
     )
     p.add_argument(
@@ -1343,8 +1357,8 @@ def cmd_explain(args) -> int:
 
 def _load_spec_in_project(path):
     """The spec at path, reading the constants (c.name) of the project it sits in, the nearest folder above it with a
-    project.yaml, and the files it names from the folders of its package, as a run does. A spec outside any project
-    loads on its own."""
+    project.yaml, the coefficients that the project changes, and the files it names from the folders of its package, as a
+    run does. A spec outside any project loads on its own."""
     path = Path(path).resolve()
     home = next((f for f in path.parents if (f / "project.yaml").exists()), None)
     if home is None:
@@ -1354,6 +1368,11 @@ def _load_spec_in_project(path):
     in_package = len(inside) > 2 and inside[0] == "packages"
     spec = load_spec(path, folders=tuple(package_roots(project.folders, inside[1])) if in_package else ())
     overlay_constants(spec, project.constants)
+    if in_package and project.changed_rows:
+        own = spec.coefficients
+        overlay_coefficients(spec, project.load_package(inside[1]), str(path))
+        if spec.coefficients != own:
+            show(note("with the values that coefficients: in project.yaml changes"), sys.stderr)
     return spec
 
 

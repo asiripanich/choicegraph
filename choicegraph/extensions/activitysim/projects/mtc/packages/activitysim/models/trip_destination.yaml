@@ -1,9 +1,7 @@
-model: trip_destination
 unit: trips
 alternatives_from: zones
 # od: the trip's origin to each zone; dp.: each zone to the half tour's end
 od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
-coefficients: trip_destination.csv
 logsums: {trip_mode_out: trip_mode_choice.yaml, trip_mode_back: trip_mode_choice.yaml}
 sample: {size: 30, spec: trip_destination_sample.yaml}
 
@@ -32,7 +30,6 @@ attributes:
               where(chooser.purpose == 'univ', dest.TOTHH + dest.COLLFTE + dest.COLLPTE,
                 dest.TOTHH + dest.RETEMPN + dest.HEREMPN))))))   # othmaint, social
 
-alternatives: [zone]
 utilities:
   - p.distance_inbound[primary_purpose] * ((not chooser.is_joint and not chooser.outbound) * detour_distance)
   - p.distance_outbound[primary_purpose] * ((not chooser.is_joint and chooser.outbound) * detour_distance)
@@ -49,12 +46,11 @@ utilities:
       + p.size_COLLPTE[purpose] * dest.COLLPTE)
   - p.mode_choice_logsum * logsum.trip_mode_out
   - p.mode_choice_logsum * logsum.trip_mode_back
-availability:
-  zone: >
-    attractions > 0
-    and not (logsum.trip_mode_out < -100) and not (logsum.trip_mode_back < -100)
-    and not (tour_mode_is_walk and (od.DISTWALK > 3 or dp.DISTWALK > 3))
-    and not (tour_mode_is_bike and (od.DISTBIKE > 8 or dp.DISTBIKE > 8))
+availability: >
+  attractions > 0
+  and not (logsum.trip_mode_out < -100) and not (logsum.trip_mode_back < -100)
+  and not (tour_mode_is_walk and (od.DISTWALK > 3 or dp.DISTWALK > 3))
+  and not (tour_mode_is_bike and (od.DISTBIKE > 8 or dp.DISTBIKE > 8))
 # The logsum from the trip's origin to each zone takes the zone as the trip's destination.
 # The one from each zone to the half tour's end takes the zone as the trip's origin and
 # keeps the trip's destination, which until the stop is chosen is the half tour's end.

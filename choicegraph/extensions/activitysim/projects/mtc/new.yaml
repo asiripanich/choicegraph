@@ -1,0 +1,16 @@
+# What people change most in a project made from this one, as a project that extends it would write it: `choicegraph new`
+# lists these lines in the new project.yaml as comments, but for the settings that it has already.
+
+inputs:                          # your files, where they have other names than these
+  zones: {file: land_use, rename: {TAZ: zone_id}}   # {your column: the model's}
+  households: {file: households}
+  persons: {file: persons}
+skims: skims.omx
+
+steps:                           # one step: a setting of it, or null to take it out
+  workplace_location: {shadow_pricing: null}        # no shadow prices, for a run on a small sample
+  write_trip_matrices: null
+
+coefficients:                    # a few values, over those in the CSV beside a model
+  tour_mode_choice:
+    coef_ivt[work]: -0.02
