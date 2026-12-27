@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a0c3d766" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=e4d51a5a" />
     
     
 
@@ -538,8 +538,8 @@ probability                   <span class="cg-t-taken">2.4%</span>              
 
 <span class="cg-t-quiet">10 more options were less likely and 8 were not available.</span>
 </pre></div></div>
-<p>The names of the parts come from the model's <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">labels:</span></code></span></a>. The MTC starter's mode, destination and car
-ownership models have them. A part without a label goes by its coefficient.</p>
+<p>The names of the parts come from the model's <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">labels:</span></code></span></a>. The MTC starter's models of mode, destination, car
+ownership, the day, joint tour participation and vehicle allocation have them. A part without a label goes by its coefficient.</p>
 </section>
 <section id="who-chooses-this-and-who-doesn-t">
 <span id="who-chooses-this-and-who-doesnt"></span><h2>Who chooses this, and who doesn't?<a class="headerlink" href="#who-chooses-this-and-who-doesn-t" title="Link to this heading">¶</a></h2>
@@ -699,6 +699,140 @@ tables can't make again are left as they were and counted in a note.</p></li>
 </ul>
 </details>
 </section>
+<section id="choices-that-hang-together">
+<h2>Choices that hang together<a class="headerlink" href="#choices-that-hang-together" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/explain-more.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/cd16a9ce9e4ce2bee858255b32a27bec0d6b7ba4/videos/explain-more.mp4" aria-label="Video: Explain choices that hang together, 1:14"></video>
+<figcaption><strong>Video, 1:14.</strong> Why a teenager stays at home when the others do, and four more models that explain now answers for. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Some choices are part of a larger one. <code class="docutils literal notranslate"><span class="pre">explain</span></code> works out the larger one, and says what it adds. A household's people choose
+their day together, for example. This 16-year-old, alone, would have gone to school. But in this model, people of
+one household like to stay at home together, and that makes <code class="docutils literal notranslate"><span class="pre">H</span></code> win:</p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 206" role="img" aria-label="The utility of each kind of day, alone and with the rest of the household. H: alone +1.31, together +2.93; M: alone +2.33, together +2.46; N: alone +0.23, together +0.23">
+<defs><marker id="cg-rest" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="cg-i-more" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Alone this person would take M. With the household, H is ahead</text>
+<circle class="cg-i-dot" cx="176" cy="38" r="5"/>
+<text class="cg-label" x="188.0" y="42.0" text-anchor="start">alone</text>
+<path class="cg-i-rest" d="M244,38 h34" marker-end="url(#cg-rest)"/>
+<text class="cg-label" x="288.0" y="42.0" text-anchor="start">the rest of the household</text>
+<text class="cg-label" x="760.0" y="42.0" text-anchor="end">together</text>
+<line class="cg-rule" x1="636.5" y1="54.0" x2="636.5" y2="200.0"/>
+<text class="cg-label cg-i-taken" x="0.0" y="79.0" text-anchor="start">H</text>
+<text class="cg-tick" x="0.0" y="95.0" text-anchor="start">at home</text>
+<line class="cg-grid" x1="170.0" y1="82.0" x2="690.0" y2="82.0"/>
+<circle class="cg-i-dot" cx="388.7" cy="82" r="5"/>
+<path class="cg-i-rest" d="M388.7,82 L636.5,82" marker-end="url(#cg-rest)"/>
+<text class="cg-value" x="388.7" y="71.0" text-anchor="middle">+1.31</text>
+<text class="cg-value cg-i-taken" x="760.0" y="86.0" text-anchor="end">+2.93</text>
+<text class="cg-label cg-i-other" x="0.0" y="127.0" text-anchor="start">M</text>
+<text class="cg-tick" x="0.0" y="143.0" text-anchor="start">work or school</text>
+<line class="cg-grid" x1="170.0" y1="130.0" x2="690.0" y2="130.0"/>
+<circle class="cg-i-dot" cx="544.7" cy="130" r="5"/>
+<path class="cg-i-rest" d="M544.7,130 L564.6,130" marker-end="url(#cg-rest)"/>
+<text class="cg-value" x="544.7" y="119.0" text-anchor="middle">+2.33</text>
+<text class="cg-value cg-i-other" x="760.0" y="134.0" text-anchor="end">+2.46</text>
+<text class="cg-label cg-i-other" x="0.0" y="175.0" text-anchor="start">N</text>
+<text class="cg-tick" x="0.0" y="191.0" text-anchor="start">other places</text>
+<line class="cg-grid" x1="170.0" y1="178.0" x2="690.0" y2="178.0"/>
+<circle class="cg-i-dot" cx="223.5" cy="178" r="5"/>
+<text class="cg-value" x="223.5" y="167.0" text-anchor="middle">+0.23</text>
+<text class="cg-value cg-i-other" x="760.0" y="182.0" text-anchor="end">+0.23</text>
+</svg>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">rest</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">household</span></code> is what the others can get from their own days when this person takes <code class="docutils literal notranslate"><span class="pre">H</span></code>, <code class="docutils literal notranslate"><span class="pre">M</span></code> or <code class="docutils literal notranslate"><span class="pre">N</span></code>. Only the
+differences count:</p>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/base cdap <span class="na">--where</span> key=1188152 <span class="na">--detail</span>
+Person 1188152 took <span class="cg-t-taken">H</span>, as the model expected.
+The model gave it <span class="cg-t-taken">59%</span>. Next was <span class="cg-t-other">M</span>, at <span class="cg-t-other">37%</span>.
+
+                             <span class="cg-t-quiet">taken</span>     <span class="cg-t-quiet">next</span>    <span class="cg-t-quiet">third</span>
+                                 <span class="cg-t-taken">H</span>        <span class="cg-t-other">M</span>        <span class="cg-t-other">N</span>
+
+person type                      <span class="cg-t-quiet">-</span>    <span class="cg-t-more">+2.33</span>    <span class="cg-t-less">-0.60</span>
+the rest of the household   <span class="cg-t-more">+10.85</span>    <span class="cg-t-more">+9.36</span>    <span class="cg-t-more">+9.23</span>
+income                       <span class="cg-t-more">+1.31</span>        <span class="cg-t-quiet">-</span>        <span class="cg-t-quiet">-</span>
+jobs and shops in reach          <span class="cg-t-quiet">-</span>        <span class="cg-t-quiet">-</span>    <span class="cg-t-more">+0.83</span>
+
+utility                     <span class="cg-t-strong">+12.16</span>   <span class="cg-t-strong">+11.69</span>    <span class="cg-t-strong">+9.46</span>
+<span class="cg-t-chance">random draw</span>                  <span class="cg-t-chance">+0.59</span>    <span class="cg-t-chance">-0.49</span>    <span class="cg-t-chance">+2.02</span>
+total, the highest wins     <span class="cg-t-taken">+12.74</span>   <span class="cg-t-strong">+11.20</span>   <span class="cg-t-strong">+11.48</span>
+probability                    <span class="cg-t-taken">59%</span>      <span class="cg-t-other">37%</span>     <span class="cg-t-other">4.0%</span>
+</pre></div></div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>model</p></th>
+<th class="head"><p>what a choice hangs on</p></th>
+<th class="head"><p>what <code class="docutils literal notranslate"><span class="pre">explain</span></code> does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>daily activity pattern (<code class="docutils literal notranslate"><span class="pre">cdap</span></code>)</p></td>
+<td><p>the days of the others in the household</p></td>
+<td><p>shows them as one part, <code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">rest</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">household</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>joint tour participation</p></td>
+<td><p>the party must fit the tour: an adults' tour needs two adults</p></td>
+<td><p>explains everyone who could have gone, with the draw that settled the party</p></td>
+</tr>
+<tr class="row-even"><td><p>stops (<code class="docutils literal notranslate"><span class="pre">trip_destination</span></code>)</p></td>
+<td><p>the stop before it</p></td>
+<td><p>puts each trip back where it was when its stop was chosen</p></td>
+</tr>
+<tr class="row-odd"><td><p>trip scheduling</p></td>
+<td><p>the hours of the trips around it</p></td>
+<td><p>shows only the hours they left open</p></td>
+</tr>
+<tr class="row-even"><td><p>vehicle allocation</p></td>
+<td><p>how many people are in the vehicle</p></td>
+<td><p>has one model for each number: <code class="docutils literal notranslate"><span class="pre">vehicle_allocation_1</span></code>, <code class="docutils literal notranslate"><span class="pre">_2</span></code>, <code class="docutils literal notranslate"><span class="pre">_3_5</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<details>
+<summary>An hour, a party and a vehicle</summary>
+<p>A trip's hour is drawn from a table of shares. The first trip out and the last trip back have no choice, as they leave when the
+tour starts and ends:</p>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/base trip_scheduling <span class="na">--where</span> key=340988050002 <span class="na">--detail</span>
+Trip 340988050002 took <span class="cg-t-taken">13</span>, as the model expected.
+The model gave it <span class="cg-t-taken">44%</span>. Next was <span class="cg-t-other">17</span>, at <span class="cg-t-other">30%</span>.
+
+                                      <span class="cg-t-quiet">taken</span>    <span class="cg-t-quiet">next</span>   <span class="cg-t-quiet">third</span>
+                                         <span class="cg-t-taken">13</span>      <span class="cg-t-other">17</span>      <span class="cg-t-other">14</span>
+
+shares in trip_scheduling_probs.csv   <span class="cg-t-less">-0.83</span>   <span class="cg-t-less">-1.21</span>   <span class="cg-t-less">-1.56</span>
+
+utility                               <span class="cg-t-strong">-0.83</span>   <span class="cg-t-strong">-1.21</span>   <span class="cg-t-strong">-1.56</span>
+probability                             <span class="cg-t-taken">44%</span>     <span class="cg-t-other">30%</span>     <span class="cg-t-other">21%</span>
+
+<span class="cg-t-quiet">1 more option was less likely.</span>
+</pre></div></div>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/base joint_tour_participation <span class="na">--where</span> key=34656627701
+Joint_tour_participant 34656627701 took <span class="cg-t-taken">not_participate</span>, as the model expected.
+The model gave it <span class="cg-t-taken">93%</span>. Next was <span class="cg-t-other">participate</span>, at <span class="cg-t-other">6.5%</span>.
+
+Compared with <span class="cg-t-other">participate</span>:
+  <span class="cg-t-more">For it</span>       <span class="cg-t-more">person type, joint tours that day, cars owned</span>
+  <span class="cg-t-less">Against it</span>   <span class="cg-t-less">time free together</span>
+</pre></div></div>
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/base vehicle_allocation_1 <span class="na">--where</span> key=3957610317
+Tour 3957610317 took <span class="cg-t-taken">veh_num2</span>, a close call.
+The model gave it <span class="cg-t-taken">47%</span>. Its favourite was <span class="cg-t-other">veh_num1</span>, at <span class="cg-t-other">52%</span>.
+
+Compared with <span class="cg-t-other">veh_num1</span>:
+  <span class="cg-t-more">For it</span>       <span class="cg-t-more">people in the vehicle</span>
+  <span class="cg-t-less">Against it</span>   <span class="cg-t-less">body type</span>
+  <span class="cg-t-chance">Chance</span>       decided it: without the random draw, <span class="cg-t-other">veh_num1</span> wins
+</pre></div></div>
+<p>A party that does not fit its tour is drawn again, and so are the trips of half a tour when one of them finds no hour. The chances are those of
+one draw. So the number who took an option may differ from the number the model expected, and the answer says so.</p>
+<p>These answers are from a run of the MTC starter with 5,000 households.</p>
+</details>
+</section>
 <section id="what-to-ask-about">
 <h2>What to ask about<a class="headerlink" href="#what-to-ask-about" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -783,14 +917,16 @@ adds a note when some differ, or when a choice can't be made again:</p>
 <ul class="simple">
 <li><p><strong>A later step changed a column the model reads.</strong> The note counts the choices this touches. For
 the others the answer is exact. <code class="docutils literal notranslate"><span class="pre">--detail</span></code> names the columns and the steps that wrote them.</p></li>
+<li><p><strong>Tour start and end times are exact</strong>, though later steps change what these models read: the run
+<a class="reference internal" href="concepts/choice-log.html#on-disk"><span class="std std-ref">keeps it</span></a>. This needs a run made with choicegraph 0.3 or later.</p></li>
 <li><p><strong>Shadow prices of the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method</strong>, which closes zones as they fill up. A run keeps only the prices it ended
 with, so such a model is explained without them.</p></li>
 </ul>
 </section>
 <section id="what-explain-cannot-say">
 <h2>What explain cannot say<a class="headerlink" href="#what-explain-cannot-say" title="Link to this heading">¶</a></h2>
-<p>A few steps choose inside a step of their own and can't be <a class="reference internal" href="models/call.html"><span class="std std-doc">called on their own</span></a>. For them <code class="docutils literal notranslate"><span class="pre">explain</span></code>
-gives what was taken, and says why the reasons are missing:</p>
+<p>Three kinds of step can't be <a class="reference internal" href="models/call.html"><span class="std std-doc">called on their own</span></a> yet. For them <code class="docutils literal notranslate"><span class="pre">explain</span></code> gives what was taken, and says why the
+reasons are missing:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -799,15 +935,17 @@ gives what was taken, and says why the reasons are missing:</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>joint tour participation, trip destination, a choice among entities (firms among buildings)</p></td>
+<tr class="row-even"><td><p>a choice among entities (firms among buildings)</p></td>
 <td><p>run with <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=all</span></code>, or a <a class="reference internal" href="concepts/choice-log.html#whose-reasons-are-kept"><span class="std std-ref">household's</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cdap</span></code>, trip scheduling, vehicle allocation, origin-destination choices</p></td>
+<tr class="row-odd"><td><p>origin-destination choices, the hours of a leg's trips (<code class="docutils literal notranslate"><span class="pre">leg_departures</span></code>)</p></td>
 <td><p>these keep no reasons</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>A stop that found no place is chosen again with its whole leg, under a name such as <code class="docutils literal notranslate"><span class="pre">trip_purpose.retry1</span></code>. <code class="docutils literal notranslate"><span class="pre">explain</span></code> answers for the last
+choice of the leg, and has no answer for the retries.</p>
 <p>It needs the run's tables too, so a run saved with <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code> can't be explained. For a model explained from
 the reasons a run kept, the terms compare the option taken with the average option.</p>
 <details>
@@ -880,6 +1018,7 @@ drew from: for a project step, <code class="docutils literal notranslate"><span 
 <li><a class="reference internal" href="#what-are-the-numbers">What are the numbers?</a></li>
 <li><a class="reference internal" href="#who-chooses-this-and-who-doesn-t">Who chooses this, and who doesn't?</a></li>
 <li><a class="reference internal" href="#what-would-have-changed-it">What would have changed it?</a></li>
+<li><a class="reference internal" href="#choices-that-hang-together">Choices that hang together</a></li>
 <li><a class="reference internal" href="#what-to-ask-about">What to ask about</a></li>
 <li><a class="reference internal" href="#in-python">In Python</a></li>
 <li><a class="reference internal" href="#colour">Colour</a></li>

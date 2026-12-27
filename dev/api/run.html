@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a0c3d766" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=e4d51a5a" />
     
     
 
@@ -906,6 +906,8 @@ only the partitions they need. A saved run has the same layout:</p>
 <blockquote>
 <div><p>log/choices/iteration=0/model=tour_mode/part.parquet
 log/reasons/iteration=0/model=tour_mode/part.parquet
+log/read/iteration=0/model=tour_scheduling/part.parquet     (columns that a later step writes again)
+log/windows/iteration=0/model=travel.escort_tours/part.parquet  (time windows that a step of another kind writes)
 log/models.json, log/skims.parquet</p>
 </div></blockquote>
 <p>A run in blocks ends with the same files: those of its blocks are put together (_merge).</p>

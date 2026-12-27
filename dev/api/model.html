@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a0c3d766" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=e4d51a5a" />
     
     
 
@@ -362,7 +362,7 @@
 <p><code class="docutils literal notranslate"><span class="pre">cg.model(&quot;tour_mode&quot;)</span></code> returns a <code class="docutils literal notranslate"><span class="pre">ModelCall</span></code>. See <a class="reference internal" href="../models/call.html"><span class="std std-doc">Calling one model</span></a> for what it does.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.steps.call.</span></span><span class="sig-name descname"><span class="pre">ModelCall</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pkg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'run'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">survey</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.core.steps.call.</span></span><span class="sig-name descname"><span class="pre">ModelCall</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pkg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'run'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">survey</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall" title="Link to this definition">¶</a></dt>
 <dd><p>One model step, bound to the chooser rows and tables as they stand.</p>
 <p>Built by <cite>Project.model(name)</cite>. The tables are read when the first result is asked
 for and kept, so later results (and a later run on the same project) do not change it.</p>
@@ -377,6 +377,7 @@ for and kept, so later results (and a later run on the same project) do not chan
 <li><p><strong>entity</strong> (<em>EntityChoice</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>shadow</strong> (<em>Any</em>)</p></li>
 <li><p><strong>survey</strong> (<em>bool</em>)</p></li>
+<li><p><strong>values</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>Any</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>

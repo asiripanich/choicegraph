@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=a0c3d766" />
+    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=e4d51a5a" />
     
     
 
@@ -405,6 +405,7 @@
     <span class="n">ALT_LEGS</span><span class="p">,</span>
     <span class="n">CONSTANT</span><span class="p">,</span>
     <span class="n">FUNCTIONS</span><span class="p">,</span>
+    <span class="n">LOG_SHARE</span><span class="p">,</span>
     <span class="n">NAMESPACES</span><span class="p">,</span>
     <span class="n">PARAM</span><span class="p">,</span>
     <span class="n">SCALE</span><span class="p">,</span>
@@ -850,7 +851,7 @@
     <span class="n">out</span><span class="p">[</span><span class="s2">"alternatives"</span><span class="p">]</span> <span class="o">=</span> <span class="n">alts</span>
     <span class="c1"># log(0) never runs: those alternatives are unavailable</span>
     <span class="n">out</span><span class="p">[</span><span class="s2">"attributes"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">a</span><span class="p">:</span> <span class="p">{</span><span class="s2">"probability"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"chooser.probability_</span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">alts</span><span class="p">}</span>
-    <span class="n">out</span><span class="p">[</span><span class="s2">"utilities"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"log(max(probability, 1e-300))"</span><span class="p">]</span>
+    <span class="n">out</span><span class="p">[</span><span class="s2">"utilities"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">LOG_SHARE</span><span class="p">]</span>
     <span class="n">out</span><span class="p">[</span><span class="s2">"availability"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">a</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"chooser.probability_</span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2"> &gt; 0"</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">alts</span><span class="p">}</span>
     <span class="k">return</span> <span class="n">out</span><span class="p">,</span> <span class="n">lookup</span>
 

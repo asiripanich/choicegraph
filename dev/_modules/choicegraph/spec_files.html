@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=a0c3d766" />
+    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=e4d51a5a" />
     
     
 
@@ -449,16 +449,22 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">files_of_spec</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">folders</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Every file the choices of a spec come from: the spec, the specs it names, and the other files that each of them</span>
 <span class="sd">    names (coefficients, a table of probabilities or of alternatives)."""</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">._yaml</span><span class="w"> </span><span class="kn">import</span> <span class="n">model_file</span>
-
     <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">with_named_specs</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">folders</span><span class="p">):</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">raw</span> <span class="o">=</span> <span class="n">model_file</span><span class="p">(</span><span class="n">f</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
-        <span class="k">except</span> <span class="p">(</span><span class="n">SpecError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
-            <span class="n">raw</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="n">out</span> <span class="o">+=</span> <span class="p">[</span><span class="n">f</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">file_names</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">:=</span> <span class="n">named_file</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">folders</span><span class="p">))</span><span class="o">.</span><span class="n">is_file</span><span class="p">())]</span>
+        <span class="n">out</span> <span class="o">+=</span> <span class="p">[</span><span class="n">f</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names_in_spec</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">p</span> <span class="o">:=</span> <span class="n">named_file</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">folders</span><span class="p">))</span><span class="o">.</span><span class="n">is_file</span><span class="p">())]</span>
     <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">out</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">names_in_spec</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The names of the files that a spec names, as it writes them; none for one that cannot be read."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._yaml</span><span class="w"> </span><span class="kn">import</span> <span class="n">model_file</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="n">model_file</span><span class="p">(</span><span class="n">path</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">SpecError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"probabilities"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"table"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"probabilities"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">([</span><span class="o">*</span><span class="n">file_names</span><span class="p">(</span><span class="n">raw</span><span class="p">),</span> <span class="o">*</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">table</span><span class="p">)]</span> <span class="k">if</span> <span class="n">table</span> <span class="k">else</span> <span class="p">[])]))</span>
 
 
 <span class="n">_FILE_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\w./-]+\.(csv|yaml|yml|parquet|json)(?=#|$)"</span><span class="p">)</span>

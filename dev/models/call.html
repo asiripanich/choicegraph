@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a0c3d766" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=e4d51a5a" />
     
     
 
@@ -408,9 +408,8 @@ loop cannot go on to another step; open it again.</p>
 <p>A model with named alternatives, nested or not, works. So does a destination model, a
 choice among entities (households choosing a zone to live in), and a model of one
 of those that reads another model's logsum. So does a step whose model kind is one plain
-choice underneath (see <a class="reference internal" href="#model-kinds">model kinds</a>). A model of another shape, such as CDAP,
-a kind that does not say it is one choice per chooser (it makes rows, or draws in rounds),
-raises an error naming the kind instead of a wrong answer.</p>
+choice underneath, or that says how to give one chooser's part of a larger choice, such as CDAP
+(see <a class="reference internal" href="#model-kinds">model kinds</a>). Any other kind raises an error that names it, instead of a wrong answer.</p>
 <p><code class="docutils literal notranslate"><span class="pre">m.coefficients()</span></code> is the coefficient table the call reads (<code class="docutils literal notranslate"><span class="pre">name,</span> <span class="pre">index,</span> <span class="pre">value,</span> <span class="pre">alt</span></code>),
 with the extension's overlay. <code class="docutils literal notranslate"><span class="pre">m.coefficients(of=&quot;logsum.tour_mode&quot;)</span></code> and
 <code class="docutils literal notranslate"><span class="pre">m.coefficients(of=&quot;sample&quot;)</span></code> give those of the models it reads.</p>
@@ -521,19 +520,46 @@ given <code class="docutils literal notranslate"><span class="pre">shadow=</span
   <text x="352" y="124" text-anchor="middle">shadow="run" | None | prices</text>
   <text x="352" y="160" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">Kind(call_inputs=hook)</text>
   <rect x="480" y="34" width="230" height="150" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
-  <text class="cg-name" x="595" y="58" text-anchor="middle">Not yet: error names the kind</text>
-  <text x="595" y="82" text-anchor="middle">makes its choosers: participation</text>
-  <text x="595" y="100" text-anchor="middle">rounds: stops, departures</text>
-  <text x="595" y="118" text-anchor="middle">pairs, vehicles by occupancy, CDAP</text>
-  <text x="595" y="160" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">run the step to compute these</text>
-  <text x="10" y="214" fill="var(--cg-mid, #5e596b)">A call never runs the kind's code that writes: the tours' hours, lots and prices are left as they are.</text>
+  <text class="cg-name" x="595" y="58" text-anchor="middle">Part of a larger choice</text>
+  <text x="595" y="82" text-anchor="middle">kind: cdap, participation,</text>
+  <text x="595" y="100" text-anchor="middle">stops, departures, allocation</text>
+  <text x="595" y="124" text-anchor="middle">plus what the rest adds</text>
+  <text x="595" y="160" text-anchor="middle" font-size="11" fill="var(--cg-mid, #5e596b)">Kind(before=, logged=, again=)</text>
+  <text x="10" y="214" fill="var(--cg-mid, #5e596b)">A call leaves the tables as they are. Not yet: origin-destination pairs and leg departures.</text>
 </svg>
 </div>
 <p>A kind with a hook, <code class="docutils literal notranslate"><span class="pre">Kind(call_inputs=hook)</span></code>, supplies what the call binds beyond the spec: the
 hook gets the call and the <code class="docutils literal notranslate"><span class="pre">shadow=</span></code> argument, and returns <code class="docutils literal notranslate"><span class="pre">{&quot;shadow&quot;:</span> <span class="pre">prices}</span></code> or <code class="docutils literal notranslate"><span class="pre">{}</span></code>.</p>
-<p>Kinds that make the rows they choose among or draw in rounds (participation, stops,
-departures, leg departures, allocation by occupancy, origin-destination pairs) still raise the
-&quot;cannot be called on its own yet&quot; error; stops, departures and leg departures wait until calibration needs them.</p>
+<p>A choice that is part of a larger one has hooks of its own, which work on a copy of the tables. The call gives each chooser the
+probability that the run logged:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>kind</p></th>
+<th class="head"><p>what the call computes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.stops</span></code></p></td>
+<td><p>the stops, with each trip put back to the end of its leg first</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.allocation</span></code></p></td>
+<td><p>one model for each number of people: <code class="docutils literal notranslate"><span class="pre">cg.model(&quot;vehicle_allocation_2&quot;)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.participation</span></code></p></td>
+<td><p>every candidate, also those who stayed at home, whose rows the step removes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.cdap</span></code></p></td>
+<td><p>each person's own model, plus a part for what the rest of the household can get beside each of its patterns</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.departures</span></code></p></td>
+<td><p>each trip's hour, among those that the trips around it left open; the alternatives are hours, as in the log</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">with_coefficients</span></code> works on these too, but for <code class="docutils literal notranslate"><span class="pre">cdap</span></code>, whose coefficients are also in the interactions of the household. Origin-destination
+pairs and leg departures still raise the &quot;cannot be called on its own yet&quot; error.</p>
 <section id="models-that-choose-in-rounds">
 <h3>Models that choose in rounds<a class="headerlink" href="#models-that-choose-in-rounds" title="Link to this heading">¶</a></h3>
 <p>A scheduling model (<code class="docutils literal notranslate"><span class="pre">sequence:</span></code> with a <code class="docutils literal notranslate"><span class="pre">timetable:</span></code>: tour start and end, joint tours,
@@ -541,7 +567,8 @@ at-work subtours) chooses round by round, and each round sees the windows and th
 choice the rounds before filled. So its rounds cannot have its utilities computed one at a time from the
 tables. A call runs the step's own round loop on a copy of the windows and chains, takes
 each round's bound model, reads what was asked of it (utilities, probabilities, shares,
-logsums, terms) and lets it go. The project's windows, chains, tables and choice log are
+logsums, terms) and lets it go. Asked about some choosers (<code class="docutils literal notranslate"><span class="pre">keys=</span></code>), it goes through the rounds of only those whose choices
+theirs read: the other tours of the same person, of a joint tour's participants, or the other vehicles of the household. The project's windows, chains, tables and choice log are
 not touched, and calling twice gives the same answer.</p>
 <div class="cg-figure">
 <svg role="img" aria-label="A call runs the round loop on a copy" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270" font-family="Inter, system-ui, sans-serif" font-size="12">
@@ -576,9 +603,10 @@ choice. <code class="docutils literal notranslate"><span class="pre">with_coeffi
 is what calibrating one model needs: a second tour has no chance on hours its logged first
 tour fills. A project stopped before the step (<code class="docutils literal notranslate"><span class="pre">run_until</span></code>) is refused with a message that says so; drawing
 the earlier rounds on scratch state is not built.</p></li>
-<li><p><strong>The choosers must still be in the rounds they chose in.</strong> When a later step has numbered the tours again, the call
-stops and names that step. Give the new numbers a column of their own, or stop the project before that step
-(<code class="docutils literal notranslate"><span class="pre">run_until</span></code>) and call the model there.</p></li>
+<li><p><strong>What later steps changed is put back.</strong> The run <a class="reference internal" href="../concepts/choice-log.html#on-disk"><span class="std std-ref">keeps</span></a> the columns of its choosers that the model read
+and that a later step writes again, such as <code class="docutils literal notranslate"><span class="pre">tour_num</span></code> once more tours are made, and the windows that a Python step wrote with
+<code class="docutils literal notranslate"><span class="pre">step.timetable</span></code>, such as those of parents who take a child to school. A run saved by choicegraph 0.2 has none of these:
+when its tours were numbered again, the call stops and names the step that did it.</p></li>
 <li><p><strong>A <code class="docutils literal notranslate"><span class="pre">sequence:</span></code> without a timetable</strong> (vehicle type: each vehicle's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> counts the household's
 vehicles chosen so far) keeps each round's choice on the chooser rows. The call empties the <code class="docutils literal notranslate"><span class="pre">keep:</span></code>
 columns of the logged choosers on scratch tables, runs the step's rounds, each taking its logged choice and

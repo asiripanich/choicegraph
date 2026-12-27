@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a0c3d766" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=e4d51a5a" />
     
     
 
@@ -458,28 +458,37 @@ extension ships, with its own <code class="docutils literal notranslate"><span c
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">call_inputs(call,</span> <span class="pre">shadow)</span></code></p></td>
 <td><p>extra arguments <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> binds the model with, for a kind that adds terms of its own, such as shadow prices</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">made(model,</span> <span class="pre">options)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">before(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code></p></td>
+<td><p>for a kind that changes what its own model reads: puts the tables back as the step found them (a stop's trip goes to the end of its leg), on a copy that is dropped after, and returns the columns it put back. <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> and <code class="docutils literal notranslate"><span class="pre">explain</span></code> then compute the utilities of the model alone</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logged(model,</span> <span class="pre">options)</span></code></p></td>
+<td><p>for a kind that runs its model several times for each chooser: the names the choice log has them by, each with the columns the kind sets for it. Each is then a model to <code class="docutils literal notranslate"><span class="pre">cg.model</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">again(step,</span> <span class="pre">model,</span> <span class="pre">compiled,</span> <span class="pre">keys)</span></code></p></td>
+<td><p>for a choice that is part of a larger one: yields bound models that hold the choosers <code class="docutils literal notranslate"><span class="pre">keys</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code>: all), each <code class="docutils literal notranslate"><span class="pre">within</span></code> a <code class="docutils literal notranslate"><span class="pre">Larger</span></code> that says what the rest adds to each alternative, which random draws it had and what the log calls the alternatives. A spec that is no <code class="docutils literal notranslate"><span class="pre">ChoiceModel</span></code> gives as <code class="docutils literal notranslate"><span class="pre">member</span></code> the one that a chooser's own utilities come from, and so does its compiled model</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">made(model,</span> <span class="pre">options)</span></code></p></td>
 <td><p>for a plain kind that makes new rows from its choice (tours from a tour frequency): the table the rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make (or <code class="docutils literal notranslate"><span class="pre">None</span></code>). With <code class="docutils literal notranslate"><span class="pre">remake</span></code>, a calibration works out a summary of those rows from the choice's probabilities (docs/calibration.md)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">remake(step,</span> <span class="pre">model,</span> <span class="pre">choosers,</span> <span class="pre">options,</span> <span class="pre">labels)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">remake(step,</span> <span class="pre">model,</span> <span class="pre">choosers,</span> <span class="pre">options,</span> <span class="pre">labels)</span></code></p></td>
 <td><p>adds the rows the step makes for these chooser rows at these choices (as <code class="docutils literal notranslate"><span class="pre">run</span></code> logs them), random extras drawn as the run draws them, and returns their keys</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">marginals(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">marginals(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code></p></td>
 <td><p>for a kind whose choosers choose together (the members of a household): each chooser's key, its probability of each alternative, and the alternatives, so that a calibration can work on the choosers' own choices. Its compiled model then says which coefficients it reads: <code class="docutils literal notranslate"><span class="pre">coefficient_table</span></code>, <code class="docutils literal notranslate"><span class="pre">coefficients_path</span></code>, <code class="docutils literal notranslate"><span class="pre">models()</span></code> and <code class="docutils literal notranslate"><span class="pre">with_rows</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">on_survey(step,</span> <span class="pre">model)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on_survey(step,</span> <span class="pre">model)</span></code></p></td>
 <td><p>for a kind whose choosers a run takes one after the other: writes what a row held before its choice where a survey has the choice (a trip going to the end of its leg), so that <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> computes what the run did. It is undone after the model</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">together(step,</span> <span class="pre">model,</span> <span class="pre">compiled,</span> <span class="pre">observed)</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">together(step,</span> <span class="pre">model,</span> <span class="pre">compiled,</span> <span class="pre">observed)</span></code></p></td>
 <td><p>for a kind whose choosers choose together: yields a <code class="docutils literal notranslate"><span class="pre">Party</span></code> for the groups of each size, with their combinations, and a <code class="docutils literal notranslate"><span class="pre">LeftOut</span></code> for those that cannot be fitted, so that <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> can fit it. <code class="docutils literal notranslate"><span class="pre">observed</span></code> is the <code class="docutils literal notranslate"><span class="pre">key</span></code> and the <code class="docutils literal notranslate"><span class="pre">observed</span></code> choice of each member, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a step with no <code class="docutils literal notranslate"><span class="pre">as:</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">group(model,</span> <span class="pre">decl)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">group(model,</span> <span class="pre">decl)</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">together</span></code>: the table with a row for each group (<code class="docutils literal notranslate"><span class="pre">&quot;households&quot;</span></code>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seen(step,</span> <span class="pre">model)</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seen(step,</span> <span class="pre">model)</span></code></p></td>
 <td><p>for a kind that runs a plain model several times for each row, each time with other values in a column (a tour's vehicle, by the number of people in it): from a survey, a row for each choice that was seen, with its chooser's <code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">observed</span></code> (the alternative's name, or empty) and the columns the kind sets. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> fits each as one plain choice</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seen_in(model,</span> <span class="pre">options)</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seen_in(model,</span> <span class="pre">options)</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">seen</span></code>: the columns of the choosers in which a survey may hold those choices</p></td>
 </tr>
 </tbody>

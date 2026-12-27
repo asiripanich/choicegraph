@@ -15,7 +15,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a0c3d766" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=e4d51a5a" />
     
     
 
@@ -535,11 +535,17 @@ choices at a time however long it runs. They go into the run's folder (<code cla
 folder that is deleted when the run ends with <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>runs/base/state/log/choices/iteration=0/model=tour_mode/part.parquet     # one file for each model
 runs/base/state/log/reasons/iteration=0/model=tour_mode/part.parquet
+runs/base/state/log/read/iteration=0/model=work_schedule/part.parquet    # what a later step changed
+runs/base/state/log/windows/iteration=0/model=travel.escort/part.parquet # time windows a Python step wrote
 runs/base/state/log/models.json, skims.parquet
 runs/base/state/log/demand.parquet, shadow_rounds.parquet
 runs/base/outputs/loop.parquet
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">read</span></code> and <code class="docutils literal notranslate"><span class="pre">windows</span></code> are there for <a class="reference internal" href="../models/call.html#models-that-choose-in-rounds"><span class="std std-ref">models that choose in rounds</span></a>, so that
+<code class="docutils literal notranslate"><span class="pre">explain</span></code> can go through their rounds again. <code class="docutils literal notranslate"><span class="pre">read</span></code> has the columns of its tours that such a model reads and that a later step writes again, such as
+the tours' numbers after more tours are made. <code class="docutils literal notranslate"><span class="pre">windows</span></code> has the time windows that a step wrote with <code class="docutils literal notranslate"><span class="pre">step.timetable</span></code>. In 100,000
+households of the Brisbane example they take 0.7 MB beside 26 MB of choices. A run with no such step has neither.</p>
 <p><code class="docutils literal notranslate"><span class="pre">iteration</span></code> is the skim version the step read: 0 for the skims from the
 catalog, 1, 2, ... for versions a demand-supply loop wrote. When a model runs again,
 its new choices replace the earlier ones, so only the final
