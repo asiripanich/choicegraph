@@ -3,7 +3,7 @@
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useKept } from "./common.js";
 import { Tokens, useAsked } from "./names.js";
-import { TermEditor, expression, newRows } from "./terms.js";
+import { TermEditor, newRows, oneLine } from "./terms.js";
 
 const NO_CELL = -1;
 const ROWS_SHOWN = 40;
@@ -186,12 +186,12 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     editing.saving = true;
     const done = await edit("set_term", { index: i, text, expect: editing.text, rows });
     editing.saving = false;
-    if (done) setRow({ index: i, text: expression(text).trim().split(/\s+/).join(" ") });
+    if (done) setRow({ index: i, text: oneLine(text) });
     return done;
   };
   const addNew = async (text, rows) => {
     if (!await edit("add_term", { text, rows })) return false;
-    setRow({ index: terms.length, text: expression(text).trim().split(/\s+/).join(" ") });
+    setRow({ index: terms.length, text: oneLine(text) });
     setEditing(null);
     focusOn(() => {
       const at = document.querySelector(".sheet .row.sel");
@@ -523,7 +523,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
 // the note over a table with rows that project.yaml's coefficients: changes, as `choicegraph calibrate --accept` leaves it
 function ChangedRows({ files }) {
   return html`<p class="note">${files.map((f, i) => html`${i ? " and " : ""}${f.rows} number${f.rows === 1 ? "" : "s"} of this model ${f.rows === 1 ? "comes" : "come"} from <span class="mono">${f.file}</span>`)},
-    which <span class="mono">coefficients:</span> in project.yaml names (a calibration you accept writes it). The app shows the numbers a run uses, but does not change them yet: edit ${files.length === 1 ? "that file" : "those files"}.</p>`;
+    by <span class="mono">coefficients:</span> in project.yaml (a calibration you accept writes there too). The app shows the numbers a run uses, but does not change them yet: edit ${files.length === 1 ? "that file" : "those files"}.</p>`;
 }
 
 function Unused({ model, rows, edit, locked }) {

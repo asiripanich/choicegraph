@@ -3,19 +3,19 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Workers, memory and chunks" href="../workers-memory-chunks.html"><link rel="prev" title="Studies" href="../studies.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Workers, memory and chunks" href="../workers-memory-chunks.html"><link rel="prev" title="Command line" href="../cli.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/models/loops.html">
         <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Demand and supply loops - choicegraph 0.2.0</title>
+        <title>Demand and supply loops - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=fd8cf619" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=60c7b287" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -209,23 +209,41 @@
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../roadmap.html">Roadmap</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">MTC loop</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-calibration.html">Calibration</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="../bay-area.html">The Bay Area, step by step</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../bay-area-targets.html">The 182 targets of the Bay Area</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../brisbane.html">Build a model from open data (Brisbane)</a><input aria-label="Toggle navigation of Build a model from open data (Brisbane)" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="prepare.html">Preparing data for a model</a></li>
@@ -237,25 +255,32 @@
 <li class="toctree-l2"><a class="reference internal" href="call.html">Calling one model</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Estimation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../estimation.html">Fit a model to a survey</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../calibration.html">Calibration</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ui.html">The browser app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../studies.html">Studies: how sure is it?</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
@@ -268,11 +293,12 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -281,7 +307,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
@@ -583,6 +609,7 @@ repeats, so the steps stay in their packages and a loop can hold stages of sever
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">travel.measures</span>
 </pre></div>
 </div>
+<p><a class="reference internal" href="../ui.html#the-limits-of-a-loop"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code></span></a> edits <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> and <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> in the browser.</p>
 <p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> lists what the loop repeats: <code class="docutils literal notranslate"><span class="pre">package.stage</span></code> or a bare <code class="docutils literal notranslate"><span class="pre">package</span></code> (every stage that no
 other entry of <code class="docutils literal notranslate"><span class="pre">run:</span></code> names), in the order they run. A loop does not hold another loop, and
 each stage is in one place of the run. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> prints the order this makes, and
@@ -606,8 +633,9 @@ by zones, one per class and period, in the zone order of the skims. A matrix
 holds only the cells that have trips, so memory follows the trips and not the zones
 squared. The step listed as <code class="docutils literal notranslate"><span class="pre">demand</span></code> makes the matrices <code class="docutils literal notranslate"><span class="pre">demand</span></code>, which other steps read as
 <code class="docutils literal notranslate"><span class="pre">od_matrices.demand</span></code>. Its classes are the <code class="docutils literal notranslate"><span class="pre">classes:</span></code> of its own file, <code class="docutils literal notranslate"><span class="pre">models/demand.yaml</span></code>, or of a
-file beside it (<code class="docutils literal notranslate"><span class="pre">classes:</span> <span class="pre">classes.yaml#classes</span></code> under <code class="docutils literal notranslate"><span class="pre">od_matrices:</span></code>), which the assignment step can read too:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">classes</span><span class="p">:</span>
+file beside it, which the assignment step can read too:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/classes.yaml, named by `classes: classes.yaml#classes` under od_matrices: and by the assignment</span>
+<span class="nt">classes</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">car</span><span class="p">:</span><span class="w">   </span><span class="p p-Indicator">{</span><span class="nt">modes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">drive_alone</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">shared_ride</span><span class="p p-Indicator">],</span><span class="nt"> occupancy</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shared_ride</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">},</span><span class="nt"> pce</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">truck</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="nv">trucks</span><span class="p p-Indicator">,</span><span class="nt"> pce</span><span class="p">:</span><span class="w"> </span><span class="nv">2.5</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># summed by an od_matrices step with from: trucks</span>
 <span class="w">  </span><span class="nt">outside</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">trips</span><span class="p">:</span><span class="w"> </span><span class="nv">OUTSIDE_CARS</span><span class="p p-Indicator">}</span><span class="w">       </span><span class="c1"># not summed: the assignment reads them from a file</span>
@@ -616,8 +644,9 @@ file beside it (<code class="docutils literal notranslate"><span class="pre">cla
 <ul class="simple">
 <li><p>A class sums the rows whose mode it lists, each counting its weight divided by
 the mode's <code class="docutils literal notranslate"><span class="pre">occupancy</span></code>, so a class counts vehicles where occupancy is given and
-people where it isn't. Keys other than <code class="docutils literal notranslate"><span class="pre">modes</span></code>, <code class="docutils literal notranslate"><span class="pre">occupancy</span></code> and <code class="docutils literal notranslate"><span class="pre">from</span></code> are for
-the assignment step.</p></li>
+people where it isn't. Keys other than <code class="docutils literal notranslate"><span class="pre">modes</span></code>, <code class="docutils literal notranslate"><span class="pre">occupancy</span></code>, <code class="docutils literal notranslate"><span class="pre">where</span></code> and <code class="docutils literal notranslate"><span class="pre">from</span></code> (here
+<code class="docutils literal notranslate"><span class="pre">pce</span></code> and <code class="docutils literal notranslate"><span class="pre">trips</span></code>) are for the assignment step, so they are taken only in a file of
+their own like this one, and are an error in <code class="docutils literal notranslate"><span class="pre">models/demand.yaml</span></code>.</p></li>
 <li><p>A class with no <code class="docutils literal notranslate"><span class="pre">modes:</span></code> counts every row of its table by its <code class="docutils literal notranslate"><span class="pre">weight</span></code> column
 (or 1). A class with <code class="docutils literal notranslate"><span class="pre">from:</span></code> belongs to the <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step that reads that
 table, and one with only <code class="docutils literal notranslate"><span class="pre">trips:</span></code> to the assignment, which
@@ -690,6 +719,8 @@ skims, or a missing one, stops the run with the count of rows affected.</p></li>
 the next pass (<code class="docutils literal notranslate"><span class="pre">None</span></code> in the first). <code class="docutils literal notranslate"><span class="pre">step.goes_on</span></code> is true in the first pass of a loop that may run more: the next pass
 replaces what the step finds there, so a rougher answer will do. <code class="docutils literal notranslate"><span class="pre">keep</span></code> is for a step that one process runs in each pass, as
 a step that reads the loop's matrices is; a step that several processes share the households of is refused.</p>
+<p><code class="docutils literal notranslate"><span class="pre">step.report</span></code> is for such a step too: in a run in blocks, each block would report its own households' number, so a step that
+runs in the blocks and reports is refused.</p>
 </section>
 </section>
 <section id="averaging">
@@ -765,14 +796,14 @@ the loop keeps every version of that run, as the step read an earlier one than t
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="../studies.html">
+          <a class="prev-page" href="../cli.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Studies</div>
+                <div class="title">Command line</div>
                 
               </div>
             </a>
@@ -826,12 +857,13 @@ the loop keeps every version of that run, as the step read an earlier one than t
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/clips.js?v=9508b7da"></script>
     <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
     <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/versions.js?v=312e0c1a"></script>

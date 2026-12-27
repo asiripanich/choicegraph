@@ -3,19 +3,19 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Writing a model" href="models/index.html"><link rel="prev" title="Calibrate the Bay Area to its surveys" href="bay-area-calibration.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Projects and packages" href="concepts/packages.html"><link rel="prev" title="Make the model again" href="brisbane-reproduce.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/import-activitysim.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Import your ActivitySim configs - choicegraph 0.2.0</title>
+        <title>Import your ActivitySim configs - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=60c7b287" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -209,23 +209,41 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">MTC loop</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Build a model from open data (Brisbane)</a><input aria-label="Toggle navigation of Build a model from open data (Brisbane)" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul class="current">
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Import your ActivitySim configs</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -237,25 +255,32 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
-<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
-<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
@@ -268,11 +293,12 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -281,7 +307,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -472,14 +498,20 @@ folder next to the configs. If yours are elsewhere, name them under <code class=
 <tr class="row-even"><td><p>a model's YAML, spec CSV and coefficients CSV</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">packages/activitysim/models/&lt;model&gt;.yaml</span></code> and its CSV (<a class="reference internal" href="#how-a-spec-is-converted">below</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">annotate_persons.csv</span></code> and the other annotate files</p></td>
+<tr class="row-odd"><td><p>the mode choice that a <code class="docutils literal notranslate"><span class="pre">LOGSUM_SETTINGS</span></code> names, when <code class="docutils literal notranslate"><span class="pre">models:</span></code> does not run it</p></td>
+<td><p>its spec, which the logsums read, without a step</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">annotate_persons.csv</span></code> and the other annotate files</p></td>
 <td><p>derived columns in the package's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>a model's preprocessor</p></td>
+<tr class="row-odd"><td><p>a model's preprocessor</p></td>
 <td><p>that spec's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> block</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">school_escorting.yaml</span></code> and its specs</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">school_escorting.yaml</span></code> and its specs</p></td>
 <td><p>a model for each of its three choices, and the MTC starter's steps that give the tours their escorts</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">park_and_ride_lot_choice.yaml</span></code>, and what <code class="docutils literal notranslate"><span class="pre">tour_mode_choice.yaml</span></code> says of lots</p></td>
+<td><p>the lot choice, its step for tours from work, the rounds at full lots, and the lots in the logsums (<a class="reference internal" href="extensions/activitysim/park-and-ride.html#from-activitysim-s-configs"><span class="std std-ref">park and ride</span></a>)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">disaggregate_accessibility.yaml</span></code> and the made-up households</p></td>
 <td><p>the step <code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code> and its template files</p></td>
@@ -487,26 +519,29 @@ folder next to the configs. If yours are elsewhere, name them under <code class=
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, with <code class="docutils literal notranslate"><span class="pre">use_shadow_pricing:</span> <span class="pre">True</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p>a <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block in the spec of each location model (<a class="reference internal" href="#shadow-prices">below</a>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parking_location_choice.yaml</span></code> and its spec</p></td>
+<td><p>a choice among the parking zones, with the coefficients of each segment (<a class="reference internal" href="#where-a-trip-parks">below</a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> in a model's YAML</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, read as <code class="docutils literal notranslate"><span class="pre">c.name</span></code> (<a class="reference internal" href="#constants">below</a>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>: the <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc">final tables</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/trip_matrices.yaml</span></code>: the same OMX files with the same matrix names</p></td>
 </tr>
-<tr class="row-odd"><td><p>(none)</p></td>
+<tr class="row-even"><td><p>(none)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>: the MTC starter's summaries whose columns the project has, for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">summarize.csv</span></code></p></td>
 <td><p>not converted: write the summaries you need in <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>The import also sets <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, so that the project draws its choices as
-ActivitySim does.</p>
+ActivitySim does. The end of that file lists, as comments, a few settings that people often add, such as <code class="docutils literal notranslate"><span class="pre">sample:</span> <span class="pre">10%</span></code>.</p>
 </section>
 <section id="shadow-prices">
 <h2>Shadow prices<a class="headerlink" href="#shadow-prices" title="Link to this heading">¶</a></h2>
@@ -613,6 +648,75 @@ chooses with explicit error terms). Here every round has the same draws, so only
 </details>
 <p><a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">Shadow pricing</span></a> says how each method works and how to change it in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
 </section>
+<section id="where-a-trip-parks">
+<h2>Where a trip parks<a class="headerlink" href="#where-a-trip-parks" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">parking_location</span></code> sends a drive trip to a parking zone near its destination. ARC's example ships with it switched off.
+Switch it on (<code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">parking_location</span></code> in <code class="docutils literal notranslate"><span class="pre">models:</span></code>) and it is imported as a choice among zones:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" role="img" aria-label="How a drive trip chooses the zone it parks in. The trip goes from its origin to its destination. Four zones lie between them. Two are marked as parking zones and lie within half a mile of the destination, so the trip chooses between them: the skims from the origin to the parking zone are ov. (op_skims in ActivitySim), those from the parking zone on to the destination are vd. (pd_skims). The other two are not available: one is no parking zone, and one is more than half a mile from the destination.">
+  <defs><marker id="cg-apark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-name" x="205" y="22" text-anchor="middle">ov.</text>
+  <text class="cg-sub" x="205" y="40" text-anchor="middle">op_skims: by car</text>
+  <text class="cg-name" x="440" y="22" text-anchor="middle">alt.</text>
+  <text class="cg-sub" x="440" y="40" text-anchor="middle">the zones, one alternative each</text>
+  <text class="cg-name" x="675" y="22" text-anchor="middle">vd.</text>
+  <text class="cg-sub" x="675" y="40" text-anchor="middle">pd_skims: the rest of the way</text>
+  <rect class="cg-box" x="10" y="140" width="130" height="50" rx="10"/>
+  <text class="cg-name" x="75" y="170" text-anchor="middle">origin</text>
+  <rect class="cg-box" x="740" y="140" width="130" height="50" rx="10"/>
+  <text class="cg-name" x="805" y="170" text-anchor="middle">destination</text>
+  <rect class="cg-cmd" x="310" y="58" width="260" height="50" rx="10"/>
+  <text class="cg-name" x="440" y="79" text-anchor="middle">parking zone</text>
+  <text class="cg-sub" x="440" y="97" text-anchor="middle">price, free and long-term spaces</text>
+  <rect class="cg-cmd" x="310" y="118" width="260" height="50" rx="10"/>
+  <text class="cg-name" x="440" y="139" text-anchor="middle">parking zone</text>
+  <text class="cg-sub" x="440" y="157" text-anchor="middle">price, free and long-term spaces</text>
+  <rect class="cg-box" x="310" y="178" width="260" height="50" rx="10" stroke-dasharray="5 4"/>
+  <text class="cg-sub" x="440" y="199" text-anchor="middle">over half a mile from the destination:</text>
+  <text class="cg-sub" x="440" y="216" text-anchor="middle">not available</text>
+  <rect class="cg-box" x="310" y="238" width="260" height="50" rx="10" stroke-dasharray="5 4"/>
+  <text class="cg-sub" x="440" y="259" text-anchor="middle">is_parking_zone is false:</text>
+  <text class="cg-sub" x="440" y="276" text-anchor="middle">not available</text>
+  <path class="cg-arrow" d="M144,158 C220,150 230,83 304,83" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M144,166 C220,162 230,143 304,143" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M574,83 C650,83 660,150 734,158" marker-end="url(#cg-apark)"/>
+  <path class="cg-arrow" d="M574,143 C650,143 660,162 734,166" marker-end="url(#cg-apark)"/>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>In ActivitySim</p></th>
+<th class="head"><p>In the project</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a column of the spec for each segment (<code class="docutils literal notranslate"><span class="pre">mandatory_free</span></code>, <code class="docutils literal notranslate"><span class="pre">mandatory_pay</span></code>, <code class="docutils literal notranslate"><span class="pre">nonmandatory</span></code>)</p></td>
+<td><p>one term, whose coefficient has a row for each segment: <code class="docutils literal notranslate"><span class="pre">p.Parking_Cost[parking_segment]</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">CHOOSER_FILTER_COLUMN_NAME:</span> <span class="pre">is_park_eligible</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">filter:</span> <span class="pre">chooser.is_park_eligible</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ALTERNATIVE_FILTER_COLUMN_NAME:</span> <span class="pre">is_parking_zone</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">availability:</span> <span class="pre">alt.is_parking_zone</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PROPFREE</span></code>, a column of both the trip and the zones</p></td>
+<td><p>the parking zone's, <code class="docutils literal notranslate"><span class="pre">alt.PROPFREE</span></code>, as ActivitySim reads it</p></td>
+</tr>
+<tr class="row-even"><td><p>-1 for a trip with no parking zone in reach</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">allow_zero_probs:</span> <span class="pre">true</span></code>: the trip's <code class="docutils literal notranslate"><span class="pre">parking_zone</span></code> is empty</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AUTO_MODES</span></code>, the drive modes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">modes:</span></code> of the step <code class="docutils literal notranslate"><span class="pre">parked_trip_ends</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The trip matrices then count the car to and from its <a class="reference internal" href="extensions/activitysim/location-models.html#cars-that-park-in-the-trip-matrices"><span class="std std-ref">parking zone</span></a>,
+as ActivitySim's do.</p>
+<p>ActivitySim 1.6 does not start with ARC's own file: add <code class="docutils literal notranslate"><span class="pre">AUTO_MODES:</span></code> to it, the list of its drive modes. The import takes the file without it,
+but then the matrices send a drive trip to its destination, and the report says so.</p>
+</section>
 <section id="import">
 <span id="1-import"></span><h2>1. Import<a class="headerlink" href="#import" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">import</span> activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [--name NAME]
@@ -691,9 +795,17 @@ Import again with the folder that has it (<code class="docutils literal notransl
 <li><p><strong>The size of a destination</strong> (<code class="docutils literal notranslate"><span class="pre">size_term</span></code>, or <code class="docutils literal notranslate"><span class="pre">size_terms.get(...)</span></code> in trip destination) becomes the sum of land
 use columns that <code class="docutils literal notranslate"><span class="pre">destination_choice_size_terms.csv</span></code> gives, with the row's own coefficient. A zone with no size
 is not available.</p></li>
+<li><p><strong>A destination choice with no <code class="docutils literal notranslate"><span class="pre">LOGSUM_SETTINGS</span></code></strong>, or a blank one, has no <code class="docutils literal notranslate"><span class="pre">logsums:</span></code>, and a row that reads a logsum reads
+0, as in ActivitySim. The notes name it.</p></li>
 <li><p><strong>Blanks</strong> are made and filled where pandas does it: <code class="docutils literal notranslate"><span class="pre">fillna(0)</span></code>, a <code class="docutils literal notranslate"><span class="pre">map</span></code> with no value for a key, <code class="docutils literal notranslate"><span class="pre">pd.cut</span></code>
 outside its bins, a person whose household has no row in a <code class="docutils literal notranslate"><span class="pre">groupby</span></code>. A comparison with a blank is false, as
-in pandas.</p></li>
+in pandas, and <code class="docutils literal notranslate"><span class="pre">!=</span></code> is true. The import does this for the columns that may be blank: those that a row of the configs
+tests or fills (<code class="docutils literal notranslate"><span class="pre">.isna()</span></code>, <code class="docutils literal notranslate"><span class="pre">.fillna(0)</span></code>), those with an empty cell in the data file, and those that a row makes from one
+of them, such as a row of a mode choice's preprocessor. It does so in a -999 row too. It looks for the data files in the
+<code class="docutils literal notranslate"><span class="pre">data</span></code> folder next to the configs, and the notes of the report name those that are not there.</p></li>
+<li><p><strong>A yes or no that a model gives its choosers only</strong> (<code class="docutils literal notranslate"><span class="pre">work_from_home</span></code>, <code class="docutils literal notranslate"><span class="pre">free_parking_at_work</span></code>) is false for everyone else
+once the model has run, as in ActivitySim. In configs without the model, a column of your data with such a name is read as
+it is.</p></li>
 <li><p><strong>A division of whole numbers by 0</strong> (<code class="docutils literal notranslate"><span class="pre">df.cars</span> <span class="pre">//</span> <span class="pre">df.workers</span></code>, <code class="docutils literal notranslate"><span class="pre">%</span></code>) is infinite or a blank in a row that starts with
 <code class="docutils literal notranslate"><span class="pre">&#64;</span></code> or makes a column, and 0 in the other rows of a spec, as in ActivitySim. A utility that comes out infinite or
 blank stops the run, here too.</p></li>
@@ -1274,6 +1386,10 @@ message says which setting to change. ActivitySim's log says the first and the l
 </tbody>
 </table>
 </div>
+<p>prototype_arc was compared once more with <code class="docutils literal notranslate"><span class="pre">parking_location</span></code> switched on, for 1,000 households and with made-up parking zones, as the
+example has none: all 4,207 trips that park do so in the same zone, and the 172 that ActivitySim gives no zone get none here. On the same
+trips its 70 trip matrices are the same too, but for the evening's: ARC's preprocessor tests the hours with <code class="docutils literal notranslate"><span class="pre">|</span></code> where the evening
+does not run over midnight, so in ActivitySim they hold the trips of the whole day. The project's hold the evening's.</p>
 <p>The six destination models of placeholder_psrc and production_semcog are sampled among two-zone small zones and not
 compared. ActivitySim ran production_semcog without its four university models. <code class="docutils literal notranslate"><span class="pre">trip_purpose_and_destination</span></code> was compared
 in none, as nobody had this choice, and neither were the disaggregate accessibilities of prototype_mtc_extended. The
@@ -1331,8 +1447,11 @@ copy, and the report names them. To keep a coefficient one number, list both mod
 entry of <code class="docutils literal notranslate"><span class="pre">parameters:</span></code>. That takes the place of both models' files, so name every other coefficient to fit there too.</p>
 <p>A coefficient in a segment's own coefficients file is a coefficient of that file. The import checks that each
 pattern picks exactly its cells, and the report lists how many coefficients and cells each model has.</p>
-<p>A model that first draws a sample of zones has a second spec and CSV for that, <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;_sample</span></code>, so a coefficient that both
-of ActivitySim's sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.</p>
+<p>A model that first draws a sample of zones draws it by <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">its own spec without the logsum</span></a>,
+as long as ActivitySim's <code class="docutils literal notranslate"><span class="pre">SAMPLE_SPEC</span></code> has the same terms with the same values; rows that the sample lacks are named under
+<code class="docutils literal notranslate"><span class="pre">leave_out:</span></code>. Where that sheet has a term or a value of its own, it becomes a second spec and CSV, <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;_sample</span></code>, so a
+coefficient that both sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.
+The report's note on the model says which.</p>
 <p>For one spec on its own, <code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/asim_spec.py</span></code> does the same conversion.</p>
 <details>
 <summary>How annotate files and preprocessors are converted</summary>
@@ -1379,6 +1498,7 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
 <li><p>the configs folder's own <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> (<code class="docutils literal notranslate"><span class="pre">PTYPE_FULL</span></code> and other codes),</p></li>
 <li><p>lists, text, and tables of whole numbers named <code class="docutils literal notranslate"><span class="pre">*_MAP</span></code> (a mode name to its code),</p></li>
 <li><p>a table indexed by a computed value,</p></li>
+<li><p>a table in a row that gives a value to the keys it lacks (<code class="docutils literal notranslate"><span class="pre">df.area_type.map(WAIT).fillna(0)</span></code>), or asks for them (<code class="docutils literal notranslate"><span class="pre">.notna()</span></code>),</p></li>
 <li><p>a number the accessibility step reads (that step does not read <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> yet),</p></li>
 <li><p>a constant a spec only compares with <code class="docutils literal notranslate"><span class="pre">==</span></code>, <code class="docutils literal notranslate"><span class="pre">!=</span></code> or <code class="docutils literal notranslate"><span class="pre">in</span></code> (<code class="docutils literal notranslate"><span class="pre">ID_SAN_FRANCISCO</span></code>).</p></li>
 </ul>
@@ -1392,23 +1512,23 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="models/index.html">
+          <a class="next-page" href="concepts/packages.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Writing a model</div>
+                <div class="title">Projects and packages</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="bay-area-calibration.html">
+          <a class="prev-page" href="brisbane-reproduce.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Calibrate the Bay Area to its surveys</div>
+                <div class="title">Make the model again</div>
                 
               </div>
             </a>
@@ -1446,6 +1566,7 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
 <li><a class="reference internal" href="#which-activitysim-examples-import">Which ActivitySim examples import</a></li>
 <li><a class="reference internal" href="#what-becomes-what">What becomes what</a></li>
 <li><a class="reference internal" href="#shadow-prices">Shadow prices</a></li>
+<li><a class="reference internal" href="#where-a-trip-parks">Where a trip parks</a></li>
 <li><a class="reference internal" href="#import">1. Import</a></li>
 <li><a class="reference internal" href="#read-the-report">2. Read the report</a></li>
 <li><a class="reference internal" href="#finish-what-is-left">3. Finish what is left</a></li>
@@ -1470,12 +1591,13 @@ gets <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="_static/documentation_options.js?v=e259d695"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/clips.js?v=9508b7da"></script>
     <script src="_static/versions.js?v=312e0c1a"></script>
     </body>
 </html>

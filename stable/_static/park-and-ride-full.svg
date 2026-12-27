@@ -1,0 +1,22 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 262" role="img" aria-label="What happens at a full lot. 2,280 tours choose to ride from lot A, which holds 400. The 400 that leave home first stay. The 1,880 that leave last choose a lot and a mode again, with lot A closed: 1,591 ride from lot B and 289 drive all the way.">
+  <style>.cg-flow .cg-g { fill: var(--cg-rest); } .cg-flow .cg-n { fill: var(--cg-rest); fill-opacity: 0.25; }</style>
+  <text class="cg-name" x="20" y="18">First choice</text>
+  <text class="cg-sub" x="20" y="36">2,280 tours ride from lot A</text>
+  <text class="cg-name" x="330" y="18">Lot A holds 400</text>
+  <text class="cg-sub" x="330" y="36">who stays?</text>
+  <text class="cg-name" x="640" y="18">Choose again</text>
+  <text class="cg-sub" x="640" y="36">a lot and a mode, with lot A closed</text>
+  <rect class="cg-c1" x="20" y="66" width="12" height="171"/>
+  <path class="cg-n" d="M32,66 C181,66 181,56 330,56 L330,86 C181,86 181,96 32,96 z"/>
+  <path class="cg-e1" d="M32,96 C181,96 181,102 330,102 L330,243 C181,243 181,237 32,237 z"/>
+  <rect class="cg-g" x="330" y="56" width="12" height="30"/>
+  <rect class="cg-c1" x="330" y="102" width="12" height="141"/>
+  <path class="cg-e2" d="M342,102 C491,102 491,84 640,84 L640,203.3 C491,203.3 491,221.3 342,221.3 z"/>
+  <path class="cg-n" d="M342,221.3 C491,221.3 491,221.3 640,221.3 L640,243 C491,243 491,243 342,243 z"/>
+  <rect class="cg-c2" x="640" y="84" width="12" height="119.3"/>
+  <rect class="cg-g" x="640" y="221.3" width="12" height="21.7"/>
+  <text class="cg-name" x="352" y="76">400 that leave first keep their place</text>
+  <text class="cg-name" x="320" y="177" text-anchor="end">1,880 that leave last</text>
+  <text class="cg-name" x="662" y="149">1,591 ride from lot B</text>
+  <text class="cg-name" x="662" y="237">289 drive all the way</text>
+</svg>

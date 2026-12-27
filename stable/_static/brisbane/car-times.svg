@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 284" width="720" height="284" role="img" aria-label="Minutes of a car trip said and on the network, by distance" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="284" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Minutes of a car trip, by how far it goes (120,151 trips)</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">What people said</text>
+<rect x="158" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="174.6" y="48.0" text-anchor="start">The network, with 3 minutes to get in and out</text>
+<path d="M16,250h688" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M42.3,250.0V233.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="57.3" y="226.9" text-anchor="middle" font-size="10.5">7</text>
+<path d="M74.3,250.0V234.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="89.3" y="227.9" text-anchor="middle" font-size="10.5">7</text>
+<text x="73.3" y="266.0" text-anchor="middle">under 2</text>
+<path d="M157.0,250.0V224.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="172.0" y="217.4" text-anchor="middle" font-size="10.5">11</text>
+<path d="M189.0,250.0V224.4q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="204.0" y="217.4" text-anchor="middle" font-size="10.5">11</text>
+<text x="188.0" y="266.0" text-anchor="middle">2 to 5</text>
+<path d="M271.7,250.0V209.8q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="286.7" y="202.8" text-anchor="middle" font-size="10.5">16</text>
+<path d="M303.7,250.0V208.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="318.7" y="201.7" text-anchor="middle" font-size="10.5">17</text>
+<text x="302.7" y="266.0" text-anchor="middle">5 to 10</text>
+<path d="M386.3,250.0V188.1q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="401.3" y="181.1" text-anchor="middle" font-size="10.5">24</text>
+<path d="M418.3,250.0V187.9q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="433.3" y="180.9" text-anchor="middle" font-size="10.5">25</text>
+<text x="417.3" y="266.0" text-anchor="middle">10 to 20</text>
+<path d="M501.0,250.0V152.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="516.0" y="145.0" text-anchor="middle" font-size="10.5">38</text>
+<path d="M533.0,250.0V155.3q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="548.0" y="148.3" text-anchor="middle" font-size="10.5">37</text>
+<text x="532.0" y="266.0" text-anchor="middle">20 to 40</text>
+<path d="M615.7,250.0V83.0q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="630.7" y="76.0" text-anchor="middle" font-size="10.5">64</text>
+<path d="M647.7,250.0V89.7q0,-3.0,3.0,-3.0h24.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="662.7" y="82.7" text-anchor="middle" font-size="10.5">62</text>
+<text x="646.7" y="266.0" text-anchor="middle">over 40 km</text>
+</svg>

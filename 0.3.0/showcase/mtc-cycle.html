@@ -1,0 +1,32 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" role="img" aria-label="One pass of the MTC loop: the MTC models run on the skims and make the day's trips; od_matrices.road_trips sums the drivers' trips into a matrix for each class and period; the assign step has AequilibraE load them onto the roads; the congested times become new skims, which the models read in the next pass.">
+  <defs><marker id="cg-mtchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-cmd" x="10" y="20" width="170" height="70" rx="10"/>
+  <text class="cg-name" x="95" y="46" text-anchor="middle">1  MTC models</text>
+  <text class="cg-sub" x="95" y="64" text-anchor="middle">accessibility … trips</text>
+  <text class="cg-sub" x="95" y="80" text-anchor="middle">41 steps, on the skims</text>
+
+  <rect class="cg-box" x="240" y="20" width="170" height="70" rx="10"/>
+  <text class="cg-name" x="325" y="46" text-anchor="middle">2  Trip matrices</text>
+  <text class="cg-mono" x="325" y="64" text-anchor="middle">od_matrices</text>
+  <text class="cg-sub" x="325" y="80" text-anchor="middle">road_trips, by period</text>
+
+  <rect class="cg-cmd" x="470" y="20" width="170" height="70" rx="10"/>
+  <text class="cg-name" x="555" y="46" text-anchor="middle">3  AequilibraE</text>
+  <text class="cg-mono" x="555" y="64" text-anchor="middle">aequilibrae.assign</text>
+  <text class="cg-sub" x="555" y="80" text-anchor="middle">5 periods, to a gap of 1e-4</text>
+
+  <rect class="cg-box" x="700" y="20" width="150" height="70" rx="10"/>
+  <text class="cg-name" x="775" y="46" text-anchor="middle">4  Skims</text>
+  <text class="cg-sub" x="775" y="64" text-anchor="middle">SOV_TIME, HOV2_TIME …</text>
+  <text class="cg-sub" x="775" y="80" text-anchor="middle">a new version</text>
+
+  <path class="cg-arrow" d="M180,55 L238,55" marker-end="url(#cg-mtchead)"/>
+  <path class="cg-arrow" d="M410,55 L468,55" marker-end="url(#cg-mtchead)"/>
+  <path class="cg-arrow" d="M640,55 L698,55" marker-end="url(#cg-mtchead)"/>
+  <path class="cg-arrow" d="M775,90 L775,140 Q775,150 765,150 L105,150 Q95,150 95,140 L95,92" marker-end="url(#cg-mtchead)"/>
+  <text class="cg-sub" x="435" y="142" text-anchor="middle">the next pass reads the new skims</text>
+  <text class="cg-sub" x="435" y="184" text-anchor="middle">The loop stops when under 1% of the car trips moved since the average of the passes before</text>
+</svg>
+</div>

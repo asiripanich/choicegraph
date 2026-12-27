@@ -3,19 +3,19 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Concepts" href="concepts/index.html"><link rel="prev" title="Workers, memory and chunks" href="workers-memory-chunks.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Demand and supply loops" href="models/loops.html"><link rel="prev" title="The browser app" href="ui.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/cli.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Command line - choicegraph 0.2.0</title>
+        <title>Command line - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=60c7b287" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -209,23 +209,41 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">MTC loop</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Build a model from open data (Brisbane)</a><input aria-label="Toggle navigation of Build a model from open data (Brisbane)" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -237,25 +255,32 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
-<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
-<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Command line</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
@@ -268,11 +293,12 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -281,7 +307,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -382,11 +408,11 @@ data), <code class="docutils literal notranslate"><span class="pre">run</span></
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#new"><code class="docutils literal notranslate"><span class="pre">new</span></code></a></p></td>
 <td><p>a starter</p></td>
-<td><p>makes a project folder that extends a starter (or copies it)</p></td>
+<td><p>makes a project folder with every file of a starter, yours to change</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#copy"><code class="docutils literal notranslate"><span class="pre">copy</span></code></a></p></td>
 <td><p>YAML only</p></td>
-<td><p>brings one model's files from the starter into the project, to edit there</p></td>
+<td><p>in a project that extends another, brings one model's files into it, to edit there</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
 <td><p>another tool's configs</p></td>
@@ -558,9 +584,9 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <div class="cg-wrap highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span>
 <span class=" -Cg -Cg-Quiet">extends activitysim/mtc</span>
 <span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> runs activitysim</span>
-<span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> </span><span class=" -Cg -Cg-Care">2 notes</span>
-<span class="go">  - inputs: not there, so their columns were not checked: inputs/land_use.csv (zones), inputs/households.csv (households), inputs/persons.csv (persons)</span>
-<span class="go">  - skims: neither the store inputs/skims nor inputs/skims.omx is there, so skim names were not checked; a path in skims: counts from inputs/</span>
+<span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> </span><span class=" -Cg -Cg-Care">not on this machine yet, and a run needs it:</span>
+<span class="go">  - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:</span>
+<span class="go">      </span><span class=" -Cg -Cg-Next">curl -fsSL --create-dirs --output-dir inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"</span>
 <span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> </span><span class=" -Cg -Cg-Bad">2 problems</span>
 <span class="go">  - </span><span class=" -Cg -Cg-Strong">packages/activitysim/models/tour_mode_choice.yaml</span><span class="go">: activitysim.steps[27] tour_mode_choice: tour_mode_choice: reads c.costPerMle, which constants.yaml does not have; did you mean </span><span class=" -Cg -Cg-Next">c.costPerMile</span><span class="go">?</span>
 <span class="go">  - </span><span class=" -Cg -Cg-Strong">packages/activitysim/models/tour_mode_choice.yaml</span><span class="go">: activitysim.steps[32] atwork_subtour_mode_choice: atwork_subtour_mode_choice: reads c.costPerMle, which constants.yaml does not have; did you mean </span><span class=" -Cg -Cg-Next">c.costPerMile</span><span class="go">?</span>
@@ -604,7 +630,9 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 such as a misspelt <code class="docutils literal notranslate"><span class="pre">nestz:</span></code>, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by <code class="docutils literal notranslate"><span class="pre">link:</span></code>, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. <code class="docutils literal notranslate"><span class="pre">--packages</span> <span class="pre">activitysim</span></code> checks a subset, <code class="docutils literal notranslate"><span class="pre">--estimation</span> <span class="pre">NAME</span></code> an <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> and its survey project, and <code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code> one flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code>. <code class="docutils literal notranslate"><span class="pre">--calibration</span> <span class="pre">NAME</span></code>
+finds any. <code class="docutils literal notranslate"><span class="pre">--packages</span> <span class="pre">activitysim</span></code> checks a subset, <code class="docutils literal notranslate"><span class="pre">--estimation</span> <span class="pre">NAME</span></code> an <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> and its survey project, and <code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code> one flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code>. <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code> checks
+the project with <a class="reference internal" href="scenarios.html"><span class="std std-doc">a scenario</span></a> applied, and <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code> and <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code> say what a <a class="reference internal" href="#run">run</a> with them would read.
+<code class="docutils literal notranslate"><span class="pre">--blocks</span></code> also shows the phase each step has in <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">a run in blocks</span></a>, and what such a run cannot do. <code class="docutils literal notranslate"><span class="pre">--calibration</span> <span class="pre">NAME</span></code>
 also checks <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code> against the project, prints what it will do and writes
 <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/parameters.csv</span></code>, a row for every cell that may move (<a class="reference internal" href="calibration.html#check-it"><span class="std std-ref">calibration</span></a>). A note names the coefficients the specs use that are
 -999 or lower, which <code class="docutils literal notranslate"><span class="pre">availability:</span></code> says better (see <a class="reference internal" href="models/spec.html"><span class="std std-doc">the spec</span></a>).</p>
@@ -612,7 +640,9 @@ also checks <code class="docutils literal notranslate"><span class="pre">calibra
 hold, and what each model's <a class="reference internal" href="models/spec.html"><span class="std std-doc">compiled kernel</span></a> is given from NumPy, or why it has no kernel, so you
 see before a run that NumPy will compute its utilities.</p>
 <p>Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code>
-runs is a problem, and a coefficient row that no term reads is a note.</p>
+runs is a problem, and a coefficient row that no term reads is a note. So is a spec that no step reads in a project that
+<code class="docutils literal notranslate"><span class="pre">extends:</span></code> another, such as a copy with a misspelt name, and a scheduling model with no
+<a class="reference internal" href="models/group-and-scheduling.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">keep:</span></code></span></a> whose choosers have columns for the times it chooses.</p>
 <p>A project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> another starts with the chain, and with <code class="docutils literal notranslate"><span class="pre">--verbose</span></code> the files it replaces and adds
 (<code class="docutils literal notranslate"><span class="pre">packages/activitysim:</span> <span class="pre">replaces</span> <span class="pre">1</span> <span class="pre">file</span> <span class="pre">of</span> <span class="pre">activitysim/mtc:</span> <span class="pre">package.yaml;</span> <span class="pre">adds</span> <span class="pre">2</span> <span class="pre">files:</span> <span class="pre">...</span></code>). An <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> replaces nothing: it adds
 columns to the tables of the one below it, and lint lists them by table (<code class="docutils literal notranslate"><span class="pre">adds</span> <span class="pre">columns</span> <span class="pre">to</span> <span class="pre">activitysim</span> <span class="pre">extension's</span> <span class="pre">tables:</span> <span class="pre">zones</span> <span class="pre">+25</span> <span class="pre">(...)</span></code>).
@@ -636,12 +666,28 @@ check because of that, rather than complaining of what that file would have decl
 already there, it also reads their manifests and reports skims a step reads that no
 store holds; <code class="docutils literal notranslate"><span class="pre">--skims-dir</span> <span class="pre">FOLDER</span></code> says where the stores are, as for <code class="docutils literal notranslate"><span class="pre">run</span></code>. It also reads the
 header of each file that <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> names (never its rows) and reports the columns the steps read
-that a file lacks, and the tables with no entry (<a class="reference internal" href="models/inputs.html#what-the-models-need-from-inputs"><span class="std std-ref">what the models need from inputs</span></a>).
-A note names each input file and skim store that is not there, since lint could not check their columns and names;
-the exit code stays 0, so a project can be checked before its data arrives.</p>
+that a file lacks, and the tables with no entry (<a class="reference internal" href="models/inputs.html#what-the-models-need-from-inputs"><span class="std std-ref">what the models need from inputs</span></a>).</p>
+<p id="what-a-run-needs"><strong>What a run needs that is not on this machine yet</strong> has a list of its own: input files, skims, and Python packages that a step needs,
+each with the command that brings it. <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code>, just cloned:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> examples/mtc_small
+<span class="go">...</span>
+<span class="go">mtc_small: not on this machine yet, and a run needs it:</span>
+<span class="go">  - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:</span>
+<span class="go">      curl -fsSL --create-dirs --output-dir .../examples/mtc_small/inputs --remote-name-all "https://raw.githubusercontent.com/..."</span>
+<span class="go">  - missing: inputs/network/links. To bring the roads, run:</span>
+<span class="go">      .../.venv/bin/python .../benchmarks/aequilibrae/network.py .../inputs/network/cache .../inputs/network/links.parquet</span>
+<span class="go">  - missing: inputs/network/transit_segments and inputs/network/walk_links. To bring the transit lines, run:</span>
+<span class="go">      .../.venv/bin/python .../benchmarks/aequilibrae/transit.py .../inputs/network/cache .../inputs/network</span>
+<span class="go">  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign and aequilibrae.transit_assign need it. To install it, run:</span>
+<span class="go">      uv sync --inexact --project ... --extra aequilibrae</span>
+<span class="go">mtc_small: </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 2 packages and 33 models (names and links checked; data is not loaded)</span>
+</pre></div>
+</div>
+<p>(The paths are written whole, so a command works from any folder; <code class="docutils literal notranslate"><span class="pre">...</span></code> shortens them here.) The exit code stays 0, so a project can be checked before its data arrives. A run makes the same check and stops at once, before its first
+step. The commands of the files are the project's own, under <a class="reference internal" href="models/inputs.html#say-where-the-files-come-from"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></span></a>.</p>
 <p>Notes are printed first and don't fail the check: an <a class="reference internal" href="models/spec.html#attributes"><span class="std std-ref">attribute</span></a>
 that is never used, that only one alternative has, or that an alternative's own entry
-overrides.</p>
+overrides, and a file of <a class="reference internal" href="models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">map:</span></code></span></a> that is not there.</p>
 </section>
 <section id="config">
 <h2>config<a class="headerlink" href="#config" title="Link to this heading">¶</a></h2>
@@ -659,24 +705,85 @@ overrides.</p>
 <p>Prints each key of project.yaml as it resolves over the projects it
 <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a>, each option and each <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> entry on its own
 row, each <a class="reference internal" href="models/inputs.html#constants"><span class="std std-ref">constant</span></a> as <code class="docutils literal notranslate"><span class="pre">constants.&lt;name&gt;</span></code>, and the file the value came from: the project's own project.yaml, a parent (named as
-<code class="docutils literal notranslate"><span class="pre">extends:</span></code> names it), <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code> (give them as for <code class="docutils literal notranslate"><span class="pre">run</span></code>), or <code class="docutils literal notranslate"><span class="pre">(default)</span></code>. It loads no
+<code class="docutils literal notranslate"><span class="pre">extends:</span></code> names it), <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, the command (<code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code> and <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code>, given as for <a class="reference internal" href="#run"><code class="docutils literal notranslate"><span class="pre">run</span></code></a>), or <code class="docutils literal notranslate"><span class="pre">(default)</span></code>. It loads no
 data and runs nothing. <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code> shows the project with <a class="reference internal" href="scenarios.html"><span class="std std-doc">a scenario</span></a> applied, each value
 it changes named as <code class="docutils literal notranslate"><span class="pre">scenarios/NAME.yaml</span></code>; <code class="docutils literal notranslate"><span class="pre">NAME</span></code> may also be the path of a scenario file.</p>
 </section>
 <section id="new">
 <h2>new<a class="headerlink" href="#new" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc <span class="na">--copy</span>
+<span class="go">made my_city: a copy of mtc; its models and their coefficients are in my_city/packages</span>
+<span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint</span>
 </pre></div>
 </div>
-<p>Makes the folder <code class="docutils literal notranslate"><span class="pre">my_city</span></code>, a project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> the starter: its
-project.yaml holds only <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mtc</span></code> (a project folder is extended by path), so it keeps what you change
-and gets every fix to the starter. It also gets <code class="docutils literal notranslate"><span class="pre">inputs/</span></code> (its README.md says which files go there), <code class="docutils literal notranslate"><span class="pre">runs/</span></code>, <code class="docutils literal notranslate"><span class="pre">README.md</span></code> and a
-<code class="docutils literal notranslate"><span class="pre">.gitignore</span></code> for <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, <code class="docutils literal notranslate"><span class="pre">runs/</span></code>, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>. The folder must not exist or be empty. <code class="docutils literal notranslate"><span class="pre">new</span></code> also prints the line to run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">skills</span> <span class="pre">install</span></code> for the agents that write specs. <code class="docutils literal notranslate"><span class="pre">--from</span></code> is a
-starter (<code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">sandag</span></code>, or <code class="docutils literal notranslate"><span class="pre">extension/starter</span></code>) or a project folder.</p>
-<p>With <code class="docutils literal notranslate"><span class="pre">--copy</span></code> the folder gets every file of the starter instead, yours to edit: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, its adapters and its
-packages, with every spec and coefficients file under <code class="docutils literal notranslate"><span class="pre">packages/&lt;name&gt;/models/</span></code>, resolved as a run's <code class="docutils literal notranslate"><span class="pre">config/</span></code> is. Later
-fixes to the starter don't reach it.</p>
+<p>Makes the folder <code class="docutils literal notranslate"><span class="pre">my_city</span></code>, a project with every file of the starter, yours to change:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>my_city/
+  README.md                 where to find what
+  project.yaml              the input files, and the settings of a run
+  constants.yaml            fixed numbers, such as a cost per mile
+  packages/activitysim/
+    package.yaml            which steps run, in order
+    entities.yaml           the columns of the tables
+    models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
+  inputs/                   your data goes here (README.md says which files)
+  runs/                     each run is saved here
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--from</span></code> is a starter (<code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">sandag</span></code>, or <code class="docutils literal notranslate"><span class="pre">extension/starter</span></code>; <code class="docutils literal notranslate"><span class="pre">mtc</span></code> when left out) or a project folder. A copy of a project
+folder has its segments, scenarios, studies, calibrations and estimations too, and leaves its data, its runs and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>
+behind. When that project <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> another, the copy is one project with the
+files of both.</p>
+<p>At its end, <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> lists the settings that people change most and that it doesn't have yet, as comments. Take the
+<code class="docutils literal notranslate"><span class="pre">#</span> </code> off a line to use it:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># sample: 10%                      # run on some of the households: a percent, or how many</span>
+
+<span class="c1"># steps:                           # one step: a setting of it, or null to take it out</span>
+<span class="c1">#   write_trip_matrices: null</span>
+</pre></div>
+</div>
+<p>A project that others start from can add lines to that list: write them in <code class="docutils literal notranslate"><span class="pre">new.yaml</span></code> beside its <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, as a project
+that extends it would. The starters list their input files and a step this way.</p>
+<p>The folder must not exist, or be empty. Its <code class="docutils literal notranslate"><span class="pre">.gitignore</span></code> keeps <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, <code class="docutils literal notranslate"><span class="pre">runs/</span></code> and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> out of Git. <code class="docutils literal notranslate"><span class="pre">new</span></code> also prints
+the line to run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">skills</span> <span class="pre">install</span></code> for the agents that write specs.</p>
+<section id="hold-only-what-you-change">
+<h3>Hold only what you change<a class="headerlink" href="#hold-only-what-you-change" title="Link to this heading">¶</a></h3>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--extends</span> mtc
+<span class="go">made my_city: extends mtc, and holds only what you change</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--extends</span></code> in place of <code class="docutils literal notranslate"><span class="pre">--from</span></code> makes a project that reads the starter (or a project folder) each time and holds only your
+changes. Its <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mtc</span></code>, with the same settings below it as comments.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">--from</span> <span class="pre">mtc</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">--extends</span> <span class="pre">mtc</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the folder has</p></td>
+<td><p>every model and its coefficients</p></td>
+<td><p>only what you change</p></td>
+</tr>
+<tr class="row-odd"><td><p>to change a model</p></td>
+<td><p>edit its files</p></td>
+<td><p><a class="reference internal" href="#copy"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">MODEL</span></code></a>, then edit its files</p></td>
+</tr>
+<tr class="row-even"><td><p>later fixes to the starter</p></td>
+<td><p>don't reach it</p></td>
+<td><p>reach it</p></td>
+</tr>
+<tr class="row-odd"><td><p>made for</p></td>
+<td><p>your own model</p></td>
+<td><p>a variant of a model, or a survey to <a class="reference internal" href="estimation.html#estimate-a-model"><span class="std std-ref">estimate</span></a> it on</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The README.md of a copy names the version of choicegraph that it began from. To see what a later version changed in the
+starter, make a new copy with it and compare the two: <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span> <span class="pre">--no-index</span> <span class="pre">my_city</span> <span class="pre">newer_copy</span></code>.</p>
+</section>
 </section>
 <section id="copy">
 <h2>copy<a class="headerlink" href="#copy" title="Link to this heading">¶</a></h2>
@@ -685,10 +792,11 @@ fixes to the starter don't reach it.</p>
 <span class="go">copied packages/activitysim/models/tour_mode_choice.csv (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)</span>
 </pre></div>
 </div>
-<p>Copies the files of a step into the project's own <code class="docutils literal notranslate"><span class="pre">packages/</span></code>, to edit them there: <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code> and the CSV with
+<p>For a project that <a class="reference internal" href="concepts/packages.html#extending-another-project"><span class="std std-ref">extends</span></a> another: copies the files of a step into the
+project's own <code class="docutils literal notranslate"><span class="pre">packages/</span></code>, to edit them there: <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code> and the CSV with
 its coefficients. The project then reads its own copy in place of its parent's, for every step that reads the file. The
 other files the spec names, such as the spec that draws its sample, stay the parent's; copy one of those by its own name
-(<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">school_location_sample</span></code>). A file that is already there is left as it is. Delete the copies to go back
+(<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">copy</span> <span class="pre">trip_destination_sample</span></code>). A file that is already there is left as it is. Delete the copies to go back
 to the parent's. It takes several steps at once, and <code class="docutils literal notranslate"><span class="pre">--project</span> <span class="pre">FOLDER</span></code> for a project elsewhere.</p>
 <p>Often less will do: <code class="docutils literal notranslate"><span class="pre">steps:</span></code> in project.yaml <a class="reference internal" href="concepts/packages.html#id1"><span class="std std-ref">changes a step's settings</span></a>, and
 <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> <a class="reference internal" href="concepts/packages.html#id2"><span class="std std-ref">a few coefficients</span></a>.</p>
@@ -763,7 +871,7 @@ between the two runs that the scenario does not change itself, or another versio
 as they stood just before ActivitySim ran that model, with the random numbers ActivitySim drew, and lists every choice
 and every column that differs. <code class="docutils literal notranslate"><span class="pre">ASIM_OUTPUT</span></code> is the run's output folder and <code class="docutils literal notranslate"><span class="pre">OUT_DIR</span></code> the project (left out, the one of
 this folder). <code class="docutils literal notranslate"><span class="pre">--model</span></code> compares that model alone and prints the utilities of the first choices that differ;
-<code class="docutils literal notranslate"><span class="pre">--base-seed</span></code> is the run's <code class="docutils literal notranslate"><span class="pre">rng_base_seed</span></code>, if it had one.</p>
+<code class="docutils literal notranslate"><span class="pre">--base-seed</span></code> is the run's <code class="docutils literal notranslate"><span class="pre">rng_base_seed</span></code>, if it had one, and <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code> and <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code> say where the data is, as for <a class="reference internal" href="#run"><code class="docutils literal notranslate"><span class="pre">run</span></code></a>.</p>
 <p>The differences go to <code class="docutils literal notranslate"><span class="pre">differences.csv</span></code> and <code class="docutils literal notranslate"><span class="pre">columns.csv</span></code> in <code class="docutils literal notranslate"><span class="pre">compare-activitysim/</span></code>, or in the folder of <code class="docutils literal notranslate"><span class="pre">--out</span></code>. The
 command ends with 0 only when nothing is left for you to look into: all that was compared is the same, but for rounding and
 faults of ActivitySim's own, which the report counts and names. It ends with 1 for any other difference, for a choice that
@@ -818,8 +926,8 @@ a study <code class="docutils literal notranslate"><span class="pre">fares_and_f
 </pre></div>
 </div>
 <p>Says which steps of a saved run an edit made stale (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span> <span class="pre">base</span></code> does the same). A run records a hash of the files each step
-read and of its settings; status works them out again, loads no data, and lists a step when they changed or a step it
-depends on is stale (the arrows of <a class="reference internal" href="#graph"><code class="docutils literal notranslate"><span class="pre">graph</span></code></a>):</p>
+read, of its settings and of what is declared of the columns it read; status works them out again, loads no data, and
+lists a step when they changed or a step it depends on is stale (the arrows of <a class="reference internal" href="#graph"><code class="docutils literal notranslate"><span class="pre">graph</span></code></a>):</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -832,10 +940,16 @@ depends on is stale (the arrows of <a class="reference internal" href="#graph"><
 <td><p>the step, and what depends on it</p></td>
 </tr>
 <tr class="row-odd"><td><p>a constant</p></td>
-<td><p>the steps that read it</p></td>
+<td><p>the steps that read it: by name, in their Python, or in the formula of a derived column</p></td>
 </tr>
-<tr class="row-even"><td><p>a package's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code></p></td>
-<td><p>the package's steps</p></td>
+<tr class="row-even"><td><p>what a table declares, in the <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> or <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code> of any package: a derived column's formula, a link, a <code class="docutils literal notranslate"><span class="pre">draw:</span></code></p></td>
+<td><p>the steps of any package that read it, and a step with a <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python:</span></code> function, which counts as reading every table</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">run:</span></code>, to add a package</p></td>
+<td><p>each of its steps (<code class="docutils literal notranslate"><span class="pre">new</span> <span class="pre">step</span></code>), and the steps that read a whole table to which it adds a column. A run of <code class="docutils literal notranslate"><span class="pre">--packages</span></code> is compared with those packages alone, and the steps that only another flow runs are left out</p></td>
+</tr>
+<tr class="row-even"><td><p>a column's unit, limits or description, a table's <code class="docutils literal notranslate"><span class="pre">checks:</span></code>, a comment in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code></p></td>
+<td><p>nothing: they change no result</p></td>
 </tr>
 <tr class="row-odd"><td><p>project.yaml's <code class="docutils literal notranslate"><span class="pre">seed:</span></code>, <code class="docutils literal notranslate"><span class="pre">method:</span></code>, <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, <code class="docutils literal notranslate"><span class="pre">options:</span></code>, <code class="docutils literal notranslate"><span class="pre">skip_failed_households:</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, <code class="docutils literal notranslate"><span class="pre">skims:</span></code>, or the Python that reads the data</p></td>
 <td><p>every step, unless the command gave the seed or the option</p></td>
@@ -849,10 +963,19 @@ depends on is stale (the arrows of <a class="reference internal" href="#graph"><
 </tbody>
 </table>
 </div>
+<p>Nothing says which columns a <a class="reference internal" href="models/prepare.html#the-prepare-block"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">python:</span></code></span></a> function reads, so an edit to
+what any table declares, or to a constant in a formula there, makes its step stale, and so does a stale step before it that
+writes anything (a column, a model's choices, a published measure). The same goes for a step whose code runs
+<a class="reference internal" href="models/steps.html#steps-that-use-other-models"><span class="std std-ref">the models of other steps</span></a> (<code class="docutils literal notranslate"><span class="pre">step.sandbox()</span></code>, <code class="docutils literal notranslate"><span class="pre">step.other_step()</span></code>,
+<code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code>). An edit to the files of those models makes that step stale too: of the models
+that the code names there (<code class="docutils literal notranslate"><span class="pre">sandbox.model(&quot;workplace_location&quot;)</span></code>), itself, by a constant or a loop, or from its <code class="docutils literal notranslate"><span class="pre">with:</span></code>, and
+of every model when it does not say which, as with <code class="docutils literal notranslate"><span class="pre">f&quot;{purpose}_location&quot;</span></code>.</p>
 <p>A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
-from the first difference stale.
+from the first difference stale. Of a run that failed or was stopped, its latest checkpoint is compared, and the steps that it did not get to are
+stale (<code class="docutils literal notranslate"><span class="pre">did</span> <span class="pre">not</span> <span class="pre">run</span></code>); without a checkpoint there is nothing to compare.
 It exits with 1 when anything is stale, and <code class="docutils literal notranslate"><span class="pre">--json</span></code> prints the list (a step is <code class="docutils literal notranslate"><span class="pre">activitysim.tour_mode_choice</span></code>). The project defaults to the
-one the run was made from; pass another folder after the run to compare against it.</p>
+one the run was made from; pass another folder after the run to compare against it. The flow and the scenario are the run's own too;
+<code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code> and <code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">NAME</span></code> compare it with another.</p>
 <p>A finished run also holds <code class="docutils literal notranslate"><span class="pre">graph.html</span></code>, the <a class="reference internal" href="#the-interactive-page">interactive graph page</a> of the project it ran.</p>
 </section>
 <section id="trace">
@@ -863,8 +986,9 @@ one the run was made from; pass another folder after the run to compare against 
 <p>Says where a column comes from and which steps use it: the steps that write it and the steps that
 read it, in run order, from what each step declares it reads and writes. No data is loaded. A step
 that adds rows to a table or reads all of it, and does not name the column too, is marked &quot;(the whole
-table)&quot;, and a step in a loop says so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
+table)&quot;, one that reads a derived column worked out from it &quot;(through households.income_group)&quot;, and a step in a loop says so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
 names is refused with the nearest names. <code class="docutils literal notranslate"><span class="pre">--json</span></code> prints the lists.
+<code class="docutils literal notranslate"><span class="pre">--packages</span> <span class="pre">a,b</span></code> looks at these packages only.
 In the <a class="reference internal" href="#the-interactive-page">interactive page</a>, <code class="docutils literal notranslate"><span class="pre">graph.html#trace=tours.tour_mode</span></code> opens on the
 column's table.</p>
 </section>
@@ -877,7 +1001,7 @@ column's table.</p>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">--io</span> <span class="na">-o</span> mtc_small-io.svg
 </pre></div>
 </div>
-<p>Without <code class="docutils literal notranslate"><span class="pre">-o</span></code> it prints Mermaid text. With it, the format follows the file's extension, or <code class="docutils literal notranslate"><span class="pre">--format</span></code>: <code class="docutils literal notranslate"><span class="pre">.html</span></code> is an
+<p>Without <code class="docutils literal notranslate"><span class="pre">-o</span></code> (<code class="docutils literal notranslate"><span class="pre">--out</span></code>) it prints Mermaid text. With it, the format follows the file's extension, or <code class="docutils literal notranslate"><span class="pre">--format</span></code>: <code class="docutils literal notranslate"><span class="pre">.html</span></code> is an
 interactive page to explore, <code class="docutils literal notranslate"><span class="pre">.svg</span></code> a picture, and <code class="docutils literal notranslate"><span class="pre">.dot</span></code>, <code class="docutils literal notranslate"><span class="pre">.json</span></code>, <code class="docutils literal notranslate"><span class="pre">.mmd</span></code> and <code class="docutils literal notranslate"><span class="pre">.md</span></code> work too. No format needs Graphviz or a
 network: the SVG layout is built in, and the HTML page carries all it needs.</p>
 <section id="the-interactive-page">
@@ -978,7 +1102,7 @@ steps numbered in run order, then the entities with link arcs between them.</p>
 </tbody>
 </table>
 </div>
-<p>With <code class="docutils literal notranslate"><span class="pre">--packages</span></code>, the graph shows the packages named.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">--packages</span></code>, the graph shows the packages named, and with <code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">NAME</span></code> another flow of <code class="docutils literal notranslate"><span class="pre">run:</span></code> than the first.</p>
 </section>
 </section>
 <section id="compile">
@@ -1009,6 +1133,8 @@ and nothing to build it from, it stops and says so.</p></li>
 second: the first run of the MTC project takes as long as the second.</p></li>
 <li><p><strong>After a spec edit.</strong> Run it again to see the compile cost of the edit once, up front. A kernel already in
 the cache is reported as such.</p></li>
+<li><p><strong>For which run.</strong> <code class="docutils literal notranslate"><span class="pre">--flow</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code> and <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code>, as for <a class="reference internal" href="#run"><code class="docutils literal notranslate"><span class="pre">run</span></code></a>, when the runs that follow have them;
+<code class="docutils literal notranslate"><span class="pre">--packages</span> <span class="pre">a,b</span></code> builds the kernels of these packages only.</p></li>
 <li><p><strong>Models with no plan.</strong> Each is listed with the reason, and a run computes its utilities in NumPy. <code class="docutils literal notranslate"><span class="pre">--list</span></code>
 says what there is and compiles nothing.</p></li>
 </ul>
@@ -1105,7 +1231,7 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 <td><p>start a scenario's loop from the project's own skims and its shadow prices afresh, as the base run did</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">micro</span></code> or <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code></p></td>
-<td><p>individuals, or weighted segments (a project whose steps use <code class="docutils literal notranslate"><span class="pre">as:</span></code> to make a column needs micro)</p></td>
+<td><p>individuals, or weighted segments (a step with <code class="docutils literal notranslate"><span class="pre">as:</span></code>, <code class="docutils literal notranslate"><span class="pre">link:</span></code> or <code class="docutils literal notranslate"><span class="pre">sequence:</span></code>, and some kinds, need one choice for each row: a fractional run says which steps do, and doesn't start)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">1000</span></code></p></td>
 <td><p>the households the run uses: a number or a percent of them at random, ids (<code class="docutils literal notranslate"><span class="pre">&quot;[12,</span> <span class="pre">15]&quot;</span></code>), a CSV or Parquet file of ids, or <code class="docutils literal notranslate"><span class="pre">all</span></code>. Default: <a class="reference internal" href="models/inputs.html#run-on-a-sample"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">sample:</span></code></span></a> in project.yaml, else all</p></td>
@@ -1117,10 +1243,10 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 <td><p>the folder of the skim stores, instead of the inputs folder</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">name=value</span></code></p></td>
-<td><p>an option of the project's own, repeatable: a name under <code class="docutils literal notranslate"><span class="pre">options:</span></code> in project.yaml, one in braces in its <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, or an argument of its <code class="docutils literal notranslate"><span class="pre">data:</span></code> function. Any other name is an error that names the closest one, and nothing is run. <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=1%</span></code> sets whose reasons are kept for this run (<code class="docutils literal notranslate"><span class="pre">all</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, a percent, or <code class="docutils literal notranslate"><span class="pre">&quot;{households:</span> <span class="pre">[1001]}&quot;</span></code>; none by default)</p></td>
+<td><p>an option of the project's own, repeatable: a name under <code class="docutils literal notranslate"><span class="pre">options:</span></code> in project.yaml, one in braces in its <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, or an argument of its <code class="docutils literal notranslate"><span class="pre">data:</span></code> function. Any other name is an error that names the closest one, and nothing is run. A value that is a number is read as one; <code class="docutils literal notranslate"><span class="pre">007</span></code> and <code class="docutils literal notranslate"><span class="pre">2020_10</span></code> stay as they are typed, for the name of a file. <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=1%</span></code> sets whose reasons are kept for this run (<code class="docutils literal notranslate"><span class="pre">all</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, a percent, or <code class="docutils literal notranslate"><span class="pre">&quot;{households:</span> <span class="pre">[1001]}&quot;</span></code>; none by default)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">NAME</span></code></p></td>
-<td><p>the run's name: it is saved to <code class="docutils literal notranslate"><span class="pre">PROJECT/runs/NAME</span></code> (default <code class="docutils literal notranslate"><span class="pre">base</span></code>; letters, digits, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">.</span></code>). A rerun under the same name replaces that run once it finishes: until then the old one is <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code>, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a <code class="docutils literal notranslate"><span class="pre">run.json</span></code> is ever replaced, and a run still being written is refused</p></td>
+<td><p>the run's name: it is saved to <code class="docutils literal notranslate"><span class="pre">PROJECT/runs/NAME</span></code> (default <code class="docutils literal notranslate"><span class="pre">base</span></code>; letters, digits, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">.</span></code>). A rerun under the same name replaces that run once it finishes: until then the old one is <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code>, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a <code class="docutils literal notranslate"><span class="pre">run.json</span></code> is ever replaced, and a run still being written is refused. A name does not end in <code class="docutils literal notranslate"><span class="pre">.before</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">folder</span></code></p></td>
 <td><p>save the run to exactly this folder instead of <code class="docutils literal notranslate"><span class="pre">PROJECT/runs/NAME</span></code> (the same replace rule applies). It saves the world and the choice log for <code class="docutils literal notranslate"><span class="pre">explain</span></code> and later queries (unless <a class="reference internal" href="concepts/packages.html#what-a-run-keeps"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{state:</span> <span class="pre">false}</span></code></span></a>), and the tables the run's <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">write_tables</span></code></span></a> step writes; skim versions a run writes go here too</p></td>
@@ -1150,10 +1276,10 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 <td><p>print what otherwise only goes to <code class="docutils literal notranslate"><span class="pre">run.log</span></code>: a line for every step of every block, what the project replaces of the extensions, and the plan of the phases. On a terminal, lines take the place of the screen</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code></p></td>
-<td><p>the cores the whole run may use, threads and processes (default: <code class="docutils literal notranslate"><span class="pre">cores:</span></code> in local.yaml, else every core). Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (<code class="docutils literal notranslate"><span class="pre">--workers</span></code>, blocks at once, the shared phase, kernel compiling) is held to N, so <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">1</span></code> is one process on one thread, on macOS too, which cannot pin cores. <code class="docutils literal notranslate"><span class="pre">--workers</span></code> above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). <a class="reference internal" href="workers-memory-chunks.html#cores-cores"><span class="std std-ref">Which option when</span></a></p></td>
+<td><p>the cores the whole run may use, threads and processes (default: <code class="docutils literal notranslate"><span class="pre">cores:</span></code> in local.yaml, else every core the machine has for the command: on Linux, those that <code class="docutils literal notranslate"><span class="pre">taskset</span></code>, a batch scheduler or a container's set of cores, <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span> <span class="pre">--cpuset-cpus</span></code>, holds it to). A container's limit on processor time, <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span> <span class="pre">--cpus</span> <span class="pre">2</span></code> or a CPU limit in Kubernetes, is not seen: give <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">2</span></code> there. Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (<code class="docutils literal notranslate"><span class="pre">--workers</span></code>, blocks at once, the shared phase, kernel compiling) is held to N, so <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">1</span></code> is one process on one thread, on macOS too, which cannot pin cores. <code class="docutils literal notranslate"><span class="pre">--workers</span></code> above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). <a class="reference internal" href="workers-memory-chunks.html#cores-cores"><span class="std std-ref">Which option when</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code></p></td>
-<td><p>run N blocks of households at the same time, in blocks even when one piece would fit (a number, or <code class="docutils literal notranslate"><span class="pre">auto</span></code>: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities, or <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, they run on one. Not with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>. <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Which option when</span></a></p></td>
+<td><p>run N blocks of households at the same time, in blocks even when one piece would fit (a number, or <code class="docutils literal notranslate"><span class="pre">auto</span></code>: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities or for choosers of no household (firms), or <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, they run on one. Not with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>. <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Which option when</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">B</span></code></p></td>
 <td><p>the number of blocks of households, instead of the one <code class="docutils literal notranslate"><span class="pre">--workers</span></code> or <code class="docutils literal notranslate"><span class="pre">--memory</span></code> picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without <code class="docutils literal notranslate"><span class="pre">--workers</span></code> one block runs at a time (or as many as <code class="docutils literal notranslate"><span class="pre">--memory</span></code> allows). A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> runs the shared and blocks phases again in every pass. <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Which option when</span></a></p></td>
@@ -1200,12 +1326,35 @@ and with <code class="docutils literal notranslate"><span class="pre">--verbose<
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">outputs/</span></code> holds the files you open in other tools and is always kept: a folder for each package that writes some (<code class="docutils literal notranslate"><span class="pre">outputs/activitysim/</span></code> has the final tables, the trip matrices and <code class="docutils literal notranslate"><span class="pre">summaries/</span></code>; <code class="docutils literal notranslate"><span class="pre">outputs/aequilibrae/</span></code> has the road assignment), then the loop's record (<code class="docutils literal notranslate"><span class="pre">loop.parquet</span></code>) and the skipped households at its top. <code class="docutils literal notranslate"><span class="pre">state/</span></code> holds what choicegraph reads back (the world, the choice log, the loop's skim versions, shadow prices and checkpoints): <code class="docutils literal notranslate"><span class="pre">explain</span></code>, <code class="docutils literal notranslate"><span class="pre">Project.load</span></code>, <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> and <code class="docutils literal notranslate"><span class="pre">--from</span></code> need it, and deleting it leaves every result.</p>
-<p><code class="docutils literal notranslate"><span class="pre">config/</span></code> is a copy of what the run was made from: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> (the constants resolved over the projects it extends), the input adapter and the project's own <code class="docutils literal notranslate"><span class="pre">packages/</span></code> (not <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, whose options are in <code class="docutils literal notranslate"><span class="pre">run.json</span></code>, and not extensions that ship with choicegraph, whose version <code class="docutils literal notranslate"><span class="pre">run.json</span></code> records). <code class="docutils literal notranslate"><span class="pre">Project.load(run)</span></code>, <code class="docutils literal notranslate"><span class="pre">explain</span></code> and <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> read the specs and coefficients from it, so editing the project later never changes what an old run says, and a run folder that is zipped and moved still opens: outputs and config always, <code class="docutils literal notranslate"><span class="pre">explain</span></code> when <code class="docutils literal notranslate"><span class="pre">state/</span></code> is included, <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> when the skim store is reachable (<code class="docutils literal notranslate"><span class="pre">choicegraph.load(run,</span> <span class="pre">project=PATH)</span></code> names the project folder the inputs are read from when run.json's is not there). A checkpoint has no <code class="docutils literal notranslate"><span class="pre">config/</span></code>: it is read against the live project, which is how <code class="docutils literal notranslate"><span class="pre">--from</span></code> notices an edit.</p>
+<p><code class="docutils literal notranslate"><span class="pre">config/</span></code> is a copy of what the run was made from: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> (the constants resolved over the projects it extends), the input adapter, the project's own <code class="docutils literal notranslate"><span class="pre">packages/</span></code>, and the files outside them that a spec names, such as a <code class="docutils literal notranslate"><span class="pre">probabilities:</span></code> table in <code class="docutils literal notranslate"><span class="pre">inputs/</span></code> (not <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, whose options are in <code class="docutils literal notranslate"><span class="pre">run.json</span></code>, and not extensions that ship with choicegraph, whose version <code class="docutils literal notranslate"><span class="pre">run.json</span></code> records). <code class="docutils literal notranslate"><span class="pre">Project.load(run)</span></code>, <code class="docutils literal notranslate"><span class="pre">explain</span></code> and <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> read the specs and coefficients from it, so editing the project later never changes what an old run says, and a run folder that is zipped and moved still opens: outputs and config always, <code class="docutils literal notranslate"><span class="pre">explain</span></code> when <code class="docutils literal notranslate"><span class="pre">state/</span></code> is included, <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> when the skim store is reachable (<code class="docutils literal notranslate"><span class="pre">choicegraph.load(run,</span> <span class="pre">project=PATH)</span></code> names the project folder the inputs are read from when run.json's is not there). A checkpoint has no <code class="docutils literal notranslate"><span class="pre">config/</span></code>: it is read against the live project, which is how <code class="docutils literal notranslate"><span class="pre">--from</span></code> notices an edit.</p>
 <p><code class="docutils literal notranslate"><span class="pre">run.json</span></code> is written when the run starts (<code class="docutils literal notranslate"><span class="pre">status:</span> <span class="pre">running</span></code>, the process and the time) and again when it ends:
 <code class="docutils literal notranslate"><span class="pre">finished</span></code>, <code class="docutils literal notranslate"><span class="pre">failed</span></code> (with the message) or <code class="docutils literal notranslate"><span class="pre">stopped</span></code> (Ctrl-C), with the time it took, its peak memory, the seed,
 choicegraph's version and the project's git commit. <code class="docutils literal notranslate"><span class="pre">finished</span></code> is written last, when every file is there, so a run
 that was killed never says so. The project and the skim versions the run wrote are recorded
 relative to the run's folder, so a run folder can be moved and opened from anywhere.</p>
+<p>To keep a run on another disk, make <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> a link to a folder there: a rerun keeps the link, and the run it replaces waits
+beside that folder. Machines or containers may share <code class="docutils literal notranslate"><span class="pre">runs/</span></code>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>In <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> there is</p></th>
+<th class="head"><p>a run of that name</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a run that ended, or one of this machine that was killed</p></td>
+<td><p>replaces it</p></td>
+</tr>
+<tr class="row-odd"><td><p>a run of this machine that still goes</p></td>
+<td><p>is refused</p></td>
+</tr>
+<tr class="row-even"><td><p>an unfinished run of another machine</p></td>
+<td><p>is refused, as nobody can say here whether it still goes: wait for it, or remove the folder</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A run looks before each step whether the folder is still its own. When another run took it, it stops, and leaves the other alone.</p>
 <p>A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python
 when there is one. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> has the same message, and the whole traceback is at the end of <code class="docutils literal notranslate"><span class="pre">run.log</span></code> (printed instead with <code class="docutils literal notranslate"><span class="pre">--no-save</span></code>):</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class=" -Cg -Cg-Bad">FAILED in block 1, step 28 of 46</span><span class="go">: activitysim.cost_per_mile</span>
@@ -1279,14 +1428,17 @@ result as the <a class="reference internal" href="scenarios.html"><span class="s
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--passes</span> <span class="pre">N</span></code></p></td>
 <td><p>reruns at most (the file's <code class="docutils literal notranslate"><span class="pre">passes:</span></code>, or 6)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">RUN</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--resume</span></code></p></td>
+<td><p>carry on from the last pass of this calibration, when it was stopped, failed or used up its passes (<a class="reference internal" href="calibration.html#carry-on-a-calibration-that-stopped"><span class="std std-ref">how</span></a>). <code class="docutils literal notranslate"><span class="pre">--passes</span></code> counts the ones done too, and the options of the run are the ones it had</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">RUN</span></code></p></td>
 <td><p>the saved run's name, when it is not the calibration's (<code class="docutils literal notranslate"><span class="pre">runs/&lt;name&gt;</span></code>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code></p></td>
 <td><p>the most cores to use</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
-<td><p>run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> then names. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
+<td><p>run nothing: write the moved cells into the project's own coefficients CSV, or, when the CSV is a parent's or an extension's, the moved rows into <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> then names. A value that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> gives already changes there. The scenario is deleted. Refused when a cell no longer holds the value the calibration started from</p></td>
 </tr>
 </tbody>
 </table>
@@ -1429,7 +1581,7 @@ Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--shares</span></code>: the shares the model's probabilities give, next to the shares the run drew, and their <code class="docutils literal notranslate"><span class="pre">z</span></code> (see below)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--by</span> <span class="pre">column</span></code></p></td>
-<td><p>with <code class="docutils literal notranslate"><span class="pre">--analytic</span></code>: group by a chooser column, repeatable</p></td>
+<td><p>with <code class="docutils literal notranslate"><span class="pre">--analytic</span></code>: group by a column of the chooser table, also one that the model does not read, repeatable</p></td>
 </tr>
 </tbody>
 </table>
@@ -1514,19 +1666,20 @@ in. <code class="docutils literal notranslate"><span class="pre">--width</span> 
 <a class="reference internal" href="concepts/entities.html#what-a-column-holds"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> says each column holds</span></a>: type,
 unit, range or codes, whether it may be missing and what it means, then its links, derived
 columns and checks. A last column marks the columns and links an input must fill, with the step
-that reads each first. Without <code class="docutils literal notranslate"><span class="pre">--out</span></code> the text goes to the terminal.</p>
+that reads each first. Without <code class="docutils literal notranslate"><span class="pre">--out</span></code> the text goes to the terminal. <code class="docutils literal notranslate"><span class="pre">--packages</span> <span class="pre">a,b</span></code> describes the tables of these packages.</p>
 </section>
 <section id="schema">
 <h2>schema<a class="headerlink" href="#schema" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">schema</span> examples/mtc_small <span class="na">--vscode</span>
-<span class="go">wrote 12 schemas to examples/mtc_small/.choicegraph/schemas</span>
+<span class="go">wrote 14 schemas to examples/mtc_small/.choicegraph/schemas</span>
 <span class="go">set yaml.schemas in examples/mtc_small/.vscode/settings.json</span>
 </pre></div>
 </div>
 <p>Writes a JSON Schema for each kind of YAML file into <code class="docutils literal notranslate"><span class="pre">.choicegraph/schemas/</span></code> (or
-<code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">FOLDER</span></code>): <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>,
-<code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">scenarios/*.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">studies/*.yaml</span></code>, model specs, an extension's <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code>, and for
-<a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;spec&gt;.parameters.yaml</span></code>. With <code class="docutils literal notranslate"><span class="pre">--vscode</span></code> it also adds the files to VS Code's
+<code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">FOLDER</span></code>): <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>,
+<code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">scenarios/*.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">studies/*.yaml</span></code>, model specs, an extension's <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code>,
+<code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code> for a <a class="reference internal" href="calibration.html"><span class="std std-doc">calibration</span></a>, and for <a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a> <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&lt;spec&gt;.parameters.yaml</span></code>. With <code class="docutils literal notranslate"><span class="pre">--vscode</span></code> it also adds the files to VS Code's
 <code class="docutils literal notranslate"><span class="pre">yaml.schemas</span></code> setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.
@@ -1572,23 +1725,23 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="concepts/index.html">
+          <a class="next-page" href="models/loops.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Concepts</div>
+                <div class="title">Demand and supply loops</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="workers-memory-chunks.html">
+          <a class="prev-page" href="ui.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Workers, memory and chunks</div>
+                <div class="title">The browser app</div>
                 
               </div>
             </a>
@@ -1626,7 +1779,10 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
 <li><a class="reference internal" href="#colours">Colours</a></li>
 <li><a class="reference internal" href="#lint">lint</a></li>
 <li><a class="reference internal" href="#config">config</a></li>
-<li><a class="reference internal" href="#new">new</a></li>
+<li><a class="reference internal" href="#new">new</a><ul>
+<li><a class="reference internal" href="#hold-only-what-you-change">Hold only what you change</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#copy">copy</a></li>
 <li><a class="reference internal" href="#import">import</a></li>
 <li><a class="reference internal" href="#compare">compare</a></li>
@@ -1666,12 +1822,13 @@ again after an upgrade. <code class="docutils literal notranslate"><span class="
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="_static/documentation_options.js?v=e259d695"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/clips.js?v=9508b7da"></script>
     <script src="_static/versions.js?v=312e0c1a"></script>
     </body>
 </html>

@@ -1,7 +1,7 @@
 # Status
 
 **Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does**, but for faults of ActivitySim's own that we
-know of. This page lists what works in version 0.2, what is experimental and what is missing.
+know of. This page lists what works in version 0.3, what is experimental and what is missing. What comes next is on the [roadmap](roadmap.md).
 
 | How fast | Households | Machine | Time |
 | --- | --- | --- | --- |
@@ -40,15 +40,15 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 - **A run in a fixed amount of memory.** `--memory 16` runs households in blocks, and `--workers N` runs N at
   once ([workers, memory and chunks](workers-memory-chunks.md)).
 - **Skims shared across runs.** The [skim store](skims.md) keeps one copy in RAM for every run on a machine.
-- **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows,
+- **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficients,
   inputs, skims, options) with the base's seed. Several run at once when they fit in memory, and a loop starts
   from the base run's road times. `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside
   the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change.
 - **Studies of uncertainty.** [`choicegraph study`](studies.md) runs a project many times with uncertain constants, skims,
   coefficients and options drawn, and says how far each result can move and what moves it most. Each input is drawn by
   itself: draws from the covariance of estimated coefficients come later.
-- **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without
-  copying it ([how](concepts/packages.md#changing-a-few-coefficients)).
+- **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes a few values of a model's CSV without
+  copying it, and `lint` says what each goes over ([how](concepts/packages.md#changing-a-few-coefficients)).
 - **`inputs:` in project.yaml.** Which file fills which table, with Python only as a per-table adapter
   ([inputs](models/inputs.md#inputs)).
 - **Named constants** (`constants.yaml`, `c.name`). Numbers and tables of numbers, read in specs and formulas,
@@ -56,12 +56,14 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
   numbers named, and the starters read theirs as `c.name`.
 - **Ask why.** [`explain`](explain.md) says in plain sentences why a choice of any saved run was made, beside its
   best rival, or in a table with `--detail`, and [`--what-if`](explain.md#what-would-have-changed-it) what would
-  have changed it. Joint tour participation and trip destination need reasons kept
-  during the run, and CDAP [keeps none](explain.md#what-explain-cannot-say).
+  have changed it, for [choices that hang together](explain.md#choices-that-hang-together) too. A few kinds of step
+  [can't be explained in full](explain.md#what-explain-cannot-say).
 - **Start a run from Python.** [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what
   `choicegraph run` does.
 - **Call one model.** [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and
   again with new coefficients.
+- **A model made from open data.** [Brisbane, step by step](brisbane.md): from downloads to a calibrated model of
+  South East Queensland. It cannot forecast yet.
 - **Checkpoints and resume.** Off by default: `--checkpoint`, `--from`, `--resume-after`.
 - **Choosers with no alternative, or blank utilities.** The run stops and names the clause or the term.
   `skip_failed_households` is opt-in.
@@ -73,11 +75,14 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
   ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
 - **Telework.** [Two models](extensions/activitysim/telework.md) of who works at home for some hours of the day and for
   how long, as in ActivitySim's main version after 1.6.0, also from an import.
+- **Park and ride.** [Lots](extensions/activitysim/park-and-ride.md) that tours choose, that fill up,
+  and that destination choice sees, also from an import. Checked choice by choice with made-up lots, as no example of
+  ActivitySim's has any.
 - **Targets.** The values a [summary](models/summaries.md#targets) should have. Every run says how many are
   inside their tolerance.
 - **Calibration.** [`choicegraph calibrate NAME`](calibration.md) moves coefficients of several models together
-  until the targets are met, and keeps the result as a scenario. No calibration to counts or vehicle distance
-  yet.
+  until the targets are met, and keeps the result as a scenario. Targets can be worked out from a survey or be any
+  number a run gives, and the report says how sure each one is. No calibration to counts or vehicle distance yet.
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
 - **Linux, macOS and Windows.** Every change is tested on Linux and Windows before it is merged and on macOS right after, with every
@@ -87,16 +92,26 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 ## Experimental
 
 - **Browser app.** [`choicegraph ui`](ui.md) reads and edits models, settings and the run order, starts and follows
-  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). Tests
-  click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
+  runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It shows
+  [what people could choose](ui.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui.md#the-report-of-a-calibration) and follows [one household](ui.md#households) of a run through its
+  day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
 - **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
   day patterns, joint tour participation, trip destination, vehicle type and vehicle allocation. It is checked on ActivitySim's [example survey](examples.md#mtc_estimation), which a model
   run made; no real survey has been fitted.
 
+## Known faults
+
+One fault is known to be open in 0.3 and to give no message. Version 0.4 is for repairs.
+
+- **A link to a person of another household, in blocks.** With `--blocks` or `--memory`, what a step reads through a
+  link to a person of another household, such as a friend or a driver, can be empty. Use `--blocks 1` for a project
+  whose models read through one ([more](workers-memory-chunks.md)).
+
 ## Not yet
 
-- **A whole region on Windows.** The largest run there had 5,000 households.
+- **A whole region on Windows has not been tried.** The largest run there had 5,000 households, so there is no run
+  time or memory figure for a bigger one. No fault is known that would stop it.
 - **The rest of the ActivitySim import.**
   - production_semcog's four university models are left out on purpose.
   - `recode_columns` is not applied: zone ids are read as they are in the file.
@@ -125,8 +140,9 @@ run holds, table by table, and `tests/test_memory_held.py` keeps it from growing
 <summary>What a call on one model cannot do yet</summary>
 
 `cg.model(name)` covers plain choices, destination and location models (with shadow
-prices), tour frequency, scheduling and vehicle type. It cannot yet call stops, trip
-departures, leg departures, participation, allocation, od or CDAP.
+prices), tour frequency, scheduling, stops, trip scheduling, joint tour participation,
+CDAP, vehicle type and vehicle allocation. It cannot yet call a choice among entities
+(such as firms among buildings), origin-destination choices or leg departures.
 
 </details>
 

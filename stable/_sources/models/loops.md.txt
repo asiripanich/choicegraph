@@ -97,6 +97,8 @@ run:
   - travel.measures
 ```
 
+[`choicegraph ui`](../ui.md#the-limits-of-a-loop) edits `max_iterations` and `demand_change` in the browser.
+
 `steps:` lists what the loop repeats: `package.stage` or a bare `package` (every stage that no
 other entry of `run:` names), in the order they run. A loop does not hold another loop, and
 each stage is in one place of the run. `choicegraph lint` prints the order this makes, and
@@ -122,9 +124,10 @@ by zones, one per class and period, in the zone order of the skims. A matrix
 holds only the cells that have trips, so memory follows the trips and not the zones
 squared. The step listed as `demand` makes the matrices `demand`, which other steps read as
 `od_matrices.demand`. Its classes are the `classes:` of its own file, `models/demand.yaml`, or of a
-file beside it (`classes: classes.yaml#classes` under `od_matrices:`), which the assignment step can read too:
+file beside it, which the assignment step can read too:
 
 ```yaml
+# models/classes.yaml, named by `classes: classes.yaml#classes` under od_matrices: and by the assignment
 classes:
   car:   {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}, pce: 1}
   truck: {from: trucks, pce: 2.5}      # summed by an od_matrices step with from: trucks
@@ -133,8 +136,9 @@ classes:
 
 - A class sums the rows whose mode it lists, each counting its weight divided by
   the mode's `occupancy`, so a class counts vehicles where occupancy is given and
-  people where it isn't. Keys other than `modes`, `occupancy` and `from` are for
-  the assignment step.
+  people where it isn't. Keys other than `modes`, `occupancy`, `where` and `from` (here
+  `pce` and `trips`) are for the assignment step, so they are taken only in a file of
+  their own like this one, and are an error in `models/demand.yaml`.
 - A class with no `modes:` counts every row of its table by its `weight` column
   (or 1). A class with `from:` belongs to the `od_matrices` step that reads that
   table, and one with only `trips:` to the assignment, which
@@ -182,6 +186,9 @@ A step can start from where it ended in the last pass: what it gives to `step.ke
 the next pass (`None` in the first). `step.goes_on` is true in the first pass of a loop that may run more: the next pass
 replaces what the step finds there, so a rougher answer will do. `keep` is for a step that one process runs in each pass, as
 a step that reads the loop's matrices is; a step that several processes share the households of is refused.
+
+`step.report` is for such a step too: in a run in blocks, each block would report its own households' number, so a step that
+runs in the blocks and reports is refused.
 
 ## Averaging
 

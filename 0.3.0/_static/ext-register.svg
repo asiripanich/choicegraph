@@ -1,0 +1,17 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 150" role="img" aria-label="An extension is a pip package that registers itself under the choicegraph.packages entry point group; a project step then names its kinds and steps as av.target_share or aequilibrae.assign.">
+  <defs><marker id="cg-exhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="24" y="16" width="360" height="118" rx="10"/>
+  <text class="cg-name" x="204" y="40" text-anchor="middle">Your pip package</text>
+  <text class="cg-sub" x="44" y="66">pyproject.toml, entry point group choicegraph.packages:</text>
+  <text class="cg-code" x="44" y="86">av = "cg_av"</text>
+  <text class="cg-sub" x="44" y="108">cg_av/__init__.py holds three tables:</text>
+  <text class="cg-code" x="44" y="126">KINDS    STEPS    SPEC_TYPES</text>
+  <path class="cg-arrow" d="M386,75 L474,75" marker-end="url(#cg-exhead)"/>
+  <text class="cg-sub" x="430" y="64" text-anchor="middle">found by name</text>
+  <rect class="cg-cmd" x="476" y="16" width="360" height="118" rx="10"/>
+  <text class="cg-name" x="656" y="40" text-anchor="middle">A project step</text>
+  <text class="cg-sub" x="496" y="66">a model of your kind:</text>
+  <text class="cg-code" x="496" y="86">kind: av.target_share</text>
+  <text class="cg-sub" x="496" y="108">or a step from any extension:</text>
+  <text class="cg-code" x="496" y="126">use: aequilibrae.assign</text>
+</svg>

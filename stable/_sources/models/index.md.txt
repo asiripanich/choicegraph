@@ -10,7 +10,7 @@ files, and `choicegraph lint` can check it before anything runs.
 
 ```text
 myregion/
-  project.yaml            what runs, and which files fill the tables (or extends: a starter)
+  project.yaml            what runs, and which files fill the tables
   inputs/                 input files: households, persons, zones, skims
   packages/travel/
     package.yaml          the names of the steps, in order
@@ -22,10 +22,9 @@ myregion/
   runs/base/              a saved run: outputs/<package>/ to open, state/ for choicegraph
 ```
 
-`choicegraph new myregion --from mtc` starts such a folder: a project.yaml that extends the MTC
-starter, `inputs/` and `runs/`. `choicegraph copy tour_mode_choice` brings one model's files into its `packages/`, to edit
-there. A package of your own, such as
-`packages/travel/` above, holds only the models you add or change.
+`choicegraph new myregion --from mtc` starts such a folder, with the models of the MTC starter in `packages/activitysim/` for
+you to change. Models that you add go there too, or in a package of your own, such as `packages/travel/` above. (A project
+can also [extend](../concepts/packages.md#extending-another-project) another and hold only what it changes.)
 
 :::{note}
 A project may hold more, each for one command:
@@ -69,7 +68,7 @@ Read them in this order: the spec first, then what feeds it, then what runs arou
 | [Python steps](steps.md) | the rules every Python step follows | (none: ActivitySim steps can touch anything) |
 | [Calling one model](call.md) | compute one model's utilities from Python, on a saved run | (none) |
 
-The project around the models (`project.yaml`, inputs, loops) is under **Run it** in the menu.
+The project around the models is on [Projects and packages](../concepts/packages.md) and [Inputs and constants](inputs.md).
 
 ```{toctree}
 :hidden:

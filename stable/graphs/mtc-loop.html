@@ -195,6 +195,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   end
   skims[/&quot;&lt;b&gt;skims&lt;/b&gt;&lt;br/&gt;level of service by origin, destination and period&quot;/]
   skims --&gt;|DIST@MD, DISTWALK@MD, SOV_TIME@AM, SOV_TIME@MD, SOV_TIME@PM, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD| e_persons
+  skims --&gt;|DISTBIKE@MD, DISTWALK@MD, SOV_TIME@MD, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD| e_trips
   e_households --&gt;|home_zone_id| e_zones
   e_households --&gt;|child1| e_persons
   e_households --&gt;|child2| e_persons
@@ -601,7 +602,8 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "detail": [
     "key trip_id",
     "attrs: outbound, trip_num, trip_count, purpose, failed, depart, trip_mode, school_escort, escort_participants, num_escortees, earliest, latest",
-    "derived: inbound, depart_period, primary_purpose, tour_type, tour_mode, duration, number_of_participants, is_joint, is_atwork_subtour, parent_tour_mode, age, value_of_time, free_parking_at_work, hhsize, auto_ownership, tour_origin, home_zone_id, workplace_zone_id, income_category, major_trip_mode, tour_leg_dest, origin_density_measure"
+    "derived: inbound, depart_period, primary_purpose, tour_type, tour_mode, duration, number_of_participants, is_joint, is_atwork_subtour, parent_tour_mode, age, value_of_time, free_parking_at_work, hhsize, auto_ownership, tour_origin, home_zone_id, workplace_zone_id, income_category, major_trip_mode, tour_leg_dest, origin_density_measure, transit_minutes, minutes, drives_to_transit, uses_car",
+    "derived from skims: DISTBIKE@MD, DISTWALK@MD, SOV_TIME@MD, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD"
    ],
    "stage": null,
    "writes": [],
@@ -1010,7 +1012,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares tour_purpose, origin, destination, out_period, in_period, duration, auto_ownership, hhsize, num_workers, density_index, number_of_participants, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, escortees_in_car, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from school_location_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: school_zone_id",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1033,7 +1035,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares income_segment, tour_purpose, origin, destination, out_period, in_period, duration, auto_ownership, hhsize, num_workers, density_index, number_of_participants, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, escortees_in_car, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from workplace_location_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: workplace_zone_id",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1392,7 +1394,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares tour_purpose, origin, out_period, in_period, age, value_of_time, auto_ownership, hhsize, num_workers, density_index, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from non_mandatory_tour_destination_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: destination",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1481,7 +1483,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares tour_purpose, origin, out_period, in_period, age, value_of_time, auto_ownership, hhsize, num_workers, density_index, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from non_mandatory_tour_destination_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: destination",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1610,7 +1612,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "reads dest, logsum, od",
     "prepares tour_purpose, origin, out_period, in_period, age, value_of_time, auto_ownership, hhsize, num_workers, density_index, parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, free_parking_available",
     "logsum of tour_mode_choice",
-    "draws 30 zones from atwork_subtour_destination_sample",
+    "draws 30 zones from its own utility without its logsums",
     "link: destination",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
@@ -1738,7 +1740,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "prepares trip_period",
     "logsum of trip_mode_out",
     "logsum of trip_mode_back",
-    "draws 30 zones from trip_destination_sample",
+    "draws 30 zones from trip_destination_sample.yaml",
     "link: destination",
     "writes trips.failed, trips.origin",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
@@ -1897,6 +1899,13 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "dst": "e:persons",
    "kind": "skims",
    "label": "DIST@MD, DISTWALK@MD, SOV_TIME@AM, SOV_TIME@MD, SOV_TIME@PM, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD",
+   "dashed": false
+  },
+  {
+   "src": "skims",
+   "dst": "e:trips",
+   "kind": "skims",
+   "label": "DISTBIKE@MD, DISTWALK@MD, SOV_TIME@MD, WLK_TRN_WLK_IVT@MD, WLK_TRN_WLK_IWAIT@MD, WLK_TRN_WLK_WACC@MD, WLK_TRN_WLK_WAUX@MD, WLK_TRN_WLK_WEGR@MD, WLK_TRN_WLK_XWAIT@MD",
    "dashed": false
   },
   {
@@ -4107,6 +4116,21 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:aequilibrae:0",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "skims.SOV_TIME",
+    "skims.WLK_TRN_WLK_IVT",
+    "skims.WLK_TRN_WLK_IWAIT",
+    "skims.WLK_TRN_WLK_WACC",
+    "skims.WLK_TRN_WLK_WAUX",
+    "skims.WLK_TRN_WLK_WEGR",
+    "skims.WLK_TRN_WLK_XWAIT"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:aequilibrae:0",
    "dst": "s:activitysim:39",
    "columns": [
     "skims.HOV2TOLL_DIST",
@@ -4165,6 +4189,21 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "skims.HOV3_DIST",
     "skims.SOVTOLL_DIST",
     "skims.SOV_DIST"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:aequilibrae:0",
+   "dst": "s:activitysim:44",
+   "columns": [
+    "skims.SOV_TIME",
+    "skims.WLK_TRN_WLK_IVT",
+    "skims.WLK_TRN_WLK_IWAIT",
+    "skims.WLK_TRN_WLK_WACC",
+    "skims.WLK_TRN_WLK_WAUX",
+    "skims.WLK_TRN_WLK_WEGR",
+    "skims.WLK_TRN_WLK_XWAIT"
    ],
    "implied": true,
    "feedback": ""
@@ -4474,6 +4513,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:3",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "persons.workplace_zone_id"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:3",
    "dst": "s:activitysim:44",
    "columns": [
     "persons.workplace_zone_id"
@@ -4690,6 +4738,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:4",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "households.auto_ownership"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:4",
    "dst": "s:activitysim:39",
    "columns": [
     "households.auto_ownership"
@@ -4746,6 +4803,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:5",
    "dst": "s:activitysim:36",
+   "columns": [
+    "persons.free_parking_at_work"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:5",
+   "dst": "s:activitysim:37",
    "columns": [
     "persons.free_parking_at_work"
    ],
@@ -5142,6 +5208,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:9",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:9",
    "dst": "s:activitysim:38",
    "columns": [
     "tours rows"
@@ -5347,6 +5422,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:10",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.duration"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:10",
    "dst": "s:activitysim:38",
    "columns": [
     "tours.end",
@@ -5511,6 +5595,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "tours.duration",
     "tours.end",
     "tours.start"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:11",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.duration"
    ],
    "implied": true,
    "feedback": ""
@@ -5827,6 +5920,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:16",
    "dst": "s:activitysim:36",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:16",
+   "dst": "s:activitysim:37",
    "columns": [
     "tours rows"
    ],
@@ -6070,6 +6172,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:17",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:17",
    "dst": "s:activitysim:38",
    "columns": [
     "tours rows"
@@ -6289,6 +6400,16 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:19",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.number_of_participants",
+    "tours.person"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:19",
    "dst": "s:activitysim:38",
    "columns": [
     "tours.person"
@@ -6419,6 +6540,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:20",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.destination"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:20",
    "dst": "s:activitysim:44",
    "columns": [
     "tours.destination"
@@ -6515,6 +6645,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "tours.duration",
     "tours.end",
     "tours.start"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:21",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.duration"
    ],
    "implied": true,
    "feedback": ""
@@ -6669,6 +6808,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:22",
    "dst": "s:activitysim:36",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:22",
+   "dst": "s:activitysim:37",
    "columns": [
     "tours rows"
    ],
@@ -6840,6 +6988,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:24",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.destination"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:24",
    "dst": "s:activitysim:44",
    "columns": [
     "tours.destination"
@@ -6925,6 +7082,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "tours.duration",
     "tours.end",
     "tours.start"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:25",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.duration"
    ],
    "implied": true,
    "feedback": ""
@@ -7017,6 +7183,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:27",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.tour_mode"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:27",
    "dst": "s:activitysim:39",
    "columns": [
     "tours.tour_mode"
@@ -7063,6 +7238,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:28",
    "dst": "s:activitysim:36",
+   "columns": [
+    "tours.tour_mode"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:28",
+   "dst": "s:activitysim:37",
    "columns": [
     "tours.tour_mode"
    ],
@@ -7145,6 +7329,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:29",
    "dst": "s:activitysim:36",
+   "columns": [
+    "tours rows"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:29",
+   "dst": "s:activitysim:37",
    "columns": [
     "tours rows"
    ],
@@ -7245,6 +7438,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:30",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.destination"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:30",
    "dst": "s:activitysim:44",
    "columns": [
     "tours.destination"
@@ -7296,6 +7498,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:activitysim:31",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "tours.duration"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:31",
    "dst": "s:activitysim:38",
    "columns": [
     "tours.end",
@@ -7336,6 +7547,15 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   {
    "src": "s:activitysim:32",
    "dst": "s:activitysim:36",
+   "columns": [
+    "tours.tour_mode"
+   ],
+   "implied": true,
+   "feedback": ""
+  },
+  {
+   "src": "s:activitysim:32",
+   "dst": "s:activitysim:37",
    "columns": [
     "tours.tour_mode"
    ],
@@ -8527,6 +8747,21 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   },
   {
    "src": "s:aequilibrae:2",
+   "dst": "s:activitysim:37",
+   "columns": [
+    "skims.SOV_TIME",
+    "skims.WLK_TRN_WLK_IVT",
+    "skims.WLK_TRN_WLK_IWAIT",
+    "skims.WLK_TRN_WLK_WACC",
+    "skims.WLK_TRN_WLK_WAUX",
+    "skims.WLK_TRN_WLK_WEGR",
+    "skims.WLK_TRN_WLK_XWAIT"
+   ],
+   "implied": false,
+   "feedback": "iteration"
+  },
+  {
+   "src": "s:aequilibrae:2",
    "dst": "s:activitysim:39",
    "columns": [
     "skims.HOV2TOLL_DIST",
@@ -8587,6 +8822,21 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "skims.SOV_DIST"
    ],
    "implied": false,
+   "feedback": ""
+  },
+  {
+   "src": "s:aequilibrae:2",
+   "dst": "s:activitysim:44",
+   "columns": [
+    "skims.SOV_TIME",
+    "skims.WLK_TRN_WLK_IVT",
+    "skims.WLK_TRN_WLK_IWAIT",
+    "skims.WLK_TRN_WLK_WACC",
+    "skims.WLK_TRN_WLK_WAUX",
+    "skims.WLK_TRN_WLK_WEGR",
+    "skims.WLK_TRN_WLK_XWAIT"
+   ],
+   "implied": true,
    "feedback": ""
   },
   {

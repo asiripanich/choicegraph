@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" font-family="Inter, system-ui, sans-serif" font-size="13" fill="#aca6bb">
+<rect width="760" height="330" rx="8" fill="#131416"/>
+<rect x="20" y="16" width="11" height="11" rx="2" fill="#a384f7"/><text x="37" y="26">choicegraph 0.1.0</text>
+<rect x="164" y="16" width="11" height="11" rx="2" fill="#7f7a8f"/><text x="181" y="26">ActivitySim 1.6.0 with sharrow</text>
+<text x="20" y="62" font-size="15" font-weight="600" fill="#ece9f4">Run time, 100,000 households</text>
+<text x="20" y="104">1 core</text>
+<rect x="76" y="78" width="34.2" height="19" rx="3" fill="#a384f7"/>
+<text x="116.2" y="92" font-weight="600" fill="#ece9f4">65 s</text>
+<rect x="76" y="100" width="230.0" height="19" rx="3" fill="#7f7a8f"/>
+<text x="312.0" y="114" >437 s</text>
+<text x="20" y="166">4 cores</text>
+<rect x="76" y="140" width="16.8" height="19" rx="3" fill="#a384f7"/>
+<text x="98.8" y="154" font-weight="600" fill="#ece9f4">32 s</text>
+<rect x="76" y="162" width="116.8" height="19" rx="3" fill="#7f7a8f"/>
+<text x="198.8" y="176" >222 s</text>
+<text x="400" y="62" font-size="15" font-weight="600" fill="#ece9f4">Peak memory, 100,000 households</text>
+<text x="400" y="104">1 core</text>
+<rect x="456" y="78" width="74.9" height="19" rx="3" fill="#a384f7"/>
+<text x="536.9" y="92" font-weight="600" fill="#ece9f4">5.1 GB</text>
+<rect x="456" y="100" width="199.7" height="19" rx="3" fill="#7f7a8f"/>
+<text x="661.7" y="114" >13.6 GB</text>
+<text x="400" y="166">4 cores</text>
+<rect x="456" y="140" width="104.3" height="19" rx="3" fill="#a384f7"/>
+<text x="566.3" y="154" font-weight="600" fill="#ece9f4">7.1 GB</text>
+<rect x="456" y="162" width="210.0" height="19" rx="3" fill="#7f7a8f"/>
+<text x="672.0" y="176" >14.3 GB</text>
+<text x="20" y="226" font-size="15" font-weight="600" fill="#ece9f4">Run time, the whole region: 2.9 million households</text>
+<text x="20" y="268">8 cores</text>
+<rect x="76" y="242" width="22.6" height="19" rx="3" fill="#a384f7"/>
+<text x="104.6" y="256" font-weight="600" fill="#ece9f4">6.3 minutes, all households in one run</text>
+<rect x="76" y="264" width="430.0" height="19" rx="3" fill="#7f7a8f"/>
+<text x="512.0" y="278" >2 hours, ten runs of a tenth</text>
+<text x="20" y="314" font-size="12">MTC, the San Francisco Bay Area. Shorter is better. Both on the same laptop, each held to 32 GB of memory.</text>
+</svg>

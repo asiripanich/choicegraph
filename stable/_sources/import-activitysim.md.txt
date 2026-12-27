@@ -44,11 +44,14 @@ A model written in a region's own Python in `extensions/` is not imported.
 | `settings.yaml`: `input_table_list` | `inputs:` in `project.yaml` |
 | `settings.yaml`: `models:` | the run order: the steps in `packages/activitysim/package.yaml` |
 | a model's YAML, spec CSV and coefficients CSV | `packages/activitysim/models/<model>.yaml` and its CSV ([below](#how-a-spec-is-converted)) |
+| the mode choice that a `LOGSUM_SETTINGS` names, when `models:` does not run it | its spec, which the logsums read, without a step |
 | `annotate_persons.csv` and the other annotate files | derived columns in the package's `entities.yaml` |
 | a model's preprocessor | that spec's `prepare:` block |
 | `school_escorting.yaml` and its specs | a model for each of its three choices, and the MTC starter's steps that give the tours their escorts |
+| `park_and_ride_lot_choice.yaml`, and what `tour_mode_choice.yaml` says of lots | the lot choice, its step for tours from work, the rounds at full lots, and the lots in the logsums ([park and ride](extensions/activitysim/park-and-ride.md#from-activitysims-configs)) |
 | `disaggregate_accessibility.yaml` and the made-up households | the step `activitysim.disaggregate_accessibility` and its template files |
 | `shadow_pricing.yaml`, with `use_shadow_pricing: True` in `settings.yaml` | a `shadow_pricing:` block in the spec of each location model ([below](#shadow-prices)) |
+| `parking_location_choice.yaml` and its spec | a choice among the parking zones, with the coefficients of each segment ([below](#where-a-trip-parks)) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |
 | `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](extensions/activitysim/final-tables.md) |
 | `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml`: the same OMX files with the same matrix names |
@@ -56,7 +59,7 @@ A model written in a region's own Python in `extensions/` is not imported.
 | `summarize.csv` | not converted: write the summaries you need in `models/summaries.yaml` |
 
 The import also sets `method: monte_carlo` in `project.yaml`, so that the project draws its choices as
-ActivitySim does.
+ActivitySim does. The end of that file lists, as comments, a few settings that people often add, such as `sample: 10%`.
 
 ## Shadow prices
 
@@ -103,6 +106,30 @@ chooses with explicit error terms). Here every round has the same draws, so only
 </details>
 
 [Shadow pricing](models/shadow-pricing.md) says how each method works and how to change it in `project.yaml`.
+
+## Where a trip parks
+
+`parking_location` sends a drive trip to a parking zone near its destination. ARC's example ships with it switched off.
+Switch it on (`- parking_location` in `models:`) and it is imported as a choice among zones:
+
+```{raw} html
+:file: _generated/showcase/asim-parking.html
+```
+
+| In ActivitySim | In the project |
+| --- | --- |
+| a column of the spec for each segment (`mandatory_free`, `mandatory_pay`, `nonmandatory`) | one term, whose coefficient has a row for each segment: `p.Parking_Cost[parking_segment]` |
+| `CHOOSER_FILTER_COLUMN_NAME: is_park_eligible` | `filter: chooser.is_park_eligible` |
+| `ALTERNATIVE_FILTER_COLUMN_NAME: is_parking_zone` | `availability: alt.is_parking_zone` |
+| `PROPFREE`, a column of both the trip and the zones | the parking zone's, `alt.PROPFREE`, as ActivitySim reads it |
+| -1 for a trip with no parking zone in reach | `allow_zero_probs: true`: the trip's `parking_zone` is empty |
+| `AUTO_MODES`, the drive modes | `modes:` of the step `parked_trip_ends` |
+
+The trip matrices then count the car to and from its [parking zone](extensions/activitysim/location-models.md#cars-that-park-in-the-trip-matrices),
+as ActivitySim's do.
+
+ActivitySim 1.6 does not start with ARC's own file: add `AUTO_MODES:` to it, the list of its drive modes. The import takes the file without it,
+but then the matrices send a drive trip to its destination, and the report says so.
 
 ## 1. Import
 
@@ -159,9 +186,17 @@ Some of ActivitySim's ways to write a row need care:
 - **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land
   use columns that `destination_choice_size_terms.csv` gives, with the row's own coefficient. A zone with no size
   is not available.
+- **A destination choice with no `LOGSUM_SETTINGS`**, or a blank one, has no `logsums:`, and a row that reads a logsum reads
+  0, as in ActivitySim. The notes name it.
 - **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut`
   outside its bins, a person whose household has no row in a `groupby`. A comparison with a blank is false, as
-  in pandas.
+  in pandas, and `!=` is true. The import does this for the columns that may be blank: those that a row of the configs
+  tests or fills (`.isna()`, `.fillna(0)`), those with an empty cell in the data file, and those that a row makes from one
+  of them, such as a row of a mode choice's preprocessor. It does so in a -999 row too. It looks for the data files in the
+  `data` folder next to the configs, and the notes of the report name those that are not there.
+- **A yes or no that a model gives its choosers only** (`work_from_home`, `free_parking_at_work`) is false for everyone else
+  once the model has run, as in ActivitySim. In configs without the model, a column of your data with such a name is read as
+  it is.
 - **A division of whole numbers by 0** (`df.cars // df.workers`, `%`) is infinite or a blank in a row that starts with
   `@` or makes a column, and 0 in the other rows of a spec, as in ActivitySim. A utility that comes out infinite or
   blank stops the run, here too.
@@ -393,6 +428,11 @@ The examples were imported and compared with ActivitySim 1.6.0 on 2,000 househol
 | production_semcog | 22 of 23 | `stop_frequency`, 124 of 7,025 |
 | the MTC starter | 23 of 28 | 1,910 choices of four models, 1,876 of them in `trip_mode_choice`; the same 5 of 192 columns; and no fault of ActivitySim's, one logsum of 15,174 in `non_mandatory_tour_destination` that is 0.007 off, as a random number of its sample lies on the edge between two zones |
 
+prototype_arc was compared once more with `parking_location` switched on, for 1,000 households and with made-up parking zones, as the
+example has none: all 4,207 trips that park do so in the same zone, and the 172 that ActivitySim gives no zone get none here. On the same
+trips its 70 trip matrices are the same too, but for the evening's: ARC's preprocessor tests the hours with `|` where the evening
+does not run over midnight, so in ActivitySim they hold the trips of the whole day. The project's hold the evening's.
+
 The six destination models of placeholder_psrc and production_semcog are sampled among two-zone small zones and not
 compared. ActivitySim ran production_semcog without its four university models. `trip_purpose_and_destination` was compared
 in none, as nobody had this choice, and neither were the disaggregate accessibilities of prototype_mtc_extended. The
@@ -455,8 +495,11 @@ entry of `parameters:`. That takes the place of both models' files, so name ever
 A coefficient in a segment's own coefficients file is a coefficient of that file. The import checks that each
 pattern picks exactly its cells, and the report lists how many coefficients and cells each model has.
 
-A model that first draws a sample of zones has a second spec and CSV for that, `<model>_sample`, so a coefficient that both
-of ActivitySim's sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.
+A model that first draws a sample of zones draws it by [its own spec without the logsum](models/spec.md#sampling-alternatives),
+as long as ActivitySim's `SAMPLE_SPEC` has the same terms with the same values; rows that the sample lacks are named under
+`leave_out:`. Where that sheet has a term or a value of its own, it becomes a second spec and CSV, `<model>_sample`, so a
+coefficient that both sheets name can have another value in each. An estimation fits the model's own CSV and leaves the sample's.
+The report's note on the model says which.
 
 For one spec on its own, `benchmarks/activitysim/scripts/asim_spec.py` does the same conversion.
 
@@ -491,6 +534,7 @@ as `c.costPerMile` in the specs, so a fuel cost is one number to change.
 - the configs folder's own `constants.yaml` (`PTYPE_FULL` and other codes),
 - lists, text, and tables of whole numbers named `*_MAP` (a mode name to its code),
 - a table indexed by a computed value,
+- a table in a row that gives a value to the keys it lacks (`df.area_type.map(WAIT).fillna(0)`), or asks for them (`.notna()`),
 - a number the accessibility step reads (that step does not read `constants.yaml` yet),
 - a constant a spec only compares with `==`, `!=` or `in` (`ID_SAN_FRANCISCO`).
 

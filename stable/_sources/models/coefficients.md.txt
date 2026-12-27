@@ -4,9 +4,10 @@
 template: a row for each parameter, a column for each alternative, and an `index` for segments such as
 purpose or income group.
 
-Estimated values live in a CSV beside each spec, named by the spec's
-`coefficients:` key. These are for a tour mode spec like the one on
-[the specs page](spec.md), where `drive_alone` is the base:
+Estimated values live in a CSV beside each spec, with the spec's file name: `tour_mode.csv` for
+`tour_mode.yaml`. A spec that shares the CSV of another names it with `coefficients:`. A project or a scenario can
+[change a few of them](../concepts/packages.md#changing-a-few-coefficients) without a copy of the CSV. These are for
+a tour mode spec like the one on [the specs page](spec.md), where `drive_alone` is the base:
 
 ```{csv-table}
 :header-rows: 1
@@ -126,7 +127,8 @@ explicit `0` keeps the term, with a coefficient of 0.
 In an index:
 
 - `*` matches any value of its key: `*/work` is work at every income. A lone `*`
-  matches any index.
+  matches any index, however many keys it has, and is the last to be used: every other
+  row that matches wins over it.
 - `a|b` matches either value: `work|school` is two rows in one.
 - When several rows match, the most specific one wins: the one with the fewest
   `*`. So `asc,low` overrides `asc,*` for low-income households.

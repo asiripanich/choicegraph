@@ -11,7 +11,7 @@ the same result.
 
 | Kernel | Computes | Used by |
 | --- | --- | --- |
-| logsum kernel | sub-model logsums over sampled pairs | destination and location models, trip destination's return legs |
+| logsum kernel | sub-model logsums over sampled pairs, or pairs of periods | destination and location models, trip destination's return legs, scheduling |
 | utility kernel | utilities over an alternatives table | destinations, tour frequency, vehicle type, scheduling |
 
 <details>
@@ -22,6 +22,18 @@ it (`KERNEL_MIN_PAIRS` and `UTILITY_KERNEL_MIN_CELLS` in `engine.py`). The run t
 `engine` column says `kernel`, `numpy` or `mixed`, and `kernel_note` says why.
 `--option kernels=require` makes a refusal an error, which is how tests prove a model
 runs compiled.
+
+</details>
+
+<details>
+<summary>When a chooser has many logsums</summary>
+
+A scheduling model asks for a tour's mode choice logsum at every pair of periods (`logsum_inputs:`).
+`CompiledModel.repeated_logsums` works out what reads none of those columns once for each
+tour, and `logsum_plan.repeated_inputs` copies it into the pairs' rows. What does read them, such as
+a cost that grows with the hours, is worked out for each pair. The logsums are the same to the last digit as
+from a row made for each pair, which is still what happens when the columns move an end of the trip, one has a
+missing value, or a tour has no logsum, so that the error is the same too.
 
 </details>
 

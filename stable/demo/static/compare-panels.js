@@ -6,6 +6,9 @@ import {
   axis, BASE, both, colorOf, delta, drawnWords, empty, isShare, Mark, measure, moved, most, oneOfRows, rowName, rowsOf, shown, signed, size, whole, words,
 } from "./compare-numbers.js";
 
+import { EveryRun, hasRuns } from "./compare-spread.js";
+import { rowId } from "./compare-state.js";
+
 const LONG = 12;  // a panel with more rows than this shows those that changed most
 const FIRST = 8;
 const MORE = 20;  // the rows that "Show more" adds
@@ -102,7 +105,7 @@ function useRows(panel, open) {
     const loose = there.filter((r) => !groups.some((g) => g.key[g.key.length - 1] === r.group));
     const lone = (g) => inside(g).length < 2;  // a nest of one says it all
     const rows = all || open
-      ? [...groups.flatMap((g) => [{ row: g, nest: !lone(g) }, ...(lone(g) ? [] : inside(g).map((r) => ({ row: r, under: true })))]), ...loose.map((row) => ({ row }))]
+      ? [...groups.flatMap((g) => [{ row: g, group: true, nest: !lone(g) }, ...(lone(g) ? [] : inside(g).map((r) => ({ row: r, under: true })))]), ...loose.map((row) => ({ row }))]
       : [...groups, ...loose].map((row) => ({ row }));
     const more = open || there.length === rows.length && !all ? null : html`<button class="link" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? "Show the nests only" : `Show all ${there.length} alternatives`}</button>`;
     return { rows, gone, more };
@@ -119,7 +122,9 @@ function useRows(panel, open) {
   return { rows: picked.map((row) => ({ row })), gone, more };
 }
 
-export function Panel({ panel, columns: all, base, view, open, onOpen }) {
+// row, onRow: the row that shows every run behind it, by its name in the address, and what opens another; ask: the question that
+// the panel is an answer to
+export function Panel({ panel, columns: all, base, view, open, onOpen, ask, row, onRow }) {
   const { rows, gone, more } = useRows(panel, open);
   const columns = all.filter((c) => [...panel.alternatives, ...panel.groups].some((r) => c.name in r.changes || c.name in r.values));
   const without = [...new Set(all.filter((c) => !columns.includes(c)).map((c) => c.run))];
@@ -128,6 +133,7 @@ export function Panel({ panel, columns: all, base, view, open, onOpen }) {
   const says = [panel.said && (step && panel.kind === "bins" ? panel.said.replace(/\.$/, `, shown by how far away it is${far}.`) : panel.said),
     panel.rows === null ? "" : panel.rows === 0 ? "" : `${whole(panel.rows)} ${rowsOf(panel.table)} in ${base}.`].filter(Boolean).join(" ");
   const none = panel.rows === 0 || !rows.length;
+  const each = open && hasRuns(columns) ? { ask, row, onRow } : null;
   const Body = view === "change" ? Changes : view === "values" ? Values : Numbers;
   return html`<article id=${`panel-${panel.name}`} class=${`ccard cpanel${open ? " open" : ""}`} aria-label=${panel.name}>
     <div class="cpanel-head"><div>
@@ -137,7 +143,7 @@ export function Panel({ panel, columns: all, base, view, open, onOpen }) {
     ${panel.few && !none ? html`<p class="sm cwarn">${few(view === "change" && columns.length)}</p>` : null}
     ${panel.not_narrowed_by.length ? html`<p class="sm mut">${notNarrowed(panel)}</p>` : null}
     ${without.length && !none ? html`<p class="sm mut">Without <span class="mono">${without.join(", ")}</span>, which ${without.length === 1 ? "has" : "have"} no such table.</p>` : null}
-    ${none ? html`<p class="mut cnone">No rows of this kind pass the filters.</p>` : html`<${Body} panel=${panel} rows=${rows} columns=${columns} base=${base} open=${open} />`}
+    ${none ? html`<p class="mut cnone">No rows of this kind pass the filters.</p>` : html`<${Body} panel=${panel} rows=${rows} columns=${columns} base=${base} open=${open} each=${each} />`}
     ${!none && more ? html`<p class="sm cmore">${more}</p>` : null}
     ${!none && gone.length ? html`<p class="mut csmall">Not shown, as no run has any: ${gone.slice(0, NAMED).map((r) => rowName(panel, r)).join(", ")}${gone.length > NAMED ? ` and ${whole(gone.length - NAMED)} more` : ""}.</p>` : null}
   </article>`;
@@ -152,17 +158,23 @@ function nameWidth(panel, rows, open) {
   return `${px}px`;
 }
 
-function Name({ panel, item, open }) {
+// each: where a click on the row shows every run behind it
+function Name({ panel, item, open, each }) {
   const raw = item.row.key.map(String).join(", ");
   const name = rowName(panel, item.row);
-  return html`<span class=${`cname${item.nest ? " cnest" : item.under ? " cunder" : ""}`} role="rowheader" title=${raw && raw !== name ? raw : null}>${name}${open && raw && raw !== name && panel.kind !== "bins" ? html`<br /><span class="mono craw">${soft(raw)}</span>` : null}</span>`;
+  return html`<span class=${`cname${item.nest ? " cnest" : item.under ? " cunder" : ""}`} role="rowheader" title=${raw && raw !== name ? raw : null}>${each ? html`<button class="cruns-of" aria-expanded=${each.row === rowId(item.row, item.group)}>${name}</button>` : name}${open && raw && raw !== name && panel.kind !== "bins" ? html`<br /><span class="mono craw">${soft(raw)}</span>` : null}</span>`;
 }
 
 // ---------------------------------------------------------------------- changes: a dot for each run, with its range, on a zero line
 // An open one has the numbers of each run beside the plot, and under it where the page is too narrow for them.
 const NUMBERS = { name: 100, base: 52, plot: 120, run: 96, gap: 10 };  // the least width of each, in pixels
 
-function Changes({ panel, rows, columns, base, open }) {
+// what makes a row a button for its runs, and the runs under the one that is open
+const onRow = (each, item) => each ? { onClick: () => { const id = rowId(item.row, item.group); each.onRow(each.row === id ? "" : id); } } : {};
+const Runs = ({ each, item, ...what }) => each && each.row === rowId(item.row, item.group)
+  ? html`<div class="crow cruns-under" role="row"><div role="cell"><${EveryRun} ask=${each.ask} row=${item.row} nest=${item.group} ...${what} /></div></div>` : null;
+
+function Changes({ panel, rows, columns, base, open, each }) {
   const body = useRef(null);
   const [width, setWidth] = useState(Infinity);
   useLayoutEffect(() => {
@@ -200,15 +212,16 @@ function Changes({ panel, rows, columns, base, open }) {
   return html`<div class=${`cchart${panel.few ? " few" : ""}`} style=${{ gridTemplateColumns: cols }} role="table" aria-label=${`${panel.name}: ${what}`} ref=${body} onKeyDown=${move}>
     <div class="crow first" role="row"><span class="mut mono chead-by" role="columnheader">${head(panel)}</span><span class="mono mut cnum cellip" role="columnheader" title=${base}>${base}</span><span class="mut" role="columnheader">${what}</span>
       ${beside ? columns.map((c) => html`<span class="cnum ccol" role="columnheader"><${Mark} slot=${c.slot} /> <span class="mono">${soft(c.label)}</span></span>`) : null}</div>
-    ${rows.map((item, i) => html`<div class="crow data" role="row" key=${item.row.key.join("|") + (item.nest ? "n" : "")} tabIndex=${open ? null : i === Math.min(stop, rows.length - 1) ? 0 : -1} ...${tip(item.row)}>
-      <${Name} panel=${panel} item=${item} open=${open} /><span class="cnum" role="cell">${shown(item.row.values[""], panel)}</span>
+    ${rows.map((item, i) => html`<div class=${`crow data${each ? " copens" : ""}`} role="row" key=${item.row.key.join("|") + (item.nest ? "n" : "")} tabIndex=${open ? null : i === Math.min(stop, rows.length - 1) ? 0 : -1} ...${tip(item.row)} ...${onRow(each, item)}>
+      <${Name} panel=${panel} item=${item} open=${open} each=${each} /><span class="cnum" role="cell">${shown(item.row.values[""], panel)}</span>
       <span class="cplot" role="cell" style=${{ height: `${height}px` }}>
         ${ax.ticks.map((t) => html`<i class=${t === 0 ? "zero" : ""} style=${{ left: `${at(t)}%` }}></i>`)}
         ${ds[i].map((d, k) => d && d.x !== null ? html`<${Dot} d=${d} slot=${columns[k].slot} at=${at} top=${(height - columns.length * 12) / 2 + k * 12} />` : null)}
         ${open ? null : html`<span class="sr-only">${ds[i].map((d, k) => { const w = words(d, columns[k]); return `${[`${columns[k].label} ${w.text}`, w.range, w.note].filter(Boolean).join(", ")}. `; })}</span>`}
       </span>
       ${beside ? ds[i].map((d, k) => html`<span role="cell"><${Change} d=${d} column=${columns[k]} /></span>`) : null}
-      ${under ? html`<span class="cunderneath" role="cell">${ds[i].map((d, k) => html`<span><${Mark} slot=${columns[k].slot} hollow=${!(d && d.clear)} /><span class="sr-only">${columns[k].label}</span><${Change} d=${d} column=${columns[k]} /></span>`)}</span>` : null}</div>`)}
+      ${under ? html`<span class="cunderneath" role="cell">${ds[i].map((d, k) => html`<span><${Mark} slot=${columns[k].slot} hollow=${!(d && d.clear)} /><span class="sr-only">${columns[k].label}</span><${Change} d=${d} column=${columns[k]} /></span>`)}</span>` : null}</div>
+      <${Runs} each=${each} item=${item} panel=${panel} columns=${columns} base=${base} view="change" />`)}
     <div class="crow last" aria-hidden="true"><span></span><span></span><span class="caxis">${ax.ticks.map((t) => html`<span style=${{ left: `${at(t)}%` }}>${t === 0 ? "0" : signed(t, ax.digits)}</span>`)}</span>${beside ? columns.map(() => html`<span></span>`) : null}</div>
   </div>`;
 }
@@ -226,15 +239,24 @@ function Change({ d, column }) {
 }
 
 // ---------------------------------------------------------------------- values: a bar for the base and one for each run
-function Values({ panel, rows, columns, base }) {
+// the range of a value, as text and as places on the bars' scale
+const ends = (row, name) => row.spans && row.spans[name] && row.spans[name][0] !== row.spans[name][1] ? row.spans[name] : null;
+
+function Values({ panel, rows, columns, base, each }) {
   const sides = [{ name: "", slot: -1 }, ...columns];
   const number = (row, name) => typeof row.values[name] === "number" ? row.values[name] : 0;
-  const top = Math.max(...rows.flatMap(({ row }) => sides.map((s) => number(row, s.name))), 1e-9);
+  const top = Math.max(...rows.flatMap(({ row }) => sides.flatMap((s) => [number(row, s.name), ...(ends(row, s.name) || [])])), 1e-9);
+  const at = (x) => Math.max(0, 76 * x / top);
+  const said = (item, s) => { const span = ends(item.row, s.name); return span ? `${shown(span[0], panel).replace("%", "")} to ${shown(span[1], panel)}` : ""; };
+  // the number stands after the bar, and after the end of its range
+  const past = (item, s) => { const span = ends(item.row, s.name); return span ? `${Math.max(0, at(span[1]) - at(number(item.row, s.name)))}%` : null; };
   return html`<div class="cvalues" style=${{ gridTemplateColumns: `${nameWidth(panel, rows)} minmax(0, 1fr)` }} role="table" aria-label=${`${panel.name}: values`}>
-    ${rows.map((item) => html`<div class="crow" role="row" key=${item.row.key.join("|") + (item.nest ? "n" : "")}><${Name} panel=${panel} item=${item} />
+    ${rows.map((item) => html`<div class=${`crow${each ? " data copens" : ""}`} role="row" key=${item.row.key.join("|") + (item.nest ? "n" : "")} ...${onRow(each, item)}><${Name} panel=${panel} item=${item} each=${each} />
       <span class="cbarset" role="cell">${sides.map((s) => html`<span class="cbar">
-        <i class=${s.slot < 0 ? "cstriped" : ""} style=${{ width: `${Math.max(0, 82 * number(item.row, s.name) / top)}%`, background: s.slot < 0 ? null : colorOf(s.slot) }}></i>${s.slot >= 4 ? html`<${Mark} slot=${s.slot} size=${9} />` : null}
-        <span class="sr-only">${s.label || base} </span><span class="cnum">${shown(item.row.values[s.name], panel)}</span></span>`)}</span></div>`)}
+        <i class=${s.slot < 0 ? "cstriped" : ""} style=${{ width: `${at(number(item.row, s.name))}%`, background: s.slot < 0 ? null : colorOf(s.slot) }}></i>${s.slot >= 4 ? html`<${Mark} slot=${s.slot} size=${9} />` : null}
+        <span class="sr-only">${s.label || base} </span>${ends(item.row, s.name) ? html`<b class="cwhisker" style=${{ left: `${at(ends(item.row, s.name)[0])}%`, width: `${at(ends(item.row, s.name)[1]) - at(ends(item.row, s.name)[0])}%` }}></b>` : null}
+        <span class="cnum" style=${{ marginLeft: past(item, s) }}>${shown(item.row.values[s.name], panel)}</span>${said(item, s) ? html`<span class="crange">${said(item, s)}</span>` : null}</span>`)}</span></div>
+      <${Runs} each=${each} item=${item} panel=${panel} columns=${columns} base=${base} view="values" />`)}
   </div>`;
 }
 
@@ -268,5 +290,6 @@ export function Legend({ columns, base, view, open }) {
       <span class="mut cnote">${seeds ? "With a 95% range, about 1 change in 20 looks clear by chance. " : ""}
         ${studies.length ? html`The line holds ${held.join(", and ")}. They all have the same households and the same random draws, so it shows how far the inputs move a number, and nothing of chance.${open ? " Under its numbers stands the input that moves a row most." : ""} ` : null}
         ${seeds || studies.length ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
+    ${view === "values" && (seeds || studies.length) ? html`<span class="mut cnote">The dark line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? ", and of seeds " : ""}${seeds ? "is where their mean lies, 95 times in 100" : ""}.</span>` : null}
   </div>`;
 }

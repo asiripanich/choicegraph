@@ -3,19 +3,19 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Command line" href="cli.html"><link rel="prev" title="Demand and supply loops" href="models/loops.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Explain a choice" href="explain.html"><link rel="prev" title="Demand and supply loops" href="models/loops.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/workers-memory-chunks.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Workers, memory and chunks - choicegraph 0.2.0</title>
+        <title>Workers, memory and chunks - choicegraph 0.3.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
-    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=fd8cf619" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=60c7b287" />
     
     
 
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">choicegraph 0.2.0</div></a>
+      <a href="index.html"><div class="brand">choicegraph 0.3.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.2.0</p>
+</a><p class="cg-version">Version 0.3.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -209,23 +209,41 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">MTC loop</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
 </ul>
-<p class="caption" role="heading"><span class="caption-text">The Bay Area</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="bay-area.html">The Bay Area, step by step</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-counts.html">The Bay Area beside its traffic counts</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-targets.html">The 182 targets of the Bay Area</a></li>
-<li class="toctree-l1"><a class="reference internal" href="bay-area-calibration.html">Calibrate the Bay Area to its surveys</a></li>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Build a model from open data (Brisbane)</a><input aria-label="Toggle navigation of Build a model from open data (Brisbane)" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -237,25 +255,32 @@
 <li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Estimation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
-<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
-<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments</a></li>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Calibration</a></li>
-<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Workers, memory and chunks</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios: what if?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="studies.html">Studies: how sure is it?</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
@@ -268,11 +293,12 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
@@ -281,7 +307,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -420,7 +446,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </div>
 <p>Only as many blocks as fit the memory budget are alive at once, so the peak follows the size of a block, not of the region.
 A run that fits the memory budget has one block and no shared or combine phase of its own: it is one process, one piece.
-The choices are the same whichever way a run is split.</p>
+The choices are the same whichever way a run is split, and a run that cannot be split so stops and says why.</p>
 </section>
 <section id="which-option-when">
 <h2>Which option when<a class="headerlink" href="#which-option-when" title="Link to this heading">¶</a></h2>
@@ -456,7 +482,7 @@ The choices are the same whichever way a run is split.</p>
 </tbody>
 </table>
 </div>
-<p>With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. The run prints the figure and how it was worked out.</p>
+<p>With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. In a container both are of its limit. Files that the system only keeps in memory to read them again count as available. The run prints the figure and how it was worked out.</p>
 </section>
 <section id="memory-memory">
 <span id="memory---memory"></span><h2>Memory: <code class="docutils literal notranslate"><span class="pre">--memory</span></code><a class="headerlink" href="#memory-memory" title="Link to this heading">¶</a></h2>
@@ -494,8 +520,11 @@ rows, peak, engine and chunks, is in <code class="docutils literal notranslate">
 <section id="cores-cores">
 <span id="cores---cores"></span><h2>Cores: <code class="docutils literal notranslate"><span class="pre">--cores</span></code><a class="headerlink" href="#cores-cores" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">N</span></code> (or <code class="docutils literal notranslate"><span class="pre">cores:</span> <span class="pre">N</span></code> in local.yaml; the command line wins) is the most cores the whole run may use, threads and
-processes together; the default is every core. Every thread pool is sized to N (Numba, BLAS, OpenMP, Polars), and so is
-every count of processes: blocks at once, the shared phase, kernel compiling. It works on macOS, which cannot pin a process to cores.
+processes together; the default is every core, or on Linux those that <code class="docutils literal notranslate"><span class="pre">taskset</span></code>, a batch scheduler or a container's set of
+cores (<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span> <span class="pre">--cpuset-cpus</span></code>) holds the command to. A container's limit on processor time (<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span> <span class="pre">--cpus</span> <span class="pre">2</span></code>, a CPU
+limit in Kubernetes) is not seen: the default is still every core there, so give <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">2</span></code>. Every thread pool is sized to N
+(Numba, BLAS, OpenMP, Polars), and so is every count of processes: blocks at once, the shared phase, kernel compiling. It
+works on macOS, which cannot pin a process to cores.
 The command starts itself again once, with the pools sized, because a library fixes its pool when it loads.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">W</span></code> the W processes share the N cores, N//W threads each, and a W above N is cut to N with a note.
 <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">auto</span></code> and the memory budget never pick more blocks at once than N. <code class="docutils literal notranslate"><span class="pre">--cores</span> <span class="pre">1</span></code> is one process on one thread:
@@ -512,12 +541,23 @@ blocks, two at a time. Households go to a block by a keyed draw, so the split is
 <li><p><strong>Shared:</strong> every step up to the last one where households meet: shadow prices, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, the mean of
 <code class="docutils literal notranslate"><span class="pre">scale_operating_cost</span></code>. With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> it runs on N processes, each with a share of the households, which add up the zone
 counts of every shadow price round (the choices and prices are those of one process) and the costs behind the mean;
-with <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities, or <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, it stays one process and the plan says so. The
-blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.</p></li>
-<li><p><strong>Blocks:</strong> each block loads its households, runs every step left, saves and leaves.</p></li>
+with <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities or for choosers of no household (firms), or <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>, it stays one
+process and the plan says so. The blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.</p></li>
+<li><p><strong>Blocks:</strong> each block loads its households, runs every step left, saves and leaves. It holds every zone, truck and other row
+that belongs to no household too: what these choose, and the trips <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> counts of them, count once in the run.
+A person whose household is empty, where entities.yaml allows it (<code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code>), is in the first block, with that person's tours and trips.</p></li>
 <li><p><strong>Combine:</strong> merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
 file and road assignment.</p></li>
 </ul>
+<p>Some steps can't run in blocks, such as one that counts the choices of every household into the zones. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code>
+names each of them, and why (<a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">what a step of your own may do</span></a>).</p>
+<p>A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
+such as a lift with a driver and a rider, may be in one block and what it links to in another. With
+<code class="docutils literal notranslate"><span class="pre">--workers</span></code> such a row of an input file stops the run. With <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--memory</span></code> the run goes on, and what a step
+reads through the link is empty. Use <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> for a project whose models read through one.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, a run also stops when persons of several households move to one new household (a care home, say) before
+the blocks: each process holds some of the movers, and the household is in one block. <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> runs the project in one
+piece, whatever the memory, also one with a step that can't run in blocks.</p>
 <p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> repeats the shared and blocks phases in every pass. Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>,
 <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
 </section>
@@ -542,12 +582,12 @@ Sums such as trip totals can differ in the last digit, from the order blocks are
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="cli.html">
+          <a class="next-page" href="explain.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Command line</div>
+                <div class="title">Explain a choice</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -613,12 +653,13 @@ Sums such as trip totals can differ in the last digit, from the order blocks are
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=938c9ccc"></script>
+</div><script src="_static/documentation_options.js?v=e259d695"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/clips.js?v=9508b7da"></script>
     <script src="_static/versions.js?v=312e0c1a"></script>
     </body>
 </html>

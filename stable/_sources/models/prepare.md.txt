@@ -18,7 +18,7 @@ derived columns of the entity in `entities.yaml`. The importer does both
 ## The `prepare:` block
 
 ```yaml
-model: tour_mode
+# tour_mode.yaml
 unit: tours
 prepare:
   derived:
@@ -37,12 +37,15 @@ utilities:
   A logsum model that this model reads sees them too, since it computes utilities for the same choosers.
 - A formula reads the chooser's columns, link paths such as `household.cars`, and
   the block's other columns, in any order.
+- **A column with the name of one the table has hides it** from this model, and only from this model: `income: hh.income / 1000`
+  is what `chooser.income` reads here, and the table keeps its own `income`. The block can't make the table's key, a link or `weight`,
+  and a formula can't read the column it hides (`age: age + 1`): give the new one another name. `lint` says so.
 - A formula can call `log`, `log1p`, `isnull`, `exp`, `abs`, `sqrt`, `sin`, `cos`, `min`, `max`,
   `clip`, `where`, `boxcox`, `left`, `to_number` and `skim(...)`; the functions are the ones specs use
   (`choicegraph/expressions.py`).
 - The Python function is `def tour_mode_prep(step, choosers)`. It returns the
   choosers' key plus the `adds:` columns, nothing else, so it can't touch other
-  tables or replace a column the table already has. It runs once for the step, on the
+  tables. It runs once for the step, on the
   table's own columns (not the `derived:` ones), and works out its columns for every row.
   Formulas that read its columns run after it.
 - Formulas, link paths and a `probabilities:` lookup are worked out one chunk of choosers at

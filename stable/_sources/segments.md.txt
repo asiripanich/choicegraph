@@ -11,6 +11,9 @@ counties, work trips by transit. `choicegraph compare` puts runs beside each oth
 Free transit brings everyone's transit share up by 4.4 points, and that of poorer households in two counties by 7.3: the
 average hides who gains.
 
+A segment changes nothing in the model. To change something, write a [scenario](scenarios.md); to see how sure a result is,
+write a [study](studies.md).
+
 ## Write one
 
 Segments stand in one file, `segments.yaml` in the project, a name and its filters each:

@@ -1,0 +1,42 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 366" role="img" aria-label="A run with four workers. In the shared phase four processes each hold a quarter of the households and add up zone counts every shadow price round. In the blocks phase each of four blocks loads its quarter and runs the steps left. Combine puts the blocks together into one saved run.">
+  <defs><marker id="cg-wkhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-code" x="424" y="22" text-anchor="middle">choicegraph run --workers 4</text>
+  <text class="cg-name" x="24" y="74" text-anchor="start">Shared</text>
+  <rect class="cg-cmd" x="120" y="40" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="190.0" y="65" text-anchor="middle">process 0</text>
+  <text class="cg-sub" x="190.0" y="84" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="276" y="40" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="346.0" y="65" text-anchor="middle">process 1</text>
+  <text class="cg-sub" x="346.0" y="84" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="432" y="40" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="502.0" y="65" text-anchor="middle">process 2</text>
+  <text class="cg-sub" x="502.0" y="84" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="588" y="40" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="658.0" y="65" text-anchor="middle">process 3</text>
+  <text class="cg-sub" x="658.0" y="84" text-anchor="middle">25% of households</text>
+  <text class="cg-sub" x="120" y="114" text-anchor="start">each process holds a quarter of the households; together they add up zone counts every shadow price round</text>
+  <text class="cg-name" x="24" y="184" text-anchor="start">Blocks</text>
+  <rect class="cg-cmd" x="120" y="150" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="190.0" y="175" text-anchor="middle">block 0</text>
+  <text class="cg-sub" x="190.0" y="194" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="276" y="150" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="346.0" y="175" text-anchor="middle">block 1</text>
+  <text class="cg-sub" x="346.0" y="194" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="432" y="150" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="502.0" y="175" text-anchor="middle">block 2</text>
+  <text class="cg-sub" x="502.0" y="194" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="588" y="150" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="658.0" y="175" text-anchor="middle">block 3</text>
+  <text class="cg-sub" x="658.0" y="194" text-anchor="middle">25% of households</text>
+  <text class="cg-sub" x="120" y="224" text-anchor="start">each block loads its quarter of the households and runs every step left on it</text>
+  <path class="cg-arrow" d="M424,122 L424,146" marker-end="url(#cg-wkhead)"/>
+  <path class="cg-arrow" d="M424,232 L424,256" marker-end="url(#cg-wkhead)"/>
+  <text class="cg-name" x="24" y="294" text-anchor="start">Combine</text>
+  <rect class="cg-box" x="120" y="260" width="608" height="56" rx="10"/>
+  <text class="cg-name" x="134" y="285" text-anchor="start">One process</text>
+  <text class="cg-sub" x="134" y="304" text-anchor="start">puts the blocks' files together, adds up trip matrices, runs the steps that run once</text>
+  <path class="cg-arrow" d="M424,318 L424,338" marker-end="url(#cg-wkhead)"/>
+  <text class="cg-sub" x="424" y="356" text-anchor="middle">one saved run, as from one process</text>
+</svg>
+</div>

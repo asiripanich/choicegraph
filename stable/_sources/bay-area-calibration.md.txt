@@ -23,8 +23,8 @@ that the calibration works with.
 :width: 100%
 ```
 
-The three are ordinary [calibrations](calibration.md): a file that lists which constants may move, and the targets. None of them
-changes how people weigh time, cost or walking, so a dearer fare or a new line still works through the model as before.
+The three are ordinary [calibrations](calibration.md): a file that lists which coefficients may move, and the targets. These are constants, and in
+"places" also what a mile to school weighs. None of them changes how people weigh time, cost or walking, so a dearer fare or a new line still works through the model as before.
 
 ## Before and after
 

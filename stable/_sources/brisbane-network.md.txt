@@ -1,0 +1,34 @@
+# Network and travel times
+
+**Where people go, and how, depends on how long it takes.** This step turns a map and a timetable into the minutes between every two of the
+2,121 zones, by car, on foot and by transit, at five times of the day.
+
+![Two maps of the zones, shaded by minutes to the centre of Brisbane. By car most of the region is within an hour and a half. By transit only what lies along the train lines is, and some zones have none](_static/brisbane/to-the-city.svg)
+
+| Part | From | Becomes |
+| --- | --- | --- |
+| **Zones** | 8,131 census areas and the places on the map | 2,121 zones, each with its number of shops, schools, offices and more |
+| **Roads** | OpenStreetMap | 752,905 links with a length and a speed |
+| **Transit** | one school-day Wednesday of the timetable | 1,422 lines, with how often each runs in each period |
+| **Travel times** | all of the above, with [AequilibraE](extensions/aequilibrae.md) | car, walk, transit, and transit reached by car |
+
+## Check the times before you use them
+
+The survey asked how long each trip took. That is a free test of the network, and every model after it depends on the answer.
+
+![Minutes of a car trip as people said it and on the network, by distance. They differ by at most two minutes](_static/brisbane/car-times.svg)
+
+**One number for each period came from the survey.** The map knows speed limits and no traffic. So we multiply the time on an empty road by
+what people took over it, 1.14 times at night to 1.37 in the evening peak, and add 3 minutes to get in and out. How the time grows with
+distance was not fitted, and it agrees.
+
+This holds until the model is calibrated. Then its own trips go on these roads and make the traffic, as in
+[the Bay Area](mtc-loop.md).
+
+## What to look out for
+
+- **Cut the map wider than the region.** The fastest road between two suburbs may leave it.
+- **Take one ordinary day from the timetable.** A file covers weeks, and a holiday runs fewer services.
+- **Look at who has no transit.** 22% of the pairs of zones have none in the morning peak, and the models then don't offer it.
+- **Places are not jobs.** The map counts a shop and a tower of offices once each. So the fit has a term for the
+  city centre, and a run takes [the number of jobs](brisbane-run.md) from the census and the council.
