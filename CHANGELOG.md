@@ -119,6 +119,9 @@ can change between releases, and no compatibility shims are kept.
 - **A number typed over one that was just put in a blank cell is saved whole.** In the browser app's tables, `-0.7` typed while the number before was
   still being saved could end in the file as `-0`. The same happened over a cell that was just emptied, and in a row whose
   numbers had just become equal, which the table then drew as one.
+- **The Brisbane example counts everyone who boards.** `check.py` sets a run's boardings of transit beside the tickets that were sold, and counted the
+  trip of a family of three as one passenger. Now each of them boards: 610,000 on a weekday, 3% more than the tickets say, where the page said 2%. The
+  models and their coefficients are the same.
 - **The Brisbane example's page on travel times said that they include 3 minutes to get in and out of the car.** The travel times that the models read
   do not: only the chart adds them. The page now says so.
 
