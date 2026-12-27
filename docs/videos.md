@@ -1,7 +1,7 @@
 # Videos
 
 Short videos, one for each of the main things you do with choicegraph. Pick one: it plays on the page that explains
-the same thing in writing.
+the same thing in writing. [What's new](whats-new/index.md) has the same videos by release.
 
 ```{raw} html
 :file: _generated/showcase/videos.html

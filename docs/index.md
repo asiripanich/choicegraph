@@ -37,6 +37,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | see what a policy changes | [Scenarios](scenarios.md) |
 | see whom it helps and whom it hurts | [Segments](segments.md) |
 | know how sure a forecast is | [Studies](studies.md) |
+| see what a new release lets you do | [What's new](whats-new/index.md), with videos |
 | know what works today | [Status](status.md) |
 | know what comes next | [Roadmap](roadmap.md) |
 | see why it is faster | [Why choicegraph is faster](why-faster.md) |
@@ -161,6 +162,17 @@ videos
 activitysim-users
 status
 roadmap
+```
+
+```{toctree}
+:hidden:
+:caption: What's new
+
+Release by release <whats-new/index>
+0.3, not released yet <whats-new/0.3>
+0.2 <whats-new/0.2>
+0.1 <whats-new/0.1>
+Every change <whats-new/changelog>
 ```
 
 ```{toctree}
