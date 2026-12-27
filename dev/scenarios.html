@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Segments" href="segments.html"><link rel="prev" title="Calibration" href="calibration.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Segments" href="segments.html"><link rel="prev" title="The calibration file" href="calibration-file.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/scenarios.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -241,10 +241,16 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
-<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
 <li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
@@ -259,19 +265,33 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="estimation.html">Fit a model to a survey</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="ui.html">The browser app</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results, compare and households</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="cli.html">Command line</a><input aria-label="Toggle navigation of Command line" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="run-output.html">What a run writes</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
 <li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="calibration.html">Match observed targets</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul class="current">
@@ -281,7 +301,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">How it works</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
 <li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
@@ -290,11 +310,12 @@
 <li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
 <li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
 <li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
-<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Speed and memory</a></li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
@@ -308,7 +329,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -322,6 +343,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
 <li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
 </ul>
@@ -367,8 +389,8 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="scenarios">
 <h1>Scenarios<a class="headerlink" href="#scenarios" title="Link to this heading">¶</a></h1>
-<p>A scenario is the project run with a few things changed. You write only the changes, in one small file
-under <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>, and run it beside the base run:</p>
+<p><strong>A scenario is the project run with a few things changed.</strong> You write only the changes, in one small file under <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>,
+run it beside the base run, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> shows what moved. This page shows how to do each.</p>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 215" role="img" aria-label="The base run reads the project. A scenario run reads the same project with one small file of changes laid over it, and the same seed and households. choicegraph compare puts the two runs side by side.">
   <defs><marker id="cg-schead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -406,8 +428,8 @@ under <code class="docutils literal notranslate"><span class="pre">scenarios/</s
   <text class="cg-sub" x="10" y="206">Same seed, same households: the runs differ only by the changes</text>
 </svg>
 </div>
-<p>The two runs use the same seed and the same households, so they differ only by what the scenario changes.</p>
-<p>Scenarios, <a class="reference internal" href="segments.html"><span class="std std-doc">segments</span></a> and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> answer three different questions about the future:</p>
+<p>Both runs have the same seed and the same households, so they differ <a class="reference internal" href="#why-a-change-is-the-scenario-s"><span class="xref myst">only by what the scenario changes</span></a>.</p>
+<p><a class="reference internal" href="segments.html"><span class="std std-doc">Segments</span></a> and <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> answer other questions about the future:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -437,7 +459,7 @@ under <code class="docutils literal notranslate"><span class="pre">scenarios/</s
 </table>
 </div>
 <p><strong>Coming from ActivitySim:</strong> there, a scenario is usually a copy of the configs folder with a few files changed.
-Here it is one file with only the changes, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts its results beside the base run's.</p>
+Here it is one file with only the changes.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/scenarios.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/scenarios.mp4" aria-label="Video: Scenarios, 2:12"></video>
@@ -508,10 +530,11 @@ coef_ivt,work,<span class="m">-0.03</span>
 walk_light_rail_ASC,work/WALK_LRF,<span class="m">1.2</span>
 </pre></div>
 </div>
-<p>Both change the model's CSV itself, so every step that reads it gets them: with a new <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code> in tour mode
-choice, the logsum that work location takes from tour mode choice changes too. They go over what <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in
-project.yaml changes, which <a class="reference internal" href="concepts/packages.html#id2"><span class="std std-ref">works the same way</span></a>.</p>
-<p><a class="reference internal" href="calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code></span></a> keeps what it finds as a scenario of the calibration's name. Run and compare it
+<p>Both work as <a class="reference internal" href="concepts/changing-a-project.html#changing-a-few-coefficients"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml</span></a> does, and go over it. Every step
+that reads the model's CSV gets them: a new <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code> in tour mode choice also changes the logsum that work location takes from it.</p>
+<p>Settings are read in this order, each over the one before: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, the scenario file, the command's own
+flags. A project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> another can run its parent's scenarios.</p>
+<p><a class="reference internal" href="calibration.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code></span></a> keeps what it finds as a scenario of the calibration's name, to run and compare
 like any other. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code> makes its rows the project's own and takes the scenario away.</p>
 <section id="scale-skims">
 <h3>Scale skims<a class="headerlink" href="#scale-skims" title="Link to this heading">¶</a></h3>
@@ -527,19 +550,14 @@ like any other. <code class="docutils literal notranslate"><span class="pre">cho
 period and for everything that reads the skim: models, derived columns and steps.</p></li>
 <li><p>A pattern that fits no skim is an error, and so are two that fit the same skim. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">.</span> <span class="pre">--scenario</span> <span class="pre">NAME</span></code>
 finds both once the skim store is made.</p></li>
-<li><p>A skim that a step of the run writes, such as the car times of a <a class="reference internal" href="models/loops.html"><span class="std std-doc">road assignment</span></a>, cannot be scaled:
-the step would write over it.</p></li>
+<li><p>A skim that a step of the run writes, such as the car times of a <a class="reference internal" href="models/loops.html"><span class="std std-doc">road assignment</span></a>, cannot be scaled.</p></li>
 <li><p>Every cell is scaled, also one that stands for &quot;no path&quot;, such as 999.</p></li>
-<li><p>The store stays the project's, so nothing is written to disk and runs at once still share it. A skim that the store keeps
-as <a class="reference internal" href="skims.html#design-rules"><span class="std std-ref">codes</span></a>, as it does most, costs no memory. One it keeps as float32 is copied by each process that
-reads it, 4 bytes a cell: 9 MB a matrix for the MTC region.</p></li>
+<li><p>Nothing is written to disk, and most skims cost no memory. One that the store keeps as float32 and not as
+<a class="reference internal" href="skims.html#design-rules"><span class="std std-ref">codes</span></a> is copied by each process that reads it: 9 MB a matrix for the MTC region.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">times:</span></code> beside <code class="docutils literal notranslate"><span class="pre">store:</span></code> scales the store named there. Beside a list of stores it is the last entry, for the skims of them all:
-<code class="docutils literal notranslate"><span class="pre">skims:</span> <span class="pre">[skims.omx,</span> <span class="pre">new_line.omx,</span> <span class="pre">{times:</span> <span class="pre">{&quot;*_FAR&quot;:</span> <span class="pre">1.2}}]</span></code>. <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> may hold it too, beside its <code class="docutils literal notranslate"><span class="pre">store:</span></code>; the
-scenario's <code class="docutils literal notranslate"><span class="pre">skims:</span></code> then replaces it. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> and the choice log keep the numbers beside the store's digest, so a scaled run is
-never taken for one that is not.</p>
-<p>Settings are read in this order, each over the one before: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, the scenario file,
-the command's own flags. A project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> another can run its parent's scenarios.</p>
+<code class="docutils literal notranslate"><span class="pre">skims:</span> <span class="pre">[skims.omx,</span> <span class="pre">new_line.omx,</span> <span class="pre">{times:</span> <span class="pre">{&quot;*_FAR&quot;:</span> <span class="pre">1.2}}]</span></code>. <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> may hold <code class="docutils literal notranslate"><span class="pre">times:</span></code> too, beside its <code class="docutils literal notranslate"><span class="pre">store:</span></code>; the
+scenario's <code class="docutils literal notranslate"><span class="pre">skims:</span></code> then replaces it. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> and the choice log record the numbers.</p>
 </section>
 </section>
 <section id="run-it">
@@ -552,30 +570,26 @@ the command's own flags. A project that <code class="docutils literal notranslat
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the changes, the coefficients too. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file it came from. <code class="docutils literal notranslate"><span class="pre">status</span></code>
 says which steps an edit to the scenario made stale.</p>
-<p>The run is saved to <code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/</span></code> unless <code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another name. Its <code class="docutils literal notranslate"><span class="pre">run.json</span></code> names the scenario,
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> shows it in the scenario column, and its <code class="docutils literal notranslate"><span class="pre">config/</span></code> keeps a copy of the scenario file and its
-CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficients for
-it change, as when its own CSV changes.</p>
+<p>The run is saved to <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving/</span></code>, unless <code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another name. <a class="reference internal" href="run-output.html#the-folder"><span class="std std-ref">Its <code class="docutils literal notranslate"><span class="pre">config/</span></code></span></a> keeps a copy of the
+scenario file and its CSVs, so you can edit the scenario and still read the old run.</p>
 <p>In Python, <code class="docutils literal notranslate"><span class="pre">choicegraph.run(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> runs it the same way, and
-<code class="docutils literal notranslate"><span class="pre">choicegraph.open(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> opens the project with the scenario applied, whose <code class="docutils literal notranslate"><span class="pre">save()</span></code> writes <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving</span></code>, as the command does.</p>
+<code class="docutils literal notranslate"><span class="pre">choicegraph.open(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> opens the project with the scenario applied, whose <code class="docutils literal notranslate"><span class="pre">save()</span></code> writes to the same folder.</p>
 <section id="a-file-that-is-not-in-scenarios">
 <h3>A file that is not in <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code><a class="headerlink" href="#a-file-that-is-not-in-scenarios" title="Link to this heading">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">--scenario</span></code> also takes the path of a scenario file, which ends in <code class="docutils literal notranslate"><span class="pre">.yaml</span></code>. A script that writes many scenarios can
-keep them out of the project's own:</p>
+<p><code class="docutils literal notranslate"><span class="pre">--scenario</span></code> also takes the path of a scenario file, which ends in <code class="docutils literal notranslate"><span class="pre">.yaml</span></code>. So a script can write many scenarios and keep them out
+of the project's own:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> studies/made/high_fuel_007.yaml <span class="na">--out</span> studies/runs/007
 </pre></div>
 </div>
 <ul class="simple">
-<li><p>The path is from the current folder, as any path on the command line, and messages name it as you gave it.</p></li>
-<li><p>The scenario's name is the file's name without <code class="docutils literal notranslate"><span class="pre">.yaml</span></code> (<code class="docutils literal notranslate"><span class="pre">high_fuel_007</span></code>), and so is the run's when <code class="docutils literal notranslate"><span class="pre">--name</span></code> and
-<code class="docutils literal notranslate"><span class="pre">--out</span></code> are left out.</p></li>
+<li><p>The path is from the current folder.</p></li>
+<li><p>The scenario's name is the file's name without <code class="docutils literal notranslate"><span class="pre">.yaml</span></code> (<code class="docutils literal notranslate"><span class="pre">high_fuel_007</span></code>), and so is the run's without <code class="docutils literal notranslate"><span class="pre">--name</span></code> or <code class="docutils literal notranslate"><span class="pre">--out</span></code>.</p></li>
 <li><p>Its coefficient CSVs are beside it, or in a folder under its own. The files that <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> and <code class="docutils literal notranslate"><span class="pre">skims:</span></code> name are found
 as the project's are.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">run.json</span></code> has the name under <code class="docutils literal notranslate"><span class="pre">scenario</span></code> and the path under <code class="docutils literal notranslate"><span class="pre">scenario_file</span></code>: from the project's folder for a file inside it,
-so the project can be moved, else the whole path. <code class="docutils literal notranslate"><span class="pre">status</span></code>, and a run carried on from a checkpoint, read the file there.
-Once it is gone, <code class="docutils literal notranslate"><span class="pre">status</span></code> reads the copy in the run's <code class="docutils literal notranslate"><span class="pre">config/</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">config</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">--seeds</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph.run</span></code> and <code class="docutils literal notranslate"><span class="pre">open</span></code> in Python take a path too. A list (<code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">a,b</span></code>)
-takes names only.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run.json</span></code> has the path under <code class="docutils literal notranslate"><span class="pre">scenario_file</span></code>: from the project's folder for a file inside it, so the project can be moved, else
+the whole path. <code class="docutils literal notranslate"><span class="pre">status</span></code>, and a run carried on from a checkpoint, read the file there. Once it is gone, <code class="docutils literal notranslate"><span class="pre">status</span></code> reads the copy
+in the run's <code class="docutils literal notranslate"><span class="pre">config/</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">config</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">--seeds</span></code> and Python take a path too. A list (<code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">a,b</span></code>) takes names only.</p></li>
 </ul>
 </section>
 </section>
@@ -616,8 +630,8 @@ takes names only.</p></li>
 <span class="go">every table is in runs/dearer_driving/compare</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">compare</span></code> reads two saved runs and loads no model. The base is the run of the scenario's flow without a scenario
-(<code class="docutils literal notranslate"><span class="pre">runs/base</span></code>); <code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code> names another. It writes <code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/compare/</span></code>:</p>
+<p>The base is the run of the same flow without a scenario (<code class="docutils literal notranslate"><span class="pre">runs/base</span></code>); <code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code> names another. <code class="docutils literal notranslate"><span class="pre">compare</span></code> loads no model. It
+writes <code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/compare/</span></code>:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -647,24 +661,24 @@ takes names only.</p></li>
 </tbody>
 </table>
 </div>
-<p>The printed table starts with the totals: what each run cost, the roads, the transit lines, the trips, and each
-summary of one row. Then come the summaries that changed most, each with the rows that changed most. A share changes in
-points: from 12% to 13% is <code class="docutils literal notranslate"><span class="pre">+1.0</span> <span class="pre">pts</span></code>. A table by zone is counted, not printed, because
-one zone holds few trips and moves the most by chance. <code class="docutils literal notranslate"><span class="pre">--models</span></code> adds what every model chose. A summary's rows are matched on its
-group columns (<code class="docutils literal notranslate"><span class="pre">by:</span></code>, <code class="docutils literal notranslate"><span class="pre">within:</span></code>, <code class="docutils literal notranslate"><span class="pre">share_of:</span></code>, or a histogram's <code class="docutils literal notranslate"><span class="pre">lo</span></code> and <code class="docutils literal notranslate"><span class="pre">hi</span></code>); a group only one run has counts 0
-in the other. When one run has only numbers as labels and another has text such as <code class="docutils literal notranslate"><span class="pre">75+</span></code> too, a label <code class="docutils literal notranslate"><span class="pre">05</span></code> is shown
-as 5. Vehicle distance needs <code class="docutils literal notranslate"><span class="pre">distance:</span></code> among the <a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">road assignment's</span></a>
-<code class="docutils literal notranslate"><span class="pre">links:</span></code> settings; it is in the unit of that column (miles on MTC's roads).</p>
-<p><code class="docutils literal notranslate"><span class="pre">compare</span></code> stops when the runs drew different households or ran with different seeds, because most of the change
-would then be the sample's or the random draws', not the scenario's. <code class="docutils literal notranslate"><span class="pre">--anyway</span></code> compares them all the same. When the runs differ in an option, a flow or their packages, or the
-project was edited between them, <code class="docutils literal notranslate"><span class="pre">compare</span></code> goes on and says so in a <code class="docutils literal notranslate"><span class="pre">note:</span></code> line.</p>
-<p>Households that either run <a class="reference internal" href="models/spec.html#utilities"><span class="std std-ref">skipped</span></a> (<code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code>) are left out of both: each run is loaded again without them and
-its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the
-road volumes and the transit riders stay as the runs wrote them.</p>
+<p>The printed table starts with the totals. Then come the summaries that changed most, each with the rows that changed most.
+<a class="reference internal" href="cli.html#compare"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--models</span></code></span></a> adds what every model chose.</p>
+<ul class="simple">
+<li><p><strong>A table by zone</strong> is counted, not printed, because one zone holds few trips and moves the most by chance.</p></li>
+<li><p><strong>Rows are matched</strong> on the summary's group columns (<code class="docutils literal notranslate"><span class="pre">by:</span></code>, <code class="docutils literal notranslate"><span class="pre">within:</span></code>, <code class="docutils literal notranslate"><span class="pre">share_of:</span></code>, or a histogram's <code class="docutils literal notranslate"><span class="pre">lo</span></code> and <code class="docutils literal notranslate"><span class="pre">hi</span></code>). A group that only
+one run has counts 0 in the other. When one run has only numbers as labels and another has text such as <code class="docutils literal notranslate"><span class="pre">75+</span></code> too, a label
+<code class="docutils literal notranslate"><span class="pre">05</span></code> is shown as 5.</p></li>
+<li><p><strong>Vehicle distance</strong> needs <code class="docutils literal notranslate"><span class="pre">distance:</span></code> among the <a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">road assignment's</span></a> <code class="docutils literal notranslate"><span class="pre">links:</span></code> settings, and is in the unit
+of that column (miles on MTC's roads).</p></li>
+<li><p><strong>Runs with other households or another seed</strong> are refused, because most of the change would be the sample's or the draws'.
+<code class="docutils literal notranslate"><span class="pre">--anyway</span></code> compares them all the same. When the runs differ in an option, a flow or their packages, or the project was edited
+between them, a <code class="docutils literal notranslate"><span class="pre">note:</span></code> line says so.</p></li>
+<li><p><strong>Households that either run <a class="reference internal" href="models/spec.html#utilities"><span class="std std-ref">skipped</span></a></strong> are left out of both, and the summaries are worked out again without them.
+The trip matrices, road volumes and transit riders stay as the runs wrote them.</p></li>
+</ul>
 <section id="several-scenarios-at-once">
 <h3>Several scenarios at once<a class="headerlink" href="#several-scenarios-at-once" title="Link to this heading">¶</a></h3>
-<p>Give the runs with commas between them, and each has a column for its change. Dearer driving, faster trains and free transit, side by
-side:</p>
+<p>Give the runs with commas between them, and each has a column for its change:</p>
 <div class="cg-figure">
 <svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 322" role="img" aria-label="The change of each mode&#x27;s share of trips, in points. AUTO: dearer_driving −1.8, fast_transit −0.4, free_transit −3.2; NONMOTORIZED: dearer_driving +0.7, fast_transit −0.03, free_transit −1.0; TRANSIT: dearer_driving +0.7, fast_transit +0.4, free_transit +4.4; RIDEHAIL: dearer_driving +0.4, fast_transit −0.1, free_transit −0.2">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">Three scenarios, and where each one moves the trips</text>
@@ -736,16 +750,16 @@ side:</p>
 <span class=" -Cg -Cg-Quiet">  and 16 alternatives that changed less</span>
 </pre></div>
 </div>
-<p>The other models and summaries follow. The models are here too, with every alternative in
-<code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/compare/models/&lt;model&gt;.csv</span></code> beside the files above. Households that any of the runs skipped are left out of all of
-them. A run that can't stand beside the base is named with the reason, and the command then ends with 1.</p>
-<p><code class="docutils literal notranslate"><span class="pre">--segment</span> <span class="pre">low_income</span></code> compares the runs for a part of the population: see <a class="reference internal" href="segments.html"><span class="std std-doc">Segments</span></a>. The
-<a class="reference internal" href="ui.html#compare"><span class="std std-ref">Compare screen</span></a> of the browser app draws the same numbers.</p>
+<p>The other models and summaries follow, and every alternative is in <code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/compare/models/&lt;model&gt;.csv</span></code>. Households that
+any of the runs skipped are left out of all of them. A run that can't stand beside the base is named with the reason, and the
+command then ends with 1.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--segment</span> <span class="pre">low_income</span></code> compares the runs for a <a class="reference internal" href="segments.html"><span class="std std-doc">part of the population</span></a>. The
+<a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Compare screen</span></a> of the browser app draws the same numbers.</p>
 </section>
 </section>
 <section id="is-the-change-real-or-chance">
 <h2>Is the change real, or chance?<a class="headerlink" href="#is-the-change-real-or-chance" title="Link to this heading">¶</a></h2>
-<p>One run is one set of random draws. A small change, such as walking up 0.1%, may be only those draws. Run the base
+<p>One run is one set of random draws, and a small change, such as walking up 0.1%, may be only those draws. Run the base
 and the scenario with several seeds, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> gives the range each change lies in:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--seeds</span> <span class="m">5</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving <span class="na">--seeds</span> <span class="m">5</span>
@@ -753,8 +767,7 @@ and the scenario with several seeds, and <code class="docutils literal notransla
 </pre></div>
 </div>
 <p>The runs are saved to <code class="docutils literal notranslate"><span class="pre">runs/base/seed_0</span></code> to <code class="docutils literal notranslate"><span class="pre">seed_4</span></code>, and the same under <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving/</span></code>.</p>
-<p>Of what the example above prints with 200 households instead of 5,000 (<code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">200</span></code>), over 4 seeds, the runs named <code class="docutils literal notranslate"><span class="pre">base_200</span></code> and
-<code class="docutils literal notranslate"><span class="pre">dearer_200</span></code>:</p>
+<p>Here are 200 households (<code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">200</span></code>) over 4 seeds, in runs named <code class="docutils literal notranslate"><span class="pre">base_200</span></code> and <code class="docutils literal notranslate"><span class="pre">dearer_200</span></code>:</p>
 <div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_200 <span class="na">--base</span> base_200
 <span class=" -Cg -Cg-Strong">dearer_200 beside base_200</span>
 
@@ -783,30 +796,26 @@ and the scenario with several seeds, and <code class="docutils literal notransla
 <span class=" -Cg -Cg-Quiet">  0 in it</span>
 </pre></div>
 </div>
-<p>200 households are enough to say that dearer driving cuts driving: the range of <code class="docutils literal notranslate"><span class="pre">total_vmt</span></code> stays below zero. They are too
-few to say what becomes of shared ride hailing or of walking, whose lines have a <code class="docutils literal notranslate"><span class="pre">?</span></code>. More households, or more seeds, narrow the range.</p>
-<p>Seed 3 of the scenario is paired with seed 3 of the base, so each pair differs only by what the scenario changes.
-The change is the mean over the pairs, and the range is that mean plus or minus Student's t times the standard error
-of the pairs' changes. It needs 3 seeds or more. In the CSVs each <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_change</span></code> then has <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_low</span></code> and
-<code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_high</span></code> beside it, and <code class="docutils literal notranslate"><span class="pre">seeds.csv</span></code> has the totals of every seed.</p>
+<p>That is enough to say that dearer driving cuts driving: the range of <code class="docutils literal notranslate"><span class="pre">total_vmt</span></code> stays below zero. It says nothing sure of
+the lines with a <code class="docutils literal notranslate"><span class="pre">?</span></code>. More households, or more seeds, narrow the range.</p>
+<p>Seed 3 of the scenario is paired with seed 3 of the base. The change is the mean over the pairs, and the range is that mean plus or
+minus Student's t times the standard error of the pairs' changes. It needs 3 seeds or more. In the CSVs each <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_change</span></code> then
+has <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_low</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_high</span></code> beside it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">N</span></code> runs the project's <code class="docutils literal notranslate"><span class="pre">seed:</span></code> and the ones after it; <code class="docutils literal notranslate"><span class="pre">--seed</span> <span class="pre">K</span></code> sets the first, or the seed of one run. A
-sampled run draws its households again with each seed, so the range covers the sample too. Each seed is an
-ordinary run folder: <code class="docutils literal notranslate"><span class="pre">Project.load(&quot;runs/base/seed_3&quot;)</span></code> opens one, and <code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">dearer_driving/seed_3</span></code> compares one
-pair.</p>
+sampled run draws its households again with each seed, so the range covers the sample too. <code class="docutils literal notranslate"><span class="pre">Project.load(&quot;runs/base/seed_3&quot;)</span></code> opens
+the run of one seed, and <code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">dearer_driving/seed_3</span></code> compares one pair.</p>
 </section>
 <section id="why-a-change-is-the-scenario-s">
 <span id="why-a-change-is-the-scenarios"></span><h2>Why a change is the scenario's<a class="headerlink" href="#why-a-change-is-the-scenario-s" title="Link to this heading">¶</a></h2>
-<p>Each random draw belongs to one chooser, one step and one alternative: it depends on the seed, the step, the
-chooser and the alternative, not on the order in which choosers are run. A scenario keeps the base's seed, so a
-chooser whose utilities did not change draws the same numbers and makes the same choice in both runs. A difference
-between the runs is then the scenario's doing and not the noise of another draw.</p>
-<p>That is why a scenario can't change what would change the draws or the households:</p>
+<p>Each random draw depends on the seed, the step, the chooser and the alternative, not on the order in which choosers are run. So a
+chooser whose utilities did not change makes the same choice in both runs, and a difference between the runs is the scenario's
+doing.</p>
+<p>So a scenario can't change these keys (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names the one it finds):</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">seed:</span></code> and <code class="docutils literal notranslate"><span class="pre">method:</span></code>, which set the draws.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run:</span></code>, steps and specs, which set what is drawn.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">sample:</span></code>, the households a run uses.</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names the key and says why.</p>
 </section>
 <section id="memory-and-time">
 <h2>Memory and time<a class="headerlink" href="#memory-and-time" title="Link to this heading">¶</a></h2>
@@ -819,79 +828,49 @@ between the runs is then the scenario's doing and not the noise of another draw.
 <li><p>When the first run ends, the memory it really took replaces the estimate, and the next runs start to fit that.</p></li>
 <li><p>If two don't fit, the runs go one after another, each with all the memory and every core.</p></li>
 </ol>
-<p>Without <code class="docutils literal notranslate"><span class="pre">--memory</span></code> the budget is the memory available when the command starts, less 10% of the machine's. A tenth of
-the budget stays spare. Runs at once map the same skim files, so the skims are in memory once. <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">N</span></code> sets the
-number yourself, and <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">1</span></code> runs them in turn. A run given <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--workers</span></code> has the machine to itself.
-Four seeds of a 200-household city took 19 seconds at once on 4 cores, and 53 seconds in turn.</p>
-<p>Each run is a process of its own and keeps what it prints in <code class="docutils literal notranslate"><span class="pre">run.log</span></code> in its folder. Runs that go one after another
-each draw their <a class="reference internal" href="cli.html#run"><span class="std std-ref">screen</span></a> on a terminal; of runs at the same time you see a line when each starts and ends. A run that fails is reported
-and the others still run. A misspelt scenario stops them all before any runs.</p>
-<p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> between demand and supply costs the most. A scenario's loop starts from the base run's final
-road times, which fit its demand better than the project's own skims do. Passes on <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> (5,000
-households), measured on 2026-12-26:</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>run</p></th>
-<th class="head"><p>the loop starts from</p></th>
-<th class="head"><p>passes</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>the base</p></td>
-<td><p>the project's skims</p></td>
-<td><p>3</p></td>
-</tr>
-<tr class="row-odd"><td><p>a scenario that changes nothing</p></td>
-<td><p>the base run's final road times</p></td>
-<td><p>2</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span></code></p></td>
-<td><p>the base run's final road times</p></td>
-<td><p>4</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span> <span class="pre">--cold</span></code></p></td>
-<td><p>the project's skims</p></td>
-<td><p>4</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>So a warm start helps when the scenario leaves the roads much as they were. This example has only about 350 car
-trips and the loop stops when under 1% of them move, so a handful of trips can add a pass. The two
-<code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> runs ended 1.3% apart in vehicle hours.</p>
-<p>When <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> finished with the same seed, flow, packages, mode and options, the scenario's loop starts from its
-newest skim version, and the run says so on its first lines:</p>
+<p>Without <code class="docutils literal notranslate"><span class="pre">--memory</span></code> the budget is <a class="reference internal" href="workers-memory-chunks.html#which-option-when"><span class="std std-ref">the memory available</span></a> when the command starts. A tenth of the
+budget stays spare. Runs at once share the skims in memory. <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">N</span></code> sets the number yourself, and <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">1</span></code> runs them in
+turn. A run given <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--workers</span></code> has the machine to itself. Four seeds of a 200-household city took 19 seconds at once on
+4 cores, and 53 seconds in turn.</p>
+<p>Runs that go one after another each draw their <a class="reference internal" href="cli.html#run"><span class="std std-ref">screen</span></a>; of runs at the same time you see a line when each starts and
+ends, and the rest is in each run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code>. A run that fails is reported and the others still run. A misspelt scenario stops
+them all before any runs.</p>
+<section id="starting-from-the-base-run">
+<h3>Starting from the base run<a class="headerlink" href="#starting-from-the-base-run" title="Link to this heading">¶</a></h3>
+<p>A scenario starts from what <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> found, when that run finished with the same seed, flow, packages, mode and options. The first lines of
+the run say so:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>loop: starts from the final road times of runs/base (its skim version 4); --cold starts from the project's skims
+shadow prices: start from those of runs/base; --cold starts afresh
 </pre></div>
 </div>
-<p>Only the loop starts there: the steps before the loop read the skims the base's read, so the warm start changes
-none of their choices. The scenario's own run folder gets the version's files as links (copies where the disk cannot link), so
-the base can be run again later, and <code class="docutils literal notranslate"><span class="pre">run.json</span></code> names it under <code class="docutils literal notranslate"><span class="pre">warm_start</span></code>. A scenario whose <code class="docutils literal notranslate"><span class="pre">skims:</span></code> names another store
-starts from that store's times instead; with <code class="docutils literal notranslate"><span class="pre">times:</span></code> alone it starts from the base's. Without a base to start from the run says why and starts cold. <code class="docutils literal notranslate"><span class="pre">--cold</span></code>
-starts cold anyway, as the base did. A run <a class="reference internal" href="models/call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">carried on from a checkpoint</span></a>
-starts as the checkpoint's run did, and warns when it cannot, because the base was run again since or is gone.</p>
-<p><code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code> names another base run to start from, by its name or its folder. The scenario must fit that run as it would
-fit <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>: one that ran a scenario itself, or with other options, is no base, and the run says so and starts cold.</p>
+<p><strong>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a></strong> between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
+the roads much as they were. On <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
+<code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> takes 4 with or without this start, as the example has only about 350 car trips and a handful of them can add a pass.
+The two <code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> runs ended 1.3% apart in vehicle hours.</p>
+<ul class="simple">
+<li><p>Only the loop starts there. The steps before it read the skims that the base's read.</p></li>
+<li><p>The run's folder gets the road times as links (copies where the disk cannot link), so the base can be run again later.</p></li>
+<li><p>A scenario whose <code class="docutils literal notranslate"><span class="pre">skims:</span></code> names another store starts from that store's times; with <code class="docutils literal notranslate"><span class="pre">times:</span></code> alone it starts from the base's.</p></li>
+</ul>
+<p><strong><a class="reference internal" href="models/shadow-pricing.html#results-and-saved-prices"><span class="std std-ref">Shadow prices</span></a></strong> start from the base's, with or without a loop. A zone whose target changed,
+because the scenario moves jobs or school places, starts afresh. So does every zone with the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method. A model that
+the scenario leaves alone fits in its first round and makes the base's choices.</p>
+<p>Without a base to start from, the run says why and starts cold, as the base did. <code class="docutils literal notranslate"><span class="pre">--cold</span></code> does so anyway. <code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code> names another
+base run, by its name or its folder:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--name</span> base_2000 <span class="na">--option</span> households=2000
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving <span class="na">--option</span> households=2000 <span class="na">--base</span> base_2000
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">run.json</span></code> keeps the name under <code class="docutils literal notranslate"><span class="pre">base_run</span></code>. A run carried on from a checkpoint uses the same one, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> puts
-the scenario beside it unless you give another.</p>
-<p>Shadow prices start from the base run's too, with or without a loop. Each model with
-<a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">shadow prices</span></a> starts from the prices the base saved, zone by zone where the zone's target
-is the same in the scenario; a zone whose target changed, because the scenario moves jobs or school places, starts
-afresh. A model the scenario leaves alone fits in its first round and makes the base's choices. The run says so on its
-first lines, and <code class="docutils literal notranslate"><span class="pre">run.json</span></code> names the folder under <code class="docutils literal notranslate"><span class="pre">warm_prices</span></code>:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>shadow prices: start from those of runs/base; --cold starts afresh
-</pre></div>
-</div>
+<p>That run must fit as <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> would: one that ran a scenario itself, or with other options, is no base. <code class="docutils literal notranslate"><span class="pre">compare</span></code> then puts the scenario beside
+it unless you give another. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> names what the run started from (<code class="docutils literal notranslate"><span class="pre">base_run</span></code>, <code class="docutils literal notranslate"><span class="pre">warm_start</span></code>, <code class="docutils literal notranslate"><span class="pre">warm_prices</span></code>). A run
+<a class="reference internal" href="models/call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">carried on from a checkpoint</span></a> starts as the checkpoint's run did, and warns
+when it cannot, because the base was run again since or is gone.</p>
+</section>
 </section>
 <section id="many-runs-of-uncertain-numbers">
 <h2>Many runs of uncertain numbers<a class="headerlink" href="#many-runs-of-uncertain-numbers" title="Link to this heading">¶</a></h2>
-<p>To see how far results move when costs, fares or coefficients are uncertain, write a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a> rather than many
-scenarios: one file with the ranges and one command that makes all the runs.</p>
+<p>To see how far results move when costs, fares or coefficients are uncertain, write a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>: one file with the
+ranges and one command that makes all the runs.</p>
 </section>
 <section id="scenario-or-extends">
 <h2>Scenario or <code class="docutils literal notranslate"><span class="pre">extends:</span></code><a class="headerlink" href="#scenario-or-extends" title="Link to this heading">¶</a></h2>
@@ -930,14 +909,14 @@ scenarios: one file with the ranges and one command that makes all the runs.</p>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="calibration.html">
+          <a class="prev-page" href="calibration-file.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Calibration</div>
+                <div class="title">The calibration file</div>
                 
               </div>
             </a>
@@ -986,7 +965,10 @@ scenarios: one file with the ranges and one command that makes all the runs.</p>
 </li>
 <li><a class="reference internal" href="#is-the-change-real-or-chance">Is the change real, or chance?</a></li>
 <li><a class="reference internal" href="#why-a-change-is-the-scenario-s">Why a change is the scenario's</a></li>
-<li><a class="reference internal" href="#memory-and-time">Memory and time</a></li>
+<li><a class="reference internal" href="#memory-and-time">Memory and time</a><ul>
+<li><a class="reference internal" href="#starting-from-the-base-run">Starting from the base run</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#many-runs-of-uncertain-numbers">Many runs of uncertain numbers</a></li>
 <li><a class="reference internal" href="#scenario-or-extends">Scenario or <code class="docutils literal notranslate"><span class="pre">extends:</span></code></a></li>
 </ul>

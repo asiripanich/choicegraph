@@ -124,7 +124,8 @@ $ choicegraph lint myproject
 $ choicegraph compare activitysim output myproject
 ```
 
-[Import your ActivitySim configs](import-activitysim.md) says what is converted and how the comparison works.
+[Import your ActivitySim configs](import-activitysim.md) says what is converted, and [Check that it chooses the
+same](import-check.md) how the comparison works.
 
 </details>
 
