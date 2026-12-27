@@ -30,6 +30,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from ..errors import DataError
+from .worth import NUMBA, WITHOUT
 
 
 class KernelRefused(DataError):
@@ -76,6 +77,8 @@ _REPORT: ContextVar[Report | None] = ContextVar("kernel_report", default=None)
 @contextmanager
 def collecting(require: bool = False) -> Iterator[Report]:
     """Collect what the engines compute inside the block."""
+    if require and not NUMBA:
+        raise KernelRefused(f"{WITHOUT}; the run has kernels=require")
     report = Report(require)
     token = _REPORT.set(report)
     try:

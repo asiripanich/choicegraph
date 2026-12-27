@@ -28,6 +28,7 @@ import numpy as np
 
 from .data import PARALLEL_GATHER_MIN, Skims
 from .errors import DataError
+from .kernels.worth import pays
 from .skimstore import ALL, SkimStack, SkimStore, check_name, let_go, scaled, unlocked
 
 FORMAT = "choicegraph-small-zones/1"
@@ -52,7 +53,7 @@ class PairSkim:
         """out[i] = the value of pair (o[i], d[i]), for the pairs that have one."""
         if not len(self.dest):
             return
-        if o.size >= PARALLEL_GATHER_MIN:
+        if pays(o.size, PARALLEL_GATHER_MIN):
             from .kernels.gather import overlay
 
             overlay(

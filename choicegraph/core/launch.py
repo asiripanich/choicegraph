@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import DataError, SpecError
+from ..kernels import worth
 from ..machine import cores as _cores, interrupt
 from ..machine.files import discard, scratch
 from ..machine.limits import most_processes
@@ -781,7 +782,10 @@ def parse_workers(value) -> int | str | None:
 def compile_ahead(request: RunRequest):
     """Start compiling the kernels the cache lacks, in the background, while the run loads its data
     (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
-    compile when a step first needs them."""
+    compile when a step first needs them. None too without Numba, which is said."""
+    if not worth.NUMBA:
+        show(note(f"kernels: {worth.WITHOUT}"))
+        return None
     from .compile_kernels import start  # here: it loads Numba, 0.2 s that the commands which run no model do without
 
     try:

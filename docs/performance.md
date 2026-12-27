@@ -139,6 +139,9 @@ The larger models run as machine code that Numba compiles on the first run and e
   the number of households, so a run of 3 million households compiles for as long as one of 5,000.
 - **Whether to keep them:** you can delete the folder (23 MB for the MTC starter) when nothing runs. No choice changes; the next run compiles again.
 
+- **Without them:** where Numba does not exist, such as in a browser tab, NumPy computes everything. The choices are the same, a large run takes much
+  longer, and the run says so.
+
 `choicegraph compile PROJECT` compiles them ahead of a run ([compile](cli.md#compile)).
 
 <details>
