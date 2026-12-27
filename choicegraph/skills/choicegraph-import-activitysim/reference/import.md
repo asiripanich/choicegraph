@@ -132,7 +132,7 @@ The import also reads the two [telework models](telework.md) that came after Act
 | `shadow_pricing.yaml`, with `use_shadow_pricing: True` in `settings.yaml` | a `shadow_pricing:` block in the spec of each location model ([below](#shadow-prices)) |
 | `parking_location_choice.yaml` and its spec | a choice among the parking zones, with the coefficients of each segment ([below](#where-a-trip-parks)) |
 | `CONSTANTS:` in a model's YAML | `constants.yaml`, read as `c.name` ([below](#constants)) |
-| `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](final-tables.md) |
+| `output_tables:` in `settings.yaml` | `models/write_tables.yaml`: the [final tables](final-tables.md). The report names the columns that ActivitySim adds and the project does not write, such as `sample_rate` and `destination_logsum`; a logsum is one line in that file, `destination_logsum: logsum(trip_destination)` |
 | `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml`: the same OMX files with the same matrix names |
 | (none) | `models/summaries.yaml`: the MTC starter's summaries whose columns the project has, for `choicegraph compare` |
 | `summarize.csv` | not converted: write the summaries you need in `models/summaries.yaml` |

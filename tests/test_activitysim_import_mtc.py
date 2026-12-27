@@ -447,6 +447,12 @@ def test_the_import_skill_works_on_prototype_mtc(tmp_path):
     assert "(0 not); 0 models not imported" in report
     assert describe(out).problems == []
 
+    said = [line for line in report.splitlines() if "which ActivitySim writes there" in line]
+    assert said == [  # what its final tables have more than the project's, which nothing said
+        "- write_tables: households has no sample_rate, which ActivitySim writes there",
+        "- write_tables: tours has no origin, tdd, destination_logsum, which ActivitySim writes there",
+        "- write_tables: trips has no destination_logsum, which ActivitySim writes there",
+    ]
     for name in ("write_tables", "trip_matrices", "summaries"):
         assert f"models/{name}.yaml" in skill.read_text()
         assert (out / f"packages/activitysim/models/{name}.yaml").is_file()

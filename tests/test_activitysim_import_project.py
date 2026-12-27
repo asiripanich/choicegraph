@@ -710,6 +710,7 @@ def test_output_tables_become_the_write_tables_step(tmp_path):
         "income_k",
     ]
     assert any("checkpoints is not written" in line for line in report.outputs)
+    assert "write_tables: households has no sample_rate, which ActivitySim writes there" in report.outputs
     assert any("`decode_columns` (income: land_use.county) is not read" in line for line in report.outputs)
     assert "## What a run writes" in (out / "import_report.md").read_text()
 
