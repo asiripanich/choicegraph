@@ -36,5 +36,7 @@ utilities:
   - p.mode_logsum * logsum.tour_mode_choice
 labels:
   distance: [CAR_DIST]
+  home zone: [same_zone]
+  schools: [schools]
   ease of travel: [mode_logsum]
 availability: dest.in_use

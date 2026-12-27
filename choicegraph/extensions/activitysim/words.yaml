@@ -52,7 +52,46 @@ steps:
   trip_distances: Looks up how far each trip goes, by the mode it uses.
   write_tables: Writes the final tables of the run, with ActivitySim's column names.
 
-# Alternatives, nests and the values of keys, in the order they are listed.
+# The question that each choice of a step answers, for the Households screen.
+asks:
+  workplace_location: Where to work
+  school_location: Where to go to school
+  auto_ownership: How many cars to own
+  work_from_home: Work at home for good, or go in
+  telecommute_frequency: How often to work at home
+  free_parking: Free parking at work, or not
+  vehicle_type_choice: What kind of car it is
+  cdap: What kind of day to have
+  mandatory_tour_frequency: How often to go to work or school
+  mandatory_tour_scheduling_work: When to leave for work and come back
+  mandatory_tour_scheduling_school: When to leave for school and come back
+  school_escorting_outbound: Who takes the children to school
+  school_escorting_inbound: Who brings the children home
+  school_escorting_outbound_cond: Who takes the children, now that the way home is known
+  joint_tour_frequency: What to do together
+  joint_tour_composition: Who it is for
+  joint_tour_participation: Come along, or not
+  joint_tour_destination: Where to go together
+  joint_tour_scheduling: When to go together
+  non_mandatory_tour_frequency: What else to go out for
+  non_mandatory_tour_destination: Where to go
+  non_mandatory_tour_scheduling: When to go
+  vehicle_allocation: Which car to take
+  vehicle_allocation_1: Which car to take when one goes alone
+  vehicle_allocation_2: Which car to take when two go
+  vehicle_allocation_3_5: Which car to take when three or more go
+  tour_mode_choice: How to get there
+  atwork_subtour_frequency: Go out during work, or not
+  atwork_subtour_destination: Where to go from work
+  atwork_subtour_scheduling: When to go out from work
+  atwork_subtour_mode_choice: How to get there from work
+  stop_frequency: How many stops on the way
+  trip_purpose: What the stop is for
+  trip_destination: Where to stop
+  trip_scheduling: Which hour to leave
+  trip_mode_choice: How to make this trip
+
+# Alternatives, nests and the values of keys, in the order they are listed; then columns and the stages of a run.
 names:
   work: Work
   school: School
@@ -83,10 +122,10 @@ names:
   H: Home
   DRIVEALONEFREE: Drive alone
   DRIVEALONEPAY: Drive alone, toll
-  SHARED2FREE: Share, 2
-  SHARED2PAY: Share, 2, toll
-  SHARED3FREE: Share, 3+
-  SHARED3PAY: Share, 3+, toll
+  SHARED2FREE: Shared car, 2
+  SHARED2PAY: Shared car, 2, toll
+  SHARED3FREE: Shared car, 3+
+  SHARED3PAY: Shared car, 3+, toll
   WALK: Walk
   BIKE: Bike
   WALK_LOC: Walk to bus
@@ -104,15 +143,15 @@ names:
   TNC_SHARED: Shared ride-hail
   AUTO: By car
   DRIVEALONE: Drive alone
-  SHAREDRIDE2: Share, 2
-  SHAREDRIDE3: Share, 3+
+  SHAREDRIDE2: Shared car, 2
+  SHAREDRIDE3: Shared car, 3+
   NONMOTORIZED: Walk or bike
   TRANSIT: Transit
   WALKACCESS: Walk to transit
   DRIVEACCESS: Drive to transit
   RIDEHAIL: Taxi, ride-hail
-  SHARED2: Share, 2
-  SHARED3: Share, 3+
+  SHARED2: Shared car, 2
+  SHARED3: Shared car, 3+
   SCH_BUS: School bus
   EBIKE: E-bike
   ESCOOTER: E-scooter
@@ -131,22 +170,42 @@ names:
   TNC_LOC: Ride-hail to bus
   TNC_PRM: Ride-hail to premium
   TNC_MIX: Ride-hail to bus and premium
-  0out_0in: 0 out, 0 back
-  0out_1in: 0 out, 1 back
-  0out_2in: 0 out, 2 back
-  0out_3in: 0 out, 3 back
-  1out_0in: 1 out, 0 back
-  1out_1in: 1 out, 1 back
-  1out_2in: 1 out, 2 back
-  1out_3in: 1 out, 3 back
-  2out_0in: 2 out, 0 back
-  2out_1in: 2 out, 1 back
-  2out_2in: 2 out, 2 back
-  2out_3in: 2 out, 3 back
-  3out_0in: 3 out, 0 back
-  3out_1in: 3 out, 1 back
-  3out_2in: 3 out, 2 back
-  3out_3in: 3 out, 3 back
+  0out_0in: No stops
+  0out_1in: 1 stop back
+  0out_2in: 2 stops back
+  0out_3in: 3 stops back
+  1out_0in: 1 stop out
+  1out_1in: 1 stop out, 1 back
+  1out_2in: 1 stop out, 2 back
+  1out_3in: 1 stop out, 3 back
+  2out_0in: 2 stops out
+  2out_1in: 2 stops out, 1 back
+  2out_2in: 2 stops out, 2 back
+  2out_3in: 2 stops out, 3 back
+  3out_0in: 3 stops out
+  3out_1in: 3 stops out, 1 back
+  3out_2in: 3 stops out, 2 back
+  3out_3in: 3 stops out, 3 back
+  veh_num1: Car 1
+  veh_num2: Car 2
+  veh_num3: Car 3
+  veh_num4: Car 4
+  non_hh_veh: A car from elsewhere
+  hhsize: People in the household
+  num_workers: Workers in the household
+  HHT: Kind of household
+  auto_ownership: Cars
+  auto_ownership_input: Cars in the input
+  vot_draw: Random draw for the value of time
+  PNUM: Number in the household
+  ptype: Kind of person
+  pemploy: Work
+  pstudent: Studies
+  pstudent_input: Studies
+  joint_tours: Outings together
+  non_mandatory_tours: Other outings
+  tour_mode: Ways to travel
+  atwork_subtours: Outings from work
 
 # Values that mean something only under their key, or in their model.
 codes:
@@ -203,7 +262,7 @@ codes:
     2_DD: 2 leisure
   major_trip_mode:
     SOV: Drive alone
-    HOV: Share a car
+    HOV: Shared car
     Transit: Transit
     Non-Motorized: Walk or bike
     Ride Hail: Taxi, ride-hail
@@ -477,6 +536,9 @@ data:
   orig.trPkRetail: Shops reached by transit, peak
   orig.trOpRetail: Shops reached by transit, off-peak
   orig.nmRetail: Shops reached on foot
+  dest.PRKCST: Parking for the day
+  dest.OPRKCST: Parking for a short stay
+  dest.TERMINAL: From the parked car to the door
   chooser.hh_work_auto_savings_ratio: Commute time saved by car, 120 minutes = 1
   chooser.age: Age of the traveller
   chooser.hhsize: People in the household

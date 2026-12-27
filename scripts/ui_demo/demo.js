@@ -11,7 +11,8 @@ const realFetch = window.fetch.bind(window);
 const index = realFetch(new URL("index.json", document.baseURI)).then((r) => r.json());
 const files = new Map();
 const load = async (file) => {
-  if (!files.has(file)) files.set(file, realFetch(new URL(file, document.baseURI)).then((r) => { if (!r.ok) throw new Error("the demo could not read an answer; reload the page"); return r.text(); }));
+  if (!files.has(file)) files.set(file, realFetch(new URL(file, document.baseURI)).then((r) => { if (!r.ok) throw new Error(); return r.text(); })
+    .catch(() => { files.delete(file); throw new Error("the demo could not read an answer: look at your connection and try again"); }));
   return JSON.parse(await files.get(file));  // a copy of its own each time
 };
 const state = { edits: new Map(), reverted: null, runs: null, film: null };  // edits: "csv file|name|index|column" -> {csv, cell, now}
@@ -104,9 +105,15 @@ const sameEdits = (edits, wanted) => edits.size === wanted.length &&
   wanted.every((w) => [...edits.values()].some((e) => placeOf(e.cell) === placeOf([w.name, w.index, w.column]) && e.steps[0] === w.step && Number(e.now) === Number(w.value)));
 
 // ---------------------------------------------------------------------- the runs
-// a saved run: {name, record}, record: its entry in index.json
+// the saved runs, the oldest first: {name, record}, record: its entry in index.json. One that was started is among them once it is over
 const saved = async () => {
   if (!state.runs) state.runs = (await index).runs.filter((r) => r.saved).map((record) => ({ name: record.name, record, edits: new Map() }));
+  const { film } = state, now = frame();
+  if (film && !film.kept && now.row && !now.active.running) {
+    state.runs = [...state.runs.filter((r) => r.name !== film.name), { name: film.name, record: film.record, edits: film.edits, started: film.began }];
+    film.kept = true;
+    progress();
+  }
   return state.runs;
 };
 const runOf = async (name) => {
@@ -138,14 +145,10 @@ function frame() {
 }
 
 async function runs() {
+  const all = await saved();
   const now = frame();
   const { film } = state;
-  if (film && !film.kept && now.row && !now.active.running) {
-    state.runs = [...(await saved()).filter((r) => r.name !== film.name), { name: film.name, record: film.record, edits: film.edits, started: film.began }];
-    film.kept = true;
-    progress();
-  }
-  const rows = (await saved()).filter((r) => !film || film.kept || r.name !== film.name).map((r) => ({ ...r.record.row, name: r.name, ...(r.started ? { started: new Date(r.started).toISOString() } : {}) }));
+  const rows = all.filter((r) => !film || film.kept || r.name !== film.name).map((r) => ({ ...r.record.row, name: r.name, ...(r.started ? { started: new Date(r.started).toISOString() } : {}) }));
   if (film && !film.kept && now.row) rows.push({ ...now.row, name: film.name, started: new Date(film.began).toISOString() });
   rows.sort((a, b) => a.name < b.name ? -1 : 1);
   const names = new Set(rows.map((r) => r.name));
@@ -231,6 +234,36 @@ async function values({ run: name, table, column }) {
   try { return await recorded(named("dashboard/values", { run: record.name, table, column })); } catch (e) { throw new Refused(ONLY_SEGMENTS); }
 }
 
+// ---------------------------------------------------------------------- the Households screen
+// what is recorded of a run: {of: how many households it has, about: what the app says of it, lists: {sort: [row, ...]}, found: {number: row},
+// homes: {number: file}}, with the few of its households that a visitor can look at. They are the same ones in every run
+const homesOf = (run) => recorded(named("homes", { run: run.record.name }));
+const onlyThese = ({ of, homes }) => new Refused(`${HERE}it has ${Object.keys(homes).length} of the ${of.toLocaleString("en")} households of this run: ${Object.keys(homes).join(", ")}.`);
+
+async function households({ run: name, sort = "rare", page, find = "" }) {
+  const newest = [...await saved()].reverse(), run = name ? await runOf(name) : newest[0], few = await homesOf(run), list = few.lists[sort];
+  // a search is for the number of one of them: whoever else lives in a place is not here
+  const rows = !find.trim() ? list : sort === "rare" ? [few.found[Number(find)]] : list.filter((r) => r.id === Number(find));
+  if (!rows[0] || Number(page)) throw onlyThese(few);
+  const runs = await Promise.all(newest.map(async (r) => ({ ...(await homesOf(r)).about, name: r.name })));
+  return { run: run.name, runs, rows, of: rows.length, page: 0, pages: 1, sort, find };
+}
+
+// the file of a household: {household, choices: {id: what the app says of it}, as: the file that has the choices that are not here}
+async function homeOf(run, id) {
+  const few = await homesOf(run);
+  if (!few.homes[id]) throw onlyThese(few);
+  return load(few.homes[id]);
+}
+
+const household = async ({ run, id }) => ({ run, ...(await homeOf(await runOf(run), id)).household });
+
+async function choice({ run, id, choice: which }) {
+  const { household, choices, as } = await homeOf(await runOf(run), id);
+  if (!household.choices.some((c) => c.id === which)) throw new Refused(`household ${id} of ${run} made no choice '${which}'`);
+  return { run, ...(choices[which] || (await load(as)).choices[which]) };
+}
+
 const no = (why) => async () => { throw new Refused(why); };
 const answers = {
   step: ({ id, file }) => page(id, file),
@@ -245,6 +278,8 @@ const answers = {
   "dashboard/rows": no(ONLY_SEGMENTS),
   "dashboard/segment": no(`${HERE}it saves no segment.${APP}`),
   "dashboard/save": no(`${HERE}it writes no tables.${APP}`),
+  households, household, choice,
+  map: async ({ run }) => recorded(named("map", { run: (await runOf(run)).record.name })),
 };
 
 window.fetch = async (what, init) => {
@@ -290,20 +325,25 @@ function showNumber({ step, row, option }) {
   }, 100);
 }
 
-// says the next thing to try, by what was done
+// says the next thing to try, by what was done; on the Households screen, what there is to see. home: a household that the change shows in
 async function progress(looked) {
-  const { runs: records, try: it } = await index;
+  const { runs: records, try: it, home } = await index;
+  const { of, homes } = await homesOf({ record: records[0] });
   compared ||= !!looked;
-  const step = it.step.split(".")[1];
+  const step = it.step.split(".")[1], mine = changedRun();
   const changed = sameEdits(state.edits, records.find((r) => r.edits.length).edits);
-  const [title, text, button, act] = compared ? ["That was a model changed, run and compared.", "Now look around: the whole model under Graph, another scenario under Run, and three segments on the Compare screen.", "", null]
-    : changedRun() ? ["3 of 3. See what it did.", "Put the new run beside the project as it was.", "Compare the two", () => { location.hash = `compare?base=base&runs=${encodeURIComponent(changedRun().name)}&open=${step}`; }]
+  const shows = mine && home && `households/${encodeURIComponent(mine.name)}/${home}`;
+  const [title, text, button, act] = shows && location.hash.startsWith(`#${shows}`) ? ["What your change did to one household.", `Somebody here now chooses ${it.option}. Pick ${records[0].name} in the menu at the top right to see the same day without your change.`, "", null]
+    : /^#households\b/.test(location.hash) ? ["One household's day.", `Click a person, a trip or a place to see why. The demo has ${Object.keys(homes).length} of the ${of.toLocaleString("en")} households, the same ones in every run.`, "", null]
+    : compared ? ["That was a model changed, run and compared.", "Now look around: the whole model under Graph, another scenario under Run, or what your change did to one household.", "See one household's day", () => { location.hash = shows || "households"; }]
+    : mine ? ["3 of 3. See what it did.", "Put the new run beside the project as it was.", "Compare the two", () => { location.hash = `compare?base=base&runs=${encodeURIComponent(mine.name)}&open=${step}`; }]
     : changed ? ["2 of 3. Run it.", "Press Start the run. You see a recorded run of this change, at the speed it had.", "Go to Run", () => { location.hash = "run"; }]
     : ["1 of 3. Change a number.", `In ${step}, row "${it.row}", type ${it.value} under ${it.option} and press Enter.`, "Show me the number", () => showNumber(it)];
-  line.querySelector("b").textContent = title;
-  line.querySelector("span").textContent = text;
-  go.textContent = button;
+  for (const [part, says] of [[line.querySelector("b"), title], [line.querySelector("span"), text], [go, button]]) {
+    if (part.textContent !== says) part.textContent = says;  // what stays the same is not read out again
+  }
   go.hidden = !button;
   go.onclick = act;
 }
+addEventListener("hashchange", () => progress());
 progress();

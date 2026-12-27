@@ -394,6 +394,10 @@ entities:
       s3_med_tr: vot_bin_s3 == 2 and owns_transponder
       s3_high_notr: vot_bin_s3 == 3 and not owns_transponder
       s3_high_tr: vot_bin_s3 == 3 and owns_transponder
+      # for the Households screen of `choicegraph ui`, which no model reads: the hour of the day at which a half hour begins,
+      # the first of them at 3 in the morning, and whether the trip takes one of the household's cars for certain
+      clock: 3 + (depart - 1) / 2
+      uses_car: trip_mode in ['DRIVEALONE', 'PNR_LOC', 'PNR_PRM', 'PNR_MIX'] or (joint_tour and trip_mode in ['SHARED2', 'SHARED3'])
   jtfc_alts:
     key: alt
     attrs: []

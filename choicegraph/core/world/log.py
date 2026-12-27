@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -159,6 +159,7 @@ class ChoiceLog:
     world: World | None = None  # set by the project, for chosen_<attr> filters
     models: dict[str, ModelInfo] = field(default_factory=dict)
     keep_iterations: bool = False  # keep every iteration's choices, not just the final one
+    part: bool = False  # what some rows of a run chose (_of_rows): the marks in `models` are those of the whole run
 
     def __post_init__(self) -> None:
         # (run, iteration, model) -> the frame of each of TABLES, or None (in memory, when not streaming)
@@ -407,6 +408,36 @@ class ChoiceLog:
         scan = self._scan("choices", model, run)
         frame = pl.DataFrame(schema=SCHEMA).lazy() if scan is None else scan
         return (frame if columns is None else frame.select(columns)).collect()
+
+    def _of_rows(self, keys: Mapping[str, pl.Series], run: str, world: "World") -> "ChoiceLog":
+        """What the choosers of some rows (keys: a table -> those of its rows) chose in one run, as a log held in memory. Only
+        their rows are read, so that it is quick to ask for one household after another."""
+        mine = {table: rows.cast(pl.Int64).implode() for table, rows in keys.items()}
+        found: list[tuple[str, int, pl.LazyFrame]] = []  # (the model or step, which of TABLES, its rows)
+        for model, info in self.models.items():
+            if info.chooser not in mine:
+                continue
+            key = world.decl.entities[info.chooser].key
+            for at, kind, column in ((0, "choices", "key"), (1, "reasons", "key"), (2, "read", key)):
+                if (scan := self._scan(kind, model, run)) is not None:
+                    found.append((model, at, scan.filter(pl.col(column).is_in(mine[info.chooser]))))
+        for step in self._steps_with("windows"):
+            if (scan := self._scan("windows", step, run)) is not None:
+                whose = [(pl.col("of") == table) & pl.col("key").is_in(rows) for table, rows in mine.items()]
+                found.append((step, 3, scan.filter(pl.any_horizontal(whose))))
+        frames: dict[str, list[pl.DataFrame | None]] = {}
+        for (name, at, _), rows in zip(found, pl.collect_all([scan for _, _, scan in found])):
+            frames.setdefault(name, [None] * len(TABLES))[at] = rows
+        log = ChoiceLog(world, dict(self.models), self.keep_iterations, part=True)
+        log._parts = {(run, 0, name): tuple(tables) for name, tables in frames.items()}
+        log._skims, log._shadow = self._skims, self._shadow
+        return log
+
+    def _steps_with(self, kind: str) -> list[str]:
+        """The models or steps that have one of `TABLES`."""
+        if self.folder is None:
+            return list(dict.fromkeys(m for (_, _, m), p in self._parts.items() if p[TABLES.index(kind)] is not None))
+        return list(dict.fromkeys(path.parent.name.removeprefix("model=") for path in self._stored(kind, None)))
 
     def _known(self, model: str | None) -> None:
         """Refuse the name of a model that has no choices here."""
@@ -708,7 +739,8 @@ def _wide(rows: pl.LazyFrame, kind: str) -> pl.LazyFrame:
 
 def _files(folder: Path, kind: str, model: str | None) -> list[Path]:
     m = "*" if model is None else model
-    return sorted((folder / kind).glob(f"iteration=*/model={m}/*.parquet"))
+    found = (folder / kind).glob(f"iteration=*/model={m}/*.parquet")
+    return sorted(found, key=lambda path: (int(path.parts[-3].partition("=")[2]), path))  # iteration 2 before 10
 
 
 def _short(term: str, width: int = 60) -> str:

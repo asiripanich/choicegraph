@@ -3,14 +3,17 @@ holds which row of a file a model chose (`alternatives_from:` with `files:`), wh
 
     ptype = 1                           "full-time worker"                its codes: text
     school_escorting_outbound = 1       "no one is escorted"              the row's own text
+    vehicle_type_id = 7                 "SUV, hybrid, 2015"               its texts, and the number that tells it from others
     non_mandatory_tour_frequency = 16   "escort 1, shopping 2"            the row's numbers, without those that are zero
 """
 
 from __future__ import annotations
 
 import ast
+from collections.abc import Mapping
 from functools import cached_property
 from pathlib import Path
+from types import MappingProxyType
 
 import polars as pl
 
@@ -38,7 +41,10 @@ class Meanings:
         chosen: dict[Name, str] = {}
         decl = self.decl
         for step in (s for name in self.packages for s in decl.packages[name].steps if isinstance(s, ModelStep)):
-            model = step.load()
+            try:
+                model = step.load()
+            except ChoicegraphError:  # lint and the run say what is wrong with it: the others have their texts
+                continue
             table = getattr(model, "alternatives_from", None)
             for named, path in (getattr(model, "files", None) or {}).items():
                 files.setdefault(named, Path(path))
@@ -65,9 +71,9 @@ class Meanings:
             at = way(self.decl, table, name)[-1]
         about = self.decl.entities[at[0]].attrs.get(at[1])
         said = {} if about is None else {value: str(text) for value, text in about.codes.items() if text}
-        return said or self._rows(self._alternatives[1].get(at))
+        return said or self.rows(self._alternatives[1].get(at))
 
-    def _rows(self, table: str | None) -> dict[object, str]:
+    def rows(self, table: str | None) -> dict[object, str]:
         """The key of each row of a table of alternatives -> what the row says."""
         if table is None or not self.lists(table):
             return {}
@@ -78,17 +84,27 @@ class Meanings:
                 rows = its if isinstance(its, pl.DataFrame) else read_input(its, comment="#")
             except (ChoicegraphError, OSError, pl.exceptions.PolarsError):  # the run says what is wrong with the file
                 return {}
-            self._read[table] = _says(rows if key in rows.columns else rows.with_row_index(key), key)
+            codes = {} if entity is None else {name: about.codes for name, about in entity.attrs.items()}
+            self._read[table] = _says(rows if key in rows.columns else rows.with_row_index(key), key, codes)
         return self._read[table]
 
 
-def _says(rows: pl.DataFrame, key: str) -> dict[object, str]:
+def _says(rows: pl.DataFrame, key: str, codes: Mapping[str, Mapping] = MappingProxyType({})) -> dict[object, str]:
+    """codes: what entities.yaml has for the values of a column."""
     others = [c for c in rows.columns if c != key]
     words = [c for c in others if rows[c].dtype == pl.String]
     if rows.height > MANY:
         return {}
     if words:
-        said = [", ".join(str(w) for w in its if w) for its in rows.select(words).iter_rows()]
+        texts = {c: codes.get(c, {}) for c in words}
+        said = [
+            ", ".join(str(texts[c].get(w) or w) for c, w in zip(words, its) if w)
+            for its in rows.select(words).iter_rows()
+        ]
+        if rows.select(words).is_duplicated().any():
+            whole = (c for c in others if rows[c].dtype.is_integer())
+            tells = next((c for c in whole if rows.select(*words, c).is_unique().all()), None)
+            said = said if tells is None else [f"{text}, {n}" for text, n in zip(said, rows[tells])]
     elif others and all(rows[c].dtype.is_integer() for c in others):
         numbers = [c for c in others if not _is_total(rows, c, others)]
         each = rows.select(numbers).iter_rows()

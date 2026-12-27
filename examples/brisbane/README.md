@@ -79,7 +79,7 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 | --- | --- |
 | [build.py](build.py) | runs everything below, in order |
 | [sources.py](sources.py), [sources.csv](sources.csv) | downloads the files and checks them |
-| [zones.py](zones.py) | joins 8,131 census areas into 2,121 zones and counts the places in each |
+| [zones.py](zones.py) | joins 8,131 census areas into 2,121 zones, counts the places in each, and draws the zones for the maps of the app |
 | [network.py](network.py) | roads, walks and transit lines |
 | [skims.py](skims.py) | travel times between zones, with AequilibraE |
 | [survey.py](survey.py) | the survey as households, people, tours and trips |

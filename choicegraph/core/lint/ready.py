@@ -2,7 +2,8 @@
 Python package that a step needs and that is not installed. None of it is a fault of the project, so `choicegraph lint`
 says it and passes; a run stops before it starts, and the browser app shows it beside the button that starts one. Each
 comes with the command that brings it, when it is known: fetch: of project.yaml has those of the files
-(core.settings.fetch), and an extension says what its steps need (core.packages.extensions `Library`)."""
+(core.settings.fetch), and an extension says what its steps need (core.packages.extensions `Library`). The file of map: is
+no such thing, as only the maps of the app read it: lint has a note for it (`map_notes`)."""
 
 from __future__ import annotations
 
@@ -15,10 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ...errors import SpecError
+from ...errors import ChoicegraphError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.extensions import Library
 from ..reporting.words import and_
+from ..settings import zone_map
 from ..settings.fetch import Fetch, bringing, quoted
 from ..settings.project_decl import ProjectDecl
 from ..steps.steps import ShippedStep
@@ -113,6 +115,43 @@ def missing_skims(pdecl: ProjectDecl, options: dict) -> tuple[list[Path], list[s
             else:
                 gone.append(store)
     return gone, notes
+
+
+def map_notes(pdecl: ProjectDecl, options: dict) -> list[str]:
+    """What is wrong with the file of map:, as far as that is seen without reading it whole."""
+    given = pdecl.zone_map
+    if given is None:
+        return []
+    file, inputs = _shown(given.file, pdecl.root), inputs_folder(pdecl.root, options)
+    if not given.file.is_file():
+        text = (
+            f"{zone_map.KEY}: {file} is not there, so `choicegraph ui` draws its maps without the shapes of the zones"
+        )
+        fetch = bringing(pdecl.fetch, given.file, inputs)
+        return [str(ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ToGet(text))]
+    has = zone_map.properties(given.file)
+    if has is None or given.id in (*has, "id"):  # id may be the feature's own
+        return []
+    if given.id:
+        return [f"{zone_map.KEY}: {zone_map.lacks(file, given.id, has)}"]
+    key = _key_of_zones(pdecl, has)
+    if not key or zone_map.numbered(given.file) is not False:
+        return []
+    return [f"{zone_map.KEY}: {zone_map.unnamed(file, key, has)}"]
+
+
+def _key_of_zones(pdecl: ProjectDecl, has: Collection[str]) -> str | None:
+    """The key of the table that the maps of the app show: where trips start, or else where households live. None where there
+    is none, or where one of these properties is called as the key of some table, which may be it."""
+    try:
+        decl = pdecl.declarations()
+    except ChoicegraphError:  # said where the packages are read
+        return None
+    if {entity.key for entity in decl.entities.values()} & set(has):
+        return None
+    starts = [link.target for link in decl.links.values() if link.name == "origin" and not link.many]
+    homes = [link.target for link in decl.one_links(HOUSEHOLDS)] if HOUSEHOLDS in decl.entities else []
+    return next((decl.entities[table].key for table in (*starts, *homes) if table in decl.entities), None)
 
 
 def _shown(path: Path, root: Path) -> str:

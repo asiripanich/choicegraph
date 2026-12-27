@@ -46,6 +46,10 @@ utilities:
       + p.size_COLLPTE[purpose] * dest.COLLPTE)
   - p.mode_choice_logsum * logsum.trip_mode_out
   - p.mode_choice_logsum * logsum.trip_mode_back
+labels:
+  distance: [DIST]
+  places to stop: [TOTHH]
+  ease of travel: [mode_choice_logsum]
 availability: >
   attractions > 0
   and not (logsum.trip_mode_out < -100) and not (logsum.trip_mode_back < -100)
