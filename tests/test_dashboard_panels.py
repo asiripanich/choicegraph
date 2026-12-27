@@ -46,6 +46,7 @@ def test_every_model_has_a_panel_or_a_reason(root):
         assert found.left_out == {"accessibility_peak": why, "accessibility_offpeak": why}
 
 
+@pytest.mark.slow
 @each_project
 def test_a_panel_is_a_summary_that_a_project_could_write(root):
     decl, found = of(root)

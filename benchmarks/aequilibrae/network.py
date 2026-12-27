@@ -14,6 +14,8 @@ costs a mile and values of time from the network itself (AUTOOPC, SMTROPC, LRTRO
 import hashlib
 import shutil
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -27,6 +29,8 @@ SHA256 = {
     "freeflow_nodes.dbf": "cd9ee6781c88d3ae1bc1cfac3cac5b3d39d30566292b35ed568d3df96d623d03",
 }
 CENTROIDS = (1, 1475)  # 1454 zones, then 21 places where roads leave the region
+
+WAITS = (5, 15, 45, 90, 180)  # seconds before a busy server is asked again
 
 PERIODS = ("EA", "AM", "MD", "PM", "EV")
 HOV_PERIODS = ("AM", "PM")  # carpool lanes are open to everyone in the other periods
@@ -75,12 +79,25 @@ def _download(url: str, path: Path) -> None:
     part = path.with_name(f"{path.name}.part")
     have = part.stat().st_size if part.exists() else 0
     request = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
-    with urllib.request.urlopen(request, timeout=120) as r:
+    with _answer(request) as r:
         if have and r.status != 206:  # the server sent the whole file again
             have = 0
         with part.open("ab" if have else "wb") as f:
             shutil.copyfileobj(r, f)
     part.rename(path)
+
+
+def _answer(request: urllib.request.Request):
+    """The server's answer. One that is too busy for the moment (503) is asked again, some minutes long."""
+    for wait in WAITS:
+        try:
+            return urllib.request.urlopen(request, timeout=120)
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504):
+                raise
+            print(f"{request.full_url}: {error}; asking again in {wait} s", flush=True)
+            time.sleep(wait)
+    return urllib.request.urlopen(request, timeout=120)
 
 
 def read_dbf(path: Path) -> pl.DataFrame:

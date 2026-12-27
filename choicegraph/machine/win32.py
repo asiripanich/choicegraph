@@ -57,14 +57,19 @@ _ALL_SHARE, _MADE_IF_NEEDED, _NORMAL = 0x7, 4, 0x80
 _SINCE_1601 = 11_644_473_600  # seconds from 1601, where Windows starts to count, to 1970
 
 
-class _ProcessMemory(ctypes.Structure):  # PROCESS_MEMORY_COUNTERS_EX
+class _ProcessMemory(ctypes.Structure):  # PROCESS_MEMORY_COUNTERS_EX2, whose last two an older Windows does not know
     _fields_ = [
         ("size", wintypes.DWORD),
         ("page_faults", wintypes.DWORD),
         *[(name, ctypes.c_size_t) for name in ("peak_resident", "resident")],
         *[(f"pool_{i}", ctypes.c_size_t) for i in range(4)],
         *[(name, ctypes.c_size_t) for name in ("pagefile", "peak_pagefile", "private")],
+        ("private_resident", ctypes.c_size_t),
+        ("shared_commit", ctypes.c_uint64),
     ]
+
+
+_BEFORE_2023 = _ProcessMemory.private_resident.offset  # the size of PROCESS_MEMORY_COUNTERS_EX
 
 
 class _MachineMemory(ctypes.Structure):  # MEMORYSTATUSEX
@@ -167,15 +172,18 @@ def end(pid: int) -> bool:
     return subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True).returncode == 0
 
 
-def process_memory(pid: int) -> tuple[int, int, int] | None:
-    """Bytes of a process: its private memory now, what it holds in memory with the files mapped there, and the most its
-    private memory has been. Private memory is what Windows has promised the process, whether it was touched or not: a
-    program is refused more once the promises to all of them reach the machine's memory and page file."""
-    found = _ProcessMemory(size=ctypes.sizeof(_ProcessMemory))
+def process_memory(pid: int) -> tuple[int, int] | None:
+    """Bytes of a process: its private memory that is in the machine's memory, and all that it holds there, with the files
+    mapped into it. Windows also promises a process memory that it never touches (0.3 GB to one that has only loaded its
+    libraries), which takes no room and is not counted. A Windows from before September 2023 does not tell the two apart:
+    it refuses the longer question or leaves its answer at 0, and there private memory is all that was promised."""
+    found = _ProcessMemory()
     with _process(pid, _QUERY) as handle:
-        if not handle or not _kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(found), found.size):
-            return None
-    return found.private, found.resident, found.peak_pagefile
+        for size in (ctypes.sizeof(found), _BEFORE_2023) if handle else ():
+            found.size = size
+            if _kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(found), size):
+                return found.private_resident or found.private, found.resident
+    return None
 
 
 def machine_memory() -> tuple[int, int]:
