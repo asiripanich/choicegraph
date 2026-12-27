@@ -90,6 +90,7 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     page.wait_for_selector("text=Play the day")
 
     page.evaluate("location.hash = 'travel.trip_mode_choice'")
+    page.wait_for_selector("main h1:text-is('trip_mode_choice')")  # until it is read, the step before is still there
     cell = page.locator(".sheet input.num").first
     cell.fill("-3")
     cell.press("Enter")

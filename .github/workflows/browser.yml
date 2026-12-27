@@ -38,7 +38,6 @@ jobs:
           - { os: ubuntu-latest, browser: chrome }   # Chrome and Edge are on GitHub's machines already
           - { os: ubuntu-latest, browser: firefox, install: --with-deps firefox }
           - { os: windows-latest, browser: msedge }
-          - { os: ubuntu-latest, browser: webkit, install: --with-deps webkit }  # for this branch only
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
