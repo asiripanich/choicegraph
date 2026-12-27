@@ -123,7 +123,8 @@ def _move(table: np.ndarray, gaps: np.ndarray, scale: np.ndarray, damp: float, x
     pull = A.T @ (-gaps * scale)
     low, high = lo - x, hi - x
     move = np.zeros(x.size)
-    held = np.zeros(x.size)  # 1 at its upper limit, -1 at its lower one
+    # 1 at its upper limit, -1 at its lower one; a shift that stands at the one it is pulled to starts there
+    held = np.where((high <= 0) & (pull > 0), 1.0, np.where((low >= 0) & (pull < 0), -1.0, 0.0))
     for _ in range(20 + 5 * x.size):
         free = held == 0
         way = np.zeros(x.size)
