@@ -118,7 +118,7 @@ rerun them.
 
 `choicegraph compare activitysim ASIM_OUTPUT PROJECT` holds any project against a finished ActivitySim run, with
 ActivitySim's own tables and random numbers
-([how](../../docs/import-activitysim.md#6-check-that-it-chooses-the-same)). It needs no script from this folder.
+([how](../../docs/import-check.md#check-that-it-chooses-the-same)). It needs no script from this folder.
 
 `scripts/sandag_replay.py` does the same for the SANDAG starter alone, from the tables that SANDAG's example repository
 holds. It stays because the command cannot do two things that starter needs: draw the destination samples in

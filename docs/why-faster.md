@@ -21,7 +21,7 @@ about 19 times faster on the whole MTC region. [Performance](performance.md#v0-1
 
 choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same choices in 20 of 24 steps on
 10,000 households, and the few that differ in the other 4 are due to ActivitySim
-([parity](performance.md#parity-with-activitysim)). ActivitySim's memory limit (its "chunking") was off, so it could be made to use less.
+([parity](parity.md)). ActivitySim's memory limit (its "chunking") was off, so it could be made to use less.
 
 ## The nine choices, in one picture
 

@@ -225,7 +225,7 @@ run:
   - travel.measures
 ```
 
-[`choicegraph ui`](ui.md#the-limits-of-a-loop) edits `max_iterations` and `demand_change` in the browser.
+[`choicegraph ui`](ui-run.md#the-limits-of-a-loop) edits `max_iterations` and `demand_change` in the browser.
 
 `steps:` lists what the loop repeats: `package.stage` or a bare `package` (every stage that no
 other entry of `run:` names), in the order they run. A loop does not hold another loop, and
@@ -347,7 +347,7 @@ same numbers every iteration and its choices move only when its utilities move.
 A loop whose skims stop moving therefore stops on the next iteration.
 
 How choices are drawn matters as much. With explicit error terms, the default
-[`method:`](packages.md), a chooser moves only to an alternative that gained.
+[`method:`](packages.md#how-choices-are-drawn), a chooser moves only to an alternative that gained.
 With `method: monte_carlo`, one draw against the running probabilities, a small change in
 any alternative's share can move a chooser to an unrelated one, so a large model keeps
 reshuffling: on the 50,000 MTC households about 1% of car trips moved every pass even when

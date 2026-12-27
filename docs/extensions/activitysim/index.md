@@ -66,7 +66,7 @@ with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_p
 | `disaggregate_accessibility`, `nearest_external_station` | [disaggregate accessibility](location-models.md); ABM3's nearest external station |
 
 To change one of them, or any step, edit its file, or use `steps:` in `project.yaml`
-([changing one step](../../concepts/packages.md#changing-one-step)).
+([changing one step](../../concepts/changing-a-project.md#changing-one-step)).
 
 ## Models that share a spec
 

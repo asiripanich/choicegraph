@@ -16,24 +16,9 @@ later run, scenario and worker on the machine maps the same store instead of loa
 OMX stays the exchange format with assignment tools. At run time, models read
 only the store.
 
-## Layout
-
-```text
-<store>/manifest.json            format, shape, dtype, zone ids, the data file, matrices (offset, dtype), source
-<store>/zones.npy                zone ids in matrix row order
-<store>/skims.bin                every matrix, each starting at a multiple of 16,384 bytes, then the tables of values
-<store>/transposed/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
-```
-
-One data file, so a run holds one file handle for the store however many matrices it reads. A file for each matrix would need more
-handles than a Mac Terminal (256) or most Linux shells (1,024) allow.
-
-- Each manifest entry says where its matrix starts (`offset`) and its `dtype`. A coded one also says where its
-  table of values is (`values_offset`) and how many (`distinct`).
-- A matrix starts on a 16 KB boundary, the page size of Apple Silicon and a multiple of the 4 KB pages
-  elsewhere. So no page is shared by two matrices, and every array is aligned for its type. The padding costs
-  under 0.5%.
-- The reader views `skims.bin` through one read-only map, so a kernel is compiled for one kind of array, whatever the matrix.
+(layout)=
+The store holds the matrices in one file, `skims.bin`, beside a `manifest.json` that says what is where
+([the layout](develop/skims.md#the-files-of-a-store)).
 
 A matrix without a period is stored under period `ALL` and serves every
 period. Period labels are plain strings that come from the assignment, such as
@@ -42,16 +27,6 @@ period. Period labels are plain strings that come from the assignment, such as
 **Looking at a skim.** `skims.bin` is not a `.npy`, so `numpy.load` cannot open one matrix alone. Use
 `SkimStore("skims/base").matrix("CAR_TIME", "AM")` (a read-only NumPy array, or a `CodedMatrix` that
 indexes like one), or `export_omx` to write the whole store back to OMX.
-
-A kernel that reads a column of a matrix (every zone to one destination, as the distance from a drawn stop back
-to the tour's end) walks a cache line for each zone. So the first one to ask makes the matrix's transpose,
-`store.transposed(name, period)`, as a file in the store's `transposed` folder, and every later read, in this
-process or any other on the store, maps it.
-
-- It is made under a temporary name and renamed whole, so scenarios started together cannot see half of it.
-- A store that cannot be written to gives the caller a copy held in memory instead.
-- A data file newer than a transpose makes it again.
-- The files are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
 
 ## Converting and opening
 
@@ -78,16 +53,11 @@ export_omx(store, "skims_2026_out.omx")
   spec declares, so a cold start doesn't pay for scattered reads. Large lookups run
   on all cores.
 
-## Why not OMX at run time
-
-OMX is HDF5 with compression, usually float64. Every read of any part of a matrix
-decompresses whole chunks on one thread, and the usual loader reads every matrix
-in full into each process's memory before the model starts. The store holds only
-what models read, and the operating system can drop those pages under pressure.
-
+(why-not-omx-at-run-time)=
 ## Design rules
 
-- The skim store is the only run-time format; OMX is for exchange.
+- The skim store is the only run-time format; OMX is for exchange. The usual loader unpacks every matrix of an OMX file into each
+  process's memory before the model starts; a store gives a run only what its models read.
 - A matrix is float32 or exact codes, never anything lossy: a matrix with at most 65,536
   distinct values is kept as uint8 or uint16 codes plus a table of its float32 values
   (`convert_omx(..., codes="exact")`, the default; `codes="off"` keeps float32), and a cell
