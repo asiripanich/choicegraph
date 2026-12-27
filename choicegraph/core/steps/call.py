@@ -116,6 +116,11 @@ class ModelCall:
         return self._kind is not None and self._kind.again is not None
 
     @property
+    def hangs_together(self) -> bool:
+        """Whether one choice of the model goes by others of it: in rounds, or as part of a larger choice."""
+        return self._replayed or self._by_kind
+
+    @property
     def _of(self) -> tuple[Any, Any]:
         """The step's own model and it compiled, as its kind takes them."""
         return self.whole or (self.spec, self.compiled)

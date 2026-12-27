@@ -201,7 +201,7 @@ Name the file you have. Choicegraph reads four kinds itself, with nothing more t
 
 | Kind | File | Good to know |
 | --- | --- | --- |
-| GeoJSON | `.geojson`, `.json` | |
+| GeoJSON | `.geojson`, `.json` | in degrees; one in metres or feet shows without a scale |
 | Shapefile | `.shp` | keep `.dbf`, with the zones' numbers, and `.prj`, with the coordinate system, beside it; unpack a `.zip` first |
 | GeoPackage | `.gpkg` | `layer: NAME` under `map:` says which layer has the zones, when the file has several |
 | GeoParquet | `.parquet`, `.geoparquet` | shapes as WKB, which GeoPandas and GDAL write unless told otherwise |
@@ -219,7 +219,7 @@ For any other kind, `choicegraph lint` and the app say which ones they read. Geo
 A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns `x` and `y`, or `lon` and `lat`.
 
 The path starts at the project folder. `id:` can be left out when the property has the name of the zones table's key, or when the number is the
-shape's own `id` in a GeoJSON file. A project that extends another writes only the keys that change, and shows the shapes of the other while it
+shape's own `id` in a GeoJSON file (not where these only count the shapes from 0, as `to_json` of GeoPandas writes them). A project that extends another writes only the keys that change, and shows the shapes of the other while it
 has no file of its own at that path. The [MTC starter](quickstart.md) has a `map:` for MTC's zones.
 
 ## Input checks

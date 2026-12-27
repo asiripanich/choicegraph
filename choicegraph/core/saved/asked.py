@@ -25,6 +25,10 @@ if TYPE_CHECKING:
 
 T = TypeVar("T")
 MOST = 200_000  # choices whose utilities are computed, in a few seconds: more are sampled evenly
+HANGS = (
+    "choices of this model hang on each other, and each is made again here with the others as they were; a run in which the "
+    "part counts for more or less for everyone gives other numbers"
+)
 SAME = 0.0005  # a probability further than this from the logged one is another
 
 
@@ -50,9 +54,14 @@ class Asked:
             notes.append(call.drawn_again)
         return found, notes
 
-    def switches(self, choices: pl.DataFrame, change: dict[str, float] | None, turns: bool) -> Switches:
-        """The choices made again, with parts of the utility that count for more or less."""
-        return self.compute(choices, lambda call, some: call.switches(some, change, turns))[0]
+    def switches(
+        self, choices: pl.DataFrame, change: dict[str, float] | None, turns: bool
+    ) -> tuple[Switches, list[str]]:
+        """The choices made again, with parts of the utility that count for more or less, and what a run would do otherwise."""
+        found, call, _ = self.compute(choices, lambda call, some: call.switches(some, change, turns))
+        # or those who want the same place, whose prices would be others
+        together = call.hangs_together or saved_prices(self.project, self.model) is not None
+        return found, [HANGS] if together and choices.height > 1 else []
 
     def compute(self, choices: pl.DataFrame, how: Callable[[ModelCall, pl.DataFrame], T]) -> tuple[T, ModelCall, bool]:
         """What `how` makes of the model called on the choosers of these choices, the call, and whether it has the shadow

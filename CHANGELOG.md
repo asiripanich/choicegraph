@@ -94,6 +94,9 @@ can change between releases, and no compatibility shims are kept.
 - **A zone that was deleted from a shapefile in an editor is no longer drawn.** The editor leaves its old shape in the file with a mark, which was not looked at. A
   column with a name such as `NÚMERO` is found too when the file is not in UTF-8.
 - **Lint says when a GeoJSON file for `map:` is not in degrees**, as its map has no scale then.
+- **`choicegraph explain --what-if` says where its count for everyone is not what a run gives**: in models whose choices hang on each other, such as the day
+  pattern of a household (`cdap`), the tours of a person that are scheduled one after the other, and places with shadow prices. Each choice is made again with the
+  others as they were. For one change of the MTC starter's `cdap` it said that 554 of 2,442 persons would choose another day, and a run gave 708.
 
 ## 0.3.1 (2026-12-27)
 
