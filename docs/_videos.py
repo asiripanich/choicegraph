@@ -396,10 +396,11 @@ def clips(names: list[str], up: str) -> str:
     drawn = []
     for name in names:
         v = known[name]
+        since = f"<br><em>Since then:</em> {escape(v.since)}" if v.since else ""
         drawn.append(f"""<figure class="cg-clip">
 <a href="{up}{v.page}.html{v.section}" data-video="{v.src}" aria-label="Play the video: {escape(v.title)}, {v.length}">
 <img src="{up}_static/video/{v.name}.jpg" alt="" width="1280" height="720" loading="lazy"></a>
-<figcaption><strong>{escape(v.title)}</strong> <span>{v.length}</span></figcaption></figure>
+<figcaption><strong>{escape(v.title)}</strong> <span>{v.length}</span>{since}</figcaption></figure>
 """)
     return f'<div class="cg-clips">\n{"".join(drawn)}</div>\n'
 
@@ -427,6 +428,7 @@ def setup(app: Any) -> None:
             names = self.arguments[0].split()
             if unknown := sorted(set(names) - {v.name for v in VIDEOS}):
                 raise self.error(f"no video in docs/_videos.py is called {', '.join(unknown)}")
+            self.env.note_dependency(__file__)  # so that a change of the table makes the page again
             return [nodes.raw("", clips(names, "../" * self.env.docname.count("/")), format="html")]
 
     app.add_directive("clips", Clips)
