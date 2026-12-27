@@ -301,9 +301,9 @@ folders named on the command line. Without a `name:`, a project is named like it
 For a policy to compare with a base run, use a [scenario](scenarios.md) instead: it changes coefficients the same way and
 keeps the base's households and seed.
 
-Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
-the project replaces and the files it adds and the steps it changes, and say when a file is the same as the one it
-replaces ("delete it"). `choicegraph config PROJECT` prints every resolved value with the
+Nothing is replaced silently. `lint` lists the chain, and says when a file is the same as the one it replaces ("delete it") and when nothing
+reads it, as with a misspelt name. `lint --verbose` and the first lines of a run's `run.log` also list each file the project replaces, the files it
+adds and the steps it changes. `choicegraph config PROJECT` prints every resolved value with the
 project.yaml (or local.yaml, or `--option`) it came from, without running anything. A saved
 run's `config/` holds the resolved project.yaml (no `extends:`), the resolved constants.yaml and each package file as it
 was used, and run.json lists the chain, so a run opens without its parents. Data and inputs are

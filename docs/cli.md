@@ -110,8 +110,9 @@ hold, and what each model's [compiled kernel](models/spec.md) is given from NumP
 see before a run that NumPy will compute its utilities.
 
 Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of `run:`
-runs is a problem, and a coefficient row that no term reads is a note. So is a spec that no step reads in a project that
-`extends:` another, such as a copy with a misspelt name, and a scheduling model with no
+runs is a problem, and a coefficient row that no term reads is a note. So is a spec or a CSV of coefficients that nothing reads in a
+project that `extends:` another, such as a copy with a misspelt name or in another folder, a folder of `packages/` with nearly the name of a package
+that runs, and a scheduling model with no
 [`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
 
 A project that `extends:` another starts with the chain, and with `--verbose` the files it replaces and adds

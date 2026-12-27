@@ -64,6 +64,8 @@ can change between releases, and no compatibility shims are kept.
 - **`coefficients:` in `project.yaml` or a scenario reaches every model that reads the CSV, from whatever folder.** A logsum spec in a folder or a package
   of its own that names the CSV as `../tour_mode_choice.csv` kept the old values without a word. A model whose CSV is in a folder below was
   refused with "there is no coefficients file", and now takes changes too. A value that the CSV beside it (`file:`) gives as well is refused.
+- **`choicegraph lint` names a CSV of coefficients that nothing reads and a misspelt folder of `packages/`** in a project that `extends:` another, with the
+  name it was probably meant to have. Such a copy (`tour_mode_choce.csv`, `packages/activitysm/`) changed nothing, and lint said that all was well.
 
 ## 0.3.1 (2026-12-27)
 
