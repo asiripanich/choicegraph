@@ -140,6 +140,18 @@ def test_the_census_is_brought_to_the_people_of_today(scripts):
     assert homes[0] == pytest.approx(110)
 
 
+def test_the_cars_of_homes_are_those_of_the_census_where_the_homes_are_now(scripts):
+    """Two suburbs of 100 homes in the census: nobody owns a car in one, and everyone two in the other, which has grown."""
+    import census
+
+    zones = pl.DataFrame({"zone_id": [1, 2, 3], "sa2": [10, 20, 20]})
+    counted = pl.DataFrame({"zone_id": [1, 2, 3]} | {c: [0, 0, 0] for c in census.CARS})
+    counted = counted.with_columns(cars_0=pl.Series([100, 0, 0]), cars_2=pl.Series([0, 100, 0]))
+    homes = pl.DataFrame({"home_zone_id": [1] * 100 + [2] * 100 + [3] * 200})  # nobody lived in zone 3 yet
+    made = census.cars(zones, counted, homes)
+    assert dict(made.iter_rows()) == pytest.approx({0: 0.25, 1: 0, 2: 0.75, 3: 0, 4: 0})
+
+
 def test_people_leave_the_car_at_a_station_near_home(scripts):
     """Home, a station 10 minutes from it, and one in the city, 30 minutes by car and 5 more on board from where they are going."""
     pytest.importorskip("aequilibrae")
