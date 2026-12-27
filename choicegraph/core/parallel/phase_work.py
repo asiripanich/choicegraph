@@ -28,6 +28,7 @@ from ..project import Project
 from ..saved import runs
 from ..saved.resume import Made
 from ..steps.team import Carried, Team
+from ..world import groups
 from ..world.layout import Layout, block_saves, shared_saves
 from ..world.links import partitioned_entities
 from .block_plan import Plan
@@ -73,6 +74,19 @@ def _result(project: Project, logged: int = 0) -> PhaseResult:
     )
 
 
+def _households(project: Project) -> int:
+    """The households of the run, of which each process of the shared phase holds a share."""
+    held = project.world._rows.get(HOUSEHOLDS)
+    return int(project._team.sum("households", 0 if held is None else held.height))
+
+
+def _save(project: Project, where: Path, job: Job) -> None:
+    """Save what the shared phase made, for the blocks to load their shares of, with the households that go together."""
+    project.world._groups = groups.find(project.world)
+    groups.check_blocks(project.world, job.blocks, _households(project))
+    project.save(where, final=False)
+
+
 def together(results: list[PhaseResult]) -> PhaseResult:
     """What one process that held every household would give back, of processes that held a share each: counts add up,
     and the rest is the same in every one of them."""
@@ -105,9 +119,11 @@ def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
     )
     _watched(project, job).warm = job.warm
     project.log._stream_to(where / "log")
+    project.world._groups = groups.find(project.world)
+    groups.check_blocks(project.world, job.blocks, _households(project))  # before any model runs
     project._skip.total()  # worked out before any household is skipped, for the phases after this one
     project._run_to(plan.split.position if plan.loop is None else plan.loop.first, job.mode)
-    project.save(where, final=False)
+    _save(project, where, job)
     if plan.loop is not None:
         project._start_loop(plan.loop)
     return _result(project)
@@ -136,7 +152,7 @@ class SharedPass:
                 project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
         _take_measures(project, self.measures)
         project._run_to(self.stop, loops=False)
-        project.save(where, final=False)
+        _save(project, where, job)
         return _result(project)
 
 

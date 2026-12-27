@@ -105,10 +105,24 @@ What runs where:
 Some steps can't run in blocks, such as one that counts the choices of every household into the zones. `choicegraph lint --blocks`
 names each of them, and why ([what a step of your own may do](models/write-your-own-step.md#5-blocks-and-chunks)).
 
-A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
-such as a lift with a driver and a rider, may be in one block and what it links to in another. With
-`--workers` such a row of an input file stops the run. With `--blocks` or `--memory` the run goes on, and what a step
-reads through the link is empty. Use `--blocks 1` for a project whose models read through one.
+### Links between households
+
+A row goes with one household, the one its first link leads to. It may also link to a row of another household: a person's friend, or the
+rider of a lift beside its driver. **Households that a link joins go to the same block**, so a step reads the same through the link
+as in one piece, also what the friend chose a step before.
+
+```{raw} html
+:file: _generated/showcase/linked-households.html
+```
+
+There is nothing to set. A run that can't keep such households together stops and names the link:
+
+| what | when it stops | what to do |
+|---|---|---|
+| the links join so many households that one block would hold over 1.5 times its share (and over 1,000 households), such as friends of friends across the whole region | before the first model; for links that a step makes, before the blocks | `--blocks 1` |
+| a step links to a person that its process does not hold: a step in the blocks, or in a shared phase that `--workers` spreads over several processes | at that step | `--blocks 1` |
+
+With `--workers`, each process then reads the input tables of all the households before it keeps its share.
 
 With `--workers`, a run also stops when persons of several households move to one new household (a care home, say) before
 the blocks: each process holds some of the movers, and the household is in one block. `--blocks 1` runs the project in one

@@ -102,11 +102,12 @@ The first two rows are the [v0.1.0 benchmark](performance.md#v0-1-0-benchmark), 
 
 ## Known faults
 
-One fault is known to be open in 0.3 and to give no message. Version 0.4 is for repairs.
+One fault is known to be open and to give no message. It changes no result of a run, only what the browser app says of one. Version 0.4 is for
+repairs.
 
-- **A link to a person of another household, in blocks.** With `--blocks` or `--memory`, what a step reads through a
-  link to a person of another household, such as a friend or a driver, can be empty. Use `--blocks 1` for a project
-  whose models read through one ([more](workers-memory-chunks.md)).
+- **A link to a person of another household, in the browser app.** [Households](ui.md#households) and
+  [What people could choose](ui.md#what-people-could-choose) read some households of a run at a time. A column of `entities.yaml` that reads through a link
+  to a person of another household, such as a friend, can be empty there, and so the reasons that go by it are wrong. `choicegraph explain` reads every household.
 
 ## Not yet
 

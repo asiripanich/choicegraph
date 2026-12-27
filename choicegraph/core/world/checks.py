@@ -103,15 +103,8 @@ def problems(world: World, elsewhere: Mapping[str, pl.Series] | None = None) -> 
         for side, entity in (("source", link.source), ("target", link.target)):
             ids = snap.raw(entity)[decl.entities[entity].key]
             lost = rows.filter(~pl.col(side).is_in(ids.implode()))
-            if lost.height and elsewhere and entity in elsewhere:
-                there = lost[side].is_in(elsewhere[entity].implode())
-                if side == "target" and there.any():
-                    errors.append(
-                        f"{link.id}: {_rows(int(there.sum()))} {'lead' if there.sum() > 1 else 'leads'} to {entity} of "
-                        f"another household, which another process holds, e.g. {decl.entities[link.source].key} "
-                        f"{_some(lost['source'].filter(there))}: run the project in one piece, with --blocks 1"
-                    )
-                lost = lost.filter(~there)
+            if side == "source" and lost.height and elsewhere and entity in elsewhere:
+                lost = lost.filter(~pl.col(side).is_in(elsewhere[entity].implode()))
             if lost.height and side == "target":
                 errors.append(
                     f"{link.id}: {_rows(lost.height)} {'point' if lost.height > 1 else 'points'} to {entity} that "

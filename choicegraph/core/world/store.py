@@ -41,6 +41,7 @@ from ...rng import RandomStreams
 from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
 from ..packages.depends import ALL, Names, stored
 from ..tables.stack import is_empty, mixes, sort_of
+from . import groups
 from .catalog import SkimCatalog, SkimSource
 from .snapshot import Snapshot
 
@@ -235,6 +236,8 @@ class World:
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
         self._slice: tuple[int, int] | None = None  # (block, blocks): this world holds one share of the households
+        self._groups = groups.Groups()  # the households that links join, which are in one share
+        self._linked: set[str] = set()  # the links set since a step began (Project._run_logged)
         self._share: dict[str, np.ndarray] | None = None  # table -> keys of its rows in that share, when loaded as one
 
     # ---------------------------------------------------------------- skims
@@ -280,8 +283,10 @@ class World:
         return self._block_of(keys, share[1]) == share[0]
 
     def _block_of(self, households: np.ndarray, blocks: int) -> np.ndarray:
-        """Which of this many blocks each of these households goes to."""
-        return np.minimum((self.draw("slice", households) * blocks).astype(np.int64), blocks - 1)
+        """Which of this many blocks each of these households goes to: those that links join, to one."""
+        leaders = self._groups.leaders(households)
+        drawn = np.minimum((self.draw("slice", leaders) * blocks).astype(np.int64), blocks - 1)
+        return np.where(leaders == groups.NOBODY, 0, drawn)
 
     def sample(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
         """The rows of an input table that a run uses, for an input adapter, and in a run in blocks
@@ -626,6 +631,7 @@ class World:
             raise DataError(f"link {name}: {len(sources)} sources but {len(targets)} targets")
         if not len(sources):
             return
+        self._linked.add(name)
         key = self._entity(decl.source).key
         if decl.many:
             have = self._rows.get(decl.source)
@@ -734,6 +740,7 @@ class World:
                 else:
                     reuse.table(kind, name, df, folder / kind / f"{name}.parquet", f"{kind}/{name}.parquet")
         (folder / "keys.json").write_text(json.dumps(self._max_key), encoding="utf-8")
+        self._groups.save(folder)
 
     @classmethod
     def load(
@@ -765,6 +772,7 @@ class World:
 
             world._slice = slice
             if slice is not None:
+                world._groups = groups.read(saves or [folder])
                 keep = share_keys(folder, decl, world._in_slice, slice, saves)
             else:  # as a block that is not the first, which has the rows of no household too
                 keep = share_keys(folder, decl, lambda keys, _: np.isin(keys, list(households or ())), (1, 2))

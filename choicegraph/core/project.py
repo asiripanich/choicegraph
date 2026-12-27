@@ -89,6 +89,7 @@ from .steps.team import ALONE, BlockTeam, Carried, Team
 from .tables.matrices import OdMatrices
 from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
+from .world import groups
 from .world.catalog import build_catalog
 from .world.checks import check_inputs, check_needed, empty_links
 from .world.inputs import (
@@ -252,18 +253,20 @@ class Project:
         if build:
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
                 self.world.skim_catalog.refresh()
-            whole = set(self.packages) == set(decl.packages)
-            left = LeftOut()
-            if decl.inputs:
-                left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders)
-            # the tables the models' specs name under files: (alternatives files)
-            read_model_files(self.world, model_files(self._specs()), whole=whole)
-            self.world._numbered = None if team.alone else {}
-            self._fill(self.world, left)
+            nothing = self.world._checkpoint()
+            left = self._load_tables()
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
             empty = empty_links(self.world)
             elsewhere = keep_share(self.world, left)
+            if not team.alone and any(team.gather("links between households", bool(groups.leading_out(self.world)))):
+                # whose households go together is known from the tables of all of them: load those, then take the share
+                self.world._restore(nothing)
+                share, self.world._slice = self.world._slice, None
+                left = self._load_tables()
+                empty = empty_links(self.world)
+                self.world._groups, self.world._slice = groups.find(self.world), share
+                elsewhere = keep_share(self.world, left)
             if decl.data and not team.alone:
                 check_numbered(self.world, decl.data, team.gather)
                 self.world._numbered = None
@@ -273,6 +276,17 @@ class Project:
                 check_inputs(self.world, elsewhere, empty)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
                 check_needed(self.world, self.graph, self._team.gather)
+
+    def _load_tables(self) -> LeftOut:
+        """Fill the world with the tables of the inputs, and say which of their rows were left out."""
+        decl, left, whole = self.decl, LeftOut(), set(self.packages) == set(self.decl.packages)
+        if decl.inputs:
+            left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders)
+        # the tables the models' specs name under files: (alternatives files)
+        read_model_files(self.world, model_files(self._specs()), whole=whole)
+        self.world._numbered = None if self._team.alone else {}
+        self._fill(self.world, left)
+        return left
 
     def _fill(self, world: World, left: LeftOut) -> None:
         """Fill `world` with what the project's data: function makes, if it names one. left: gets the households that the
@@ -750,8 +764,11 @@ class Project:
             collecting(self._kernels_required) as engines,
             noting_all_at_once() as reasons,
         ):
+            self.world._linked.clear()
             try:
                 result = self._run_step(pkg, step, mode)
+                if self.world._slice is not None and self.world._slice[1] > 1:
+                    groups.check_links(self.world, self.world._linked, f"{pkg.name}.{step.label}")
             finally:
                 self.world._keep_derived(self._step_reads.wanted(step, plan, after=True))
             if result is not None:

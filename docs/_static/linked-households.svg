@@ -1,0 +1,40 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 236" role="img" aria-label="Six households and two blocks. A person of household B has a friend in household E, so B and E go to the same block, block 2, where the friend's age and choices are there to read. The other households, A, C, D and F, go to a block each on their own: A and D to block 1, C and F to block 2.">
+  <defs><marker id="cg-lhhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="10" y="16" width="340" height="160" rx="10"/>
+  <text class="cg-name" x="26" y="42">The households</text>
+  <rect x="34" y="60" width="72" height="38" rx="6" style="fill: var(--cg-rest)"/>
+  <text class="cg-name" x="70" y="84" text-anchor="middle">A</text>
+  <rect class="cg-cmd" x="144" y="60" width="72" height="38" rx="6"/>
+  <text class="cg-name" x="180" y="84" text-anchor="middle">B</text>
+  <rect x="254" y="60" width="72" height="38" rx="6" style="fill: var(--cg-rest)"/>
+  <text class="cg-name" x="290" y="84" text-anchor="middle">C</text>
+  <rect x="34" y="122" width="72" height="38" rx="6" style="fill: var(--cg-rest)"/>
+  <text class="cg-name" x="70" y="146" text-anchor="middle">D</text>
+  <rect class="cg-cmd" x="144" y="122" width="72" height="38" rx="6"/>
+  <text class="cg-name" x="180" y="146" text-anchor="middle">E</text>
+  <rect x="254" y="122" width="72" height="38" rx="6" style="fill: var(--cg-rest)"/>
+  <text class="cg-name" x="290" y="146" text-anchor="middle">F</text>
+  <path class="cg-arrow" d="M180,98 L180,120" marker-end="url(#cg-lhhead)"/>
+  <text class="cg-sub" x="190" y="114">friend</text>
+  <text class="cg-sub" x="26" y="202">a person of B has a friend in E</text>
+  <path class="cg-arrow" d="M350,96 L428,96" marker-end="url(#cg-lhhead)"/>
+  <rect class="cg-box" x="432" y="16" width="184" height="160" rx="10"/>
+  <text class="cg-name" x="448" y="42">Block 1</text>
+  <rect x="488" y="60" width="72" height="38" rx="6" style="fill: var(--cg-rest)"/>
+  <text class="cg-name" x="524" y="84" text-anchor="middle">A</text>
+  <rect x="488" y="122" width="72" height="38" rx="6" style="fill: var(--cg-rest)"/>
+  <text class="cg-name" x="524" y="146" text-anchor="middle">D</text>
+  <rect class="cg-box" x="636" y="16" width="214" height="160" rx="10"/>
+  <text class="cg-name" x="652" y="42">Block 2</text>
+  <rect class="cg-cmd" x="658" y="60" width="72" height="38" rx="6"/>
+  <text class="cg-name" x="694" y="84" text-anchor="middle">B</text>
+  <rect class="cg-cmd" x="658" y="122" width="72" height="38" rx="6"/>
+  <text class="cg-name" x="694" y="146" text-anchor="middle">E</text>
+  <path class="cg-arrow" d="M694,98 L694,120" marker-end="url(#cg-lhhead)"/>
+  <rect x="754" y="60" width="72" height="38" rx="6" style="fill: var(--cg-rest)"/>
+  <text class="cg-name" x="790" y="84" text-anchor="middle">C</text>
+  <rect x="754" y="122" width="72" height="38" rx="6" style="fill: var(--cg-rest)"/>
+  <text class="cg-name" x="790" y="146" text-anchor="middle">F</text>
+  <text class="cg-sub" x="432" y="202">B and E go to one block, where all that is read of the</text>
+  <text class="cg-sub" x="432" y="219">friend is there: age, workplace, the mode just chosen</text>
+</svg>

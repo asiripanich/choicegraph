@@ -5,6 +5,12 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A run in blocks reads the same through a link to another household as a run in one piece.** With `--blocks`, `--memory` or `--workers`, what a step
+  read of a friend or of a lift's driver was empty, with no message, when that household was in another block, and `--workers` stopped at such a link in
+  an input file. Households that a link joins now go to the same block. A run that would need nearly every household in one block, or a step in a block
+  that links to a person of another one, stops and names the link ([Links between households](docs/workers-memory-chunks.md#links-between-households)).
+  Results of such projects can change; those of the shipped starters do not, as their links stay inside a household.
+- **`write_tables` fills the columns read through such a link** also when it writes the households in several chunks. They were empty for a person whose friend was in another chunk.
 - **`map:` in `project.yaml` reads the zones' shapes from a shapefile, GeoPackage or GeoParquet file too**, beside GeoJSON, in degrees or in the metres or
   feet of a flat map. GDAL is not needed. `layer:` under `map:` names the layer of a GeoPackage that has several. A file that says no coordinate
   system, or is of another kind, gets a clear message ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).

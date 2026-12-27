@@ -329,6 +329,8 @@ work. What the phases already over leave to the next is `Carried` (`core/steps/t
 - A household goes to a block by a keyed draw, `World._in_slice`: the households `inputs:` fills take their share in `load_inputs`, an adapter
   by calling `world.sample("households", ...)`. A household and everything linked to it (`links.partitioned_entities`) is in one block, and a
   row of such a table that belongs to no household is in the first; other tables are whole in every block.
+- Households that a link joins (`persons.friend`) go to one block: `core/world/groups.py` finds them from the links, `World._block_of` draws the block of their
+  leader, and a save of the shared phase keeps them in `groups.parquet`. Ask `World._in_slice` whose block a household is in, never the draw itself.
 - **shared** (`phase_work.shared`) runs every household together, up to the last step where households meet inside the step (`Kind.meets`,
   `ExtensionStep.meets`, or `shadow_pricing:` on a choice among entities), and the steps at the start that touch no household table. With `--workers N` it is a team of N
   processes (`processes.run_team`): each holds a keyed share, the hub adds up `team.sum`/`gather`/`once` and the zone counts of shadow prices, and

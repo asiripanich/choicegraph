@@ -51,9 +51,10 @@ trips:
 The households are dealt out in chunks of `chunk_mb` (default 256 MB of working memory), the derived columns and link hops are
 worked out for one chunk at a time, and each chunk is written before the next is made, so a table is never held whole.
 The exception is a table with a column worked out from the rows of other households, such as the number of homes in the
-zone: it is worked out whole, as those may be in another chunk. What a row reads of a person of another household, through a link
-such as `persons.friend`, is empty when that household is in another chunk: a `chunk_mb` that holds every household at once fills it.
+zone: it is worked out whole, as those may be in another chunk. Households that a link such as `persons.friend` joins are in one chunk,
+which may then be larger than the others.
 In a run in blocks (`--blocks`, `--workers`) every block writes its own households' files in the blocks phase, and the combine phase puts the files one
-after another; a table of no household (zones) is written once. Rows are in key order within a block, not across blocks.
+after another; a table of no household (zones) is written once. Rows are in key order within a block, not across blocks, and
+within a chunk where a link joins households.
 
 `choicegraph lint` reports a table that is not declared, a column the table does not have and a link hop that does not follow the links.

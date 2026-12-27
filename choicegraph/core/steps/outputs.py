@@ -50,6 +50,7 @@ from ..packages.depends import read_by, stored
 from ..reporting.progress import counted
 from ..tables import expr as cexpr
 from ..tables.stack import stack_files
+from ..world.groups import find
 from ..world.layout import Layout
 from ..world.links import household_links
 
@@ -228,9 +229,13 @@ def household_chunks(project: Project, chunk_mb: float) -> Chunks:
     n = max(1, -(-homes.len() // per))
     if n == 1:
         return Chunks(1)
+    keys = homes.to_numpy()
+    leaders = find(project.world).leaders(keys)  # those that a link joins are in one chunk, where it leads somewhere
+    order = np.lexsort((keys, leaders))
+    group = np.searchsorted(leaders[order], leaders[order])  # the place of the first of each one's group
     chunk = np.empty(homes.len(), dtype=np.int32)
-    chunk[np.argsort(homes.to_numpy(), kind="stable")] = np.arange(homes.len()) // per
-    out = Chunks(n, {HOUSEHOLDS: chunk})
+    chunk[order] = np.unique(group // per, return_inverse=True)[1]
+    out = Chunks(int(np.max(chunk)) + 1, {HOUSEHOLDS: chunk})
 
     for entity, whose in links.items():
         if f"entity:{entity}" in held:  # rows were added to it

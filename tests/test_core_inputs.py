@@ -256,12 +256,8 @@ def test_a_person_whose_car_an_adapter_leaves_out_goes_with_it(tmp_path, sample,
     found = held.filter(pl.col("household").is_in([4, 9])).select("person_id", "car").rows()
     assert found == [(4, 4), (N + 4, None if sample else 50), (N + 9, None)]
     if not sample:  # the car of a household that another process holds
-        with pytest.raises(
-            DataError, match=rf"persons.car: 1 row leads to cars of another household.*person_id {N + 4}: .*--blocks 1"
-        ):
-            each_process(tmp_path)
-        return
-    parts = pl.concat([rows(part, "persons").drop("age") for part in each_process(tmp_path, sample=sample)])
+        assert_shares_hold_what_links_lead_to(each_process(tmp_path, joined=True), "persons", "car", "cars")
+    parts = pl.concat([rows(part, "persons").drop("age") for part in each_process(tmp_path, not sample, sample=sample)])
     assert parts.sort("person_id").equals(held)
 
 
@@ -310,15 +306,31 @@ def test_a_row_without_its_first_link_is_in_the_share_that_its_other_link_leads_
 
 
 class OneOf(Team):
-    """One of the processes that share the households, which hears nothing of the others."""
+    """One of the processes that share the households, which hears nothing of the others, but whether a row of any of them
+    leads to one of another (joined)."""
 
-    def __init__(self, rank, size):
-        self.rank, self.size = rank, size
+    def __init__(self, rank, size, joined=False):
+        self.rank, self.size, self.joined = rank, size, joined
+
+    def gather(self, what, value):
+        return [self.joined if what == "links between households" else value]
 
 
-def each_process(root, **options):
+def each_process(root, joined=False, **options):
     """The project as each of three processes that share the households opens it."""
-    return [Project(ProjectDecl.load(root), None, options, team=OneOf(rank, 3)) for rank in range(3)]
+    return [Project(ProjectDecl.load(root), None, options, team=OneOf(rank, 3, joined)) for rank in range(3)]
+
+
+def assert_shares_hold_what_links_lead_to(parts, table, link, target):
+    """Every row is in one process, with its links, and so is the row that each of its links leads to."""
+    key = parts[0].declarations.entities[target].key
+    for part in parts:
+        held = rows(part, table)
+        assert set(held[link].drop_nulls()) <= set(rows(part, target)[key])
+    one = choicegraph.open(parts[0].decl.root)
+    for name in {table, target, "households", "persons"}:
+        every = [row for part in parts for row in rows(part, name).rows()]
+        assert sorted(every, key=str) == sorted(rows(one, name).rows(), key=str), name
 
 
 def test_a_key_that_a_file_has_twice_stops_every_process_as_the_tables_load(tmp_path):
@@ -332,8 +344,8 @@ def test_a_key_that_a_file_has_twice_stops_every_process_as_the_tables_load(tmp_
 
 
 @pytest.mark.parametrize("table, link", [("lifts", "rider"), ("visits", "guest")])
-def test_a_row_of_two_households_that_two_processes_hold_stops_the_run(tmp_path, table, link):
-    """It is in the process of the first, and what its other link leads to is missing there."""
+def test_two_households_that_a_row_joins_are_in_one_process(tmp_path, table, link):
+    """Their keyed draws would put them in two, and what the row's other link leads to would be missing."""
     with_two_links(tmp_path, [2, 3, 4, 5, 6])
     other = "visits" if table == "lifts" else "lifts"
     settings = tmp_path / "project.yaml"
@@ -341,14 +353,13 @@ def test_a_row_of_two_households_that_two_processes_hold_stops_the_run(tmp_path,
     one = rows(choicegraph.open(tmp_path), table)
     assert one.height == 5 and one[link].null_count() == 0
     target = "persons" if table == "lifts" else "households"
-    with pytest.raises(
-        DataError, match=rf"{table}\.{link}: \d rows? leads? to {target} of another household, .* --blocks 1"
-    ):
-        each_process(tmp_path)
+    parts = each_process(tmp_path, joined=True)
+    assert_shares_hold_what_links_lead_to(parts, table, link, target)
+    assert sorted(rows(part, table).height for part in parts) == [0, 0, 5]  # each joins the next to the one before
 
 
 @pytest.mark.parametrize("own", [False, True])
-def test_a_row_of_two_households_that_a_data_function_makes_stops_the_run_too(tmp_path, own):
+def test_two_households_that_a_row_of_a_data_function_joins_are_in_one_process(tmp_path, own):
     """Also by a link from a table to itself."""
     project(tmp_path, more="data: data.py:build\n")
     link = "bikes.same_as" if own else "bikes.lender"
@@ -356,15 +367,13 @@ def test_a_row_of_two_households_that_a_data_function_makes_stops_the_run_too(tm
     (tmp_path / "packages" / "base" / "entities.yaml").write_text(ENTITIES + more)
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\n\ndef build(world, **_):\n"
-        f"    ids = pl.Series('bike_id', range(1, {N}))\n"
-        f"    links = {{'person': ids, '{link[6:]}': ids + 1 - ids // {N - 1}}}\n"
+        f"    ids = pl.Series('bike_id', range(1, {N}))\n"  # of households 1, 2, ...: each odd one with the one after it
+        f"    links = {{'person': ids, '{link[6:]}': ids + ids % 2 - ids // {N - 1}}}\n"
         "    world.add_rows('bikes', pl.DataFrame([ids]), links)\n"
     )
     assert rows(choicegraph.open(tmp_path), "bikes").height == N - 1
-    with pytest.raises(
-        DataError, match=rf"{link}: \d+ rows lead to {'bikes' if own else 'persons'} of another household"
-    ):
-        each_process(tmp_path)
+    parts = each_process(tmp_path, joined=True)
+    assert_shares_hold_what_links_lead_to(parts, "bikes", link[6:], "bikes" if own else "persons")
 
 
 BIKES = """import polars as pl
