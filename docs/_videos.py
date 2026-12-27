@@ -166,10 +166,10 @@ VIDEOS = (
     Video(
         "can-you-trust",
         "Can you trust a calibrated number?",
-        "1:42",
+        "1:50",
         "calibration",
         "Every target can be met and a number still be wrong. A calibration now says how far off each could be, and fits closer.",
-        commit="cbf073d4b23a92ceac5d7e137ea49aa2539a7b5e",
+        commit="7977e94330e060379548d2f99d7f0fe0cbc99644",
         section="#does-anything-hold-this-shift",
     ),
     Video(
