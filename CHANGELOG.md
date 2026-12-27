@@ -93,6 +93,7 @@ can change between releases, and no compatibility shims are kept.
   GeoPandas' `to_json` gives the rows were taken for the zones' own. The app now says which property has them.
 - **A zone that was deleted from a shapefile in an editor is no longer drawn.** The editor leaves its old shape in the file with a mark, which was not looked at. A
   column with a name such as `NÚMERO` is found too when the file is not in UTF-8.
+- **Lint says when a GeoJSON file for `map:` is not in degrees**, as its map has no scale then.
 
 ## 0.3.1 (2026-12-27)
 

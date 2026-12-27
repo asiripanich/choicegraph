@@ -132,19 +132,30 @@ def _of_geometry(geometry: Any) -> list[Ring]:
 def _look_geojson(file: Path, layer: str | None) -> Look:
     with file.open(encoding="utf-8", errors="replace") as f:
         text = f.read(_LOOK)
-    names, numbered = None, None
+    names, first = None, None
     decoder = json.JSONDecoder()
-    first = re.compile(r'"properties"\s*:\s*(?=\{)').search(text, max(text.find('"features"'), 0))
+    said = re.compile(r'"properties"\s*:\s*(?=\{)').search(text, max(text.find('"features"'), 0))
     shape = re.compile(r'"features"\s*:\s*\[\s*(?=\{)').search(text)
     try:
-        names = None if first is None else list(decoder.raw_decode(text, first.end())[0])
+        names = None if said is None else list(decoder.raw_decode(text, said.end())[0])
     except ValueError:  # it goes on after what was read
         pass
     try:
-        numbered = None if shape is None else decoder.raw_decode(text, shape.end())[0].get("id") is not None
+        first = None if shape is None else decoder.raw_decode(text, shape.end())[0]
     except ValueError:
         pass
-    return Look(names, numbered)
+    flat = first is not None and _beyond_degrees(first.get("geometry"))
+    without = "it is not in degrees, as GeoJSON is meant to be" if flat else ""
+    return Look(names, None if first is None else first.get("id") is not None, without)
+
+
+def _beyond_degrees(geometry: Any) -> bool:
+    """Whether a shape of a GeoJSON file is on a flat map."""
+    try:
+        points = [point for line, _ in _of_geometry(geometry) for point in line]
+        return any(abs(point[0]) > 180 or abs(point[1]) > 90 for point in points)
+    except (TypeError, IndexError):  # no shape that can be drawn, which is said where it is
+        return False
 
 
 # ---------------------------------------------------------------------- shapefile

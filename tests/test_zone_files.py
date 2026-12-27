@@ -356,6 +356,13 @@ def test_lint_says_what_is_wrong_with_the_file(tmp_path):
     assert notes("zones.shp") == notes("zones.parquet") == notes("zones.gpkg", ", layer: b") == []
     [note] = notes("flat.shp")
     assert note.startswith("map: inputs/flat.shp may be drawn without a scale: flat.prj, which says in which coord")
+    geojson(tmp_path / "metres.geojson", zones(500_000.0, 5_000_000.0, 1000.0))
+    geojson(tmp_path / "degrees.geojson", zones())
+    assert notes("metres.geojson") == [
+        "map: inputs/metres.geojson may be drawn without a scale: it is not in degrees, as GeoJSON is meant to be. "
+        "Shapes in degrees are drawn right"
+    ]
+    assert notes("degrees.geojson") == []
     [note] = notes("zones.gpkg")
     assert note.startswith("map: inputs/zones.gpkg has 2 layers: a, b. Say under map:")
     [note] = notes("zones.kml")
