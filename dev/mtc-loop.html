@@ -502,8 +502,8 @@ saved run, so you can ask as many questions as you like without running again.</
 <h2>Before you start<a class="headerlink" href="#before-you-start" title="Link to this heading">¶</a></h2>
 <p>You need Python 3.11 or newer, a clone of the repository and AequilibraE (on a Mac, first <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code>, see
 <a class="reference internal" href="install.html#road-assignment"><span class="std std-ref">install</span></a>). One script then downloads ActivitySim's data (1.0 GB, checked against
-ActivitySim's own fingerprints, and once only) and MTC's road network (11 MB; it is not in this repository because its
-source states no licence), draws the households and writes the project:</p>
+ActivitySim's own fingerprints, and once only), MTC's road and transit networks (14 MB) and the shapes of its zones (3 MB; none of MTC's files is in this
+repository, because their source states no licence), draws the households and writes the project:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
 </pre></div>
@@ -602,6 +602,10 @@ extension), the road network's files under <code class="docutils literal notrans
 <span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/links</span><span class="p p-Indicator">,</span><span class="nt"> python</span><span class="p">:</span><span class="w"> </span><span class="nv">adapters.py</span><span class="p p-Indicator">:</span><span class="nv">region_links</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">transit_segments</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/transit_segments</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">walk_links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/walk_links</span><span class="p p-Indicator">}</span>
+<span class="nt">map</span><span class="p">:</span><span class="w">                             </span><span class="c1"># what the maps of `choicegraph ui` draw; no run reads it</span>
+<span class="w">  </span><span class="nt">zones</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">inputs/zones.geojson</span>
+<span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zone_id</span>
+<span class="w">  </span><span class="nt">credit</span><span class="p">:</span><span class="w"> </span><span class="s">"Zones:</span><span class="nv"> </span><span class="s">Metropolitan</span><span class="nv"> </span><span class="s">Transportation</span><span class="nv"> </span><span class="s">Commission"</span>
 <span class="nt">fetch</span><span class="p">:</span><span class="w">                           </span><span class="c1"># shown when a file is not there, beside the starter's for its data</span>
 <span class="w">  </span><span class="nt">the roads</span><span class="p">:</span><span class="w">                     </span><span class="c1"># 11 MB</span>
 <span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/links</span><span class="p p-Indicator">]</span>
@@ -609,6 +613,9 @@ extension), the road network's files under <code class="docutils literal notrans
 <span class="w">  </span><span class="nt">the transit lines</span><span class="p">:</span><span class="w">             </span><span class="c1"># 3 MB</span>
 <span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/transit_segments</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network/walk_links</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../benchmarks/aequilibrae/transit.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/network"</span>
+<span class="w">  </span><span class="nt">the shapes of the zones</span><span class="p">:</span><span class="w">       </span><span class="c1"># 3 MB</span>
+<span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">zones.geojson</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../benchmarks/aequilibrae/zone_shapes.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/zones.geojson"</span>
 <span class="nt">save</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">reasons</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">72220</span><span class="p p-Indicator">]}</span><span class="w">   </span><span class="c1"># for the docs' `choicegraph explain` example</span>
 </pre></div>
@@ -1447,7 +1454,7 @@ network with one <code class="docutils literal notranslate"><span class="pre">bp
 <h2>The small version<a class="headerlink" href="#the-small-version" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
-4.7 MB of data and 14 MB for the roads and transit lines, takes a little over a minute on 4 cores once its kernels are
+4.7 MB of data and 17 MB for the roads, the transit lines and the shapes of the zones, takes a little over a minute on 4 cores once its kernels are
 compiled, peaks near 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
 shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small">README</a> has the commands, and
