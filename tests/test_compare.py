@@ -196,11 +196,12 @@ def test_labels_name_the_same_rows_though_one_run_has_one_more(city, labels, nam
         assert [(line[1], line[-2]) for line in printed] == [(str(k), f"{c:+.1f}") for k, c in zip(named, change)]
 
 
-@pytest.mark.parametrize(("labels", "named"), LABELS.values(), ids=LABELS.keys())
-def test_labels_name_the_same_rows_in_every_seed(city, labels, named):
+@pytest.mark.parametrize("kind", ["leading and trailing zeros", "fractions"])
+def test_labels_name_the_same_rows_in_every_seed(city, kind):
     """Only the scenario's second seed has the last label, so the first pair's tables hold none of it."""
     from choicegraph.core.saved import seeds
 
+    labels, named = LABELS[kind]
     for name, once in (("many", "base"), ("other", "short_walks")):
         record = seeds.Record(city / "runs" / name, city, name, None, [42, 43])
         for seed in (42, 43):

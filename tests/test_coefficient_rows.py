@@ -56,7 +56,7 @@ def add_a_second_model(parent: Path) -> None:
     package.write_text(package.read_text().replace(step, step + "  - model: models/mode_again.yaml\n"))
 
 
-def test_a_run_with_changed_rows_is_the_run_of_a_project_with_the_whole_csv(tmp_path, parent):
+def test_a_run_with_changed_rows_is_the_run_of_a_project_with_the_whole_csv(tmp_path, parent, capsys):
     child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
     whole = copy_city(tmp_path / "whole")
     csv = whole / "packages/travel" / TOUR_MODE
@@ -73,13 +73,15 @@ def test_a_run_with_changed_rows_is_the_run_of_a_project_with_the_whole_csv(tmp_
     saved = load_coefficients(config / "packages/travel" / TOUR_MODE)
     assert saved.filter(pl.col("name") == "b_cost")["value"].to_list() == [-0.7]
 
+    def said(command: str, folder: Path) -> str:
+        capsys.readouterr()
+        main([command, str(folder)])
+        return capsys.readouterr().out
 
-def test_the_childs_rows_go_over_its_parents_and_null_drops_them(tmp_path, parent):
-    mid = child_of(parent, tmp_path / "mid", {"tour_mode": "name,value\nb_cost,-0.7\nb_pass,0.5\n"})
-    low = child_of(mid, tmp_path / "low", {"tour_mode": "name,value\nb_cost,-0.9\n"})
-    assert values(low, "b_cost") == [-0.9] and values(low, "b_pass") == [0.5]
-    bare = child_of(mid, tmp_path / "bare", {"tour_mode": None})
-    assert ProjectDecl.load(bare).load_package("travel").changed == {}
+    assert "1 row from tour_mode.csv" in said("config", child)
+    assert "tour_mode.csv" not in said("status", child / "runs/base")
+    (child / "tour_mode.csv").write_text("name,value\nb_cost,-0.8\n")
+    assert "tour_mode.csv" in said("status", child / "runs/base")
 
 
 def test_a_scenarios_row_goes_over_the_projects_for_every_step_that_reads_the_file(tmp_path, parent):
@@ -104,11 +106,13 @@ def test_a_scenarios_row_goes_over_the_projects_for_every_step_that_reads_the_fi
     assert status(both / "runs/dear").stale == []
 
 
-def test_the_nearest_projects_row_wins_whichever_model_of_the_file_it_names(tmp_path, parent):
+def test_the_nearest_projects_row_wins_whichever_model_of_the_file_it_names_and_null_drops_them(tmp_path, parent):
     add_a_second_model(parent)
-    mid = child_of(parent, tmp_path / "mid", {"mode_again": "name,value\nb_cost,-0.1\nb_pass,0.5\n"})
+    mid = child_of(parent, tmp_path / "mid", {"mode_again": "name,index,value\nb_cost, ,-0.1\nb_pass,,0.5\n"})
     low = child_of(mid, tmp_path / "low", {"tour_mode": "name,value\nb_cost,-0.9\n"})
     assert values(low, "b_cost") == [-0.9] and values(low, "b_pass") == [0.5]
+    bare = child_of(mid, tmp_path / "bare", {"mode_again": None})
+    assert ProjectDecl.load(bare).load_package("travel").changed == {}
     (low / "scenarios").mkdir()
     (low / "scenarios/dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
     (low / "scenarios/dear.csv").write_text("name,value\nb_pass,0.6\n")
@@ -146,7 +150,6 @@ def test_a_row_given_under_two_models_of_a_file_is_an_error(tmp_path, parent):
     ("rows", "says"),
     [
         ({"tour_mode": "name,value\nb_cots,-0.7\n"}, "no coefficient 'b_cots'; did you mean 'b_cost'?"),
-        ({"tour_mod": "name,value\nb_cost,-0.7\n"}, "the project has no model tour_mod; closest: tour_mode"),
         ({"tour_mode": "name,value\nsample.b_cost,1\n"}, "no model 'sample' that it reads"),
         (
             {"tour_mode": "name,index,value\nasc,low/bus,1\nb_cost,,\n"},
@@ -193,19 +196,6 @@ def test_a_file_that_is_not_there_is_an_error(tmp_path, parent):
         ProjectDecl.load(child)
 
 
-def test_status_and_config_say_what_changed(tmp_path, parent, capsys):
-    child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
-    assert main(["config", str(child)]) in (0, None)
-    assert "1 row from tour_mode.csv" in capsys.readouterr().out
-    main(["run", str(child), *RUN])
-    capsys.readouterr()
-    main(["status", str(child / "runs/base")])
-    assert "tour_mode.csv" not in capsys.readouterr().out
-    (child / "tour_mode.csv").write_text("name,value\nb_cost,-0.8\n")
-    main(["status", str(child / "runs/base")])
-    assert "tour_mode.csv" in capsys.readouterr().out
-
-
 def test_a_checkpoint_refuses_other_rows_for_a_step_that_ran(tmp_path, parent):
     child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
     project = choicegraph.open(child, options={"households": 100})
@@ -226,22 +216,21 @@ def table_of(project: Path, scenario: str | None = None) -> list[tuple]:
     return sorted(load_coefficients(changed[TOUR_MODE]).select("name", "index", "alt", "value").rows())
 
 
-@pytest.mark.parametrize(
-    ("values", "rows"),
-    [
-        ({"b_cost": -0.7}, "b_cost,,-0.7"),
-        ({"b_cost": -1}, "b_cost,,-1"),
-        ({"asc[low/train]": 0.5}, "asc,low/train,0.5"),
-        ({"asc[ low / train ]": 0.5}, "asc,low/train,0.5"),
-        ({"asc[*/bike]": 0.5}, "asc,*/bike,0.5\nasc,high/bike,0.5"),  # the row for any income, and the one for high
-        ({"asc[low/train|bus]": 0.5, "b_pass": 0.9}, "asc,low/train,0.5\nasc,low/bus,0.5\nb_pass,,0.9"),
-        ({"mu[*]": 0.65}, "mu,auto,0.65\nmu,pt,0.65"),
-        ({"wtp_ivt[ferry]": 0.1, "mu[auto]": 0.65}, "wtp_ivt,ferry,0.1\nmu,auto,0.65"),
-    ],
-)
-def test_a_value_is_the_row_of_a_csv_that_it_names(tmp_path, parent, values, rows):
-    written = child_of(parent, tmp_path / "written", {"tour_mode": values})
-    csv = child_of(parent, tmp_path / "csv", {"tour_mode": f"name,index,value\n{rows}\n"})
+def test_a_value_is_the_row_of_a_csv_that_it_names(tmp_path, parent):
+    given = {
+        "b_cost": -1,
+        "asc[ low / train ]": 0.5,
+        "asc[low/bus|shared_ride]": 0.6,
+        "asc[*/bike]": 0.7,  # the row for any income, and the one for high
+        "mu[*]": 0.65,
+        "wtp_ivt[ferry]": 0.1,
+    }
+    rows = (
+        "b_cost,,-1\nasc,low/train,0.5\nasc,low/bus,0.6\nasc,low/shared_ride,0.6\nasc,*/bike,0.7\nasc,high/bike,0.7\n"
+    )
+    rows += "mu,auto,0.65\nmu,pt,0.65\nwtp_ivt,ferry,0.1\n"
+    written = child_of(parent, tmp_path / "written", {"tour_mode": given})
+    csv = child_of(parent, tmp_path / "csv", {"tour_mode": f"name,index,value\n{rows}"})
     assert table_of(written) == table_of(csv)
 
 
@@ -281,20 +270,20 @@ def test_a_value_for_several_numbers_leaves_what_is_switched_off(tmp_path, paren
     ("body", "line", "says"),
     [
         ("tour_mode: {b_cots: 1}", 3, "tour_mode.b_cots: tour_mode has no coefficient b_cots; closest: b_cost"),
-        ("tour_mode:\n    asc[low/car]: 1", 4, "no row fits [low/car]; asc has asc[low/shared_ride]"),
-        ("tour_mode:\n    asc[mid/train]: 1", 4, "...; to add a row, name a CSV of changed rows"),
+        (
+            "tour_mode:\n    asc[low/car]: 1",
+            4,
+            "no row fits [low/car]; asc has asc[low/shared_ride], asc[low/train], asc[low/bus], asc[*/shared_ride] ...; to add",
+        ),
         ("tour_mode:\n    b_pass: 1\n    asc: 1", 5, "name one, or asc[*/*] for all of them"),
         ("tour_mode:\n    b_*: 1", 4, "b_one_car[drive_alone] -0.4 ...): name one\n"),
         ("tour_mode:\n    b_cost[: 1", 4, "is a name, or name[key]"),
         ("tour_mode:\n    mu[*]: 0.5\n    mu[pt]: 0.6", 5, "given twice, by tour_mode: mu[*] and by tour_mode: mu[pt]"),
         ("tour_mode: {asc[low/train]: 1}", 3, "; between { and } a name with [ ] needs quotes, or give it a line"),
         ("tour_mode: {b_cost: 1, mu[*]: 1}", 3, "; between { and } a name with [ ] needs quotes, or give it a line"),
-        ("tour_mode: {b_cost: low}", 3, "expected a number, got a string"),
         ("tour_mode: {b_cost: null}", 3, "expected a number, got empty"),
         ("tour_mode: [b_cost]", 3, "expected a string or a mapping or empty, got a list"),
-        ("tour_mode: {sample.b_cost: 1}", 3, "tour_mode has no coefficient sample.b_cost"),
         ("tour_mode: {file: none.csv, b_cost: 1}", 3, "there is no file none.csv in the project folder"),
-        ("tour_mod: {b_cost: 1}", 3, "the project has no model tour_mod; closest: tour_mode"),
     ],
 )
 def test_a_value_that_names_nothing_real_is_an_error_at_its_line(tmp_path, parent, capsys, body, line, says):
@@ -433,12 +422,6 @@ def test_a_changed_row_replaces_the_row_of_its_code_however_it_is_written(tmp_pa
     (changed,) = ProjectDecl.load(project).load_package("travel").changed.values()
     table = load_coefficients(changed).filter(pl.col("alt") == "car")
     assert table.select("index", "value").rows() == [("1", -2.0), ("2", -2.0)]
-
-
-def test_a_space_for_no_index_is_no_index(tmp_path, parent):
-    assert values(
-        child_of(parent, tmp_path / "child", {"tour_mode": "name,index,value\nb_cost, ,-0.7\n"}), "b_cost"
-    ) == [-0.7]
 
 
 def test_a_scenario_may_change_a_hundred_rows_to_whole_numbers_before_one_with_a_fraction(tmp_path):

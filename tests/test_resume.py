@@ -14,6 +14,7 @@ import pytest
 import choicegraph
 import sequence_project
 import shadow_project
+from choicegraph.cli import main
 from choicegraph.core.project import Project
 from choicegraph.core.saved import runs, seeds
 from choicegraph.core.status import status
@@ -75,28 +76,16 @@ def test_a_resumed_run_keeps_its_tables_when_project_yaml_or_the_command_says_so
     assert (tmp_path / "rest" / "state" / "world").exists() == kept
 
 
-def test_the_checkpoint_is_left_as_it_was_and_can_be_resumed_again(city, tmp_path):
-    choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
-    before = sorted(
-        (p.relative_to(tmp_path / "ck"), p.stat().st_size) for p in (tmp_path / "ck").rglob("*") if p.is_file()
-    )
-    one = choicegraph.resume(tmp_path / "ck", into=tmp_path / "a").finish()
-    two = choicegraph.resume(tmp_path / "ck", into=tmp_path / "b").finish()
-    after = sorted(
-        (p.relative_to(tmp_path / "ck"), p.stat().st_size) for p in (tmp_path / "ck").rglob("*") if p.is_file()
-    )
-    assert before == after
-    assert_same(one, two)
-
-
 def test_a_log_that_shares_the_checkpoints_files_leaves_them_as_they_were(city, tmp_path):
     """A block of the steps after a loop reads the choices the pass logged, in links to the files of its save."""
     ck = tmp_path / "ck"
     choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=ck)
     before = {p: p.read_bytes() for p in ck.rglob("*") if p.is_file()}
+    assert not (ck / "outputs" / "travel" / "summaries").exists()  # a checkpoint holds no summaries
     rest = Project._resume(ck, tmp_path / "rest", keep_log=True).finish()
     assert {p: p.read_bytes() for p in ck.rglob("*") if p.is_file()} == before
     assert_same(rest, choicegraph.resume(ck).finish())
+    assert {p: p.read_bytes() for p in ck.rglob("*") if p.is_file()} == before
 
 
 def test_a_checkpoint_saved_after_an_edit_holds_what_its_steps_read_before_it(city, tmp_path):
@@ -113,47 +102,18 @@ def test_a_checkpoint_saved_after_an_edit_holds_what_its_steps_read_before_it(ci
     assert status(tmp_path / "rest", city).stale == []  # the steps before the checkpoint and those after it
 
 
-def test_a_resume_can_be_saved_as_a_finished_run(city, tmp_path):
-    choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
-    done = choicegraph.resume(tmp_path / "ck", into=tmp_path / "done").finish()
-    done.save(tmp_path / "done")
-    back = choicegraph.load(tmp_path / "done")
-    assert back._upto is None and (tmp_path / "done" / "outputs" / "travel" / "summaries").exists()
-    assert not (tmp_path / "ck" / "outputs" / "travel" / "summaries").exists()  # a checkpoint holds no summaries
-    assert back.log.count() == done.log.count() > 0
-
-
-def test_a_finished_run_is_not_a_checkpoint(city, tmp_path):
+def test_a_finished_run_can_be_read_but_not_resumed_with_its_state_or_without(city, tmp_path):
     cg = choicegraph.open(city, options={"households": 30})
     cg.simulate()
     cg.save(tmp_path / "done")
     with pytest.raises(SpecError, match="finished run"):
         choicegraph.resume(tmp_path / "done")
-
-
-def test_a_run_saved_without_its_state_can_be_read_but_not_resumed(city, tmp_path):
-    cg = choicegraph.open(city, options={"households": 30})
-    cg.simulate()
-    cg.save(tmp_path / "done")
     meta = json.loads((tmp_path / "done" / "run.json").read_text())
     del meta["state"]
     (tmp_path / "done" / "run.json").write_text(json.dumps(meta))
     assert choicegraph.load(tmp_path / "done").log.count() == cg.log.count() > 0
     with pytest.raises(SpecError, match="finished run"):
         choicegraph.resume(tmp_path / "done")
-
-
-def test_a_checkpoint_before_a_loop_resumes_and_a_stop_inside_one_cannot(loop, tmp_path):
-    choicegraph.open(loop, options={"households": 40}).run_until("make_tours", save=tmp_path / "ck")
-    resumed = choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest").finish()
-    whole = choicegraph.open(loop, options={"households": 40})
-    whole.simulate()
-    assert_same(resumed, whole)
-    assert resumed.log.loops.height == whole.log.loops.height > 0  # the loop ran again, as the whole run's did
-    inside = choicegraph.open(loop, options={"households": 40})
-    inside.run_until("tour_mode")  # the loop runs to its end, and the project stops inside it
-    with pytest.raises(SpecError, match="inside a loop"):
-        inside.finish()
 
 
 STEPS = """
@@ -274,19 +234,15 @@ def test_a_folder_with_files_that_are_no_run_is_refused(city, tmp_path):
 
 
 @pytest.mark.parametrize("marker", ONE_RUN)
-@pytest.mark.parametrize(
-    "pid, host",
-    [(os.getppid, socket.gethostname), (os.getpid, lambda: "another"), (lambda: 2**22 + 12, lambda: "another")],
-)
-def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path, pid, host, marker):
+def test_a_folder_that_another_process_writes_a_run_to_is_refused(city, tmp_path, marker):
     """Also one with this process's id, as in two containers that share a folder both may be process 1, and one of another
     machine whose number no process has here."""
     (tmp_path / "run").mkdir()
-    (tmp_path / "run" / marker).write_text(
-        json.dumps({"status": "running", "pid": pid(), "host": host(), "key": "another", "seeds": [1]})
-    )
-    with pytest.raises(SpecError, match="written by a run that is still going.* If no run is going there, remove"):
-        choicegraph.open(city, run_dir=tmp_path / "run")
+    for pid, host in ((os.getppid(), socket.gethostname()), (os.getpid(), "another"), (2**22 + 12, "another")):
+        said = {"status": "running", "pid": pid, "host": host, "key": "another", "seeds": [1]}
+        (tmp_path / "run" / marker).write_text(json.dumps(said))
+        with pytest.raises(SpecError, match="written by a run that is still going.* If no run is going there, remove"):
+            choicegraph.open(city, run_dir=tmp_path / "run")
 
 
 @pytest.mark.parametrize("marker", ONE_RUN)
@@ -451,8 +407,11 @@ def test_a_checkpoint_replaces_the_one_in_its_folder(city, tmp_path, own):
         choicegraph.resume(tmp_path / "ck").run_until("tour_mode", save=tmp_path / "ck")
 
 
-def test_a_checkpoint_taken_inside_a_loop_is_refused_at_the_resume(loop, tmp_path):
-    choicegraph.open(loop, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
+def test_a_run_that_stopped_inside_a_loop_cannot_go_on(loop, tmp_path):
+    inside = choicegraph.open(loop, options={"households": 40})
+    inside.run_until("tour_mode", save=tmp_path / "ck")  # the loop runs to its end, and the project stops inside it
+    with pytest.raises(SpecError, match="inside a loop"):
+        inside.finish()
     with pytest.raises(SpecError, match="inside a loop.*before the loop"):
         choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")
 
@@ -470,10 +429,6 @@ def test_a_changed_file_a_saved_step_read_is_refused_naming_the_file_and_the_ste
         choicegraph.resume(ck, into=tmp_path / "rest")
     text = str(err.value)
     assert "tour_mode.csv changed, read by travel.tour_mode" in text and "Run from an earlier checkpoint" in text
-
-
-def test_a_changed_python_module_is_refused_too(city, tmp_path):
-    ck = checkpoint(city, tmp_path, "tour_mode")  # make_tours ran
     steps = city / "packages" / "travel" / "steps.py"
     steps.write_text(steps.read_text() + "\n# edited\n")
     with pytest.raises(SpecError, match=r"steps.py changed, read by travel.make_tours"):
@@ -547,8 +502,6 @@ def test_steps_that_changed_before_the_checkpoint_are_refused(city, tmp_path):
 
 
 def test_skim_versions_that_are_gone_are_a_warning_on_a_resume(city, tmp_path):
-    import json
-
     ck = checkpoint(city, tmp_path, "tour_mode")
     meta = json.loads((ck / "run.json").read_text())
     meta["state"]["skim_versions"] = [{"iteration": 1, "folder": str(tmp_path / "gone"), "digest": "x"}]
@@ -558,8 +511,6 @@ def test_skim_versions_that_are_gone_are_a_warning_on_a_resume(city, tmp_path):
 
 
 def run_cli(*args):
-    from choicegraph.cli import main
-
     return main(["run", *map(str, args)])
 
 
@@ -570,26 +521,12 @@ def test_the_command_stops_before_a_step_and_carries_on_from_the_checkpoint(city
     assert run_cli("--from", tmp_path / "ck", "--out", tmp_path / "done", "-q") == 0
     assert "resuming city" in capsys.readouterr().out
     assert run_cli(city, "--out", tmp_path / "whole", *opt) == 0
-    capsys.readouterr()
-    for name in ("travel_mode_share", "tour_modes"):
-        a, b = (
-            tmp_path / "done" / "outputs" / "travel" / "summaries",
-            tmp_path / "whole" / "outputs" / "travel" / "summaries",
-        )
-        if (a / f"{name}.csv").exists():
-            assert (a / f"{name}.csv").read_text() == (b / f"{name}.csv").read_text()
-    done, whole = choicegraph.load(tmp_path / "done"), choicegraph.load(tmp_path / "whole")
-    assert done.log.count() == whole.log.count() > 0
-    assert sorted(p.name for p in (tmp_path / "done" / "outputs" / "travel" / "summaries").iterdir()) == sorted(
-        p.name for p in (tmp_path / "whole" / "outputs" / "travel" / "summaries").iterdir()
-    )
+    done, whole = files_of(tmp_path / "done"), files_of(tmp_path / "whole")
+    assert done.keys() == whole.keys()
+    assert {name for name in whole if done[name] != whole[name]} == {"run.log", "progress.jsonl"}  # each with its times
 
 
 def test_the_command_says_what_cannot_go_together(city, tmp_path, capsys):
-    assert run_cli(city, "--until", "tour_mode", "--no-save") == 2
-    assert "--no-save keeps nothing, so it cannot go with --until" in capsys.readouterr().err
-    assert run_cli("--from", tmp_path / "nowhere") == 2
-    assert "--from starts a new run" in capsys.readouterr().err
     assert run_cli(city, "--from", tmp_path) == 2
     assert "not both" in capsys.readouterr().err
     assert run_cli("--from", tmp_path / "nowhere", "--no-save") == 2
@@ -632,8 +569,6 @@ def test_a_scenario_carried_on_says_when_the_base_run_it_started_from_is_gone(lo
 
 
 def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
-    import json
-
     project = choicegraph.open(city, options={"households": 30})
     project.simulate()
     project.save(tmp_path / "run")

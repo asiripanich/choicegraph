@@ -5,7 +5,8 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.cli import main as choicegraph
+from choicegraph import cli
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.spec_files import load_sample_spec, load_spec
 from region_project import ROOT, build, load
@@ -147,11 +148,8 @@ def test_the_calibrations_read_the_times_that_the_last_loop_settled_on(project):
 
 
 @pytest.mark.slow  # lint reads 33 specs
-@pytest.mark.parametrize("name", ["places", "tours", "trips"])
-def test_every_line_of_a_calibration_moves_a_coefficient_and_every_target_has_a_group(
-    project, monkeypatch, name, capsys
-):
-    """targets.py on tables with a tour of each mode for each purpose, and the calibration that they are for, linted."""
+def test_every_line_of_a_calibration_moves_a_coefficient_and_every_target_has_a_group(project, monkeypatch, capsys):
+    """targets.py on tables with a tour of each mode for each purpose, and the calibrations that they are for, linted."""
     every = {p: dict.fromkeys([*targets.MODES, *targets.KINDS], (5, 5, 5)) for p in PURPOSES}
     trip_table = [
         ("Trip Mode", *targets.CALIBRATED_TOURS),
@@ -187,5 +185,12 @@ def test_every_line_of_a_calibration_moves_a_coefficient_and_every_target_has_a_
         [(*g, "walk", 500) for g in groups], schema=["mtc_purpose", "mtc_cars", "mtc_mode", "count"], orient="row"
     ).write_csv(made / "tour_modes.csv")
     targets.main(project, project / "runs/base", project)
-    assert choicegraph(["lint", str(project), "--calibration", name]) in (None, 0), capsys.readouterr().out
-    assert "no problems" in capsys.readouterr().out
+    graphs = {}  # of each flow, made once: the project is the same for the three
+    monkeypatch.setattr(
+        cli,
+        "describe",
+        lambda *a, flow=None, **k: graphs.get(flow) or graphs.setdefault(flow, describe(*a, flow=flow, **k)),
+    )
+    for name in ("places", "tours", "trips"):
+        assert cli.main(["lint", str(project), "--calibration", name]) in (None, 0), capsys.readouterr().out
+        assert "no problems" in capsys.readouterr().out, name

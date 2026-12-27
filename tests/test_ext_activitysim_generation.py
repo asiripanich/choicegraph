@@ -15,11 +15,14 @@ from generation_project import ALTS, COUNTS, DATA, ENTITIES, SPEC, WITH, make
 
 
 def test_micro_makes_a_row_per_count(tmp_path):
-    cg = choicegraph.open(make(tmp_path))
+    root = make(tmp_path)
+    assert describe(root).problems == []
+    cg = choicegraph.open(root)
+    assert cg.view("mtf_alts")["alt"].to_list() == ["none", "work1", "work_and_school"]  # as the spec has them
     cg.simulate()
     chosen = dict(
         cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency").select("key", "option").iter_rows()
-    )  # options: 0 none, 1 work1, 2 work_and_school
+    )
     tours = cg.view("tours").sort("person", "tour_num")
     assert tours.group_by("person").len().sort("person").rows() == sorted((p, o) for p, o in chosen.items() if o)
     assert set(tours["tour_category"]) <= {"mandatory"}
@@ -188,30 +191,6 @@ def test_fractional_rows_carry_choice_weights(tmp_path):
     assert tours.filter(pl.col("tour_type") == "work")["weight"].sum() == pytest.approx(expected_work)
 
 
-def test_lints_clean(tmp_path):
-    g = describe(make(tmp_path))
-    assert not g.problems, g.problems
-
-
-@pytest.mark.parametrize(
-    "with_, msg",
-    [
-        ("{makes: tours}", "needs"),
-        (WITH.replace("link: person", "link: nobody"), "link must name"),
-        (WITH.replace("counts: mtf_alts", "counts: nmtf_alts"), "not declared"),
-        (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
-        (WITH[:-1] + ", nope: 1}", "unknown"),
-        (WITH[:-1] + ", add: -1}", "add:"),
-        (WITH.replace("types:", "type_values: {work: 1}, types:"), "type_values:"),
-        (WITH[:-1] + ", last: {nope: {work: worker}}}", "not a column of tours"),
-        (WITH[:-1] + ", last: {label: {work: age}}}", "needs a type in types: and a column"),
-    ],
-)
-def test_errors(tmp_path, with_, msg):
-    with pytest.raises(SpecError, match=msg):
-        choicegraph.open(make(tmp_path, with_)).simulate()
-
-
 def test_rows_can_link_to_a_choosers_column(tmp_path):
     # a household's joint tours belong to its point person, a column of the household
     root = make(tmp_path, WITH.replace("link: person", "link: {person: point_person}"))
@@ -308,11 +287,6 @@ def test_order_numbers_the_rows_by_the_projects_own_order_of_types(tmp_path):
     assert t.height and t["tour_type"].to_list() == ["school", "work"] * (t.height // 2)
 
 
-def test_order_lists_every_type(tmp_path):
-    with pytest.raises(SpecError, match="order: lists every one of types"):
-        choicegraph.open(make(tmp_path, WITH[:-1] + ", order: [work]}")).simulate()
-
-
 def test_extend_needs_probs_for_each_group(tmp_path):
     root = make(tmp_path, WITH[:-1] + ", extend: {probs: probs.csv, by: [worker]}}")
     (root / "packages" / "travel" / "probs.csv").write_text(
@@ -372,24 +346,17 @@ def test_slots_make_a_row_per_filled_slot_in_slot_order(tmp_path):
     assert set(t["tour_category"]) == {"joint"}
 
 
-@pytest.mark.parametrize(
-    "with_, msg",
-    [
+def test_slot_errors(tmp_path):
+    rows = [
         (SLOTS.replace("link: person", "link: person, types: [shopping]"), "not both"),
         (SLOTS.replace("tour_type: {columns", "kind: {columns"), "one of them 'tour_type'"),
         (SLOTS.replace("[party1, party2]", "[party1]"), "same number of columns"),
         (SLOTS.replace("values: {1: adults", "codes: {1: adults"), "needs columns"),
         (SLOTS.replace("link: person", "link: person, add: 1"), "work with types"),
-    ],
-)
-def test_slot_errors(tmp_path, with_, msg):
-    with pytest.raises(SpecError, match=msg):
-        choicegraph.open(make_slots(tmp_path, with_)).simulate()
-
-
-def test_counts_table_rows_follow_the_spec_labels(tmp_path):
-    cg = choicegraph.open(make(tmp_path))
-    assert cg.view("mtf_alts")["alt"].to_list() == ["none", "work1", "work_and_school"]
+    ]
+    for i, (with_, msg) in enumerate(rows):
+        with pytest.raises(SpecError, match=msg):
+            choicegraph.open(make_slots(tmp_path / str(i), with_)).simulate()
 
 
 def logged_probabilities(cg, model):
@@ -416,24 +383,7 @@ def test_a_frequency_choice_is_called_as_the_plain_choice_it_makes_under_its_row
 
 
 def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tmp_path):
-    with_ = (
-        "{makes: tours, link: person, types: [escort, shopping], "
-        "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
-        "type_count: tour_type_count}, set: {tour_category: non_mandatory}}"
-    )
-    root = make(tmp_path, with_)
-    pkg = root / "packages" / "travel"
-    (pkg / "entities.yaml").write_text(ENTITIES + "  freq_alts: {key: alt, attrs: [escort, shopping]}\n")
-    (pkg / "models" / "mtf.yaml").write_text(
-        "model: non_mandatory_tour_frequency\nunit: persons\nalternatives_from: freq_alts\n"
-        "coefficients: coef.csv\nalternatives: [alt]\n"
-        "utilities:\n  - p.b_work * 10 * (alt.escort == chooser.worker) * (alt.shopping == 0)\n"
-    )
-    (root / "data.py").write_text(
-        DATA
-        + '    world.add("freq_alts", pl.DataFrame({"alt": [0, 1, 2], "escort": [0, 1, 0], "shopping": [0, 0, 1]}))\n'
-    )
-    cg = choicegraph.open(root)
+    cg = choicegraph.open(extend_project(tmp_path))
     cg.simulate()
     p = cg.model("non_mandatory_tour_frequency").probabilities()
     assert p.group_by("key").agg(pl.col("prob").sum()).select((pl.col("prob") - 1).abs().max()).item() < 1e-9

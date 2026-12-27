@@ -9,7 +9,6 @@ import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.world.catalog import SkimCatalog, SkimSource
-from choicegraph.data import Skims
 from choicegraph.errors import DataError, SpecError
 from choicegraph.skimstore import SkimStack, SkimStore, SkimStoreWriter, store_digest
 from citydata import add_step, copy_city
@@ -87,14 +86,6 @@ def test_a_skim_that_a_version_does_not_hold_is_the_newest_one_written(base, tmp
     add(4, walks)
     assert read(cat) == [103, 20, 104] and [v.iteration for v in cat.versions()] == [3, 4]
     assert cat.gone(4) == [] and cat.gone(3) == [1]  # what version 3 was read over is gone
-
-
-def test_keep_none_keeps_every_version(tmp_path):
-    cat = SkimCatalog()
-    cat.add(SkimSource(skims=Skims(ZONES, {("CAR_TIME", "AM"): np.zeros((3, 3))})))
-    for i in (1, 2, 3):
-        cat.add_version(write(tmp_path / f"iter_{i}", {("CAR_TIME", "AM"): i}), keep=None)
-    assert len(cat.versions()) == 3 and cat.next_iteration() == 4
 
 
 STEP = """
@@ -191,7 +182,9 @@ def test_a_table_that_reads_no_skim_opens_no_skim_store(tmp_path, monkeypatch):
 
 
 def test_a_skim_not_under_writes_is_refused(tmp_path):
-    cg = choicegraph.open(project(tmp_path, name="bus_ivt"), run_dir=tmp_path / "run", options={"households": 50})
+    proj = project(tmp_path, name="bus_ivt")
+    assert any("writes skim bus_ivt (skims.bus_ivt)" in p for p in describe(proj).problems)
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 50})
     with pytest.raises(SpecError, match="add skims.bus_ivt under writes"):
         cg.run_package("travel")
 
@@ -199,11 +192,6 @@ def test_a_skim_not_under_writes_is_refused(tmp_path):
 def test_lint_names_a_badly_written_skim(tmp_path):
     problems = describe(project(tmp_path, writes="[skims.car.time]")).problems
     assert any("a skim is written as skims.NAME" in p for p in problems)
-
-
-def test_lint_finds_a_written_skim_the_step_does_not_name(tmp_path):
-    problems = describe(project(tmp_path, name="bus_ivt")).problems
-    assert any("writes skim bus_ivt (skims.bus_ivt)" in p for p in problems)
 
 
 def test_versions_reopened_from_a_saved_run_are_never_deleted_by_the_catalog_that_reopened_them(base, tmp_path):

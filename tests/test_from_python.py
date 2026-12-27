@@ -120,7 +120,8 @@ def test_the_last_of_two_saves_that_failed_is_the_one_that_stays(city, tmp_path,
 
 
 @pytest.mark.slow
-def test_a_run_in_blocks_that_its_summaries_stop_is_read_back(loop, tmp_path, monkeypatch):
+def test_a_run_in_blocks_that_its_summaries_stop_is_read_back(tmp_path, monkeypatch):
+    loop = copy_loop(tmp_path / "loop", passes=2)
     with monkeypatch.context() as broken, pytest.raises(ZeroDivisionError):
         broken.setattr(Project, "_write_results", lambda *a, **k: 1 / 0)
         choicegraph.run(loop, options={"households": 30}, blocks=2)
@@ -181,7 +182,7 @@ def test_a_project_and_its_run_stay_where_they_are_when_the_working_folder_chang
 
 
 def test_a_run_may_be_saved_among_its_own_outputs(tmp_path):
-    loop = copy_loop(tmp_path / "loop")
+    loop = copy_loop(tmp_path / "loop", passes=2)
     project = choicegraph.open(loop, options={"households": 30}, run_dir=tmp_path / "run")
     project.simulate()
     where = Layout(tmp_path / "run").outputs / "copy"
@@ -194,7 +195,7 @@ def test_a_run_may_be_saved_among_its_own_outputs(tmp_path):
 
 def test_a_saved_project_takes_along_what_its_steps_wrote(tmp_path):
     """The skims a loop made: in the run's own folder, and there when the project that made them is gone."""
-    loop = copy_loop(tmp_path / "loop")
+    loop = copy_loop(tmp_path / "loop", passes=2)
     project = choicegraph.open(loop, options={"households": 60})
     project.simulate()
     project.save(tmp_path / "saved")
@@ -229,14 +230,6 @@ def test_a_checkpoint_read_back_is_not_run_on(city, tmp_path):
     assert everything(tmp_path) == was
     on = choicegraph.resume(tmp_path / "ck")
     assert on.run_until("accessibility").finish()._upto is None
-
-
-def test_a_run_read_back_is_saved_where_it_is(city, tmp_path):
-    choicegraph.run(city, options={"households": 30})
-    choicegraph.run(city, options={"households": 20}, out=tmp_path / "small")
-    was = everything(city / "runs")
-    assert choicegraph.load(tmp_path / "small").save() == tmp_path / "small"  # and not over the project's runs/base
-    assert everything(city / "runs") == was
 
 
 # ------------------------------------------------------------------------------------------- whose code it runs

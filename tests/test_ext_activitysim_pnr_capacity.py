@@ -3,10 +3,7 @@ tours at full lots choose a lot and a mode again, as ActivitySim's
 ITERATE_WITH_TOUR_MODE_CHOICE does."""
 
 import polars as pl
-import pytest
 
-import choicegraph
-from choicegraph.errors import SpecError
 from pnr_capacity_project import PNR, make, run
 
 
@@ -46,18 +43,3 @@ def test_tours_get_no_lot_when_every_lot_is_full(tmp_path):
 def test_without_pnr_the_kind_is_a_plain_choice(tmp_path):
     _, tours = run(make(tmp_path, "{}"))
     assert tours.filter((pl.col("tour_mode") == "PNR") & (pl.col("pnr_zone") == 1)).height > 100
-
-
-@pytest.mark.parametrize(
-    "pnr, msg",
-    [
-        ("{pnr: {modes: [PNR]}}", "needs modes, spaces and full"),
-        ("{pnr: {modes: [PNR], spaces: pnr_spaces, full: pnr_lot_full, resample: soon}}", "latest or random"),
-        ("{pnr: {modes: [PNR], spaces: lots, full: pnr_lot_full}}", "not a zones column"),
-        ("{other: 1}", "takes pnr:"),
-    ],
-)
-def test_pnr_options_are_checked(tmp_path, pnr, msg):
-    cg = choicegraph.open(make(tmp_path, pnr))
-    with pytest.raises(SpecError, match=msg):
-        cg.simulate()

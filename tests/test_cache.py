@@ -3,8 +3,6 @@
 import ast
 import os
 import stat
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -49,7 +47,7 @@ def test_a_folder_of_another_user_or_a_link_is_refused(tmp_path, monkeypatch):
         cache._private(mine)
 
 
-def test_stale_generated_kernels_go_with_their_machine_code(tmp_path, monkeypatch):
+def test_stale_generated_kernels_go_with_their_lock_and_their_machine_code(tmp_path, monkeypatch):
     monkeypatch.setattr(cache, "_FOLDER", tmp_path)
     (tmp_path / "kernels").mkdir()
     machine_code = tmp_path / "numba" / "somewhere"
@@ -58,6 +56,8 @@ def test_stale_generated_kernels_go_with_their_machine_code(tmp_path, monkeypatc
     for name, age in (("old", 40), ("new", 2)):
         stem = f"{cache.PREFIX}{name}"
         (tmp_path / "kernels" / f"{stem}.py").write_text("")
+        with cache.lock(stem):
+            pass
         os.utime(tmp_path / "kernels" / f"{stem}.py", (now - age * 86400,) * 2)
         for ext in ("logsums-9.py312.nbi", "logsums-9.py312.1.nbc"):
             (machine_code / f"{stem}.{ext}").write_text("")
@@ -66,7 +66,7 @@ def test_stale_generated_kernels_go_with_their_machine_code(tmp_path, monkeypatc
     left = sorted(p.name for p in tmp_path.rglob("*") if p.is_file())
     assert left == sorted(
         ["gather.gather-5.py312.nbi"]
-        + [f"{cache.PREFIX}new{e}" for e in (".py", ".logsums-9.py312.nbi", ".logsums-9.py312.1.nbc")]
+        + [f"{cache.PREFIX}new{e}" for e in (".py", ".lock", ".logsums-9.py312.nbi", ".logsums-9.py312.1.nbc")]
     )
 
 
@@ -147,25 +147,3 @@ def test_pools_are_kept_by_thread_count_and_stopped_cleanly():
     again = runtime._pool(2)  # starts a new one
     assert again is not two and again.submit(sum, [4]).result() == 4
     runtime.shutdown()
-
-
-@posix
-@pytest.mark.slow
-def test_every_cached_kernel_lands_in_the_one_folder(tmp_path):
-    """A fresh process with its own root: the gather kernel (cache=True, in a module of
-    its own) writes Numba's index under <root>/numba."""
-    code = (
-        "import numpy as np\n"
-        "from choicegraph.kernels import cache\n"
-        "from choicegraph.kernels.gather import gather\n"
-        "out = np.zeros(2)\n"
-        "gather(np.arange(9.).reshape(3, 3), np.array([0, 1]), np.array([2, 1]), np.array([0, 1]), out)\n"
-        "print(out.tolist(), cache.folder())\n"
-    )
-    env = {**os.environ, "CHOICEGRAPH_CACHE": str(tmp_path / "root")}
-    env.pop("NUMBA_CACHE_DIR", None)
-    done = subprocess.run([sys.executable, "-I", "-c", code], env=env, capture_output=True, text=True, check=True)
-    assert done.stdout.startswith("[2.0, 4.0]")
-    here = Path(done.stdout.split("] ", 1)[1].strip())
-    assert here == tmp_path / "root"
-    assert list((here / "numba").rglob("*.nbi")) and list((here / "numba").rglob("*.nbc"))

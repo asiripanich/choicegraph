@@ -10,15 +10,6 @@ from choicegraph.errors import SpecError
 from prepare_project import MODEL, STEPS, make
 
 
-def test_prepare_columns_reach_the_model_and_are_not_saved(tmp_path):
-    cg = choicegraph.open(make(tmp_path))
-    cg.simulate()
-    persons = cg.view("persons").sort("person_id")
-    # go when lucky adult (1) + household cars (1 or 0) beats 1.5: only person 1
-    assert persons["going"].to_list() == ["go", "stay", "stay", "stay"]
-    assert not {"adult", "hh_cars", "lucky", "lucky_adult"} & set(persons.columns)
-
-
 def test_lint_reads_prepare(tmp_path):
     assert not describe(make(tmp_path)).problems
     bad = (
@@ -109,4 +100,7 @@ def garages(step):
     assert not describe(root).problems
     cg = choicegraph.open(root)
     cg.simulate()
-    assert cg.view("persons").sort("person_id")["going"].to_list() == ["go", "stay", "stay", "stay"]
+    persons = cg.view("persons").sort("person_id")
+    # go when lucky adult (1) + household garage (1 or 0) beats 1.5: only person 1
+    assert persons["going"].to_list() == ["go", "stay", "stay", "stay"]
+    assert not {"adult", "hh_cars", "lucky", "lucky_adult"} & set(persons.columns)  # prepare:'s own are not saved

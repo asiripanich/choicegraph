@@ -10,34 +10,33 @@ from choicegraph.errors import SpecError
 from citydata import DESTINATION, copy_with_destination
 
 
-def test_destination_reads_the_mode_logsum_of_each_zone(tmp_path):
-    cg = choicegraph.open(copy_with_destination(tmp_path / "proj"), options={"households": 150})
+@pytest.mark.parametrize("fixed", [{}, {"period": "IP"}], ids=["as it is", "logsum_inputs"])
+def test_destination_reads_the_mode_logsum_of_each_zone(tmp_path, fixed):
+    """With each zone as the destination, and in the inter-peak whatever the tour's own period when the spec says so."""
+    spec = DESTINATION + ("logsum_inputs:\n  tour_mode: {period: IP}\n" if fixed else "")
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj", spec), options={"households": 150})
     cg.run_package("travel")
     steps = {m.name: s for _, s, m in cg.models()}
     _, mode = cg._compiled(steps["tour_mode"])
     snap = cg.world.snapshot()
     tours = cg.view("tours").sort("tour_id")
-    zones = snap.table("zones")["zone_id"].to_list()
+    assert set(tours["period"].unique()) != {"IP"}
     per_zone = []
-    for z in zones:  # the mode logsum with each zone as the destination
-        t = tours.with_columns(dest_zone=pl.lit(z, dtype=tours["dest_zone"].dtype))
+    for z in snap.table("zones")["zone_id"].to_list():
+        t = tours.with_columns(
+            dest_zone=pl.lit(z, dtype=tours["dest_zone"].dtype), **{k: pl.lit(v) for k, v in fixed.items()}
+        )
         ctx = snap.context("tours", choosers=t, table=lambda e: cg.view(e))
         per_zone.append(mode.bind(ctx, t).logsums())
     L = np.column_stack(per_zone)
-    expected = np.log(np.exp(L).sum(1))  # b_ls = 1, no other term
-    got = (
-        cg.log.frame.filter(pl.col("model") == "tour_destination")
-        .group_by("key")
-        .agg(pl.col("logsum").first())
-        .sort("key")["logsum"]
-        .to_numpy()
-    )
     assert np.ptp(L, axis=1).max() > 0.1  # the logsum differs by zone
-    np.testing.assert_allclose(got, expected, rtol=1e-6)
+    logged = cg.log.frame.filter(pl.col("model") == "tour_destination").group_by("key").agg(pl.col("logsum").first())
+    expected = np.log(np.exp(L).sum(1))  # b_ls = 1, no other term
+    np.testing.assert_allclose(logged.sort("key")["logsum"].to_numpy(), expected, rtol=1e-6)
+    assert not describe(tmp_path / "proj").problems
 
 
 def test_lint_and_errors(tmp_path):
-    assert not describe(copy_with_destination(tmp_path / "proj")).problems
     no_entry = DESTINATION.replace("logsums: {tour_mode: tour_mode.yaml}\n", "")
     assert any(
         "name its spec under logsums:" in p for p in describe(copy_with_destination(tmp_path / "a", no_entry)).problems
@@ -65,33 +64,6 @@ def test_an_error_in_the_model_of_a_logsum_names_its_own_file(tmp_path):
     cg = choicegraph.open(root, options={"households": 20})
     with pytest.raises(SpecError, match=rf"mode\.yaml:{line}: tour_mode\.coefficients: .*gone\.csv not found"):
         cg.run_package("travel")
-
-
-def test_logsum_inputs_can_fix_a_column_the_submodel_reads(tmp_path):
-    spec = DESTINATION + "logsum_inputs:\n  tour_mode: {period: IP}\n"
-    cg = choicegraph.open(copy_with_destination(tmp_path / "proj", spec), options={"households": 150})
-    cg.run_package("travel")
-    steps = {m.name: s for _, s, m in cg.models()}
-    _, mode = cg._compiled(steps["tour_mode"])
-    snap = cg.world.snapshot()
-    tours = cg.view("tours").sort("tour_id")
-    assert set(tours["period"].unique()) != {"IP"}  # the tours keep their own periods
-    zones = snap.table("zones")["zone_id"].to_list()
-    per_zone = []
-    for z in zones:  # every tour's mode logsum in the inter-peak
-        t = tours.with_columns(dest_zone=pl.lit(z, dtype=tours["dest_zone"].dtype), period=pl.lit("IP"))
-        ctx = snap.context("tours", choosers=t, table=lambda e: cg.view(e))
-        per_zone.append(mode.bind(ctx, t).logsums())
-    expected = np.log(np.exp(np.column_stack(per_zone)).sum(1))
-    got = (
-        cg.log.frame.filter(pl.col("model") == "tour_destination")
-        .group_by("key")
-        .agg(pl.col("logsum").first())
-        .sort("key")["logsum"]
-        .to_numpy()
-    )
-    np.testing.assert_allclose(got, expected, rtol=1e-6)
-    assert not describe(copy_with_destination(tmp_path / "lint", spec)).problems
 
 
 def test_logsum_inputs_with_a_sample_reads_each_drawn_zone(tmp_path):

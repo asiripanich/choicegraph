@@ -87,28 +87,14 @@ def ctx():
 
 
 # ---------------------------------------------------------------- whole models
-@pytest.mark.parametrize(
-    "spec",
-    [
-        MODE7,  # indexed parameters by alternative and income group
-        SPECS / "tour_mode.yaml",  # parameters indexed by tour purpose
-    ],
-)
-def test_mode_and_choice_models_match_the_reference(ctx, spec, monkeypatch):
-    _check_same(compile_model(load_spec(spec)), ctx, monkeypatch)
-
-
-def test_destination_model_with_logsums_matches_the_reference(ctx, monkeypatch):
-    dest = compile_model(
-        load_spec(SPECS / "work_destination.yaml"),
-        submodels={"tour_mode": compile_model(load_spec(MODE7))},
+def test_whole_models_match_the_reference(ctx, monkeypatch):
+    _check_same(compile_model(load_spec(SPECS / "tour_mode.yaml")), ctx, monkeypatch)  # parameters by tour purpose
+    mode = compile_model(load_spec(MODE7))  # parameters by alternative and income group, read as a logsum
+    _check_same(
+        compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode}), ctx, monkeypatch
     )
-    _check_same(dest, ctx, monkeypatch)
-
-
-@pytest.mark.parametrize("spec", [SPECS / "car_ownership.yaml"])
-def test_fractional_segments_match_the_reference(spec, monkeypatch):
-    _check_same(compile_model(load_spec(spec)), build_fractional_context(), monkeypatch)
+    fractional = build_fractional_context()
+    _check_same(compile_model(load_spec(SPECS / "car_ownership.yaml")), fractional, monkeypatch)
 
 
 @pytest.mark.parametrize("ages", [90, 3000], ids=["few keys", "more keys than choosers"])
@@ -159,22 +145,6 @@ def test_a_lookup_refuses_a_period_the_skims_lack(ctx):
     for zones in (one, one[:0]):  # a lookup of no rows too
         with pytest.raises(DataError, match="skim 'car_time' has no period 'XX'"):
             ctx.skims.lookup("car_time", zones, zones, "XX")
-
-
-def test_grouped_period_lookup_broadcasts_over_alternatives(ctx):
-    skims = ctx.skims
-    rng = np.random.default_rng(12)
-    n, J = 300, len(skims.zone_ids)
-    shape = (n, J)
-    orig = rng.choice(skims.zone_ids, n)
-    period = rng.choice(skims.periods(), n)
-    labels, codes = np.unique(period, return_inverse=True)
-    o = np.broadcast_to(orig[:, None], shape)
-    d = np.broadcast_to(skims.zone_ids[None, :], shape)
-    fast = skims.lookup("car_time", o, d, PeriodGroups(labels, codes).broadcast(shape))
-    slow = _cells(skims, "car_time", o, d, np.broadcast_to(period[:, None], shape))
-    assert fast.shape == shape
-    assert np.array_equal(fast, slow)
 
 
 # ---------------------------------------------------------------- a block of the matrix
@@ -284,17 +254,19 @@ def test_two_zone_levels_are_never_read_as_a_block():
     assert np.array_equal(bound.utilities(), model.bind(ctx).utilities())
 
 
-@pytest.mark.parametrize(
-    "values",
-    [["work", "Work", "eat", "", "work"], ["\uffff", "\U0001f600", "z", "\xe9"], ["b", None, "a"], [True, None, 3], []],
-    ids=["text", "code points", "a null", "mixed", "empty"],
-)
-def test_text_is_coded_in_the_order_numpy_sorts_it(values):
-    column = np.array(values, dtype=object)
-    labels, codes = np.unique(column.astype(str), return_inverse=True)
-    found, at = factorise(column)
-    assert found.tolist() == labels.tolist() and found.dtype.kind == "U"
-    assert at.tolist() == codes.tolist() and at.dtype == np.int64
+def test_text_is_coded_in_the_order_numpy_sorts_it():
+    for values in (
+        ["work", "Work", "eat", "", "work"],
+        ["\uffff", "\U0001f600", "z", "\xe9"],  # the order of code points
+        ["b", None, "a"],
+        [True, None, 3],
+        [],
+    ):
+        column = np.array(values, dtype=object)
+        labels, codes = np.unique(column.astype(str), return_inverse=True)
+        found, at = factorise(column)
+        assert found.tolist() == labels.tolist() and found.dtype.kind == "U", values
+        assert at.tolist() == codes.tolist() and at.dtype == np.int64, values
 
 
 def test_periods_are_grouped_alike_however_they_are_given():
@@ -310,34 +282,26 @@ def test_periods_are_grouped_alike_however_they_are_given():
     assert wide.codes.tolist() == [[1, 1, 1], [0, 0, 0]]
 
 
-def test_numbers_are_coded_in_the_order_of_the_numbers():
-    labels, codes = factorise(np.array([10, 2, 10, -1]))
-    assert labels.tolist() == ["-1", "2", "10"] and codes.tolist() == [2, 1, 2, 0]
-
-
 def test_a_whole_number_has_the_same_label_as_a_float():
     """NumPy reads a column of codes with an empty cell as floats."""
     labels, codes = factorise(np.array([10.0, 2.0, np.nan, -1.0, 0.0, -0.0, 2.5, np.nan]))
     assert labels.tolist() == ["-1", "0", "2", "2.5", "10", "nan"]
     assert codes.tolist() == [4, 2, 5, 0, 1, 1, 3, 5]
+    assert factorise(np.array([10, 2, 10, -1]))[1].tolist() == [2, 1, 2, 0]  # by the number, not by its text
     assert factorise(np.array([0.1, 3.0], dtype=np.float32))[0].tolist() == ["0.1", "3"]
 
 
-@pytest.mark.parametrize(
-    ("column", "texts"),
-    [
+def test_key_texts_of_a_column():
+    for column, texts in [
         (pl.Series([1, 2, None]), ["1", "2", None]),
         (pl.Series([1.0, 2.5, None]), ["1", "2.5", None]),
         (pl.Series(["1.0", "None", None]), ["1", "None", None]),
         (pl.Series(["b", "a", None], dtype=pl.Enum(["b", "a"])), ["b", "a", None]),
         (pl.Series([True, None, False]), ["True", None, "False"]),
         (pl.Series([], dtype=pl.Float64), []),
-    ],
-    ids=["whole numbers", "floats", "text", "enum", "true or false", "empty"],
-)
-def test_key_texts_of_a_column(column, texts):
-    got = key_texts(column)
-    assert got.to_list() == texts and got.dtype == pl.String
+    ]:
+        got = key_texts(column)
+        assert got.to_list() == texts and got.dtype == pl.String, column
 
 
 @pytest.mark.parametrize("row", ["true", "True", True])

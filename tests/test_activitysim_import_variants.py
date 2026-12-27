@@ -263,12 +263,10 @@ def test_a_sample_keeps_its_own_coefficients(tmp_path):
 @pytest.mark.parametrize(
     "less, more, sample",
     [
-        ("", "", {}),
         ("util_dist_2_5", "", {"leave_out": ["dist_2_5"]}),
         ("", "left,,@df.age.rank(),1,1,1", {"spec": "school_location_sample.yaml"}),
-        ("", "near,,@_DIST<1,1,1,1", {"spec": "school_location_sample.yaml"}),
     ],
-    ids=["the same rows", "a row less", "a row that could not be converted", "a row more"],
+    ids=["a row less", "a row that could not be converted"],
 )
 def test_a_sample_with_the_models_terms_and_values_is_no_file_of_its_own(tmp_path, less, more, sample):
     """The rows that it lacks are named under leave_out:, but for the logsum's. A row that could not be converted keeps
@@ -384,22 +382,22 @@ def test_a_999_row_of_cdap_reads_a_blank_as_pandas_does(tmp_path):
 
 
 @pytest.mark.parametrize("filled", ["", ",home,persons.work_from_home.fillna(0)\n"], ids=["", "another row fills it"])
-@pytest.mark.parametrize("ask", ["work_from_home == 0", "~work_from_home", "@df.work_from_home < 1"])
-def test_a_999_row_of_cdap_closes_to_those_a_model_did_not_choose_for(tmp_path, ask, filled):
+def test_a_999_row_of_cdap_closes_to_those_a_model_did_not_choose_for(tmp_path, filled):
     """ActivitySim has False for them. The rule left the alternative open, or stopped the run."""
     spec, share, persons = "cdap_indiv_and_hhsize1.csv", "cdap_fixed_relative_proportions.csv", "annotate_persons.csv"
+    ask = {"M": "work_from_home == 0", "N": "~work_from_home", "H": "@df.work_from_home < 1"}
     files = {
-        spec: theirs("prototype_mtc", spec) + f"\nOff,{ask},,-999,\n",
-        share: f"Description,Expression,M,N,H\nOut,{ask},1,0,1\nAt home,work_from_home,0,1,1\n",
+        spec: f"Description,Expression,M,N,H\nOff,{ask['M']},-999,,\nOff,{ask['N']},,-999,\nOff,{ask['H']},,,-999\n",
+        share: "Description,Expression,M,N,H\nAt home,work_from_home,1,1,1\n",
         persons: theirs("prototype_mtc", persons).rstrip("\n") + "\n" + filled,
     }
     variant(tmp_path, MTC, ["initialize_households", "cdap"], files)
     people = pl.DataFrame({"id": [1, 2, 3], "ptype": [1, 1, 1], "work_from_home": [True, False, None]})
     for name in ("cdap_indiv", "cdap_extra"):  # the members after the fifth have shares
-        rule = {"N": model(tmp_path, name)["availability"]["N"]}
-        m = {"model": "m", "unit": "persons", "alternatives": ["M", "N"], "utilities": ["0"], "availability": rule}
+        rules = model(tmp_path, name)["availability"]
+        m = {"model": "m", "unit": "persons", "alternatives": [*ask, "open"], "utilities": ["0"], "availability": rules}
         bound = compile_model(parse_spec(m), {}).bind(DataContext({"persons": people}, {"persons": "id"}, {}))
-        assert bound.avail[:, 1].tolist() == [True, False, False]
+        assert bound.avail.tolist() == [[True] * 4, [False] * 3 + [True], [False] * 3 + [True]], name
 
 
 @pytest.mark.slow  # the extended example's mode choices, for tours and for trips

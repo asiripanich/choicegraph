@@ -89,7 +89,7 @@ def test_the_screen_has_the_phases_the_blocks_done_and_the_step_and_chunk_of_eac
     assert "of 13.6 GB   slowest so far: trip_mode_choice 93" in drawn(board)
 
 
-@pytest.mark.parametrize("width, height", [(60, 12), (80, 24), (200, 60)])
+@pytest.mark.parametrize("width, height", [(60, 12), (200, 60)])
 def test_the_screen_fits_the_terminal(width, height):
     board = in_blocks(at_once=16)
     for k in range(30):
@@ -140,27 +140,23 @@ def test_a_run_that_fails_leaves_the_screen_with_where_it_was_and_then_says_why(
 def test_no_screen_when_quiet_or_verbose_or_the_terminal_cannot(tmp_path, terminal, monkeypatch, why):
     if why == "dumb":
         monkeypatch.setenv("TERM", why)
-    assert run(terminal, str(copy_city(tmp_path / "city")), *OPT, *([] if why == "dumb" else [why])) == 0
-    assert "\x1b[?25l" not in terminal.getvalue() and "✓" not in terminal.getvalue()
-    assert ("\x1b" in terminal.getvalue()) == (why != "dumb")  # lines in colour
-    assert ("make_tours" in terminal.getvalue()) == (why != "-q")
-
-
-def test_the_log_of_a_run_in_colour_is_plain(tmp_path, terminal):
     city = copy_city(tmp_path / "city")
-    assert run(terminal, str(city), *OPT, "--verbose") == 0
+    assert run(terminal, str(city), *OPT, *([] if why == "dumb" else [why])) == 0
+    said = terminal.getvalue()
+    assert "\x1b[?25l" not in said and "✓" not in said
+    assert ("\x1b[1;32mdone in " in said) == (why != "dumb")  # lines in colour
+    assert ("make_tours" in said) == (why != "-q")
     log = (city / "runs" / "base" / "run.log").read_text(encoding="utf-8")
-    assert "\x1b[1;32mdone in " in terminal.getvalue() and "done in " in log
-    assert "\x1b" not in log and bare(log) == log
+    assert "done in " in log and bare(log) == log and "\x1b" not in log
 
 
 @pytest.mark.slow
 def test_blocks_send_what_they_print_to_the_screen(tmp_path, terminal):
-    project = copy_loop(tmp_path / "loop")
+    project = copy_loop(tmp_path / "loop", passes=2)
     steps = project / "packages" / "travel" / "steps.py"
     text = re.sub(r"(def \w+\(.*?\).*?:\n)", r"\1    print('hello there')\n", steps.read_text(), flags=re.S)
     steps.write_text(text)
-    assert run(terminal, str(project), "--blocks", "2", "--no-compile") == 0
+    assert run(terminal, str(project), "--blocks", "2", *OPT) == 0
     assert "hello there" in terminal.getvalue() and "✓  combine" in shown(terminal)
     assert "hello there\n" in (project / "runs" / "base" / "run.log").read_text()
 

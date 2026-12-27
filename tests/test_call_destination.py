@@ -81,20 +81,26 @@ def test_terms_of_a_destination_chooser_add_up_to_its_utility(stopped):
     assert np.allclose(u["utility"], u["value"], atol=1e-12)
 
 
-def test_every_zone_is_the_default_and_the_run_sample_is_asked_for(tmp_path):
-    sampled = DESTINATION.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
+@pytest.fixture(scope="module")
+def sampled(tmp_path_factory):
+    """The city stopped before a destination model that draws three zones for each tour."""
+    spec = DESTINATION.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
     sample = "model: dest_sample\nunit: tours\nalternatives: [zone]\nalternatives_from: zones\n"
     sample += "utilities:\n  - p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
-    proj = copy_with_destination(tmp_path / "proj", sampled, b_cbd=0.3)
+    proj = copy_with_destination(tmp_path_factory.mktemp("sampled") / "proj", spec, b_cbd=0.3)
     (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
     y = proj / "project.yaml"
     y.write_text(y.read_text() + "\nmethod: monte_carlo\n")  # a sample of three draws (eet takes a Poisson sample)
     cg = choicegraph.open(proj, options={"households": 60})
     cg.run_until("tour_destination")
-    default, every = cg.model("tour_destination"), cg.model("tour_destination", sample="all")
+    return cg
+
+
+def test_every_zone_is_the_default_and_the_run_sample_is_asked_for(sampled):
+    default, every = sampled.model("tour_destination"), sampled.model("tour_destination", sample="all")
     assert default._streamed and default.spec.sample is None
     assert default.probabilities().equals(every.probabilities())
-    run = cg.model("tour_destination", sample="run")
+    run = sampled.model("tour_destination", sample="run")
     assert not run._streamed and run.spec.sample is not None
     assert run.utilities().height == 3 * run.choosers.height  # three draws a chooser
 
@@ -125,14 +131,6 @@ def test_a_logsum_models_coefficients_change_by_prefix(made, stopped, tmp_path):
     assert new.probabilities().equals(fresh.model("tour_destination").probabilities())
 
 
-def test_changing_only_the_logsum_model_moves_the_destination_choice(stopped):
-    m = stopped.model("tour_destination")
-    new = m.with_coefficients({"logsum.tour_mode.asc[*/train]": 2.0})
-    a, b = m.shares(), new.shares()
-    assert a["alternative"].to_list() == b["alternative"].to_list()
-    assert not np.allclose(a["share"], b["share"]) and b["share"].sum() == pytest.approx(1.0)
-
-
 def test_sub_model_names_and_coefficients_are_checked(stopped):
     m = stopped.model("tour_destination")
     with pytest.raises(SpecError, match=r"did you mean 'logsum.tour_mode'"):
@@ -149,37 +147,9 @@ def test_sub_model_names_and_coefficients_are_checked(stopped):
 
 def test_a_table_of_changes_reaches_the_logsum_model_too(stopped):
     m = stopped.model("tour_destination")
-    table = pl.DataFrame({"name": ["logsum.tour_mode.asc", "b_cbd"], "index": ["low/train", ""], "value": [0.9, 0.5]})
+    table = pl.DataFrame({"name": ["logsum.tour_mode.asc", "b_cbd"], "index": ["low/train", None], "value": [0.9, 0.5]})
     same = m.with_coefficients({"b_cbd": 0.5, "logsum.tour_mode.asc[low/train]": 0.9})
     assert m.with_coefficients(table).logsums().equals(same.logsums())
-
-
-@pytest.fixture(scope="module")
-def city():
-    """The city stopped before households that move choose a zone."""
-    cg = choicegraph.open(CITY, options={"households": 150, "firms": 60})
-    cg.run_until("residential_location")
-    return cg
-
-
-def test_a_choice_among_entities_gives_what_the_run_logged():
-    cg = choicegraph.open(CITY, options={"households": 150, "firms": 60})
-    cg.run_until("residential_location")
-    m = cg.model("residential_location")
-    assert m.entity is not None and not m._streamed
-    got = m.probabilities()
-    assert np.allclose(got.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
-    firms = choicegraph.open(CITY, options={"households": 150, "firms": 60})
-    firms.run_until("firm_location")
-    f = firms.model("firm_location")  # shadow prices holding demand to the floorspace
-    P = f.probabilities()
-    firms.run_until("household_move")
-    logged = firms.log.choices("firm_location")
-    both = P.join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
-    assert both.height == logged.height and logged.height > 0
-    assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=LOG_DIGITS)
-    ls = f.logsums().join(logged, on="key")
-    assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=LOG_DIGITS)
 
 
 def test_shadow_prices_among_entities_are_found_as_a_run_finds_them():
@@ -196,15 +166,19 @@ def test_shadow_prices_among_entities_are_found_as_a_run_finds_them():
     assert (demand(free)["weight"] > demand(free)["vacant_dwellings"] * 1.01).any()  # without it, a zone is over
     held = demand(m)
     assert (held["weight"] <= held["vacant_dwellings"] * 1.01 + 1e-9).all()  # with it, none is
-    P = m.probabilities()
+    P, logsums = m.probabilities(), m.logsums()
     cg.finish()  # the rest of the run: residential_location is its last model
     logged = cg.log.choices("residential_location")
     both = P.join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
     assert both.height == logged.height > 0
     assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=LOG_DIGITS)
+    ls = logsums.join(logged, on="key")
+    assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=LOG_DIGITS)
 
 
-def test_a_choice_among_entities_changes_by_coefficient_and_has_no_sample(city):
+def test_a_choice_among_entities_changes_by_coefficient_and_has_no_sample():
+    city = choicegraph.open(CITY, options={"households": 150, "firms": 60})
+    city.run_until("residential_location")
     m = city.model("residential_location")
     new = m.with_coefficients({"access": 1.5})
     assert not np.allclose(m.probabilities()["prob"], new.probabilities()["prob"])
@@ -212,17 +186,8 @@ def test_a_choice_among_entities_changes_by_coefficient_and_has_no_sample(city):
         city.model("residential_location", sample="all")
 
 
-def test_the_sample_models_coefficients_change_what_is_drawn(tmp_path):
-    sampled = DESTINATION.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
-    sample = "model: dest_sample\nunit: tours\nalternatives: [zone]\nalternatives_from: zones\n"
-    sample += "utilities:\n  - p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
-    proj = copy_with_destination(tmp_path / "proj", sampled, b_cbd=0.3)
-    (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
-    y = proj / "project.yaml"
-    y.write_text(y.read_text() + "\nmethod: monte_carlo\n")  # a sample of three draws (eet takes a Poisson sample)
-    cg = choicegraph.open(proj, options={"households": 60})
-    cg.run_until("tour_destination")
-    run = cg.model("tour_destination", sample="run")
+def test_the_sample_models_coefficients_change_what_is_drawn(sampled):
+    run = sampled.model("tour_destination", sample="run")
     assert run.coefficients(of="sample")["name"].to_list() == ["b_ls", "b_cbd"]
     new = run.with_coefficients({"sample.b_cbd": 6.0})
     assert new.coefficients()["value"].to_list() == run.coefficients()["value"].to_list()  # its own are unchanged

@@ -5,7 +5,6 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages import runplan
-from choicegraph.core.packages.depends import Touched
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.errors import SpecError
 from citydata import copy_city, copy_loop
@@ -57,6 +56,7 @@ def test_run_until_and_finish_walk_positions(tmp_path):
 def test_run_until_inside_a_loop_says_so_and_holds_the_stop(tmp_path):
     cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     cg.run_until("assign")
+    cg.run_until("assign")  # the same step again: nothing to do
     assert cg._upto == (3, True)
     with pytest.raises(SpecError, match="stopped inside a loop before assign"):
         cg.run_until("tour_mode")
@@ -136,7 +136,3 @@ def test_two_steps_of_a_package_may_not_share_a_label(tmp_path):
     (pkg / "package.yaml").write_text("package: p\nsteps:\n" + step * 2)
     with pytest.raises(SpecError, match="steps 1 and 2 are both called 'a'"):
         load_package(pkg)
-
-
-def test_touched_defaults_to_a_step_of_the_run():
-    assert Touched("s:p:0", "p").in_plan

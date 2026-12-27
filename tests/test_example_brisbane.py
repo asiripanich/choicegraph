@@ -59,9 +59,9 @@ def test_an_estimation_has_no_problems(name, unfitted, capsys):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", ["project", "calibrated"])
-def test_the_fitted_values_belong_to_the_models_of_a_run(name, tmp_path, capsys):
-    assert main(["lint", str(_copy(tmp_path).parent / name)]) == 0
+def test_the_fitted_and_the_calibrated_values_belong_to_the_models_of_a_run(tmp_path, capsys):
+    """Of project/ and of calibrated/, which extends it: lint checks the rows of both."""
+    assert main(["lint", str(_copy(tmp_path).parent / "calibrated")]) == 0
     assert "no problems" in capsys.readouterr().out
 
 

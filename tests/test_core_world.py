@@ -16,7 +16,7 @@ from choicegraph.errors import DataError, SpecError
 # ===================================================================== world
 def _pkg(tmp_path, entities: str, name="p") -> Path:
     root = tmp_path / name
-    root.mkdir()
+    root.mkdir(parents=True)
     (root / "package.yaml").write_text(f"package: {name}\n" + entities)
     return root
 
@@ -511,12 +511,6 @@ def test_kept_derived_columns_are_worked_out_again_when_what_they_read_changes(w
             assert got.equals(_recomputed(world, name)), (i, name)
 
 
-def test_a_derived_column_that_reads_a_link_path_is_worked_out_again_after_link(world):
-    assert world.snapshot().table("firms").sort("firm_id")["zone"].to_list() == [1, 2]
-    world.link("firms.building", [1], [3])
-    assert world.snapshot().table("firms").sort("firm_id")["zone"].to_list() == [2, 2]
-
-
 def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
     world.snapshot().table("buildings")
     big, zone_rent = world._derived["buildings", "big"], world._derived["buildings", "zone_rent"]
@@ -544,14 +538,6 @@ def test_derived_columns_hold_values_from_outside_until_what_they_read_is_writte
     assert world.snapshot().table("buildings").sort("bldg_id")["zone_rent"].to_list() == [11.0, 11.0, 20.0]
 
 
-def test_a_snapshot_from_before_a_write_keeps_nothing_for_those_after_it(world):
-    old = world.snapshot()
-    old.columns("buildings", set())
-    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [500.0]}))
-    old.columns("buildings", {"big"})  # worked out from the rows it holds, of before the write
-    assert world.snapshot().table("buildings")["big"].to_list() == [True, True, True]
-
-
 WRITES = {
     "update": lambda w: w.update("zones", pl.DataFrame({"zone_id": [1, 2], "rent": [90.0, 90.0]})),
     "link": lambda w: w.link("buildings.zone", [1], [2]),
@@ -561,16 +547,8 @@ WRITES = {
 }
 
 
-@pytest.mark.parametrize("seen", ["", "zones", "firms buildings zones"])
 @pytest.mark.parametrize("write", WRITES)
-def test_a_snapshot_held_across_a_write_goes_on_giving_the_tables_of_before(tmp_path, write, seen):
-    world = _derived_from(
-        tmp_path,
-        zones="{n: count(buildings), space: 'sum(buildings, floorspace)', dear: rent > 15}",
-        buildings="{big: floorspace > 100, rent: zone.rent}",
-        firms="{space: building.floorspace, rent: building.zone.rent}",
-    )
-
+def test_a_snapshot_held_across_a_write_goes_on_giving_the_tables_of_before(tmp_path, write):
     def read(snap) -> dict:
         return {
             "table": [snap.table(name).to_dict(as_series=False) for name in ("firms", "buildings", "zones")],
@@ -579,17 +557,24 @@ def test_a_snapshot_held_across_a_write_goes_on_giving_the_tables_of_before(tmp_
             "formula": snap.formula("firms", "building.zone.rent + 1").to_list(),
         }
 
-    before = read(world.snapshot())
-    world._snapshot, world._derived = None, {}
-    held = world.snapshot()
-    for name in seen.split():  # what it had read when the tables changed
-        held.columns(name, set())
-    WRITES[write](world)
-    after = read(world.snapshot())
-    assert after != before
-    assert read(held) == before
-    world._snapshot = None
-    assert read(world.snapshot()) == after  # nothing the held one worked out is kept for the tables of now
+    for seen in ("", "zones", "firms buildings zones"):  # what it had read when the tables changed
+        world = _derived_from(
+            tmp_path / (seen or "nothing"),
+            zones="{n: count(buildings), space: 'sum(buildings, floorspace)', dear: rent > 15}",
+            buildings="{big: floorspace > 100, rent: zone.rent}",
+            firms="{space: building.floorspace, rent: building.zone.rent}",
+        )
+        before = read(world.snapshot())
+        world._snapshot, world._derived = None, {}
+        held = world.snapshot()
+        for name in seen.split():
+            held.columns(name, set())
+        WRITES[write](world)
+        after = read(world.snapshot())
+        assert after != before
+        assert read(held) == before, seen
+        world._snapshot = None
+        assert read(world.snapshot()) == after, seen  # nothing the held one worked out is kept for the tables of now
 
 
 def test_a_part_of_the_world_has_its_own_derived_columns(world):

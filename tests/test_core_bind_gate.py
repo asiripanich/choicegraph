@@ -13,7 +13,7 @@ import choicegraph
 from choicegraph.core.packages import extensions
 from choicegraph.errors import SpecError
 from choicegraph.testing import assert_chunking
-from citydata import copy_city
+from citydata import CITY, copy_city
 
 ROOT = Path(__file__).resolve().parent.parent
 EXTENSIONS = ROOT / "choicegraph" / "extensions"
@@ -167,5 +167,5 @@ def test_outside_a_model_step_a_bind_is_free():
     assert BIND_GATE.get() is None
 
 
-def test_the_test_city_makes_the_same_choices_in_tiny_chunks(tmp_path):
-    assert_chunking(copy_city(tmp_path / "city", "travel", "housing"), options={"households": 300})
+def test_the_test_city_makes_the_same_choices_in_tiny_chunks():
+    assert_chunking(CITY, options={"households": 300, "firms": 200})

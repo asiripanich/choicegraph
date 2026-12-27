@@ -65,9 +65,10 @@ def test_the_last_round_keeps_nothing():
     assert not kept._before and not kept._now
 
 
-@pytest.mark.parametrize("lots", [False, True])  # a logsum may go through a lot drawn for the person and the zone
-@pytest.mark.parametrize("chunk_mb", [None, 0.05])
-@pytest.mark.parametrize("method, draw", [("ctramp", "eet"), ("ctramp", "monte_carlo"), ("daysim", "monte_carlo")])
+@pytest.mark.parametrize(
+    "method, draw, chunk_mb, lots",  # lots: a logsum may go through a lot drawn for the person and the zone
+    [("ctramp", "eet", None, True), ("ctramp", "monte_carlo", 0.05, False), ("daysim", "monte_carlo", None, False)],
+)
 def test_shadow_prices_come_out_the_same_with_fewer_logsums(tmp_path, monkeypatch, method, draw, chunk_mb, lots):
     """The choices, the prices and the logged logsums are those of rounds that work out every pair again."""
     monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 1)

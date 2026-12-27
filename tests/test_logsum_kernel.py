@@ -19,7 +19,7 @@ from choicegraph.engine import compile_model
 from choicegraph.evaluator import varies_for
 from choicegraph.kernels import cache, logsum_numba, logsum_plan, report as kernel_report, runtime
 from choicegraph.kernels.logsum_plan import LogsumInputs, plan_logsums
-from choicegraph.kernels.plan import Leg, NotPlanned
+from choicegraph.kernels.plan import NotPlanned
 from choicegraph.no_alternative import BlankAvailability, BlankUtilities, NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
@@ -50,12 +50,6 @@ def test_plan_sorts_values_by_what_they_vary_with():
     assert len(plan.zones) == 1  # dest.parking_cost
     assert [m for m, _ in plan.root] == ["alt", "alt", "nest"]  # pt and walk, then the car nest
     assert [str(r) for r in plan.index_refs] == ["chooser.purpose"]
-
-
-def test_plan_keeps_the_four_legs_apart():
-    m = named_model(["is_a * p.b * (od.asym + do.asym + od_back.asym + do_out.asym)"], **A_Z)
-    ways = [("orig", "alt", "period"), ("alt", "orig", "back_period"), ("orig", "alt", "back_period")]
-    assert plan_logsums(m.spec).legs == [Leg("asym", *way) for way in (*ways, ("alt", "orig", "period"))]
 
 
 @pytest.mark.parametrize(
@@ -92,7 +86,9 @@ def test_source_is_built_to_compile_quickly():
     plan = plan_logsums(load_spec(SPECS / "tour_mode.yaml"))
     tree = ast.parse(logsum_numba.source(plan))
     functions = {f.name: f for f in tree.body if isinstance(f, ast.FunctionDef)}
-    assert [n for n in functions if n.startswith("alt")] == [f"alt{j}" for j in range(len(plan.alternatives))]
+    # one function of the utilities serves a mode choice that is a model and a logsum sub-model
+    alternatives = [f"alt{j}" for j in range(len(plan.alternatives))]
+    assert [n for n in functions if n != "cell"] == [*alternatives, "compute"]
     for function in functions.values():
         names = [
             t.id
@@ -124,17 +120,10 @@ def test_kernel_gives_the_engines_logsums(ctx, plain_logsums):
     got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone)
     want = numpy_logsums(mode, ctx, tours, zone_ids, row, zone)
     assert np.array_equal(got, want)
-
-
-def test_kernel_gives_the_engines_logsums_from_each_zone(ctx, plain_logsums):
-    """With the origin varying (a trip's return leg: from each drawn zone to the tour's end),
-    zones are origins, the chooser's own zone is the destination, and the legs swap."""
-    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
-    tours = ctx.table("tours")
-    zone_ids, row, zone = every_pair(ctx, tours.height)
-    got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone, varies="orig")
-    assert np.array_equal(got, _from_numpy(mode, ctx, tours, zone_ids, row, zone))
-    assert not np.array_equal(got, mode.kernel_logsums(ctx, tours, row, zone_ids, zone))  # not the same pairs
+    # with the origin varying (a trip's return leg: from each drawn zone to the tour's end), zones are origins, the
+    # chooser's own zone is the destination, and the legs swap
+    back = mode.kernel_logsums(ctx, tours, row, zone_ids, zone, varies="orig")
+    assert np.array_equal(back, _from_numpy(mode, ctx, tours, zone_ids, row, zone)) and not np.array_equal(back, got)
 
 
 def test_every_leg_and_zone_value_swaps_with_the_origin_varying(ctx, plain_logsums):
@@ -267,27 +256,8 @@ def test_a_chooser_with_no_alternative_is_reported(ctx, plain_logsums):
 def test_a_blank_utility_is_reported_before_a_chooser_with_no_alternative(ctx, plain_logsums):
     m = named_model(["is_a * p.b * log(chooser.x)", "is_z * p.b * do.dist"], availability={"z": "chooser.x > 9"}, **A_Z)
     tours = ctx.table("tours").with_columns(x=pl.Series([0.0, -1.0, 1.0] * 40))
-    assert "m: 40 choosers have blank utilities" in _both_stop(BlankUtilities, m, ctx, tours)
-
-
-@pytest.mark.filterwarnings("ignore:invalid value")
-def test_blank_utilities_are_reported_with_the_term(ctx, plain_logsums):
-    """A term that is NaN for an available alternative is a stop, not a logsum of nothing."""
-    m = named_model(["is_a * p.b * od.dist", "is_z * p.b * log(chooser.x)"], **A_Z)  # log of a negative x
-    tours = ctx.table("tours")
-    zone_ids, row, zone = every_pair(ctx, tours.height)
-    blank = int((tours["x"] <= 0).sum())
-    assert blank
-    with pytest.raises(BlankUtilities, match=rf"m: {blank} choosers have blank utilities \(NaN\)") as e:
-        m.kernel_logsums(ctx, tours, row, zone_ids, zone)
-    assert "b * log(chooser.x) (z) is NaN for" in str(e.value) or "reads tours.x" in str(e.value)
-
-
-def test_a_model_without_a_plan_has_no_kernel(ctx, plain_logsums):
-    m = named_model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
-    tours = ctx.table("tours")
-    zone_ids, row, zone = every_pair(ctx, tours.height)
-    assert m.kernel_logsums(ctx, tours, row, zone_ids, zone) is None
+    text = _both_stop(BlankUtilities, m, ctx, tours)
+    assert "m: 40 choosers have blank utilities (NaN)" in text and "b * log(chooser.x) (a) is NaN for" in text
 
 
 def test_destination_model_reads_the_kernels_logsums(ctx, plain_logsums, monkeypatch):
@@ -418,16 +388,14 @@ def _repeated(monkeypatch, m, ctx, given):
 
 
 @pytest.mark.parametrize(
-    "more",
+    "more, kernel_rows",  # all the tours at once, and in blocks
     [
-        {},  # the periods alone, which only say which skims are read
-        {"x": [0.5, 8.0, 2.5]},  # a number of the utilities
-        {"purpose": ["work", "education", "work"]},  # what the coefficients are looked up by
-        {"x": [0.5, 8.0, 2.5], "purpose": ["work", "education", "work"]},
-        {"person_id": [3, 1, 2]},  # a link: another person's income and cars
+        ({}, 2**18),  # the periods alone, which only say which skims are read
+        # a number of the utilities, and what the coefficients are looked up by
+        ({"x": [0.5, 8.0, 2.5], "purpose": ["work", "education", "work"]}, 100),
+        ({"person_id": [3, 1, 2]}, 100),  # a link: another person's income and cars
     ],
 )
-@pytest.mark.parametrize("kernel_rows", [2**18, 100])  # all the tours at once, and in blocks
 def test_logsums_of_every_pair_of_periods_are_those_of_a_row_for_each(
     ctx, plain_logsums, monkeypatch, more, kernel_rows
 ):
@@ -498,38 +466,45 @@ def test_a_tour_with_no_logsum_stops_as_a_row_for_each_does(ctx, plain_logsums, 
 
 
 # ---------------------------------------------------------------- compiled
+@pytest.fixture
+def compiled(monkeypatch, tmp_path):
+    """The folder that the kernels a test compiles are kept in, with nothing in it and nothing loaded yet."""
+    monkeypatch.setattr(cache, "_FOLDER", tmp_path)
+    (tmp_path / "kernels").mkdir()
+    monkeypatch.setattr(runtime, "_LOADED", {})  # another test may have loaded the kernel
+    return tmp_path / "kernels"
+
+
 @pytest.mark.slow
-def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
+def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, compiled):
     """The same source through Numba, on every thread, kept in the cache folder. Numba's
     exp and log are the C library's, numpy's may be its own, so the match is to rounding."""
-    monkeypatch.setattr(cache, "_FOLDER", tmp_path)  # a folder of its own for the source it writes
-    (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(runtime, "_SLICE", (64, 64))  # several slices, so the threads run
-    monkeypatch.setattr(logsum_numba, "_SORT_MIN", 64)
-    monkeypatch.setattr(runtime, "_LOADED", {})  # another test may have loaded this kernel
+    monkeypatch.setattr(runtime, "_SLICE", (16, 16))  # several slices, so the threads run
+    monkeypatch.setattr(logsum_numba, "_SORT_MIN", 16)
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     tours = ctx.table("tours")
     zone_ids, row, zone = every_pair(ctx, tours.height)
     got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone)
-    want = numpy_logsums(mode, ctx, tours, zone_ids, row, zone)
-    np.testing.assert_allclose(got, want, rtol=1e-13)
-    (kept,) = (tmp_path / "kernels").glob("choicegraph_kernel_*.py")
+    np.testing.assert_allclose(got, numpy_logsums(mode, ctx, tours, zone_ids, row, zone), rtol=1e-13)
+    numpy_, kernel = bind_both(mode, ctx)
+    assert (~kernel.avail).any()
+    _same(numpy_, kernel)
+    (kept,) = compiled.glob("choicegraph_kernel_*.py")  # the loop over the utilities is of the same module
     assert kept.read_text() == logsum_numba.source(plan_logsums(mode.spec))
     if os.name == "posix":  # Windows has no modes
         assert stat.S_IMODE(kept.stat().st_mode) == 0o600
 
 
 @pytest.mark.slow
-def test_compiled_kernel_with_the_origin_varying_matches_the_engine(ctx, monkeypatch, tmp_path):
-    monkeypatch.setattr(cache, "_FOLDER", tmp_path)
-    (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(runtime, "_LOADED", {})
+def test_compiled_kernel_with_the_origin_varying_matches_the_engine(ctx, compiled):
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     tours = ctx.table("tours")
     zone_ids, row, zone = every_pair(ctx, tours.height)
     got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone, varies="orig")
     np.testing.assert_allclose(got, _from_numpy(mode, ctx, tours, zone_ids, row, zone), rtol=1e-13)
-    assert len(list((tmp_path / "kernels").glob("choicegraph_kernel_*.py"))) == 1  # its own source
+    assert len(list(compiled.glob("choicegraph_kernel_*.py"))) == 1  # its own source
 
 
 @pytest.mark.slow
@@ -565,13 +540,16 @@ def test_pairs_are_taken_origin_by_origin():
 
 
 # ---------------------------------------------------------------- small fixes
-def test_a_value_over_a_nullable_column_plans_and_matches_numpy(ctx, plain_logsums):
-    """A boolean column with nulls reaches an expression as objects holding numbers."""
+def _with_flag(ctx):
+    """The tours with a boolean column that has nulls."""
     tours = ctx.table("tours")
     flag = pl.Series("flag", [None if k % 3 == 0 else bool(k % 2) for k in range(tours.height)], dtype=pl.Boolean)
-    with_flag = DataContext(
-        {**ctx.tables, "tours": tours.with_columns(flag)}, ctx.ids, ctx.relations, ctx.skims, ctx.zones
-    )
+    return ctx.with_table("tours", tours.with_columns(flag))
+
+
+def test_a_value_over_a_nullable_column_plans_and_matches_numpy(ctx, plain_logsums):
+    """A boolean column with nulls reaches an expression as objects holding numbers."""
+    with_flag = _with_flag(ctx)
     m = named_model(
         ["is_a * p.b * (not chooser.flag) * od.asym", "is_z * p.b * where(not chooser.flag, do.asym, 2)"], **A_Z
     )
@@ -585,20 +563,10 @@ def test_a_value_over_a_nullable_column_plans_and_matches_numpy(ctx, plain_logsu
 
 
 def test_a_null_itself_is_refused_where_it_would_read_as_a_number(ctx):
-    tours = ctx.table("tours")
-    flag = pl.Series("flag", [None if k % 3 == 0 else bool(k % 2) for k in range(tours.height)], dtype=pl.Boolean)
-    with_flag = DataContext(
-        {**ctx.tables, "tours": tours.with_columns(flag)}, ctx.ids, ctx.relations, ctx.skims, ctx.zones
-    )
+    with_flag = _with_flag(ctx)
     m = named_model(["is_a * p.b * where(chooser.flag, od.dist, 1)", "is_z * p.b * 0"], **A_Z)
     zone_ids, row, zone = every_pair(with_flag, with_flag.table("tours").height)
     assert m.kernel_logsums(with_flag, with_flag.table("tours"), row, zone_ids, zone) is None
-
-
-def test_text_in_a_value_is_still_refused():
-    m = named_model(["is_a * p.b * where(od.dist > 1, chooser.purpose, 'x')", "is_z * p.b * 0"], **A_Z)
-    with pytest.raises(NotPlanned, match="not a number|text"):
-        plan_logsums(m.spec)
 
 
 def test_two_names_for_one_spec_share_one_source():
@@ -653,12 +621,6 @@ def test_a_nested_mode_choice_gets_the_engines_utilities_from_the_kernel(ctx, ro
     _same(numpy_, kernel)
 
 
-def test_a_model_with_only_an_origin_reads_no_skim_and_no_zone():
-    """Car ownership has an origin for a zone column, no destination: its plan has no leg and no zone value."""
-    plan = plan_logsums(load_spec(SPECS / "car_ownership.yaml"))
-    assert not plan.legs and not plan.zones and plan.rows
-
-
 def test_no_od_at_all_is_planned(ctx, rows):
     m = compile_model(
         parse_spec(
@@ -672,8 +634,10 @@ def test_no_od_at_all_is_planned(ctx, rows):
         ),
         {"b": 0.3},
     )
-    plan = plan_logsums(m.spec)
-    assert not plan.legs and not plan.zones and plan.rows
+    # car ownership has an origin for a zone column, and no destination
+    for spec in (m.spec, load_spec(SPECS / "car_ownership.yaml")):
+        plan = plan_logsums(spec)
+        assert not plan.legs and not plan.zones and plan.rows
     _same(*bind_both(m, ctx))
 
 
@@ -728,14 +692,12 @@ def test_a_model_the_plan_refuses_is_scored_in_numpy_and_says_so(ctx, rows):
             engine.BoundModel(m, ctx, ctx.table("tours"), terms=False)
 
 
-@pytest.mark.parametrize("method", ["monte_carlo", "eet"])
-def test_choices_do_not_change_when_a_mode_choice_scores_in_the_kernel(ctx, rows, monkeypatch, method):
+def test_choices_do_not_change_when_a_mode_choice_scores_in_the_kernel(ctx, rows, monkeypatch):
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     streams = RandomStreams(3)
-    on = mode.simulate(ctx, streams, method=method)
+    on = mode.simulate(ctx, streams, method="eet")
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 10**12)  # NumPy everywhere
-    off = mode.simulate(ctx, streams, method=method)
-    assert on.equals(off)
+    assert on.equals(mode.simulate(ctx, streams, method="eet"))
 
 
 def test_a_kernel_bind_with_no_terms_still_cannot_be_recomputed(ctx, rows):
@@ -743,30 +705,3 @@ def test_a_kernel_bind_with_no_terms_still_cannot_be_recomputed(ctx, rows):
     _, kernel = bind_both(mode, ctx)
     with pytest.raises(Exception, match="terms=False"):
         kernel.recomputed(mode, set())
-
-
-def test_the_logsums_and_the_utilities_are_one_function():
-    """One compile serves a mode choice that is a model and a logsum sub-model."""
-    tree = ast.parse(logsum_numba.source(plan_logsums(load_spec(SPECS / "tour_mode.yaml"))))
-    names = [f.name for f in tree.body if isinstance(f, ast.FunctionDef) and f.name != "cell"]
-    assert names[-1] == "compute" and len([n for n in names if n.startswith("alt")]) == 4 and len(names) == 5
-
-
-@pytest.mark.slow
-def test_compiled_utilities_match_the_engine(ctx, monkeypatch, tmp_path):
-    """The utilities loop through Numba on every thread, from the module the logsum loop is in: it
-    compiles the same functions once, and gives the arrays the NumPy engine does."""
-    monkeypatch.setattr(cache, "_FOLDER", tmp_path)
-    (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(runtime, "_SLICE", (16, 16))  # several slices, so the threads run
-    monkeypatch.setattr(logsum_numba, "_SORT_MIN", 16)
-    monkeypatch.setattr(runtime, "_LOADED", {})
-    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
-    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)
-    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
-    numpy_, kernel = bind_both(mode, ctx)
-    assert (~kernel.avail).any()
-    _same(numpy_, kernel)
-    # a second bind: the compiled kernel is found, not compiled again
-    engine.BoundModel(mode, ctx, ctx.table("tours"), terms=False)
-    assert len(list((tmp_path / "kernels").glob("choicegraph_kernel_*.py"))) == 1

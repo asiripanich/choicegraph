@@ -106,11 +106,6 @@ def test_nothing_is_printed_until_asked(capsys):
     assert not logger.handlers and logger.propagate
 
 
-def test_memory_is_in_bytes():
-    m = memory()
-    assert all(10e6 < n < 1e12 for n in m)
-
-
 @pytest.mark.skipif(sys.platform == "darwin", reason="macOS also counts memory that was freed and is kept for reuse")
 def test_memory_that_was_asked_for_and_never_touched_is_not_counted():
     before = memory()
@@ -129,6 +124,7 @@ def test_mapped_files_are_not_own_memory(tmp_path):
     with open(tmp_path / "skim", "wb") as f:
         f.truncate(size)  # a sparse file: no 200 MB is written, reading it still maps every page
     before = memory()
+    assert all(10e6 < n < 1e12 for n in before)  # in bytes
     mapped = np.memmap(tmp_path / "skim", dtype=np.uint8, mode="r")
     assert mapped[:: mmap.PAGESIZE].sum() == 0  # touch every page
     after = memory()

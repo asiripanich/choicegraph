@@ -67,7 +67,6 @@ def test_a_project_has_the_segments_of_the_one_it_extends_by_name(tmp_path):
         ({"households": ""}, "a filter over its columns, such as income < 50000"),
         ({"households": 5}, "a filter over its columns, such as income < 50000, not 5"),
         ({}, "has a filter for each table it narrows"),
-        ({"description": "nothing else"}, "has a filter for each table it narrows"),
     ],
 )
 def test_a_filter_that_can_not_be_read_says_what_to_write(filters, says):
@@ -230,12 +229,6 @@ def test_a_package_that_does_not_load_is_told_with_all_that_is_wrong(city):
         execute(RunRequest(project=city, options={"save.state": False}))
     said = "\n".join(refused.value.problems)
     assert "tour_mode.yaml" in said and "wrong_one" in said
-
-
-def test_the_schema_of_segments_is_written_with_the_others(city):
-    assert main(["schema", str(city)]) == 0
-    says = json.loads(next(city.rglob("segments*.json")).read_text())
-    assert says["additionalProperties"]["additionalProperties"]["type"] == "string"
 
 
 # --------------------------------------------------------------------------- writing

@@ -165,17 +165,15 @@ def test_numbers_of_another_base_seed_are_recognised(tmp_path, capsys):
     )
 
 
-@pytest.mark.parametrize(
-    "log, why",
-    [
+def test_a_run_that_cannot_be_compared_is_refused_with_the_setting_to_change(tmp_path):
+    rows = [
         ("SETTING multiprocess: True\n", "Run it with multiprocess: False"),
         ("SETTING use_explicit_error_terms: True\n", "use_explicit_error_terms: False"),
         ("#run_model running step free_parking\n#run_model running step cdap_simulate\n", "none after cdap_simulate"),
-    ],
-)
-def test_a_run_that_cannot_be_compared_is_refused_with_the_setting_to_change(tmp_path, log, why):
-    with pytest.raises(DataError, match=why):
-        AsimRun(write_run(tmp_path, log=log))
+    ]
+    for i, (log, why) in enumerate(rows):
+        with pytest.raises(DataError, match=why):
+            AsimRun(write_run(tmp_path / str(i), log=log))
 
 
 def test_a_folder_that_is_no_run_is_refused_with_the_settings_that_keep_the_tables(tmp_path, capsys):

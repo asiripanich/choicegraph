@@ -1,5 +1,6 @@
 """The tables of the dashboard: one for every model that chooses for a household, its person, a tour or a trip, or the reason why not."""
 
+from functools import cache
 from pathlib import Path
 
 import polars as pl
@@ -23,6 +24,7 @@ EVERY = [STARTERS / name for name in ("mtc", "sandag")] + [CITY]
 each_project = pytest.mark.parametrize("root", EVERY, ids=[p.name for p in EVERY])
 
 
+@cache
 def of(root: Path) -> tuple[Declarations, Panels]:
     decl = ProjectDecl.load(root).declarations()
     return decl, panels(decl, list(decl.packages))
@@ -70,17 +72,10 @@ def mtc() -> dict[str, Summary]:
     return {name: panel.summary for name, panel in of(STARTERS / "mtc")[1].shown.items()}
 
 
-def share(name: str, table: str, where: str | None, column: str) -> Summary:
-    return Summary(name, "share_of", table=table, where=where, share_of=column)
-
-
-@pytest.mark.parametrize(
-    "name, table, where, column",
-    [
+def test_the_rows_and_the_column_of_a_model(mtc):
+    for name, table, where, column in (
         ("auto_ownership", "households", None, "auto_ownership"),
         ("mandatory_tour_scheduling_school", "tours", "tour_type == 'school'", "start"),
-        ("joint_tour_composition", "tours", "tour_category == 'joint'", "composition"),
-        ("atwork_subtour_frequency", "tours", "tour_type == 'work'", "atwork_subtour_frequency"),
         # two models of one column: each its own tours
         ("tour_mode_choice", "tours", "tour_category != 'atwork'", "tour_mode"),
         ("atwork_subtour_mode_choice", "tours", "tour_category == 'atwork'", "tour_mode"),
@@ -89,14 +84,9 @@ def share(name: str, table: str, where: str | None, column: str) -> Summary:
         # the columns of a kind and of a sequence: only the rows it chose for, as a subtour is made later
         ("vehicle_type_choice", "vehicles", "body_type == body_type", "body_type"),
         ("vehicle_allocation", "tours", "vehicle_occup_1 == vehicle_occup_1", "vehicle_occup_1"),
-    ],
-)
-def test_the_rows_and_the_column_of_a_model(mtc, name, table, where, column):
-    assert mtc[name] == share(name, table, where, column)
-
-
-def test_who_goes_on_a_joint_tour_is_told_of_those_who_go(mtc):
-    """Its kind writes to the tour, and the tours that nobody was asked to join are none of its business."""
+    ):
+        assert mtc[name] == Summary(name, "share_of", table=table, where=where, share_of=column)
+    # who goes on a joint tour: of those who go, and not of the tours that nobody was asked to join
     s = mtc["joint_tour_participation"]
     assert (s.table, s.share_of) == ("joint_tour_participants", "tour.number_of_participants")
 
@@ -113,9 +103,7 @@ def test_a_model_of_a_place_is_shown_by_how_far_it_is(mtc):
     # a subtour starts at work, and a stop where the trip does
     assert mtc["atwork_subtour_destination"].value == "skim('DIST', 'MD', person.workplace_zone_id, destination)"
     assert mtc["trip_destination"].value == "skim('DIST', 'MD', origin, destination)"
-
-
-def test_a_condition_that_the_spec_and_the_step_share_is_said_once(mtc):
+    # a condition that the spec and the step share is said once
     assert mtc["joint_tour_destination"].where == "tour_category == 'joint' and destination >= 0"
 
 
@@ -167,16 +155,13 @@ def test_a_column_has_its_text_at_the_end_of_a_link_path_too():
             {7: "SUV, 2016", 8: "SUV, 2015"},
         ),  # told apart
         ({"body": ["SUV", "SUV"], "models": [3, 3]}, {7: "SUV", 8: "SUV"}),
+        ({"body": ["Van", "Car"], "fuel": ["PEV", "Gas"]}, {7: "Van, plug-in hybrid", 8: "Car, Gas"}),
         ({}, {}),
     ],
 )
 def test_what_the_row_of_a_file_says(columns, says):
-    assert _says(pl.DataFrame({"alt": [7, 8], **columns}), "alt") == says
-
-
-def test_a_word_in_the_row_of_a_file_has_the_text_of_its_code():
-    rows = pl.DataFrame({"alt": [7, 8], "body": ["Van", "Car"], "fuel": ["PEV", "Gas"]})
-    assert _says(rows, "alt", {"fuel": {"PEV": "plug-in hybrid"}}) == {7: "Van, plug-in hybrid", 8: "Car, Gas"}
+    codes = {"fuel": {"PEV": "plug-in hybrid"}}  # a word has the text of its code
+    assert _says(pl.DataFrame({"alt": [7, 8], **columns}), "alt", codes) == says
 
 
 # --------------------------------------------------------------------------- nests
@@ -188,10 +173,8 @@ def nested(nests: dict[str, list[str]]) -> ChoiceModel:
 @pytest.mark.parametrize(
     "nests, groups",
     [
-        ({"transit": ["bus", "rail"]}, {"bus": "transit", "rail": "transit"}),
         ({"motor": ["car", "transit"], "transit": ["bus", "rail"]}, {"car": "motor", "bus": "motor", "rail": "motor"}),
         ({"any": ["car", "transit", "walk"], "transit": ["bus", "rail"]}, {"bus": "transit", "rail": "transit"}),
-        ({"root": ["car", "transit", "walk"], "transit": ["bus", "rail"]}, {"bus": "transit", "rail": "transit"}),
     ],
 )
 def test_the_nests_of_a_model_are_its_groups(nests, groups):

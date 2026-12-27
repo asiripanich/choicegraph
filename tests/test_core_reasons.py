@@ -1,8 +1,5 @@
 """save: reasons: whose reasons the choice log keeps (all, a household sample, chosen households, none)."""
 
-import shutil
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
@@ -11,8 +8,8 @@ import choicegraph
 from choicegraph.core.choices import reasons as R
 from choicegraph.core.choices.reasons import Reasons, parse_reasons
 from choicegraph.errors import SpecError
+from citydata import CITY, copy_city
 
-CITY = Path(__file__).resolve().parent / "data" / "city"
 SMALL = {"households": 200, "firms": 100}
 
 
@@ -38,9 +35,8 @@ def households_of(cg, entity, keys):
     return set(rows["household"].to_list())
 
 
-@pytest.mark.parametrize(
-    "value, want",
-    [
+def test_parse_reasons():
+    for value, want in (
         (None, Reasons("none")),
         ("all", Reasons("all")),
         (True, Reasons("all")),
@@ -52,23 +48,18 @@ def households_of(cg, entity, keys):
         ({"households": [3, 4]}, Reasons("ids", ids={"households": (3, 4)})),
         ({"households": 3}, Reasons("ids", ids={"households": (3,)})),
         ("{households: [3]}", Reasons("ids", ids={"households": (3,)})),  # as --option gives it
-    ],
-)
-def test_parse_reasons(value, want):
-    assert parse_reasons(value, "x") == want
+    ):
+        assert parse_reasons(value, "x") == want, value
 
 
-@pytest.mark.parametrize(
-    "value", ["0%", "150%", "some", "auto", 1, {"households": ["a"]}, {"households": []}, {}, "{x"]
-)
-def test_parse_reasons_rejects(value):
-    with pytest.raises(SpecError, match="reasons"):
-        parse_reasons(value, "x")
+def test_parse_reasons_rejects():
+    for value in ("0%", "150%", "some", 1, {"households": ["a"]}, {"households": []}, {}, "{x"):
+        with pytest.raises(SpecError, match="reasons"):
+            parse_reasons(value, "x")
 
 
 def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
-    root = tmp_path / "city"
-    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
+    root = copy_city(tmp_path / "city", "travel", "landuse", "housing")
     text = (root / "project.yaml").read_text()
     assert "save:\n  reasons: all" in text  # the example keeps reasons for its tutorials
     (root / "project.yaml").write_text(text.replace("save:\n  reasons: all", "# no save:"))
@@ -77,28 +68,11 @@ def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
     assert cg.log.reasons.height == 0
     why = cg.log.where(model="tour_mode", key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
     assert "no reasons were kept" in why and "run with --option save.reasons=all" in why
+    why = cg.log.where(model="household_move", key=7).explain().text
+    assert '--option save.reasons="{households: [7]}"' in why  # the households asked about
     again = run(root, **{"save.reasons": "all"})
     assert again.log.reasons.height > 0
     assert again.log.frame.sort("model", "key").equals(cg.log.frame.sort("model", "key"))  # same choices
-
-
-def test_the_hint_names_the_households_asked_about(tmp_path):
-    root = tmp_path / "city"
-    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
-    (root / "project.yaml").write_text(
-        (root / "project.yaml").read_text().replace("save:\n  reasons: all", "# no save:")
-    )
-    cg = run(root)
-    text = cg.log.where(model="household_move", key=7).explain().text
-    assert '--option save.reasons="{households: [7]}"' in text
-
-
-def test_none_keeps_choices_but_no_reasons():
-    cg = run(**{"save.reasons": "none"})
-    assert cg.log.frame.height > 0
-    assert cg.log.reasons.height == 0
-    q = cg.log.where(model="tour_mode")
-    assert "no reasons were kept" in q.explain().text
 
 
 def test_sample_keeps_whole_households():
@@ -121,12 +95,6 @@ def test_sample_keeps_whole_households():
     assert f"from the {kept:,} of {q.frame.height:,} choices whose reasons were kept" in q.explain().text
 
 
-def test_sample_does_not_follow_the_seed():
-    a = R.SAMPLE_STREAM.uniform(np.arange(1, 50, dtype=np.int64))
-    assert R.SAMPLE_STREAM.uniform(np.arange(1, 50, dtype=np.int64)).tolist() == a.tolist()
-    assert R.SAMPLE_STREAM.key == R._key("log.reasons")
-
-
 def test_household_ids_keep_everything_linked_to_them():
     cg = run(**{"save.reasons": {"households": [7, 8]}})
     assert explained(cg, "household_move") <= {7, 8}
@@ -138,8 +106,7 @@ def test_household_ids_keep_everything_linked_to_them():
 
 
 def test_model_reasons_win_over_project_and_option_wins_over_both(tmp_path):
-    root = tmp_path / "city"
-    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
+    root = copy_city(tmp_path / "city", "travel", "landuse", "housing")
     spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(
         spec.read_text().replace("coefficients: tour_mode.csv\n", "coefficients: tour_mode.csv\nreasons: none\n")
@@ -152,8 +119,7 @@ def test_model_reasons_win_over_project_and_option_wins_over_both(tmp_path):
 
 
 def test_log_block_only_takes_reasons(tmp_path):
-    root = tmp_path / "city"
-    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
+    root = copy_city(tmp_path / "city", "travel", "landuse", "housing")
     (root / "project.yaml").write_text(
         (root / "project.yaml").read_text().replace("  reasons: all ", "  explain: yes ", 1)
     )

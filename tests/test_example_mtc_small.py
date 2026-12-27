@@ -14,10 +14,14 @@ STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "pr
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "mtc_small"
 
 
+@pytest.fixture(scope="module")
+def graph():
+    return describe(EXAMPLE)
+
+
 @pytest.mark.slow  # reading 33 specs takes several seconds
-def test_lints_clean():
-    d = describe(EXAMPLE)
-    assert not d.problems, d.problems
+def test_lints_clean(graph):
+    assert not graph.problems, graph.problems
 
 
 def test_extends_the_starter_and_holds_only_what_it_changes():
@@ -56,7 +60,7 @@ def test_the_demand_package_is_the_starters_but_for_shadow_pricing():
 
 
 @pytest.mark.slow  # reading 33 specs takes several seconds
-def test_the_loop_runs_the_demand_models_then_the_assignment():
+def test_the_loop_runs_the_demand_models_then_the_assignment(graph):
     run = yaml.safe_load((EXAMPLE / "project.yaml").read_text())["run"]
     (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
     assert loop["steps"] == ["activitysim", "aequilibrae.assign"]  # every stage the run does not name, then roads
@@ -71,23 +75,16 @@ def test_the_loop_runs_the_demand_models_then_the_assignment():
         "assign": ["road_trips", "assign"],
         "transit": ["transit_trips", "transit_assign"],
     }
-    graph = describe(EXAMPLE)
     assert graph.order_text.startswith("aequilibrae.free_flow → loop demand_supply [activitysim: ")
     assert graph.order_text.endswith("aequilibrae.assign] → aequilibrae.transit → activitysim.outputs")
 
 
-def _backwards(project: Path) -> list[str]:
-    """The step-to-step links, apart from feedback, that the graph page would draw running backwards."""
-    d = describe(project)
-    at = {n.id: n.position for n in d.nodes.values() if n.order}
-    assert all(p is not None for p in at.values()) and len(set(at.values())) == len(at)
-    return [f"{x.src} > {x.dst}" for x in d.depends if not x.feedback and at[x.src] >= at[x.dst]]
-
-
 @pytest.mark.slow
-def test_the_graph_page_orders_steps_as_a_run_runs_them_not_package_by_package():
+def test_the_graph_page_orders_steps_as_a_run_runs_them_not_package_by_package(graph):
     # the loop runs activitysim steps and then aequilibrae.assign, though aequilibrae is the first package
-    d = describe(EXAMPLE)
-    assert d.packages_in_order[0] == "aequilibrae"
-    assert d.nodes["s:aequilibrae:1"].position > d.nodes["s:activitysim:1"].position
-    assert _backwards(EXAMPLE) == []
+    assert graph.packages_in_order[0] == "aequilibrae"
+    assert graph.nodes["s:aequilibrae:1"].position > graph.nodes["s:activitysim:1"].position
+    at = {n.id: n.position for n in graph.nodes.values() if n.order}
+    assert None not in at.values() and len(set(at.values())) == len(at)
+    # no link from step to step runs backwards on the page, but for the feedback of the loop
+    assert not [f"{x.src} > {x.dst}" for x in graph.depends if not x.feedback and at[x.src] >= at[x.dst]]

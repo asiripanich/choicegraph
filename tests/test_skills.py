@@ -2,6 +2,7 @@
 
 import argparse
 import fnmatch
+import functools
 import importlib.util
 import re
 import runpy
@@ -214,7 +215,7 @@ def test_every_command_is_in_a_skill():
         for _, words in _commands((folder / "SKILL.md").read_text(encoding="utf-8"))
     }
     # schema serves editors, and skills installs these pages: no task of an agent calls for either
-    missing = {command.split()[0] for command in _subparsers(build_parser())} - named - {"schema", "skills"}
+    missing = {command.split()[0] for command in _subparsers(_parser())} - named - {"schema", "skills"}
     assert not missing, f"no SKILL.md names: {sorted(missing)}"
 
 
@@ -238,6 +239,9 @@ def test_spec_examples_lint_clean(skill, tmp_path):
         (models / "tour_mode.yaml").write_text(spec, encoding="utf-8")
         (models / "tour_mode.csv").write_text(coefficients, encoding="utf-8")
         assert describe(root).problems == []
+
+
+_parser = functools.cache(build_parser)
 
 
 def _subparsers(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentParser]:
@@ -269,7 +273,7 @@ def test_every_command_a_skill_names_exists(path):
             tokens = shlex.split(words.replace("[", " ").replace("]", " ").replace("...", " "))
         except ValueError:
             continue
-        parser = build_parser()
+        parser = _parser()
         parser_flags = _flags(parser)
         if (two := " ".join(tokens[:2])) in _subparsers(parser):  # compare activitysim: one command of two words
             tokens = [two, *tokens[2:]]
@@ -282,6 +286,6 @@ def test_every_command_a_skill_names_exists(path):
                 flag = token.split("=")[0]
                 assert flag in parser_flags, f"{written!r}: {parser.prog} has no {flag}"
         first = tokens[0] if tokens else ""
-        assert first.startswith("-") or first in _subparsers(build_parser()) or not first.islower(), (
+        assert first.startswith("-") or first in _subparsers(_parser()) or not first.islower(), (
             f"{written!r}: no such command {first!r}"
         )

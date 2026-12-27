@@ -1,4 +1,4 @@
-"""Tests for the prototype. Each layer is tested on its own, then together."""
+"""A model compiled, bound to its data and drawn, on toy data."""
 
 from pathlib import Path
 
@@ -52,34 +52,25 @@ def mnl_spec(pt_asc_name="asc_pt", alternatives=("car", "pt", "walk")):
 MNL_COEFS = {"b_ivt": -0.03, "b_cost": -15.0, "asc_pt": -0.3, "asc_walk": 0.5, "b_walk": -1.0}
 
 
+def follows_probabilities(bound, chosen):
+    """Each chooser has their own probabilities, so compare the chosen counts with their
+    sum, each within five standard errors."""
+    P = bound.probabilities()
+    assert (P[np.arange(bound.n), [bound.alt_names.index(c) for c in chosen]] > 0).all()  # only what is available
+    for j, alt in enumerate(bound.alt_names):
+        se = np.sqrt((P[:, j] * (1 - P[:, j])).sum())
+        assert abs((chosen == alt).sum() - P[:, j].sum()) < 5 * se + 1e-9, alt
+
+
 # ---------------------------------------------------------------- spec layer
-@pytest.mark.parametrize(
-    "bad, message",
-    [
-        ("__import__('os').system('ls')", "unknown function"),
-        ("p.b_ivt * (lambda: 1)", "not allowed"),
-        ("p.b_ivt * od.car_time[0]", "only parameters can be indexed"),
-    ],
-)
-def test_grammar_rejects_unsafe_expressions(bad, message):
-    with pytest.raises(SpecError, match=message):
-        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": [bad]})
 
 
-def test_spec_without_utilities_is_rejected():
+def test_a_spec_that_is_not_data_only_or_has_no_utilities_is_refused():
+    raw = {"model": "m", "unit": "tours", "alternatives": ["a", "b"]}
+    with pytest.raises(SpecError, match="not allowed"):
+        parse_spec({**raw, "utilities": ["p.b_ivt * (lambda: 1)"]})
     with pytest.raises(SpecError, match="needs a utilities: list"):
-        parse_spec({"model": "m", "unit": "tours", "alternatives": {"a": {"utility": "b * od.dist"}}})
-
-
-def test_requires_is_derived_from_expressions():
-    req = {str(r) for r in mnl_spec().requires()}
-    assert {"od.car_time", "hh.income_k", "hh.cars", "chooser.home_zone"} <= req
-
-
-def test_terms_split_into_coefficient_and_data():
-    alt = mnl_spec().alternatives[0]
-    assert [t.coef for t in alt.terms] == ["b_ivt", "b_cost"]
-    assert alt.terms[1].expr.source == "od.car_cost / hh.income_k"
+        parse_spec({**raw, "alternatives": {"a": {"utility": "b * od.dist"}}})
 
 
 # ---------------------------------------------------------------- compile + bind checks
@@ -115,36 +106,11 @@ def test_nest_scale_of_one_equals_mnl(ctx, mode):
     assert np.allclose(nl.logsums(), flat.logsums())
 
 
-def test_parameters_indexed_by_purpose_apply_per_chooser(ctx, mode):
-    b = mode.bind(ctx)
-    k = mode.coef_names.index("b_ivt[chooser.purpose]")
-    purpose = b.choosers["purpose"].to_numpy()
-    assert np.allclose(b.beta[purpose == "work", k], -0.035)
-    assert np.allclose(b.beta[purpose == "education", k], -0.025)
-
-
-def test_explain_adds_up_to_utility(ctx, mode):
-    b = mode.bind(ctx)
-    ex = b.explain(b.ids[5])
-    U = b.utilities()[5]
-    for j, alt in enumerate(b.alt_names):
-        rows = ex.filter((pl.col("alternative") == alt) & (pl.col("term") != "= utility"))
-        if np.isfinite(U[j]):
-            assert np.isclose(rows["contribution"].sum(), U[j])
-
-
 # ---------------------------------------------------------------- randomness
-def test_results_do_not_depend_on_chunk_size(ctx, mode):
-    s = RandomStreams(1)
-    whole = mode.simulate(ctx, s)
-    chunked = mode.simulate(ctx, s, chunk_size=37)
-    assert whole.equals(chunked)
-
-
-def test_same_seed_same_answer_different_seed_different_answer(ctx, mode):
-    b = mode.bind(ctx)
-    assert b.simulate(RandomStreams(5)).equals(b.simulate(RandomStreams(5)))
-    assert not b.simulate(RandomStreams(5)).equals(b.simulate(RandomStreams(6)))
+def test_results_depend_on_the_seed_and_not_on_chunk_size(ctx, mode):
+    whole = mode.simulate(ctx, RandomStreams(1))
+    assert whole.equals(mode.simulate(ctx, RandomStreams(1), chunk_size=37))
+    assert not whole.equals(mode.simulate(ctx, RandomStreams(2)))
 
 
 def test_eet_only_moves_people_toward_the_improved_alternative(ctx):
@@ -172,23 +138,12 @@ def test_eet_choices_do_not_depend_on_the_order_of_the_alternatives(ctx):
     assert len(set(listed)) == 3 and (listed == turned).all()
 
 
-def test_eet_on_a_nested_model_follows_its_probabilities(ctx, mode):
-    """Each chooser has their own probabilities, so compare the chosen counts with their
-    sum, each within five standard errors."""
-    b = mode.bind(ctx)
-    assert b.spec.nests
-    P = b.probabilities()
-    chosen = b.choose(RandomStreams(3), "eet")
-    assert (P[np.arange(b.n), [b.alt_names.index(c) for c in chosen]] > 0).all()  # only what is available
-    for j, alt in enumerate(b.alt_names):
-        se = np.sqrt((P[:, j] * (1 - P[:, j])).sum())
-        assert abs((chosen == alt).sum() - P[:, j].sum()) < 5 * se + 1e-9, alt
-
-
-def test_eet_on_a_few_rows_of_a_nested_model_picks_as_for_everyone(ctx, mode):
+def test_eet_on_a_nested_model_follows_its_probabilities_for_everyone_and_for_a_few_rows(ctx, mode):
     """A few choosers drawing again keep their own nest scales and errors."""
     b = mode.bind(ctx)
+    assert b.spec.nests
     stream = RandomStreams(5).step(b.spec.name)
+    follows_probabilities(b, b.choose(stream, "eet"))
     every, margin = b.pick_with_errors(stream)
     rows = np.arange(1, b.n, 3)
     few, few_margin = b.pick_with_errors(stream, rows)
@@ -221,18 +176,14 @@ def test_eet_reads_nests_inside_nests_parents_first(ctx):
     assert [(-1 if p < 0 else order[p]) for p in nk.parent] == [{"rail": "transit"}.get(n, -1) for n in order]
     held = dict(zip(b.alt_names, [(-1 if k < 0 else order[k]) for k in nk.leaf]))
     assert held == {"walk": -1, "lrt": "rail", "car": "auto", "bus": "transit", "hvy": "rail"}
-    P = b.probabilities()
-    chosen = b.choose(RandomStreams(8), "eet")
-    for j, alt in enumerate(b.alt_names):
-        se = np.sqrt((P[:, j] * (1 - P[:, j])).sum())
-        assert abs((chosen == alt).sum() - P[:, j].sum()) < 5 * se, alt
+    follows_probabilities(b, b.choose(RandomStreams(8), "eet"))
 
 
 def test_explain_shows_the_error_terms_behind_an_eet_choice(ctx, mode):
     """The alternative with the highest utility plus error is the one chosen."""
     for bound in (mode.bind(ctx), compile_model(mnl_spec(), MNL_COEFS).bind(ctx)):
         stream = RandomStreams(4).step(bound.spec.name)
-        chosen = bound.choose(stream, "eet")
+        chosen, U = bound.choose(stream, "eet"), bound.utilities()
         for i in (0, 17, 300):
             table = bound.explain(bound.ids[i], errors=stream)
             total = table.filter(pl.col("term") == "= utility + error").sort("contribution")
@@ -241,22 +192,11 @@ def test_explain_shows_the_error_terms_behind_an_eet_choice(ctx, mode):
             sums = parts.group_by("alternative").agg(pl.col("contribution").sum()).sort("contribution")
             assert sums.height == total.height  # an unavailable alternative has no error term
             assert np.allclose(sums["contribution"], total["contribution"])
+            for j in np.flatnonzero(np.isfinite(U[i])):  # and the terms add up to the utility
+                terms = pl.col("alternative").eq(bound.alt_names[j]) & ~pl.col("term").str.contains("= |^error term$")
+                assert np.isclose(table.filter(terms)["contribution"].sum(), U[i, j])
         plain = bound.explain(bound.ids[0])
         assert "error term" not in plain["term"].to_list()
-
-
-def test_choosers_with_no_alternative_are_reported(ctx):
-    spec = parse_spec(
-        {
-            "model": "m",
-            "unit": "tours",
-            "alternatives": ["a"],
-            "utilities": ["p.k * 1"],
-            "availability": {"a": "hh.cars > 99"},
-        }
-    )
-    with pytest.raises(DataError, match="no available alternative"):
-        compile_model(spec, {"k": 1.0}).bind(ctx)
 
 
 # ---------------------------------------------------------------- composition

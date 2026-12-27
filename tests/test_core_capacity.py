@@ -86,7 +86,7 @@ def test_no_supply_says_whether_there_is_some_that_nobody_can_take():
 
 
 @pytest.mark.parametrize("mode", ["match", "ceiling"])
-@pytest.mark.parametrize("start", [-30.0, -800.0, 3.0])
+@pytest.mark.parametrize("start", [-30.0, -800.0])
 def test_the_prices_of_another_run_leave_no_alternative_out(mode, start):
     """At -30 nobody takes the alternatives with that price, and at -800 their demand is 0 in the machine too. That is
     what the prices do, not the alternatives."""

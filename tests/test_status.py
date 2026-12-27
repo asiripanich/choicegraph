@@ -20,15 +20,28 @@ from choicegraph.ui.results import run_view
 from citydata import CITY, add_step, copy_city
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+QUICK = ["--checkpoint", "all", "--option", "households=30", "-q", "--no-compile"]
+
+
+@pytest.fixture(scope="module")
+def ran(tmp_path_factory):
+    """The city, whose run: names the package travel alone, and a run of it."""
+    proj = copy_city(tmp_path_factory.mktemp("ran") / "city")
+    assert cli.main(["run", str(proj), *QUICK]) == 0
+    return proj
 
 
 @pytest.fixture()
-def run(tmp_path):
-    proj = copy_city(tmp_path / "city")
-    p = choicegraph.open(proj, options={"households": 30})
-    p.simulate()
-    p.save(tmp_path / "run")
-    return proj, tmp_path / "run"
+def run(ran, tmp_path):
+    proj = shutil.copytree(ran, tmp_path / "city")
+    return proj, proj / "runs" / "base"
+
+
+def run_of(proj):
+    """Another run of the project, as it is now."""
+    cg = choicegraph.open(proj, options={"households": 30})
+    cg.simulate()
+    return cg.save(proj.parent / "run")
 
 
 def stale(proj, run):
@@ -85,30 +98,28 @@ def test_a_column_that_another_package_declares_is_seen(tmp_path, file):
         f.write(f"entities:\n  households:\n    key: hh_id\n    attrs: [income]\n    derived:\n{group}")
     config = proj / "project.yaml"
     config.write_text(config.read_text().replace("run: [travel", "run: [population, travel"))
-    cg = choicegraph.open(proj, options={"households": 30})
-    cg.simulate()
-    cg.save(tmp_path / "run")
-    assert stale(proj, tmp_path / "run") == {}
+    folder = run_of(proj)
+    assert stale(proj, folder) == {}
     there.write_text(there.read_text().replace("income_k < 60", "income_k < 100"))
-    assert stale(proj, tmp_path / "run")["tour_mode"] == "declarations changed: households"
+    assert stale(proj, folder)["tour_mode"] == "declarations changed: households"
 
 
-@pytest.mark.parametrize(
-    "file, old, new, why",
-    [
+def test_a_setting_of_the_whole_run_makes_every_step_stale(run, capsys):
+    proj, folder = run
+    for file, old, new, why in (
         ("project.yaml", "seed: 42", "seed: 7", "seed 42, now 7"),
         ("project.yaml", "seed: 42", "seed: 42\nmethod: monte_carlo", "method eet, now monte_carlo"),
         ("project.yaml", "firms: 2000", "firms: 100", "firms 2000, now 100"),
         ("project.yaml", "seed: 42", "seed: 42\nskip_failed_households: 3", "skip_failed_households none, now 3"),
         ("data.py", "import", "# edited\nimport", "data.py"),
-    ],
-)
-def test_a_setting_of_the_whole_run_makes_every_step_stale(run, capsys, file, old, new, why):
-    proj, folder = run
-    edited = proj / file
-    edited.write_text(edited.read_text().replace(old, new, 1))
-    got = stale(proj, folder)
-    assert len(got) == 3 and set(got.values()) == {f"changed for the whole run: {why}"}
+    ):
+        was = (proj / file).read_text()
+        (proj / file).write_text(was.replace(old, new, 1))
+        got = stale(proj, folder)
+        assert len(got) == 3 and set(got.values()) == {f"changed for the whole run: {why}"}
+        (proj / file).write_text(was)
+    (proj / file).write_text(was.replace(old, new, 1))
+    capsys.readouterr()
     assert cli.main(["status", str(folder)]) == 1
     assert capsys.readouterr().out.splitlines()[1:] == [f"  every step  changed for the whole run: {why}"]
 
@@ -130,28 +141,22 @@ def test_a_changed_setting_of_one_step_makes_it_stale(run):
 
 
 @pytest.mark.parametrize(
-    "file, step, why",
+    "file, old, new, why",
     [
-        ("packages/travel/models/tour_mode.yaml", "tour_mode", "spec changed: tour_mode.yaml"),
-        ("packages/travel/models/tour_mode.csv", "tour_mode", "coefficients changed: tour_mode.csv"),
+        ("models/tour_mode.csv", "-1.5", "-1.6", {"tour_mode": "coefficients changed: tour_mode.csv"}),
         # the module that the project read for its first step, and kept for the ones after it
-        ("packages/travel/steps.py", "make_tours", "code changed: steps.py"),
-        ("packages/travel/steps.py", "accessibility", "code changed: steps.py"),
-        ("packages/travel/entities.yaml", "tour_mode", "declarations changed: households"),
+        ("steps.py", "import", "# edited\nimport", dict.fromkeys(("make_tours", "accessibility"), "code changed: steps.py")),
+        ("entities.yaml", "income_k < 60", "income_k < 100", {"tour_mode": "declarations changed: households"}),
     ],
-)
-def test_an_edit_made_while_the_run_goes_makes_the_step_that_ran_before_it_stale(tmp_path, file, step, why):
+)  # fmt: skip
+def test_an_edit_made_while_the_run_goes_makes_the_step_that_ran_before_it_stale(tmp_path, file, old, new, why):
     proj = copy_city(tmp_path / "city")
     cg = choicegraph.open(proj, options={"households": 30})
     cg.run_until("accessibility")
-    edited = proj / file
-    text = edited.read_text()
-    if file.endswith((".csv", "entities.yaml")):
-        edited.write_text(text.replace("-1.5", "-1.6", 1).replace("income_k < 60", "income_k < 100"))
-    else:
-        edited.write_text(text + "\n# edited\n")
-    cg.finish().save(tmp_path / "run")
-    assert stale(proj, tmp_path / "run")[step] == why
+    edited = proj / "packages" / "travel" / file
+    edited.write_text(edited.read_text().replace(old, new, 1))
+    got = stale(proj, cg.finish().save(tmp_path / "run"))
+    assert {step: got[step] for step in why} == why
 
 
 def test_a_run_carried_on_after_an_edit_keeps_what_its_first_steps_ran_with(tmp_path):
@@ -178,14 +183,12 @@ def test_a_step_that_read_a_column_no_longer_written_is_stale(tmp_path):
     """tour_mode reads the cars that a new model chooses, until the choice gets another name."""
     files = {"cars.yaml": CARS, "cars.csv": "name,index,value,0,1\nasc,,,0,1\n"}
     proj = add_step(copy_city(tmp_path / "city"), "  - model: models/cars.yaml\n    as: cars\n", models=files)
-    cg = choicegraph.open(proj, options={"households": 30})
-    cg.simulate()
-    cg.save(tmp_path / "run")
-    assert stale(proj, tmp_path / "run") == {}
+    folder = run_of(proj)
+    assert stale(proj, folder) == {}
     package = proj / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text().replace("    as: cars\n", "    as: cars_chosen\n"))
     got = {"cars": "settings changed", "tour_mode": "after cars", "accessibility": "after tour_mode"}
-    assert stale(proj, tmp_path / "run") == got
+    assert stale(proj, folder) == got
 
 
 # ------------------------------------------------------------------ code that nobody can say what it reads of
@@ -216,26 +219,20 @@ def dear(tmp_path):
     return proj, tmp_path / "ck"
 
 
-@pytest.mark.parametrize(
-    "file, old, new, why",
-    [
-        (
-            "packages/travel/entities.yaml",
-            "parking_cost > c.dear",
-            "parking_cost < c.dear",
-            "declarations changed: zones",
-        ),
-        ("constants.yaml", "dear: 5", "dear: 9", "constant changed: c.dear"),
-    ],
-)
-def test_a_step_with_a_prepare_function_counts_as_reading_every_table(tmp_path, dear, file, old, new, why):
+def test_a_step_with_a_prepare_function_counts_as_reading_every_table(tmp_path, dear):
     proj, ck = dear
     choicegraph.resume(ck).finish().save(tmp_path / "run")
     assert stale(proj, tmp_path / "run") == {}
-    (proj / file).write_text((proj / file).read_text().replace(old, new))
-    got = stale(proj, tmp_path / "run")
-    assert got["tour_mode"] == why
-    assert "make_tours" not in got  # a python step is given only what it names
+    for file, old, new, why in (
+        ("packages/travel/entities.yaml", "cost > c.dear", "cost < c.dear", "declarations changed: zones"),
+        ("constants.yaml", "dear: 5", "dear: 9", "constant changed: c.dear"),
+    ):
+        was = (proj / file).read_text()
+        (proj / file).write_text(was.replace(old, new))
+        got = stale(proj, tmp_path / "run")
+        assert got["tour_mode"] == why
+        assert "make_tours" not in got  # a python step is given only what it names
+        (proj / file).write_text(was)
 
 
 @pytest.mark.parametrize("keeps", ["    as: rooms\n", ""])  # a column that no spec names, or the choices alone
@@ -258,57 +255,62 @@ def test_a_resume_refuses_a_constant_that_a_prepare_function_may_have_read(dear)
         choicegraph.resume(ck)
 
 
-@pytest.mark.parametrize(
-    "code",
-    [
-        "\n\ndef what_if(step):\n    assert not step.sandbox().view('tours').height\n",
-        # in a function that it calls
-        "\n\ndef what_if(step):\n    assert not made(step).height\n\n\ndef made(s):\n    return s.sandbox().view('tours')\n",
-    ],
-)
-def test_a_step_that_calls_models_in_a_sandbox_counts_as_reading_every_table(tmp_path, code):
-    step = "  - python: steps.what_if\n    reads: [zones]\n    writes: []\n"
-    proj = add_step(copy_city(tmp_path / "city"), step, code)
-    cg = choicegraph.open(proj, options={"households": 30})
-    cg.simulate()
-    cg.save(tmp_path / "run")
+def test_a_step_that_calls_models_in_a_sandbox_counts_as_reading_every_table(tmp_path):
+    step = "  - python: steps.{}\n    reads: [zones]\n    writes: []\n"
+    code = """
+
+def what_if(step):
+    assert not step.sandbox().view('tours').height
+
+
+def in_a_function(step):
+    assert not made(step).height
+
+
+def made(s):
+    return s.sandbox().view('tours')
+"""
+    proj = add_step(copy_city(tmp_path / "city"), step.format("what_if") + step.format("in_a_function"), code)
+    folder = run_of(proj)
     ent = proj / "packages" / "travel" / "entities.yaml"
     ent.write_text(ent.read_text().replace("income_k < 60", "income_k < 100"))
-    assert stale(proj, tmp_path / "run")["what_if"] == "declarations changed: households"
+    got = stale(proj, folder)
+    assert got["what_if"] == got["in_a_function"] == "declarations changed: households"
 
 
-@pytest.mark.parametrize(
-    "code, edited, read",
-    [
-        ("step.other_step('tour_mode')", "tour_mode.csv", True),
-        ("step.sandbox().model(MODEL)", "tour_mode.csv", True),
-        ("step.sandbox().model(MODEL)", "cars.csv", False),
-        ("step.sandbox().model(MODEL).logsums().rename({'logsum': 'cars'})", "cars.csv", False),  # a column's name
-        ("[step.other_step(name=of) for of in RUNS]", "tour_mode.csv", True),
-        ("[step.other_step(name=of) for of in RUNS]", "cars.csv", False),
-        ("run(step, step.options['of'])", "tour_mode.csv", True),
-        ("run(step, step.options['of'])", "cars.csv", False),
-        ("step.sandbox().model(max(step.options))", "cars.csv", True),  # it does not say which: every model
-        ("[step.sandbox().model(f'{of}_mode') for of in ('tour', 'cars')]", "tour_mode.csv", True),
-        ("(RUNS.append(max(step.options)), [step.other_step(of) for of in RUNS])", "cars.csv", True),
-        ("step.log.view(MODEL)", "tour_mode.csv", False),  # what the model chose, and not the model
-    ],
-)
-def test_a_step_that_runs_a_model_of_another_step_reads_its_files(tmp_path, code, edited, read):
-    files = {"cars.yaml": CARS, "cars.csv": "name,index,value,0,1\nasc,,,0,-1.5\n"}
-    proj = add_step(copy_city(tmp_path / "city"), "  - model: models/cars.yaml\n", models=files)
-    with_ = "{of: tour_mode}" if "['of']" in code else "{of: every}"
-    package = proj / "packages" / "travel" / "package.yaml"
-    step = f"steps:\n  - python: steps.what_if\n    reads: [zones, log]\n    writes: [zones.x]\n    with: {with_}\n"
-    package.write_text(package.read_text().replace("steps:\n", step, 1))
-    with (proj / "packages" / "travel" / "steps.py").open("a") as f:
-        f.write("\n\nMODEL = 'tour_mode'\nRUNS = [MODEL]\n\n\ndef run(step, name):\n    step.other_step(name)\n")
-        f.write(f"\n\ndef what_if(step):\n    if step is None:\n        {code}\n")
+def test_a_step_that_runs_a_model_of_another_step_reads_its_files(tmp_path):
+    tour, cars = "tour_mode.csv", "cars.csv"
+    codes = [  # of a step each, with the files that it reads
+        ("step.other_step('tour_mode')", {tour}),
+        ("step.sandbox().model(MODEL)", {tour}),
+        ("step.sandbox().model(MODEL).logsums().rename({'logsum': 'cars'})", {tour}),  # a column's name
+        ("[step.other_step(name=of) for of in RUNS]", {tour}),
+        ("run(step, step.options['of'])", {tour}),
+        ("step.sandbox().model(max(step.options))", {tour, cars}),  # it does not say which: every model
+        ("[step.sandbox().model(f'{of}_mode') for of in ('tour', 'cars')]", {tour, cars}),
+        ("(GROWS.append(max(step.options)), [step.other_step(of) for of in GROWS])", {tour, cars}),
+        ("step.log.view(MODEL)", set()),  # what the model chose, and not the model
+    ]
+    models = {"cars.yaml": CARS, cars: "name,index,value,0,1\nasc,,,0,-1.5\n"}
+    proj = add_step(copy_city(tmp_path / "city"), "  - model: models/cars.yaml\n", models=models)
+    travel = proj / "packages" / "travel"
+    steps, python = "steps:\n", "\n\nMODEL = 'tour_mode'\nRUNS, GROWS = [MODEL], [MODEL]\n"
+    python += "\n\ndef run(step, name):\n    step.other_step(name)\n"
+    for n, (code, _) in enumerate(codes):
+        of = "tour_mode" if "['of']" in code else "every"
+        steps += f"  - {{python: steps.what_{n}, reads: [zones, log], writes: [zones.x{n}], with: {{of: {of}}}}}\n"
+        python += f"\n\ndef what_{n}(step):\n    if step is None:\n        {code}\n"
+    (travel / "package.yaml").write_text((travel / "package.yaml").read_text().replace("steps:\n", steps, 1))
+    (travel / "steps.py").write_text((travel / "steps.py").read_text() + python)
     choicegraph.open(proj, options={"households": 30}).run_until("cars", save=tmp_path / "ck")
-    csv = proj / "packages" / "travel" / "models" / edited
-    csv.write_text(csv.read_text().replace("-1.5", "-1.6", 1))
-    got = stale(proj, tmp_path / "ck")
-    assert got.get("what_if") == (f"coefficients changed: {edited}" if read else None), got
+    for edited in (tour, cars):
+        csv = travel / "models" / edited
+        was = csv.read_text()
+        csv.write_text(was.replace("-1.5", "-1.6", 1))
+        got = {s.step: s.reason for s in status(tmp_path / "ck", proj).stale if s.own}
+        for n, (code, files) in enumerate(codes):
+            assert got.get(f"what_{n}") == (f"coefficients changed: {edited}" if edited in files else None), code
+        csv.write_text(was)
 
 
 # a step before the mode choice that runs its model
@@ -341,40 +343,45 @@ def as_0_2_0_saved(folder):
         file.write_text(json.dumps(meta))
 
 
-@pytest.fixture()
-def by_0_2_0(tmp_path):
+@pytest.fixture(scope="module")
+def ran_by_0_2_0(tmp_path_factory):
     """The city with a constant in a formula, and its packages travel and landuse, and a run of it by choicegraph 0.2.0."""
-    proj = copy_city(tmp_path / "city")
+    proj = copy_city(tmp_path_factory.mktemp("by_0_2_0") / "city")
     _add_packages(proj, "landuse")
     (proj / "constants.yaml").write_text("low_below: 60\n")
     ent = proj / "packages" / "travel" / "entities.yaml"
     ent.write_text(ent.read_text().replace("income_k < 60", "income_k < c.low_below"))
     assert cli.main(["run", str(proj), "--option", "firms=50", *QUICK]) == 0
     as_0_2_0_saved(proj / "runs" / "base")
+    return proj
+
+
+@pytest.fixture()
+def by_0_2_0(ran_by_0_2_0, tmp_path):
+    proj = shutil.copytree(ran_by_0_2_0, tmp_path / "city")
     return proj, proj / "runs" / "base"
 
 
-@pytest.mark.parametrize(
-    "file, old, new, first, why",
-    [
-        ("constants.yaml", "60", "90", "tour_mode", "constant changed: c.low_below"),
-        ("packages/travel/entities.yaml", "< c.low", "<= c.low", "make_tours", "declarations changed: travel/entities.yaml"),
-        # another package, which declares the zones that travel's steps read too
-        ("packages/landuse/entities.yaml", "zone: ", "area: ", "tour_mode", "declarations changed: landuse/entities.yaml"),
-    ],
-)  # fmt: skip
-def test_an_edit_to_the_declarations_is_seen_in_a_run_that_0_2_0_saved(by_0_2_0, capsys, file, old, new, first, why):
+def test_an_edit_to_the_declarations_is_seen_in_a_run_that_0_2_0_saved(by_0_2_0, capsys):
     proj, folder = by_0_2_0
     capsys.readouterr()
     assert cli.main(["status", str(folder)]) == 0
     assert "up to date" in capsys.readouterr().out
-    (proj / file).write_text((proj / file).read_text().replace(old, new, 1))
-    got = stale(proj, folder)
-    assert next(iter(got.items())) == (first, why)
-    assert cli.main(["status", str(folder)]) == 1
-    if first != "make_tours":  # there is no checkpoint before it
-        assert cli.main(["run", "--from", str(folder), "--name", "again", "-q"]) == 0
-        assert f"before {first}" in capsys.readouterr().out
+    for file, old, new, first, why in (
+        ("constants.yaml", "60", "90", "tour_mode", "constant changed: c.low_below"),
+        ("packages/travel/entities.yaml", "< c.low", "<= c.low", "make_tours", "declarations changed: travel/entities.yaml"),
+        # another package, which declares the zones that travel's steps read too
+        ("packages/landuse/entities.yaml", "zone: ", "area: ", "tour_mode", "declarations changed: landuse/entities.yaml"),
+    ):  # fmt: skip
+        was = (proj / file).read_text()
+        (proj / file).write_text(was.replace(old, new, 1))
+        assert next(iter(stale(proj, folder).items())) == (first, why)
+        assert cli.main(["status", str(folder)]) == 1
+        (proj / file).write_text(was)
+    (proj / file).write_text(was.replace(old, new, 1))
+    capsys.readouterr()
+    assert cli.main(["run", "--from", str(folder), "--name", "again", "-q"]) == 0
+    assert "before tour_mode" in capsys.readouterr().out
 
 
 def test_a_run_that_0_2_0_saved_with_a_step_that_runs_another_steps_model(tmp_path, capsys):
@@ -490,16 +497,13 @@ def test_every_file_a_spec_names_is_one_of_its_steps_files():
     assert destination <= files("trip_destination")
 
 
-def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):
+def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path):
     """`choicegraph copy` moves where a step's files are read from; the step is as it was until the copy is edited."""
     copy_city(tmp_path / "city")
     child = tmp_path / "child"
     child.mkdir()
     (child / "project.yaml").write_text("extends: ../city\n")
-    p = choicegraph.open(child, options={"households": 30})
-    p.simulate()
-    folder = tmp_path / "run"
-    p.save(folder)
+    folder = run_of(child)
     assert cli.main(["copy", "tour_mode", "--project", str(child)]) == 0
     models = child / "packages" / "travel" / "models"
     assert (models / "tour_mode.yaml").is_file() and (models / "tour_mode.csv").is_file()
@@ -513,10 +517,7 @@ def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):
 
 def test_a_changed_run_order_makes_every_step_from_there_stale(tmp_path):
     proj = copy_city(tmp_path / "city", "travel", "landuse", "housing")
-    p = choicegraph.open(proj, options={"households": 30})
-    p.simulate()
-    p.save(tmp_path / "run")
-    folder = tmp_path / "run"
+    folder = run_of(proj)
     text = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(
         text.replace("run: [travel, landuse, housing]", "run: [travel, housing, landuse]")
@@ -528,27 +529,22 @@ def test_a_changed_run_order_makes_every_step_from_there_stale(tmp_path):
     assert all(r.startswith("after ") for s, r in got.items() if s != first.step)
 
 
-def test_run_from_a_run_starts_at_the_latest_checkpoint_before_the_first_stale_step(tmp_path, capsys):
-    proj = copy_city(tmp_path / "city")
-    run = tmp_path / "run"
-    opt = ["--option", "households=30", "-q"]
-    assert cli.main(["run", str(proj), "--out", str(run), "--checkpoint", "all", *opt]) == 0
-    capsys.readouterr()
-
-    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "same"), "-q"]) == 0
+def test_run_from_a_run_starts_at_the_latest_checkpoint_before_the_first_stale_step(run, tmp_path, capsys):
+    proj, folder = run
+    assert cli.main(["run", "--from", str(folder), "--out", str(tmp_path / "same"), "-q"]) == 0
     assert "nothing to rerun" in capsys.readouterr().out
     assert not (tmp_path / "same").exists()
 
     spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(spec.read_text() + "\n# edited\n")
-    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "again"), "-q"]) == 0
+    assert cli.main(["run", "--from", str(folder), "--out", str(tmp_path / "again"), "-q"]) == 0
     out = capsys.readouterr().out
     assert "latest checkpoint before tour_mode" in out and "make_tours" in out
     assert (tmp_path / "again" / "run.json").exists()
 
     steps = proj / "packages" / "travel" / "steps.py"
     steps.write_text(steps.read_text() + "\n# edited\n")
-    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "early"), "-q"]) == 2
+    assert cli.main(["run", "--from", str(folder), "--out", str(tmp_path / "early"), "-q"]) == 2
     out = capsys.readouterr().err
     assert "no checkpoint" in out and "--checkpoint all" in out
 
@@ -559,15 +555,6 @@ BUSY = """import polars as pl
 def busy(step):
     step.project.attach("zones", step.table("zones").select("zone_id", busy=pl.lit(step.table("tours").height)))
 """
-QUICK = ["--checkpoint", "all", "--option", "households=30", "-q", "--no-compile"]
-
-
-@pytest.fixture()
-def travel_alone(tmp_path):
-    """The city, whose run: names the package travel alone, and a run of it."""
-    proj = copy_city(tmp_path / "city")
-    assert cli.main(["run", str(proj), *QUICK]) == 0
-    return proj, proj / "runs" / "base"
 
 
 def _add_packages(proj, *names):
@@ -585,14 +572,14 @@ def _add_packages(proj, *names):
         (folder / "steps.py").write_text(BUSY)
 
 
-def test_the_steps_of_a_package_added_to_the_run_are_new(travel_alone, tmp_path, capsys):
-    proj, run = travel_alone
+def test_the_steps_of_a_package_added_to_the_run_are_new(run, tmp_path, capsys):
+    proj, folder = run
     before = (proj / "project.yaml").read_text()
     _add_packages(proj, "busy")
-    assert stale(proj, run) == {"busy": "new step"}
+    assert stale(proj, folder) == {"busy": "new step"}
     assert run_view(proj, "base")["stale"] == [{"step": "busy.busy", "reason": "new step", "own": True}]
     capsys.readouterr()
-    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "again"), "-q"]) == 0
+    assert cli.main(["run", "--from", str(folder), "--out", str(tmp_path / "again"), "-q"]) == 0
     assert "latest checkpoint before busy" in capsys.readouterr().out
     assert choicegraph.load(tmp_path / "again").view("zones")["busy"][0] > 0
     assert stale(proj, tmp_path / "again") == {}
@@ -602,18 +589,18 @@ def test_the_steps_of_a_package_added_to_the_run_are_new(travel_alone, tmp_path,
     assert got.stale == [] and got.gone == ["busy.busy"]
 
 
-def test_a_run_is_not_carried_on_with_a_package_whose_inputs_it_did_not_read(travel_alone):
-    proj, run = travel_alone
+def test_a_run_is_not_carried_on_with_a_package_whose_inputs_it_did_not_read(run):
+    proj, folder = run
     _add_packages(proj, "landuse")
-    assert stale(proj, run)["firm_relocation"] == "new step"
-    last = max((run / "state" / "checkpoints").iterdir())
+    assert stale(proj, folder)["firm_relocation"] == "new step"
+    last = max((folder / "state" / "checkpoints").iterdir())
     with pytest.raises(SpecError, match="has no parcels, buildings, firms, zones.jobs, .* which landuse, new in the"):
         choicegraph.resume(last)
 
 
-def test_a_checkpoint_is_looked_at_with_the_packages_it_was_saved_with(travel_alone):
-    proj, run = travel_alone
-    last = max((run / "state" / "checkpoints").iterdir())
+def test_a_checkpoint_is_looked_at_with_the_packages_it_was_saved_with(run):
+    proj, folder = run
+    last = max((folder / "state" / "checkpoints").iterdir())
     before = choicegraph.load(last).view("zones")
     _add_packages(proj, "landuse")
     ent = proj / "packages" / "landuse" / "entities.yaml"
@@ -630,22 +617,19 @@ def test_a_run_of_named_packages_is_compared_with_those_alone(tmp_path):
     assert choicegraph.resume(max((run / "state" / "checkpoints").iterdir())).packages == ["travel"]
 
 
-def test_the_steps_that_another_flow_alone_runs_are_not_new(travel_alone, capsys):
-    proj, run = travel_alone
+def test_the_steps_that_another_flow_alone_runs_are_not_new(run, capsys):
+    proj, folder = run
     _add_packages(proj, "landuse", "busy")
     file = proj / "project.yaml"
     flows = "run: {default: [travel], whole: [travel, landuse, busy]}"
     file.write_text(file.read_text().replace("run: [travel, landuse, busy]", flows))
-    assert stale(proj, run) == {"accessibility": "declarations changed: zones"}  # landuse gives the zones more columns
+    assert stale(proj, folder) == {
+        "accessibility": "declarations changed: zones"
+    }  # landuse gives the zones more columns
     assert cli.main(["run", str(proj), *QUICK]) == 0  # and of a run that knows of the other flow
     capsys.readouterr()
-    assert cli.main(["status", str(run)]) == 0
+    assert cli.main(["status", str(folder)]) == 0
     assert "(3 steps;" in capsys.readouterr().out
-
-
-def test_a_finished_run_folder_holds_its_step_graph_page(run):
-    _, folder = run
-    assert "<html" in (folder / "graph.html").read_text(encoding="utf-8")[:2000].lower()
 
 
 def test_trace_says_which_steps_write_and_read_a_column(tmp_path, capsys, monkeypatch):

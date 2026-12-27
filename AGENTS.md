@@ -229,6 +229,9 @@ These were decided by the project owner. Don't change them without being asked.
   `@pytest.mark.slow` (or `benchmark` if it needs outside data). The test run fails
   any unmarked test that uses over 3 s of CPU time (`QUICK_LIMIT` in `tests/conftest.py`), not counting
   Python's full garbage collections, whose cost is the worker's heap and not the test's.
+- **One check, one test.** Before you write a test, look for one that sets up the same thing, and add an assert or a row to it. A
+  parametrised case is for another branch of the code, not another value on the same one; rows of a table that share a setup are a loop
+  in one test, with the row in the assert's message.
 - **Parity is risk based.** While porting a model, check it with tiny tests and a quick
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.

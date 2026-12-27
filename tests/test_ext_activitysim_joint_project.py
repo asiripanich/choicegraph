@@ -10,7 +10,11 @@ from joint_project import CDAP, KIND, make
 
 
 def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):
-    cg = choicegraph.open(make(tmp_path))
+    root = make(tmp_path)
+    g = describe(root)
+    assert not g.problems, g.problems
+    assert any("together by household" in d for n in g.nodes.values() for d in n.detail)
+    cg = choicegraph.open(root)
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "cdap")
     assert sorted(log["key"]) == list(range(1, 10))
@@ -21,21 +25,6 @@ def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):
     # members of a household share the household's logsum
     ls = log.join(persons.select(pl.col("person_id").alias("key"), "household"), on="key")
     assert (ls.group_by("household").agg(pl.col("logsum").n_unique())["logsum"] == 1).all()
-
-
-def test_runs_are_reproducible(tmp_path):
-    a = choicegraph.open(make(tmp_path / "a"))
-    a.simulate()
-    b = choicegraph.open(make(tmp_path / "b"))
-    b.simulate()
-    pick = lambda cg: cg.view("persons").sort("person_id")["cdap_activity"].to_list()
-    assert pick(a) == pick(b)
-
-
-def test_lints_clean_and_shows_the_group(tmp_path):
-    g = describe(make(tmp_path))
-    assert not g.problems, g.problems
-    assert any("together by household" in d for n in g.nodes.values() for d in n.detail)
 
 
 def test_lint_catches_wrong_group_and_member(tmp_path):

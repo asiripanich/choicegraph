@@ -107,22 +107,21 @@ def test_a_child_project_runs_its_parents_scenarios(city, tmp_path):
 
 
 # ------------------------------------------------------------------ what a scenario may not change
-@pytest.mark.parametrize(
-    "body, problem",
-    [
+def test_a_scenario_that_changes_structure_or_names_nothing_real_is_refused(city):
+    for body, problem in [
         ({"seed": 7}, "seed: cannot change in a scenario: a scenario runs with its base's seed"),
         ({"run": ["travel"]}, "run: cannot change in a scenario.*extends:"),
         ({"method": "monte_carlo"}, "method: cannot change"),
+        ({"sample": 10}, "sample: "),
+        ({"options": {"sample": 10}}, "sample: "),
         ({"constant": {"walk_limit": 1}}, "no key 'constant'; did you mean 'constants'"),
         ({"constants": {"walk_limt": 1}}, "no constant 'walk_limt'; did you mean c.walk_limit"),
         ({"coefficients": {"tour_mode": "none.csv"}}, "no file none.csv"),
         ({"coefficients": {"tour_mode": "../project.yaml"}}, "keep ../project.yaml in scenarios/"),
-    ],
-)
-def test_a_scenario_that_changes_structure_or_names_nothing_real_is_refused(city, body, problem):
-    write(city, "wrong", body)
-    with pytest.raises(SpecError, match=problem):
-        ProjectDecl.load(city, scenario="wrong")
+    ]:
+        write(city, "wrong", body)
+        with pytest.raises(SpecError, match=problem):
+            ProjectDecl.load(city, scenario="wrong")
 
 
 def test_an_unknown_scenario_names_the_closest(city):
@@ -131,13 +130,6 @@ def test_an_unknown_scenario_names_the_closest(city):
     shutil.rmtree(city / "scenarios")
     with pytest.raises(SpecError, match="write the file"):
         ProjectDecl.load(city, scenario="short_walks")
-
-
-@pytest.mark.parametrize("body", [{"sample": 10}, {"options": {"sample": 10}}])
-def test_a_scenario_keeps_the_base_household_sample(city, body):
-    write(city, "few", body)
-    with pytest.raises(SpecError, match="sample: "):
-        ProjectDecl.load(city, scenario="few")
 
 
 def test_lint_checks_the_coefficient_rows_a_scenario_changes(city, capsys):
@@ -223,9 +215,14 @@ def test_a_scenario_file_in_the_project_moves_with_it_and_carries_on_from_a_chec
     assert json.loads((moved / "runs" / "rest" / "run.json").read_text())["scenario_file"] == given
 
 
-@pytest.mark.parametrize(
-    "given, problem",
-    [
+def test_a_wrong_path_says_so_and_names_the_file_as_given(city, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    made = (tmp_path / study_file(tmp_path)).parent
+    (made / ".yaml.yaml").write_text("constants: {walk_limit: 2}\n")
+    (made / "out.yaml").write_text("coefficients: {tour_mode: ../a.csv}\n")
+    (made / "odd.yaml").write_text("constant: {walk_limit: 2}\n")
+    (made / "base.yaml").write_text("constants: {walk_limit: 2}\n")
+    for given, problem in [
         ("studies/made/dear_7.yaml", "--scenario studies/made/dear_7.yaml: there is no such file; closest: dear_007"),
         ("short_walks.yaml", "no such file; the project's own scenarios/short_walks.yaml is --scenario short_walks"),
         ("studies/made/dear 7.yml", "or give the path of a scenario file, which ends in .yaml"),
@@ -237,17 +234,9 @@ def test_a_scenario_file_in_the_project_moves_with_it_and_carries_on_from_a_chec
             "short_walks,studies/made/dear_007.yaml",
             "a list names files of scenarios/; run a scenario given by its path",
         ),
-    ],
-)
-def test_a_wrong_path_says_so_and_names_the_file_as_given(city, tmp_path, monkeypatch, capsys, given, problem):
-    monkeypatch.chdir(tmp_path)
-    made = (tmp_path / study_file(tmp_path)).parent
-    (made / ".yaml.yaml").write_text("constants: {walk_limit: 2}\n")
-    (made / "out.yaml").write_text("coefficients: {tour_mode: ../a.csv}\n")
-    (made / "odd.yaml").write_text("constant: {walk_limit: 2}\n")
-    (made / "base.yaml").write_text("constants: {walk_limit: 2}\n")
-    assert main(["run", str(city), "--scenario", given, *OPT]) == 2
-    assert problem in capsys.readouterr().err and not (city / "runs").exists()
+    ]:
+        assert main(["run", str(city), "--scenario", given, *OPT]) == 2, given
+        assert problem in capsys.readouterr().err and not (city / "runs").exists()
 
 
 def test_the_seeds_of_a_scenario_file_are_named_after_it(city, tmp_path, monkeypatch, capsys):
@@ -258,22 +247,6 @@ def test_the_seeds_of_a_scenario_file_are_named_after_it(city, tmp_path, monkeyp
     assert ran[0][ran[0].index("--scenario") + 1] == given
     assert Path(ran[0][-1]).parts[-3:] == ("runs", "dear_007", "seed_42")
     assert json.loads((city / "runs" / "dear_007" / "seeds.json").read_text())["scenario"] == "dear_007"
-
-
-@pytest.mark.slow
-def test_a_scenario_runs_in_blocks_as_in_one_piece(tmp_path, monkeypatch):
-    loop = copy_loop(tmp_path / "loop")
-    write(loop, "dear", {"coefficients": {"tour_mode": "dear.csv"}}, "name,index,value\nb_cost,,-0.7\n")
-    monkeypatch.chdir(loop.parent)
-    assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 0
-    by_path = ["--scenario", "loop/scenarios/dear.yaml"]
-    assert main(["run", str(loop), *by_path, "--workers", "2", "--name", "w", *OPT]) == 0
-    assert main(["run", str(loop), *OPT]) == 0
-    one, two, base = (choicegraph.load(loop / "runs" / n).log.frame for n in ("dear", "w", "base"))
-    assert json.loads((loop / "runs" / "w" / "run.json").read_text())["scenario"] == "dear"
-    one, two, base = (f.drop("run").sort("model", "key") for f in (one, two, base))
-    assert one.equals(two)  # the same choices in blocks: the scenario reached every process
-    assert not one.equals(base)
 
 
 # ------------------------------------------------------------------ where a scenario's loop starts, and several at once
@@ -486,13 +459,18 @@ def test_runs_set_aside_stay_so_while_one_of_the_new_ones_is_still_going(loop, m
 
 
 @pytest.mark.slow
-def test_several_scenarios_and_a_warm_start_in_blocks(loop):
+def test_scenarios_in_blocks_or_several_at_once_choose_as_in_one_piece(loop, monkeypatch):
+    monkeypatch.chdir(loop.parent)
+    runs, by_path = loop / "runs", ["--scenario", "loop/scenarios/dear.yaml"]
     assert main(["run", str(loop), *OPT]) == 0
     assert main(["run", str(loop), "--scenario", "dear,cheap", *OPT]) == 0  # each in a process of its own
-    assert main(["run", str(loop), "--scenario", "dear", "--workers", "2", "--name", "w", *OPT]) == 0
-    runs = loop / "runs"
-    assert json.loads((runs / "w" / "run.json").read_text())["warm_start"]["base"] == "runs/base"
-    one, two = (choicegraph.load(runs / n).log.frame.drop("run").sort("model", "key") for n in ("dear", "w"))
-    assert one.equals(two)  # warm in blocks as in one piece
+    assert main(["run", str(loop), *by_path, "--workers", "2", "--name", "w", *OPT]) == 0
+    meta = {n: json.loads((runs / n / "run.json").read_text()) for n in ("w", "cheap")}
+    assert (meta["w"]["scenario"], meta["cheap"]["scenario"]) == ("dear", "cheap")
+    assert meta["w"]["warm_start"]["base"] == "runs/base"
+    one, two, base = (
+        choicegraph.load(runs / n).log.frame.drop("run").sort("model", "key") for n in ("dear", "w", "base")
+    )
+    assert one.equals(two)  # warm in blocks as in one piece: the scenario reached every process
+    assert not one.equals(base)
     assert passes(runs / "w") == passes(runs / "dear") < passes(runs / "base")
-    assert json.loads((runs / "cheap" / "run.json").read_text())["scenario"] == "cheap"

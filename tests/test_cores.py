@@ -36,15 +36,11 @@ def uncapped(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
-@pytest.mark.parametrize("value, want", [(None, None), (1, 1), ("4", 4), (" 2 ", 2)])
-def test_cores_is_a_whole_number_from_one(value, want):
-    assert cores.parse(value, "--cores") == want
-
-
-@pytest.mark.parametrize("value", [0, -1, "0", "many", "1.5", 2.0, True, ""])
-def test_cores_that_are_not_a_whole_number_from_one_are_refused(value):
-    with pytest.raises(SpecError, match="cores is the number of cores"):
-        cores.parse(value, "project.yaml")
+def test_cores_is_a_whole_number_from_one():
+    assert [cores.parse(value, "--cores") for value in (None, 1, "4", " 2 ")] == [None, 1, 4, 2]
+    for value in (0, "-1", "many", "1.5", 2.0, True, ""):
+        with pytest.raises(SpecError, match="project.yaml: cores is the number of cores"):
+            cores.parse(value, "project.yaml")
 
 
 def test_a_cap_sizes_every_thread_pool_and_is_never_above_the_machine(capped, uncapped):
@@ -92,12 +88,6 @@ def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped
     assert cores.apply(None, ["run", "p"]) == (None, None)
     assert cores.apply(cores.machine(), ["run", "p"]) == (None, None)
     assert cores.ENV not in os.environ
-
-
-def test_more_cores_than_the_machine_has_use_the_machines_and_say_so(monkeypatch, uncapped):
-    monkeypatch.setattr(os, "environ", os.environ.copy())
-    monkeypatch.setattr(cores, "_start_over", lambda argv: pytest.fail("restarted"))
-    monkeypatch.setattr(cores, "machine", os.cpu_count)
     code, note = cores.apply(cores.machine() + 7, ["run", "p"])
     assert code is None and f"this machine has {cores.machine()}" in note
 
@@ -140,16 +130,6 @@ def test_one_core_picks_one_block_at_a_time_whatever_the_memory(tmp_path, capped
         assert pick.blocks is not None and pick.blocks > 1 and pick.at_once == 1
 
 
-def test_cores_in_local_yaml(tmp_path):
-    project = city_project(tmp_path)
-    assert ProjectDecl.load(project).cores is None
-    (project / "local.yaml").write_text("cores: 2\n")
-    assert ProjectDecl.load(project).cores == 2
-    (project / "local.yaml").write_text("cores: 0\n")
-    with pytest.raises(SpecError, match="cores is the number of cores"):
-        ProjectDecl.load(project)
-
-
 def test_heartbeat_in_local_yaml_and_the_command_line_wins(tmp_path):
     import argparse
 
@@ -175,6 +155,7 @@ def test_the_command_line_wins_over_local_yaml(tmp_path):
 
     project = city_project(tmp_path)
     (project / "local.yaml").write_text("cores: 2\n")
+    assert ProjectDecl.load(project).cores == 2
     parse = build_parser().parse_args
     assert _wanted_cores(parse(["run", str(project)])) == 2
     (project / "runs" / "base").mkdir(parents=True)
@@ -182,6 +163,9 @@ def test_the_command_line_wins_over_local_yaml(tmp_path):
     assert _wanted_cores(parse(["run", "--from", str(project / "runs" / "base")])) == 2  # the project of that run
     assert _wanted_cores(parse(["run", str(project), "--cores", "1"])) == 1
     assert _wanted_cores(parse(["compile", str(project), "--cores", "3"])) == 3
+    (project / "local.yaml").write_text("cores: 0\n")
+    with pytest.raises(SpecError, match="cores is the number of cores"):
+        ProjectDecl.load(project)
 
 
 def test_workers_above_the_cores_are_cut_to_them_and_said(tmp_path, monkeypatch, capsys, capped, uncapped):

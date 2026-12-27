@@ -5,17 +5,29 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph import SpecError, zonesample
+import choicegraph
+from choicegraph import SpecError, engine, zonesample
+from choicegraph.core.lint.graph import describe
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.errors import DataError
+from choicegraph.kernels import eet as eet_kernels
 from choicegraph.no_alternative import NoAlternative
-from choicegraph.rng import RandomStreams
+from choicegraph.rng import RandomStreams, alt_keys
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_sample_spec, load_spec
 from choicegraph.spec_tree import Ref
 from projects import write_project
 from toy_data import build_context
 from toy_models import PLACE, PLACE_OD, mode_model, place_sampler, place_spec
+
+RAW = {
+    "model": "place",
+    "unit": "tours",
+    "od": PLACE_OD,
+    "alternatives_from": "zones",
+    "alternatives": ["zone"],
+    "utilities": PLACE,
+}
 
 
 @pytest.fixture(scope="module")
@@ -61,17 +73,7 @@ def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
 
 
 def test_a_chooser_with_nothing_to_draw_is_told_so_when_the_model_reads_a_logsum(ctx):
-    closed = parse_spec(
-        {
-            "model": "place_sample",
-            "unit": "tours",
-            "od": PLACE_OD,
-            "alternatives_from": "zones",
-            "alternatives": ["zone"],
-            "utilities": PLACE,
-            "availability": {"zone": "chooser.tour_id % 7 != 1"},
-        }
-    )
+    closed = parse_spec({**RAW, "model": "place_sample", "availability": {"zone": "chooser.tour_id % 7 != 1"}})
     spec = place_spec([*PLACE, "logsum.mode"], sample=3, logsums={"mode": "mode.yaml"})
     subs = {"mode": mode_model(), SAMPLE_KEY: compile_model(closed, {"b_dist": -0.3})}
     model, draws = compile_model(spec, {"b_dist": -0.3}, subs), RandomStreams(5).step("s")
@@ -90,25 +92,28 @@ def test_draws_depend_only_on_the_chooser(ctx):
     assert whole.equals(chunked)
 
 
-def test_the_sample_model_computes_like_choosers_once(ctx, monkeypatch):
+@pytest.fixture
+def computed(monkeypatch):
+    """The number of choosers in each bind of the sample model."""
+    heights, real = [], engine.CompiledModel.bind
+
+    def bind(self, ctx, choosers=None, **kw):
+        if self.spec.name == "place_sample":
+            heights.append(choosers.height)
+        return real(self, ctx, choosers, **kw)
+
+    monkeypatch.setattr(engine.CompiledModel, "bind", bind)
+    return heights
+
+
+def test_the_sample_model_computes_like_choosers_once(ctx, monkeypatch, computed):
     """The sample model reads the home zone and the period: it is bound to one chooser of
     each pair of them, in blocks, and every chooser still draws their own sample."""
-    from choicegraph import engine
-
     model = compile_model(place_spec(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     draws = RandomStreams(9).step("place.sample")
     tours = ctx.table("tours")
     pairs = tours.select("home_zone", "period").n_unique()
     assert pairs < tours.height / 10
-    computed = []
-    real = engine.CompiledModel.bind
-
-    def bind(self, ctx, choosers=None, **kw):
-        if self.spec.name == "place_sample":
-            computed.append(choosers.height)
-        return real(self, ctx, choosers, **kw)
-
-    monkeypatch.setattr(engine.CompiledModel, "bind", bind)
     whole = model.bind(ctx, draws=draws)
     assert computed == [pairs]
     monkeypatch.setattr(zonesample, "SAMPLE_BLOCK_MB", 0)  # a block of one group
@@ -123,22 +128,11 @@ def test_the_sample_model_computes_like_choosers_once(ctx, monkeypatch):
     assert np.array_equal(blocks.drawn, whole.drawn)
 
 
-def test_a_run_in_chunks_computes_each_group_once(ctx, monkeypatch):
+def test_a_run_in_chunks_computes_each_group_once(ctx, monkeypatch, computed):
     """Between chunks the sample model's rows are kept, so a group has its utilities computed in the first
     chunk that holds one of its choosers. The choices are those of one chunk."""
-    from choicegraph import engine
-
     model = compile_model(place_spec(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: place_sampler()})
     pairs = ctx.table("tours").select("home_zone", "period").n_unique()
-    computed = []
-    real = engine.CompiledModel.bind
-
-    def bind(self, ctx, choosers=None, **kw):
-        if self.spec.name == "place_sample":
-            computed.append(choosers.height)
-        return real(self, ctx, choosers, **kw)
-
-    monkeypatch.setattr(engine.CompiledModel, "bind", bind)
     whole = model.simulate(ctx, RandomStreams(9))
     assert computed == [pairs]
     del computed[:]
@@ -186,9 +180,6 @@ def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers
 
 
 def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
-    import choicegraph
-    from choicegraph.core.lint.graph import describe
-
     data = (
         "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
@@ -231,26 +222,18 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
 
 def test_cap_at_available_draws_no_more_than_the_zones_a_chooser_can_choose(ctx):
     # as ActivitySim, which drops zones with no size before it sets the sample size
-    raw = {
-        "model": "place",
-        "unit": "tours",
-        "od": PLACE_OD,
-        "alternatives_from": "zones",
-        "alternatives": ["zone"],
-        "utilities": PLACE,
-    }
     column = ctx.id_column("zones")
     a, b = ctx.table("zones")[column].to_list()[:2]
     two = {"zone": f"dest.{column} == {a} or dest.{column} == {b}"}
-    sampler = compile_model(parse_spec({**raw, "model": "place_sample", "availability": two}), {"b_dist": -0.3})
+    sampler = compile_model(parse_spec({**RAW, "model": "place_sample", "availability": two}), {"b_dist": -0.3})
     model = compile_model(
-        parse_spec({**raw, "availability": two, "sample": {"size": 30, "spec": "place_sample.yaml"}}),
+        parse_spec({**RAW, "availability": two, "sample": {"size": 30, "spec": "place_sample.yaml"}}),
         {"b_dist": -0.3},
         {SAMPLE_KEY: sampler},
     )
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
     assert (bound.picks.sum(axis=1) == min(30, bound.J)).all()  # without cap_at_available
-    capped = {**raw, "availability": two, "sample": {"size": 30, "spec": "place_sample.yaml", "cap_at_available": True}}
+    capped = {**RAW, "availability": two, "sample": {"size": 30, "spec": "place_sample.yaml", "cap_at_available": True}}
     model = compile_model(parse_spec(capped), {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
     assert (bound.picks.sum(axis=1) == 2).all()
@@ -270,18 +253,10 @@ def test_explain_shows_a_sampled_choosers_own_sample_and_error_terms(ctx):
 
 
 def test_correction_false_leaves_the_correction_out(ctx):
-    raw = {
-        "model": "place",
-        "unit": "tours",
-        "od": PLACE_OD,
-        "alternatives_from": "zones",
-        "alternatives": ["zone"],
-        "utilities": PLACE,
-    }
-    sampler = compile_model(parse_spec({**raw, "model": "place_sample"}), {"b_dist": -0.3})
+    sampler = compile_model(parse_spec({**RAW, "model": "place_sample"}), {"b_dist": -0.3})
 
     def bind(**more):
-        spec = parse_spec({**raw, "sample": {"size": 2, "spec": "place_sample.yaml", **more}})
+        spec = parse_spec({**RAW, "sample": {"size": 2, "spec": "place_sample.yaml", **more}})
         model = compile_model(spec, {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
         return model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
 
@@ -356,17 +331,7 @@ def test_a_chooser_with_one_zone_to_draw_takes_it_without_a_warning(ctx):
     only = ctx.with_table("zones", ctx.table("zones").with_columns(jobs=lone))
     spec = place_spec(["log(dest.jobs + 1)", "p.b_dist * od.dist"], sample=3, method="poisson")
     sampler = compile_model(
-        parse_spec(
-            {
-                "model": "place_sample",
-                "unit": "tours",
-                "od": PLACE_OD,
-                "alternatives_from": "zones",
-                "alternatives": ["zone"],
-                "utilities": ["0"],
-                "availability": {"zone": "dest.jobs > 0"},
-            }
-        ),
+        parse_spec({**RAW, "model": "place_sample", "utilities": ["0"], "availability": {"zone": "dest.jobs > 0"}}),
         {},
     )
     with np.errstate(all="raise"):
@@ -401,9 +366,6 @@ def test_explain_draws_the_sample_the_runs_method_drew(ctx):
 @pytest.mark.slow  # compiles the Numba kernel
 def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
     """Past PARALLEL_PICK_MIN cells the poisson sample runs compiled, with the same draws."""
-    from choicegraph.kernels import eet as _eet
-    from choicegraph.rng import alt_keys
-
     model, draws = _poisson(ctx, method="poisson")
     small = model.bind(ctx, draws=draws)
     monkeypatch.setattr(zonesample, "PARALLEL_PICK_MIN", 1)
@@ -417,7 +379,7 @@ def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
     ids, keys = np.arange(400, dtype=np.uint64) * 7919, alt_keys(np.arange(50) + 100)
     Q[10] = 0.0  # a chooser with nothing possible is not empty-handed
     take, q, empty = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape), np.empty(400, dtype=np.uint8)
-    _eet.poisson_take(Q, k, ids, keys, draws.key, take, q, empty)
+    eet_kernels.poisson_take(Q, k, ids, keys, draws.key, take, q, empty)
     with np.errstate(divide="ignore"):
         expected = np.where(Q >= 1.0, 1.0, -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0))))
     assert np.allclose(q[5:10, 2], k[5:10] * 1e-18, rtol=1e-12)  # kept exact for very unlikely zones
@@ -469,8 +431,7 @@ def test_the_observed_zone_has_its_probability_when_the_sample_model_reads_a_log
 
 
 def test_the_error_counts_every_chooser_with_nothing_to_draw_and_not_one_of_each_group(ctx):
-    raw = {"model": "place_sample", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones"}
-    raw |= {"alternatives": ["zone"], "utilities": PLACE, "availability": {"zone": "chooser.home_zone % 2 == 0"}}
+    raw = {**RAW, "model": "place_sample", "availability": {"zone": "chooser.home_zone % 2 == 0"}}
     for spec in (place_spec(PLACE, sample=3), place_spec(PLACE, sample=3, method="poisson")):
         model = compile_model(spec, {"b_dist": -0.3}, {SAMPLE_KEY: compile_model(parse_spec(raw), {"b_dist": -0.3})})
         with pytest.raises(NoAlternative) as e:

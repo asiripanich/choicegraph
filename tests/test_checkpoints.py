@@ -11,7 +11,7 @@ from choicegraph.core.project import Project
 from choicegraph.core.saved.checkpoints import checkpoints_of, find
 from choicegraph.core.settings.save import Checkpoint, parse_checkpoints
 from choicegraph.errors import SpecError
-from citydata import add_step, assert_same, copy_city, dies_after
+from citydata import add_step, assert_same, copy_city, copy_loop, dies_after
 
 
 def folders(root):
@@ -24,19 +24,6 @@ def find_all(run):
 
 def meta(folder):
     return json.loads((folder / "checkpoint.json").read_text())
-
-
-def test_a_run_with_checkpoints_equals_one_without(city, tmp_path):
-    plain = choicegraph.open(city, options={"households": 40})
-    plain.simulate()
-    kept = choicegraph.open(city, options={"households": 40})
-    kept.log._stream_to(tmp_path / "run" / "state" / "log")
-    kept.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all")
-    kept.simulate()
-    assert_same(kept, plain)
-    made = folders(tmp_path / "run")
-    # three steps, and no checkpoint after the last step of the run
-    assert [meta(f)["step"] for f in made] == ["make_tours", "tour_mode"]
 
 
 def test_a_checkpoint_writes_only_the_tables_its_step_changed(tmp_path):
@@ -90,32 +77,19 @@ def test_an_output_written_again_with_its_size_and_time_is_not_the_checkpoints_b
     assert two.stat().st_ino == again.stat().st_ino != one.stat().st_ino  # the same bytes are a link
 
 
-@pytest.mark.parametrize("step", ["make_tours", "tour_mode"])
-def test_resuming_from_any_checkpoint_equals_the_unbroken_run(city, tmp_path, step):
-    whole = choicegraph.open(city, options={"households": 40})
-    whole.simulate()
-    cg = choicegraph.open(city, options={"households": 40})
-    cg.log._stream_to(tmp_path / "run" / "state" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all")
-    cg.simulate()
-    ck = find(tmp_path / "run", step)
-    resumed = choicegraph.resume(ck, into=tmp_path / "rest").finish()
-    assert_same(resumed, whole)
-    assert (tmp_path / "run" / "state" / "checkpoints").exists() and len(
-        folders(tmp_path / "run")
-    ) == 2  # all still there
-
-
-def test_keeping_the_latest_leaves_one_folder_that_still_resumes(city, tmp_path):
-    whole = choicegraph.open(city, options={"households": 40})
-    whole.simulate()
-    cg = choicegraph.open(city, options={"households": 40})
-    cg.log._stream_to(tmp_path / "run" / "state" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all", keep="latest")
-    cg.simulate()
-    (only,) = folders(tmp_path / "run")
-    assert meta(only)["step"] == "tour_mode"
-    assert_same(choicegraph.resume(only, into=tmp_path / "rest").finish(), whole)
+def test_a_run_with_checkpoints_and_resuming_from_any_of_them_equal_the_plain_run(city, tmp_path):
+    plain = choicegraph.open(city, options={"households": 40})
+    plain.simulate()
+    kept = choicegraph.open(city, options={"households": 40})
+    kept.log._stream_to(tmp_path / "run" / "state" / "log")
+    kept.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all")
+    kept.simulate()
+    assert_same(kept, plain)
+    steps = ["make_tours", "tour_mode"]  # of three: there is no checkpoint after the last step of the run
+    for step in steps:
+        resumed = choicegraph.resume(find(tmp_path / "run", step), into=tmp_path / f"after_{step}").finish()
+        assert_same(resumed, plain)
+        assert [meta(f)["step"] for f in folders(tmp_path / "run")] == steps  # all still there
 
 
 def test_the_checkpoints_of_a_run_replace_those_of_the_run_before_it(city, tmp_path):
@@ -171,16 +145,6 @@ def test_a_run_in_the_folder_of_another_leaves_the_checkpoints_of_its_own(city, 
         assert [resumed.options["households"] for resumed in map(choicegraph.resume, find_all(run))] == [20, 20]
 
 
-def test_only_the_steps_named_are_checkpointed(city, tmp_path):
-    cg = choicegraph.open(city, options={"households": 30})
-    cg.log._stream_to(tmp_path / "run" / "state" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", ["tour_mode", "accessibility"])
-    cg.simulate()
-    assert [meta(f)["step"] for f in folders(tmp_path / "run")] == [
-        "tour_mode"
-    ]  # not accessibility: it is the last step of the run
-
-
 def test_a_run_that_saves_checkpoints_keeps_the_config_it_started_with(city, tmp_path, monkeypatch):
     package = city / "packages" / "travel" / "package.yaml"
     was, saved = package.read_text(), Project._save_stopped
@@ -195,8 +159,8 @@ def test_a_run_that_saves_checkpoints_keeps_the_config_it_started_with(city, tmp
     assert (tmp_path / "run" / "config" / "packages" / "travel" / "package.yaml").read_text() == was
 
 
-def test_no_checkpoint_inside_a_loop(loop, tmp_path):
-    cg = choicegraph.open(loop, options={"households": 40})
+def test_no_checkpoint_inside_a_loop(tmp_path):
+    cg = choicegraph.open(copy_loop(tmp_path / "loop", passes=2), options={"households": 40})
     cg.log._stream_to(tmp_path / "run" / "state" / "log")
     cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all")
     cg.simulate()
@@ -218,10 +182,12 @@ def test_the_command_writes_checkpoints_and_resumes_after_a_step(city, tmp_path,
     assert "--no-save keeps nothing, so it cannot go with --checkpoint" in capsys.readouterr().err
 
 
-def test_the_command_keeps_the_latest_checkpoint_only(city, tmp_path):
+def test_the_command_keeps_the_latest_checkpoint_only_which_still_resumes(city, tmp_path):
     args = ["run", str(city), "--option", "households=30", "-q", "--out", str(tmp_path / "run")]
     assert main([*args, "--checkpoint", "make_tours,travel.tour_mode", "--checkpoint-keep", "latest"]) == 0
-    assert [meta(f)["step"] for f in folders(tmp_path / "run")] == ["tour_mode"]
+    (only,) = folders(tmp_path / "run")
+    assert meta(only)["step"] == "tour_mode"
+    assert_same(choicegraph.resume(only, into=tmp_path / "rest").finish(), choicegraph.load(tmp_path / "run"))
 
 
 def test_project_yaml_sets_the_checkpoints_and_a_bad_one_is_refused(city, tmp_path):

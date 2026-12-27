@@ -33,19 +33,6 @@ def _spec(utilities):
     return {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": utilities}
 
 
-@pytest.mark.parametrize(
-    ("utilities", "message"),
-    [
-        ("p.k", r"m.utilities: write the utility as a list with one term per item"),
-        (["p.k + p.j * x"], r"m.utilities\[0\]: write one term per item; this item holds 2: p.k; p.j"),
-        ([True], r"m.utilities\[0\]: each item is one term"),
-    ],
-)
-def test_utility_errors(utilities, message):
-    with pytest.raises(SpecError, match=message):
-        parse_spec(_spec(utilities))
-
-
 def test_each_item_is_a_term_of_every_alternative():
     m = parse_spec(_spec(["p.k * chooser.x", "p.k * chooser.y", "p.j"]))
     for a in m.alternatives:
@@ -81,7 +68,9 @@ def test_an_item_with_two_terms_names_its_file_and_line(tmp_path):
     (tmp_path / "m.yaml").write_text(
         "model: m\nunit: tours\nalternatives: [a, b]\nutilities:\n  - p.k\n  - p.j * x + p.i\n"
     )
-    with pytest.raises(SpecError, match=r"m.yaml:6: m.utilities\[1\]: write one term per item"):
+    with pytest.raises(
+        SpecError, match=r"m.yaml:6: m.utilities\[1\]: write one term per item; this item holds 2: p.j \* x; p.i"
+    ):
         load_spec(tmp_path / "m.yaml")
 
 

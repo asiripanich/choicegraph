@@ -58,11 +58,6 @@ def test_a_column_per_alternative_and_one_value_for_all(ctx):
     assert np.allclose(U[:, names.index("walk")], np.where(low, 0.4, 0.6) - 0.2 * cars + cost)
 
 
-def test_a_blank_column_leaves_the_term_out():
-    car = compile_model(spec(TERMS), CSV).spec.alternatives[0]
-    assert [t.source for t in car.terms] == ["b_cost * (hh.cars + 1) * 2"]
-
-
 def test_a_blank_cell_takes_the_next_most_specific_row():
     table = coefs(("asc", "work", None, None, 1.0), ("asc", "*", None, None, 2.0, 3.0), ("b_cost", "", -0.1))
     m = compile_model(spec(["p.asc[hh.purpose, alt]", "p.b_cost * hh.cars"]), table)
@@ -117,6 +112,7 @@ def test_a_term_that_is_the_same_everywhere_is_worked_out_once(ctx, monkeypatch)
 
 def test_new_coefficients_start_from_the_whole_spec_again():
     m = compile_model(spec(TERMS), CSV)
+    assert [t.source for t in m.spec.alternatives[0].terms] == ["b_cost * (hh.cars + 1) * 2"]  # the others are blank
     all_filled = m.with_coefficients(
         coefs(("asc", "*", None, 1.0, 1.0, 1.0), ("b_cars", "", None, 1.0, 1.0, 1.0), ("b_cost", "", 1.0))
     )
@@ -163,10 +159,13 @@ def test_index_rules_star_lists_and_most_specific():
             ("asc", "school|shop/*", None, 3.0, 3.0, 3.0),
         ),
     )
-    assert m.parameter("asc", ("work", "0", "bus")) == 2.0  # no *
+    for _ in range(2):  # the second time from what the first kept
+        assert m.parameter("asc", ("work", "0", "bus")) == 2.0  # no *
     assert m.parameter("asc", ("work", "1", "walk")) == 1.0  # one *
     assert m.parameter("asc", ("shop", "1", "walk")) == 3.0  # from a list
     assert m.parameter("asc", ("other", "1", "car")) == 0.0  # all *
+    with pytest.raises(SpecError):
+        m.parameter("missing", ("work",))
 
 
 def test_tied_rows_are_an_error_unless_a_more_specific_row_settles_them():
@@ -208,6 +207,7 @@ def test_a_lone_star_settles_no_tie():
         ({"utilities": {"car": ["p.asc"]}}, "write one list of terms for every alternative"),
         ({"base": "car", "utilities": ["p.asc[alt]"]}, "base: not used"),
         ({"utilities": [{"x": 1}]}, "each item is one term"),
+        ({"utilities": [True]}, "each item is one term"),
         ({"utilities": "p.asc[alt]"}, "write the utility as a list with one term per item"),
         ({"utilities": []}, "write the utility as a list"),
         ({"utilities": ["p.asc[alt] + p.b * hh.cars"]}, r"utilities\[0\]: write one term per item"),

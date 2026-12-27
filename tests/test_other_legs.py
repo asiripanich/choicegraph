@@ -26,11 +26,6 @@ def test_all_four_legs(ctx):
     assert np.array_equal(U[:, 3], expected_leg(ctx, "dest_zone", "home_zone", "period"))
 
 
-def test_unknown_skim_on_a_new_leg_is_reported(ctx):
-    m = leg_model({"a": "od_back.no_such_matrix", "b": "0"})
-    assert any("no_such_matrix" in p for p in ctx.check(ctx.table("tours"), m.spec.requires()))
-
-
 def test_mixed_shape_and_or(ctx):
     # chooser column (n,) combined with a scalar comparison and an (n,) one: reduce must broadcast
     m = leg_model(

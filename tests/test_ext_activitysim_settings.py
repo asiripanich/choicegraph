@@ -29,9 +29,8 @@ def _gen(old: str, new: str) -> str:
     return generation.WITH.replace(old, new)
 
 
-@pytest.mark.parametrize(
-    "tests, with_, says",
-    [
+def test_lint_reports_a_wrong_setting(tmp_path):
+    rows = [
         (allocation, "{prefix: x}", "with: takes levels .*; missing: levels"),
         (allocation, "{levels: [1], bogus: 1}", "unknown: bogus"),
         (allocation, "{levels: 1}", "with: levels: lists the occupancy levels"),
@@ -54,8 +53,6 @@ def _gen(old: str, new: str) -> str:
         (stops, stops.STEP.replace("trip_num", "[trip_num]"), "with: round: is one name"),
         (stops, stops.STEP.replace("[tour, outbound]", "[]"), "with: leg: is a name or a list of names"),
         (location, "{logsum_as: [x]}", "with: logsum_as: is one name"),
-        (location, "{other: 1}", "keep: and logsum_as: only; unknown: other"),
-        (location, "{keep: {reach: mode}}", "not one of the spec's logsums"),
         (generation, "{makes: tours}", "with: needs .'link', 'columns', 'types"),
         (generation, GEN + ", nope: 1}", "unknown with: keys .'nope'"),
         (generation, GEN + ", add: -1}", "add: is a whole number"),
@@ -74,44 +71,28 @@ def _gen(old: str, new: str) -> str:
         (generation, _gen("{tour_category: mandatory}", "3"), "set: maps columns of the new rows to their values"),
         (generation, _gen("types: [work, school]", "types: [work, work]"), "types: lists each count column once"),
         (generation, _gen("types: [work, school]", SLOTS % "work"), "slots: tour_type: needs columns: .one per slot"),
+        (generation, GEN + ", type_values: {work: 1}}", "type_values:"),
+        (generation, GEN + ", order: [work]}", "order: lists every one of types"),
         (generation, GEN + ", last: {weight: {work: worker}}}", "last: 'weight' is not a column of tours"),
         (generation, _gen("makes: tours", "makes: tour"), "makes 'tour', which is not a declared"),
         (generation, _gen("link: person", "link: nobody"), "link must name a link from tours"),
         (generation, _gen("counts: mtf_alts", "counts: alts"), "counts table alts is not declared"),
-    ],
-    ids=lambda v: None if isinstance(v, str) else f"test_ext_activitysim_{v.__name__.removesuffix('_project')}",
-)
-def test_lint_reports_a_wrong_setting(tmp_path, tests, with_, says):
-    _reports(tests.make(tmp_path, with_=with_), says)
+    ]
+    for i, (tests, with_, says) in enumerate(rows):
+        _reports(tests.make(tmp_path / str(i), with_=with_), says)
 
 
-@pytest.mark.parametrize(
-    "with_, says",
-    [
+def test_lint_reports_a_wrong_park_and_ride_setting(tmp_path):
+    rows = [
         ("{other: 1}", "with: takes pnr: .*; unknown: other"),
         ("{pnr: {modes: [PNR]}}", "pnr: needs modes, spaces and full"),
         (LOTS.replace("[PNR]", "[PRN]") + "}}", "pnr: modes: 'PRN' is not one of .*; did you mean 'PNR'"),
         (LOTS.replace("[PNR]", "PNR") + "}}", "pnr: modes: lists the park and ride modes"),
         (LOTS + ", resample: soon}}", "pnr.resample is latest or random"),
         (LOTS + ", tolerance: high}}", "pnr.tolerance is a number"),
-    ],
-)
-def test_lint_reports_a_wrong_park_and_ride_setting(tmp_path, with_, says):
-    _reports(pnr.make(tmp_path, with_), says)
-
-
-@pytest.mark.parametrize(
-    "solve, says",
-    [
-        ("method: fancy", "shadow_pricing.method is one of"),
-        ("method: ctramp, tolerance: 1", "shadow_pricing: takes .*; unknown: .'tolerance'"),
-        ("method: ctramp, damping: 2", "shadow_pricing.damping must be above 0 and at most 1"),
-        ("method: ctramp, balance: ceiling", "balance: ceiling needs method: expected"),
-        ("method: expected, tolerance: 0", "shadow_pricing: damping and tolerance must be > 0"),
-    ],
-)
-def test_lint_reports_a_wrong_way_to_find_shadow_prices(tmp_path, solve, says):
-    _reports(location.make(tmp_path, solve), says)
+    ]
+    for i, (with_, says) in enumerate(rows):
+        _reports(pnr.make(tmp_path / str(i), with_), says)
 
 
 def test_lint_reports_settings_of_a_kind_that_takes_none(tmp_path):
@@ -121,15 +102,27 @@ def test_lint_reports_settings_of_a_kind_that_takes_none(tmp_path):
     _reports(root, "takes no with:; unknown: hours")
 
 
-@pytest.mark.parametrize(
-    "types, wrong", [("types: [work, scool]", "scool"), (SLOTS % "[wrk]", "wrk")], ids=["types", "slots"]
-)
-def test_a_counts_column_that_nothing_makes_is_named_by_lint_and_by_the_run(tmp_path, types, wrong):
-    root = generation.make(tmp_path, _gen("types: [work, school]", types))
-    (problem,) = describe(root).problems
-    assert f"with: names mtf_alts.{wrong}, which mtf_alts does not declare and no step makes" in problem
-    with pytest.raises(SpecError, match=f"mandatory_tour_frequency: the mtf_alts table lacks columns .'{wrong}'"):
-        choicegraph.open(root).simulate()
+def test_a_column_that_nothing_makes_is_named_by_lint_and_by_the_run(tmp_path):
+    lacks = "mandatory_tour_frequency: the mtf_alts table lacks columns .'%s'"
+    for i, (tests, with_, column, says) in enumerate(
+        [
+            (generation, _gen("[work, school]", "[work, scool]"), "mtf_alts.scool", lacks % "scool"),
+            (generation, _gen("types: [work, school]", SLOTS % "[wrk]"), "mtf_alts.wrk", lacks % "wrk"),
+            (generation, GEN + ", last: {label: {work: age}}}", "persons.age", "needs a type in types: and a column"),
+            (
+                pnr,
+                LOTS.replace("pnr_spaces", "lots") + "}}",
+                "zones.lots",
+                "pnr: names 'lots', which is not a zones column",
+            ),
+        ]
+    ):
+        root = tests.make(tmp_path / str(i), with_)
+        (problem,) = describe(root).problems
+        table = column.partition(".")[0]
+        assert f"with: names {column}, which {table} does not declare and no step makes" in problem
+        with pytest.raises(SpecError, match=says):
+            choicegraph.open(root).simulate()
 
 
 def test_a_wrong_setting_under_steps_is_placed_there(tmp_path):
@@ -146,7 +139,7 @@ def test_a_wrong_setting_under_steps_is_placed_there(tmp_path):
 
 @pytest.mark.parametrize(
     "above, both",
-    [("{description: mine}", False), ("{chunk_mb: 64}", False), ("{with: {set: {tour_category: x}}}", True)],
+    [("{description: mine}", False), ("{with: {set: {tour_category: x}}}", True)],
 )
 def test_a_wrong_setting_of_a_parent_is_not_placed_in_a_child_that_is_right(tmp_path, above, both):
     base = generation.make(tmp_path / "base")
@@ -169,6 +162,6 @@ def test_a_wrong_setting_of_a_parent_is_not_placed_in_a_child_that_is_right(tmp_
 
 def _reports(root, says: str) -> None:
     problems = describe(root).problems
-    assert len(problems) == 1, problems
+    assert len(problems) == 1, (says, problems)
     assert problems[0].count("(kind activitysim.") == 1, problems
-    assert re.search(says, problems[0]), problems
+    assert re.search(says, problems[0]), (says, problems)

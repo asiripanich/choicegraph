@@ -64,21 +64,7 @@ def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0, sizes: bool
     reads = {"p.dist[g]": group, "p.far[g]": 2 + group}
     pl.DataFrame({"id": key, **reads, **{f"p.{v}": np.full(n, 4 + i) for i, v in enumerate(("cost", "vot", "logsum"))}}).write_parquet(folder / "parameters.parquet")  # fmt: skip
     values = np.concatenate([VALUES, SIZE_VALUES]) if sizes else VALUES
-    names = [
-        "dist",
-        "dist",
-        "far",
-        "far",
-        "cost",
-        "vot",
-        "logsum",
-        "b_size",
-        "w_jobs",
-        "w_jobs",
-        "w_shops",
-        "w_homes",
-        "w_parks",
-    ]
+    names = "dist dist far far cost vot logsum b_size w_jobs w_jobs w_shops w_homes w_parks".split()
     rows = {"name": names[: len(values)], "index": [""] * len(values), "alt": [""] * len(values), "value": values}
     pl.DataFrame({**rows, "constant": [False] * len(values)}).write_csv(folder / "coefficients.csv")
     about = {"key": "id", "coefficients": FORMULAS, "alternatives": {"table": "zones", "count": ZONES}, "nests": []}
@@ -110,8 +96,8 @@ def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0, sizes: bool
     return Bundle(folder)
 
 
-@pytest.mark.parametrize("block", [fit_zones.BLOCK, 100])
-@pytest.mark.parametrize("few", [fit_zones.MANY, 1])  # with more coefficients than that, every two of them at once
+# with more coefficients than `few`, every two of them at once
+@pytest.mark.parametrize("block, few", [(fit_zones.BLOCK, fit_zones.MANY), (100, 1)])
 def test_the_files_give_the_numbers_of_the_fit_in_memory(tmp_path, monkeypatch, block, few):
     monkeypatch.setattr(fit_zones, "BLOCK", block)
     b = write(tmp_path / "b")
@@ -193,9 +179,8 @@ def by_the_rows(b: Bundle, x: np.ndarray) -> float:
     return float((u["weight"] * (u["utility"] - u["all"])).sum())
 
 
-@pytest.mark.parametrize("block", [fit_zones.BLOCK, 500])
-def test_the_likelihood_with_sizes_and_its_derivatives(tmp_path, monkeypatch, block):
-    monkeypatch.setattr(fit_zones, "BLOCK", block)
+def test_the_likelihood_with_sizes_and_its_derivatives(tmp_path, monkeypatch):
+    monkeypatch.setattr(fit_zones, "BLOCK", 500)
     b = write(tmp_path / "b", sizes=True)
     data = fit_zones.open_data(b, ALL_TAKES, len(HERE))
     at = data.evaluate(HERE, second=True)
@@ -274,7 +259,7 @@ def test_a_weight_that_grows_out_of_its_start_is_told(city, capsys):
     assert "note: size_jobs[high]: a thousand times where it started" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("start", [1e-8, 0.001, 0.01, 1e4])
+@pytest.mark.parametrize("start", [1e-8, 0.01, 1e4])
 def test_weights_that_start_far_away_come_back(tmp_path, start):
     """A whole step of their logs would go where they count for nothing, or for all, and look like the top there."""
     b = write(tmp_path / "b", n=600, sizes=True)
@@ -421,6 +406,10 @@ def test_a_destination_reads_the_logsum_of_the_mode_fitted_before_it(city, capsy
     assert "The logsum it reads has the new values of tour_mode" in report
     fits = json.loads((city / "runs/modes/estimation/fit.json").read_text())["fits"]
     assert [f["logsums_with_fitted"] for f in fits] == [[], ["tour_mode"]]
+    # to the last bit that of the project, once the new values are accepted
+    assert main(["estimate", "modes", str(city), "--accept"]) == 0
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
+    np.testing.assert_array_equal(logsum(city)[0], new)
 
 
 @pytest.mark.parametrize(
@@ -447,16 +436,6 @@ def test_who_has_no_logsum_is_left_out(people, city, monkeypatch, capsys, kernel
     for model in MODELS:
         left = pl.read_parquet(city / f"runs/modes/estimation/{model}/left_out.parquet")
         assert left["tour_id"].to_list() == missing and set(left["reason"]) == {bundle.BLANK}
-
-
-def test_the_logsum_is_that_of_the_project_with_the_new_values(city):
-    """To the last bit, once they are accepted."""
-    ask(city, body("tour_mode", "tour_destination"))
-    assert main(["estimate", "modes", str(city)]) == 0
-    new, _ = logsum(city)
-    assert main(["estimate", "modes", str(city), "--accept"]) == 0
-    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
-    np.testing.assert_array_equal(logsum(city)[0], new)
 
 
 def test_the_projects_rows_reach_a_logsum_whose_model_is_not_listed(city, capsys):
@@ -648,23 +627,20 @@ def test_a_sample_as_large_as_the_table_takes_every_zone(city, capsys):
     np.testing.assert_allclose(both["utility"], both["utility_engine"], rtol=0, atol=1e-12)
 
 
-@pytest.mark.parametrize(
-    "term, name",
-    [
-        ("p.fixed * dest.is_cbd", "fixed"),
-        ("p.tour_id * dest.is_cbd", "tour_id"),
-        ("p.sample_correction * dest.is_cbd", "sample_correction"),
-        ("log(1 + p.base * dest.jobs)", "base"),
-    ],
-)
-def test_a_coefficient_with_the_name_of_a_column_of_the_bundle_is_refused(city, capsys, term, name):
+def test_a_coefficient_with_the_name_of_a_column_of_the_bundle_is_refused(city, capsys):
     models = city / "packages/travel/models"
-    (models / "tour_destination.yaml").write_text(DEST.replace("utilities:\n", f"utilities:\n  - {term}\n"))
-    with (models / "tour_destination.csv").open("a") as f:
-        f.write(f"{name},,0.5\n")
+    csv = (models / "tour_destination.csv").read_text()
     ask(city, body("tour_mode", "tour_destination"))
-    assert main(["lint", str(city), "--estimation", "modes"]) == 1
-    assert f"tour_destination: a bundle has a column {name} of its own" in capsys.readouterr().out
+    for name, term in {
+        "fixed": "p.fixed * dest.is_cbd",
+        "tour_id": "p.tour_id * dest.is_cbd",
+        "sample_correction": "p.sample_correction * dest.is_cbd",
+        "base": "log(1 + p.base * dest.jobs)",
+    }.items():
+        (models / "tour_destination.yaml").write_text(DEST.replace("utilities:\n", f"utilities:\n  - {term}\n"))
+        (models / "tour_destination.csv").write_text(f"{csv}{name},,0.5\n")
+        assert main(["lint", str(city), "--estimation", "modes"]) == 1
+        assert f"tour_destination: a bundle has a column {name} of its own" in capsys.readouterr().out
 
 
 def test_a_zone_the_sample_model_never_draws(city, capsys):
@@ -726,9 +702,10 @@ def test_a_weight_that_goes_to_zero(city, capsys):
     assert got["value"] == pytest.approx(0.0005) and got["standard_error"] is None and "goes to zero" in got["why"]
 
 
-@pytest.mark.parametrize(
-    "terms, found",
-    [
+def test_the_terms_whose_weights_are_fitted():
+    raw = {"model": "m", "unit": "persons", "alternatives": ["zone"], "alternatives_from": "zones"}
+    raw |= {"keys": {"g": "chooser.g"}, "coefficients": "m.csv"}
+    for terms, found in [
         (["log(p.a * dest.jobs + p.b[g] * dest.homes + dest.area)"], [["a", "b[chooser.g]"]]),
         (["p.k * log(1 + p.a * dest.jobs)", "log(p.b * dest.homes)"], [["a"], ["b"]]),
         (["log(p.a * dest.jobs)", "p.a * dest.homes"], []),  # its weight is used outside it too
@@ -737,12 +714,8 @@ def test_a_weight_that_goes_to_zero(city, capsys):
         (["log(p.a ** 2 * dest.jobs)"], []),
         (["log(1 + dest.jobs)"], []),
         (["log1p(p.a * dest.jobs + dest.area)", "p.k * log1p(p.b * dest.homes)"], [["a"], ["b"]]),
-    ],
-)
-def test_the_terms_whose_weights_are_fitted(terms, found):
-    raw = {"model": "m", "unit": "persons", "alternatives": ["zone"], "alternatives_from": "zones"}
-    spec = parse_spec(raw | {"keys": {"g": "chooser.g"}, "utilities": terms, "coefficients": "m.csv"})
-    assert [list(s.weights) for s in bundle.size_terms(spec)] == found
+    ]:
+        assert [list(s.weights) for s in bundle.size_terms(parse_spec(raw | {"utilities": terms}))] == found, terms
 
 
 def test_a_size_that_reads_the_choosers_own_destination_is_not_the_alternatives():

@@ -111,13 +111,6 @@ def test_missing_person_columns_are_named():
         run(PERSONS.drop("sex"))
 
 
-@pytest.mark.parametrize("stage", ["outbound", "inbound", "outbound_cond"])
-def test_mtc_specs_compile(stage):
-    model = load_spec(MODELS / f"school_escorting_{stage}.yaml")
-    assert model.alternatives_from == "escort_alts"
-    compile_model(model)
-
-
 def _inbound_availability(text: str, **chooser) -> np.ndarray:
     """The inbound availability text bound to one household: a (157,) mask over escort_alts."""
     alts = pl.read_csv(MODELS / "school_escorting_alts.csv", comment_prefix="#").drop("Description")

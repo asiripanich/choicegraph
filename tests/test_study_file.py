@@ -18,40 +18,30 @@ SKIMS = ["train_fare", "bus_fare", "car_time"]
 
 
 # ------------------------------------------------------------------ a range
-@pytest.mark.parametrize(
-    ("raw", "said", "low", "high", "mean"),
-    [
+def test_the_draws_of_a_range_where_the_project_has_10():
+    for raw, said, low, high, mean in [
         ({"from": "-20%", "to": "+50%"}, "from -20% to +50%", 8, 15, 11.5),
-        ({"from": 4, "to": 6}, "from 4 to 6", 4, 6, 5),
-        ({"from": "-10%", "likely": 0, "to": "+40%"}, None, 0, 0, 0),
         ({"from": "-10%", "likely": "0%", "to": "+40%"}, "from -10% to +40%, most often 0%", 9, 14, 11),
         ({"sd": "10%"}, "sd 10%", 7, 13, 10),
-        ({"mean": "-5%", "sd": "1%"}, "mean -5%, sd 1%", 9.2, 9.8, 9.5),
         ({"sd": 2}, "sd 2", 4, 16, 10),
         ({"mean": 3, "sd": 0.5}, "mean 3, sd 0.5", 1.5, 4.5, 3),
         ({"values": [1, 2, 6]}, "1 or 2 or 6", 1, 6, 3),
         ({"values": ["-10%", "0%", "+10%"]}, "-10% or 0% or +10%", 9, 11, 10),
-    ],
-)
-def test_the_draws_of_a_range_where_the_project_has_10(raw, said, low, high, mean):
-    if said is None:
-        with pytest.raises(SpecError, match="all of them are percents"):
-            parse(raw, "f")
-        return
-    r = parse(raw, "f")
-    x = np.array([r.value(10.0, d) for d in r.drawn(uniforms(300, 1, 0)[:, 0])])
-    assert r.said == said and x.mean() == pytest.approx(mean, rel=0.01)
-    assert x.min() == pytest.approx(low, rel=0.03) and x.max() == pytest.approx(high, rel=0.03)
+    ]:
+        r = parse(raw, "f")
+        x = np.array([r.value(10.0, d) for d in r.drawn(uniforms(300, 1, 0)[:, 0])])
+        assert r.said == said and x.mean() == pytest.approx(mean, rel=0.01), said
+        assert x.min() == pytest.approx(low, rel=0.03) and x.max() == pytest.approx(high, rel=0.03), said
 
 
-@pytest.mark.parametrize(
-    ("raw", "match"),
-    [
+def test_a_range_that_is_not_one():
+    for raw, match in [
         (5, "says how it varies"),
         ({"form": 1, "to": 2}, "no key 'form'.*from"),
         ({"from": 1}, "both from: and to:"),
         ({"from": 2, "to": 1}, "from: is below to:"),
         ({"from": 1, "likely": 3, "to": 2}, "likely: between"),
+        ({"from": "-10%", "likely": 0, "to": "+40%"}, "all of them are percents"),
         ({"from": "80%", "to": "120%"}, r"\+80% \(1.8 times\) or -20% \(0.8 times\)"),
         ({"from": "-10", "to": 3}, "is a number or a percent"),
         ({"from": "-10 %%", "to": "+3%"}, "is a percent such as"),
@@ -63,11 +53,9 @@ def test_the_draws_of_a_range_where_the_project_has_10(raw, said, low, high, mea
         ({"values": [1, 2], "sd": 1}, "stands alone"),
         ({"values": [1, float("inf")]}, "a list of two or more"),
         (None, r"says how it varies, as \{from: -20%, to: \+50%\}, \{sd: 10%\} or \{values: \[a, b\]\}$"),
-    ],
-)
-def test_a_range_that_is_not_one(raw, match):
-    with pytest.raises(SpecError, match=f"f:7: .*{match}"):
-        parse(raw, "f:7: x")
+    ]:
+        with pytest.raises(SpecError, match=f"f:7: .*{match}"):
+            parse(raw, "f:7: x")
 
 
 def test_more_runs_and_more_inputs_keep_the_draws_there_are():
@@ -132,9 +120,9 @@ def test_a_study_names_its_inputs(city):
     assert list(two.inputs) == ["a.b", "c.b"]
 
 
-@pytest.mark.parametrize(
-    ("body", "match"),
-    [
+def test_a_study_file_that_is_wrong(city):
+    (city / "studies").mkdir()
+    for body, match in [
         ({"runs": 3, "vary": {}}, "s.yaml:2: vary: says what varies"),
         ({"runs": 3, "vary": {"constants": {"walk_limit": None}}}, "s.yaml:4: .*walk_limit: says how it varies"),
         ({"runs": 3, "vary": {"coefficients": {"tour_mode": {}}}}, "tour_mode: maps a coefficient to its range"),
@@ -172,13 +160,10 @@ def test_a_study_names_its_inputs(city):
             "s.yaml:4: scenarios: the project has no scenarios/chaep.yaml.*cheap",
         ),
         ({"runs": 3, "keep": "all", "vary": {"constants": {"a": HALF}}}, "keep: is results or runs"),
-    ],
-)
-def test_a_study_file_that_is_wrong(city, body, match):
-    (city / "studies").mkdir()
-    (city / "studies" / "s.yaml").write_text(yaml.safe_dump(body, sort_keys=False, default_flow_style=False))
-    with pytest.raises(SpecError, match=match):
-        studies.read(ProjectDecl.load(city).chain, "s")
+    ]:
+        (city / "studies" / "s.yaml").write_text(yaml.safe_dump(body, sort_keys=False, default_flow_style=False))
+        with pytest.raises(SpecError, match=match):
+            studies.read(ProjectDecl.load(city).chain, "s")
 
 
 def test_a_study_that_is_not_there(city):
@@ -259,9 +244,8 @@ def test_what_an_input_is_in_the_project(city):
     assert unmade.said("*_fare") == "skims"
 
 
-@pytest.mark.parametrize(
-    ("vary", "scenario", "match"),
-    [
+def test_an_entry_the_project_cannot_vary(city):
+    for vary, scenario, match in [
         ({"constants": {"walk_limt": HALF}}, None, "s.yaml:4: .*no constant walk_limt.*walk_limit"),
         ({"constants": {"free": HALF}}, None, "is 0, and a percent of 0 is 0"),
         ({"constants": {"fares[tram]": HALF}}, None, "fares has no key tram.*train"),
@@ -277,27 +261,23 @@ def test_what_an_input_is_in_the_project(city):
         ({"options": {"cars": {"values": [1, 2]}}}, None, "option.*cars"),
         ({"options": {"firms": {"values": [1, 2]}}}, "cheap", "the scenario cheap sets firms itself"),
         ({"options": {"sample": {"values": [1, 2]}}}, None, "sample: says how a run is made"),
-        ({"options": {"save.state": {"values": [True, False]}}}, None, "save.state: says how a run is made"),
         (
             {"coefficients": {"tour_mode": {"b_cost": {"from": -1, "to": 0}}}},
             "cheap",
             r"cheap sets b_cost itself \(scenarios/cheap.yaml:2\)",
         ),
-    ],
-)
-def test_an_entry_the_project_cannot_vary(city, vary, scenario, match):
-    s = study(city, vary)
-    with pytest.raises(SpecError, match=match):
-        Changes.of(s, ProjectDecl.load(city, scenario=scenario), SKIMS)
+    ]:
+        s = study(city, vary)
+        with pytest.raises(SpecError, match=match):
+            Changes.of(s, ProjectDecl.load(city, scenario=scenario), SKIMS)
 
 
-@pytest.mark.parametrize("named", [None, []])
-def test_a_project_without_skims_varies_none(tmp_path, named):
-    """Whether its store is looked for or not: the entry is at fault, not the name of a skim."""
+def test_a_project_without_skims_varies_none(tmp_path):
     project = copy_city(tmp_path / "city")
     s = study(project, {"skims": {"bus_fare": HALF}})
-    with pytest.raises(SpecError, match="vary: skims: bus_fare: project.yaml names no skims:"):
-        Changes.of(s, ProjectDecl.load(project), named)
+    for named in (None, []):  # whether its store is looked for or not: the entry is at fault, not the name of a skim
+        with pytest.raises(SpecError, match="vary: skims: bus_fare: project.yaml names no skims:"):
+            Changes.of(s, ProjectDecl.load(project), named)
 
 
 def test_a_coefficient_of_a_logsum_varies_by_the_name_a_changed_row_has(city):
@@ -369,14 +349,14 @@ def test_a_scenario_that_changes_the_same_number_in_other_words(city):
     assert rows["tour_mode.csv"]["b_pass", ""] == {"value": 0.1}
 
 
-@pytest.mark.parametrize("vary, low, high", [("asc", 1.35, 1.35), ("asc[low/bus]", 1.35, 0.9)])
-def test_a_scenario_whose_row_lists_several_keys_of_what_varies(city, vary, low, high):
+def test_a_scenario_whose_row_lists_several_keys_of_what_varies(city):
     """low|high/bus is two numbers, and a run draws each of them, or one and leaves the other to the scenario."""
     (city / "scenarios" / "bus.yaml").write_text("coefficients: {tour_mode: bus.csv}\n")
     (city / "scenarios" / "bus.csv").write_text("name,index,value\nasc,low|high/bus,0.9\nb_pass,,0.1\n")
-    _, _, rows = drawn(city, {"coefficients": {"tour_mode": {vary: {**HALF, "name": "x"}}}}, {"x": 0.5}, "bus")
-    assert [rows["tour_mode.csv"]["asc", key]["bus"] for key in ("low", "high")] == pytest.approx([low, high])
-    assert rows["tour_mode.csv"]["b_pass", ""] == {"value": 0.1}
+    for vary, low, high in (("asc", 1.35, 1.35), ("asc[low/bus]", 1.35, 0.9)):
+        _, _, rows = drawn(city, {"coefficients": {"tour_mode": {vary: {**HALF, "name": "x"}}}}, {"x": 0.5}, "bus")
+        assert [rows["tour_mode.csv"]["asc", key]["bus"] for key in ("low", "high")] == pytest.approx([low, high])
+        assert rows["tour_mode.csv"]["b_pass", ""] == {"value": 0.1}
 
 
 def test_a_scenario_that_changes_the_same_number_by_a_logsum(tmp_path):

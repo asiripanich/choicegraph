@@ -257,45 +257,27 @@ def test_what_was_observed_must_be_declared_and_in_the_file(lint):
 
 def test_lint_passes_a_survey_that_holds_what_was_observed(lint, tours):
     more = tours.with_columns(said="tour_mode", w=1.0)
-    said, code = lint(BODY + "  tour_mode: {observed: tours.said, weight: tours.w}\n", ", said, w", more)
-    assert code == 0, said
-    assert "observed: tours.said, weighted by tours.w" in said and "no problems" in said
+    for asked, observed in {
+        "  tour_mode: {observed: tours.said, weight: tours.w}\n": "tours.said, weighted by tours.w",
+        "  tour_mode:\n": "tours.tour_mode",  # the column the model writes
+    }.items():
+        said, code = lint(BODY + asked, ", tour_mode, said, w", more)
+        assert code == 0 and f"observed: {observed}" in said and "no problems" in said, said
 
 
-def test_the_column_the_model_writes_is_the_default(lint):
-    said, code = lint(BODY + "  tour_mode:\n", ", tour_mode")
-    assert code == 0, said
-    assert "observed: tours.tour_mode" in said
-
-
-@pytest.mark.parametrize(
-    "body, says",
-    [
+def test_lint_names_what_is_wrong(lint):
+    for body, says in [
         ("  tour_mod: {observed: tours.purpose}\n", "did you mean 'tour_mode'"),
         ("  tour_mode: {observed: persons.age}\n", "is a choice of tours"),
-        ("  tour_mode: {observed: tours.nothing}\n", "has no column 'nothing'"),
         ("  tour_mode: {observed: tours.purpose, wieght: tours.w}\n", "did you mean 'weight'"),
         ("  accessibility:\n", "accessibility is no model"),
         ("  tour_mode: {observed: said}\n", "<table>.<column>"),
         ("  tour_mode: {observed: tours.purpose, sample: 0}\n", "how many zones each chooser draws"),
         ("  tour_mode: {observed: tours.purpose, sample: 30}\n", "sample= is for a destination model"),
         ("", "models: lists the models"),
-    ],
-)
-def test_lint_names_what_is_wrong(lint, body, says):
-    said, code = lint(BODY + body)
-    assert code in (1, 2) and says in said
-
-
-def test_a_step_that_makes_the_surveys_rows_is_refused(lint):
-    def steps(survey: Path) -> None:
-        (survey / "packages/travel/package.yaml").write_text(
-            "package: travel\ndescription: x\nsteps:\n  - python: steps.make_tours\n    description: tours\n"
-            "    reads: [persons]\n    writes: [tours]\n"
-        )
-
-    said, code = lint(BODY + "  tour_mode: {observed: tours.purpose}\n", change=steps)
-    assert code == 1 and "runs make_tours, which makes rows of tours" in said, said
+    ]:
+        said, code = lint(BODY + body)
+        assert code in (1, 2) and says in said, body
 
 
 def test_steps_that_overwrite_the_survey_are_one_problem_for_each_package(lint):

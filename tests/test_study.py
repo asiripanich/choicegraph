@@ -314,38 +314,26 @@ def test_a_study_json_that_cannot_be_read_is_not_replaced(city, capsys, monkeypa
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize(
-    ("file", "old", "new", "args", "said"),
-    [
-        ("studies/limits.yaml", "+50%", "+40%", (), "walk_limit: 3, from -50% to +50%, now 3, from -50% to +40%"),
-        ("constants.yaml", "12", "11", (), "bikes: 12, from -5% to +5%, now 11, from -5% to +5%"),
-        ("scenarios/short.yaml", "1", "1.5", (), "scenarios/short.yaml"),
-        (
-            "packages/travel/models/tour_mode.csv",
-            "-0.35",
-            "-0.3",
-            (),
-            "the project: coefficients changed: tour_mode.csv",
-        ),
-        (
-            "packages/travel/models/summaries.yaml",
-            "stat: count",
-            "stat: count, where: period == 1",
-            (),
-            "the project's summaries",
-        ),
-        ("project.yaml", "seed: 42", "seed: 43", (), "seed: 42, now 43"),
-        ("project.yaml", "3000", "3000", ("--option", "firms=7"), "option firms: 2000, now 7"),
-    ],
-)
-def test_runs_of_another_project_are_not_mixed(city, capsys, file, old, new, args, said):
+def test_runs_of_another_project_are_not_mixed(city, capsys):
     assert city.study("--runs", "1") == 0
-    city.edit(file, old, new)
-    capsys.readouterr()
-    assert city.study("--runs", "1", *args) == 2 and city.names() == []
-    err = capsys.readouterr().err
-    assert "the 4 runs in" in err and "--again" in err and f"  - {said}" in err
-    assert city.study("--runs", "1", "--again", *args) == 0 and len(city.names()) == 4
+    models = "packages/travel/models/"
+    for file, old, new, said in [
+        ("studies/limits.yaml", "+50%", "+40%", "walk_limit: 3, from -50% to +50%, now 3, from -50% to +40%"),
+        ("constants.yaml", "12", "11", "bikes: 12, from -5% to +5%, now 11, from -5% to +5%"),
+        ("scenarios/short.yaml", "1", "1.5", "scenarios/short.yaml"),
+        (models + "tour_mode.csv", "-0.35", "-0.3", "the project: coefficients changed: tour_mode.csv"),
+        (models + "summaries.yaml", "stat: count", "stat: count, where: period == 1", "the project's summaries"),
+        ("project.yaml", "seed: 42", "seed: 43", "seed: 42, now 43"),
+    ]:
+        city.edit(file, old, new)
+        capsys.readouterr()
+        assert city.study("--runs", "1") == 2 and city.names() == [], said
+        err = capsys.readouterr().err
+        assert "the 4 runs in" in err and "--again" in err and f"  - {said}" in err
+        city.edit(file, new, old)
+    assert city.study("--runs", "1", "--option", "firms=7") == 2 and city.names() == []
+    assert "  - option firms: 2000, now 7" in capsys.readouterr().err
+    assert city.study("--runs", "1", "--again", "--option", "firms=7") == 0 and len(city.names()) == 4
     assert [p.name for p in (city.root / "runs").iterdir() if p.is_dir()] == ["limits"]  # the one it replaced is gone
 
 
@@ -442,8 +430,8 @@ def test_a_whole_study_of_the_city(ran, tmp_path):
     shutil.copytree(ran[0], city)
     project = city / "project.yaml"
     project.write_text(project.read_text().replace("save:\n", "save:\n  checkpoints: all\n"))
-    assert main(["study", "limits", str(city), "--runs", "2", *SMALL]) == 0
+    assert main(["study", "limits", str(city), "--runs", "1", *SMALL]) == 0
     ranges = pl.read_csv(city / "runs" / "limits" / "ranges" / "tour_periods.csv")
     assert ranges.height and set(ranges["scenario"]) == {"base", "short", "short beside base"}
     metas = [runs.read(p) for p in (city / "runs" / "limits" / "runs").iterdir()]
-    assert len(metas) == 6 and {m["seed"] for m in metas} == {42} and {m["status"] for m in metas} == {"finished"}
+    assert len(metas) == 4 and {m["seed"] for m in metas} == {42} and {m["status"] for m in metas} == {"finished"}

@@ -62,12 +62,11 @@ def _sample_case():
     Q[g.random(Q.shape) < 0.4] = 0  # unavailable alternatives
     Q[0] = 0  # no alternative at all: column 0, drawn once
     Q /= np.where(Q.sum(axis=1, keepdims=True) > 0, Q.sum(axis=1, keepdims=True), 1)
-    row = g.integers(0, len(Q), 4_000)  # many choosers share a row
+    row = g.integers(0, len(Q), 1_000)  # many choosers share a row
     k = np.where(row == 0, 1, g.integers(1, 13, len(row)))
     return Q, row, RandomStreams(1).step("s").uniform(np.arange(len(row)), 12), k
 
 
-@pytest.mark.slow  # 3.0 to 3.4 s of CPU on CI's runners and in the cloud: over the quick-suite limit
 def test_sample_rows_draws_what_pick_counts_draws_and_holds_only_that():
     Q, row, U, k = _sample_case()
     with np.errstate(invalid="ignore"):

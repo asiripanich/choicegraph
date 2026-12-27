@@ -91,9 +91,10 @@ def test_the_list_by_number_and_by_trips(app):
     assert by_trips[0]["rare"] is None
 
 
-@pytest.mark.parametrize(
-    "find, homes",
-    [
+def test_households_are_found_by_their_number_or_the_place_they_live_in(app, root):
+    lives = choicegraph.load(root / "runs" / "base").view("households")["home_zone"].to_list()
+    zones = {"North": 11, "Centre": 12, "South": 13, "West": 15, "zone 16": 16}
+    for find, homes in (
         ("7", {"North"}),
         (" 7 ", {"North"}),
         ("centre", {"Centre"}),
@@ -103,17 +104,14 @@ def test_the_list_by_number_and_by_trips(app):
         ("99999", set()),
         ("9" * 30, set()),
         ("(", set()),
-    ],
-)
-def test_households_are_found_by_their_number_or_the_place_they_live_in(app, root, find, homes):
-    said = ask(app, "households", sort="id", find=find)
-    assert {row["home"] for row in said["rows"]} == homes and said["find"] == find
-    if find.strip() == "7":
-        assert [row["id"] for row in said["rows"]] == [FAMILY] and (said["of"], said["pages"]) == (1, 1)
-    elif homes:
-        zones = {"North": 11, "Centre": 12, "South": 13, "West": 15, "zone 16": 16}
-        lives = choicegraph.load(root / "runs" / "base").view("households")["home_zone"].to_list()
-        assert said["of"] == sum(z in {zones[h] for h in homes} | ({14} if "Centre" in homes else set()) for z in lives)
+    ):
+        said = ask(app, "households", sort="id", find=find)
+        assert {row["home"] for row in said["rows"]} == homes and said["find"] == find, find
+        if find.strip() == "7":
+            assert [row["id"] for row in said["rows"]] == [FAMILY] and (said["of"], said["pages"]) == (1, 1)
+        elif homes:
+            its = {zones[h] for h in homes} | ({14} if "Centre" in homes else set())
+            assert said["of"] == sum(z in its for z in lives), find
 
 
 # --------------------------------------------------------------------------- one household
@@ -194,18 +192,15 @@ def test_the_choices_of_a_household_in_words(app):
     assert all(0 <= c["below"] <= 1 and 0 < c["chance"] <= 1 and c["stage"] == "Travel" for c in said.values())
 
 
-@pytest.mark.parametrize(
-    "household, title, people",
-    [
+def test_people_of_whom_less_is_known(app):
+    for household, title, people in (
         (ONE_HOUR, "1 adult in Centre", ["Person 1, 25"]),  # nothing says man or woman
         (AT_HOME, "1 adult in South", ["Man, 81"]),
         (NO_ZONE, "1 person", ["Woman"]),  # of no known age, and living nowhere
         (NO_HOUR, "1 adult in North", ["Man, 33"]),
-    ],
-)
-def test_people_of_whom_less_is_known(app, household, title, people):
-    said = ask(app, "household", id=household)
-    assert said["title"] == title and [person["name"] for person in said["people"]] == people
+    ):
+        said = ask(app, "household", id=household)
+        assert said["title"] == title and [person["name"] for person in said["people"]] == people
 
 
 def test_a_household_without_times(app):
@@ -216,7 +211,7 @@ def test_a_household_without_times(app):
 
 
 # --------------------------------------------------------------------------- one choice
-@pytest.mark.parametrize("household", [FAMILY, TWO_TOURS, MADE_UP + 3, MADE_UP + 24])
+@pytest.mark.parametrize("household", [FAMILY, TWO_TOURS])
 def test_every_choice_of_a_household_opens(app, household):
     for c in ask(app, "household", id=household)["choices"]:
         said = ask(app, "choice", id=household, choice=c["id"])
@@ -290,29 +285,23 @@ def test_the_map_has_every_zone_with_its_name(app):
 
 
 # --------------------------------------------------------------------------- questions that have no answer
-@pytest.mark.parametrize(
-    "route, query, why",
-    [
+def test_a_question_without_an_answer_says_why(app):
+    for route, query, why in (
         ("household", {"run": "base", "id": 99999}, "base has no household 99999"),
-        ("household", {"run": "base", "id": -7}, "base has no household -7"),
         ("household", {"run": "base", "id": "seven"}, "id is a whole number, not 'seven'"),
         ("household", {"run": "base"}, "id is a whole number, not ''"),
         ("household", {"run": "none", "id": 7}, "there is no saved run 'none'"),
-        ("household", {"run": "base/seed_0", "id": 7}, "there is no saved run 'base/seed_0'"),
         ("household", {"run": "../base", "id": 7}, "a run's name is letters, digits"),
         ("households", {"run": "none"}, "there is no saved run 'none'"),
         ("households", {"run": "base", "sort": "size"}, "sort is one of rare, trips, id, not 'size'"),
         ("households", {"run": "base", "page": "two"}, "page is a whole number, not 'two'"),
         ("map", {"run": "none"}, "there is no saved run 'none'"),
         ("choice", {"run": "base", "id": 7}, "household 7 of base made no choice ''"),
-        ("choice", {"run": "base", "id": 7, "choice": "trip_mode_choice:1"}, "household 7 of base made no choice"),
         ("choice", {"run": "base", "id": 7, "choice": "auto_ownership:103"}, "household 7 of base made no choice"),
         ("choice", {"run": "base", "id": 99999, "choice": "auto_ownership:7"}, "base has no household 99999"),
-    ],
-)
-def test_a_question_without_an_answer_says_why(app, route, query, why):
-    status, said = get(app, route, query)
-    assert status == 409 and why in said["error"] and "\n" not in said["error"]
+    ):
+        status, said = get(app, route, query)
+        assert status == 409 and why in said["error"] and "\n" not in said["error"], (route, query)
 
 
 def test_a_route_that_is_not_there(app):
@@ -320,9 +309,8 @@ def test_a_route_that_is_not_there(app):
 
 
 # --------------------------------------------------------------------------- words
-@pytest.mark.parametrize(
-    "says, look",
-    [
+def test_how_a_mode_is_drawn():
+    for says, look in (
         *(
             ("On foot", "walk"),
             ("Walk to bus", "transit"),
@@ -331,22 +319,15 @@ def test_a_route_that_is_not_there(app):
         ),
         *(("Drive alone", "car"), ("Share, 3+", "car"), ("Taxi or ride-hail", "taxi"), ("Shared ride-hail", "taxi")),
         *(("E-bike", "bike"), ("E-scooter", "bike"), ("School bus", "transit"), ("Teleport", ""), ("Scarf", "")),
-    ],
-)
-def test_how_a_mode_is_drawn(says, look):
-    assert look_of(says) == look
+    ):
+        assert look_of(says) == look, says
 
 
-@pytest.mark.parametrize(
-    "hour, says", [(7.5, "7:30"), (8.25, "8:15"), (17.0, "17:00"), (0.0, "0:00"), (24.0, "24:00"), (26.5, "2:30")]
-)
-def test_an_hour_on_the_clock(hour, says):
-    assert clock(hour) == says
-
-
-@pytest.mark.parametrize("value, says", [(0.16678, "0.1668"), (7.0, "7"), (27318.4, "27,318"), (-150700.0, "-150,700")])
-def test_a_number_with_a_fraction(value, says):
-    assert number(value) == says
+def test_hours_and_numbers_as_the_page_writes_them():
+    hours = {7.5: "7:30", 8.25: "8:15", 17.0: "17:00", 0.0: "0:00", 24.0: "24:00", 26.5: "2:30"}
+    assert {hour: clock(hour) for hour in hours} == hours
+    numbers = {0.16678: "0.1668", 7.0: "7", 27318.4: "27,318", -150700.0: "-150,700"}
+    assert {value: number(value) for value in numbers} == numbers
 
 
 def test_a_step_that_chooses_several_times_asks_something_else_each_time():

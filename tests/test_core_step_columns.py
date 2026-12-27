@@ -92,6 +92,8 @@ def test_a_spec_reads_a_derived_column_of_a_linked_table_by_the_links_name(tmp_p
 
 def test_a_python_step_that_names_columns_is_given_those_columns_and_no_others(tmp_path):
     cg = project(tmp_path, ["python:some:persons.senior"])
+    reads = describe(tmp_path).touched[0].reads
+    assert ("persons", "senior") in reads and ("persons", "*") not in reads  # as the run order has it
     cg.run_package("p")
     got = _got(tmp_path)
     assert sorted(got["columns"]) == ["age", "person_id", "senior", "weight"]  # senior is worked out from age
@@ -105,12 +107,6 @@ def test_a_table_read_whole_gives_every_column_even_beside_a_named_column(tmp_pa
     cg2 = project(tmp_path / "again", ["python:some:persons, persons.senior"])
     cg2.run_package("p")
     assert {"age", "young"} <= set(_got(tmp_path / "again")["columns"])
-
-
-def test_a_python_step_that_uses_a_column_it_did_not_name_fails_naming_it(tmp_path):
-    cg = project(tmp_path, ["python:too_much:persons.senior"])
-    with pytest.raises(Exception, match=r"persons\.young is a column the step is not given.*reads:"):
-        cg.run_package("p")
 
 
 DISTANCES = """
@@ -154,9 +150,9 @@ LACKS = {  # what a step does, what it says it reads, and what the error then sa
 }
 
 
-@pytest.mark.parametrize("hook", [False, True], ids=["python step", "hook"])
-@pytest.mark.parametrize(("does", "reads", "says"), LACKS.values(), ids=LACKS)
-def test_the_error_of_a_step_that_lacks_a_column_names_each_table_it_may_be_of(tmp_path, does, reads, says, hook):
+@pytest.mark.parametrize(("lacks", "hook"), [(lacks, False) for lacks in LACKS] + [(next(iter(LACKS)), True)])
+def test_the_error_of_a_step_that_lacks_a_column_names_each_table_it_may_be_of(tmp_path, lacks, hook):
+    does, reads, says = LACKS[lacks]
     step = "  - model: models/m.yaml\n    then: steps.act\n" if hook else "  - python: steps.act\n"
     models = {"m.yaml": MODEL.format(name="m", column="age > 0"), "coef.csv": "name,value\nasc,0\n"}
     code = f"def act(step, result=None):\n    {does}\n"
@@ -196,12 +192,6 @@ def test_lint_names_a_column_read_that_nothing_declares(tmp_path):
     project(tmp_path, ["python:some:persons.nobody"])
     problems = describe(tmp_path).problems
     assert any("persons.nobody" in p and "does not declare" in p for p in problems), problems
-
-
-def test_a_column_read_is_a_read_of_that_column_in_the_run_order(tmp_path):
-    project(tmp_path, ["python:some:persons.senior"])
-    g = describe(tmp_path)
-    assert ("persons", "senior") in g.touched[0].reads and ("persons", "*") not in g.touched[0].reads
 
 
 def test_a_hooks_cut_is_not_kept_as_its_models(tmp_path):

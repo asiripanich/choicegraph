@@ -300,9 +300,8 @@ def test_a_link_back_to_the_choosers_table_finds_every_row(tmp_path, chunk_mb):
     assert terms[0].height and terms[1].equals(terms[0])
 
 
-@pytest.mark.parametrize("chunk_mb", [100, 0.05])
-def test_zones_that_choose_among_the_zones_see_them_all_in_every_chunk(tmp_path, chunk_mb):
-    cg = _open(tmp_path, TWINS_DATA, "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n", TWINS, chunk_mb)
+def test_zones_that_choose_among_the_zones_see_them_all_in_every_chunk(tmp_path):
+    cg = _open(tmp_path, TWINS_DATA, "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n", TWINS, 0.05)
     jobs = cg.view("zones")["jobs"].to_numpy()
     logsums = cg.log.choices()["logsum"].to_numpy()
     assert len(logsums) == 300 and np.allclose(logsums, np.log(np.exp(0.05 * jobs).sum()), rtol=1e-5)

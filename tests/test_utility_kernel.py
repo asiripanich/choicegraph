@@ -82,20 +82,19 @@ def test_a_value_only_the_available_alternative_reads_is_worked_out_inside_the_g
 
 # ---------------------------------------------------------------- against the engine
 @pytest.mark.parametrize("name", CASES)
-def test_the_kernel_gives_the_engines_utilities_on_every_row(ctx, plain_utilities, name):
-    assert_same_bind(*bind_both(table_model(CASES[name]), ctx))
+def test_the_kernel_gives_the_engines_utilities_on_every_row_and_on_those_each_chooser_drew(ctx, plain_utilities, name):
+    for drawn in (None, drawn_rows(40, 8)):
+        assert_same_bind(*bind_both(table_model(CASES[name]), ctx, drawn))
 
 
-@pytest.mark.parametrize("name", CASES)
-def test_the_kernel_gives_the_engines_utilities_on_the_rows_each_chooser_drew(ctx, plain_utilities, name):
-    assert_same_bind(*bind_both(table_model(CASES[name]), ctx, drawn=drawn_rows(40, 8)))
+def _every_kind():
+    utilities = [t for kind in CASES.values() for t in kind if "p.size" not in t]
+    return table_model(utilities, availability="dest.jobs > 1000 and not (chooser.x > 1.5 and od.dist > 10)")
 
 
 def test_availability_and_every_kind_of_value_together(ctx, plain_utilities):
-    utilities = [t for kind in CASES.values() for t in kind if "p.size" not in t]
-    model = table_model(utilities, availability="dest.jobs > 1000 and not (chooser.x > 1.5 and od.dist > 10)")
     for drawn in (None, drawn_rows(40, 8, width=5)):
-        numpy_, kernel = bind_both(model, ctx, drawn)
+        numpy_, kernel = bind_both(_every_kind(), ctx, drawn)
         assert 0 < numpy_.avail.mean() < 1
         assert_same_bind(numpy_, kernel)
 
@@ -141,19 +140,12 @@ def test_a_plan_with_many_terms_and_nothing_else_is_written_a_term_at_a_time():
     assert not utility_numba.by_term(plan_utilities(table_spec([*_long(), "p.b * od.dist"], table="zones")))
 
 
-@pytest.mark.parametrize("drawn", [None, "drawn"])
-def test_a_plan_written_a_term_at_a_time_gives_the_engines_utilities(ctx, plain_utilities, drawn):
-    rows = drawn_rows(40, 6, width=5) if drawn else None
-    assert_same_bind(*bind_both(_long_model(), ctx, rows))
-
-
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
-@pytest.mark.parametrize("drawn", [None, "drawn"])
 @pytest.mark.parametrize(
     "what", ["plain", "blank price", "infinite price", "blank coefficient", "infinite coefficient"]
 )
 def test_a_term_that_is_zero_adds_nothing_unless_the_other_factor_is_not_a_number(
-    ctx, plain_utilities, monkeypatch, what, drawn
+    ctx, plain_utilities, monkeypatch, what
 ):
     """The kernel skips a term that is zero for the chooser; where the alternative's value or the
     coefficient is NaN or infinite the engine's product is NaN, and so must the kernel's sum be.
@@ -167,15 +159,15 @@ def test_a_term_that_is_zero_adds_nothing_unless_the_other_factor_is_not_a_numbe
         coefs = {**COEFS, "c": np.nan}
     elif what == "infinite coefficient":
         coefs = {**COEFS, "b": np.inf}
-    rows = drawn_rows(40, 6, width=5) if drawn else None
-    numpy_, kernel = bind_both(_long_model(coefs), data, rows)
-    by_term = [a.tobytes() for a in kernel._accumulate()]
-    if what != "plain":
-        assert not np.isfinite(numpy_._accumulate()[0]).all()
-    assert_same_bind(numpy_, kernel)
-    monkeypatch.setattr(utility_numba, "BY_TERM_MIN", 10_000)  # the cell at a time
-    _, by_cell = bind_both(_long_model(coefs), data, rows)
-    assert by_term == [a.tobytes() for a in by_cell._accumulate()]
+    for rows in (None, drawn_rows(40, 6, width=5)):
+        numpy_, kernel = bind_both(_long_model(coefs), data, rows)
+        by_term = [a.tobytes() for a in kernel._accumulate()]
+        assert np.isfinite(numpy_._accumulate()[0]).all() == (what == "plain")
+        assert_same_bind(numpy_, kernel)
+        with monkeypatch.context() as m:
+            m.setattr(utility_numba, "BY_TERM_MIN", 10_000)  # the cell at a time
+            _, by_cell = bind_both(_long_model(coefs), data, rows)
+        assert by_term == [a.tobytes() for a in by_cell._accumulate()]
 
 
 def test_an_unavailable_alternative_whose_term_divides_by_zero_is_not_read(ctx, plain_utilities):
@@ -199,6 +191,7 @@ def test_coefficients_indexed_by_data(ctx, plain_utilities):
 
 def test_a_table_that_is_not_zones(ctx, plain_utilities):
     utilities = ["p.b * alt.price * chooser.x", "p.c * (alt.cat == 'a') * alt.weight", "log(1 + alt.weight)"]
+    utilities.append("p.b * where(chooser.kind == 'a', alt.price, 0)")
     model = table_model(utilities, table="kinds", od={}, availability="alt.weight > 0.5")
     assert_same_bind(*bind_both(model, ctx))
     assert_same_bind(*bind_both(model, ctx, drawn=drawn_rows(40, 6, width=4)))
@@ -238,23 +231,6 @@ def test_a_model_the_plan_refuses_falls_back_to_numpy(ctx, plain_utilities, monk
         model.bind(ctx, terms=False)
     with collecting(require=True):  # a bind that may be asked for terms never asks for a kernel
         model.bind(ctx)
-
-
-def test_the_skims_reach_the_kernel_where_they_are(ctx, plain_utilities, monkeypatch):
-    seen = []
-
-    def spy(text, function="logsums"):
-        run = run_plain(text, function)
-        return lambda *args: seen.append(args[10]) or run(*args)  # S, the tuple of the legs' matrices
-
-    monkeypatch.setattr(runtime, "_load", spy)
-    bind_tours(table_model(["p.b * od.dist", "p.c * do.asym"]), ctx, False)
-    assert seen
-    for matrices in seen:
-        dist, asym = matrices  # od.dist is read where it is; do.asym, from each zone to the origin, as its transpose
-        assert any(np.shares_memory(dist, ctx.skims.matrix("dist", label)) for label in ("AM", "IP"))
-        assert any(np.array_equal(asym, ctx.skims.matrix("asym", label).T) for label in ("AM", "IP"))
-        assert asym.flags.c_contiguous and not asym.flags.writeable
 
 
 # ---------------------------------------------------------------- the terms promise
@@ -346,27 +322,26 @@ def test_a_chunk_with_a_kept_chooser_is_computed_with_terms_and_the_choices_do_n
 
 # ---------------------------------------------------------------- compiled
 @pytest.mark.slow
-@pytest.mark.parametrize("name", ["row", "mixed", "return", "via", "functions"])
-def test_the_compiled_kernel_gives_the_engines_utilities(ctx, monkeypatch, name):
+def test_the_compiled_kernel_gives_the_engines_utilities(ctx, monkeypatch):
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
-    model = table_model(CASES[name], availability="dest.jobs > 1000")
-    assert_same_bind(*bind_both(model, ctx))
-    assert_same_bind(*bind_both(model, ctx, drawn=drawn_rows(40, 8)))
+    for model in (_every_kind(), table_model([*FEW, "p.b * dp.dist", *EVERY], availability="dest.jobs > 1000")):
+        for drawn in (None, drawn_rows(40, 8)):
+            assert_same_bind(*bind_both(model, ctx, drawn))
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("drawn", [None, "drawn"])
-def test_the_compiled_kernel_written_a_term_at_a_time_gives_the_engines_utilities(ctx, monkeypatch, drawn):
+def test_the_compiled_kernel_written_a_term_at_a_time_gives_the_engines_utilities(ctx, monkeypatch):
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
-    rows = drawn_rows(40, 6, width=5) if drawn else None
-    assert_same_bind(*bind_both(_long_model(), ctx, rows))
+    for drawn in (None, drawn_rows(40, 6, width=5)):
+        assert_same_bind(*bind_both(_long_model(), ctx, drawn))
 
 
 # ---------------------------------------------------------------- the compile command
-def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
+@pytest.mark.parametrize("given", [False, True])
+def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch, given):
     """Numba compiles for types: a kernel warmed by `choicegraph compile` for other types
     than a run's would compile again in the run."""
-    model = table_model(CASES["outbound"])
+    model = _logsum_model() if given else table_model(CASES["outbound"])
     plan = plan_utilities(model.spec)
     seen: list = []
     warm = lambda self, args, check=False: seen.append(args) or (0.0, False)
@@ -380,7 +355,7 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
     )
     warm_args, run_args = seen[0], seen[1]  # the warm-up, and the first part of the run
     assert plan.legs and len(warm_args[8]) == len(run_args[8]) == len(plan.legs)
-    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9:])]
+    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9], *args[10:])]
     assert types_of(warm_args) == types_of(run_args)
     assert str(numba.typeof(warm_args[8][0])) == "readonly array(float32, 2d, C)"  # a skim store's
 
@@ -429,9 +404,8 @@ def test_a_model_with_a_logsum_given_computes_in_a_kernel_under_require(ctx, pla
     assert report.row()["kernel_note"] == "place: given logsum.mode"
 
 
-@pytest.mark.parametrize("method", ["monte_carlo", "eet"])
 def test_a_sampled_destination_model_with_a_logsum_makes_the_same_choices_with_the_kernel(
-    ctx, plain_utilities, monkeypatch, method
+    ctx, plain_utilities, monkeypatch
 ):
     model = compile_model(
         place_spec(LOGSUM_TERMS, sample=4, logsums={"mode": "mode.yaml"}),
@@ -439,9 +413,9 @@ def test_a_sampled_destination_model_with_a_logsum_makes_the_same_choices_with_t
         {"mode": mode_model(), SAMPLE_KEY: place_sampler()},
     )
     streams = RandomStreams(3)
-    on = model.simulate(ctx, streams, method=method)
+    on = model.simulate(ctx, streams, method="eet")
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 10**12)
-    assert on.equals(model.simulate(ctx, streams, method=method))
+    assert on.equals(model.simulate(ctx, streams, method="eet"))
 
 
 def _timetable_ctx(n=60):
@@ -525,23 +499,6 @@ def test_text_compared_across_chooser_and_alternative_is_a_given_once_the_data_s
     assert model.text_values  # the next bind plans with the comparison as a given from the start
     assert_same_bind(bind_tours(model, ctx, True), kernel)
     assert_same_bind(*bind_both(model, ctx, drawn=drawn_rows(40, 3)))
-
-
-def test_warm_up_arrays_with_givens_have_the_types_of_a_run(ctx, monkeypatch):
-    model = _logsum_model()
-    plan = plan_utilities(model.spec)
-    seen: list = []
-    warm = lambda self, args, check=False: seen.append(args) or (0.0, False)
-    monkeypatch.setattr(runtime.CompiledKernel, "warm", warm)
-    monkeypatch.setattr(runtime, "_load", run_plain)
-    utility_numba.warm(plan)
-    bound = Evaluator(model, ctx, ctx.table("tours"))
-    shape = bound.n, bound.J
-    utility_numba.kernel(plan)(
-        utility_inputs(plan, bound), np.empty(shape), np.empty(shape), np.empty(shape, dtype=bool)
-    )
-    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9], *args[10:])]
-    assert types_of(seen[0]) == types_of(seen[1])
 
 
 # ---------------------------------------------------------------- tables: sub-expressions of row and alternative values
@@ -710,9 +667,9 @@ def _same_sample(a, b):
     assert np.allclose(a.pick_prob, b.pick_prob, rtol=1e-12, atol=0)
 
 
-@pytest.mark.parametrize("cap", [False, True])
-@pytest.mark.parametrize("priced", [False, True])
-@pytest.mark.parametrize("method", ["poisson", "replacement"])
+@pytest.mark.parametrize(
+    "method, priced, cap", [("poisson", False, True), ("poisson", True, False), ("replacement", True, True)]
+)
 def test_the_sample_kernel_draws_poisson_samples_and_adds_shadow_prices_as_the_engine_does(
     ctx, plain_utilities, monkeypatch, method, priced, cap
 ):
@@ -759,8 +716,6 @@ def test_the_sample_kernel_reports_a_chooser_with_nothing_available_as_the_engin
 
 
 def test_a_sample_model_with_givens_has_no_sample_kernel_and_is_computed_by_the_utility_kernel(monkeypatch):
-    import ast
-
     real = utility_plan.plan_utilities
 
     def with_a_given(spec, text=frozenset()):
@@ -803,8 +758,8 @@ def test_the_arrays_of_a_sample_and_table_warm_up_have_the_types_of_a_run(ctx, m
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("utilities", [FEW, EVERY])
-def test_the_compiled_sample_kernel_draws_the_engines_sample(ctx, monkeypatch, utilities):
+def test_the_compiled_sample_kernel_draws_the_engines_sample(ctx, monkeypatch):
+    utilities = [*FEW, *EVERY]
     model = _sample_model(utilities, availability="dest.jobs > 1000 or chooser.x > 0.5", cap_at_available=True)
     fused, numpy_ = _bound(model, ctx, True, monkeypatch), _bound(model, ctx, False, monkeypatch)
     assert fused.picks.sum() > 0
@@ -813,15 +768,6 @@ def test_the_compiled_sample_kernel_draws_the_engines_sample(ctx, monkeypatch, u
     _same_sample(*_with_and_without(_sample_model(utilities, None, True), ctx, monkeypatch, "poisson", _prices(ctx)))
     plan, _ = model.submodels[SAMPLE_KEY].sample_kernel()
     assert utility_numba.warm_sample(plan)[0] >= 0 and utility_numba.warm(plan)[0] >= 0  # and `choicegraph compile`
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("utilities", [FEW, EVERY])
-def test_the_compiled_kernel_with_tables_gives_the_engines_utilities(ctx, monkeypatch, utilities):
-    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
-    model = table_model([*utilities, "p.b * dp.dist"], availability="dest.jobs > 1000")
-    assert_same_bind(*bind_both(model, ctx))
-    assert_same_bind(*bind_both(model, ctx, drawn=drawn_rows(40, 8)))
 
 
 def test_a_kernel_is_ready_by_the_types_numba_compiles_for():

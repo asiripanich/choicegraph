@@ -147,6 +147,15 @@ def test_the_lot_choice_comes_over_with_no_row_left(tmp_path):
         "p.coef_time * ((alt.age - chooser.age) / 100)",  # the land use has an age too, so the tour's is age_chooser
     ]
     assert spec["attributes"] == {"grown": "chooser.age >= c.years", "log_spaces": "log(alt.spaces)"}
+    # the zones with transit from a lot are found first
+    assert lot_steps(made) == [
+        "park_and_ride_destinations",
+        "park_and_ride_lot_choice",
+        "atwork_park_and_ride_lot_choice",
+    ]
+    assert made["package"]["steps"]["models"][0] == "park_and_ride_destinations"
+    screen = made["park_and_ride_destinations"]["utilities"]
+    assert screen == ["where(dest.spaces > 0 and (do.RAIL__AM > 0 or do.RAIL__PM > 0), 1, 0)"]
 
 
 def test_the_mode_choice_goes_through_the_lot(tmp_path):
@@ -161,18 +170,6 @@ def test_the_mode_choice_goes_through_the_lot(tmp_path):
     lots = {"modes": ["PNR"], "spaces": "spaces", "full": "pnr_lot_full", "max_iterations": 4}
     assert mode["with"] == {"pnr": lots}
     assert made["entities"]["entities"]["zones"]["derived"]["pnr_lot_full"] == "0"
-
-
-def test_the_zones_with_transit_from_a_lot_are_found_first(tmp_path):
-    _, made = imported(tmp_path)
-    assert lot_steps(made) == [
-        "park_and_ride_destinations",
-        "park_and_ride_lot_choice",
-        "atwork_park_and_ride_lot_choice",
-    ]
-    assert made["package"]["steps"]["models"][0] == "park_and_ride_destinations"
-    screen = made["park_and_ride_destinations"]["utilities"]
-    assert screen == ["where(dest.spaces > 0 and (do.RAIL__AM > 0 or do.RAIL__PM > 0), 1, 0)"]
 
 
 def test_a_column_of_the_land_use_can_say_who_may_ride(tmp_path):

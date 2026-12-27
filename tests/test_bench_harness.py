@@ -56,13 +56,6 @@ def test_watchdog_stops_a_run_over_the_cap_and_everything_it_started(tmp_path):
     assert not state.exists() or state.read_text().rsplit(")", 1)[1].split()[0] == "Z"
 
 
-def test_a_run_under_the_cap_passes(tmp_path):
-    rc, result = _run(tmp_path, "print('hi')", "--kill-above-gb", "16")
-    assert rc == 0
-    assert result["failed"] is None
-    assert result["cpu_wall"] > 0
-
-
 def test_cpu_wall_check_fails_a_busy_run_and_passes_a_waiting_one(tmp_path):
     # The busy run gets only a share of a core when the machine is loaded (pytest-xdist puts a worker on
     # every core), so its cpu/wall can drop well below 1. A 0.1 limit still fails it on a machine running
@@ -71,8 +64,8 @@ def test_cpu_wall_check_fails_a_busy_run_and_passes_a_waiting_one(tmp_path):
     rc, result = _run(tmp_path, busy, "--max-cpu-ratio", "0.1")
     assert rc == 1
     assert result["failed"].startswith("cpu/wall") and "above 0.1" in result["failed"]
-    rc, result = _run(tmp_path, "import time; time.sleep(0.5)", "--max-cpu-ratio", "1.05")
-    assert rc == 0 and result["failed"] is None
+    rc, result = _run(tmp_path, "import time; time.sleep(0.5)", "--max-cpu-ratio", "1.05", "--kill-above-gb", "16")
+    assert rc == 0 and result["failed"] is None and result["cpu_wall"] > 0
 
 
 def test_threads_all_sets_no_thread_variable(tmp_path):

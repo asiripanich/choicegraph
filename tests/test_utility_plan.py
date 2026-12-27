@@ -17,7 +17,7 @@ import pytest
 from choicegraph.engine import compile_model
 from choicegraph.errors import DataError
 from choicegraph.evaluator import Evaluator
-from choicegraph.kernels.plan import Leg, NotPlanned, TextValue
+from choicegraph.kernels.plan import Leg, NotPlanned
 from choicegraph.kernels.utility_plan import (
     plan_utilities,
     reads_a_column,
@@ -27,7 +27,6 @@ from choicegraph.kernels.utility_plan import (
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_sample_spec, load_spec
 from kerneldata import (
-    CASES,
     COEFS,
     TABLE_OD,
     bind_tours,
@@ -50,9 +49,6 @@ def ctx():
 ROOT = Path(__file__).resolve().parents[1]
 MTC = ROOT / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
 SANDAG = ROOT / "choicegraph/extensions/activitysim/projects/sandag/packages/activitysim/models"
-
-
-# ---------------------------------------------------------------- the reference evaluator
 
 
 # ---------------------------------------------------------------- the plan
@@ -113,9 +109,7 @@ def test_with_od_via_alt_the_lot_is_the_alternative():
     assert plan.ends == ["orig"]
 
 
-def test_a_leg_to_the_destination_ends_at_the_alternative_unless_od_names_a_destination():
-    plan = plan_utilities(table_spec(["p.b * vd.asym"]))
-    assert plan.legs == [Leg("asym", "via", "alt", "period", partial=True)] and plan.ends == ["via"]
+def test_a_leg_to_the_destination_that_od_names_is_a_row_value():
     plan = plan_utilities(table_spec(["p.b * vd.asym"], od={**TABLE_OD, "dest": "chooser.dest_zone"}))
     assert plan.legs == [] and [ast.unparse(t) for t in plan.rows] == ["vd.asym"]  # the lot to the chooser's own zone
 
@@ -139,18 +133,6 @@ def test_text_in_a_mixed_value_is_refused():
         plan_utilities(table_spec(["p.b * where(chooser.x > 0, dest.jobs, 'far')"]))
 
 
-def test_text_compared_across_chooser_and_alternative_is_a_given_once_the_data_shows_it(ctx):
-    model = table_model(["p.b * (chooser.kind == alt.cat)"], table="kinds", od={})
-    plan = plan_utilities(model.spec)  # the spec alone cannot know that both are text
-    assert plan.givens == []
-    with pytest.raises(TextValue) as shown:
-        utility_data(plan, Evaluator(model, ctx, ctx.table("tours")))
-    assert "chooser.kind" in str(shown.value)
-    again = plan_utilities(model.spec, shown.value.keys)  # the comparison is a given now
-    assert [ast.unparse(t) for t in again.givens] == ["chooser.kind == alt.cat"] and again.rows == []
-    utility_data(again, Evaluator(model, ctx, ctx.table("tours")))
-
-
 def test_a_string_in_a_comparison_with_a_mixed_value_is_a_given():
     plan = plan_utilities(table_spec(["p.b * (where(chooser.x > 0, dest.kind, alt.cat) == 'a') * od.dist"]))
     assert [ast.unparse(t) for t in plan.givens] == ["where(chooser.x > 0, dest.kind, alt.cat) == 'a'"]
@@ -158,28 +140,6 @@ def test_a_string_in_a_comparison_with_a_mixed_value_is_a_given():
 
 
 # ---------------------------------------------------------------- the arrays, against the engine
-@pytest.mark.parametrize("name", CASES)
-def test_the_plan_gives_the_engines_utilities_on_every_row(ctx, name):
-    model = table_model(CASES[name])
-    plan, bound = same_as_engine(model, ctx)
-    assert bound.J == 8
-
-
-@pytest.mark.parametrize("name", CASES)
-def test_the_plan_gives_the_engines_utilities_on_the_rows_each_chooser_drew(ctx, name):
-    model = table_model(CASES[name])
-    plan, bound = same_as_engine(model, ctx, drawn=drawn_rows(40, 8))
-    assert bound.drawn is not None and bound.J == 4
-
-
-def test_an_availability_rule_and_every_kind_of_value_together(ctx):
-    utilities = [t for kind in CASES.values() for t in kind if "p.size" not in t]
-    model = table_model(utilities, availability="dest.jobs > 1000 and not (chooser.x > 1.5 and od.dist > 10)")
-    for drawn in (None, drawn_rows(40, 8, width=5)):
-        plan, bound = same_as_engine(model, ctx, drawn=drawn)
-        assert 0 < bound.avail.mean() < 1  # some alternatives are not available, some are
-
-
 def test_a_leg_with_no_zone_is_nan_and_an_alternative_that_needs_it_is_unavailable(ctx):
     # tours with no lot read vd as NaN: "less than" is false, so only the CBD (zone 101) is left for them
     model = table_model(["p.b * vd.asym", "p.c * od.dist"], availability="vd.asym < 20 or dest.is_cbd == 1")
@@ -191,32 +151,6 @@ def test_a_leg_with_no_zone_is_nan_and_an_alternative_that_needs_it_is_unavailab
             and bound.avail[no_lot].any()
             and (bound._accumulate()[0][no_lot][bound.avail[no_lot]] != 0).any()
         )
-
-
-def test_the_plan_holds_nothing_that_names_the_model(ctx):
-    utilities = ["p.b * dest.jobs", "p.c * od.dist"]
-    a, b = (
-        plan_utilities(table_spec(utilities, availability="dest.jobs > 1000", model=name)) for name in ("one", "other")
-    )
-    assert (a.model, b.model) == ("one", "other")
-    left, right = vars(a).copy(), vars(b).copy()
-    del left["model"], right["model"]
-    for key in ("rows", "alts"):  # trees compare by identity: compare their text
-        assert [ast.unparse(t) for t in left.pop(key)] == [ast.unparse(t) for t in right.pop(key)]
-    assert left == right
-
-
-def test_a_table_that_is_not_zones_has_values_per_row_and_no_skims(ctx):
-    utilities = [
-        "p.b * alt.price * chooser.x",
-        "p.c * (alt.cat == 'a') * alt.weight",
-        "p.b * where(chooser.kind == 'a', alt.price, 0)",
-        "log(1 + alt.weight)",
-    ]
-    model = table_model(utilities, table="kinds", od={}, availability="alt.weight > 0.5")
-    plan, bound = same_as_engine(model, ctx)
-    assert plan.legs == [] and bound.J == 6
-    same_as_engine(model, ctx, drawn=drawn_rows(40, 6, width=3))
 
 
 def test_the_matrices_are_the_skims_own_and_one_part_is_made_for_each_pair_of_periods(ctx):
@@ -231,6 +165,7 @@ def test_the_matrices_are_the_skims_own_and_one_part_is_made_for_each_pair_of_pe
         for leg, matrix in zip(plan.legs, part.skims):
             if reads_a_column(leg):  # from each zone to the origin: given as its transpose, read along a row
                 assert any(np.array_equal(matrix, ctx.skims.matrix(leg.name, label).T) for label in ("AM", "IP"))
+                assert matrix.flags.c_contiguous and not matrix.flags.writeable
             else:
                 assert any(np.shares_memory(matrix, ctx.skims.matrix(leg.name, label)) for label in ("AM", "IP"))
 
@@ -250,18 +185,6 @@ def test_coefficients_are_apart_from_the_data(ctx):
     assert np.allclose(linear, bind_tours(other, ctx, True)._accumulate()[0])
 
 
-def test_coefficients_indexed_by_data_have_a_row_for_each_value(ctx):
-    spec = table_spec(["p.b[chooser.purpose] * dest.jobs", "p.c * od.dist"])
-    purposes = sorted(set(ctx.table("tours")["purpose"].cast(str).to_list()))
-    table = pl.DataFrame(
-        {"name": ["b"] * len(purposes), "index": purposes, "value": np.linspace(0.1, 0.5, len(purposes))}
-    )
-    model = compile_model(spec, pl.concat([table, pl.DataFrame({"name": ["c"], "index": [""], "value": [-0.2]})]))
-    plan, bound = same_as_engine(model, ctx)
-    coefs = utility_coefficients(plan, model, bound)
-    assert coefs.coefs.shape == (len(purposes), 2) and len(set(coefs.group.tolist())) == len(purposes)
-
-
 def test_a_combination_of_the_data_the_coefficients_are_indexed_by_is_worked_out_once_for_all_chunks(ctx, monkeypatch):
     spec = table_spec(["p.b[chooser.purpose] * dest.jobs", "p.c * od.dist"])
     tours = ctx.table("tours")
@@ -276,6 +199,7 @@ def test_a_combination_of_the_data_the_coefficients_are_indexed_by_is_worked_out
         return utility_coefficients(plan, model, Evaluator(model, ctx, tours[rows]))
 
     whole = asked(compile_model(spec, coefficients), np.arange(tours.height))
+    assert whole.coefs.shape == (len(purposes), 2) and len(set(whole.group.tolist())) == len(purposes)
     model = compile_model(spec, coefficients)
     half = tours.height // 2
     first, second = asked(model, np.arange(half)), asked(model, np.arange(half, tours.height))
@@ -308,26 +232,15 @@ def test_no_choosers_no_parts(ctx):
 
 
 # ---------------------------------------------------------------- the MTC and SANDAG specs
-PLANS = {
-    "mtc": [
-        "workplace_location_sample",
-        "school_location_sample",
-        "non_mandatory_tour_destination_sample",
-        "atwork_subtour_destination_sample",
-        "trip_destination_sample",
-        "non_mandatory_tour_frequency",
-        "vehicle_type_choice",
-    ],
-    "sandag": [
-        "workplace_location_sample",
-        "school_location_sample",
-        "non_mandatory_tour_destination_sample",
-        "atwork_subtour_destination_sample",
-        "trip_destination_sample",
-        "non_mandatory_tour_frequency",
-        "vehicle_type_choice",
-    ],
-}
+PLANS = (
+    "workplace_location_sample",
+    "school_location_sample",
+    "non_mandatory_tour_destination_sample",
+    "atwork_subtour_destination_sample",
+    "trip_destination_sample",
+    "non_mandatory_tour_frequency",
+    "vehicle_type_choice",
+)
 GIVENS = {  # the sub-expressions each reads as a value the engine hands the kernel
     "workplace_location": {"logsum.tour_mode_choice"},
     "school_location": {"logsum.tour_mode_choice"},
@@ -353,14 +266,14 @@ GIVENS = {  # the sub-expressions each reads as a value the engine hands the ker
 }
 
 
-@pytest.mark.parametrize("project, name", [(p, n) for p, names in PLANS.items() for n in names])
-def test_the_models_that_should_plan_do(project, name):
-    folder = MTC if project == "mtc" else SANDAG
-    spec = load_spec(folder / f"{name.removesuffix('_sample')}.yaml")
-    spec = load_sample_spec(spec) if name.endswith("_sample") else spec
-    assert spec.name == name
-    plan = plan_utilities(spec)
-    assert plan.terms and plan.coefs
+@pytest.mark.parametrize("folder", [MTC, SANDAG], ids=["mtc", "sandag"])
+def test_the_models_that_should_plan_do(folder):
+    for name in PLANS:
+        spec = load_spec(folder / f"{name.removesuffix('_sample')}.yaml")
+        spec = load_sample_spec(spec) if name.endswith("_sample") else spec
+        assert spec.name == name
+        plan = plan_utilities(spec)
+        assert plan.terms and plan.coefs, name
 
 
 @pytest.mark.parametrize("name, given", GIVENS.items())

@@ -1,18 +1,16 @@
 """summaries.yaml: the four kinds, weighted, written with the run and checked by lint."""
 
-import shutil
-from pathlib import Path
-
 import polars as pl
 import pytest
 
 import choicegraph
 from choicegraph import DataError, SpecError
 from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.package_files import load_package
-from choicegraph.core.tables.summaries import compute, parse_summaries
-
-CITY = Path(__file__).resolve().parent / "data" / "city"
+from choicegraph.core.tables.summaries import compute, compute_all, merged, parse_summaries, partial, whole_region
+from choicegraph.core.world.links import partitioned_entities
+from citydata import CITY, copy_city
 
 TRIPS = pl.DataFrame(
     {"mode": ["car", "car", "walk", "walk"], "am": [1, 0, 1, 1], "miles": [2.0, 5.0, 1.0, 0.0], "weight": [2, 1, 1, 0]}
@@ -82,27 +80,15 @@ def test_bad_settings_are_refused(body, message):
 
 
 def test_python_summary_takes_the_tables_it_reads(tmp_path):
-    (tmp_path / "package.yaml").write_text("package: p\n")
-    (tmp_path / "models").mkdir()
-    (tmp_path / "models" / "summaries.yaml").write_text(
-        "summaries:\n  total: {python: summaries.total, reads: [trips]}\n"
-    )
-    (tmp_path / "summaries.py").write_text("def total(trips):\n    return trips.select('miles').sum()\n")
-    pkg = load_package(tmp_path)
-    out = compute(pkg.summaries["total"], pkg, lambda s, name: TRIPS)
-    assert out.to_dicts() == [{"miles": 8.0}]
+    code = "def total(trips):\n    return trips.select('miles').sum()\n"
+    pkg = _package(tmp_path, "summaries:\n  total: {python: summaries.total, reads: [trips]}\n", code)
+    assert compute(pkg.summaries["total"], pkg, lambda s, name: TRIPS).to_dicts() == [{"miles": 8.0}]
 
 
-def test_a_python_summary_names_the_columns_it_reads(tmp_path):
-    (tmp_path / "package.yaml").write_text("package: p\n")
-    (tmp_path / "models").mkdir()
-    (tmp_path / "models" / "summaries.yaml").write_text(
-        "summaries:\n  total: {python: summaries.total, reads: [trips.miles, trips.am]}\n"
-    )
-    pkg = load_package(tmp_path)
-    s = pkg.summaries["total"]
+def test_a_python_summary_names_the_columns_it_reads():
+    s = _one({"python": "m.f", "reads": ["trips.miles", "trips.am"]})
     assert s.tables() == ["trips"] and s.wanted("trips") == {"miles", "am"} and s.wanted("tours") == set()
-    plain = parse_summaries({"summaries": {"s": {"python": "m.f", "reads": ["trips", "trips.miles"]}}}, "s.yaml")["s"]
+    plain = _one({"python": "m.f", "reads": ["trips", "trips.miles"]})
     assert plain.wanted("trips") is None  # a table named alone has every column
 
 
@@ -117,25 +103,6 @@ def test_a_run_writes_its_summaries(tmp_path):
     assert shares.group_by("purpose").agg(pl.col("share").sum())["share"].to_list() == pytest.approx(
         [1.0] * tours["purpose"].n_unique()
     )
-
-
-def test_lint_names_a_python_summarys_column_no_step_makes(tmp_path):
-    root = tmp_path / "city"
-    shutil.copytree(CITY, root)
-    (root / "packages" / "travel" / "models" / "summaries.yaml").write_text(
-        "summaries:\n  x: {python: summaries.x, reads: [tours.colour]}\n"
-    )
-    (root / "packages" / "travel" / "summaries.py").write_text("def x(tours):\n    return tours\n")
-    assert any("tours.colour" in p for p in describe(root, packages=["travel"]).problems)
-
-
-def test_lint_names_a_column_no_step_makes(tmp_path):
-    root = tmp_path / "city"
-    shutil.copytree(CITY, root)
-    (root / "packages" / "travel" / "models" / "summaries.yaml").write_text(
-        "summaries:\n  x: {from: tours, share_of: colour}\n"
-    )
-    assert any("colour" in p for p in describe(root, packages=["travel"]).problems)
 
 
 def test_a_summaries_file_beside_package_yaml_is_refused(tmp_path):
@@ -173,8 +140,6 @@ BODIES = [
 
 @pytest.mark.parametrize("body", BODIES)
 def test_the_blocks_shares_put_together_are_the_summary_of_all_rows(body):
-    from choicegraph.core.tables.summaries import merged, partial
-
     s = _one(body)
     whole = compute(s, type("P", (), {"name": "p"}), lambda s, name: ROWS)
     # three blocks of rows, one with no rows at all, one with the small values only
@@ -192,8 +157,6 @@ def test_the_blocks_shares_put_together_are_the_summary_of_all_rows(body):
 
 
 def test_equal_bins_line_up_across_blocks_whatever_value_each_reaches():
-    from choicegraph.core.tables.summaries import merged, partial
-
     s = _one({"from": "trips", "value": "miles", "bins": {"start": 0, "width": 0.25}})
     # 0.75 + 1e-10 is within 1e-9 of a bin's edge: the first block's own bins end at 0.75 and take it in their last
     rows = pl.DataFrame({"miles": [0.0, 0.25, 0.5, 0.75 + 1e-10, 2.0]})
@@ -214,8 +177,6 @@ def _package(tmp_path, summaries: str, code: str):
 
 
 def test_a_python_summary_takes_other_summaries(tmp_path):
-    from choicegraph.core.tables.summaries import compute_all
-
     pkg = _package(
         tmp_path,
         "summaries:\n"
@@ -235,8 +196,6 @@ def test_a_python_summary_takes_other_summaries(tmp_path):
 
 
 def test_summaries_that_take_each_other_are_refused(tmp_path):
-    from choicegraph.core.tables.summaries import compute_all
-
     pkg = _package(
         tmp_path,
         "summaries:\n  a: {python: summaries.f, summaries: [b]}\n  b: {python: summaries.f, summaries: [a]}\n",
@@ -248,28 +207,25 @@ def test_summaries_that_take_each_other_are_refused(tmp_path):
         _one({"python": "summaries.f", "summaries": ["s"]})
 
 
-def test_lint_names_a_summary_a_python_summary_takes_that_is_not_there(tmp_path):
-    root = tmp_path / "city"
-    shutil.copytree(CITY, root)
+def test_lint_names_the_columns_and_summaries_that_are_not_there(tmp_path):
+    root = copy_city(tmp_path / "city")
     (root / "packages" / "travel" / "models" / "summaries.yaml").write_text(
         "summaries:\n  x: {python: summaries.x, summaries: [nothing]}\n"
         "  y: {python: summaries.x, summaries: [z]}\n  z: {python: summaries.x, summaries: [y]}\n"
+        "  hue: {python: summaries.x, reads: [tours.colour]}\n  size: {from: tours, share_of: length}\n"
     )
-    (root / "packages" / "travel" / "summaries.py").write_text("def x(nothing=None, y=None, z=None):\n    return y\n")
-    problems = describe(root, packages=["travel"]).problems
+    code = "def x(nothing=None, y=None, z=None, tours=None):\n    return y\n"
+    (root / "packages" / "travel" / "summaries.py").write_text(code)
+    problems = describe(root).problems
     assert any("'nothing'" in p and "does not have" in p for p in problems), problems
     assert any("neither can be worked out first" in p for p in problems), problems
+    assert any("tours.colour" in p for p in problems) and any("length" in p for p in problems), problems
 
 
 def test_which_summaries_blocks_add_up(tmp_path):
     """A summary of a divided table is added up by blocks, unless it reads skims or a column that adds up rows of the
     whole region; a python summary that reads a divided table is worked out from every household's rows."""
-    from choicegraph.core.settings.project_decl import ProjectDecl
-    from choicegraph.core.tables.summaries import whole_region
-    from choicegraph.core.world.links import partitioned_entities
-
-    root = tmp_path / "city"
-    shutil.copytree(CITY, root)
+    root = copy_city(tmp_path / "city")
     entities = root / "packages" / "travel" / "entities.yaml"
     text = entities.read_text()
     text = text.replace("links: {home_zone: {to: zones}}", "links: {home_zone: {to: zones, back: residents}}")

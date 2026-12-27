@@ -2,6 +2,7 @@
 pass (docs/calibration.md)."""
 
 import json
+import shutil
 
 import polars as pl
 import pytest
@@ -92,16 +93,21 @@ def test_a_calibration_that_carries_on_ends_where_one_that_never_stopped_does(ci
     assert (_files(city), _passes(city)) == (files, passes)
 
 
-@pytest.fixture()
-def two(city, capsys):
-    """A calibration that used up the two passes it was allowed."""
+@pytest.fixture(scope="module")
+def stopped_after_two(tmp_path_factory):
+    city = calibration_city.make(tmp_path_factory.mktemp("two") / "city")
     _tighter(city)
     file = city / "calibrations" / "modes" / "calibration.yaml"
     file.write_text(file.read_text() + SHORT["newton"])
     assert main(["calibrate", "modes", str(city), "--passes", "2", *OPT]) == 0
     assert _stopped(city).reason == "passes"
-    capsys.readouterr()
     return city
+
+
+@pytest.fixture()
+def two(stopped_after_two, tmp_path):
+    """A calibration that used up the two passes it was allowed."""
+    return shutil.copytree(stopped_after_two, tmp_path / "city")
 
 
 def _refused(city, capsys, *more):

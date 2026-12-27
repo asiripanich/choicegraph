@@ -69,20 +69,17 @@ def test_add_and_delete_term():
     assert gone == SPEC.replace("  - p.b_x * chooser.x  # per x\n", "")
 
 
-@pytest.mark.parametrize(
-    ("typed", "written"),
-    [
+def test_a_comment_typed_after_a_term_is_written_as_the_comment_of_its_line():
+    for typed, written in (
         ("p.b_y * chooser.y  # Has a y", ["  - p.b_y * chooser.y  # Has a y"]),
         ("p.b_y *\n  chooser.y\n# Has a (y", ["  - p.b_y * chooser.y  # Has a (y"]),
         ("p.b_y * where(z == 'a: # b', 1) # It's a y", ["  - >-  # It's a y", "    p.b_y * where(z == 'a: # b', 1)"]),
         ("p.b_y * chooser.y  #", ["  - p.b_y * chooser.y"]),
-    ],
-)
-def test_a_comment_typed_after_a_term_is_written_as_the_comment_of_its_line(typed, written):
-    unchanged_except(SPEC, edit_terms(SPEC, "add_term", 0, typed, expect=None), {6}, [*written, ""])
-    changed = edit_terms(SPEC, "set_term", 2, typed, expect="p.b_x * chooser.x")
-    kept = [w + "  # per x" if typed.endswith("#") else w for w in written]  # no new comment: the old one stays
-    unchanged_except(SPEC, changed, {10}, kept)
+    ):
+        unchanged_except(SPEC, edit_terms(SPEC, "add_term", 0, typed, expect=None), {6}, [*written, ""])
+        changed = edit_terms(SPEC, "set_term", 2, typed, expect="p.b_x * chooser.x")
+        kept = [w + "  # per x" if typed.endswith("#") else w for w in written]  # no new comment: the old one stays
+        unchanged_except(SPEC, changed, {10}, kept)
 
 
 def test_a_term_with_a_name_of_its_own_has_its_own_row(child):
@@ -95,21 +92,10 @@ def test_a_term_with_a_name_of_its_own_has_its_own_row(child):
     assert sheet["labels"][6] == "Twice" and [6] in sheet["rows"]
 
 
-def test_a_comment_alone_is_no_term():
-    with pytest.raises(EditError, match="empty"):
-        edit_terms(SPEC, "add_term", 0, "# Has a y", expect=None)
-
-
-@pytest.mark.parametrize(
-    ("text", "match"),
-    [
-        ("p.a * (x + 1", "bracket"),
-        ("p.a * x + p.b * y", "one term"),
-    ],
-)
-def test_a_term_that_is_not_one_term_is_refused(text, match):
-    with pytest.raises(EditError, match=match):
-        edit_terms(SPEC, "set_term", 0, text, expect=None)
+def test_a_term_that_is_not_one_term_is_refused():
+    for text, why in (("p.a * (x + 1", "bracket"), ("p.a * x + p.b * y", "one term"), ("# Has a y", "empty")):
+        with pytest.raises(EditError, match=why):
+            edit_terms(SPEC, "set_term", 0, text, expect=None)
 
 
 def test_an_edit_to_a_term_that_changed_since_the_page_read_it_is_refused():
@@ -158,9 +144,8 @@ def test_a_row_below_a_note_with_a_line_break_is_edited_as_any_other(tmp_path, n
     assert without(text, out, ".csv", [c.id for c in changes_between(text, out, ".csv")]) == text
 
 
-@pytest.mark.parametrize(
-    ("op", "line", "expect", "values", "match"),
-    [
+def test_row_edits_that_cannot_be_made_are_refused():
+    for op, line, expect, values, why in (
         ("set_cells", 4, "b_cost", {"value": "cheap"}, "not a number"),
         ("set_cells", 4, "b_cost", {"value": "inf"}, "finite"),
         ("set_cells", 4, "asc", {"value": "1"}, "changed since"),
@@ -168,11 +153,11 @@ def test_a_row_below_a_note_with_a_line_break_is_edited_as_any_other(tmp_path, n
         ("add_rows", None, None, {"name": "asc"}, "already has a row asc"),
         ("add_rows", None, None, {"name": "2x"}, "not a coefficient name"),
         ("delete_row", 9, None, {}, "no row on line 9"),
-    ],
-)
-def test_row_edits_that_cannot_be_made_are_refused(op, line, expect, values, match):
-    with pytest.raises(EditError, match=match):
-        edit_rows(CSV, op, line, expect, values)
+        # which Python would read, and a run would not
+        *(("set_cells", 4, "b_cost", {"value": v}, "not a number") for v in ("1_000", "\u0663", "1e", "0x1")),
+    ):
+        with pytest.raises(EditError, match=why):
+            edit_rows(CSV, op, line, expect, values)
 
 
 @pytest.fixture
@@ -344,12 +329,6 @@ def test_a_term_added_to_a_starters_spec_leaves_the_specs_it_names_where_they_ar
     assert shown["error"] is None and shown["model"]["terms"] and not shown["model"]["owned"]
     ws.edit(step, sample, "add_term", {"text": "p.b_new * od.DIST"})  # its own copy is the one the run reads
     assert ws.step(step, sample)["model"]["owned"] and (models / sample).exists()
-
-
-@pytest.mark.parametrize("value", ["1_000", "\u0663", "1e", "0x1"])
-def test_a_number_that_a_run_would_not_read_is_refused(value):
-    with pytest.raises(EditError, match="not a number"):
-        edit_rows(CSV, "set_cells", 4, "b_cost", {"value": value})
 
 
 def test_a_number_and_a_row_of_every_starters_coefficients_can_be_edited():

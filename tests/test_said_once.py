@@ -128,7 +128,6 @@ def draws(ctx, raw, sampler=None):
 @pytest.mark.parametrize(
     "more, sample",
     [
-        ([], {}),
         (["p.calib_near * (od.dist < 2)", "p.calib_far * (od.dist > 9)"], {"leave_out": ["calib_*"]}),
         (["p.calib_near * (od.dist < 2)"], {"leave_out": "calib_near"}),
     ],

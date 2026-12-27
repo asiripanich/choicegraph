@@ -22,8 +22,16 @@ def chosen(cg, model):
     return f.select(pl.col("key").alias("tour_id"), pl.col("option").cast(pl.Int64).alias("tdd")).join(alts, on="tdd")
 
 
+def details(root):
+    """What the graph of a project without problems says of its models."""
+    g = describe(root)
+    assert not g.problems, g.problems
+    return [d for n in g.nodes.values() for d in n.detail]
+
+
 def test_rounds_fill_windows_across_steps(tmp_path):
-    cg = choicegraph.open(make(tmp_path))
+    assert any("in rounds by tour_num" in d for d in details(make(tmp_path)))
+    cg = choicegraph.open(tmp_path)
     cg.simulate()
     work, other = chosen(cg, "work_schedule"), chosen(cg, "other_schedule")
     assert sorted(work["tour_id"]) == [10, 11, 20, 32] and sorted(other["tour_id"]) == [12, 30, 31]
@@ -94,12 +102,6 @@ def test_rounds_choose_among_a_declared_table(tmp_path):
     assert cg._held.timetables[("persons", "tdds")] is not None
 
 
-def test_sequence_lints_clean(tmp_path):
-    g = describe(make(tmp_path))
-    assert not g.problems, g.problems
-    assert any("in rounds by tour_num" in d for n in g.nodes.values() for d in n.detail)
-
-
 @pytest.mark.parametrize("rounds, before", [("zinc", "iron"), ("iron", "zinc")])
 def test_the_columns_a_sequence_lacks_are_named_in_the_order_it_names_them(tmp_path, rounds, before):
     root = make(tmp_path, kinds=("work",))
@@ -151,35 +153,21 @@ def test_sequence_is_micro_only(tmp_path):
     "seq, msg",
     [
         ({"rounds": "tour_num", "previous_by": "person"}, "need timetable"),
+        ({"rounds": "tour_num", "carry": ["start"]}, "need timetable"),
         ({"rounds": "tour_num", "timetable": "person", "carry": ["begin"]}, "not columns"),
         ({"rounds": "tour_num", "timetable": "person", "order": 1}, "unknown keys"),
+        ({"rounds": "tour_num", "timetable": "parent_tour", "inside": ["start"]}, "start and end"),
+        ({"rounds": "tour_num", "timetable": "person"}, "alternatives table"),
     ],
 )
 def test_sequence_errors(seq, msg):
-    raw = {
-        "model": "s",
-        "unit": "tours",
-        "alternatives": ["tdd"],
-        "utilities": ["p.b * alt.start"],
-        "alternatives_from": {"grid": {"start": "8..9", "end": "start..9"}},
-        "sequence": seq,
-    }
+    raw = {"model": "s", "unit": "tours", "alternatives": ["tdd"], "utilities": ["p.b * alt.start"], "sequence": seq}
+    raw["alternatives_from"] = {"grid": {"start": "8..9", "end": "start..9"}}
+    if msg == "alternatives table":
+        del raw["alternatives_from"]
+        raw |= {"alternatives": ["a", "b"], "utilities": ["p.b[alt]"]}
     with pytest.raises(SpecError, match=msg):
         parse_spec(raw)
-
-
-def test_sequence_needs_alternatives_table():
-    with pytest.raises(SpecError, match="alternatives table"):
-        parse_spec(
-            {
-                "model": "s",
-                "unit": "tours",
-                "alternatives": ["a", "b"],
-                "utilities": ["is_a * p.b * chooser.x"],
-                "attributes": {"a": {"is_a": 1}},
-                "sequence": {"rounds": "tour_num", "timetable": "person"},
-            }
-        )
 
 
 # ---- joint tours, at-work subtours and kept times ---------------------------------
@@ -198,7 +186,8 @@ def test_joint_tours_read_and_fill_every_participant(tmp_path):
 
 
 def test_atwork_subtours_stay_inside_the_parent(tmp_path):
-    cg = choicegraph.open(make_group(tmp_path))
+    assert {"keeps start, end", "inside the parent_tour's start..end"} <= {*details(make_group(tmp_path))}
+    cg = choicegraph.open(tmp_path)
     cg.simulate()
     t = {r["tour_id"]: (r["start"], r["end"]) for r in cg.view("tours").iter_rows(named=True)}
     (ws, we), (ss, se) = t[10], t[60]
@@ -216,33 +205,14 @@ def test_joint_tours_need_previous_by(tmp_path):
         choicegraph.open(root).simulate()
 
 
-def test_inside_needs_two_columns():
-    with pytest.raises(SpecError, match="start and end"):
-        parse_spec(
-            {
-                "model": "s",
-                "unit": "tours",
-                "alternatives": ["tdd"],
-                "utilities": ["p.b * alt.start"],
-                "alternatives_from": {"grid": {"start": "8..9", "end": "start..9"}},
-                "sequence": {"rounds": "r", "timetable": "parent_tour", "inside": ["start"]},
-            }
-        )
-
-
-def test_group_sequences_lint_clean(tmp_path):
-    g = describe(make_group(tmp_path))
-    assert not g.problems, g.problems
-    details = [d for n in g.nodes.values() for d in n.detail]
-    assert "keeps start, end" in details and "inside the parent_tour's start..end" in details
-
-
 # ---------------------------------------------------------------- rounds without a timetable
 
 
 @pytest.mark.parametrize("table", [False, True])
 def test_each_round_sees_the_vehicles_chosen_before(tmp_path, table):
-    cg = choicegraph.open(make_vehicles(tmp_path, table=table))
+    told = details(make_vehicles(tmp_path, table=table))
+    assert "in rounds by vehicle_num, each seeing the rounds before" in told and "keeps kind" in told
+    cg = choicegraph.open(tmp_path)
     cg.simulate()
     v = cg.view("vehicles").sort("vehicle_id")
     # the first vehicle of each household is a van; later ones see it through count(vehicles, ...)
@@ -251,27 +221,6 @@ def test_each_round_sees_the_vehicles_chosen_before(tmp_path, table):
     assert hh["n_vans"].to_list() == [1, 1, 1]  # stored in the world, not only for the step
     rec = cg.log.frame.filter(pl.col("model") == "vehicle_kind")
     assert sorted(rec["key"].to_list()) == [10, 11, 20, 30, 31, 32]  # the rounds are one record
-
-
-def test_rounds_without_a_timetable_take_no_window_keys():
-    with pytest.raises(SpecError, match="need timetable"):
-        parse_spec(
-            {
-                "model": "s",
-                "unit": "vehicles",
-                "alternatives": ["vk"],
-                "utilities": ["p.b * alt.kind"],
-                "alternatives_from": {"grid": {"kind": "0..1"}},
-                "sequence": {"rounds": "vehicle_num", "carry": ["kind"]},
-            }
-        )
-
-
-def test_rounds_without_a_timetable_lint_clean(tmp_path):
-    g = describe(make_vehicles(tmp_path))
-    assert not g.problems, g.problems
-    details = [d for n in g.nodes.values() for d in n.detail]
-    assert "in rounds by vehicle_num, each seeing the rounds before" in details and "keeps kind" in details
 
 
 def test_rounds_keep_the_margin_of_error_term_choices(tmp_path):

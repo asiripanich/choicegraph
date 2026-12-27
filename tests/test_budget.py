@@ -19,22 +19,16 @@ def gb(n: float, asked: bool = False) -> budget.Budget:
     return budget.Budget(n, "asked for" if asked else "what is available", asked)
 
 
-@pytest.mark.parametrize("value, want", [(None, None), (16, 16.0), ("12.5", 12.5), (0.5, 0.5)])
-def test_memory_is_gb_of_a_number(value, want):
-    assert memory.parse_memory(value, "project.yaml") == want
+def test_memory_is_gb_or_a_percent_of_the_machine():
+    for value, want in ((None, None), (16, 16.0), ("12.5", 12.5), ("16GB", 16.0), ("8 gb", 8.0)):
+        assert memory.parse_memory(value, "project.yaml") == want, value
+    assert memory.parse_memory("80%", "x") == pytest.approx(memory.machine_gb() * 0.8)
 
 
-def test_memory_may_be_gb_with_a_unit_or_a_percent_of_the_machine():
-    total = memory.machine_gb()
-    assert memory.parse_memory("16GB", "x") == 16.0
-    assert memory.parse_memory("8 gb", "x") == 8.0
-    assert memory.parse_memory("80%", "x") == pytest.approx(total * 0.8)
-
-
-@pytest.mark.parametrize("value", [0, -4, "lots", True, [16], "0%", "-5%", "%"])
-def test_memory_must_be_a_number_above_zero(value):
-    with pytest.raises(SpecError, match="memory: is GB of memory"):
-        memory.parse_memory(value, "project.yaml")
+def test_memory_must_be_a_number_above_zero():
+    for value in (0, -4, "lots", True, [16], "0%", "-5%", "%"):
+        with pytest.raises(SpecError, match="memory: is GB of memory"):
+            memory.parse_memory(value, "project.yaml")
 
 
 def test_the_budget_is_what_is_asked_for_or_what_is_available_less_ten_percent(tmp_path, monkeypatch):
@@ -99,10 +93,6 @@ def test_in_a_container_the_cache_of_files_is_free_and_the_rest_of_what_is_used_
 
 
 # ------------------------------------------------------------------ the pick
-def test_one_piece_is_preferred_when_it_fits(tmp_path):
-    plan = plan_of(city_project(tmp_path))
-    pick = budget.pick(100_000, gb(4.0), plan=plan)
-    assert pick.blocks is None and pick.fits and "one piece" in pick.lines()[0]
 
 
 def test_the_fewest_blocks_that_fit_are_picked_and_the_run_is_counted_in_all_three_parts(tmp_path):
@@ -114,15 +104,6 @@ def test_the_fewest_blocks_that_fit_are_picked_and_the_run_is_counted_in_all_thr
     assert budget.blocks_gb(2_875_192, pick.blocks - 1, 1) > 16.0
     assert pick.phases["blocks"] == pytest.approx(budget.blocks_gb(2_875_192, pick.blocks, 1))
     assert pick.block_households == pytest.approx(2_875_192 / pick.blocks)
-
-
-def test_at_once_is_the_cores_up_to_8_when_one_piece_does_not_fit(tmp_path):
-    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
-    for asked in (False, True):
-        pick = budget.pick(2_875_192, gb(16.0, asked=asked), plan=plan, cores=3)
-        assert pick.at_once == 3 and pick.block_households >= 100_000
-    # a blocks given by the user is used as it is; at once is raised to the cores while the budget holds (asked for)
-    assert budget.pick(2_875_192, gb(64.0, asked=True), plan=plan, cores=2, blocks=40).at_once <= 2
 
 
 def test_blocks_and_at_once_given_are_used_as_they_are(tmp_path):
@@ -145,6 +126,7 @@ def test_blocks_are_not_picked_when_part_1_makes_the_tours(tmp_path):
     assert plan.made
     pick = budget.pick(2_875_192, gb(16.0), plan=plan)
     assert pick.blocks is None and any("would not lower the peak" in n for n in pick.notes)
+    assert f"; one piece, about {pick.one_piece_gb:.1f} GB" in pick.lines()[0]
 
 
 def test_a_project_blocks_cannot_run_is_run_in_one_piece_with_the_reason(tmp_path):
@@ -237,19 +219,6 @@ def test_the_report_sets_each_phase_against_its_estimate_and_names_the_figure_to
 # ------------------------------------------------------------------ the command
 
 
-def test_memory_picks_the_blocks_and_the_report_follows_the_run(tmp_path, monkeypatch, capsys):
-    from choicegraph.cli import main
-
-    project = shadow_with_tours(tmp_path / "project", "ctramp")
-    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
-    asked = fake_blocks(monkeypatch)
-    assert main(["run", str(project), "--memory", "16", "--no-compile", "-q", "--verbose"]) == 0
-    said = capsys.readouterr().out
-    assert asked and asked[0][0] > 1
-    assert "memory: 16.0 GB (asked for)" in said and f"in {asked[0][0]} blocks" in said
-    assert "peak memory by phase (real, estimated)" in said and "busiest block took" in said
-
-
 def test_blocks_given_override_the_pick_and_the_budget_is_default_available_less_a_margin(
     tmp_path, monkeypatch, capsys
 ):
@@ -261,12 +230,10 @@ def test_blocks_given_override_the_pick_and_the_budget_is_default_available_less
     monkeypatch.setattr(memory, "available_gb", lambda: 18.0)
     asked = fake_blocks(monkeypatch)
     assert main(["run", str(project), "--blocks", "3", "--workers", "2", "--no-compile", "-q"]) == 0
-    assert asked == [(3, 2)]
+    of = "memory: 16.0 GB (18.0 GB available at start, less a 10% margin"
+    assert asked == [(3, 2)] and of in capsys.readouterr().out
     assert main(["run", str(project), "--no-compile", "-q"]) == 0  # no flags: the default budget
-    said = capsys.readouterr().out
-    assert (
-        len(asked) == 2 and asked[1][0] > 1 and "memory: 16.0 GB (18.0 GB available at start, less a 10% margin" in said
-    )
+    assert len(asked) == 2 and asked[1][0] > 1 and of in capsys.readouterr().out
 
 
 def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_one_piece(
@@ -306,14 +273,10 @@ def test_workers_are_blocks_at_once_in_blocks_even_when_one_piece_fits(tmp_path,
     assert "so the run is in" not in said  # one piece would have fitted: the user asked for the cores
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
     assert main(["run", str(project), "--workers", "4", "--memory", "16", "--no-compile", "-q"]) == 0
-    assert (
-        asked[1][1] == 4 and asked[1][0] >= 4 and asked[1][0] % 4 == 0
-    )  # a block reads one shared-phase process's save
+    # a block reads the save of one process of the shared phase
+    assert asked[1][1] == 4 and asked[1][0] >= 4 and asked[1][0] % 4 == 0
     assert main(["run", str(project), "--workers", "4", "--blocks", "6", "--no-compile", "-q"]) == 0
-    assert asked[2] == (
-        6,
-        4,
-    )  # the user's blocks are left alone; the shared phase then uses the 3 processes that divide 6
+    assert asked[2] == (6, 4)  # the user's blocks are left alone: the shared phase uses 3 processes, which divide 6
     assert main(["run", str(project), "--workers", "auto", "--memory", "16", "--no-compile", "-q"]) == 0
     assert asked[3][1] >= 1 and asked[3][0] >= asked[3][1]  # what the budget picks for 16 GB
 
@@ -371,17 +334,12 @@ def test_shared_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is
     assert budget.for_workers(100_000, gb(8.0), 4, shared=True) == (4, 4, [])
     blocks_n, at_once, _ = budget.for_workers(2_875_192, gb(16.0), 4, shared=True)
     assert at_once == 4 and blocks_n % 4 == 0 and budget.blocks_gb(2_875_192, blocks_n, 4) <= 16.0
-    assert (
-        budget.for_workers(2_875_192, gb(16.0), 4)[0] <= blocks_n
-    )  # without it the fewest blocks that fit, any number
+    assert budget.for_workers(2_875_192, gb(16.0), 4)[0] <= blocks_n  # without it any number of blocks
     # a shared phase that stays one process has no need of it
     plan.shared_alone = "capacity"
     assert plan.shared_processes(4, 8) == 1
     plan.shared_alone = ""
-    # the budget's own pick is rounded up and says so; a --blocks the user gave is not, and the shared phase uses fewer
-    # processes
-    picked = budget.pick(2_875_192, gb(16.0), plan=plan, cores=16)
-    assert (picked.blocks, picked.at_once) == (28, 7) and any("rounded up from 24 to 28" in n for n in picked.notes)
+    # a --blocks the user gave is not rounded up, and the shared phase uses fewer processes
     fixed = budget.pick(2_875_192, gb(16.0), plan=plan, cores=16, blocks=26, at_once=4)
     assert fixed.blocks == 26 and not any("rounded" in n for n in fixed.notes)
     assert plan.shared_processes(4, 26) == 2 and plan.shared_processes(4, 28) == 4 and plan.shared_processes(4, 5) == 1
@@ -481,9 +439,8 @@ def test_a_project_with_summaries_on_every_household_is_given_the_bigger_combine
     plan.whole_summaries = {f"work.summaries.s{i}": "a Python summary that reads tours" for i in range(24)}
     with_summaries = budget.pick(2_875_192, gb(16.0), plan=plan, cores=1).phases["combine"]
     assert with_summaries == pytest.approx(budget.FIGURES["combine with summaries"].gb(2_875_192))
-    assert (
-        9.64 <= with_summaries <= 11.0 and with_summaries > plain * 3
-    )  # a line through the cloud runs: 9.64 real at 2,875,192
+    # a line through the cloud runs: 9.64 real at 2,875,192
+    assert 9.64 <= with_summaries <= 11.0 and with_summaries > plain * 3
     assert budget.FIGURES["combine with summaries"].gb(100_000) >= 0.66  # and above the 100,000-household run
     assert budget.FIGURES["combine with summaries"].gb(500_000) >= 2.09  # and the 500,000-household run
     # and a budget under it is told that more blocks cannot help

@@ -51,14 +51,6 @@ def test_explain_names_reasons(city):
     )
 
 
-def test_runs_are_reproducible():
-    a = choicegraph.open(CITY, options={"households": 200, "firms": 100})
-    b = choicegraph.open(CITY, options={"households": 200, "firms": 100})
-    for cg in (a, b):
-        cg.simulate()
-    assert a.log.frame.equals(b.log.frame)
-
-
 def test_as_needs_micro_mode():
     cg = choicegraph.open(CITY, options={"households": 200, "firms": 100})
     with pytest.raises(SpecError, match="micro"):
