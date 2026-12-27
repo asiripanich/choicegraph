@@ -6,8 +6,8 @@
 
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
 1.0 GB, downloaded once into the cache, which defaults to WORK/cache) and MTC's 2015 road
-and transit networks (14 MB). The households are a random sample of that example, or all of them with
---households all. The project extends examples/mtc_small (`extends:` in its project.yaml) with four changes
+and transit networks (14 MB), and the shapes of its zones (3 MB) for the maps of `choicegraph ui`. The households are a
+random sample of that example, or all of them with --households all. The project extends examples/mtc_small (`extends:` in its project.yaml) with four changes
 (README.md): the data and network folders, the scale that stands the sample for every household,
 one sampled household to explain, and a limit on the loop's passes. Its run: is the loop's with the limit set
 (a project's run: replaces its parent's whole), and its one package file is the loop's aequilibrae package with the scale set,
@@ -97,6 +97,7 @@ def make_project(
             "transit_segments": {"file": str(links.parent / "transit_segments.parquet")},
             "walk_links": {"file": str(links.parent / "walk_links.parquet")},
         },
+        "map": {"zones": str(data / "zones.geojson")},
         # what brings the 25-zone example's files, which this project does not read: this script makes its own
         "fetch": dict.fromkeys(yaml.safe_load((loop / "project.yaml").read_text(encoding="utf-8"))["fetch"])
         | {"the example's data": None},
@@ -237,6 +238,7 @@ def main() -> None:
     import network
     import region
     import transit
+    import zone_shapes
 
     files = region.fetch(cache, region.SOURCE, region.SHA256)
     links = work / "links.parquet"
@@ -251,6 +253,7 @@ def main() -> None:
     wanted = everyone if args.households == "all" else int(args.households)
     data = work / "data"
     n_households, n_persons = region.sample(files, data, wanted, args.seed)
+    zone_shapes.build(cache, data / "zones.geojson")
     if args.other_traffic:
         import other_traffic
 

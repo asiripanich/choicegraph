@@ -41,11 +41,18 @@ $ mkdir -p examples/mtc_small/inputs
 $ (cd examples/mtc_small/inputs && curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
 $ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
 $ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
+$ uv run python benchmarks/aequilibrae/zone_shapes.py /tmp/cache examples/mtc_small/inputs/zones.geojson
 $ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
-On a Mac, run `brew install libomp` first; on Windows, run these lines in Git Bash. The `curl` line downloads the example's data (4.7 MB), and the two scripts
-make its roads and its transit lines. If you skip one of these lines, `choicegraph lint`, a run and the browser app name what is missing, with the command that brings it.
+On a Mac, run `brew install libomp` first; on Windows, run these lines in Git Bash. The `curl` line downloads the example's data (4.7 MB), and the three scripts
+make its roads, its transit lines and the shapes of its zones (17 MB). If you skip one of these lines, `choicegraph lint`, a run and the browser app name what is missing, with the command that brings it.
+
+**See a household's day.** `uv run choicegraph ui examples/mtc_small` opens [the browser app](ui.md), whose **Households** tab draws where each
+person goes, on MTC's zones of downtown San Francisco:
+
+![A household of two men in the app: a map of the 25 zones with a line for each of their trips, from home in zone 19 to work and to shops; the
+timeline of their day below it; and beside it their least likely choices](ui-household-mtc.png)
 
 **Expected output.** Three passes, a little over a minute on a 4-core cloud machine, `done in 74.0 s: 162,000 choice
 rows, 0.94 GB peak`. `demand_change` (the share of car trips that moved) is 2.34% after pass 2, then 0.29% after

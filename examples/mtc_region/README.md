@@ -28,7 +28,8 @@ The models have ActivitySim's constants. Add `--calibrated` for the ones that we
 ([what changes](#calibrated-to-the-regions-surveys)).
 
 `build.py` downloads and checks the data (a download that stops goes on from where it
-stopped), draws the sample, builds the road and transit network tables and writes `WORK/project`: a project
+stopped), draws the sample, builds the road and transit network tables, brings the shapes of the zones (3 MB) for the maps of
+`choicegraph ui`, and writes `WORK/project`: a project
 that `extends:` `examples/mtc_small` and holds only the changes below (a project.yaml, and a local.yaml with the data folders). The first run also turns the 733 MB skims
 file into a 3.0 GB skim store in `WORK/skims`, which every later run, and every scenario on
 the same machine, reads from disk without copying it into memory.
@@ -155,7 +156,7 @@ anything done to them there carry over; `choicegraph lint WORK/project` lists th
 | file | change |
 | --- | --- |
 | `local.yaml` | `inputs_dir:` and `skims_dir:` name the folders of the data and of the skim store in `WORK` |
-| `project.yaml` | `inputs:` names the three network files in `WORK` (mtc_small's are in `inputs/network/`); `save:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
+| `project.yaml` | `inputs:` names the three network files in `WORK` (mtc_small's are in `inputs/network/`), and `map:` the shapes of the zones in `WORK/data`; `save:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
 | `project.yaml` | `steps:`: the road and transit assignments' `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic); without `--transit`, the road assignments' `transit:` and the `transit` stage are left out |
 | `project.yaml` and `packages/aequilibrae` | with `--other-traffic` only: `skims:` lists `other_traffic.omx` after the skims, and the road trips and the assignment take their classes from `all_traffic.yaml` |
 | `project.yaml` | with `--shadow-pricing` only: `steps:` gives the two location models the method |

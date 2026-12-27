@@ -7,7 +7,7 @@ own 2015 road network. The congested times go back to the models until the trips
 Two example projects hold the loop, and their READMEs say how to run it:
 [`examples/mtc_small`](../../examples/mtc_small/README.md) on the 25 zones and
 [`examples/mtc_region`](../../examples/mtc_region/README.md) on a sample of the whole region.
-This folder keeps the scripts that make their data (`network.py`, `transit.py`, `region.py`, `other_traffic.py`),
+This folder keeps the scripts that make their data (`network.py`, `transit.py`, `region.py`, `other_traffic.py`, `zone_shapes.py`),
 the scripts that put a run beside what was observed ([below](#beside-what-was-observed)), the checks of the network, and the
 figures of the loop's first runs.
 
@@ -110,3 +110,7 @@ against MTC's scripts and the raw counts.
 [BayAreaMetro/TM1_2015_Base_Network](https://github.com/BayAreaMetro/TM1_2015_Base_Network),
 checks their SHA-256 and stops if either differs. It reads them as data and runs nothing
 from that repository. The repository states no licence, so the files stay out of this one.
+
+`zone_shapes.py` does the same with the shapes of the zones, from a fixed commit of
+[BayAreaMetro/travel-model-one](https://github.com/BayAreaMetro/travel-model-one), and writes them as the GeoJSON file that `map:` of a
+project names. Their numbers are those of the data: 1,448 of the 1,454 zones hold the road network's own centre point of the same number.

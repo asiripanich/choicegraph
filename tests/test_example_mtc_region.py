@@ -38,6 +38,11 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     assert top["steps"]["aequilibrae.assign"]["with"]["scale"] == 57.5
 
 
+def test_the_map_names_the_shapes_beside_the_data(tmp_path):
+    zone_map = ProjectDecl.load(_project(tmp_path)).zone_map
+    assert zone_map.places[0] == tmp_path / "data" / "zones.geojson" and zone_map.id == "zone_id"
+
+
 def test_transit_is_left_out_unless_asked_for(tmp_path):
     def made(transit: bool):
         project = build.make_project(
