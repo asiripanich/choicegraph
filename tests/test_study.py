@@ -5,7 +5,9 @@ their scenario file changed."""
 import json
 import re
 import shutil
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -113,7 +115,8 @@ def city(ran, tmp_path, monkeypatch):
 
     City.started, City.fails, City.before = [], set(), {}
     monkeypatch.setattr(side_by_side, "start", start)
-    monkeypatch.setattr(side_by_side.time, "sleep", lambda s: None)
+    # not time's own: a thread of choicegraph's waits with it on Windows
+    monkeypatch.setattr(side_by_side, "time", SimpleNamespace(perf_counter=time.perf_counter, sleep=lambda s: None))
     return City()
 
 

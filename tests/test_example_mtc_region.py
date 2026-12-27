@@ -3,6 +3,7 @@ given. These tests make the data up; the real download is never part of a test."
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -205,7 +206,8 @@ def test_a_busy_server_is_asked_again_and_a_missing_file_is_not(monkeypatch):
         return "the file"
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(network.time, "sleep", waited.append)
+    # not time's own: a thread of choicegraph's waits with it on Windows
+    monkeypatch.setattr(network, "time", SimpleNamespace(sleep=waited.append))
     request = urllib.request.Request("https://example.org/a.bin")
     assert network._answer(request) == "the file" and waited == list(network.WAITS[:2])
     with pytest.raises(HTTPError):

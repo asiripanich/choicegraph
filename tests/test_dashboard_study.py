@@ -3,7 +3,9 @@
 
 import os
 import shutil
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -229,7 +231,8 @@ def here(monkeypatch) -> None:
         return Ended(main(argv[:cut]))
 
     monkeypatch.setattr(side_by_side, "start", start)
-    monkeypatch.setattr(side_by_side.time, "sleep", lambda s: None)
+    # not time's own: a thread of choicegraph's waits with it on Windows
+    monkeypatch.setattr(side_by_side, "time", SimpleNamespace(perf_counter=time.perf_counter, sleep=lambda s: None))
 
 
 def study(project: Path, name: str, *more: str) -> int:

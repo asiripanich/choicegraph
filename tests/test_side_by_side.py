@@ -2,6 +2,8 @@
 
 import json
 import signal
+import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -70,7 +72,8 @@ def fake(monkeypatch):
         return Process(state, argv, console, 3 if "bad" in argv else 0)
 
     monkeypatch.setattr(side_by_side, "start", start)
-    monkeypatch.setattr(side_by_side.time, "sleep", lambda s: None)
+    # not time's own: a thread of choicegraph's waits with it on Windows
+    monkeypatch.setattr(side_by_side, "time", SimpleNamespace(perf_counter=time.perf_counter, sleep=lambda s: None))
     return state
 
 
