@@ -72,7 +72,7 @@ from .core.reporting.progress import FILE as EVENTS, working
 from .core.reporting.words import note, problem, said, signed, ticked
 from .core.saved import runs, seeds, study_runs, why, why_words
 from .core.saved.warm import base_name
-from .core.settings import calibration, extends
+from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
 from .core.side_by_side import run_each
@@ -775,6 +775,9 @@ def cmd_lint(args) -> int:
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if len(decl.flows) > 1:
         show(f"{name} flows {', '.join(decl.flows)}; this checks {decl.flow} (--flow NAME checks another)")
+    if not args.scenario and (left := scenarios.names(decl.chain)):
+        are = "scenario {} is" if len(left) == 1 else "scenarios {} are"
+        show(f"{name} {are.format(', '.join(left))} not checked (--scenario NAME checks one)")
     if g.order_text:
         show(f"{name} runs {g.order_text}")
     notes = [*g.notes, *g.details] if args.verbose else g.notes

@@ -154,6 +154,19 @@ def test_lint_checks_the_coefficient_rows_a_scenario_changes(city, capsys):
     assert "b_cots" in capsys.readouterr().out
 
 
+def test_lint_says_which_scenarios_it_did_not_check(city, capsys):
+    write(city, "typo", {"constants": {"walk_limt": 1}})
+    line = "scenarios short_walks, typo are not checked (--scenario NAME checks one)"
+    assert main(["lint", str(city)]) == 0
+    told = capsys.readouterr().out
+    assert line in told and "no problems" in told
+    assert main(["lint", str(city), "--scenario", "short_walks"]) == 0
+    assert "not checked" not in capsys.readouterr().out
+    (city / "scenarios" / "typo.yaml").unlink()
+    assert main(["lint", str(city)]) == 0
+    assert "scenario short_walks is not checked" in capsys.readouterr().out
+
+
 # ------------------------------------------------------------------ a scenario's run
 def test_run_scenario_saves_to_runs_name_and_reads_back_with_its_changes(city):
     write(city, "dear", {"coefficients": {"tour_mode": "dear.csv"}}, "name,index,value\nb_cost,,-0.7\n")

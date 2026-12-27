@@ -110,7 +110,7 @@ $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
 ```
 
-`lint` checks the changes, the coefficients too. `config` shows every setting with the file it came from. `status`
+`lint` checks the changes, the coefficients too. Without `--scenario` it does not read the scenarios, and says so with their names. `config` shows every setting with the file it came from. `status`
 says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. [Its `config/`](run-output.md#the-folder) keeps a copy of the
