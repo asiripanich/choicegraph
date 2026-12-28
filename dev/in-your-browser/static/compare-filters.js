@@ -90,6 +90,29 @@ export function Who({ run, made, levels, columns, filters, segments, fresh, wron
   </section>`;
 }
 
+// The same filters in a line, for a screen that counts one table only (whole-model.js). tables: that one, then those it belongs to, whose
+// filters narrow it too; wrong: what is wrong with one of them
+export function Filters({ run, made, tables, filters, wrong, setFilters }) {
+  const [edit, setEdit] = useState(null);  // {table, at}: the filter being written; at -1 for a new one
+  const add = useRef(null);
+  useLayoutEffect(() => setEdit(null), [JSON.stringify(filters), run, tables.join()]);
+  const close = () => { setEdit(null); if (add.current) add.current.focus(); };
+  const set = (table, list) => {
+    const next = { ...filters };
+    if (list.length) next[table] = joined(list); else delete next[table];
+    if (add.current) add.current.focus();  // the button that was pressed goes away
+    setFilters(next);
+  };
+  const bad = wrong ? { [edit ? edit.table : ""]: wrong } : {};
+  return html`<div class="cline"><div class="cline-chips">
+      ${Object.keys(filters).flatMap((table) => chips(filters[table]).map((c, i, all) => html`<${Chip} key=${`${table} ${c.text}`} chip=${c} run=${wrong ? null : run} made=${made} table=${table}
+        open=${!!edit && edit.table === table && edit.at === i} edit=${() => setEdit({ table, at: i })} drop=${() => set(table, all.filter((_, k) => k !== i))} />`))}
+      <button class="btn small" ref=${add} aria-expanded=${!!edit && edit.at < 0} onClick=${() => setEdit(edit && edit.at < 0 ? null : { table: tables[0], at: -1 })}>+ Filter</button></div>
+    ${wrong ? html`<p class="error sm" role="alert">${wrong}</p>` : null}
+    ${edit && edit.at < 0 && tables.length > 1 ? html`<div class="cviews" role="group" aria-label="What the filter is on">${tables.map((t) => html`<button key=${t} aria-pressed=${edit.table === t} onClick=${() => setEdit({ table: t, at: -1 })}>${levelName(t)}</button>`)}</div>` : null}
+    ${edit ? html`<${Editor} key=${`${edit.table}|${edit.at}`} run=${run} made=${made} table=${edit.table} at=${edit.at} filters=${filters} wrong=${bad} set=${set} close=${close} />` : null}</div>`;
+}
+
 // the button of a level that is always there, where the keyboard goes on
 const addButton = (level) => level.querySelector(".btn.small");
 

@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Your own summaries and groups" href="ui-summaries.html"><link rel="prev" title="Estimate in the app" href="ui-estimate.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Explain a whole model" href="ui-whole-model.html"><link rel="prev" title="Estimate in the app" href="ui-estimate.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/ui-results.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -283,6 +283,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-whole-model.html">Explain a whole model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
@@ -447,6 +448,9 @@ This page shows how to read these two tabs of <a class="reference internal" href
 </tr>
 <tr class="row-odd"><td><p>why one person chose this</p></td>
 <td><p><a class="reference internal" href="#explain">Explain</a></p></td>
+</tr>
+<tr class="row-even"><td><p>why few take an option</p></td>
+<td><p><a class="reference internal" href="ui-whole-model.html"><span class="std std-doc">A whole model</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -628,8 +632,8 @@ and you can still change it there like any other number:</p>
 <section id="explain">
 <h2>Explain<a class="headerlink" href="#explain" title="Link to this heading">¶</a></h2>
 <p><img alt="The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely" src="_images/ui-household.png" /></p>
-<p><span id="households"></span>The <strong>Explain</strong> tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
-a model, or to explain a result. In a terminal, <a class="reference internal" href="explain.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code></span></a> says why a choice was made.</p>
+<p><span id="households"></span>The <strong>Explain</strong> tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
+In a terminal, use <a class="reference internal" href="explain.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code></span></a>.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/households.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/ebdedee83a9df23195578d6fd577073ba7cd82d5/videos/households.mp4" aria-label="Video: Follow a household through its day, 1:44"></video>
@@ -813,12 +817,12 @@ project, so run it again after you change one.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="ui-summaries.html">
+          <a class="next-page" href="ui-whole-model.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Your own summaries and groups</div>
+                <div class="title">Explain a whole model</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
