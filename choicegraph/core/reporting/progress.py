@@ -24,12 +24,14 @@ steps.csv is written when the run ends. While it runs, a saved run's folder has 
 follow (the `choicegraph ui` app does): one JSON object a line, appended by every process of the run as it goes. Each
 has "event", "at" (local time), "where" (null in a run in one piece, else what run.log calls the process: "block 2",
 "shared phase, process 1 of 2", "pass 3, block 1", "pass 3, once"; in `choicegraph calibrate`, "calibration pass 2"), "pid", "package", "step" (its number in the package), "name",
-"loop" and "iteration":
+"loop" and "iteration", and in a block "blocks", how many of them the step runs in:
 
     start    a step began
     beat     a step still running, every BEAT seconds: "memory_gb", and "chunk" and "chunks", the chunk it is in of how many (null: not chunked)
     end      a step ended: "seconds", "rows", "chunks", "engine", "memory_gb", "peak_gb"
     stopped  a step raised: "seconds"
+    pass     a pass of a loop ended ("loop" and "iteration", and no step): "seconds", "demand_change" (null: the first pass, or
+             nothing to measure), "converged"
 
 run.json says when the whole run has finished, failed or stopped. A line is one write of under a page, which an append
 keeps whole.
@@ -44,7 +46,7 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -139,7 +141,9 @@ class At(NamedTuple):
 
 Tell = Callable[[At | None], None]
 LoopPass = Callable[[str, "str | None"], None]
-_working: dict = {"place": None, "tell": None, "lines": None, "loop_pass": None, "events": None}  # what `working` set
+_working: dict = {  # what `working` set
+    "place": None, "tell": None, "lines": None, "loop_pass": None, "events": None, "blocks": None
+}  # fmt: skip
 TOLD = 0.25  # seconds between two words on the chunk a step is in
 
 
@@ -150,13 +154,14 @@ def working(
     lines: Lines | None = None,
     loop_pass: LoopPass | None = None,
     events: Path | None = None,
+    blocks: int | None = None,
 ) -> Iterator[None]:
     """This process now runs the steps of `place` (block 2, the shared phase): an error raised inside says so. `tell` is
     called with each step as it starts and its chunks as they go, and with None as it ends. lines: what prints them.
     loop_pass: called with the name of a pass of a loop as it starts (and None) and as it ends (and what to say of it).
-    events: the run's progress.jsonl."""
+    events: the run's progress.jsonl. blocks: how many blocks run these steps, in a process that is one of them."""
     before = dict(_working)
-    _working.update(place=place, tell=tell, lines=lines, loop_pass=loop_pass, events=events)
+    _working.update(place=place, tell=tell, lines=lines, loop_pass=loop_pass, events=events, blocks=blocks)
     try:
         yield
     except Exception as exc:
@@ -169,7 +174,7 @@ def working(
 @contextmanager
 def within(place: str) -> Iterator[None]:
     """The steps run inside are `place`'s, in a process that `working` told the rest: a pass of a calibration."""
-    with working(place, *(_working[k] for k in ("tell", "lines", "loop_pass", "events"))):
+    with working(place, *(_working[k] for k in ("tell", "lines", "loop_pass", "events", "blocks"))):
         yield
 
 
@@ -273,12 +278,19 @@ def _note(event: str, **fields) -> None:
     if _working["events"] is None:
         return
     head = {"event": event, "at": datetime.now().isoformat(timespec="milliseconds"), "where": _working["place"]}
-    line = json.dumps({**head, "pid": os.getpid(), **fields}, default=str) + "\n"
+    of = {} if _working["blocks"] is None else {"blocks": _working["blocks"]}
+    line = json.dumps({**head, "pid": os.getpid(), **of, **fields}, default=str) + "\n"
     try:
         with open_shared(_working["events"]) as f:
             f.write(line)
     except OSError:  # the folder was cleared or moved under the run: progress is not worth stopping it
         pass
+
+
+def passed(loop: str, row: Mapping, seconds: float) -> None:
+    """A pass of a loop has ended, for a program that follows the run. row: what `LoopState.row` says of it."""
+    said = {k: row[k] for k in ("iteration", "demand_change", "converged")}
+    _note("pass", loop=loop, seconds=round(seconds, 3), **said)
 
 
 def _chunk_now() -> dict[str, int | None]:

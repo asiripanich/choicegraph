@@ -1,6 +1,6 @@
 # The drawing of the model system
 
-One drawing, in two places: the page of `choicegraph graph -o page.html` and the Graph screen of `choicegraph ui`.
+One drawing, in two places: the page of `choicegraph graph -o page.html` and the Run screen of `choicegraph ui`.
 
 | file | is |
 |---|---|

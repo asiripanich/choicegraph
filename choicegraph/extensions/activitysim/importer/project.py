@@ -23,6 +23,7 @@ from choicegraph.errors import SpecError
 
 from . import disaggregate, escorting, lots, scheduling, shadow, unread, vehicles
 from .configs import NOT_FOUND, Configs, Settings, extension_yaml, header, read_table
+from .day import add_day_columns
 from .folder import ModelsFolder
 from .model import Import, Model, Planned
 from .outputs import STEPS as OUTPUTS, add_outputs, add_trip_columns
@@ -292,6 +293,7 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
     names = run.folder.complete(run.tables, steps)
     entities = run.tables.entities()
     add_trip_columns(entities, run.cfgs)
+    add_day_columns(entities, run.cfgs, run.folder.spec("trip_mode_choice"), run.report)
     if any(step["use"] == disaggregate.STEP for step in steps):
         given = run.cfgs.yaml("disaggregate_accessibility")
         for file, rows in disaggregate.templates(given, run.cfgs, run.tables, entities, run.report).items():

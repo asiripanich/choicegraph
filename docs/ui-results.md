@@ -176,9 +176,9 @@ Below are the targets that were only reported, the watched summaries and the pas
 
 ## Households
 
-![The day of a household of four: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
+![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
 
-The **Households** tab follows one simulated household through its day. Look at a few before you trust the totals of a run, to find a fault in
+The **Households** tab follows one simulated household through its day. Look at a few before you trust a run, to find a fault in
 a model, or to explain a result.
 
 ```{raw} html
@@ -190,7 +190,7 @@ a model, or to explain a result.
 - **The panel** says what each person does at that time, and which choices were the least likely.
 - **Click a person** for their day alone, and a place or a trip to see why it was chosen.
 
-[Try it in your browser](in-your-browser.md), with 5,000 households to click through. The family in these pictures is from an earlier run of [Brisbane](brisbane.md).
+[Try it in your browser](in-your-browser.md), with 5,000 households to click through. The family in these pictures is household 1747146 in a run of the [MTC starter](quickstart.md) with `method: eet`.
 
 <details>
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
@@ -209,27 +209,40 @@ only trips that take a car of the household for certain, as when someone drives 
 **Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
 likely choice of each kind first), **Most trips** and **Number**.
 
+<details>
+<summary>What the least likely choices tell you</summary>
+
 **Rare means rare for its kind.** A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.
 
+</details>
+
 ### One person
 
-![The boy's day: his way to school on the map, a row each for when, where and how, and his 11 choices in the order they were made](ui-household-person.png)
+![The woman's day: her trips on the map, a line each for walking and transit, and her 36 choices in order](ui-household-person.png)
 
-The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This boy
-goes to school in Bundamba, 24 km from home. Click the choice to see why.
+The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This woman
+works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
+
+**How has a line for each mode**, so that a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
+
+![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](ui-household-modes.png)
+
+```{raw} html
+:file: _generated/showcase/video-every-trips-mode.html
+```
 
 ### One choice
 
-![Where the boy goes to school: the map with the chance of every zone, dark around his home, and the school far outside of it; the panel with the zone he took and the likeliest others](ui-household-choice.png)
+![Where the woman goes to work: the map with the chance of every zone, dark around her home, and her work outside of it; the panel with the zone she took and the likeliest others](ui-household-choice.png)
 
-- **The box at the top** says how likely the choice was. A run [samples some zones](models/spec.md#sampling-alternatives), here 31, and chooses among these.
+- **The box at the top** says how likely the choice was. A run [samples some zones](models/spec.md#sampling-alternatives), here 13, and chooses among these.
 - **What was available** lists the likeliest zones, and a darker zone on the map has a higher chance. Click one to set it beside the one that was taken.
 
-![Why Bundamba and not South Brisbane: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map](ui-household-why.png)
+![Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map](ui-household-why.png)
 
-- **Why this and not** another one: each bar is a part of the utility, and how far it speaks for one side. Distance speaks for South Brisbane, and the random draw for
-  Bundamba. The draw stands for all that the model does not know about the boy: this is a rare draw, and no fault of the model.
+- **Why this and not** another one: each bar is a part of the utility, and how far it speaks for one side. The jobs speak for zone 2, and the random draw for
+  zone 19. The draw stands for all that the model does not know about the woman: this is a rare draw, and no fault of the model.
 - **What would have changed it** says how much more or less one part must count for another choice.
 - **What the chance is made of** has a small map for each part. Click one to see it on the large map.
 
@@ -273,17 +286,22 @@ The page needs none of these, and says more with them:
 | --- | --- | --- |
 | `map:` in `project.yaml` | the [shapes of the zones](models/inputs.md#the-shapes-of-the-zones) | each zone is a dot, at its `x` and `y` or `lon` and `lat` in the zones table. With neither there is no map, and the page says what to add |
 | a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
+| `looks:` in a [`words.yaml`](ui.md#plain-names) | how a mode is drawn: `walk`, `bike`, `car`, `taxi` or `transit` | the page goes by its plain name, such as *Walk to bus*, and for a mode without one by the nest that it is in |
 | `asks:` in a [`words.yaml`](ui.md#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](ui.md#plain-names) of the step |
 | `labels:` in a model | the [parts of its utility](models/spec.md#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
 | `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain | no row for the cars |
 | `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list |
 
-The steps of ActivitySim have their words already. For a step of your own, say what it decides in `packages/activitysim/words.yaml`:
+The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in `packages/activitysim/words.yaml`:
 
 ```yaml
 asks:
   bike_parking: Where to leave the bike
+names:
+  WALK_BRT: Rapid line
+looks:
+  WALK_BRT: transit
 ```
 
 The three columns stand in `packages/activitysim/entities.yaml`, and no model reads them:
@@ -300,9 +318,10 @@ entities:
       clock: 3 + (depart - 1) / 2
 ```
 
-The MTC starter has `minutes` and `uses_car`, the SANDAG starter has `uses_car` and `clock`, and a project that extends one has them too.
+The MTC and SANDAG starters have the columns that they need, and so has a project that extends one or is
+[imported from ActivitySim](import-activitysim.md#what-becomes-what).
 
-A change of `map:` or `asks:` shows at once, also for the runs that you have. The others are read from the run's own copy of the
+A change of `map:` or of `words.yaml` shows at once, also for the runs that you have. The others are read from the run's own copy of the
 project, so run it again after you change one.
 
 </details>

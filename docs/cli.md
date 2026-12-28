@@ -443,7 +443,7 @@ $ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
 ### The interactive page
 
 `-o page.html` writes one file that opens in any browser, with no network.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Graph tab](ui.md#the-graph) of
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Run tab](ui-run.md#the-graph) of
 `choicegraph ui` has the same drawing, always up to date, and each finished run has one as `graph.html`.
 
 ![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
