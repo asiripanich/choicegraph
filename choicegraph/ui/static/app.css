@@ -260,11 +260,10 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .hb { border: 0; background: transparent; padding: 0; text-align: right; font-size: inherit; color: var(--acc); }
 .rn { color: var(--mut); font-size: var(--t-small); text-align: right; padding: 9px 4px 0 0; font-variant-numeric: tabular-nums; }
 .rh { display: flex; }
-.tb { flex: 1; min-width: 0; border: 0; background: transparent; text-align: left; padding: 5px 10px 6px 8px; display: block; overflow: hidden; }
+.tb { min-width: 0; border: 0; background: transparent; text-align: left; padding: 6px 10px 3px 8px; }
 .tb:hover .tl { color: var(--acc); }
-.tl { display: block; font-size: var(--t-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl { display: block; font-size: var(--t-body); font-weight: 500; overflow-wrap: anywhere; }
 .tl.pad { padding: 7px 10px 6px 8px; }
-.tx { display: block; font: var(--t-code)/1.35 var(--mono); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td { display: flex; align-items: center; padding: 2px 3px; }
 .many { width: 100%; border: 0; background: transparent; text-align: right; font-size: var(--t-small); color: #3b3c46; padding: 4px 5px; }
 .ct { min-width: 0; font-size: var(--t-small); color: #3b3c46; padding: 4px 7px; margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -317,7 +316,6 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .note > span { display: inline-block; position: sticky; left: 42px; max-width: min(1100px, calc(100vw - 320px)); }
 @media (max-width: 760px) {  /* a phone: narrower names, so that the numbers are in sight beside them */
   .sheet { --names: 170px; }
-  .sheet .tl { white-space: normal; overflow-wrap: anywhere; }
   .stay { left: 208px; }
   .sheet .note { position: sticky; left: 0; width: 100vw; }
   .note > span { max-width: none; }

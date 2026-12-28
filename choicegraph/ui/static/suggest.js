@@ -4,13 +4,12 @@
 import { keyed } from "./caret.js";
 import { plural } from "./common.js";
 import { callAround, comparedWith, unread } from "./syntax.js";
-import { COEF } from "./vocab.js";
+import { bare, COEF } from "./vocab.js";
 
 const VALUE = new Set(["name", "coef", "num", "fixed", "str"]);
 const SIGNS = [["*", "times"], ["+", "plus"], ["-", "minus"], ["/", "divided by"]];
 const TESTS = [["==", "is"], [">", "is more than"], ["<", "is less than"]];
 const BOTH = [["and", "both hold"], ["or", "either holds"]];
-export const bare = (name) => name.replace(/^coef(ficient)?_/, "").replace(/_/g, " ").trim() || name;
 
 // How well what is typed fits a text: {score, at: the letters that fit}, or null. The start of a word counts most, then the
 // starts of several words (shops car), a part in the middle, and the first letters of the words (nw for num_workers)
@@ -50,8 +49,9 @@ export function suggest(names, { left, draft, right, fresh }, { term = null } = 
 
   const about = comparedWith(left, left.length), of = about >= 0 && left[about].k === "name" ? names.piece(left, about) : null;
   if (of && !head) {
-    const items = values(names, of, before.t === "-");
-    add(of.word, typed ? rank(items, typed, [["label", 0], ["code", 5]]) : items, { of });
+    const items = values(names, of, before.t === "-", ["<", "<=", ">", ">="].includes(left[about + 1].t)), found = typed ? rank(items, typed, [["label", 0], ["code", 5]]) : items;
+    const text = /^\w+$/.test(typed) && (of.holds === "text" || Object.keys(of.codes)[0]?.[0] === "'") && !items.some((x) => x.insert === `'${typed}'`);  // typed without its quotes
+    add(of.word, [...found, ...(text ? [{ kind: "value", insert: `'${typed}'`, label: typed, code: `'${typed}'`, says: "this text" }] : [])], { of });
     if (out.length && (typed || !fresh)) return out;
   }
   if (head === "p" || head === "c" && names.constants.size) return head === "p" ? numbers(names, tail.replace(/^coef_/, ""), [...left, ...right], term, add) : add("Constants of the project", rank(constants(names), tail, [["label", 0], ["code", 0]]));
@@ -116,10 +116,10 @@ function numbers(names, typed, others, term, add) {
   return add("A new number", typed ? made : made.slice(0, 1));
 }
 
-// the values that a name can be compared with
-function values(names, x, minus) {
+// the values that a name can be compared with. size: which is the larger is asked, so a code is its number
+function values(names, x, minus, size) {
   const at = (insert, label, says) => ({ kind: "value", insert, label, code: insert, says }), codes = Object.entries(x.codes);
-  if (codes.length) return codes.map(([k, says]) => at(k, says));
+  if (codes.length) return codes.map(([k, says]) => size ? at(k, k, says) : at(k, says));
   if (x.holds === "yes") return [at("True", "yes"), at("False", "no")];
   const seen = [...names.values(x)].filter(([v]) => (v[0] === "-") === minus).map(([v, where]) => at(v.replace("-", ""), v.replace("-", ""), `as in ${where}`));
   const small = x.holds === "count" ? ["0", "1", "2", "3", "4"].filter((v) => !seen.some((s) => s.insert === v)).map((v) => at(v, v, "")) : [];

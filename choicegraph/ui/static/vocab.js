@@ -27,6 +27,7 @@ export function useNames(model, section) {
   return useMemo(() => new Names(model, held ? held.got : null, section), [model, held, section]);
 }
 
+export const bare = (coef) => coef.replace(/^coef(ficient)?_/, "").replace(/_/g, " ").trim() || coef;  // a coefficient in words: coef_drivers_2 is drivers 2
 const last = (name) => name.slice(name.lastIndexOf(".") + 1);
 const headOf = (name) => name.slice(0, Math.max(0, name.lastIndexOf(".")));
 

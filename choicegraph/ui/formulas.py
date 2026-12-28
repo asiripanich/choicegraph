@@ -1,6 +1,7 @@
 """The edits the app makes to a spec beside its terms and numbers: formulas, options and nests.
 
-    set_formula    write one formula: a new one, or in place of the one that stands there (was)
+    set_formula    write one formula: a new one, or in place of the one that stands there (was); name: the comment that says
+                   what it is
     delete_formula take one out
     add_option     put an alternative in: after the others, or after the one it is `like`, with all that one has
     delete_option  take an alternative out of all that names it: the sets, the nests, its rule, its values, its column
@@ -33,6 +34,7 @@ from ..spec_tree import one_line
 from .edits import (
     Change,
     EditError,
+    _comment,
     _indent,
     _split_comment,
     check_brackets,
@@ -223,11 +225,12 @@ def set_formula(text: str, raw: dict, args: dict) -> str:
     if args.get("section") in (ATTRIBUTES, PREPARE) and not _NAME.fullmatch(path[-1]):
         raise EditError(f"{path[-1]!r} is not a name: write letters, digits and _, not starting with a digit")
     typed, comment = _split_comment(str(args.get("text") or ""))
+    said = _comment(str(args["name"])) if args.get("name") is not None else comment or None
     words = one_line(typed)
     if not words:
         raise EditError("a formula cannot be empty; to take it out, press Delete")
     check_brackets(words)
-    return dressed(set_value(text, path, entry_value(words, words=True)), path, words, comment)
+    return dressed(set_value(text, path, entry_value(words, words=True)), path, words, said)
 
 
 def delete_formula(text: str, raw: dict, args: dict) -> str:
@@ -237,9 +240,9 @@ def delete_formula(text: str, raw: dict, args: dict) -> str:
     return set_value(text, path, None)
 
 
-def dressed(text: str, path: tuple[str, ...], words: str, comment: str) -> str:
+def dressed(text: str, path: tuple[str, ...], words: str, comment: str | None) -> str:
     """The text with the formula at `path` written as a person would: in a `>-` block where plain YAML would need quotes,
-    and with the comment that was typed after it, in place of the one its line had."""
+    and with this comment in place of the one its line had, which stays when comment is None."""
     kids = _children(text, path[:-1])
     if path[-1] not in kids:  # in a mapping written on one line
         return text
@@ -248,11 +251,11 @@ def dressed(text: str, path: tuple[str, ...], words: str, comment: str) -> str:
     if first != last or "{" in lines[first - 1].partition(":")[0]:
         return text
     held = _comments(text).get(first - 1)
-    said = comment or (f"  {held[1]}" if held else "")
+    said = comment if comment is not None else f"  {held[1]}" if held else ""
     line = lines[first - 1][: held[0]] if held else lines[first - 1]
     value = line.rstrip()[len(_indent(line)) :]
     key = next((value[: m.start()] for m in re.finditer(r":\s", value) if _key(value[: m.start()]) == path[-1]), None)
-    if key is None or not (said or value[len(key) + 1 :].lstrip().startswith(("'", '"'))):
+    if key is None or not (said or held or value[len(key) + 1 :].lstrip().startswith(("'", '"'))):
         return text
     ind = _indent(line)
     quoted = value[len(key) + 1 :].lstrip().startswith(("'", '"'))

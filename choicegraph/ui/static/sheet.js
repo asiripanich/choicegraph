@@ -3,7 +3,9 @@
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
 import { Tokens, useAsked } from "./names.js";
+import { formulaOf } from "./pills.js";
 import { TermEditor, newRows, oneLine } from "./terms.js";
+import { Spec } from "./vocab.js";
 
 const nameWidth = (px) => `min(${px}px, var(--names, 300px))`;  // the least width of the names of the rows: --names is small on a phone (app.css)
 const NO_CELL = -1;
@@ -161,6 +163,10 @@ function placeOf(terms, held) {
   return same.length ? same[0].index : null;
 }
 
+// where in a formula a click was: on which of its pieces; and whether the click only ended the marking of some text
+const pieceAt = (e) => { const it = e.target.closest("[data-at]"); return it ? Number(it.dataset.at) : null; };
+const marked = () => !getSelection().isCollapsed;
+
 const Empty = ({ span }) => html`<span class="td" style=${span ? `grid-column: span ${span}` : ""}></span>`;
 
 export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
@@ -177,6 +183,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
   const [zeros, setZeros] = useKept(`${here}|zeros`, false);
   const [extra, setExtra] = useState(false);  // the coefficients no term uses
   const [block, setBlock] = useKept(`${here}|block`, "");
+  const { view } = useContext(Spec);  // how the names of the formulas show
   const asked = useAsked(model, open, step.id);
   useEffect(() => { setSplit({}); }, [picked.join()]);
   const words = find.trim().toLowerCase();
@@ -316,8 +323,9 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes }) {
     const missing = some.flatMap((i) => terms[i].missing);
     return html`<div class=${`tr row${on ? " sel" : ""}`} style=${`grid-template-columns: ${cells.cols || cols}`} data-term=${some[0]}>
         <span class="rn">${some[0] + 1}</span>
-        <span class="rh"><button class="tb" onClick=${() => flipRow(some, on)} aria-expanded=${on ? "true" : "false"} title=${name}>
-          <span class="tl">${name}${some.length > 1 ? html`<span class="chip">${some.length} terms</span>` : null}</span><span class="tx">${t.text}</span></button></span>
+        <span class="rh"><button class="tb" onClick=${() => flipRow(some, on)} aria-expanded=${on ? "true" : "false"}>
+          <span class="tl">${name}${some.length > 1 ? html`<span class="chip">${some.length} terms</span>` : null}</span></button>
+          <span class="ft" onClick=${(e) => { if (!marked()) start(some[0], pieceAt(e)); }}>${formulaOf(model, t, view, { narrow: !!cells.cols })}${some.length > 1 ? html`<span class="mut">and ${some.length - 1} more</span>` : null}</span></span>
         ${missing.length ? html`<span class="td" style="grid-column: 3 / -1"><span class="warn">p.${missing[0]} has no number yet</span>
           <button class="link sm" onClick=${() => edit("add_rows", { rows: newRows(model, missing[0], t.text) })}>Add it</button></span>` : cells.body}
       </div>

@@ -520,8 +520,8 @@ class Vocabulary:
         found = self._source(self.names.column_at(column, table, [column], ""))
         if found.column and found.column != (table, column):
             return self.holds(*found.column)
-        if self.codes(table, column):
-            return "code"
+        if said := self._said(table, column):
+            return "count" if _only_numbers(said) else "code"
         if formula:
             return self._gives(ast_of(formula), table)[0]
         if self._compared.get((table, column)):
@@ -625,6 +625,10 @@ class Vocabulary:
 
     def codes(self, table: str, column: str) -> dict[str, str]:
         """The values that a column can have, as a formula writes them -> what each means."""
+        said = self._said(table, column)
+        return {} if _only_numbers(said) else said
+
+    def _said(self, table: str, column: str) -> dict[str, str]:
         entity = self.entities.get(table)
         held = entity.attrs.get(column) if entity else None
         said: dict[Any, Any] = dict(held.codes) if held is not None and held.codes else {}
@@ -632,7 +636,7 @@ class Vocabulary:
             said = dict(self.words.codes.get(column, {}))
         if not said and entity is not None and column in entity.derived:
             return self._texts(ast_of(entity.derived[column]) or ast.Constant(0), table) or {}
-        if not said and held is None:
+        if not said and (held is None or held.type in (None, "str")):
             return self._compared.get((table, column), {})
         text = held.type == "str" if held is not None and held.type else not all(str(k).isdigit() for k in said)
         return {f"'{k}'" if text else str(k): str(v or self.words.name(str(k), column)) for k, v in said.items()}
@@ -641,6 +645,11 @@ class Vocabulary:
         base, _, period = name.partition("__")
         pills = self.words.pills
         return _and(str(pills.get(name) or pills.get(base) or tidy(base)), period)
+
+
+def _only_numbers(codes: dict[str, str]) -> bool:
+    """Whether the words of a column's values say no more than the numbers do (`2 cars`): how many there are, and no code."""
+    return sum(v.partition(" ")[0] == k for k, v in codes.items()) > 1
 
 
 def ast_of(formula: object) -> ast.AST | None:

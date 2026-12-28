@@ -72,7 +72,7 @@ def plain_name(name: str) -> str:
     if not said:
         return name
     if not said.isupper():
-        said = " ".join(w if len(w) > 1 and w.isupper() else w.lower() for w in said.split())
+        said = re.sub(r"[^\s-]+", lambda w: w[0] if len(w[0]) > 1 and w[0].isupper() else w[0].lower(), said)
     return said[0].upper() + said[1:]
 
 
