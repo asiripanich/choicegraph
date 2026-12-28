@@ -308,7 +308,7 @@ def cmd_compare_activitysim(args) -> int:
         args.model,
         base_seed=args.base_seed,
         options=option_pairs(args.option, "--option"),
-        told=lambda line: print(mark("quiet", line), file=sys.stderr),
+        told=lambda line: show(mark("quiet", line), sys.stderr),
     )
     folder = Path(args.out or report.FOLDER)
     asked = {"output": str(Path(args.output).resolve()), "asked_for": args.model}
