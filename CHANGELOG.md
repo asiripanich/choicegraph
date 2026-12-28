@@ -9,6 +9,8 @@ can change between releases, and no compatibility shims are kept.
   fares 10% higher, and say how strongly each result reacts (its elasticity), how far chance could move that, and what range was seen in real life. The MTC and SANDAG starters
   have three and two tests with the ranges of the UK Department for Transport; `reactions.yaml` holds your own tests and ranges
   ([Does it react like real life?](docs/reactions.md)).
+- **A run no longer writes `graph.html` into its folder.** `choicegraph graph PROJECT -o page.html` makes the same page, and the Run tab of
+  `choicegraph ui` has the drawing ([The interactive page](docs/cli.md#the-interactive-page)).
 - **A model's `prepare:` can count and add up related rows**, such as `n_adults: count(members, age >= 18)` for a household. `choicegraph lint` passed such a formula, and the run
   then stopped with `unable to find column "count(members, age >= 18)"`. It gives what the same formula gives in `entities.yaml`, and lint checks the rows and columns it names
   ([Preparing data for a model](docs/models/prepare.md#the-prepare-block)).
@@ -182,6 +184,9 @@ can change between releases, and no compatibility shims are kept.
   ([more](docs/studies.md#coefficients-that-you-estimated)). Its results have them as one input, *estimated coefficients*.
 - **Brisbane has a study ready to run**, `how_sure`: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
   ([its forecast with its range](docs/how-sure.md#brisbane-a-forecast-with-its-range)).
+- **A large run on a Mac no longer stops at its end with "Concurrent access has been detected".** Every run of the whole Bay Area that we made there did, once its results were written: the figures
+  of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
+  Releases 0.3.0 to 0.4.0 have the fault.
 
 ## 0.4.0 (2026-12-28)
 

@@ -2022,6 +2022,9 @@ def test_a_segment_is_changed_and_taken_out_with_no_file_opened(app, city, page)
     file.write_text("poor:\n  households: income < 60000\n", encoding="utf-8")
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_label("Saved segment").select_option("poor")
+    page.locator(
+        ".ctitle h1", has_text="for poor"
+    ).wait_for()  # the title grows by a line, and what is under it moves down
     page.get_by_role("button", name="Change the segment poor").click()
     page.get_by_label("Segment name").fill("lower income")
     page.get_by_label("What it is").fill("under 60,000")
@@ -2030,6 +2033,7 @@ def test_a_segment_is_changed_and_taken_out_with_no_file_opened(app, city, page)
     assert file.read_text(encoding="utf-8").startswith("lower_income:\n")
     page.get_by_role("button", name="Remove the filter income < 60000").click()
     go(page, app, "results?base=base&runs=short_walks&f.households=income %3C 60000")
+    page.locator(".ctitle h1", has_text="for lower_income").wait_for()
     page.get_by_role("button", name="Change the segment lower_income").click()
     page.get_by_role("button", name="Delete the segment").click()
     page.get_by_role("button", name="Save as segment").wait_for()  # the filters stay

@@ -426,7 +426,8 @@ $ choicegraph trace tours.tour_mode examples/mtc_small
 
 A model writes its choices to the chooser table's column of its name. A step that reads all of a table, or adds rows to it, is marked
 `(the whole table)`. One that reads a column worked out from it is marked with that column, such as `(through households.income_group)`. To see
-the same in the [interactive page](#the-interactive-page), open `graph.html#trace=tours.tour_mode`.
+the same in the [interactive page](#the-interactive-page), make it with `choicegraph graph PROJECT -o graph.html`
+and open `graph.html#trace=tours.tour_mode`.
 
 ## graph
 
@@ -448,7 +449,7 @@ $ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
 
 `-o page.html` writes one file that opens in any browser, with no network.
 <a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Run tab](ui-run.md#the-graph) of
-`choicegraph ui` has the same drawing, always up to date, and each finished run has one as `graph.html`.
+`choicegraph ui` has the same drawing, always up to date.
 
 ![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
 
