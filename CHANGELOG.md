@@ -109,7 +109,7 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app runs only what changed.** Its Run form carries on from a saved run that kept checkpoints, as `choicegraph run --from` does: it says what an edit changed, marks the
   steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
   carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
-- **A click on Start is no longer lost** in the browser app when a file of the project changed just before. The button was off for a moment then, and now it waits for the check and starts the run.
+- **A click on Start is no longer lost** in the browser app when a file of the project changed just before. The button was off for a moment then, and now it waits for the check and starts the run. The same holds for Start the calibration and Start the search.
 - **The Explain tab of the browser app explains a whole model**, as `choicegraph explain` does: what sets those who took an option apart from those who could have and did not, and
   how many would switch if a part of the utility, such as parking or a fare, counted for more or less, with a slider. Filters keep one group of people. A choice of one person and
   an option under What people could choose link to it ([Explain a whole model](docs/ui-whole-model.md)).

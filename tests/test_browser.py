@@ -2994,8 +2994,12 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     page.get_by_role("button", name="Accept these numbers").wait_for()
     page.get_by_role("button", name="Calibrate again").click()
     sees(page, "Last time: 7 of 7 target rows met")
-    page.get_by_role("button", name="Start the calibration").click()  # it asks before it replaces the result
-    page.get_by_role("button", name="Replace runs/modes").wait_for()
+    what.wait_for()  # the button has nothing to start before that
+    # A click made while the server is asked what the form would do now waits for the answer
+    with held_back(page, r"/api/run\b"):
+        page.get_by_label("Households").fill("300")
+        page.get_by_role("button", name="Start the calibration").click(force=True)
+    page.get_by_role("button", name="Replace runs/modes").wait_for()  # it asks before it replaces the result
     assert page.url.endswith("#run/calibrate/modes")
 
 
