@@ -1,0 +1,306 @@
+"""What came out of a run, for an AI chat: totals and shares in ready lines, beside the run that it is read against.
+
+The numbers are those of the Results screen (ui.dashboard). A line has what a number was and is, the change, and the range that the
+change lies in 95 times in 100, so that the chat need not work anything out. Left out: every table by zone, one that names its rows by
+ids, and a count under FEW in both runs, which would tell of a handful of people.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from ..core.dashboard.board import RUN, SEEDS
+from ..core.settings import segments
+from ..errors import SpecError
+from ..ui.words import plain_name
+
+if TYPE_CHECKING:
+    from ..ui.dashboard import Dashboard
+
+FEW = 20  # people, trips or tours
+CHANGES = 24  # of an answer without a table: the changes of shares that are told
+EACH = 4  # of one table among them
+ROWS = 60  # of one table
+DRAWN = 8  # of the changes that are told, those in the chart
+TABLE = 20  # rows of one table in the chart
+AGAIN = "So the two are not quite alike. For a clean comparison the person runs the project again, and then the scenario: tell them."
+_PLACES = re.compile(r"zone|\btaz|_taz|maz\b|(^|[._])id$", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Told:
+    """An answer about a run: the text that the chat reads, and what chart.html draws of it."""
+
+    text: str
+    chart: dict
+
+
+def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", segment: str = "") -> Told:
+    """The totals of a run, and what changed most in it; table: every row of one table; segment: of a part of the people."""
+    have = _finished(dashboard, run, against)
+    view, base, note = _beside(dashboard, have, run, against, _filters(dashboard, segment) if segment else {})
+    panels = [p for p in (*view["heads"], *view["panels"]) if not _private(p)]
+    beside = "" if base == run else run
+    of = f", of the segment {segment}" if segment else ""
+    head = f"{run} ({have[run]['about']})" + (f", beside {base} ({have[base]['about']})" if beside else "") + of
+    out, about = [f"{head}."], have[run]["about"] + of
+    people = next((level for level in view["levels"] if level["table"] == "households"), None)
+    if people is not None:
+        kept = int(people["values"].get(beside, people["kept"]) or 0)
+        out.append(f"It holds {kept:,} households. Counts are of these, and are not scaled up.")
+        about = f"{kept:,} households" + of
+    if beside:
+        out.append("The range after a change is where it lies 95 times in 100.")
+    out += [f"Note: {words.rstrip('.')}." for words in filter(None, (note, *view["warned"].values()))]
+    if view["warned"]:
+        out.append(AGAIN)
+    chart = {"title": f"{run} beside {base}" if beside else run, "about": about, "run": run, "base": base}
+    if table:
+        shown = next((p for p in panels if table in (p["name"], p["step"])), None)
+        if shown is None:
+            raise SpecError(f"no table {table!r}: {', '.join(p['name'] for p in panels)}")
+        out += ["", f"{_title(shown)} ({shown['name']}; {_unit(shown)})", *_rows(shown, beside)]
+        return Told("\n".join(out), {**chart, "parts": [_whole(shown, beside)]})
+    heads = [(p, r) for p in view["heads"] if p in panels for r in p["alternatives"] if not _few(p, r, beside)]
+    out += ["", "Totals", *(f"- {_title(p)}: {_number_of(p, r, beside).said}" for p, r in heads)]
+    parts = [_part("Totals", [(_title(p), p, r) for p, r in heads], beside)]
+    if beside:
+        most = _most(panels, beside)
+        named = [(f"{plain_name(p['step']) if p['step'] else _title(p)}, {_name(p, r)}", p, r) for p, r in most]
+        out += ["", "What changed most, beyond what chance alone would change"]
+        out += [f"- {name}: {_number_of(p, r, beside).said} [{p['name']}]" for name, p, r in named] or ["- nothing"]
+        shares = [x for x in named if x[1]["value"] == "share"][:DRAWN]
+        if shares:
+            parts.append(_part("What changed most", shares, beside))
+    tables = [p for p in view["panels"] if p in panels]
+    if beside:  # the answer about the base says what each of them holds
+        out += ["", f"Tables: {', '.join(p['name'] for p in tables)}"]
+    else:
+        out += ["", "Tables (name: what it says)", *(f"- {p['name']}: {_title(p)}" for p in tables)]
+    if view["left_out"] and not beside:
+        out += ["", "Not among them", *(f"- {name}: {why}" for name, why in view["left_out"].items())]
+    return Told("\n".join(out), {**chart, "parts": parts})
+
+
+def _filters(dashboard: "Dashboard", name: str) -> dict[str, str]:
+    have = segments.read(dashboard.workspace._loaded().decl.chain)
+    if name not in have:
+        raise SpecError(f"no segment {name!r}: {', '.join(have) or 'the project has none (segments.yaml)'}")
+    return dict(have[name].filters)
+
+
+def _finished(dashboard: "Dashboard", *names: str) -> dict[str, dict]:
+    """The runs that have results, by name, once each of `names` that is not empty is one of them."""
+    have = {r["name"]: r for r in dashboard.board.runs() if r["kind"] in (RUN, SEEDS) and not r["study"]}
+    for name in filter(None, names):
+        if name not in have:
+            raise SpecError(f"no finished run {name!r}: {', '.join(have) or 'there is none yet'}")
+    return have
+
+
+def base_of(dashboard: "Dashboard", run: str) -> str:
+    """The run that a finished one is read against, or itself where there is none."""
+    return _beside(dashboard, _finished(dashboard, run), run, "", {})[1]
+
+
+def _beside(
+    dashboard: "Dashboard", have: Mapping[str, dict], run: str, against: str, filters: Mapping[str, str]
+) -> tuple[dict, str, str]:
+    """The run beside another: (the view, the base, what to say of it). The base is the one that is named, else the newest run of what
+    the scenario starts from that is of the same people; a run of the project as it is stands alone."""
+    if against:
+        view = dashboard.view(against, [run], filters)
+        if run not in {c["name"] for c in view["columns"]}:
+            raise SpecError(
+                str({**view["refused"], **view["cannot"]}.get(run) or f"{run} can't stand beside {against}")
+            )
+        return view, against, ""
+    scenario = _scenario(have[run])
+    note = ""
+    if scenario:
+        start = _starts_from(dashboard, scenario)
+        note = f"No run of {start or 'the project as it is'} is there to read it against, so these are its own numbers."
+        its = [r for r in have.values() if _scenario(r) == start and r["name"] != run]
+        for base in sorted(its, key=lambda r: str(r["ended"] or ""), reverse=True):
+            view = dashboard.view(base["name"], [run], filters)
+            if run in {c["name"] for c in view["columns"]}:
+                return view, base["name"], ""
+            note = str({**view["refused"], **view["cannot"]}.get(run) or note)
+    return dashboard.view(run, [], filters), run, note
+
+
+def _scenario(run: Mapping) -> str:
+    return Path(str(run["scenario"])).stem if run["scenario"] else ""
+
+
+def _starts_from(dashboard: "Dashboard", scenario: str) -> str:
+    from ..ui.scenario_sheet import column_of
+
+    try:
+        return column_of(dashboard.workspace, scenario).extends
+    except SpecError:  # it was deleted since
+        return ""
+
+
+# ---------------------------------------------------------------------- a table
+def _private(panel: Mapping) -> bool:
+    """Whether the rows of a table are places, or things by their ids."""
+    if panel["by_zone"] or any(_PLACES.search(str(c)) for c in panel["by"]):
+        return True
+    rows = panel["alternatives"]  # a Python summary names no columns: rows with a bare number for a name are ids
+    return panel["kind"] == "python" and len(rows) > 1 and all(str(r["label"]).isdigit() for r in rows)
+
+
+def _title(panel: Mapping) -> str:
+    return str(panel["said"] or panel["says"] or plain_name(panel["name"].removesuffix("_count"))).rstrip(".")
+
+
+def _unit(panel: Mapping) -> str:
+    if panel["bins"]:
+        return f"shares by {panel['bins']['unit'] or plain_name(str(panel['bins']['of'])).lower()}"
+    return "shares" if panel["value"] == "share" else "numbers"
+
+
+def _name(panel: Mapping, row: Mapping) -> str:
+    unit = f" {panel['bins']['unit']}" if panel["bins"] and panel["bins"]["unit"] else ""
+    return str(row["said"] or row["label"]) + unit
+
+
+def _rows(panel: Mapping, run: str) -> list[str]:
+    """The rows of a table as lines."""
+    rows = [r for r in panel["alternatives"] if not _few(panel, r, run)]
+    out = [f"- {_name(panel, r) or _title(panel)}: {_number_of(panel, r, run).said}" for r in rows[:ROWS]]
+    if lost := len(panel["alternatives"]) - len(rows):
+        out.append(f"- left out, as fewer than {FEW} in each run: {lost} more")
+    if more := len(rows) - len(rows[:ROWS]) + int(panel["more"] or 0):
+        out.append(f"- and {more} smaller ones")
+    groups = [g for g in panel["groups"] if not _few(panel, g, run)]
+    if groups:
+        out += ["Together", *(f"- {_name(panel, g)}: {_number_of(panel, g, run).said}" for g in groups)]
+    return out
+
+
+def _few(panel: Mapping, row: Mapping, run: str) -> bool:
+    """Whether a row counts a handful, in every run that is shown."""
+    given = [x for x in (row["values"].get(name) for name in {"", run}) if isinstance(x, (int, float))]
+    if not given:
+        return True
+    if panel["value"] == "share":
+        return panel["rows"] is not None and 0 < max(given) * panel["rows"] < FEW
+    return bool(panel["whole"]) and 0 < max(given) < FEW
+
+
+def _most(panels: Sequence[Mapping], run: str) -> list[tuple[Mapping, Mapping]]:
+    """The shares and counts that changed for sure, those that changed most first; few of each table."""
+    found = []
+    for panel in panels:
+        if not panel["by"] and not panel["bins"]:
+            continue  # it is one of the totals
+        its = [(r, r["changes"].get(run) or {}) for r in panel["alternatives"] if not _few(panel, r, run)]
+        sure = sorted(((_size(panel, r, c), r) for r, c in its if c.get("clear") and c["change"]), key=lambda x: -x[0])
+        found += [(size, panel, r) for size, r in sure[:EACH]]
+    found.sort(key=lambda x: (x[1]["value"] != "share", -x[0]))
+    return [(panel, r) for _, panel, r in found[:CHANGES]]
+
+
+def _size(panel: Mapping, row: Mapping, change: Mapping) -> float:
+    was = row["values"].get("")
+    return abs(change["change"]) if panel["value"] == "share" else abs(change["change"] / was) if was else 0.0
+
+
+# ---------------------------------------------------------------------- what the chart draws
+def _part(title: str, rows: Sequence[tuple[str, Mapping, Mapping]], run: str) -> dict:
+    """Some rows under a title, all of them shares or none."""
+    kind = "changes" if run else "tiles"
+    unit = "points" if rows and rows[0][1]["value"] == "share" else "%"
+    return {
+        "title": title,
+        "kind": kind,
+        "unit": unit,
+        "rows": [{"label": n, **_number_of(p, r, run).drawn} for n, p, r in rows],
+    }
+
+
+def _whole(panel: Mapping, run: str) -> dict:
+    """One table: its groups first, then its rows, those that count most."""
+    groups = [g for g in panel["groups"] if not _few(panel, g, run)]
+    rows = [r for r in panel["alternatives"] if not _few(panel, r, run) and any(r["values"].get(n) for n in {"", run})]
+    if not panel["bins"] and not panel["clock"]:  # hours and miles keep their order
+        rows.sort(key=lambda r: -max(abs(x) for x in (r["values"].get(n) for n in {"", run}) if x is not None))
+    drawn = [(_name(panel, r) or _title(panel), panel, r) for r in (*groups, *rows[:TABLE])]
+    part: dict = _part(_title(panel), drawn, run) | {"kind": "changes" if run else "values"}
+    if groups and rows:
+        part["rows"][len(groups)]["apart"] = True
+    left = len(rows) - len(rows[:TABLE]) + int(panel["more"] or 0)
+    return part | {"more": f"and {left} smaller ones" if left else ""}
+
+
+# ---------------------------------------------------------------------- a number
+@dataclass(frozen=True)
+class _Number:
+    """A number of one run, or of two: as words, and as chart.html draws it."""
+
+    said: str
+    drawn: dict
+
+
+def _number_of(panel: Mapping, row: Mapping, run: str) -> _Number:
+    """went from 4.0% to 11.6% (+7.6 points, range +6.9 to +8.3)"""
+    share, whole = panel["value"] == "share", bool(panel["whole"])
+    was, now = row["values"].get(""), row["values"].get(run)
+    if not run:
+        text = _number(was, share, whole)
+        return _Number(text, {"now": text, "x": was})
+    texts = {"was": _number(was, share, whole), "now": _number(now, share, whole)}
+    if not isinstance(was, (int, float)) or not isinstance(now, (int, float)):
+        return _Number(f"{texts['was']} before, {texts['now']} now", {**texts, "by": "", "x": None})
+    change = row["changes"].get(run) or {}
+    low, high, clear = change.get("low"), change.get("high"), bool(change.get("clear"))
+    if not share and not was:  # no percent of nothing
+        return _Number(
+            f"went from {texts['was']} to {texts['now']}",
+            {**texts, "by": "new" if now else "same", "x": None if now else 0},
+        )
+    times = 100 if share else 100 / abs(was)
+    x, ends = times * (now - was), None if low is None or high is None else (times * low, times * high)
+    unit = " points" if share else "%"
+    said = _signed(x) + unit
+    drawn: dict = {**texts, "by": _signed(x) + ("" if share else "%"), "x": x}
+    if ends is not None and not share and ends[0] < -100 and not clear:  # nothing falls by more than all of it
+        text = (
+            f"went from {texts['was']} to {texts['now']}, too few to say more"
+            if was != now
+            else f"stayed at {texts['now']}"
+        )
+        return _Number(text, {**texts, "by": "too few", "x": None})
+    if ends is not None:
+        each = "" if share else "%"
+        said += f", range {_signed(ends[0])}{each} to {_signed(ends[1])}{each}" + (
+            "" if clear else "; it could be chance"
+        )
+        between = f"{_signed(ends[0])} to {_signed(ends[1])}{unit}"
+        drawn |= {"low": ends[0], "high": ends[1], "clear": clear, "range": between}
+    if was == now:
+        return _Number(f"stayed at {texts['now']}", drawn)
+    return _Number(f"went from {texts['was']} to {texts['now']} ({said})", drawn)
+
+
+def _number(x: object, share: bool, whole: bool) -> str:
+    if not isinstance(x, (int, float)):
+        return "nothing" if x is None else str(x)
+    if share:
+        return f"{100 * x:.1f}%"
+    a = abs(x)
+    return f"{x:,.{0 if whole or a >= 1000 or not x else 1 if a >= 100 else 2 if a >= 1 else 3}f}"
+
+
+def _signed(x: float) -> str:
+    """With its sign, and enough digits that a change is not said as 0.0."""
+    a = abs(x)
+    digits = 0 if a >= 100 or not a else 1 if a >= 0.05 else 2 if a >= 0.005 else min(5, -math.floor(math.log10(a)))
+    return f"{x:+,.{digits}f}".replace("-", "\u2212") if a else "0"

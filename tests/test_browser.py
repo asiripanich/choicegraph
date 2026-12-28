@@ -12,6 +12,7 @@ import threading
 import zlib
 from contextlib import contextmanager, suppress
 from datetime import datetime
+from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import quote, urlencode
@@ -4455,3 +4456,42 @@ def test_the_project_against_an_activitysim_run_names_the_model_and_the_term(imp
     page.get_by_role("row", name="b_size[alt] * chooser.size").first.get_by_text("0.7 × ").wait_for()
     page.get_by_role("button", name="Open the model").click()
     page.get_by_text("Click any number").wait_for()
+
+
+# ---------------------------------------------------------------------- the chart that `choicegraph mcp` sends to a chat app
+def test_the_chart_in_a_chat_is_drawn_from_what_the_app_hands_it(page):
+    """As the MCP Apps extension has it: the chart greets the app that holds it, gets the answer of the tool, and says how high it is."""
+    html = (files("choicegraph.chat") / "chart.html").read_text(encoding="utf-8")
+    change = {
+        "was": "4.0%",
+        "now": "11.6%",
+        "by": "+7.6",
+        "x": 7.6,
+        "low": 6.9,
+        "high": 8.3,
+        "range": "+6.9 to +8.3 points",
+    }
+    rows = [
+        {"label": "Bike", **change, "clear": True},
+        {"label": "<b>Bus</b>", **change, "x": -0.1, "low": -1, "clear": False},
+    ]
+    part = {"title": "Tours by mode", "kind": "changes", "unit": "points", "rows": rows}
+    chart = {"title": "dearer beside base", "about": "300 households", "run": "dearer", "base": "base", "parts": [part]}
+    page.set_content("<iframe style='width: 100%'></iframe>")
+    page.evaluate(
+        """([html, chart]) => {
+          const frame = document.querySelector("iframe"), tell = (m) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...m }, "*");
+          addEventListener("message", ({ data }) => {
+            if (data.method === "ui/initialize") tell({ id: data.id, result: { hostContext: { theme: "dark" } } });
+            if (data.method === "ui/notifications/initialized") tell({ method: "ui/notifications/tool-result", params: { structuredContent: chart } });
+            if (data.method === "ui/notifications/size-changed") frame.height = data.params.height;
+          });
+          frame.srcdoc = html;
+        }""",
+        [html, chart],
+    )
+    inside = page.frame_locator("iframe")
+    inside.locator("html[data-theme=dark] h1:text-is('dearer beside base')").wait_for()
+    assert inside.locator("tbody tr:not(.axis) td:first-child").all_inner_texts() == ["Bike", "<b>Bus</b>"]
+    assert inside.locator("td.track circle").count() == 2
+    page.wait_for_function("document.querySelector('iframe').height > 150")

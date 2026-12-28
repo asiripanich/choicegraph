@@ -53,9 +53,8 @@ uv run choicegraph calibrate day $P --sample 20000    # once more with --accept 
 | [days.py](days.py) | tells each day of the survey as activities, and writes the shares that the planner draws from |
 | [packages/tasha/models](packages/tasha/models) | the four new models, each with its coefficients: [own_activities](packages/tasha/models/own_activities.yaml), [activity_place](packages/tasha/models/activity_place.yaml), [take](packages/tasha/models/take.yaml) (what a tour takes from home) and [trip_way](packages/tasha/models/trip_way.yaml) (each trip without a car) |
 | [day.py](packages/tasha/day.py) | puts activities into a day |
-| [cars.py](packages/tasha/cars.py) | shares the cars of a home |
 | [household.py](packages/tasha/household.py) | lifts, and the clock |
-| [steps.py](packages/tasha/steps.py) | the steps of a run, which call the three above |
+| [steps.py](packages/tasha/steps.py) | the steps of a run, which call the two above, and share the cars of a home as [the ActivitySim extension](../../../docs/extensions/activitysim/household-cars.md) does |
 | [same_way.py](same_way.py) | fits how much of their luck the trips of one tour share |
 | [targets.py](targets.py), [compare.py](compare.py) | what it is calibrated to, and how close it comes to the survey |
 

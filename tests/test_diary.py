@@ -33,7 +33,7 @@ from day_project import (
     trips_alone,
     wrong_with,
 )
-from projects import write_project
+from projects import rewrite, write_project
 
 MINUTES = "      minutes: skim('MINUTES', 'ALL', origin, destination)\n"
 
@@ -223,6 +223,24 @@ def check_the_cars_away(day: Day) -> None:
         away = sum(a <= minute < b for a, b in spans)
         assert next((n for a, b, n in day.out if a <= minute < b), 0) == away, minute
     assert all(n > 0 for *_, n in day.out)
+
+
+def test_a_car_is_back_before_somebody_else_takes_it(folder):
+    """Where the tours say that they share one (`car`): the shopping leaves in the hour in which the worker comes home."""
+
+    def day(name: str, car: str) -> Day:
+        links = "      parent_tour: {to: tours, missing: ok}\n"
+        run = another(folder, name, entities=(links, f"{links}    derived:\n      car: {car}\n"))
+        rewrite(run / "state/world/entity/trips.parquet", lambda df: df.with_columns(depart=later(df["depart"].dtype)))
+        return day_of(OpenRun(run), FAMILY)
+
+    def later(as_: pl.DataType) -> pl.Expr:
+        trip = pl.col("trip_id")
+        return pl.when(trip == 7201).then(17).when(trip == 7202).then(18).otherwise("depart").cast(as_)
+
+    two, one = day("two", "where(tour_id == 720, 2, 1)"), day("one", "where(tour_category == 'atwork', 0, 1)")
+    assert at(two, 7201).leave < at(two, 7103).arrive  # each with a car of their own
+    assert at(one, 7201).leave >= at(one, 7103).arrive + STAY and wrong_with(one) == []
 
 
 def test_a_household_read_on_its_own_is_that_of_the_whole_run(folder, run):
