@@ -115,7 +115,79 @@ vary:
 
 ## Brisbane: a forecast with its range
 
-BRISBANE
+What if every bus, train, tram and ferry in [Brisbane](https://cg.amarin.dev/stable/brisbane.html) were 20% quicker? `WALK_TRANSIT` is a trip by one of them with a walk to the stop:
+
+```console
+$ choicegraph compare faster_transit
+faster_transit beside base
+
+                                      base  faster_transit              change               range
+
+trips_by_mode (share)
+  BIKE                                1.4%            1.4%           -0.03 pts  -0.05 to -0.01 pts  
+  DRIVEALONE                         45.4%           44.7%            -0.8 pts    -0.9 to -0.7 pts  
+  KISS_RIDE                           0.6%            0.7%            +0.1 pts    +0.1 to +0.2 pts  
+  PARK_RIDE                           1.3%            1.6%            +0.2 pts    +0.2 to +0.3 pts  
+  SHARED2                            22.9%           22.7%            -0.2 pts    -0.3 to -0.2 pts  
+  SHARED3                            15.7%           15.6%            -0.1 pts    -0.2 to -0.1 pts  
+  WALK                                8.2%            8.2%           -0.03 pts   -0.1 to +0.01 pts ?
+  WALK_TRANSIT                        3.1%            3.9%            +0.8 pts    +0.7 to +0.9 pts  
+  and 2 rows that changed less
+```
+
+Chance hardly matters here: +0.7 to +0.9 points. For the other two doubts, the example has a study, ready to run:
+
+```console
+$ choicegraph study how_sure examples/brisbane/calibrated --sample 20000
+```
+
+
+**What we can say.** Faster transit adds 0.7 to 0.9 points in 90 of 100 draws, and adds in every one of them. How many use transit at all is much less sure: 2.4% to
+3.8% of all trips. Many doubts are the same with and without the scenario, so they drop out of the change.
+
+**What it varies.** All 1,295 numbers that were [estimated](https://cg.amarin.dev/stable/brisbane-estimates.html), by the errors of the survey, and the times of cars and of transit by up to 10% each.
+**The 10% is our guess**: nobody has measured how far off those times are. The people, the jobs and the prices stay as they are, and count as certain.
+
+**What it costs.** 60 draws, each with and without the scenario, took 11 minutes for 20,000 households, with four runs at once of 0.4 GB each.
+
+<details>
+<summary>All that the study prints</summary>
+
+```console
+                        project   90 in 100 runs lie between   moved most by
+trips_by_mode (share)
+  DRIVEALONE              0.454   0.446 and 0.460              transit times 53%, estimated coefficients 38%
+  SHARED2                0.2292   0.2239 and 0.2323            estimated coefficients 65%, transit times 25%
+  SHARED3                0.1570   0.1532 and 0.1606            estimated coefficients 89%, transit times 11%
+  WALK                   0.0824   0.0792 and 0.0870            estimated coefficients 73%, car times 27%
+  WALK_TRANSIT            0.031   0.024 and 0.038              transit times 68%, estimated coefficients 31%
+  BIKE                   0.0139   0.0125 and 0.0153            estimated coefficients 100%
+  and 4 more
+days_at_home (share)
+  No_Telecommute          0.703   0.697 and 0.708              estimated coefficients 99%
+  2_days_week            0.1075   0.1035 and 0.1120            estimated coefficients 100%
+  1_day_week             0.0850   0.0811 and 0.0892            estimated coefficients 95%
+  3_days_week            0.0652   0.0616 and 0.0688            estimated coefficients 100%
+  4_days_week            0.0397   0.0378 and 0.0428            estimated coefficients 96%
+more tables: 3 more by name and 13 by zone, by hour or by two columns; every table is in ranges/
+2 of 495 results are the same in every run, and are left out
+
+faster_transit beside the base, same draws
+                         project   90 in 100 runs lie between                           moved most by
+trips_by_mode (share)
+  WALK_TRANSIT           +0.0082   +0.0073 and +0.0095          up in 60 of 60 runs     estimated coefficients 60%, transit times 33%
+  DRIVEALONE             -0.0079   -0.0081 and -0.0064          down in 60 of 60 runs   estimated coefficients 67%, transit times 31%
+  SHARED2                -0.0021   -0.0028 and -0.0018          down in 60 of 60 runs   estimated coefficients 84%, transit times 11%
+  PARK_RIDE             +0.00212   +0.00165 and +0.00243        up in 60 of 60 runs     estimated coefficients 100%
+  SHARED3               -0.00111   -0.00160 and -0.00090        down in 60 of 60 runs   estimated coefficients 100%
+  KISS_RIDE             +0.00138   +0.00079 and +0.00129        up in 60 of 60 runs     estimated coefficients 87%, transit times 10%
+  and 4 more
+4 of 495 results do not change in any run, and are left out
+
+the results as a page: /root/scratch/bne/calibrated/runs/how_sure/report.html
+```
+
+</details>
 
 ## The model itself, in no range
 

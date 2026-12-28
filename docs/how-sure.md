@@ -91,7 +91,40 @@ vary:
 
 ## Brisbane: a forecast with its range
 
-BRISBANE
+What if every bus, train, tram and ferry in [Brisbane](brisbane.md) were 20% quicker? `WALK_TRANSIT` is a trip by one of them with a walk to the stop:
+
+```{literalinclude} compare_output/brisbane.txt
+:language: console
+:class: cg-wide
+```
+
+Chance hardly matters here: +0.7 to +0.9 points. For the other two doubts, the example has a study, ready to run:
+
+```console
+$ choicegraph study how_sure examples/brisbane/calibrated --sample 20000
+```
+
+```{raw} html
+:file: _generated/showcase/study-brisbane.html
+```
+
+**What we can say.** Faster transit adds 0.7 to 0.9 points in 90 of 100 draws, and adds in every one of them. How many use transit at all is much less sure: 2.4% to
+3.8% of all trips. Many doubts are the same with and without the scenario, so they drop out of the change.
+
+**What it varies.** All 1,295 numbers that were [estimated](brisbane-estimates.md), by the errors of the survey, and the times of cars and of transit by up to 10% each.
+**The 10% is our guess**: nobody has measured how far off those times are. The people, the jobs and the prices stay as they are, and count as certain.
+
+**What it costs.** 60 draws, each with and without the scenario, took 11 minutes for 20,000 households, with four runs at once of 0.4 GB each.
+
+<details>
+<summary>All that the study prints</summary>
+
+```{literalinclude} study_output/brisbane.txt
+:language: console
+:class: cg-wide
+```
+
+</details>
 
 ## The model itself, in no range
 
