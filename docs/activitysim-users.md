@@ -56,7 +56,7 @@ configs folder into a project and lists what it could not convert.
 
 ## What is the same
 
-- **The models.** Every ActivitySim 1.6 model of prototype_mtc runs. On its 5,000 households, 336 of 377
+- **The models.** Every ActivitySim 1.6 model of prototype_mtc runs. On its 5,000 households, 342 of 377
   summaries are within two standard errors of ActivitySim's over 40 seeds
   ([parity](parity.md)). The MTC and SANDAG starters
   use ActivitySim's own specs and coefficients.
