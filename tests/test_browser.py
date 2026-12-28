@@ -28,6 +28,7 @@ import day_project
 import filecity
 import network_runs
 import toll_city
+from activitysim_configs import make_configs
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.dashboard.board import Board
@@ -955,6 +956,29 @@ def test_the_form_of_a_run_says_what_it_would_do_before_it_does(app, page, city)
     sees(page, "choicegraph run . --sample 25% --seeds 3 --checkpoint all", ".r-cmd")
 
 
+def test_a_click_on_start_waits_while_an_edit_is_looked_at(app, page, city):
+    """After an edit the server is asked again what a run would do. That is held here, as long as a click takes."""
+    go(page, app, "run")
+    sees(page, "choicegraph run . --name run-2", ".r-cmd")
+    page.evaluate("""() => { const f = fetch; window.held = []; window.fetch = async (u, o) => {
+        if (o && o.body && JSON.parse(o.body).dry) await new Promise((go) => held.push(go));
+        return f(u, o); }; }""")
+    edit = city / "packages/travel/models/tour_mode.csv"
+    first, start = edit.read_text(encoding="utf-8"), page.get_by_role("button", name="Start the run")
+    for cost in ("-0.8", "-0.9"):
+        edit.write_text(first.replace("b_cost,,-0.35", f"b_cost,,{cost}"), encoding="utf-8")
+        page.wait_for_function("held.length === 1")
+        start.click(force=True)  # else Playwright itself would wait for the button
+        if cost == "-0.8":  # the form is changed after the click: nothing starts by itself
+            page.get_by_label("Households").fill("300")
+            page.wait_for_function("held.length === 2")
+        page.evaluate("held.splice(0).forEach((go) => go())")
+        if cost == "-0.8":
+            sees(page, "--sample 300", ".r-cmd")
+            assert not (city / "runs/run-2").exists()
+    page.get_by_role("heading", name="run-2 finished").wait_for(timeout=90 * SECONDS)
+
+
 def test_after_an_edit_only_what_changed_runs_again_and_stands_beside_the_run_it_came_from(app, page, city):
     go(page, app, "run")
     changed = page.get_by_role("radio", name=re.compile("^Only what changed"))
@@ -1335,6 +1359,58 @@ def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_m
     page.get_by_role("textbox", name="Written like").fill("cars == 0")
     page.get_by_role("button", name="Apply filter").click()
     sees(page, f"{tours.filter(pl.col('cars') == 0).height} tours kept")
+
+
+def test_the_first_page_imports_a_project_and_opens_another(tmp_path, page, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    copy_city(tmp_path / "city")
+    make_configs(tmp_path / "asim" / "configs")
+    server = App(tmp_path, 0, token="t0ken")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    page.goto(server.url)
+    page.get_by_text("Projects that you open are listed here").wait_for()
+    asim = page.get_by_role("form", name="From ActivitySim")
+    asim.get_by_role("button", name="Browse: Configs folder").click()
+    use = asim.get_by_role("button", name="Use this folder")
+    asim.get_by_role("button", name="asim", exact=True).click()
+    asim.get_by_text("This folder has no settings.yaml").wait_for()
+    assert use.is_disabled()
+    asim.get_by_role("button", name="configs ActivitySim configs").click()
+    use.and_(page.locator(":enabled")).click()
+    picked = asim.get_by_label("Configs folder", exact=True).input_value()
+    assert Path(picked).expanduser() == tmp_path / "asim" / "configs"
+    assert asim.get_by_role("alert").count() == 0  # a click on a folder sends nothing
+    asim.get_by_label("Name").fill("ours")
+    asim.get_by_role("button", name="Import it").click()
+    made = page.get_by_role("region", name="ours is made")
+    made.get_by_text("1 row left to write by hand").wait_for()
+    made.get_by_text("@df.age.rank()").wait_for()
+    made.get_by_role("link", name="Open the project").click()
+    page.get_by_text("Before a run").wait_for()
+    assert page.title() == "ours · choicegraph"
+
+    page.get_by_role("link", name="Projects").click()
+    page.get_by_role("button", name="ours today").wait_for()
+    page.get_by_role("button", name="Another folder…").click()
+    page.get_by_role("button", name="city project").click()
+    page.get_by_role("button", name="Open this project").click()
+    page.get_by_text("✓ Every step fits").wait_for()
+    page.go_back()
+    page.get_by_role("button", name="Take ours off this list").click()
+    page.get_by_role("button", name="ours today").wait_for(state="hidden")
+
+    mine = page.get_by_role("form", name="From a starter")
+    mine.get_by_role("button", name="A project of mine").click()
+    mine.get_by_label("Project", exact=True).fill("city")
+    mine.get_by_label("Name").fill("city")
+    mine.get_by_role("button", name="Make it").click()
+    mine.get_by_role("alert").get_by_text("already exists").wait_for()
+    mine.get_by_label("Name").fill("tram_city")
+    mine.get_by_role("button", name="Make it").click()
+    page.get_by_text("extends ../city").wait_for()
+    assert "extends: ../city" in (tmp_path / "tram_city/project.yaml").read_text()
+    server.shutdown()
+    server.server_close()
 
 
 def test_what_people_could_choose_beside_what_they_chose(app, page, city):
@@ -3375,6 +3451,7 @@ def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
 
     go(page, shaped, address("base", WORKERS))
     sees(page, CREDIT, ".zm-credit")
+    assert page.locator("header").bounding_box()["height"] < 80  # the name of the project, and the tabs under it
     in_sight(page.get_by_role("button", name="Zoom in"))
     in_sight(page.get_by_role("slider", name="Time of day"))
     fits()

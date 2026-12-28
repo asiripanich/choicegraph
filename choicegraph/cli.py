@@ -793,7 +793,11 @@ def add_ui(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "ui", help="open the project in a local browser app: the run order, each model's utilities and coefficients"
     )
-    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument(
+        "project",
+        nargs="?",
+        help="project folder (default: the project this folder is in; where there is none, a page to open or make one)",
+    )
     p.add_argument("--port", type=int, default=0, help="the port on 127.0.0.1 (default: a free one)")
     p.add_argument("--no-open", action="store_true", help="print the address but do not open a browser")
     p.add_argument("--flow", help="the flow of run: to show, by name (default: the first one in project.yaml)")
@@ -1613,9 +1617,9 @@ def _find_project(args) -> None:
     if not left_out or args.command in ("list", "compare", "status", "skills") or getattr(args, "resume_from", None):
         return
     found = runs.find_project()
-    if found is None:
+    if found is None and args.command != "ui":  # the app opens on its first page, where a project is picked or made
         raise SpecError("no project folder given, and no project.yaml in this folder or above")
-    args.project = str(found)
+    args.project = found and str(found)
 
 
 class _Parser(argparse.ArgumentParser):
