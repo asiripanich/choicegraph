@@ -224,8 +224,7 @@ def inputs(
     combination of periods among them, with the pairs it covers (positions in row).
     via: the zone each pair goes through, in place of the chooser's own od.via.
 
-    Raises NotPlanned when a value turns out to be text, or the skims are not plain
-    matrices (two zone levels)."""
+    Raises NotPlanned when a value turns out to be text."""
     spec: ChoiceModel = compiled.spec
     varying = spec.od.get(plan.varies)
     if varying is None:
@@ -318,11 +317,9 @@ def _arrays(
     via: pl.Series | None = None,
 ) -> LogsumInputs:
     """The arrays of all the pairs, but for the skims, which differ by period."""
-    from ..twozone import TwoZoneSkims
-
     n, skims, varying = bound.n, bound.ctx.skims, bound.spec.od.get(plan.varies)
-    if isinstance(skims, TwoZoneSkims) or (plan.legs and skims is None):
-        raise NotPlanned("the skims are not whole matrices")
+    if plan.legs and skims is None:
+        raise NotPlanned("the data has no skims")
 
     row_values = as_columns(plan.rows, lambda tree: bound.eval(tree, False), n)
     zone_values = np.empty((len(zone_ids), 0))

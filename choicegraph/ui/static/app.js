@@ -10,6 +10,7 @@ import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
 import { writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
+import { AgainstPage } from "./against.js";
 import { ArrangePage, isRun } from "./arrange.js";
 import { FindPage } from "./find.js";
 import { ExplainScreen } from "./households.js";
@@ -30,7 +31,7 @@ import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
 // #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate;
-// #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #results?... (compare-state.js),
+// #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #results?... (compare-state.js), #against and #against/MODEL (against.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // #explain/RUN/model/MODEL/OPTION (whole-model.js),
 // or a step: #package.step or #package.step|its file
@@ -50,6 +51,7 @@ function placeFromHash() {
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
   if (head === "calibration" || head === "estimation" || head === "summary") return { screen: head, name: run || "" };
+  if (head === "against") return { screen: head, model: run || "" };
   if (head === "explain" && part === WHOLE) return readWhole(run, n, choice, query);
   if (head === "explain") return { screen: "explain", run: run || "", id: part || "", n: Number(n) || 0, choice: choice || "" };
   const [id, file] = parts.join("/").split("|");
@@ -79,7 +81,7 @@ function idleWords(step, tab, loop, run, add) {
   if (tab !== "table" && tab !== "nests") return "No changes. Press Edit beside a formula to change it.";
   if (sheet && sheet.shape === "fixed") return `No changes. This part is read only here: it is written in ${model.file}.`;
   if (tab === "nests") return "No changes. Click a scale to edit it, or a nest to move it.";
-  return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number to edit it.";
+  return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number or formula to edit it.";
 }
 
 function App() {
@@ -304,7 +306,7 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} summary=${(name) => visit(setUpAddress("summary", name))}
-    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }}
+    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }} against=${OTHERS && order.steps.some((s) => s.package === "activitysim") ? () => visit("against") : null}
     edits=${{ post: settingEdit }} />`);
   if (place.screen === "explain" && place.whole) return frame(html`<${WholeModel} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} toMethod=${() => visit("project/run")} signature=${signature} />`);
   if (place.screen === "explain") return frame(html`<${ExplainScreen} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
@@ -316,16 +318,17 @@ function App() {
     go=${(name) => visit(name === null ? "run/estimate" : setUpAddress("estimation", name))} runs=${(scenario) => { setForm({ ...form, things: [`scenario/${scenario}`], name: "", from: "", asked: true }); visit("run"); }} />`);
   if (place.screen === "summary") return frame(html`<${SummaryPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(setUpAddress("summary", name))} see=${(run, name) => visit(`${resultsAddress(run)}${name ? `&open=${name}` : ""}`)} />`);
+  if (place.screen === "against") return frame(html`<${AgainstPage} model=${place.model} steps=${order.steps} signature=${signature} open=${open} see=${(name) => visit(setUpAddress("against", name))} back=${() => visit("results")} />`);
   const unread = project.error;
   const notices = html`${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}`;
-  const bar = (group, idle) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
+  const bar = (group, idle, says) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} says=${says} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
   const runColumn = (c) => { setForm({ ...form, things: [`${c.kind}/${c.name}`], name: "", from: "", asked: true }); visit("run"); };  // a scenario or a study
   if (place.screen === "scenarios" && place.finds) return frame(html`<${FindPage} name=${place.name} reads=${reads} post=${settingEdit} notices=${notices} run=${(name) => runColumn({ kind: "scenario", name })}
     go=${(name) => visit(name === null ? "scenarios" : findAddress(name))} toRuns=${() => visit("run")} />`);
   if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${runColumn}
-    find=${(name) => visit(findAddress(name))} report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${bar(null, "No changes. Type in a cell to change what a scenario says.")} />`);
+    find=${(name) => visit(findAddress(name))} report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${(says) => bar(null, "No changes. Type in a cell to change what a scenario says.", says)} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   return frame(html`<div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />
@@ -346,7 +349,7 @@ function App() {
 }
 
 function Top({ project, problems, screen, setScreen, open, stopped }) {
-  const under = { calibration: "run", estimation: "run", summary: "results" }[screen] || screen;  // where its way in is
+  const under = { calibration: "run", estimation: "run", summary: "results", against: "results" }[screen] || screen;  // where its way in is
   const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>

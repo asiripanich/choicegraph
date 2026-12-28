@@ -118,11 +118,19 @@ On 3,000 households, 22 of the 23 models compared chose the same as ActivitySim 
 because of a fault of ActivitySim's. The destination models and the four university models were not compared.
 [How it is compared](../import-check.md).
 
+## With 100,000 households
+
+```{include} ../_generated/showcase/asim-model-semcog-larger.md
+```
+
+Two steps take 32 of the 39 minutes. `accessibility` adds up the jobs that each of the 28,637 small zones can reach in all the others.
+`trip_destination` computes utilities for all of them too, not for the large zones first, since its sample reads the bike distance between
+small zones.
+
 ## What it is not
 
-- It is a small cut of the region: 184 small zones and 19,548 households. Its numbers say nothing about Ann Arbor or Southeast
+- This page's run is a small cut of the region: 184 small zones and 19,548 households. Its numbers say nothing about Ann Arbor or Southeast
   Michigan.
 - It has no university models, so where students go to class and park is simpler than in the agency's model.
-- The full model has 2,899 zones. ActivitySim's
-  [list of examples](https://github.com/ActivitySim/activitysim/blob/v1.6.0/activitysim/examples/example_manifest.yaml) says where
-  its data is, under `production_semcog_full`. It was not tried here.
+- The larger data lacks two matrices that the model reads, so `build.py` makes them: `COUNTY` from the land use, and `DIST` from
+  the distance by car at night, which is close to it but not the same.

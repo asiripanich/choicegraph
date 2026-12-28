@@ -6,12 +6,52 @@
 This page is about the models of [the browser app](ui.md), whose first page shows how to read one, and change its numbers and terms.
 
 
-## Formulas
+## Write a formula
 
-![The rule of WALK open in its editor on the Availability tab, with the names that fit what is typed](https://cg.amarin.dev/stable/_images/ui-formula.png)
 
-**Edit**, beside a formula on **Availability**, **Prepared columns** or **Attributes**, opens the editor that terms have. The columns, level of service,
-constants and functions that fit show as you type.
+![A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, each with a colour for every option, and beside it the values of the first](https://cg.amarin.dev/stable/_images/ui-formula.png)
+
+Click a formula and type. A list shows what fits, with what each name is and the values it can have, and a name that is done turns into a pill. Terms, rules of
+**Availability**, **Prepared columns** and **Attributes** are all written this way.
+
+| Type | The list has |
+|---|---|
+| `p.` | the numbers of the model, each with its values |
+| `hh.`, `person.`, `tour.` | what is known of the household, the person or the tour |
+| `workers`, or `work` | every name with that word, whosever data it is |
+| `ptype ==` | the values it can have, with what each code means |
+| `p.new_name` | a number that is made for you, at 0 |
+
+- **Enter** takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and **Esc** drops what you wrote.
+- **Short names are for typing.** `hh.num_workers` goes into the file by its long name, such as `chooser.num_workers` where a household chooses.
+- **A term without a number gets one of its own** in front: at 0, so nothing changes until you give it a value, and for each option when the rest of
+  the term is the same for all of them.
+- **A slip of the pen** is underlined, and the line below says what it may be: *There is no hh.num_wrkers. Did you mean workers?*
+- **The name of a term** stands over its formula. Type in it, or put a `#` and the name after the formula.
+
+<details>
+<summary>All the keys</summary>
+
+| Key | Does |
+|---|---|
+| ↑ and ↓ | move in the list |
+| Enter or Tab | take the marked line, or save |
+| ← and → | step over a name as over one letter |
+| Backspace | take out the sign before the caret, or open the name there to type it again |
+| Home and End | go to an end of the formula |
+| Ctrl+A, then Ctrl+C | copy all of it, as the file has it. A formula that you paste turns into pills |
+| Ctrl+Z | take back the last step |
+| Ctrl+Space | open the list again after Esc has closed it |
+| Ctrl+Enter | save, whatever is said of a name |
+| F2, on the name of a term | write its formula |
+
+</details>
+
+On a phone, a formula has a page of its own, with keys for `p.`, `hh.`, `×` and brackets over the keyboard.
+
+![Three phone screens: the list while a name is typed, what can come after it, and the new term in the table with its number at 0](https://cg.amarin.dev/stable/_images/ui-formula-phone.png)
+
+### Rules, attributes and prepared columns
 
 - **Add a rule**, **Add an attribute** or **Add a column** at the top of the tab. Say which options it holds for: one, a group of them, or every option.
 - **Limit who makes this choice** keeps the step to the choosers that a formula is true for.

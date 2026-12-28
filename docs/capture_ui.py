@@ -1,5 +1,5 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md and
-docs/ui-whole-model.md show (docs/ui*.png but those of the Results tab: docs/capture_compare.py takes most of them).
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
+docs/ui-whole-model.md and docs/import-check.md show (docs/ui*.png but those of the Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
@@ -20,6 +20,7 @@ import sys
 import tempfile
 import threading
 import time
+from base64 import b64encode
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,6 +34,7 @@ from choicegraph.ui.workspace import Workspace
 LOOP = Path(__file__).parent.parent / "examples" / "mtc_small"
 MODELS = LOOP.parent.parent / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
 CONFIGS = LOOP.parent.parent / "tests/data/asim_configs/prototype_mtc"
+SLICE = LOOP.parent.parent / "tests/data/mtc"
 SPEC = MODELS / "atwork_subtour_destination.yaml"
 TO_THE_TOP = "e => { e.style.scrollMarginTop = '52px'; e.scrollIntoView({block: 'start'}); }"  # under the table's head
 
@@ -53,8 +55,8 @@ def new(folder: Path, name: str, data: Path, settings: str = "sample: 200\n") ->
 
 
 class Camera:
-    def __init__(self, page: Page, out: Path):
-        self.page, self.out, self.address = page, out, ""
+    def __init__(self, page: Page, out: Path, width: int = 1360):
+        self.page, self.out, self.width, self.address = page, out, width, ""
 
     def serve(self, project: Path) -> Workspace:
         workspace = Workspace(project)
@@ -64,15 +66,27 @@ class Camera:
         return workspace
 
     def go(self, place: str, height: int = 820) -> None:
-        self.page.set_viewport_size({"width": 1360, "height": height})
+        self.page.set_viewport_size({"width": self.width, "height": height})
         self.page.goto("about:blank")
         self.page.goto(self.address + place)
         self.page.get_by_text(re.compile("Every step fits|problems? found")).first.wait_for()
 
-    def shoot(self, name: str) -> None:
+    def screen(self) -> bytes:
         self.page.get_by_text(re.compile("^Checking")).first.wait_for(state="hidden")
         self.page.wait_for_timeout(700)  # colours and boxes fade in
-        self.page.screenshot(path=self.out / f"{name}.png")
+        return self.page.screenshot()
+
+    def shoot(self, name: str) -> None:
+        (self.out / f"{name}.png").write_bytes(self.screen())
+        print(name)
+
+    def side_by_side(self, name: str, screens: list[bytes]) -> None:
+        """One picture of several screens of a phone."""
+        images = "".join(f'<img src="data:image/png;base64,{b64encode(screen).decode()}">' for screen in screens)
+        look = f"body {{ margin: 0 }} div {{ display: flex; gap: 32px }} img {{ width: {self.width}px; outline: 1px solid #c9c7d1; outline-offset: -1px }}"
+        self.page.set_viewport_size({"width": len(screens) * (self.width + 32) - 32, "height": 800})
+        self.page.set_content(f"<style>{look}</style><div>{images}</div>")
+        self.page.locator("div").screenshot(path=self.out / f"{name}.png")
         print(name)
 
 
@@ -93,6 +107,7 @@ def models(camera: Camera) -> None:
     page.get_by_role("button", name=re.compile("^Travel time and cost")).click()
     page.get_by_role("button", name="ivt: show what it is", exact=True).click()
     page.get_by_role("button", name=re.compile("^Travel time and cost")).evaluate(TO_THE_TOP)
+    page.mouse.move(0, 0)  # what is under it now would show as pointed at
     camera.shoot("ui-names")
     camera.go("activitysim.tour_mode_choice", height=850)
     page.get_by_role("button", name=re.compile(r"^Nests")).click()
@@ -210,14 +225,12 @@ def settings(camera: Camera, project: Path) -> None:
 
 
 def formulas(camera: Camera) -> None:
-    """The rest of a spec with its editors open: a rule, and what is picked among the nests."""
+    """A formula that is written, and what is picked among the nests."""
     page = camera.page
-    camera.go("activitysim.tour_mode_choice", height=700)
-    page.get_by_role("button", name=re.compile("^Availability")).click()
-    page.get_by_role("button", name="Edit: When Walk is on offer").click()
-    page.locator(".sheet textarea").press("End")
-    page.keyboard.type(" and chooser.ag")
-    page.locator(".sheet textarea").evaluate(TO_THE_TOP)
+    camera.go("activitysim.auto_ownership")
+    page.locator('[data-term="3"] .pill').first.click()
+    page.keyboard.type("p.")
+    page.get_by_role("option").first.wait_for()
     camera.shoot("ui-formula")
     camera.go("activitysim.tour_mode_choice", height=850)
     page.get_by_role("button", name=re.compile("^Nests")).click()
@@ -318,6 +331,37 @@ def only_what_changed(camera: Camera, project: Path) -> None:
     page.get_by_text("Everything is back as it was").wait_for()
 
 
+def on_a_phone(camera: Camera, project: Path) -> None:
+    """A model, its steps and a run; and a term from the first letters of a name to its row in the table."""
+    page = camera.page
+    camera.serve(project)
+    screens = []
+    camera.go("activitysim.auto_ownership", height=780)
+    screens.append(camera.screen())
+    page.get_by_role("button", name=re.compile("^Steps")).click()
+    screens.append(camera.screen())
+    camera.go("results?base=base", height=780)
+    page.get_by_role("heading", name="Who and what to count").wait_for()
+    screens.append(camera.screen())
+    camera.side_by_side("_static/ui-phone", screens)
+    screens = []
+    camera.go("activitysim.auto_ownership", height=560)
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("wor")
+    page.get_by_role("option").first.wait_for()
+    screens.append(camera.screen())
+    page.get_by_role("option").first.click()
+    page.get_by_role("option", name="is 1 or more").wait_for()
+    screens.append(camera.screen())
+    page.get_by_role("option", name="is 1 or more").click()
+    page.get_by_label("Name of the term").fill("Somebody works")
+    page.get_by_role("button", name="Add", exact=True).click()
+    page.get_by_text("2 things changed").wait_for()
+    screens.append(camera.screen())
+    camera.side_by_side("_static/ui-formula-phone", screens)
+    page.goto("about:blank")
+
+
 def first_page(camera: Camera, home: Path) -> None:
     """The first page: the projects of this computer, and what an import says once it is done."""
     page = camera.page
@@ -349,6 +393,31 @@ def first_page(camera: Camera, home: Path) -> None:
             os.environ.pop(name) if value is None else os.environ.update({name: value})
 
 
+def against_activitysim(camera: Camera, folder: Path) -> None:
+    """The import of prototype_mtc against ActivitySim's run on the test data, with two digits of one coefficient swapped."""
+    page, project = camera.page, folder / "our_region"
+    folder.mkdir()
+    shutil.copytree(SLICE / "activitysim_run", folder / "activitysim_output")
+    command(folder, "import", "activitysim", str(CONFIGS), str(project)).wait()
+    (project / "inputs").mkdir()
+    for file in ("land_use.csv", "households.csv", "persons.csv", "skims.omx"):
+        shutil.copy(SLICE / file, project / "inputs" / file)
+    cars = project / "packages/activitysim/models/auto_ownership.csv"
+    cars.write_text(cars.read_text(encoding="utf-8").replace("1.1865", "1.8165"), encoding="utf-8")
+    camera.serve(project)
+    camera.go("against", height=760)
+    page.get_by_role("textbox", name="Output folder").fill("../activitysim_output")
+    page.get_by_role("button", name="Check", exact=True).click()
+    page.get_by_role("button", name="Check again").wait_for(timeout=120_000)
+    camera.shoot("ui-against")
+    page.get_by_role("button", name="auto_ownership_simulate").first.click()
+    page.get_by_role("button", name="See why the first ones differ").click()
+    why = page.get_by_role("group").first
+    why.wait_for(timeout=120_000)
+    page.wait_for_timeout(500)
+    why.screenshot(path=camera.out / "ui-against-model.png")
+
+
 def whole_model(camera: Camera, project: Path) -> None:
     """The Explain tab on a whole model: who drives alone and who does not, and what it takes for more of them to."""
     page = camera.page
@@ -365,7 +434,13 @@ skims:
   times:
     '*_TOTIVT': 0.8
 """
-PATIENT = """description: time on the way to work weighs less, as when people can work on the train
+DEARER_TOO = """description: and driving costs 25 cents a mile
+extends: faster_transit
+constants:
+  costPerMile: 25
+"""
+PATIENT = """description: and people can work on the train, so that a minute on it weighs less
+extends: faster_transit
 coefficients:
   tour_mode_choice:
     coef_ivt[work]: -0.01
@@ -373,23 +448,25 @@ coefficients:
 
 
 def scenarios(camera: Camera, project: Path) -> None:
-    """The Scenarios tab: three side by side, what a new row can be of, and the same on a phone."""
+    """The Scenarios tab: the tree of four, one of which was just changed, and what a new row can be of."""
     page = camera.page
     shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", "studies", ".choicegraph"))
-    (project / "scenarios/faster_transit.yaml").write_text(FASTER, encoding="utf-8")
-    (project / "scenarios/work_on_the_train.yaml").write_text(PATIENT, encoding="utf-8")
+    for name, text in {"faster_transit": FASTER, "faster_and_dearer": DEARER_TOO, "work_on_the_train": PATIENT}.items():
+        (project / f"scenarios/{name}.yaml").write_text(text, encoding="utf-8")
     camera.serve(project)
     camera.go("scenarios", height=640)
-    type_number(page, "coef_ivt[work] in work_on_the_train", "-0.008")
-    page.get_by_role("button", name="Undo coef_ivt[work] in work_on_the_train").wait_for()
+    type_number(page, "*_TOTIVT in faster_transit", "0.75")
+    page.get_by_text("faster_and_dearer and work_on_the_train follow.").wait_for()
     page.get_by_role("heading", name="Scenarios").click()
+    page.wait_for_timeout(1700)  # the band that changed is no longer lit
     camera.shoot("ui-scenarios")
     page.get_by_role("button", name="Change something else").click()
     page.get_by_role("button", name="A coefficient").click()
     page.get_by_label("The model").select_option("tour_mode_choice")
     page.get_by_label("Find", exact=True).fill("ivt")
     page.get_by_role("button", name=re.compile("^coef_ivt")).click()
-    page.set_viewport_size({"width": 1360, "height": 860})
+    page.set_viewport_size({"width": 1360, "height": 880})
+    page.mouse.move(0, 0)
     camera.shoot("ui-scenarios-add")
 
 
@@ -444,6 +521,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
 
         (folder / "you").mkdir()
         first_page(camera, folder / "you")
+        against_activitysim(camera, folder / "import")
         project = new(folder, "my_region", data)
         kept = (project / "inputs").rename(folder / "kept")
         camera.serve(project)
@@ -456,6 +534,8 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         edits(camera)
         settings(camera, project)
         only_what_changed(camera, project)
+        phone = browser.new_context(device_scale_factor=2, has_touch=True, is_mobile=True).new_page()
+        on_a_phone(Camera(phone, out, width=402), project)
         whole_model(camera, new(folder, "explained", data, "sample: 100%\nmethod: eet\n"))
         scenarios(camera, folder / "bay_area")
         runs(camera, folder / "mtc_small")
