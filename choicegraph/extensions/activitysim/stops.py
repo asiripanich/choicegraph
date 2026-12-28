@@ -203,7 +203,7 @@ def before(step, model, compiled) -> list[str]:
     """The trips as they were when each stop was chosen, for a call on its own: a trip starts where the stop before it
     ended, which the run has left there, and goes to the end of its leg."""
     p = plan(step, model, compiled)
-    if model.name not in step.project.log.models:
+    if model.name not in step.log.models:
         raise DataError(
             f"{p.where}: a stop starts where the stop before it ended, and this project has none yet. Run it past the step, "
             "or open a finished run with choicegraph.load(folder); a call on a project stopped before the step is not supported"
