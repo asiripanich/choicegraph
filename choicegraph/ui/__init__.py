@@ -28,5 +28,6 @@ is a face on it, and nothing can be done only in the app.
     calibrations.py the calibrations the project can run, and what each would do
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
     households.py one household of a run: its people's day and every choice behind it, in plain words (core.diary)
+    network.py    what the roads and the transit lines carry, on the map of the zones
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

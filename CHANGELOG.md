@@ -51,6 +51,13 @@ can change between releases, and no compatibility shims are kept.
   the labels of how long a stop lasts.
 - **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
   hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
+- **See what every road and every transit line carries, on a map.** The Results tab of the browser app has a new part, **Roads and transit**, for runs that assign their
+  trips: a road is as wide as its vehicles and as dark as it is full, a transit line as wide as its riders, at each time of day or over the whole day, in one run or as the change from
+  the base. Beside the map are the longest full stretches, the busiest lines or the largest changes, and a click on a road or a line gives its numbers in both runs
+  ([The roads and the transit lines, on a map](docs/ui-roads.md)).
+- **`map:` in `project.yaml` takes `nodes:`**, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
+  roads needs it, and no run reads it. A column `name` in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
+  network write both.
 - **Seventeen projects and policies to try on the whole Bay Area**: `examples/mtc_region/policies.py` writes them as scenarios (tolls, fares, a rail line, a closed bridge, more
   and fewer jobs), and `check_policies.py` sets each result beside what a planner would expect ([the cases](docs/bay-area.md#try-projects-and-policies-on-it)).
 - **`run --scenario` takes a list of any length.** Names of more than 255 letters in all stopped with `File name too long`.

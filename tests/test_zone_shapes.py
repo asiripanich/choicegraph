@@ -403,6 +403,18 @@ def test_lint_says_when_no_property_is_called_as_the_key_and_the_block_names_non
     assert not notes(root)
 
 
+def test_the_places_of_the_nodes_need_no_shapes(tmp_path):
+    root = project(tmp_path / "region", "map: {nodes: inputs/nodes.csv}\n")
+    given = ProjectDecl.load(root).zone_map
+    assert not given.places and given.nodes == root / "inputs/nodes.csv"
+    (note,) = notes(root)
+    assert "map: inputs/nodes.csv is not there, so `choicegraph ui` can't draw the roads and the transit lines" in note
+    (root / "inputs").mkdir()
+    (root / "inputs" / "nodes.csv").write_text("node,lon,lat\n1,10.0,50.0\n")
+    assert not notes(root)
+    assert ProjectDecl.load(child(tmp_path / "ours", root)).zone_map.nodes.resolve() == root / "inputs/nodes.csv"
+
+
 def test_a_file_in_the_home_of_nobody_is_not_there(tmp_path):
     (note,) = notes(project(tmp_path / "region", "map: {zones: ~nosuchuser/zones.geojson}\n"))
     # Windows has a folder for every name, and no word on whether somebody goes by it

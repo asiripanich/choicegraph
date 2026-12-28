@@ -55,6 +55,8 @@ On other pages:
 
 **[Where it changes, on a map](ui-map.md)**: see in which zones a scenario changes something.
 
+**[The roads and the transit lines, on a map](ui-roads.md)**: see what every road and line carries, and what a scenario changes there.
+
 ## Reading a model
 
 ```{raw} html
@@ -298,4 +300,5 @@ Then open the address it prints on your own machine.
 ui-run
 ui-results
 ui-map
+ui-roads
 ```
