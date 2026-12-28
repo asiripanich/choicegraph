@@ -7,6 +7,7 @@
     run          how every run goes, of project.yaml: the method, the seed, the households, the project's own options
     keep         what a run keeps beside its results: `save:` of project.yaml
     machine      local.yaml: what this computer gives a run, and where the big files are
+    tables/NAME  a table and what each of its columns holds (tables.py)
 
 `add` is what a group can get more of: the file, the path that a new name goes under, and what the boxes ask for. A
 setting that takes several forms (all, 1000, 10%, a list) is of the kind `ways`: a button for each form, and the box of the
@@ -31,7 +32,7 @@ from ..core.tables import constants
 from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
-from . import data_page, settings_changed
+from . import data_page, settings_changed, tables
 from .files import plain, read
 from .history import ORDER, _raw
 from .settings import GONE, STANDARD, held, is_whole, kind_of, note_at, row_of, schema_at, text_of, value_at
@@ -45,6 +46,8 @@ PROJECT = "project.yaml"
 
 def page(ws: "Workspace", name: str) -> dict:
     """One page of settings, as the files are now."""
+    if name.partition("/")[0] == "tables":
+        return {"page": name, **tables.page(ws, ws._loaded(), name.partition("/")[2])}
     if name not in PAGES:
         raise SpecError(f"no page of settings {name!r}; there are {', '.join(PAGES)}")
     return {"page": name, **PAGES[name](ws, ws._loaded())}

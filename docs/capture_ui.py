@@ -131,6 +131,17 @@ def edits(camera: Camera) -> None:
     type_number(page, "Zones sampled for each person", "50")
     page.get_by_text("was 30").wait_for()
     camera.shoot("ui-step-settings")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+    camera.go("project/tables/persons", height=760)
+    page.get_by_role("button", name="age", exact=True).click()
+    limit = page.get_by_role("group", name="Settings of age").locator(".srow", has_text="At most")
+    limit.get_by_role("textbox").fill("110")
+    page.keyboard.press("Enter")
+    page.get_by_text("was 120").wait_for()
+    camera.shoot("ui-tables")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
 
 
 OTHER_NAMES = {
