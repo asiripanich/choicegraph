@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from ..core.diary.places import Places
     from ..core.diary.rarity import Rarity
     from ..core.project import Project
+    from ..core.settings.zone_map import ZoneMap
 
 OPEN = 4  # runs that stay open for the next question
 KEPT = 4  # households of each that stay read
@@ -95,14 +96,9 @@ class Households:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
         shape when the project says under `map:` where the shapes are, as it is now or as the run had it. `globe` says where on
         the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why."""
-        from ..core.diary import shapes
         from ..core.diary.places import Globe
 
-        now = self.workspace.state().loaded
-        r = self._run(run)  # not held: all this stays as it was read, and the first list of a run holds it for seconds
-        given = (now.decl.zone_map if now is not None else None) or r.run.project.decl.zone_map
-        zones = r.run.tables.zones
-        p = r.places if zones is None else shapes.onto(r.places, given, r.run.decl.entities[zones].key)
+        p, _ = self.ground(run)
         points = None if p.x is None or p.y is None else {"x": _whole(p.x), "y": _whole(p.y)}
         return {
             "ids": p.ids,
@@ -115,6 +111,18 @@ class Households:
             "globe": asdict(p.globe) if isinstance(p.globe, Globe) else None,
             "unplaced": "" if isinstance(p.globe, Globe) else p.globe,
         }
+
+    def ground(self, run: str) -> tuple[Places, ZoneMap | None]:
+        """The zones of the run on their map, and the block of project.yaml that says where the files of a map are, as it is now or
+        as the run had it."""
+        from ..core.diary import shapes
+
+        now = self.workspace.state().loaded
+        r = self._run(run)  # not held: all this stays as it was read, and the first list of a run holds it for seconds
+        given = (now.decl.zone_map if now is not None else None) or r.run.project.decl.zone_map
+        zones = r.run.tables.zones
+        places = r.places if zones is None else shapes.onto(r.places, given, r.run.decl.entities[zones].key)
+        return places, given
 
     # ------------------------------------------------------------------ the runs
     def _runs(self) -> list[dict]:

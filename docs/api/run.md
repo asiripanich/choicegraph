@@ -1,7 +1,7 @@
 # Run and read a project
 
-`choicegraph.run(folder)` runs a project as `choicegraph run` does: in one piece or in blocks by the memory
-budget, saved to its run folder with `run.json` and `run.log`. `choicegraph.open(folder)` loads a project folder, `choicegraph.load(folder)`
+`choicegraph.run(folder)` runs a project as `choicegraph run` does: in one piece or in [as many blocks as the cores and the
+memory allow](../workers-memory-chunks.md#what-a-run-picks), saved to its run folder with `run.json` and `run.log`. `choicegraph.open(folder)` loads a project folder, `choicegraph.load(folder)`
 reopens a saved run, and `choicegraph.resume(folder)` carries on from a checkpoint.
 
 ```python

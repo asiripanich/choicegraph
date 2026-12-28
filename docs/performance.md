@@ -163,15 +163,18 @@ it ([how it works](develop/kernels.md#where-compiled-kernels-are-kept)).
 ## Many cores: `--workers`
 
 Threads alone stop near 1.6 times: only the compiled kernels use them well, and the rest of a run is NumPy, Polars and Python that
-runs one call at a time. `--workers N` runs N blocks of households at once instead
-([how it works](workers-memory-chunks.md#workers-workers)).
+runs one call at a time. So a run divides its households into blocks and runs one on each core
+([what it picks](workers-memory-chunks.md#what-a-run-picks)). `--workers N` sets how many.
 
 | MTC region | one process | 4 at once |
 | --- | --- | --- |
-| a run of 50,000 households, on 4 cores | 99 s | 65 s |
+| a run of 50,000 households, on 4 cores | 43 s, 1.0 GB | 34 s, 3.3 GB |
+| 100,000 households | 71 s, 1.3 GB | 45 s, 3.4 GB |
+| 500,000 households | 294 s, 2.9 GB | 139 s, 4.3 GB |
 | location choice with shadow prices, all 2.9 million households (on a Mac) | 123 s | 67 s |
 
-0 of 3,026,371 choices differ between the two runs of 50,000 households. The gain is less than four times because some work does not
+The first three rows are the MTC starter with shadow prices, on an Intel Xeon of 2.1 GHz in the cloud, 28 December 2026.
+0 of 3,026,371 choices differ between one process and four with 50,000 households. The gain is less than four times because some work does not
 split, such as writing the trip matrices.
 
 (less-memory-say-how-much-you-have)=

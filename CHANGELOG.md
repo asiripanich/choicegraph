@@ -20,6 +20,14 @@ can change between releases, and no compatibility shims are kept.
   added, and Undo takes the files that it made away again ([Add a step](docs/ui-model.md#add-a-step)).
 - **`probabilities:` with `match: []`, the same shares for every row, stopped the run**, though lint passed it. It draws from the one row of the table now.
 - In the browser app, a rule or an attribute for an option called `yes` or `no` could not be written.
+- **A run uses every core with nothing set.** It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
+  the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
+  are the same. The first lines of the run say what it picked and why ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
+  - It is in one piece when blocks would save little time (under about 34,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
+    from every row, rows of an input that link two households, or `save: {checkpoints: ...}`.
+  - `--workers`, `--blocks`, `--memory` and `--cores` still overrule it. `--workers 1` runs one block at a time.
+- **The memory that a run in blocks is expected to take is higher on macOS**, where a process keeps large blocks of memory that it has freed. The whole MTC region took 23% more
+  than was expected there.
 - **The Run tab of the browser app is the graph of the model, and each step on it has its time**, while a run goes and after it. A step that runs is yellow, one in a
   run in blocks says how many of them have done it (`2/4`), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
   demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it
@@ -67,6 +75,14 @@ can change between releases, and no compatibility shims are kept.
   the labels of how long a stop lasts.
 - **The SANDAG starter has the summaries of the MTC starter**, among them the distance driven per person, and its trips have their length. Its final tables
   hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.
+- **See what every road and every transit line carries, on a map.** The Results tab of the browser app has a new part, **Roads and transit**, for runs that assign their
+  trips: a road is as wide as its vehicles and as dark as it is full, a transit line as wide as its riders, at each time of day or over the whole day, in one run or as the change from
+  the base. Beside the map are the longest full stretches, the busiest lines or the largest changes, and a click on a road or a line gives its numbers in both runs
+  ([The roads and the transit lines, on a map](docs/ui-roads.md)).
+- **`map:` in `project.yaml` takes `nodes:`**, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
+  roads needs it, and no run reads it. A column `name` in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
+  network write both.
+- **`run --scenario` takes a list of any length.** Names of more than 255 letters in all stopped with `File name too long`.
 
 ### A range on every forecast
 

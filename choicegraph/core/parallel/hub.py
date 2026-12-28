@@ -178,7 +178,7 @@ class Hub:
         return out
 
     def _rows_once(self, part: Part, saves: list[Path]) -> None:
-        """Raise DataError when two blocks of a part made the same row and a step after it there read it: each block has
+        """Raise BlocksError when two blocks of a part made the same row and a step after it there read it: each block has
         then chosen for it, or counted it."""
         touched = {t.step: t for t in self.job.plan.graph.touched}
         made, read = set[str](), set[str]()
