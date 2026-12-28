@@ -313,6 +313,7 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
         "    say('running')\n"
         "    while len(asked) < 2: time.sleep(0.01)\n"
         "time.sleep(0.6)\n"  # it is asked again meanwhile, and on Windows it listens no more
+        "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"  # one that is on its way would end Python as it closes, with -2
         "say('stopped')\n"
     )
     proc = subprocess.Popen([sys.executable, "-c", code, str(folder / "run.json")], **interrupt.apart())
