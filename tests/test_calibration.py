@@ -1876,14 +1876,15 @@ def test_summaries_of_the_rows_a_frequency_makes_are_worked_out_from_its_probabi
     (pkg / "entities.yaml").write_text(
         ENTITIES.replace(
             "persons: {key: person_id, attrs: [worker]}",
-            "persons: {key: person_id, attrs: [worker], derived: {work_tours: \"count(tours, tour_type == 'work')\"}}",
+            "persons: {key: person_id, attrs: [worker], derived: "
+            "{work_tours: \"count(tours, tour_type == 'work')\", joint_tours: \"count(tours, tour_category == 'joint')\"}}",
         ).replace("links: {person: {to: persons}}", "links: {person: {to: persons, back: tours}}")
     )
     (pkg / "models" / "summaries.yaml").write_text(
         "summaries:\n"
         "  per_person: {from: persons, value: work_tours, stat: mean}\n"
         "  by_type: {from: tours, share_of: tour_type}\n"
-        "  others: {from: persons, value: \"count(tours, tour_category == 'joint')\", stat: mean}\n"
+        "  others: {from: persons, value: joint_tours, stat: mean}\n"
     )
     cg = choicegraph.open(root)
     summaries_ = cg.declarations.packages["travel"].summaries
@@ -1932,7 +1933,8 @@ def test_the_rows_of_a_chooser_that_a_later_step_took_away_count_as_they_are_now
     (pkg / "entities.yaml").write_text(
         ENTITIES.replace(
             "persons: {key: person_id, attrs: [worker]}",
-            "persons: {key: person_id, attrs: [worker], derived: {work_tours: \"count(tours, tour_type == 'work')\"}}",
+            "persons: {key: person_id, attrs: [worker], derived: "
+            "{work_tours: \"count(tours, tour_type == 'work')\", joint_tours: \"count(tours, tour_category == 'joint')\"}}",
         ).replace("links: {person: {to: persons}}", "links: {person: {to: persons, back: tours}}")
     )
     package = pkg / "package.yaml"

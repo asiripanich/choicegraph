@@ -214,6 +214,8 @@ class _Rewrite(ast.NodeTransformer):
         return self.reads.column(node.id, self.path) if isinstance(node.ctx, ast.Load) else node
 
     def visit_Call(self, node: ast.Call) -> ast.AST:
+        if isinstance(node.func, ast.Name) and node.func.id in cexpr.AGGREGATES:
+            return node  # its names are of the rows that it counts, not of the choosers
         node.args = [self.visit(a) for a in node.args]  # the function's own name is not a column
         return node
 
