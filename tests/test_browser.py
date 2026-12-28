@@ -514,7 +514,7 @@ def test_a_step_is_set_with_the_controls_of_its_settings(child, page, tmp_path, 
     memory.fill("512")
     page.keyboard.press("Enter")
     sees(page, "2 things changed", ".savebar")
-    page.get_by_text("saving").wait_for(state="detached")
+    page.locator(".savebar").get_by_text("saving").wait_for(state="detached")
     said = (tmp_path / "project.yaml").read_text(encoding="utf-8")
     assert "method: daysim" in said and "chunk_mb: 512" in said
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

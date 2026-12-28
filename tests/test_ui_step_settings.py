@@ -50,6 +50,7 @@ def test_every_setting_has_a_name_a_control_and_a_sentence(ws):
     assert "compete for the same places" in said["step", "blocks"]["says"]
 
 
+@pytest.mark.slow
 def test_a_change_goes_to_the_models_file_and_back(ws):
     said = put(ws, WORK, "spec.sample.size", "50")
     assert "sample: {size: 50, cap_at_available: true}" in text(ws, MODEL)
@@ -68,6 +69,7 @@ def test_what_holds_without_a_key_is_not_written(ws):
     assert not (ws.root / MODEL).exists() and items(ws) == []
 
 
+@pytest.mark.slow
 def test_a_way_to_find_shadow_prices_keeps_only_what_it_takes(ws):
     said = put(ws, WORK, "shadow_pricing.method", "ctramp")
     assert "shadow_pricing: {method: ctramp" in text(ws)
@@ -110,6 +112,7 @@ def test_what_a_step_does_not_take_is_refused_and_nothing_is_written(ws):
     assert text(ws) == TOP and items(ws) == []
 
 
+@pytest.mark.slow
 def test_settings_of_a_kind_of_model_are_offered_before_anyone_gives_them(ws):
     step = "activitysim.cdap"
     workers = rows(ws.step(step))["with", "workers"]
