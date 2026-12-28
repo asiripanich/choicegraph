@@ -1688,7 +1688,8 @@ def test_scenarios_are_changed_side_by_side_and_a_new_one_is_made_and_run(app, p
     assert file.read_text(encoding="utf-8") == "constants: {walk_limit: 0.5}\n"
     page.get_by_role("button", name="Run long_walks").click()
     page.get_by_role("button", name="Start the run").wait_for()
-    assert page.locator(".r-ticks input:checked").count() == 1 and page.get_by_label("long_walks").is_checked()
+    assert page.locator(".r-ticks [type=checkbox]:checked").count() == 1
+    assert page.get_by_label("long_walks").is_checked()
 
 
 def test_a_scenario_is_copied_renamed_and_deleted_from_its_menu(app, page, city):
