@@ -118,6 +118,8 @@ def test_a_study_names_its_inputs(city):
     assert studies.read(ProjectDecl.load(city).chain, "studies/s.yaml") == s
     two = study(city, {"coefficients": {"a": {"b": HALF}, "c": {"b": HALF}}})
     assert list(two.inputs) == ["a.b", "c.b"]
+    (city / "scenarios" / "2050.yaml").write_text("options: {firms: 20}\n")
+    assert study(city, {"options": {"firms": {"values": [5, 50]}}}, scenarios=[2050]).scenarios == ("2050",)
 
 
 def test_a_study_file_that_is_wrong(city):
@@ -300,6 +302,27 @@ def drawn(project, vary, draws, scenario=None, folder="travel"):
             key = row.pop("name"), row.pop("index") or ""
             rows.setdefault(file.name, {})[key] = {k: v for k, v in row.items() if v is not None}
     return of, decl, rows
+
+
+def test_the_file_of_a_run_holds_what_the_scenarios_say_that_its_own_starts_from(city):
+    """One file, which starts from none: what the study varies is over the nearest value, and the rest stays."""
+    (city / "scenarios" / "2050.yaml").write_text(
+        "constants: {walk_limit: 4, free: 1}\ncoefficients: {tour_mode: {b_cost: -0.5, b_pass: 0.3}}\n"
+        "skims: {times: {bus_fare: 2, car_time: 1.5}}\n"
+    )
+    toll = "extends: 2050\ncoefficients: {tour_mode: {b_cost: -1}}\nskims: {times: {train_fare: 3}}\n"
+    (city / "scenarios" / "toll.yaml").write_text(toll)
+    vary = {
+        "constants": {"walk_limit": HALF},
+        "coefficients": {"tour_mode": {"b_cost": HALF}},
+        "skims": {"*_fare": {**HALF, "name": "fares"}},
+    }
+    _, decl, rows = drawn(city, vary, {"walk_limit": 0.5, "b_cost": 0.5, "fares": 0.5}, "toll")
+    assert decl.scenario.extends is None and decl.constants.values["free"] == 1
+    assert decl.constants.values["walk_limit"] == 6
+    assert rows["tour_mode.csv"]["b_cost", ""] == {"value": -1.5}
+    assert rows["tour_mode.csv"]["b_pass", ""] == {"value": 0.3}
+    assert decl.scaling.of(SKIMS) == {"bus_fare": 3, "train_fare": 4.5, "car_time": 1.5}
 
 
 def test_what_a_scenario_sets_to_0_or_switches_off_does_not_vary_in_it(city):

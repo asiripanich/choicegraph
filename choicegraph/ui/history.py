@@ -319,7 +319,7 @@ def _setting_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
                 ", ".join(filter(None, [where, "the note beside it" if c.note else ""])),
                 was, now, rel, c.here, c.older,
                 held if c.here and c.older else None, key=list(c.at) or None, group=group,
-                nothing=settings_changed.said_of_none(kind, c.at), added=c.was is settings_changed.GONE,
+                nothing=settings_changed.said_of_none(kind, c.at, c.path), added=c.was is settings_changed.GONE,
                 path=c.path, of=of,
             )
         )  # fmt: skip

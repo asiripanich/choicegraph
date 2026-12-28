@@ -98,7 +98,7 @@ def test_a_study_from_the_app_runs_is_stopped_and_carries_on(city):
     hold.unlink()
     ws.runner.start(FORM)
     st = wait(ws.runner)
-    assert (st["status"], st["study"]["done"], st["study"]["failures"]) == ("finished", 6, 0), st["console"]
+    assert (st["status"], st["study"]["done"], st["study"]["failures"]) == ("finished", 6, 0), st["study"]["failed"]
     (city / "constants.yaml").write_text("fare: 1.6\nwalk_limit: 3\n")
     changed = ws.runner.plan(FORM)["studies"]["fares"]["changed"]
     assert "fare" in changed
