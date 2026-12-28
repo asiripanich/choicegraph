@@ -1837,7 +1837,8 @@ def test_the_last_click_is_the_one_that_is_answered(app, page):
     card = page.get_by_role("article", name="tour_mode")
     card.get_by_role("columnheader", name="Chosen when available").wait_for()
     numbers = card.locator("tbody").inner_text()
-    page.get_by_role("button", name="had a 5% chance or more").click()
+    with page.expect_request(re.compile("dashboard/could.*likely=1")):  # it is dimmed before it has asked
+        page.get_by_role("button", name="had a 5% chance or more").click()
     page.wait_for_function("document.querySelector('.cresult.cdim')")
     page.get_by_role("button", name="was available").click()
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
