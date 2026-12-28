@@ -9,6 +9,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 |---|---|
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [What they chose](#compare) |
+| where it changes something | [On a map](ui-map.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
@@ -32,7 +33,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
 
 The first time, the tab opens with `base` beside one other run. The address holds all you picked, so a reload shows the same.
-The row under the title says what to see of these runs, and the sections below go through it.
+The row under the title says what to see of these runs.
 
 ## What they chose
 
@@ -67,7 +68,7 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
   With a 95% range, about 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
-- **Open** shows one decision at full width, with all its options. Nests stand first.
+- **Open** shows one decision at full width, with all its options.
 
 At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column, as each run wrote them. They are for
 everyone: no filter reaches them. A run of other households or another seed than the base is shown only after you press **Compare anyway**, with a warning.

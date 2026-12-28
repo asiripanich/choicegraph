@@ -35,7 +35,7 @@ from ..settings.segments import compared_with, filter_tree
 from ..tables import expr as cexpr
 from ..tables.summaries import compute, merged
 from ..world.layout import Layout
-from . import arrays, choice_sets, coded, columns, counting, meaning, offered, source
+from . import arrays, by_zone, choice_sets, coded, columns, counting, meaning, offered, source
 from .arrays import Arrays, InFolder, InMemory
 from .choice_sets import Group, Sets
 from .coded import Coded
@@ -468,6 +468,60 @@ class Index:
         if s.kind != "python":
             return s.table in self.tree
         return not s.reads and all(self.reached(self._summaries[panel.package, name]) for name in s.summaries)
+
+    # ---------------------------------------------------------------- where the rows are (core.panels.by_zone)
+    @property
+    def zones(self) -> str:
+        """The table of the zones."""
+        return str(self.project.world.zones)
+
+    def keys(self, table: str) -> pl.Series:
+        """The key of each row of a table."""
+        found = self._columns.source.stored(table, self.decl.entities[table].key)
+        return pl.Series([], dtype=pl.Int64) if found is None else found
+
+    def stored(self, table: str, column: str) -> pl.Series | None:
+        """A column of a table as the run saved it."""
+        return self._columns.source.stored(table, column)
+
+    @property
+    def heights(self) -> Mapping[str, int]:
+        return self._made.heights
+
+    def weights(self, table: str) -> np.ndarray | None:
+        """The weight of each row; None where all count 1."""
+        name = self._made.weights.get(table)
+        return None if name is None else self._arrays.get(name)
+
+    def coded_rows(self, name: str) -> tuple[np.ndarray | None, pl.DataFrame, np.ndarray | None]:
+        """The rows of a panel's table as it counts them (core.panels.coded): the code of each (None: all are of the one group),
+        the groups that the codes from 1 stand for, and the value of each row where it has one of its own."""
+        c = self._made.panels.get(name)
+        if c is None:
+            raise SpecError(
+                f"there is no {name!r} in this run: {self._made.left_out.get(name, 'its project has none')}"
+            )
+        codes, values = (None if array is None else self._arrays.get(array) for array in (c.codes, c.values))
+        return codes, c.groups, values
+
+    def numbered(self, table: str, path: str, numbers: Mapping[object, int], none: int) -> np.ndarray:
+        """For each row, the number that `numbers` has for what it holds in a column; `none` where it has none."""
+        column = self._columns.of(table, path)
+        if column is None:
+            raise SpecError(self._columns.none(table, path))
+        if column.values is not None:
+            each = np.array([none, *(numbers.get(v, none) for v in column.values.to_list())], np.int32)
+            out = each[self._arrays.get(column.array)]
+        else:
+            held = self._columns.some(column, 0, self._made.heights[table])
+            out = held.replace_strict(dict(numbers), default=none, return_dtype=pl.Int32).fill_null(none).to_numpy()
+        self._columns.rest()
+        return out
+
+    def households_of(self, table: str) -> np.ndarray:
+        """The row of the household that each row of a table belongs to."""
+        up = [self._hung(each).parent for each in above(self.tree, table)[:-1]]
+        return by_zone.led_up(up) if up else np.arange(self._made.heights[table], dtype=np.int32)
 
     # ---------------------------------------------------------------- what they could choose
     def choice_sets(
