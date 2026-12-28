@@ -31,6 +31,9 @@ can change between releases, and no compatibility shims are kept.
 - **The Explain tab of the browser app explains a whole model**, as `choicegraph explain` does: what sets those who took an option apart from those who could have and did not, and
   how many would switch if a part of the utility, such as parking or a fare, counted for more or less, with a slider. Filters keep one group of people. A choice of one person and
   an option under What people could choose link to it ([Explain a whole model](docs/ui-whole-model.md)).
+- **The browser app has a first page that opens and makes projects.** `choicegraph ui` in a folder without a project opens on it: it lists the projects opened on this computer, makes one
+  from a starter or from a project of yours, and imports ActivitySim's configs, naming each row that is left to write by hand. **Projects**, at the top of an open project, leads
+  there, and several projects can be open at once ([Open or make a project](docs/ui-start.md)). The command said `no project folder given` there before.
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is

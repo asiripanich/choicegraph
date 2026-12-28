@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md and
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md and
 docs/ui-whole-model.md show (docs/ui*.png but those of the Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
@@ -32,6 +32,7 @@ from choicegraph.ui.workspace import Workspace
 
 LOOP = Path(__file__).parent.parent / "examples" / "mtc_small"
 MODELS = LOOP.parent.parent / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
+CONFIGS = LOOP.parent.parent / "tests/data/asim_configs/prototype_mtc"
 SPEC = MODELS / "atwork_subtour_destination.yaml"
 TO_THE_TOP = "e => { e.style.scrollMarginTop = '52px'; e.scrollIntoView({block: 'start'}); }"  # under the table's head
 
@@ -306,6 +307,37 @@ def only_what_changed(camera: Camera, project: Path) -> None:
     page.get_by_text("Everything is back as it was").wait_for()
 
 
+def first_page(camera: Camera, home: Path) -> None:
+    """The first page: the projects of this computer, and what an import says once it is done."""
+    page = camera.page
+    given = {name: os.environ.get(name) for name in ("HOME", "XDG_CONFIG_HOME")}
+    os.environ |= {"HOME": str(home), "XDG_CONFIG_HOME": str(home / "settings")}  # the page writes folders from ~
+    try:
+        shutil.copytree(CONFIGS, home / "asim" / "configs")
+        app = App(home, 0, token="t0ken")
+        for name, days in (("bay_area", 16), ("brisbane", 1), ("my_city", 0)):
+            command(home / "asim", "new", str(home / "models" / name), "--extends", "mtc").wait()
+            app.start.recent.add(home / "models" / name)
+            held = app.start.recent.all()
+            app.start.recent.file.write_text(json.dumps([{**held[0], "when": time.time() - days * 86400}, *held[1:]]))
+        threading.Thread(target=app.serve_forever, daemon=True).start()
+        page.set_viewport_size({"width": 1360, "height": 860})
+        page.goto(app.url)
+        asim = page.get_by_role("form", name="From ActivitySim")
+        asim.get_by_label("Configs folder", exact=True).fill("~/asim/configs")
+        asim.get_by_label("Name").fill("our_region")
+        camera.shoot("ui-start")
+        asim.get_by_role("button", name="Import it").click()
+        made = page.get_by_role("region", name="our_region is made")
+        made.wait_for()
+        page.wait_for_timeout(700)
+        made.screenshot(path=camera.out / "ui-start-import.png")
+        app.shutdown()
+    finally:
+        for name, value in given.items():
+            os.environ.pop(name) if value is None else os.environ.update({name: value})
+
+
 def whole_model(camera: Camera, project: Path) -> None:
     """The Explain tab on a whole model: who drives alone and who does not, and what it takes for more of them to."""
     page = camera.page
@@ -399,6 +431,8 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         page.set_default_timeout(20_000)
         camera = Camera(page, out)
 
+        (folder / "you").mkdir()
+        first_page(camera, folder / "you")
         project = new(folder, "my_region", data)
         kept = (project / "inputs").rename(folder / "kept")
         camera.serve(project)
