@@ -39,6 +39,7 @@ from .files import as_was, plain, read
 from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, with_key, without_key
 
 if TYPE_CHECKING:
+    from ..core.settings.project_decl import ProjectDecl
     from .workspace import Workspace, _Loaded
 
 FOLDER = scenarios.FOLDER
@@ -379,7 +380,8 @@ def sheet(ws: "Workspace") -> dict:
             for row, x in study.pop("cells").items()
         }
     saved: dict[str, list[str]] = {}
-    for run in runs.list_runs(ws.root):
+    there = runs.list_runs(ws.root)
+    for run in there:
         if run["meta"].get("scenario"):
             saved.setdefault(Path(str(run["meta"]["scenario"])).stem, []).append(run["name"])
     ids = dict.fromkeys(row for cells in found.values() for row in cells)
@@ -389,11 +391,21 @@ def sheet(ws: "Workspace") -> dict:
     for row in sorted(ids, key=lambda r: (order[parts_of(r)[0]], place.get(parts_of(r)[1], len(place)))):
         cells = {column: its[row] for column, its in found.items() if row in its}
         rows.append({**project.row(row), "cells": cells})
+    offers = project.offers()
     return {
         "columns": [*(_head(ws, loaded, c, columns, saved.get(c.name, [])) for c in columns), *varied],
         "rows": rows,
-        "offers": project.offers(),
+        "offers": offers,
+        "finds": ws.runner.several
+        and bool(offers["constants"] or offers["skims"])
+        and _has_own_run(loaded.decl, there),
     }
+
+
+def _has_own_run(decl: ProjectDecl, there: list[dict]) -> bool:
+    """Whether the project's own run has ended and kept its tables: a search for a value starts from it (ui/find.py)."""
+    own: dict = next((run["meta"] for run in there if run["name"] == runs.default_name(decl)), {})
+    return (own.get("outcome") or own.get("status")) == "finished" and own.get("saved_run", True)
 
 
 def _said(cell: Cell) -> dict:

@@ -45,7 +45,7 @@ For skims you can type a pattern, as `*_FAR` for every fare.
 ## Find a value for a goal
 
 **Find a value** asks for a number, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
-scenario here. [Find a value](find-a-value.md) shows the page.
+scenario here. The button shows once the project has a finished run to start from. [Find a value](find-a-value.md) shows the page.
 
 ## Make, copy, rename and delete
 

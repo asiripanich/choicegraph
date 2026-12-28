@@ -19,7 +19,8 @@ The answer is a value that the model has run, never a guess between two runs. Yo
 
 ## In the browser app
 
-On the [Scenarios tab](ui-scenarios.md), press **Find a value**.
+On the [Scenarios tab](ui-scenarios.md), press **Find a value**. The button is there once the project has a finished run, which a search starts from. An app that runs
+[inside a browser tab](in-your-browser.md) has no such button, because a search needs several runs at once.
 
 ![The form: change costPerMile, until the trips by car of the trip mode choice model are 5% fewer, between 18.29 and 73.16](ui-find-ask.png)
 

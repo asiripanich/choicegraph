@@ -116,7 +116,7 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, find, r
         html`<button class=${`btn${form || bare ? "" : " strong"}`} onClick=${() => setForm({ kind: "scenario" })}>New scenario</button>
           <button class="btn" disabled=${Boolean(draft)} title=${draft ? `Give ${draft} a range first` : ""} onClick=${() => setForm({ kind: "study" })}>New study</button>
           ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}
-          <button class="btn" title="The value of one number at which a result is what you want" onClick=${() => find()}>Find a value</button>`}</div>
+          ${sheet.finds ? html`<button class="btn" title="The value of one number at which a result is what you want" onClick=${() => find()}>Find a value</button>` : null}`}</div>
       ${opened ? html`<${StudySettings} c=${opened} set=${setting(opened)} changes=${changes} undo=${undo} close=${() => setForm(null)} />` : null}
       ${form === "row" ? html`<${SomethingElse} ranges=${columns.every(isStudy)} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}

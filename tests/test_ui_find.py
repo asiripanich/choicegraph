@@ -121,3 +121,27 @@ def test_a_search_that_just_started_has_no_points_and_one_that_failed_says_why(r
     told.update(status="failed", running=False, message="no room on the disk")
     it = page.search(ws, "find-new")
     assert not it["going"] and it["why"] == "no room on the disk"
+
+
+def test_the_button_shows_only_where_a_search_can_start(ws, tmp_path):
+    from citydata import copy_city
+
+    assert scenario_sheet.sheet(ws)["finds"]
+    ws.runner.several = False  # inside a browser tab
+    assert not scenario_sheet.sheet(ws)["finds"]
+    assert not scenario_sheet.sheet(Workspace(copy_city(tmp_path / "city")))["finds"]  # no run yet
+
+
+@pytest.mark.parametrize(
+    ("meta", "finds"),
+    [
+        ({"status": "finished"}, True),
+        ({"status": "finished", "saved_run": False}, False),
+        ({"status": "failed"}, False),
+        ({"status": "finished", "outcome": "failed"}, False),
+    ],
+)
+def test_a_search_starts_from_the_projects_own_finished_run(ws, meta, finds):
+    decl = ws._loaded().decl
+    assert scenario_sheet._has_own_run(decl, [{"name": "base", "meta": meta}]) is finds
+    assert not scenario_sheet._has_own_run(decl, [{"name": "free_transit", "meta": meta}])
