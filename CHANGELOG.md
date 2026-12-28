@@ -28,6 +28,9 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app runs only what changed.** Its Run form carries on from a saved run that kept checkpoints, as `choicegraph run --from` does: it says what an edit changed, marks the
   steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
   carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
+- **What the members of a household gain by doing the same can be added in the browser app**, for two or three people of some types or for the whole household, and the choice that all
+  of them make at once has its settings there ([What a household does together](docs/ui-model.md#what-a-household-does-together)). So does how many versions of the skims a loop
+  keeps, and what the loop is for ([The limits of a loop](docs/ui-run.md#the-limits-of-a-loop)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is

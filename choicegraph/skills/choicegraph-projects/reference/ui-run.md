@@ -129,7 +129,7 @@ The colour before a step is the table that it writes.
 ## The limits of a loop
 
 
-![The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each of the two limits](https://cg.amarin.dev/stable/_images/ui-loop.png)
+![The loop demand_supply open: its head in the run order says at most 6 passes, or under 1%, and its page has a box for each limit and for the skims that it keeps](https://cg.amarin.dev/stable/_images/ui-loop.png)
 
 A [demand and supply loop](loops.md) ends at the first of its two limits. Click the loop in the run order of the **Models** tab, type a number in
 a box and press Enter:
@@ -138,6 +138,8 @@ a box and press Enter:
 |---|---|---|
 | **At most … passes** | `max_iterations: 10` | the loop never runs more passes than this |
 | **Once demand moves under … %** | `until: {demand_change: 0.01}` | it ends sooner, when a pass moves less demand than this; `1` is `0.01` |
+| **Skims kept** | `keep_versions: 2` | how many [versions of the travel times](loops.md#what-a-run-keeps) stay in the run's folder; `all` keeps those of every pass |
+| **What it is for** | `description:` | a sentence for those who read the run order |
 
 Leave the second box empty to run every pass. A change is listed [with the others](ui.md#undo-and-revert), with **Undo** and
 **Revert this loop**. **Arrange** changes [what the loop repeats](ui-model.md#the-order-of-the-run), or adds a loop.
