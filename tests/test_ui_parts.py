@@ -194,3 +194,41 @@ def test_a_column_of_the_lot_on_the_way_says_whose_it_is(tmp_path):
     names = ws.step(step)["model"]["names"]
     assert "Of the zone chooser.pnr_zone" in names["via.pnr_spaces"]["says"]
     assert "from via" not in names["ov.DRIVE_TIME"]["says"] and "to chooser.pnr_zone" in names["ov.DRIVE_TIME"]["says"]
+
+
+def test_a_name_in_a_count_of_other_rows_is_a_column_of_those_rows(tmp_path):
+    from choicegraph.core.packages.decl import Declarations, EntityDecl, LinkDecl
+    from choicegraph.ui.parts import Names
+
+    spec = """unit: households
+prepare:
+  derived:
+    adults: count(members, (age >= 18) and work.jobs > 0) + size
+alternatives: [stay, go]
+utilities:
+  - p.b[alt] * chooser.adults
+"""
+    (tmp_path / "m.yaml").write_text(spec)
+    view = read_model(tmp_path / "m.yaml", lambda name: None, "m.yaml")
+    entities = {
+        "households": EntityDecl("households", "hh_id", {}, {"size": "2"}),
+        "persons": EntityDecl("persons", "person_id", {}, {"age": "2020 - born"}),
+        "zones": EntityDecl("zones", "zone_id", {}, {"jobs": "1"}),
+    }
+    links = {
+        "persons.household": LinkDecl("household", "persons", "households", back="members"),
+        "persons.work": LinkDecl("work", "persons", "zones"),
+    }
+    declared = Declarations(entities=entities, links=links)
+    written = {"persons rows": ["a.people"], "persons.born": ["a.born"]}
+    names = Names(view.raw, view.parts, tokens, declared, {}, {}, written, "households", None)
+    view.explain(names)
+    [part] = [p for p in view.parts if p.name == "adults"]
+    said = {t.text: names.found[t.ref] for t in part.tokens if t.ref}
+    assert said["members"].says == "The rows of persons that belong to each row of households."
+    assert {n: m.column for n, m in said.items() if m.column} == {
+        "age": ("persons", "age"),
+        "work.jobs": ("zones", "jobs"),
+        "size": ("households", "size"),
+    }
+    assert names.sources("adults", part.text) == (["a.people", "a.born"], [])

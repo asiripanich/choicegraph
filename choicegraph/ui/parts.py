@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import compose
+from ..core.tables.expr import AGGREGATES
+from ..errors import SpecError
 from ..spec import ROOT
 from ..spec_tree import ALT, SKIM_NS, one_line
 
@@ -273,6 +275,43 @@ class Names:
             return self._keep(token.text, lambda: Meaning(token.text, "timetable", says))
         return self._column(token.text, [head, *rest], None)
 
+    def ask_all(self, part: Part) -> None:
+        """What each token of an entry means. In a count or a sum of other rows, count(members, age >= 18), a name is a column
+        of those rows."""
+        inside = self._counted(part.tokens, self.home) if part.section == PREPARE else {}
+        for i, t in enumerate(part.tokens):
+            t.ref = self._of_rows(t, *inside[i]) if i in inside else self.ask(t, part)
+
+    def _counted(self, tokens: list["Token"], table: str | None) -> dict[int, tuple[str, str]]:
+        """Of the names inside counts and sums of other rows, in a formula on `table`: the place of each -> (what the formula
+        calls the rows, their table)."""
+        out: dict[int, tuple[str, str]] = {}
+        rows, depth, opens = None, 0, False  # depth: how many brackets of the count are open
+        for i, t in enumerate(tokens):
+            if t.text == "(" and (opens or depth):
+                depth, opens = depth + 1, False
+            elif t.text == ")" and depth:
+                depth -= 1
+            elif not depth:
+                rows, opens = None, t.kind == "function" and t.text in AGGREGATES
+            elif t.kind in ("name", "data"):
+                if rows is None:
+                    try:
+                        rows = (t.text, self.declared.rows_of(str(table), t.text)[1])
+                    except SpecError:  # lint says so
+                        depth = 0
+                        continue
+                out[i] = rows
+        return out
+
+    def _of_rows(self, token: "Token", rows: str, table: str) -> str:
+        """A name in a count or a sum: the rows, or a column of theirs."""
+        if token.text == rows:
+            says = f"The rows of {table} that belong to each row of {self.home}."
+            return self._keep(f"{rows} (rows)", lambda: Meaning(rows, "linked rows", says))
+        label = f"{rows}.{token.text}"
+        return self._keep(label, lambda: self._table_column(label, table, token.text.split("."), ""))
+
     def json(self) -> dict:
         return {k: asdict(v) for k, v in self.found.items()}
 
@@ -311,10 +350,19 @@ class Names:
         inputs: dict[str, None] = {}
 
         def follow(formula: str, table: str | None, made: set[str], depth: int) -> None:
-            for t in self.tokens(formula):
+            tokens = self.tokens(formula)
+            counted = self._counted(tokens, table)
+            for i, t in enumerate(tokens):
                 if t.kind not in ("name", "data") or depth > 5:
                     continue
                 path = [n for n in t.text.split(".") if n != "chooser"]
+                if i in counted:  # a column of the rows that it counts, or the rows
+                    rows, of = counted[i]
+                    if t.text == rows:
+                        steps.update(dict.fromkeys(self.written.get(f"{of} rows", [])))
+                    else:
+                        follow(t.text, of, made, depth + 1)
+                    continue
                 mine = self._at.get((PREPARE, path[0])) if len(path) == 1 and path[0] not in made else None
                 if mine and depth == 0:
                     follow(self.parts[mine[0]].text, table, {*made, path[0]}, depth)
