@@ -66,7 +66,8 @@ class _Row:
     at: tuple[str, ...]
     takes: dict
     json: dict
-    below: Any = GONE  # what holds when the project says nothing of it
+    below: Any = GONE  # what the project has it from
+    standard: Any = GONE  # what holds where nobody says it
 
 
 @dataclass
@@ -143,10 +144,14 @@ def _row(s: _Step, at: tuple[str, ...], takes: dict, file: str, path: tuple, now
     under, source = (standard, "") if below is GONE else (below, source)
     written = now if now is not GONE and now != below else GONE
     says = more.pop("says", takes.get("description", ""))
+    if path[:2] == (STEPS, s.id):  # the page is of the step
+        more = {"key": ".".join(map(str, path[2:])), **more}
     row = row_of(file, path, takes, written=written, below=under, source=source, says=_sentence(says), **more)
     if now is GONE and below is not GONE:  # the project takes out what it has it from
         row |= {"written": True, "value": None, "text": "", "from": "taken out here"}
-    return _Row(at, takes, row | {"at": list(at)}, below)
+    if row["written"]:
+        row["rare"] = False
+    return _Row(at, takes, row | {"at": list(at)}, below, standard)
 
 
 def _sentence(text: str) -> str:
@@ -223,10 +228,11 @@ def _sample(s: _Step) -> _Group:
         return _Group("", "", [])
     many, one = _many(s, table), _one(s, unit) if unit else "chooser"
     size = value_at(spec.raw, ("sample", "size"))
+    theirs = GONE if spec.base is None else value_at(spec.base, ("sample", "size"))
     ways = {
         "kind": "ways",
         "way": "all" if size is GONE else "some",
-        "choices": [["all", f"All {many}", None], ["some", "A sample", 30]],
+        "choices": [["all", f"All {many}", None], ["some", "A sample", 30 if theirs is GONE else theirs]],
         "text": "" if size is GONE else str(size),
         **({} if size is GONE else {"box": {"kind": "number", "unit": many, "whole": True, "min": 1}}),
     }
@@ -249,7 +255,7 @@ def _sample(s: _Step) -> _Group:
                 says="Each by itself: a {} stays in or out whatever else changes, so scenarios compare better.".format(_one(s, table)),
             ),
             _of_spec(
-                s, spec, ("sample", "leave_out"), control={"kind": "names", "choices": coefficients},
+                s, spec, ("sample", "leave_out"),
                 says="The draw does without the terms of these coefficients. They still count in the choice.", rare=True,
             ),
             _of_spec(s, spec, ("sample", "correction"), rare=True),
@@ -258,9 +264,19 @@ def _sample(s: _Step) -> _Group:
                 says="Another model that makes the draw, in place of this one without its logsums.",
             ),
         ]  # fmt: skip
-        s_ = {r.at: r for r in rows}
-        s_[("spec", "sample", "leave_out")].json["value"] = _listed(value_at(spec.raw, ("sample", "leave_out")))
+        named = next(r for r in rows if r.at[-1] == "leave_out")
+        _as_names(named, value_at(spec.raw, named.at[1:]), choices=coefficients)
     return _Group(f"Which {many}", "", rows)
+
+
+def _as_names(row: _Row, value: Any, **more: Any) -> None:
+    """The row with names to add and take out, for a key that takes one or a list of them."""
+    below = row.standard if row.below is GONE else row.below
+    row.json |= {
+        "control": {"kind": "names", **more},
+        "value": [str(v) for v in _listed(value)],
+        "below": [str(v) for v in _listed(below)],
+    }
 
 
 def _listed(value: Any) -> list:
@@ -297,7 +313,7 @@ def _rounds(s: _Step) -> _Group:
         value = value_at(spec.raw, ("sequence", key))
         row = _of_spec(s, spec, ("sequence", key), rare=value is GONE)
         if takes.get("anyOf"):  # a name, or a list of names
-            row.json |= {"control": {"kind": "names"}, "value": _listed(value)}
+            _as_names(row, value)
         rows.append(row)
     one = _one(s, str(spec.raw.get("unit") or "chooser"))
     if isinstance(held, dict) and "timetable" in held:
@@ -342,7 +358,7 @@ def _shadow(s: _Step) -> _Group:
     source = _starter(s, spec.path)
     switch = _row(
         s, (PRICES,), schema.BOOL, PROJECT, (STEPS, s.id, PRICES), bool(now), bool(given), source,
-        name="Make everyone fit", key="", says=f"No {one} gets more {many} than it has room for: the step repeats until they fit.",
+        name="Make everyone fit", key="", exact=True, says=f"No {one} gets more {many} than it has room for: the step repeats until they fit.",
         control={"kind": "switch", "on": "On", "off": "Off"},
     )  # fmt: skip
     if not now:
@@ -400,7 +416,7 @@ def _model(s: _Step) -> _Group:
         if key == "alternatives_from" and value is GONE:
             continue
         name, says = NAMED.get(key, (None, None))
-        standard = {"standard": "mnl"} if key == "type" else {}
+        standard: dict[str, Any] = {"standard": {"type": "mnl", "allow_zero_probs": False}.get(key, GONE)}
         row = _of_spec(s, spec, (key,), rare=key in RARE and (value is GONE or key != "logsums"), **standard)
         row.json |= {k: v for k, v in (("name", name), ("says", says)) if v}
         if key == "type":
@@ -409,7 +425,6 @@ def _model(s: _Step) -> _Group:
         elif key == "allow_zero_probs":
             row.json |= {
                 "control": {"kind": "switch", "on": "Those make no choice", "off": "The run stops"},
-                "value": value is True,
             }
             row.json["says"] = "What happens to one with no option available."
         elif key == "reasons":
@@ -418,14 +433,13 @@ def _model(s: _Step) -> _Group:
             row.json["control"] = {"kind": "list", "free": True, "choices": sorted(s.loaded.declarations.entities)}
         elif key == "coefficients":
             row.json["control"] = {"kind": "text", "empty": f"{Path(s.step.target).stem}.csv"}
-        elif key == "order":  # one column, or several
-            row.json |= {"control": {"kind": "names"}, "value": _listed(value)}
         rows.append(row)
     for key in ("python", "adds"):
         if "prepare" in spec.takes and value_at(spec.raw, ("prepare", key)) is not GONE:
             says = {"python": "module.function, which makes columns before the step runs.", "adds": "The columns that it makes."}[key]  # fmt: skip
             row = _of_spec(s, spec, ("prepare", key), says=says, name={"python": "Your code before it", "adds": "What that adds"}[key])  # fmt: skip
-            row.json |= {"control": {"kind": "names"}, "value": _listed(value_at(spec.raw, ("prepare", key)))}
+            if key == "adds":
+                _as_names(row, value_at(spec.raw, ("prepare", key)))
             rows.append(row)
     return _Group("The model", "", rows)
 
@@ -526,7 +540,8 @@ def _with_places(s: _Step) -> tuple[dict, dict, Any, Any]:
 
 def _of_with(s: _Step, at: tuple[str, ...], now: Any, below: Any, filled: Any, file: str, path: tuple) -> _Row:
     word = _words_of(s.said, at[-1])
-    standard = filled if filled is not GONE else word.get("standard", GONE)
+    alone = now is GONE and below is GONE  # else what the step is run with is what they say
+    standard = filled if alone and filled is not GONE else word.get("standard", GONE)
     value = next((v for v in (now, below, standard) if v is not GONE), GONE)
     takes = _taken(value, word)
     source = _starter(s, Path(str(s.step.file))) if below is not GONE else ""
@@ -535,7 +550,7 @@ def _of_with(s: _Step, at: tuple[str, ...], now: Any, below: Any, filled: Any, f
     if "choices" in word:
         row.json["control"] = {"kind": "buttons", "choices": [[c, str(c)] for c in word["choices"]]}
     elif takes.get("type") == "array":
-        row.json |= {"control": {"kind": "names"}, "value": [str(v) for v in _listed(value)]}
+        _as_names(row, value)
     if "of" in word and row.json["control"]["kind"] in ("text", "names"):
         columns = _columns(s, word["of"])
         kind = {"kind": "list", "free": True} if row.json["control"]["kind"] == "text" else {"kind": "names"}
@@ -648,11 +663,14 @@ def _step(s: _Step) -> _Group:
             keys = [("reads", False), ("writes", False), ("skims", False)]
         elif plain_model and "then" in step.options:
             keys += [("reads", True), ("writes", True)]
+        keys += [
+            (key, True) for key in ("spec", "like") if _its(s, key) is not GONE
+        ]  # a step that takes them from another
         for key, rare in keys:
             takes = schema.STEP_SETTINGS[key]
             row = _of_step(s, key, takes, rare=rare and key not in step.options)
             if key in ("reads", "writes", "skims"):
-                row.json |= {"control": {"kind": "names"}, "value": _listed(step.options.get(key, []))}
+                _as_names(row, step.options.get(key, []))
             elif key == "as":
                 row.json["control"] = _column_of(s, step.options.get("as"))
             elif key == "kind":
@@ -686,25 +704,29 @@ def _its(s: _Step, key: str) -> Any:
     return _step_values(s, key)[0]
 
 
+def starter_value(ws: "Workspace", loaded: "_Loaded", package: str, step: "StepDecl", key: str) -> Any:
+    """What the project has a key of a step from, before its own steps: changes it; GONE where nobody says it."""
+    theirs = ws._parent_changes(loaded, package).get(step.label) or {}
+    return _over(ws._item(loaded, package, step).get(key, GONE), theirs, key)
+
+
+def _over(below: Any, changed: dict, key: str) -> Any:
+    if key not in changed:
+        return below
+    return changed[key] if changed[key] is not None or key == "chunk_mb" else GONE
+
+
 def _step_values(s: _Step, key: str) -> tuple[Any, Any]:
     """(what holds of a key of the step, what the project has it from)."""
     from .given import starter_of
 
-    item = s.ws._item(s.loaded, s.package, s.step)
-    theirs = s.ws._parent_changes(s.loaded, s.package).get(s.step.label) or {}
     mine = s.loaded.decl.step_changes.get(s.package, {}).get(s.step.label) or {}
-
-    def over(below: Any, changed: dict) -> Any:
-        if key not in changed:
-            return below
-        return changed[key] if changed[key] is not None or key == "chunk_mb" else GONE
-
-    now, below = over(item.get(key, GONE), mine), over(item.get(key, GONE), theirs)
+    now = _over(s.ws._item(s.loaded, s.package, s.step).get(key, GONE), mine, key)
     own = s.ws._own_file(s.loaded, s.package, s.step)
-    if own is not None:
-        starter = starter_of(s.ws, s.pkg, own[0]) if not own[1] else None
-        below = _held(starter).get(key, GONE) if starter else GONE
-    return now, below
+    if own is None:
+        return now, starter_value(s.ws, s.loaded, s.package, s.step, key)
+    starter = starter_of(s.ws, s.pkg, own[0]) if not own[1] else None
+    return now, _held(starter).get(key, GONE) if starter else GONE
 
 
 def _step_place(s: _Step, key: str) -> tuple[Path, tuple] | None:
@@ -782,8 +804,19 @@ def set_row(ws: "Workspace", step_id: str, _file: str, args: dict) -> dict:
         if row is None:
             raise EditError(f"{step_id} has no setting {'.'.join(at[1:]) or 'of that name'}")
         value = _meant(args.get("value"), row)
+        if value == row.standard and row.below is GONE and not _had(s, row):
+            value = GONE  # what holds without the key
+        wrong = [] if value is GONE else schema._problems(value, row.takes, ())
+        if wrong:  # before it is written: a reader of the file may take its shape for granted
+            raise EditError(f"{row.json['name']}: {wrong[0]}")
         out = {"spec": _set_spec, PRICES: _set_prices, "with": _set_with, "step": _set_step}[at[0]](s, row, value)
         return out or {"step": ws.step(step_id), "changes": ws.changes()}
+
+
+def _had(s: _Step, row: _Row) -> bool:
+    """Whether the file gave the key before the app wrote in it."""
+    original = s.ws.session.original(s.ws.root / row.json["file"])
+    return original is not None and value_at(load_yaml(plain(original)), tuple(row.json["path"])) is not GONE
 
 
 def _meant(value: Any, row: _Row) -> Any:
@@ -807,11 +840,15 @@ def _set_spec(s: _Step, row: _Row, value: Any) -> None:
     from .settings import with_key
     from .step_edits import set_value
 
-    path = row.at[1:]
+    path: tuple[str, ...] = row.at[1:]
     if path == ("sample", "size") and value is GONE:  # nobody samples: nothing of it is left
         path = ("sample",)
     if path == (PRICES, "supply") and value is GONE:
         path = (PRICES,)
+    spec, (top, *inner) = _spec(s), path
+    came = (spec.base or {}).get(top)
+    if inner and value is not GONE and top not in spec.raw and isinstance(came, dict):
+        path, value = (top,), {**came, inner[0]: value}  # with the rest of it as it came
 
     def edit(text: str) -> str:
         if value is None:

@@ -324,7 +324,7 @@ SCHEMA = obj(
         ),
         "member_model": described(STR, "the spec file beside this one", "The model of one member"),
         "order": described(
-            {}, "columns that say who of the group comes first; the first ones count one by one", "Who comes first"
+            STR, "a column that says who of the group comes first; the first ones count one by one", "Who comes first"
         ),
         "member_type": described(STR, "the column whose values types: of the interactions name", "Type of a member"),
         "max_members": described(INT, "members after these choose alone", "Members who choose together"),

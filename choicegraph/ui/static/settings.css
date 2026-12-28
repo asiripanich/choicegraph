@@ -41,6 +41,12 @@
 .sone button { border: 0; background: transparent; padding: 0 4px; color: var(--mut); }
 .sadd { padding: 10px 20px 4px; }
 .sfile { padding: 14px 20px 0; }
+.sfixed { padding: 14px 20px 0; font-size: 13px; }
+.sfixed summary { cursor: pointer; color: var(--acc); font-size: 12.5px; }
+.sfixed dl { margin: 6px 0 0; max-width: 900px; }
+.sfixed dl div { display: grid; grid-template-columns: minmax(120px, 230px) minmax(0, 1fr); gap: 2px 14px; padding: 4px 0; border-bottom: 1px solid var(--thin); }
+.sfixed dt, .sfixed dd { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.sfixed dd { color: var(--mut); }
 .spage b { display: block; font-weight: 500; font-size: 13.5px; }
 .spage small { display: block; font-size: 12px; font-weight: 400; color: var(--mut); }
 .spage[aria-current="true"] small { color: #c9c9d3; }
@@ -65,5 +71,5 @@
   .switch i { width: 24px; height: 24px; }
   .switch[aria-checked="true"] i { left: 20px; }
   .snote input { min-height: 34px; font-size: 13px; }
-  .shead, .sadd, .sfile { padding-left: 14px; padding-right: 14px; }
+  .shead, .sadd, .sfile, .sfixed, .settings .sett { padding-left: 14px; padding-right: 14px; }
 }

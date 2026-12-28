@@ -548,9 +548,9 @@ STEP_SETTINGS = {
     "chunk_mb": CHUNK_MB,
     "blocks": BLOCKS,
     "description": described(STR, "what the step is for, which the graph shows", "What this step does"),
-    "spec": described(STR, "another model's spec file, beside this one, that this step runs"),
+    "spec": described(STR, "another model's spec file, beside this one, that this step runs", "Runs the model of"),
     "with": described(ANY_MAP, "the options of the step or of its kind"),
-    "like": described(STR, "a step whose with: this one starts from"),
+    "like": described(STR, "a step whose with: this one starts from", "Starts from"),
 }
 STEP_FILE = obj(
     {**STEP_SETTINGS, "classes": described(ANY_MAP, "an od_matrices step's classes")},

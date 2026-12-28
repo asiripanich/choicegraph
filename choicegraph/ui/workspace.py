@@ -29,7 +29,8 @@ from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
 from .edits import Change, EditError, NotRead, Session, change
 from .files import plain, read
-from .step_settings import settings_of
+from .settings import GONE
+from .step_settings import settings_of, starter_value
 from .words import Words, plain_name, words_for
 
 PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
@@ -485,6 +486,7 @@ class Workspace:
         names = {f"s:{p}:{i}": sid for sid, (p, i) in loaded.ids.items()}
         feeds = _feeds(graph, f"s:{package}:{index}", names)
         faults = self._faults(loaded)
+        own = str((self._own_changes(loaded).get(step_id) or {}).get("description") or "")
         out: dict = {
             "error": None,
             "id": step_id,
@@ -494,7 +496,7 @@ class Workspace:
             "stage": step.stage,
             "loop": None if loop is None else loop.name,
             "declared": {"file": self._shown(step.file) if step.file else None, "line": step.line},
-            "says": sentence(loaded.words, step.label, step, list(node.detail[:1]) if node else []),
+            "says": sentence(loaded.words, step.label, step, list(node.detail[:1]) if node else [], own),
             "uses": str(step.options.get("use") or step.target),
             "writes": list(node.writes) if node else [],
             "reads_from": feeds["from"],
@@ -848,6 +850,13 @@ class Workspace:
         package, index = loaded.ids[step_id]
         step = loaded.declarations.packages[package].steps[index]
         return self._with(loaded, package, step)[1], self._prices(loaded, package, step)[0] or {}
+
+    def starter_key(self, loaded: _Loaded, step_id: str, key: str) -> object:
+        """What another key of a step is as the project it extends has it (blocks, chunk_mb); GONE where it says none."""
+        package, index = loaded.ids.get(step_id, ("", -1))
+        if index < 0:
+            return GONE
+        return starter_value(self, loaded, package, loaded.declarations.packages[package].steps[index], key)
 
     def _item(self, loaded: _Loaded, package: str, step: "StepDecl") -> dict:
         """The step as its files write it, before project.yaml's steps: changes it: the settings of models/<step>.yaml

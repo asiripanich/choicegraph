@@ -24,6 +24,7 @@ import yaml
 from .._yaml import load_yaml, parsed, with_names
 from ..core.packages.step_changes import KINDS, PLACES, merge
 from ..errors import SpecError
+from ..schema import STEP_SETTINGS
 from ..spec_files import named_file
 from . import arrange, loops, numbers, settings_changed
 from .changes import (
@@ -41,7 +42,7 @@ from .changes import (
 from .edits import Change, EditError
 from .files import as_was, plain, read
 from .given import Number, starter_of
-from .settings import kind_of, schema_at
+from .settings import GONE, kind_of, schema_at
 from .step_edits import TAKE_OUT, _steps_as_block, flow, label_of, set_step_change
 
 if TYPE_CHECKING:
@@ -52,6 +53,7 @@ PACKAGE = "package.yaml"  # a package's list of its steps
 ORDER = ""  # where a change of that list is listed: under no step, as "Run order"
 PLACE = "place"  # the key of a step's place in the run, whichever word steps: says it with
 OF_RUN = ("loop", "run")  # the kinds of change of run:, beside those of steps:
+OF_SETTINGS = ("key", "note", "file")  # and those of the other settings files
 NOTHING = object()  # where an entry says nothing; null takes a setting of the starter's out
 OUT = ("place", "in the run", "runs", "taken out")  # what is said of a step taken out (_entry_parts)
 
@@ -92,7 +94,7 @@ class Item:
     table: str = ""  # the coefficients CSV that a number is of, as the page names it
     # its cells there: the coefficient, the row's index, the column (None: the whole row), and what each was
     cells: list[tuple[str, str, str | None, str]] = field(default_factory=list)
-    key: list | None = None  # the path in its settings file, of a key
+    key: list | None = None  # the path in its file, of a setting that the app shows as a row
     group: str = ""  # the page of the app that it is listed under
     nothing: str = ""  # what is said where was, now or held is None
     path: Path = field(repr=False, default=Path())
@@ -224,6 +226,7 @@ def changes(ws: "Workspace") -> list[Item]:
                     was=c.was, now=c.now, file=shown, here=here, older=older or not here, path=path, of=c.id,
                     held=held if here and older else None, since=[p.id for p in part] if here else [],
                     table=shown if path.suffix == ".csv" else "", cells=_cells(c),
+                    key=list(c.at) if c.kind == "entry" else None,
                 )
             )  # fmt: skip
     out += _number_items(ws, loaded)
@@ -437,7 +440,7 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             out.append(
                 Item(
                     _id(PROJECT, sid, key, str(now)), [sid], kind, name, "", was, now, PROJECT, here, older,
-                    held, held_changed=here and older and not key, path=path, of=key, since=[key] if here else [],
+                    held, held_changed=here and older and not key, path=path, of=key, since=[key] if here else [], key=_row_at(sid, key),
                 )
             )  # fmt: skip
     for sid, theirs in old.items():
@@ -450,10 +453,15 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             out.append(
                 Item(
                     _id(PROJECT, sid, key, "gone"), [sid], kind, name, "", now, was, PROJECT, here, not here,
-                    path=path, of=key, since=[key] if here else [],
+                    path=path, of=key, since=[key] if here else [], key=_row_at(sid, key),
                 )
             )  # fmt: skip
     return out
+
+
+def _row_at(sid: str, key: str) -> list | None:
+    """The path in project.yaml of what a step's entry says; None for the whole entry and for a place."""
+    return None if key in ("", PLACE) else ["steps", sid, *key.split("\0")]
 
 
 def entries_of(ws: "Workspace", loaded: "_Loaded", text: str) -> dict[str, Any]:
@@ -548,6 +556,11 @@ def _entry_parts(
     placed = ", ".join(f"{word.replace('_', ' ')} {entry[word]}" for word in PLACES if word in entry)
     if placed:
         yield PLACE, ("place", "place in the run", "the starter's", placed)
+    for word in STEP_SETTINGS:
+        if word in entry and word != "with" and word not in KINDS:
+            first, value = ws.starter_key(loaded, sid, word), entry[word]
+            gone = value is None and word != "chunk_mb"  # for which null says no limit
+            yield word, ("setting", word, None if first is GONE else flow(first), None if gone else flow(value))
     base, prices = ws.starter_settings(loaded, sid)
     starts: list[tuple[str, dict]] = [("with", base), ("shadow_pricing", prices)]
     for word, start in starts:
@@ -657,7 +670,7 @@ def take_back(
         if original is not None and as_it_was:
             left = original
         elif path == ws.root / PROJECT:
-            of_steps = [i for i in mine if i.kind not in OF_RUN and i.key is None]
+            of_steps = [i for i in mine if i.kind not in OF_RUN and i.kind not in OF_SETTINGS]
             body = _project_without(ws, loaded, plain(text), of_steps, made_here, every)
             limits = [i for i in mine if i.kind == "loop"]
             body = arrange.take_back(ws, loaded, body, [i.of for i in mine if i.kind == "run"], made_here)
@@ -718,7 +731,7 @@ def _names(text: str | None) -> list[str]:
 
 
 def _keys(items: list[Item]) -> list[tuple]:
-    return [tuple(i.key) for i in items if i.key is not None]
+    return [tuple(i.key) for i in items if i.kind in OF_SETTINGS and i.key is not None]
 
 
 def _out_of_the_run(ws: "Workspace", loaded: "_Loaded", path: Path) -> list[Change]:
@@ -762,7 +775,7 @@ def _held_only(ws: "Workspace", loaded: "_Loaded", path: Path, bases: dict, stay
         return True
     parts = {sid: p for sid, p in _parts(ws, loaded, then).items() if not _adds(ws, loaded, sid, p)}
     had = {(sid, key, said[3]) for sid, p in parts.items() for key, said in p.items()}
-    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind not in OF_RUN and i.key is None}
+    return had == {(i.steps[0], i.of, i.now) for i in stay if i.kind not in OF_RUN and i.kind not in OF_SETTINGS}
 
 
 def _project_without(

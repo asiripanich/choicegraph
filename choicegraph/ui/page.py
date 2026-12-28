@@ -22,9 +22,12 @@ ROWS = "rows"
 MANY = 12  # settings with more entries than this start closed
 
 
-def sentence(words: Words, label: str, step: "StepDecl", summary: list[str]) -> str:
-    """What the step does, in one sentence: the extension's words, else the step's own description."""
-    said = words.steps.get(label) or str(step.options.get("description") or "") or (summary[0] if summary else "")
+def sentence(words: Words, label: str, step: "StepDecl", summary: list[str], own: str = "") -> str:
+    """What the step does, in one sentence: what the project itself says of it (own), else the extension's
+    words, else the description that came with it."""
+    said = (
+        own or words.steps.get(label) or str(step.options.get("description") or "") or (summary[0] if summary else "")
+    )
     said = re.split(r"(?<=[a-z)])\.\s", said.strip())[0]
     if not said:
         return ""

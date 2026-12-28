@@ -748,7 +748,7 @@ settings:
     leg: {name: One leg is, says: "The columns that a stop shares with the next one."}
     next: {name: The next stop starts from, says: "The link of the next trip that takes the zone chosen."}
   scale_operating_cost:
-    mean: {name: Cost of a mile in the skims, says: "Each vehicle's cost is scaled so that the mean is this."}
+    mean: {name: Cost of distance in the skims, says: "Each vehicle's cost is scaled so that the mean is this."}
   school_escort_participants:
     escortee_age_cutoff: {name: Escorted under the age of, says: "Students younger than this may be taken to school.", standard: 16}
     chaperone_age_cutoff: {name: May escort over the age of, says: "People older than this may take a child.", standard: 18}
