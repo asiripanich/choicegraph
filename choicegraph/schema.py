@@ -255,10 +255,15 @@ PROJECT = obj(
                         "layer": described(
                             or_null(STR), "the layer of a GeoPackage that has the zones, when it has several"
                         ),
+                        "nodes": described(
+                            or_null(STR),
+                            "the file with a point for each node of the road and transit network, for the map of its volumes: "
+                            "a CSV or Parquet table with node, and lon and lat, or x and y as the zones' file has them",
+                        ),
                     }
                 )
             ),
-            "the shapes of the zones, which the maps of choicegraph ui draw; no run reads them",
+            "the shapes of the zones and the points of the network, which the maps of choicegraph ui draw; no run reads them",
         ),
         "sample": described(
             {"type": ["string", "integer", "array", "null"]},

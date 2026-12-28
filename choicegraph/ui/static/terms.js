@@ -16,6 +16,18 @@ function vocabulary(model) {
   return [...new Set([...[...words].sort(), ...model.offered])];
 }
 
+// The names that a formula beside the terms can use. Prepared columns are worked out for the choosers, before any option
+// is in sight: they read the choosers' own columns by their bare names. No formula reads a coefficient.
+export function formulaWords(model, section) {
+  const { skims, zones, constants, functions } = model.reads;
+  const prepared = model.parts.filter((p) => p.section === "prepare" && !p.name.endsWith(":")).map((p) => p.name);
+  const own = [...functions, ...constants.map((c) => `c.${c}`)];
+  if (section === "prepare") return [...new Set([...prepared, ...own, ...model.offered.map((w) => w.replace(/^chooser\./, ""))])];
+  const said = vocabulary(model).filter((w) => !w.startsWith("p."));
+  const travel = ["od", "do"].flatMap((leg) => skims.map((n) => `${leg}.${n}`));
+  return [...new Set([...said, ...own, ...["orig", "dest"].flatMap((z) => zones.map((n) => `${z}.${n}`)), ...travel])];
+}
+
 // new rows for a coefficient that a term names, whole from the start: of 0, one for each index that the other
 // coefficients read by the same index have ("*", every index, when there is none), with a number for each option when
 // the term reads it by alternative (p.x[..., alt])
@@ -56,7 +68,9 @@ function brackets(text) {
 
 // held: {text: the term as it was opened, null for a new one; typed: what is written so far; adding: the coefficients
 // without a number that Save gives their rows}. The table keeps it, so the text outlives the row it is written in.
-export function TermEditor({ model, held, title, label, save, close }) {
+// words: the names of a formula that is no term; it has no coefficients. children: what else is asked for, above the
+// box; ready: whether that is answered. remove: takes the entry out.
+export function TermEditor({ model, held, title, label, save, close, words, children, ready = true, remove, placeholder = "p.coef_name[alt] * chooser.column", what = "term" }) {
   const [text, setTyped] = useState(held.typed);
   const [adding, setAdding] = useState(held.adding);
   const [caret, setCaret] = useState(text.length);
@@ -65,12 +79,12 @@ export function TermEditor({ model, held, title, label, save, close }) {
   const box = useRef(null);
   const setText = (v) => { held.typed = v; setTyped(v); };
   const add = (name, on) => { held.adding = on ? [...adding, name] : adding.filter((n) => n !== name); setAdding(held.adding); };
-  useLayoutEffect(() => { if (box.current) { box.current.focus(); box.current.setSelectionRange(text.length, text.length); } }, []);
-  useDraft(text.trim() && text !== held.text ? text : null);
+  useLayoutEffect(() => { if (box.current && !children) { box.current.focus(); box.current.setSelectionRange(text.length, text.length); } }, []);
+  useDraft(text.trim() && text !== held.text ? text : null, what);
   const term = expression(text);
   const naming = expression(text.slice(0, caret)) !== text.slice(0, caret);  // the caret is in the comment
   const word = naming ? "" : (text.slice(0, caret).match(/[\w.]+$/) || [""])[0];
-  const fits = word.length >= 2 ? vocabulary(model).filter((w) => w !== word && w.toLowerCase().includes(word.toLowerCase())) : [];
+  const fits = word.length >= 2 ? (words || vocabulary(model)).filter((w) => w !== word && w.toLowerCase().includes(word.toLowerCase())) : [];
   const starts = (w) => w.toLowerCase().split(".").some((p, i, parts) => parts.slice(i).join(".").startsWith(word.toLowerCase()));
   const hints = [...fits.filter(starts), ...fits.filter((w) => !starts(w))].slice(0, 8);
   const use = (w) => {
@@ -80,11 +94,11 @@ export function TermEditor({ model, held, title, label, save, close }) {
     requestAnimationFrame(() => { if (box.current) { box.current.focus(); box.current.setSelectionRange(at, at); } });
   };
   // the name at the caret is not asked about while others still fit what is typed of it
-  const missing = [...new Set([...term.matchAll(/\bp\.(\w+)/g)].map((m) => m[1]))].filter((n) => !model.rows.some((r) => r.name === n) && (adding.includes(n) || word !== `p.${n}` || !hints.length));
+  const missing = words ? [] : [...new Set([...term.matchAll(/\bp\.(\w+)/g)].map((m) => m[1]))].filter((n) => !model.rows.some((r) => r.name === n) && (adding.includes(n) || word !== `p.${n}` || !hints.length));
   const problem = brackets(term);
   useEffect(() => { if (all.current) all.current.scrollIntoView({ block: "nearest" }); }, [hints.length > 0, problem, missing.length]);
   const submit = async () => {
-    if (problem || !term.trim() || saving) return;
+    if (problem || !term.trim() || saving || !ready) return;
     setSaving(true);
     const done = await save(text, missing.filter((n) => adding.includes(n)).flatMap((n) => newRows(model, n, term)));
     setSaving(false);
@@ -94,16 +108,17 @@ export function TermEditor({ model, held, title, label, save, close }) {
     if (e.key === "Escape") close();
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
   };
-  return html`<div class="editor" ref=${all}>
+  return html`<div class="editor" ref=${all}>${children}
     <label class="sm"><b>${title}</b>
-      <textarea ref=${box} class="txt area" rows="2" spellcheck="false" placeholder="p.coef_name[alt] * chooser.column" value=${text} readonly=${saving}
+      <textarea ref=${box} class="txt area" rows="2" spellcheck="false" placeholder=${placeholder} value=${text} readonly=${saving}
         onInput=${(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
         onKeyUp=${(e) => setCaret(e.target.selectionStart)} onClick=${(e) => setCaret(e.target.selectionStart)} onKeyDown=${key} /></label>
     ${hints.length ? html`<div class="opts"><span class="sm mut">Names that fit</span>${hints.map((h) => html`<button class="opt" onClick=${() => use(h)}>${h}</button>`)}</div>` : null}
     ${problem ? html`<p class="warn">${problem}</p>` : null}
     ${missing.map((n) => adding.includes(n) ? html`<p class="sm">Save adds <span class="mono">p.${n}</span> with the term, at 0. <button class="link sm" onClick=${() => add(n, false)}>Leave it out</button></p>` :
       html`<p class="sm"><span class="warn">p.${n} has no number yet.</span> <button class="link sm" onClick=${() => add(n, true)}>Add it</button></p>`)}
-    <div class="row-gap"><button class="btn strong" disabled=${!!problem || !term.trim() || saving} onClick=${submit}>${saving ? "Saving…" : label || "Save"}</button>
-      <button class="btn" disabled=${saving} onClick=${close}>Cancel</button><span class="mut sm">Ctrl+Enter saves, Esc cancels</span></div>
+    <div class="row-gap"><button class="btn strong" disabled=${!!problem || !term.trim() || saving || !ready} onClick=${submit}>${saving ? "Saving…" : label || "Save"}</button>
+      <button class="btn" disabled=${saving} onClick=${close}>Cancel</button><span class="mut sm">Ctrl+Enter saves, Esc cancels</span>
+      ${remove ? html`<button class="link right" disabled=${saving} onClick=${remove}>Delete</button>` : null}</div>
   </div>`;
 }

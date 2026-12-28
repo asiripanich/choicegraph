@@ -17,7 +17,7 @@ from choicegraph.core.steps.team import Team
 from choicegraph.core.world.checks import check_needed
 from choicegraph.core.world.inputs import keep_share, load_inputs
 from choicegraph.core.world.store import World
-from choicegraph.errors import DataError, SpecError
+from choicegraph.errors import BlocksError, DataError, SpecError
 from choicegraph.rng import RandomStreams
 from projects import rewrite
 
@@ -341,7 +341,7 @@ def test_a_row_of_two_households_that_two_processes_hold_stops_the_run(tmp_path,
     assert one.height == 5 and one[link].null_count() == 0
     target = "persons" if table == "lifts" else "households"
     with pytest.raises(
-        DataError, match=rf"{table}\.{link}: \d rows? leads? to {target} of another household, .* --blocks 1"
+        BlocksError, match=rf"{table}\.{link}: \d rows? leads? to {target} of another household, .* --blocks 1"
     ):
         each_process(tmp_path)
 
@@ -361,7 +361,7 @@ def test_a_row_of_two_households_that_a_data_function_makes_stops_the_run_too(tm
     )
     assert rows(choicegraph.open(tmp_path), "bikes").height == N - 1
     with pytest.raises(
-        DataError, match=rf"{link}: \d+ rows lead to {'bikes' if own else 'persons'} of another household"
+        BlocksError, match=rf"{link}: \d+ rows lead to {'bikes' if own else 'persons'} of another household"
     ):
         each_process(tmp_path)
 

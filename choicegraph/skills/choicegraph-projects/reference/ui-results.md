@@ -10,6 +10,7 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | what a run gave | [Results](#results) |
 | what a scenario changes, and for whom | [What they chose](#compare) |
 | where it changes something | [On a map](ui-map.md) |
+| which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
@@ -69,9 +70,9 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
   About 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
-- **Open** shows one decision at full width, with all its options.
+- **Open** shows one decision with all its options.
 
-At the foot of the page are the roads, transit and the trips in the matrices, and the summary tables with every column. They are for
+At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
 everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of other households or another seed than the
 base is shown only after you press **Compare anyway**, with a warning.
 

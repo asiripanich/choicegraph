@@ -21,6 +21,14 @@ def test_how_many_runs_fit():
     assert fit(None, 16.0, 8, 10) == fit(1.0, None, 8, 10) == 1
 
 
+def test_scenario_names_a_file_or_a_list_of_any_length(tmp_path):
+    file = tmp_path / "one,two.yaml"
+    file.write_text("constants: {}")
+    assert side_by_side.listed(str(file)) == [str(file)]
+    assert side_by_side.listed("one, two") == ["one", "two"]
+    assert len(side_by_side.listed(",".join(["policy"] * 60))) == 60
+
+
 def test_a_run_gets_its_share_and_one_alone_gets_everything():
     m = Machine(budget_gb=12.0, cores=8, estimate_gb=1.0)
     assert m.share(1) == []
