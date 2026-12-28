@@ -22,10 +22,13 @@ is a face on it, and nothing can be done only in the app.
     add_step.py   a step that the project does not run yet, put in the run: a ready one, a copy, or a new one
     arrange.py    the order of the run, what its loops repeat, and its flows: run: of project.yaml
     entries.py    an entry put into a list of a settings file, or taken out, every other line as it is
+    settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
+    pages.py      the pages of settings, each a few groups of rows: Constants
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back
-    history.py    what the project changes in each step: undo one, revert a model or all, bring it back
+    settings_changed.py  what differs in the settings files, one key at a time, and taking it back
+    history.py    what the project changes in each step and setting: undo one, revert a model, a page or all, bring it back
     runner.py     starting, watching and stopping `choicegraph run` and `choicegraph calibrate` from the app (progress.jsonl, run.json)
     results.py    one saved run: its steps, its summaries, what is stale
     calibration.py  the report of a calibration: its target rows, what moved each, and what it changed
