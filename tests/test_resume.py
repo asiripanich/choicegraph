@@ -129,7 +129,8 @@ AFTER = """
   - {stage: after, python: steps.count_tours, reads: [tours], writes: []}
   - {python: steps.count_cars, reads: [od_matrices.demand], writes: []}
 """
-NOW = ["started", "ended", "seconds", "peak_gb", "memory_gb", "memory_with_files_gb", "key"]  # differ from run to run
+# what differs from run to run, and which run and step a run was carried on from
+NOW = ["started", "ended", "seconds", "peak_gb", "memory_gb", "memory_with_files_gb", "key", "carried_on"]
 
 
 def loop_between_steps(loop):

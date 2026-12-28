@@ -300,6 +300,23 @@ def runs(camera: Camera, project: Path) -> None:
     camera.shoot("ui-run-failed")
 
 
+def only_what_changed(camera: Camera, project: Path) -> None:
+    """The Run tab after an edit: which steps run again, and which are taken from the saved run."""
+    page = camera.page
+    command(project, "run", ".", "--checkpoint", "all").wait()
+    camera.serve(project)
+    camera.go("activitysim.stop_frequency")
+    type_number(page, "Walking to all stops", "-2.5")
+    page.get_by_text("15 numbers changed").wait_for()
+    camera.go("run", height=850)
+    page.get_by_role("radio", name=re.compile("^Only what changed")).check()
+    page.get_by_role("button", name=re.compile(r"^Run \d+ steps again")).wait_for()
+    camera.shoot("ui-run-only-changed")
+    camera.go("activitysim.stop_frequency")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+
+
 FASTER = """description: trains and buses 20% quicker
 skims:
   times:
@@ -393,6 +410,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         formulas(camera)
         edits(camera)
         settings(camera, project)
+        only_what_changed(camera, project)
         scenarios(camera, folder / "bay_area")
         runs(camera, folder / "mtc_small")
         study(camera, project)
