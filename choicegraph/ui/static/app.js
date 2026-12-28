@@ -343,7 +343,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
 }
 
 // What is typed in this app is a formula, a name or a number, which no browser should underline or put right; a box for a sentence
-// says data-words. It is done to the element because Preact sets properties: spellcheck="false" there is a text, and so true
+// says data-words. It is done to the element because Preact sets properties: there is a text, and so true
 function asCode(box) {
   if (!box.matches("input, textarea") || "words" in box.dataset) return;
   box.spellcheck = false;
