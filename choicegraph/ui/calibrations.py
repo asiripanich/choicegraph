@@ -6,6 +6,7 @@ no data and writes nothing. Words are those of the project (words.py).
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..errors import SpecError
@@ -16,30 +17,53 @@ if TYPE_CHECKING:
 
 
 def listed(loaded: "_Loaded") -> list[dict]:
-    """Every calibration by name, with its description; `error` for a file that does not read, and `stopped` for one that
-    `calibrate --resume` can carry on, in the run of its name."""
+    """Every calibration by name, with its description; `error` for a file that does not read, `stopped` for one that
+    `calibrate --resume` can carry on, in the run of its name, and `others`: those in runs of other names, each with its run."""
     from ..core.settings import calibration
 
-    out = []
+    out: list[dict] = []
+    elsewhere = _elsewhere(loaded.decl.root)
     for name in calibration.names(loaded.decl.chain):
         try:
             cal = calibration.read(loaded.decl.chain, name)
-            stopped = _stopped(loaded, name, cal.flow)
+            others = [(run, _stopped(loaded, name, cal.flow, run)) for run in elsewhere.get(name, ())]
             out.append(
-                {"name": name, "description": cal.description, "flow": cal.flow, "error": None, "stopped": stopped}
+                {
+                    "name": name,
+                    "description": cal.description,
+                    "flow": cal.flow,
+                    "error": None,
+                    "stopped": _stopped(loaded, name, cal.flow, name),
+                    "others": [{"run": run, **at} for run, at in others if at is not None],
+                }
             )
         except (SpecError, OSError, ValueError) as exc:
             out.append({"name": name, "description": None, "flow": None, "error": str(exc), "stopped": None})
+            out[-1]["others"] = []
     return out
 
 
-def _stopped(loaded: "_Loaded", name: str, flow: str | None) -> dict | None:
-    """How far a calibration came that has more to do: its passes, the best of them, and whether it can be carried on."""
+def _elsewhere(root: Path) -> dict[str, list[str]]:
+    """{a calibration: the names of the runs, other than its own, that hold what it did so far}."""
+    from ..core.calibration.progress import name_in
+    from ..core.saved import runs
+
+    out: dict[str, list[str]] = {}
+    for folder in sorted(p for p in runs.run_folder(root, None).parent.glob("*") if p.is_dir()):
+        name = folder.name.removesuffix(runs.BEFORE)
+        if (of := name_in(folder)) and of != name and name not in out.setdefault(of, []):
+            out[of].append(name)
+    return out
+
+
+def _stopped(loaded: "_Loaded", name: str, flow: str | None, run: str) -> dict | None:
+    """How far a calibration came, in a run of that name, that has more to do: its passes, the best of them, and whether it can
+    be carried on."""
     from ..core.calibration import calibrate
     from ..core.saved import runs
     from ..core.settings.project_decl import ProjectDecl
 
-    folder = runs.run_folder(loaded.decl.root, name)
+    folder = runs.run_folder(loaded.decl.root, run)
     try:
         if runs.going(runs.said(folder / "run.json")):
             return None
