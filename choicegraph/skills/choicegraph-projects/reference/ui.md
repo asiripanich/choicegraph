@@ -3,12 +3,11 @@
 # The browser app
 
 **`choicegraph ui` opens a project in your browser, where you read its models, change them, run it and compare the results.**
-This page shows how to find your way, change a model, and what the app writes to your files.
 
 **Coming from ActivitySim:** a model looks like its spec CSV, a row for each term and a column for each option, but each cell shows the
 coefficient's value and not its name.
 
-**[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**, without installing anything: the app itself, inside a page. The app is experimental: its screens and what they write may still change.
+**[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**, with nothing to install. The app is experimental: its screens and what they write may still change.
 
 
 ## Open it
@@ -31,15 +30,12 @@ open http://127.0.0.1:52817/?token=...
 
 On other pages:
 
-**[Project settings in the app](ui-project.md)**: change a constant, the seed, the households, what a run keeps, or what this machine gives it.
+
+**Set up and run**: [project settings](ui-project.md), [a run or a calibration](ui-run.md).
 
 
-**[Run and calibrate in the app](ui-run.md)**: start and follow a run, a scenario or a calibration, see what feeds each step, and set the limits of a loop.
-
-
-<span id="compare"></span>**[Results and households](ui-results.md)**: read a saved run, put runs side by side, and follow one household.
-
-**[Where it changes, on a map](ui-map.md)**: see in which zones a scenario changes something.
+<span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md),
+[what the roads and the transit lines carry](ui-roads.md).
 
 ## Reading a model
 
@@ -90,15 +86,15 @@ which steps write it, or to take its value from another column. That writes one 
 
 ### Nests
 
-**Nests** draws the tree, with each scale in its box to change. A scale of 0 or less, or above its parent's, says so.
-A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other.
+**Nests** draws the tree, with the scale of each nest in its box. A scale of 0 or less, or above its parent's, says so.
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. You can [move options between nests](ui-model.md#options-and-nests) here too.
 
 ![The nests of tour_mode_choice as a tree, a scale in each nest](https://cg.amarin.dev/stable/_images/ui-nests.png)
 
 ### The rest of the spec
 
-**Availability**, **Prepared columns** and **Attributes** show those parts of the spec as written. You can only read them here: change them in
-the file, and the page follows. A step that takes its logsums from another step's spec links to it at the right of the tabs.
+**Availability** says when each option can be chosen, **Prepared columns** and **Attributes** list the values made for the terms, and **Alternatives** has
+the options and the groups of them. [All of them can be changed](ui-model.md) where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.
 
 ### What a name is
 
@@ -159,6 +155,7 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 - **Change a number**: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.
 - **Add a term**, or **Edit**, **Copy** or **Delete** an open one. The coefficients and columns that fit show as you type. A comment after
   the term, such as `# Big household`, becomes its name.
+- **Rules, attributes, options and nests** have [a page of their own](ui-model.md).
 - **Add it** gives a coefficient that has no number yet its rows, at 0 for each option. **Save** writes them with the term, and **Cancel** writes nothing.
 - A number that several terms or models use says so, because an edit changes them all.
 
@@ -219,7 +216,8 @@ A starter's files are never written. Each edit changes only its own lines, and e
 |---|---|---|
 | a number | its row of the CSV | a row of its own in `coefficients/<model>.csv`, which `coefficients:` in project.yaml names |
 | a blank cell | its row of the CSV | a copy of the CSV in your package folder |
-| a term, or **Match by** | the lines of the spec | a copy of the spec in your package folder |
+| a term, a formula, or **Match by** | the lines of the spec | a copy of the spec in your package folder |
+| an option or a nest | the lines of the spec, and its column or its `mu` row in the CSV | copies of both in your package folder |
 | a setting | `with:` in `models/<step>.yaml`, or in the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
@@ -244,8 +242,7 @@ A run that is made again under its name shows what its households do now a few s
 
 ## The files stay the truth
 
-The app keeps nothing of its own: every edit is a change to a file that you could make by hand. An edit made by hand or by an agent shows in the app
-within a few seconds. A file that does not read is named with its line, and the page goes on once it reads again.
+Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and the page goes on once it reads again.
 
 When the app stops, the page says so and its numbers can only be read. Start it again and open the new address. All it shows is also on the
 [command line](https://cg.amarin.dev/stable/cli.html), but for the maps, the day of a household and what people could choose.

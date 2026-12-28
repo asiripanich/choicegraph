@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
 Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
@@ -144,6 +144,24 @@ def settings(camera: Camera) -> None:
     page.get_by_text("Everything is back as it was").wait_for()
 
 
+def formulas(camera: Camera) -> None:
+    """The rest of a spec with its editors open: a rule, and what is picked among the nests."""
+    page = camera.page
+    camera.go("activitysim.tour_mode_choice", height=700)
+    page.get_by_role("button", name=re.compile("^Availability")).click()
+    page.get_by_role("button", name="Edit: When Walk is on offer").click()
+    page.locator(".sheet textarea").press("End")
+    page.keyboard.type(" and chooser.ag")
+    page.locator(".sheet textarea").evaluate(TO_THE_TOP)
+    camera.shoot("ui-formula")
+    camera.go("activitysim.tour_mode_choice", height=850)
+    page.get_by_role("button", name=re.compile("^Nests")).click()
+    for nest in ("SHAREDRIDE2", "SHAREDRIDE3"):
+        page.locator(f'[data-nest="{nest}"] .nn').click()
+    page.get_by_label("New nest").fill("SHARED")
+    camera.shoot("ui-nests-edit")
+
+
 def started(project: Path, run: str, step: str, times: int) -> None:
     """Wait until a run has started a step this many times."""
     progress = project / "runs" / run / "progress.jsonl"
@@ -208,7 +226,9 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         camera.shoot("ui-to-get")
         kept.rename(project / "inputs")
         models(camera)
+        formulas(camera)
         edits(camera)
+        settings(camera)
         runs(camera, folder / "mtc_small")
         browser.close()
 

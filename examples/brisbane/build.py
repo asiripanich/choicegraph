@@ -2,7 +2,7 @@
 
     uv run --extra aequilibrae --with access-parser --with rdata --with fastexcel python examples/brisbane/build.py [--work FOLDER] [--estimate] [--calibrate]
 
-The first run downloads 430 MB into WORK/data and takes about 7 minutes. It makes, in this order: the zones, the network, the travel
+The first run downloads 430 MB into WORK/data and takes about 10 minutes. It makes, in this order: the zones, the network, the travel
 times, the people of the region, and the survey's tables. They go to `project/inputs/` and `survey/inputs/`, which git does not keep. The
 survey of 2025 and 2026 is the base year: it goes to WORK/base_year, and no model is estimated on it.
 
@@ -11,7 +11,7 @@ so the numbers differ a little from ours. `--copies` says where older files are 
 
 `--estimate` fits every model from its starting values in the order they need each other, in a copy of the project under WORK, and
 says how far the result is from the values in `project/coefficients/`. About 7 minutes. `--calibrate` does the same with the
-calibrations and `calibrated/coefficients/`, from the values in `project/`. About 36 minutes."""
+calibrations and `calibrated/coefficients/`, from the values in `project/`. About 56 minutes."""
 
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ from pathlib import Path
 import census
 import geopandas as gpd
 import jobs
+import loads
 import network
 import numpy as np
 import pandas as pd
@@ -39,6 +40,7 @@ import sources
 import stops
 import survey
 import targets
+import traffic
 import zones
 
 from choicegraph.engine import load_coefficients
@@ -53,11 +55,12 @@ ROUNDS = (
 )
 # The calibrations, each from what the one before it found, and on how many households. `day` and `hours` try many numbers on models
 # that are slow to choose again, so they take fewer
+LOOP_HOUSEHOLDS = 100_000  # the roads' times barely move with more
 STAGES = {"homes": 100_000, "day": 20_000, "hours": 20_000, "tours": 100_000, "trips": 100_000}
 
 
 def outlines(rda: Path) -> gpd.GeoDataFrame:
-    """Queensland's SA1s, out of the R data file they are published in."""
+    """The SA1s of Queensland and New South Wales, out of the R data file they are published in."""
     import rdata
     from shapely.geometry import MultiPolygon, Polygon
 
@@ -69,7 +72,8 @@ def outlines(rda: Path) -> gpd.GeoDataFrame:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # classes of R that this file names and does not need
         table = next(iter(rdata.conversion.convert(rdata.parser.parse_file(rda), known).values()))
-    return gpd.GeoDataFrame(table[table["state_name_2021"].astype(str) == "Queensland"], geometry="geometry", crs=7844)
+    near = table["state_name_2021"].astype(str).isin(["Queensland", "New South Wales"])
+    return gpd.GeoDataFrame(table[near], geometry="geometry", crs=7844)
 
 
 def councils(book: Path) -> pd.DataFrame:
@@ -85,9 +89,8 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     project, answers, kept = HERE / "project/inputs", HERE / "survey/inputs", work / "base_year"
     for folder in (project, answers, kept, work / "network"):
         folder.mkdir(parents=True, exist_ok=True)
-    zone, area, outline = zones.make(
-        outlines(files["areas"][0]), councils(files["survey"][0]), files["places"][0], files["residents"][0]
-    )
+    areas = outlines(files["areas"][0])
+    zone, area, outline = zones.make(areas, councils(files["survey"][0]), files["places"][0], files["residents"][0])
     zone = jobs.make(zone, jobs.commutes(files["commutes"][0]), jobs.council(files["jobs"][0]))
     zone.write_parquet(project / "zones.parquet")
     outline.to_parquet(work / "network/outlines.parquet")
@@ -108,6 +111,10 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     read = lambda name: pl.read_parquet(work / "network" / f"{name}.parquet")
     skims.make(zone, read("links"), read("transit_segments"), read("walk_links"), project / "skims.omx")
     say("travel times")
+    carry, part_of = loads.make(read("links"), read("nodes"), zone, outline)
+    carry.write_parquet(project / "road_links.parquet")
+    part_of.write_parquet(work / "network/part_of.parquet")
+    say(f"{len(carry):,} links that the traffic of a run goes on")
 
     alternatives = HERE / "project/packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv"
     made = survey.write(survey.pool(files["survey"][0].parent), area, alternatives)
@@ -117,6 +124,7 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     counted.write_parquet(work / "census.parquet")  # for targets.py and check.py
     known = census.now(zone, counted, census.ages(files["ages"][0]), students)
     homes, people = population.make(zone, area, made["households"], made["persons"], known)
+    in_each = np.bincount(homes["home_zone_id"].to_numpy(), minlength=len(zone) + 1)[1:].astype(float)
     homes.write_parquet(project / "households.parquet")
     people.write_parquet(project / "persons.parquet")
     say(f"{len(people):,} people in {len(homes):,} households, which add up to the census of each zone")
@@ -133,6 +141,8 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
         if folder == answers:
             for name, table in stops.tables(people, tours, part["trips"]).items():
                 table.write_csv(project / f"{name}.csv")
+            others = areas, files["residents"][0], project / "skims.omx", project / "other_traffic.omx"
+            traffic.make(zone, in_each, part, *others)
         say(f"{len(homes):,} households, {len(people):,} people and {len(tours):,} tours in {folder}")
 
 
@@ -199,11 +209,23 @@ def estimate(work: Path, say) -> None:
     compared(HERE / "project/coefficients", copy / "project/packages/activitysim/models")  # accepted: over the start
 
 
+def settle(project: Path) -> None:
+    """Run the loop between the models and the roads, and have the calibrations read the times by car that it ends on."""
+    choicegraph("run", str(project), "--name", "roads", "--sample", str(LOOP_HOUSEHOLDS))
+    times = max((project / "runs/roads/state/skims").glob("iter_*"))
+    settings = project / "project.yaml"
+    text = settings.read_text(encoding="utf-8")
+    text = re.sub(r"^(skims: \[.*?)\]", rf"\1, ../runs/roads/state/skims/{times.name}]", text, count=1, flags=re.M)
+    settings.write_text(text, encoding="utf-8")
+
+
 def calibrate(work: Path, say) -> None:
     """Every calibration again from the estimated values, one after another, and how far the result is from ours."""
     targets.write(work, HERE)
     copy = work / "calibrate"
     copy_of(("project", "calibrated"), copy, start_over="calibrated")
+    settle(copy / "calibrated")
+    say("the models' own cars make the times on the roads")
     for name, households in STAGES.items():
         choicegraph("calibrate", name, str(copy / "calibrated"), "--sample", str(households))
         choicegraph("calibrate", name, str(copy / "calibrated"), "--accept")

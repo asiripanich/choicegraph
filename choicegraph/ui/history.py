@@ -318,6 +318,10 @@ def _name(c: Difference, shares: bool) -> str:
         return f"{'match by' if shares else 'prepared column'} {'.'.join(rest[1:])}"
     if top in ("attributes", "availability") and rest:
         return f"{'attribute' if top == 'attributes' else 'availability of'} {'.'.join(rest)}"
+    if top == "nests" and rest:
+        return "what is in no nest" if rest == ["root"] else f"nest {rest[0]}"
+    if top == "sets" and rest:
+        return f"group {rest[0]}"
     return c.name
 
 

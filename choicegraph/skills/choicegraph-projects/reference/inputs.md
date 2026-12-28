@@ -180,16 +180,20 @@ draw.
 | `5000` | 5,000 at random |
 | `10%` | a random tenth |
 | `"[12, 15]"` | these two |
-| `mine.csv` | those whose ids the file lists, in a column named like the households' key (a blank row is left out) |
+| `mine.csv` | the ids that the file lists, in a column named like the households' key (blank rows left out) |
 
-The draw depends on the project's `seed` and each household's id, so runs with the same
+The draw depends on the project's `seed` and each household's id, so runs with one
 seed use the same households, whatever the file's order, and a bigger sample holds every
-household of a smaller one. It works the same in a project whose `data:` function makes the households: a function
-with an argument named `sample` gets the setting (for a file, the list of its ids) and draws by itself
-(`world.sample("households", hh, sample)`, which saves loading the others), and for any other the households are drawn once it has run. `od_matrices` divides trips by the sampled share, so an
-assignment gets everyone's demand
-([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
-not scaled up.
+household of a smaller one. `od_matrices` divides trips by the sampled share, so an
+assignment gets everyone's demand, but not with [`expand: false`](loops.md#od_matrices) and not for households picked by id.
+
+<details>
+<summary>In a project whose <code>data:</code> function makes the households</summary>
+
+A function with an argument named `sample` gets the setting (a list of ids for a file) and draws by itself
+(`world.sample("households", hh, sample)`, which saves loading the others). For any other the households are drawn once it has run.
+
+</details>
 
 ### The shapes of the zones
 
@@ -228,6 +232,18 @@ For any other kind, `choicegraph lint` and the app say which ones they read. Geo
   [`fetch:`](#say-where-the-files-come-from) that brings it.
 
 A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns `x` and `y`, or `lon` and `lat`.
+
+### The places of the roads
+
+For the [map of the roads and the transit lines](ui-roads.md), name a CSV or Parquet file of its nodes:
+
+```yaml
+map:
+  nodes: inputs/nodes.csv          # node, lon, lat
+```
+
+`node` is the number that your links use. Its place is in `lon` and `lat`, in degrees, or in `x` and `y`, in the coordinates of the
+zones' own file. No run reads it either.
 
 <details>
 <summary>Where the path starts, and when <code>id:</code> can be left out</summary>

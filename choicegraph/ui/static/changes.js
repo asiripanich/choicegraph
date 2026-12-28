@@ -3,8 +3,9 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { fmt, focusOn, labelOf, plural } from "./common.js";
 
+const its = (c) => c.kind === "term" || c.kind === "row" || c.kind === "entry" && /^(attribute|availability|prepared|nest|group) /.test(c.name);  // there, or not
 const shown = (c, v) => {
-  if (v === null || v === undefined) return c.nothing || (c.kind === "term" || c.kind === "row" ? "not there" : "the standard value");
+  if (v === null || v === undefined) return c.nothing || (its(c) ? "not there" : "the standard value");
   if (v === "") return "blank";
   const n = c.kind === "number" ? Number(v) : NaN;
   return Number.isNaN(n) ? String(v) : fmt(n, 6);

@@ -77,9 +77,11 @@ PAGES: dict[str, dict[str, str]] = {
         "explain.md": "explain.md",
         "ui.md": "ui.md",
         "ui-project.md": "ui-project.md",
+        "ui-model.md": "ui-model.md",
         "ui-run.md": "ui-run.md",
         "ui-results.md": "ui-results.md",
         "ui-map.md": "ui-map.md",
+        "ui-roads.md": "ui-roads.md",
     },
     "choicegraph-own-step": {
         "write-your-own-step.md": "models/write-your-own-step.md",

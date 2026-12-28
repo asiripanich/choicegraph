@@ -82,6 +82,17 @@ class InMemory:
         pass
 
 
+class OnTop(InMemory):
+    """In memory, on top of other arrays: what is put stays here, and the rest is read from those."""
+
+    def __init__(self, below: Arrays) -> None:
+        super().__init__()
+        self._below = below
+
+    def get(self, name: str) -> np.ndarray:
+        return self._held[name] if name in self._held else self._below.get(name)
+
+
 class InFolder:
     """The arrays of a saved run, in its folder."""
 
