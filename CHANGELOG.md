@@ -11,6 +11,9 @@ can change between releases, and no compatibility shims are kept.
 - **Ask in plain words.** A question in the browser app becomes a draft of a scenario, by a language model that you name in `ask:` of `local.yaml`: Claude, or one on your own computer.
   It is off without one, and needs `pip install "choicegraph[ask]"`. It gets the question and the names, values and totals of the project, never a household, a zone or a path
   ([What is sent](docs/ui-what-if.md#what-is-sent-and-what-never-is)).
+- **How much each change of a scenario did.** When a scenario changes several things at once, `choicegraph compare NAME --parts` and **What did what** on the Results tab of the browser app
+  make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. `parts:` in the scenario's file names the changes and
+  puts some together ([What did what?](docs/what-did-what.md)).
 - **A scenario can start from another one**, with `extends: 2050` in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
   that year is another. `choicegraph config` names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, `choicegraph compare` puts it beside
   that run, and several at once go in that order. The Scenarios tab of the browser app has **Starts from** and **New scenario from it**, and shows in grey what comes from the other scenario

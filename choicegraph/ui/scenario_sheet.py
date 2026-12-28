@@ -13,8 +13,8 @@ A row's id is its part of the files and its name there:
     inputs/land_use (the file of a table)            options/parking_cost
 
 The edits (workspace.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
-study's column too, start_scenario for what a scenario starts from, and set_study for what a study says besides its ranges. Each
-changes the lines that it is about, in `scenarios/NAME.yaml` or in the CSV beside it that has the coefficient, and
+study's column too, start_scenario for what a scenario starts from, name_parts for the parts of one, and set_study for what a study says
+besides its ranges. Each changes the lines that it is about, in `scenarios/NAME.yaml` or in the CSV beside it that has the coefficient, and
 settings.write refuses what a run of the scenario would not read. A scenario of a project that this one extends is copied
 into this project at its first edit.
 """
@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..core.saved import runs
-from ..core.settings import coefficient_rows, extends, scenarios
+from ..core.settings import coefficient_rows, extends, parts as apart, scenarios
 from ..core.settings.coefficient_rows import FILE
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
@@ -838,6 +838,24 @@ def describe_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> di
             if words:
                 return _described(text, words)
             return _something(without_key(text, ("description",)))
+
+        return _done(ws, _put(ws, _copied(ws, column), column.rel, edit))
+
+
+def name_parts(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
+    """What the changes of a scenario are called where the Results screen says what did what, and which of them are one part:
+    {column, parts}. parts: a name -> its changes, as core.settings.parts calls them; {}: each is a part by itself."""
+    given = args.get("parts")
+    parts = apart.parse(given, "parts") if given else {}
+    with ws._at_once():
+        column = _column(ws, args.get("column"))
+
+        def edit(text: str) -> str:
+            rest = without_key(text, (apart.KEY,)) if apart.KEY in held(text) else text
+            if not parts:
+                return rest
+            said = {name: its[0] if len(its) == 1 else list(its) for name, its in parts.items()}
+            return with_key(rest, (apart.KEY,), said)
 
         return _done(ws, _put(ws, _copied(ws, column), column.rel, edit))
 

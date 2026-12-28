@@ -195,26 +195,38 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway]
+usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyway] [--parts]
+                           [--again] [--at-once N] [--memory GB|PERCENT] [--cores N]
                            run[,run...] [project]
 
 positional arguments:
-  run[,run...]    the scenario's run: its folder or its name, such as dearer_driving; several are
-                  printed in one table, a column each
-  project         the project folder (default: the one this folder is in)
+  run[,run...]         the scenario's run: its folder or its name, such as dearer_driving; several
+                       are printed in one table, a column each
+  project              the project folder (default: the one this folder is in)
 
 options:
-  -h, --help      show this help message and exit
-  --base RUN      the run to compare it with (default: the one that run --base gave, else the run
-                  of the scenario that it starts from, else the run of its flow without a
-                  scenario, base)
-  --segment NAME  compare a part of the population: a segment of the project's segments.yaml, such
-                  as low_income; the tables have every model's choices too, and go to
-                  runs/NAME/compare/SEGMENT
-  --models        of one run, what every model chose too, as for several: the shares of its
-                  alternatives, or of its bins of distance and time
-  --anyway        compare runs of different households or seeds too; much of the change is then
-                  the sample or the random draws
+  -h, --help           show this help message and exit
+  --base RUN           the run to compare it with (default: the one that run --base gave, else the
+                       run of the scenario that it starts from, else the run of its flow without a
+                       scenario, base)
+  --segment NAME       compare a part of the population: a segment of the project's segments.yaml,
+                       such as low_income; the tables have every model's choices too, and go to
+                       runs/NAME/compare/SEGMENT
+  --models             of one run, what every model chose too, as for several: the shares of its
+                       alternatives, or of its bins of distance and time
+  --anyway             compare runs of different households or seeds too; much of the change is
+                       then the sample or the random draws
+  --parts              of one scenario that changes several things: how much of its change each of
+                       them did. This runs the scenario with some of its changes and without the
+                       others, as often as it takes to tell them apart (4 runs of 2 changes, 8 of
+                       3, 2 more for each one after that; the scenario and its base run are two of
+                       them), and keeps the runs in runs/NAME-parts for the next time. `parts:` in
+                       the scenario's file names the changes, and puts together those that belong
+                       together
+  --again              with --parts, make its runs again, also those that are there
+  --at-once N          with --parts, how many runs go at the same time
+  --memory GB|PERCENT  with --parts, the memory that its runs may use together
+  --cores N            with --parts, the processor cores that its runs may use together
 ```
 
 ### choicegraph compare activitysim
