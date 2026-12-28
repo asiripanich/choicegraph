@@ -173,6 +173,8 @@ No starter and no example but Brisbane chooses otherwise than with 0.3.1. These 
   of the project that yours extends stayed, and nothing said so.
 - **Lint notes a key that is probably misspelt in a table of `constants.yaml`.** In a project that extends another, `fare: {bsu: 0}` adds `bsu` to the
   parent's table and `bus` keeps its fare. That is allowed, as a new key can be meant, and lint now asks "did you mean 'bus'?".
+- **`save.state`, `save.reasons`, `save.margin`, `kernels` and `skip_failed_households` are refused under `options:`** of a scenario, `project.yaml` or `local.yaml`. A run takes
+  them from its own `--option` alone, so there they did nothing, and nothing said so. The message says where to write them.
 - **`choicegraph lint` says which scenarios it did not check.** Without `--scenario NAME` it checks the project as it is, and "no problems" could be taken to be
   about the scenarios too. A line now names them. Whether lint passes does not change.
 - **A spec under `logsums:` that has a `sample:` of its own is refused by `choicegraph lint` and before the run**, with what
