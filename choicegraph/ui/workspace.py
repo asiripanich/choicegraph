@@ -486,7 +486,7 @@ class Workspace:
         names = {f"s:{p}:{i}": sid for sid, (p, i) in loaded.ids.items()}
         feeds = _feeds(graph, f"s:{package}:{index}", names)
         faults = self._faults(loaded)
-        own = str((self._own_changes(loaded).get(step_id) or {}).get("description") or "")
+        told = str((self._own_changes(loaded).get(step_id) or {}).get("description") or "")
         out: dict = {
             "error": None,
             "id": step_id,
@@ -496,7 +496,7 @@ class Workspace:
             "stage": step.stage,
             "loop": None if loop is None else loop.name,
             "declared": {"file": self._shown(step.file) if step.file else None, "line": step.line},
-            "says": sentence(loaded.words, step.label, step, list(node.detail[:1]) if node else [], own),
+            "says": sentence(loaded.words, step.label, step, list(node.detail[:1]) if node else [], told),
             "uses": str(step.options.get("use") or step.target),
             "writes": list(node.writes) if node else [],
             "reads_from": feeds["from"],

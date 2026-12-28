@@ -455,7 +455,7 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
             out.append(
                 Item(
                     _id(PROJECT, sid, key, "gone"), [sid], kind, name, "", now, was, PROJECT, here, not here,
-                    path=path, of=key, since=[key] if here else [], key=_row_at(sid, key), added=was is None,
+                    path=path, of=key, since=[key] if here else [], key=_row_at(sid, key),
                 )
             )  # fmt: skip
     return out

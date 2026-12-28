@@ -198,9 +198,7 @@ hand. In a project that owns its files, it is any difference from what the file 
 
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](https://cg.amarin.dev/stable/_images/ui-steps.png)
 
-- **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`),
-  empty it to take it out, or **Add a setting**. One that the extension fills in says **standard value**. A misspelt setting, or one the step does
-  not take, shows under **Does not fit**.
+- **Settings** has a row for each thing the step can be told, with what it does and where its value comes from ([Settings of a step](ui-model.md#settings-of-a-step)).
 - **Move a step**: drag it to another place in its package, or use **Move up** and **Move down** in its **⋯** menu. The steps it cannot go beside
   fade. A step that then reads a column before it is written does not fit.
 - **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)). **Add a step** [puts in one more](ui-model.md#add-a-step).
@@ -220,7 +218,8 @@ A starter's files are never written. Each edit changes only its own lines, and e
 | a blank cell | its row of the CSV | a copy of the CSV in your package folder |
 | a term, a formula, or **Match by** | the lines of the spec | a copy of the spec in your package folder |
 | an option or a nest | the lines of the spec, and its column or its `mu` row in the CSV | copies of both in your package folder |
-| a setting | `with:` in `models/<step>.yaml`, or in the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
+| a setting of the model, such as its sample | the lines of the spec | a copy of the spec in your package folder |
+| a setting of the step | `models/<step>.yaml`, or the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step, or [a new one](ui-model.md#add-a-step) | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the order of the run](ui-model.md#the-order-of-the-run), its loops and their [limits](ui-run.md#the-limits-of-a-loop), a flow | `run:` in project.yaml | a copy of `run:` in your project.yaml |
