@@ -56,6 +56,9 @@ filter: chooser.trip_num > 1 and chooser.trip_num < chooser.trip_count
 alternatives_from:
   grid:
     stop_time_duration: 0..47
+alternatives: [stop]
+keys:
+  direction: {from: chooser.direction, values: [out, in]}
 utilities:
 - |-
   p.coef_trip_time_and_duration_interaction_effect[direction] * (alt.stop_time_duration * chooser.tripFFT)
