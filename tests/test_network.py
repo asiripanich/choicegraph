@@ -18,7 +18,7 @@ from choicegraph.core.saved.results import Results
 from choicegraph.core.settings.zone_map import ZoneMap
 from choicegraph.errors import DataError
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.network import _named
+from choicegraph.ui.network import _named, _rounded
 from choicegraph.ui.workspace import Workspace
 from dashboard_city import edit_meta, seeds_of
 
@@ -182,6 +182,10 @@ def test_one_road_the_lines_at_a_place_and_one_line(project):
 @pytest.mark.parametrize(("what", "of"), [("line", "zz"), ("link", "1; drop"), ("piece", "11-bus"), ("street", "1")])
 def test_a_question_about_nothing_is_refused(project, what, of):
     assert ask(project, "network/at", base="base", what=what, of=of)[0] == 409
+
+
+def test_a_road_just_below_a_threshold_does_not_reach_it():
+    assert _rounded(np.array([[0.8996, 0.9, 1.1363, np.nan]]), "full") == [[89.9, 90, 113.6, None]]
 
 
 def test_roads_have_the_names_of_their_file():

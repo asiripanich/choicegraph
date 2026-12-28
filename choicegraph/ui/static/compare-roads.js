@@ -133,7 +133,7 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
       return { size, colour: FULL[k], over: k };
     };
     const name = nameOf(it, onLines);
-    const says = (i) => [name(i), compared ? `${signed(moved[i], 0)} ${words.things} (${percent(change(was[i], now[i]))})` : `${whole(now[i])} ${words.things}${full && full[i] ? `, ${full[i]}% full` : ""}`,
+    const says = (i) => [name(i), compared ? `${signed(moved[i], 0)} ${words.things} (${percent(change(was[i], now[i]))})` : `${whole(now[i])} ${words.things}${full && full[i] ? `, ${Math.round(full[i])}% full` : ""}`,
       compared ? `${base}: ${whole(was[i])}\n${run}: ${whole(now[i])}` : ""].filter(Boolean).join("\n");
     return { look, says, name, most, now, was, moved, full, lines: null };
   }, [it, shown, compared, time, kinds]);
@@ -234,7 +234,7 @@ function FullRoads({ view, words, time, it, picture, pick }) {
   }
   const heavy = every.filter((i) => full[i] >= HEAVY), was90 = shown !== base ? it.of(base, "full", time) : null;
   const rows = stretches(it, heavy).map((links) => ({ links, much: length(links) })).sort((a, b) => b.much - a.much).slice(0, MOST + 1)
-    .map(({ links, much }) => row(links, { of: (i) => full[i], says: (_, i) => ({ much: distance(much, unit) || `${full[i]}%`, more: `up to ${full[i]}% full` }) }));
+    .map(({ links, much }) => row(links, { of: (i) => full[i], says: (_, i) => ({ much: distance(much, unit) || `${Math.round(full[i])}%`, more: `up to ${Math.round(full[i])}% full` }) }));
   return html`<h2 class="cnet-say">${heavy.length ? `${distance(length(heavy), unit) || whole(heavy.length)} of road ${heavy.length && !unit ? "links " : ""}at least ${HEAVY}% full ${when}` : `No road is ${HEAVY}% full ${when}`}</h2>
     <p class="mut sm">In ${shown}${was90 ? `. In ${base}: ${distance(length(every.filter((i) => was90[i] >= HEAVY)), unit) || whole(every.filter((i) => was90[i] >= HEAVY).length)}` : ""}</p>
     <h3>The longest full stretches</h3><${Rows} rows=${rows} none="Every road has room left." /><p class="mut sm">Click any road for its numbers.</p>`;

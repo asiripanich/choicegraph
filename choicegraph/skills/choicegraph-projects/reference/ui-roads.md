@@ -8,7 +8,7 @@ how to read that map in [the browser app](ui.md).
 
 ![The Results tab on its map of the roads in the evening peak: a wider road carries more vehicles and a darker one is fuller. A list beside the map names the longest full stretches, and bars under it pick the time of day](https://cg.amarin.dev/stable/_images/ui-roads.png)
 
-This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the evening peak: 381 km of road are at least 90% full. When driving costs 25 cents a mile in place of 18, it is 329 km.
+This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the evening peak: 352 km of road are at least 90% full. When driving costs 25 cents a mile in place of 18, it is 305 km.
 
 | Map | Width | Colour |
 |---|---|---|
@@ -25,6 +25,8 @@ The two ways of a street lie side by side, each on the right of its middle line.
 2. Pick **Roads** or **Transit**, and **Change from** the base for what the other run changes.
 3. Pick a time of day under the map. At first it is the one when most of the road is full. For **Whole day** the vehicles of all times add up, and a road is as full as at its
    fullest time.
+
+Lengths are measured on the map, in straight lines from node to node, so a winding road counts a little short.
 
 The address holds all you picked, so a reload or a link shows the same map.
 

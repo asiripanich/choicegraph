@@ -175,9 +175,14 @@ class _Drawn:
 
 
 def _rounded(values: np.ndarray, measure: str) -> list[list[float | None]]:
-    """By period. Volumes and riders are whole numbers, and `full` is in percent: a tenth as many letters to send."""
-    whole = np.rint(values * 100 if measure == "full" else values)
-    return [[None if v != v else int(v) for v in row] for row in whole.tolist()]
+    """By period. Volumes and riders are whole numbers, and `full` is in percent with one decimal, cut and not rounded, so that no road below 90%
+    counts as 90% full: far fewer letters to send."""
+    if measure == "full":
+        return [
+            [None if v != v else v / 10 if v % 10 else int(v / 10) for v in row]
+            for row in np.floor(values * 1000 + 1e-6).tolist()
+        ]
+    return [[None if v != v else int(v) for v in row] for row in np.rint(values).tolist()]
 
 
 def _named(rows: pl.DataFrame | None, ids: Sequence[int]) -> dict:
