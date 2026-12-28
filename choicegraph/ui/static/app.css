@@ -256,7 +256,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .hrs i { flex: 1; }
 .stay { position: sticky; left: 278px; min-width: 0; display: flex; align-items: center; pointer-events: none; }
 .stay .num { pointer-events: auto; }
-.num.ea ~ .ct { margin-left: 0; }
+.num.ea ~ .ct { margin-left: 0; padding-left: 13px; }
 .td .link { white-space: nowrap; margin-left: 6px; }
 .td .warn { margin: 0 4px 0 8px; }
 .num { width: 100%; min-width: 0; border: 1px solid transparent; background: transparent; text-align: right; font: 13px var(--sans); font-variant-numeric: tabular-nums; padding: 5px 7px; border-radius: 5px; }
@@ -455,8 +455,9 @@ p.nbar { padding-top: 12px; }
 .savebar { flex: none; display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 6px 20px; border-top: 1px solid var(--line); font-size: 13px; background: #fff; }
 .savebar.dirty { background: var(--acc-bg); }
 .chlist { flex: none; max-height: 34vh; overflow: auto; border-top: 1px solid var(--line); padding: 6px 20px 10px; font: 12.5px/1.7 var(--mono); }
-.chg { display: flex; gap: 16px; align-items: baseline; font-family: var(--sans); font-size: 13px; padding-top: 6px; }
-.chg .files { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+.chg { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; font-family: var(--sans); font-size: 13px; padding-top: 6px; }
+.chg .link { flex: none; white-space: nowrap; }
+.chg .files { min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; }
 .chl { display: grid; grid-template-columns: minmax(300px, 560px) 90px 90px 50px; gap: 12px; align-items: baseline; }
 .chl > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chl.t { grid-template-columns: minmax(170px, 260px) minmax(0, 1fr) minmax(0, 1fr) 50px; }

@@ -285,9 +285,10 @@ VIDEOS = (
     Video(
         "app-edit",
         "Change a model, and take it back",
-        "0:55",
+        "1:04",
         "ui",
         "Type a new number, add a term, and undo what you did not mean.",
+        commit="4ec216a4f3a0baeea0868cf91806d0a0ea92a66e",
         section="#editing-a-model",
         group="videos-app",
     ),
@@ -397,6 +398,16 @@ VIDEOS = (
         "One family of a run on a map: where each of them goes, how likely each choice was, and why a boy has his school so far away.",
         commit="ebdedee83a9df23195578d6fd577073ba7cd82d5",
         section="#households",
+        group="videos-app",
+    ),
+    Video(
+        "every-trips-mode",
+        "Every trip's mode, in one look",
+        "0:49",
+        "ui-results",
+        "One person's day has a line for each mode, so that a trip of a few minutes says how it was made.",
+        commit="3f369af92860e13294f16a0fb5fe05484f0eb716",
+        section="#one-person",
         group="videos-app",
     ),
     Video(
