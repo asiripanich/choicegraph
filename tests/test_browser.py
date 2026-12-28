@@ -1724,6 +1724,69 @@ def test_a_calibration_starts_from_the_app_carries_on_and_shows_each_pass(to_cal
     assert page.url.endswith("#run/calibrate/modes")
 
 
+def test_a_summary_is_made_changed_and_taken_away_with_no_file_opened(app, city, page):
+    """And every run that is there shows it at once."""
+    file = city / "packages" / "travel" / "models" / "summaries.yaml"
+    was = file.read_text(encoding="utf-8")
+    go(page, app, "results?base=base&runs=short_walks")
+    page.get_by_role("button", name="+ New summary").click()
+    page.get_by_label("The rows of").select_option("persons")
+    page.get_by_role("button", name="Spread").click()
+    save = page.get_by_role("button", name="Save the summary")
+    page.get_by_label("The number").fill("age")
+    page.get_by_label("The edges").fill("0, 40")
+    page.get_by_role("cell", name="40 or more").wait_for()  # counted in the run while it is written
+    page.get_by_label("Only where").fill("age >")
+    page.locator(".fit.bad").wait_for()
+    page.get_by_label("Only where").fill("")
+    assert save.is_disabled()  # no name yet
+    page.get_by_label("Name").fill("ages of all")
+    save.click()
+    page.locator("#panel-ages_of_all").wait_for()
+    line = "  ages_of_all: {from: persons, value: age, bins: [0, 40, .inf]}\n"
+    assert file.read_text(encoding="utf-8").replace(line, "") == was
+    page.get_by_role("button", name="Change ages_of_all").click()
+    page.get_by_role("button", name="One number").click()
+    page.get_by_label("What", exact=True).select_option("mean")
+    page.get_by_label("For each").select_option("worker")
+    save.click()
+    sees(page, "ages_of_all", ".cpanel")
+    assert "stat: mean, by: [worker]" in file.read_text(encoding="utf-8")
+    page.get_by_role("button", name="Change ages_of_all").click()
+    page.get_by_role("button", name="Delete").click()
+    page.get_by_role("button", name="Delete it").click()
+    page.get_by_role("button", name="+ New summary").wait_for()
+    assert file.read_text(encoding="utf-8") == was
+
+
+def test_a_summary_is_made_on_a_phone(app, page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    go(page, app, "summary/cars")
+    page.get_by_role("cell", name="One car").wait_for()
+    for kind in ("Spread", "One number", "Shares"):
+        page.get_by_role("button", name=kind).click()
+        assert page.evaluate("document.querySelector('.csetup').scrollWidth <= innerWidth")
+
+
+def test_a_segment_is_changed_and_taken_out_with_no_file_opened(app, city, page):
+    file = city / "segments.yaml"
+    file.write_text("poor:\n  households: income < 60000\n", encoding="utf-8")
+    go(page, app, "results?base=base&runs=short_walks")
+    page.get_by_label("Saved segment").select_option("poor")
+    page.get_by_role("button", name="Change the segment poor").click()
+    page.get_by_label("Segment name").fill("lower income")
+    page.get_by_label("What it is").fill("under 60,000")
+    page.get_by_role("button", name="Save the change").click()
+    page.get_by_role("button", name="Change the segment lower_income").wait_for()
+    assert file.read_text(encoding="utf-8").startswith("lower_income:\n")
+    page.get_by_role("button", name="Remove the filter income < 60000").click()
+    go(page, app, "results?base=base&runs=short_walks&f.households=income %3C 60000")
+    page.get_by_role("button", name="Change the segment lower_income").click()
+    page.get_by_role("button", name="Delete the segment").click()
+    page.get_by_role("button", name="Save as segment").wait_for()  # the filters stay
+    assert not file.exists()
+
+
 def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, page):
     """The project is read again every time something changes, and an old answer may come after a new one."""
     go(page, app, "travel.tour_mode")

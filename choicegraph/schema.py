@@ -778,53 +778,74 @@ EXTENSION_MODELS = obj(
 )
 
 # ---------------------------------------------------------------- summaries.yaml
-_FROM = {"from": described(STR, "the table it summarizes"), "where": described(EXPR, "the rows it takes")}
+_FROM = {
+    "from": described(STR, "the table it summarizes", "Rows of"),
+    "where": described(EXPR, "the rows it takes", "Only where"),
+}
 SUMMARY = obj(
     {
         **_FROM,
-        "description": STR,
-        "share_of": described(STR, "shares of the rows by this column"),
-        "within": described(NAMES, "shares add to 1 within each of these"),
-        "value": described(EXPR, "what bins: counts or stat: aggregates"),
-        "bins": {"anyOf": [{"type": "array", "items": NUM, "minItems": 2}, obj({"start": NUM, "width": NUM}, ())]},
-        "by": described(NAMES, "one row for each of their values"),
-        "stat": {"enum": ["count", "sum", "mean", "min", "max"]},
-        "python": described(
-            STR, "module.function, which takes the tables under reads: and the summaries under summaries:"
+        "description": described(STR, "one line, shown with its table", "What it is"),
+        "share_of": described(STR, "shares of the rows by this column", "The share of each"),
+        "within": described(NAMES, "shares add to 1 within each of these", "Within each"),
+        "value": described(EXPR, "what bins: counts or stat: aggregates", "The number"),
+        "bins": described(
+            {"anyOf": [{"type": "array", "items": NUM, "minItems": 2}, obj({"start": NUM, "width": NUM}, ())]},
+            "the edges of the ranges, or where they start and how wide each is",
+            "Ranges",
         ),
-        "reads": NAMES,
-        "summaries": described(NAMES, "other summaries of this package that a python summary takes"),
+        "by": described(NAMES, "one row for each of their values", "For each"),
+        "stat": described(
+            {"enum": ["count", "sum", "mean", "min", "max"]}, "what the number is of the rows", "What to work out"
+        ),
+        "python": described(
+            STR,
+            "module.function, which takes the tables under reads: and the summaries under summaries:",
+            "A function that counts it",
+        ),
+        "reads": described(NAMES, "the tables that a python summary takes", "Tables it reads"),
+        "summaries": described(
+            NAMES, "other summaries of this package that a python summary takes", "Summaries it reads"
+        ),
     }
 )
 TARGET = obj(
     {
-        "file": described(STR, "a CSV beside summaries.yaml: the summary's group columns, then target"),
+        "file": described(
+            STR, "a CSV beside summaries.yaml: the summary's group columns, then target", "File of the target"
+        ),
         "tolerance": described(
             {"anyOf": [NUM, STR]},
             "how far the model may be from the target: a number in the value's unit (0.01 of a share is one "
             "percentage point) or a share of the target (5%)",
+            "Close enough within",
         ),
-        "source": described(STR, "where the numbers come from"),
-        "value": described(STR, "the summary's column the target is for, when it is not the usual one"),
+        "source": described(STR, "where the numbers come from", "Where the numbers come from"),
+        "value": described(
+            STR, "the summary's column the target is for, when it is not the usual one", "The column to meet"
+        ),
         "widen": described(
             BOOL,
             "whether a row with n and no tolerance of its own is held no tighter than twice its sampling error (true)",
+            "Allow for a small survey",
         ),
         "warn": described(
             {"type": "array", "items": {"anyOf": [NUM, STR]}, "minItems": 2, "maxItems": 2},
             "the sampling errors a calibration warns of, and warns of strongly, as shares of the target: [25%, 50%]",
+            "Warn of a small survey",
         ),
-        "description": STR,
+        "description": described(STR, "one line on the target", "What it is"),
     },
     ("file", "tolerance"),
 )
-NAMED = {"type": "object", "additionalProperties": {"anyOf": [SUMMARY, {"type": "null"}]}}
+NAMED = {"type": "object", "additionalProperties": {"anyOf": [SUMMARY, {"type": "null"}], "title": "Summary"}}
 SUMMARIES = obj(
     {
-        "summaries": described(NAMED, "by name; null takes away a summary of a project this one extends"),
+        "summaries": described(NAMED, "by name; null takes away a summary of a project this one extends", "Summaries"),
         "targets": described(
             {"type": "object", "additionalProperties": {"anyOf": [TARGET, {"type": "null"}]}},
             "what a summary of the same name should be (docs/calibration.md)",
+            "Targets",
         ),
     }
 )
@@ -846,6 +867,7 @@ SEGMENTS = {
     "additionalProperties": {
         "type": "object",
         "description": "a segment: a filter for each table it narrows, as households: income < 50000",
+        "title": "Group of people",
         "properties": {"description": described(STR, "one line saying who is in the segment")},
         "additionalProperties": described(STR, "which rows of the table to keep, as income < 50000"),
         "minProperties": 1,

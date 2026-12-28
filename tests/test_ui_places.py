@@ -45,6 +45,8 @@ IN_THE_APP = [
         "#calibration/NAME",
     ),
     ("estimation", r".*", "#estimation/NAME"),
+    ("summaries", r"summaries(\.(?!python|reads|summaries).*)?", "#summary/NAME"),
+    ("segments", r".*", "Results, a saved segment"),
 ]
 NOT = [
     ("project", r"name|extends", "shown on the Files page: another starter is another project"),
@@ -66,7 +68,8 @@ LATER = [  # each goes from here with the pull request that gives it a place
     ("model", r"prepare\.(python|adds)|probabilities\.between|labels", 728),
     ("calibration", r"targets\.warn|targets\.summary\.(description|python|reads|summaries)", 729),
     ("calibration", r"parameters\.link\.(where|damping)", 729),
-    ("segments|summaries|study|parameters", r".*", 729),
+    ("summaries", r"summaries\.(python|reads|summaries)|targets.*", 729),
+    ("study|parameters", r".*", 729),
 ]
 DATA = """
 inputs: {zones: {file: land_use.csv, python: data.py:build, args: {a: 1}}}
@@ -75,7 +78,7 @@ map: {zones: zones.gpkg, layer: zones}
 """
 UNTITLED = {  # kinds of file whose keys have no `title` yet in schema.py -> the issue that brings them
     "package": 728, "entities": 728, "model": 728,
-    "summaries": 729, "segments": 729, "study": 729,
+    "study": 729,
 }  # fmt: skip
 
 

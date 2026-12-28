@@ -41,6 +41,7 @@ is a face on it, and nothing can be done only in the app.
     estimation_setup.py   setting one up: the surveys beside the project, the models a survey can tell of, what a fit found
     estimation_edit.py    every edit of an estimation's file, and accepting what one found
     estimating.py         starting, watching and stopping `choicegraph estimate` from the app
+    summary_edit.py       what the page of a summary asks, its table while you choose, and every edit of it
     own_folders.py  what the edits of a calibration and of an estimation share: a folder of the project's own, copied when it is inherited
     target_rows.py  the CSV of a target, with a row changed, added or taken out
     entries.py    an entry of a list or a block in a YAML file, put in or taken out, with the comments around it kept
