@@ -183,16 +183,14 @@ one says little. When many of one kind look odd in the same way, look at that mo
 
 ### One person
 
-![The girl's day: her way to school on the map, a row for when and one for where, a line for walking and one for transit with the trips she makes by each, and her 13 choices in the order they were made](ui-household-person.png)
+![The girl's day: her way to school on the map, when and where she is, a line each for walking and transit, and her 13 choices in the order they were made](ui-household-person.png)
 
 The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This girl
 goes to school in zone 18, the 15th likeliest of 25 zones. Click the choice to see why.
 
-**How has a line for each mode**, with its icon at the left, so that a trip of a few minutes shows how it was made as well as a long one does. This girl takes transit to
-school and walks home. The lines are always in the same order: walk, transit, car, taxi, bike, and last the modes without an icon of their own, such as a ferry.
-On a busy day no trip is lost:
+**How has a line for each mode**, so that a trip of a few minutes says how it was made. This girl takes transit to school and walks home. On a busy day:
 
-![A day with 14 trips: under When and Where, a line each for walking, transit, car and taxi, and every trip on the line of its mode](ui-household-modes.png)
+![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](ui-household-modes.png)
 
 ```{raw} html
 :file: _generated/showcase/video-every-trips-mode.html
@@ -216,9 +214,14 @@ A choice of **when** has a table of hours, and one of **how** a bar for each opt
 
 ### What a run must have
 
+<details>
+<summary>Its tables, the skims, and how it draws</summary>
+
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](models/inputs.md) it shows the day, but not why. A
 run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
 on what would have changed the choice. The project that [runs in your browser](in-your-browser.md) has `method: eet`, and shows both.
+
+</details>
 
 ### Keys
 
