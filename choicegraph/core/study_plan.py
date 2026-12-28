@@ -112,7 +112,7 @@ class Plan:
     def runs(self) -> list[Planned]:
         """Every run, in the order they are made: a run that has its pair beside it says more than one that has not."""
         out = [Planned(FIRST, BASE, 0, {}, "")]
-        if _starts_warm(self.decl):
+        if starts_warm(self.decl):
             said = f"the project as it is, from where {FIRST} ended"
             out.append(Planned(AGAIN, BASE, 0, *self.changes[BASE].files(None, AGAIN, said)))
         for draw in range(self.study.runs + 1):
@@ -208,7 +208,7 @@ def folder_of(decl: ProjectDecl, study: str) -> Path:
     return runs.run_folder(decl.root, study if runs.default_name(decl) == runs.DEFAULT_NAME else f"{study}.{decl.flow}")
 
 
-def _starts_warm(decl: ProjectDecl) -> bool:
+def starts_warm(decl: ProjectDecl) -> bool:
     """Whether a run starts from what the first one ended on: the road times of a loop, or shadow prices."""
     steps = (step for name in decl.packages for step in decl.load_package(name).steps)
     return has_loop(decl) or any(
