@@ -60,6 +60,7 @@ from ..project import Project
 from ..reporting.colour import bare, mark, show
 from ..saved import runs
 from ..settings import extends
+from ..settings.covariance import FOLDER
 from ..settings.parameters import Parameter, Pattern, parse
 from ..settings.project_decl import ProjectDecl
 from ..steps.call import CHOICE, open_call
@@ -74,7 +75,6 @@ from .turns import Turns, ends_of, fill_kept, fill_links, in_turn, kept, matched
 if TYPE_CHECKING:
     from ..settings.extends import Layer
 
-FOLDER = "estimations"
 FILE = "estimation.yaml"
 KEYS = ("description", "survey", "models", "parameters", "fixed", "min_choosers", "hold_size_unit")
 COLUMN_KEYS = ("observed", "weight")

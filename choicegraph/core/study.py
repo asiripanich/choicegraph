@@ -53,7 +53,7 @@ from .settings import scenarios, segments, studies
 from .settings.options import STATE_OPTION
 from .settings.project_decl import ProjectDecl
 from .settings.ranges import Value
-from .settings.studies import BASE
+from .settings.studies import BASE, ESTIMATED
 from .status import status
 from .study_plan import Plan, Planned, folder_of
 from .world.layout import Layout
@@ -512,7 +512,7 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
     base, seen = plan.changes[BASE], _write_inputs(plan)
 
     def inputs(of: Grid) -> dict[str, np.ndarray]:
-        return {i: np.asarray([seen[k - 1][i] for k in of.runs if k]) for i in plan.study.inputs}
+        return {i: np.asarray([seen[k - 1][i] for k in of.runs if k]) for i in plan.study.movers}
 
     found = {BASE: ranges(each[BASE], inputs(each[BASE]))}
     for scenario in plan.study.scenarios:
@@ -526,7 +526,7 @@ def results(plan: Plan, there: list[Planned]) -> dict[str, Found]:
         "name": plan.study.name,
         "description": plan.study.description,
         "project": plan.decl.name,
-        "varies": {i: r.said for i, r in plan.study.inputs.items()},
+        "varies": plan.varies,
         "own": {i: _own(v) for i, v in own.items() if v is not None},
     }
     study_results.report(found, inputs(each[BASE]), about, plan.folder)
@@ -552,6 +552,8 @@ def _write_inputs(plan: Plan) -> list[dict[str, Value]]:
     for i, r in plan.study.inputs.items():
         own = base.own(i)
         as_it_is[i] = own if own is not None else 1.0 if r.percent else None
+    if plan.study.estimations:
+        as_it_is[ESTIMATED] = 0
     rows = [{"draw": 0, **as_it_is}, *({"draw": k, **draw} for k, draw in enumerate(seen, 1))]
     pl.DataFrame(rows, infer_schema_length=None, strict=False).write_csv(plan.folder / study_runs.INPUTS)
     return seen
@@ -570,7 +572,7 @@ def format_studies(project: str, flow: str | None) -> list[str]:
         there = (
             study_runs.summary(folder)["status"].removeprefix("study, ") if study_runs.is_study(folder) else "not run"
         )
-        inputs = f"{study.runs} draws of {', '.join(study.inputs)}"
+        inputs = f"{study.runs} draws of {', '.join(study.movers)}"
         rows.append((name, inputs, there, study.description))
     width = [max(len(row[i]) for row in rows) for i in range(3)]
     return [
