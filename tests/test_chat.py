@@ -7,13 +7,13 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
 
 import pytest
 
 from choicegraph.chat import app, connect, results
-from choicegraph.chat.chat import Chat
+from choicegraph.chat.chat import Chat, _without
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import running
 from choicegraph.ui.server import App
@@ -62,6 +62,14 @@ def test_the_project_is_told_by_the_ids_that_a_change_takes(chat):
     )
     with pytest.raises(ChoicegraphError, match="about_project lists them"):
         chat.coefficients("tour_moed")
+
+
+@pytest.mark.parametrize(
+    "path", ["C:\\Users\\kim\\acme", "C:/Users/kim/acme", "C:\\\\Users\\\\kim\\\\acme", "c:\\users\\kim/acme"]
+)
+def test_a_path_of_windows_is_hidden_however_it_is_written(path):
+    folder = PureWindowsPath("C:\\Users\\kim\\acme")
+    assert _without(folder, "the project", f"no run '{path}/runs/x': base") == "no run 'the project/runs/x': base"
 
 
 # --------------------------------------------------------------------------- a scenario
