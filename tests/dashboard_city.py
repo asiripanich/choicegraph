@@ -69,16 +69,17 @@ def make(dest: Path) -> Path:
     return city
 
 
-def years(city: Path) -> Path:
-    """The project with a future year, 2050, which has more households, and with short walks in it: the runs 2050 and
-    2050_walks."""
-    each = {
-        "2050": "constants: {walk_limit: 2}\noptions: {households: 120}\n",
-        "2050_walks": "extends: 2050\nconstants: {walk_limit: 0.5}\n",
-    }
-    for name, text in each.items():
-        (city / "scenarios" / f"{name}.yaml").write_text(text)
-        assert main(["run", str(city), "--scenario", name, "-q", "--no-compile"]) == 0
+YEARS = {
+    "2050": "constants: {walk_limit: 2}\noptions: {households: 120}\n",
+    "2050_walks": "extends: 2050\nconstants: {walk_limit: 0.5}\n",
+}
+
+
+def years(city: Path, run: bool = True) -> Path:
+    """The project with a future year, 2050, which has more households, and with short walks in it. run: with a run of each."""
+    for name, text in YEARS.items():
+        (city / "scenarios" / f"{name}.yaml").write_text(text, encoding="utf-8")
+        assert not run or main(["run", str(city), "--scenario", name, "-q", "--no-compile"]) == 0
     return city
 
 

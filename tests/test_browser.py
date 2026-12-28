@@ -112,6 +112,17 @@ def tolled(tmp_path_factory):
     yield from served(root)
 
 
+@pytest.fixture(scope="module")
+def future(tmp_path_factory):
+    """The test city with the runs of a future year and of a policy in it (dashboard_city.years), and with a network that carries
+    twice as much in 2050, and a fifth less of that under its policy."""
+    root = dashboard_city.years(dashboard_city.make(tmp_path_factory.mktemp("future") / "city"))
+    for run, scale in {"base": 1, "2050": 2, "2050_walks": 1.6}.items():
+        network_runs.assigned(root / "runs" / run, scale)
+    network_runs.places(root)
+    yield from served(root)
+
+
 @pytest.fixture
 def calibrated(tmp_path):
     """The test city with two calibrations run: modes meets its targets, tight does not."""
@@ -891,6 +902,22 @@ def test_a_run_is_started_followed_and_opened(app, page, city):
     assert json.loads((city / "runs/from_the_app/run.json").read_text(encoding="utf-8"))["status"] == "finished"
 
 
+def test_a_policy_runs_with_the_year_that_it_starts_from_and_is_compared_with_it(app, page, city):
+    dashboard_city.years(city, run=False)
+    go(page, app, "run")
+    page.get_by_label("2050_walks", exact=True).check()
+    hint = page.get_by_text(
+        "2050 has no run yet. Tick it too: it goes first, and Results says what 2050_walks changes there."
+    )
+    hint.wait_for()
+    page.get_by_label("2050", exact=True).check()
+    hint.wait_for(state="hidden")
+    page.get_by_label("The project as it is").uncheck()  # it has a run
+    page.get_by_role("button", name="Start 2 runs").click()
+    page.get_by_role("button", name="Compare them").click(timeout=90 * SECONDS)
+    page.get_by_role("heading", name=f"2050 and 2050_walks, {EACH_ITS_OWN}").wait_for()
+
+
 def goes(folder: Path, lines: list[dict]) -> None:
     """Make a saved run one that this process is running, as far as `lines` of its progress."""
     now = datetime.now().isoformat()
@@ -1379,6 +1406,54 @@ def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     assert page.get_by_role("button", name="What they chose").is_disabled()
 
 
+EACH_ITS_OWN = "each beside the one it starts from"
+TOPS = (
+    "(those) => [...document.querySelectorAll(those)].map((e) => e.getBoundingClientRect().top)"  # how far down each is
+)
+
+
+def test_each_run_stands_beside_the_one_that_its_scenario_starts_from(future, page):
+    titled = lambda name: page.get_by_role("heading", name=name, exact=True).wait_for()
+    go(page, future, "results?base=base&runs=2050,2050_walks,short_walks")
+    titled(f"3 runs, {EACH_ITS_OWN}")
+    sees(page, "2050 has other households than base: 120 instead of 80.")
+    page.get_by_role("group", name="What the charts show").get_by_role("button", name="Table").click()
+    table = page.locator(".cpanel", has=page.get_by_role("heading", name="tour_mode", exact=True)).locator("thead")
+    heads = table.inner_text().replace("\u200b", "").split()  # a name may go on in the next line after its _
+    assert heads == ["mode", "base", "2050", "short_walks", "2050", "2050_walks"]
+    # one base for all of them, and back; the old numbers stay where they are until the new ones are there
+    with held_back(page, r"/api/dashboard\?"):
+        before = page.evaluate(TOPS, ".cwho .btn, .chomes, .cresult")
+        page.get_by_label("Compared with").select_option("base")
+        titled("3 runs beside base")
+        sees(page, "Working out")
+        assert page.evaluate(TOPS, ".cwho .btn, .chomes, .cresult") == before
+    sees(page, "2050 and 2050_walks have other households than base: 120 instead of 80.")
+    page.reload()
+    titled("3 runs beside base")
+    page.get_by_label("Compared with").select_option(label="the one each starts from")
+    titled(f"3 runs, {EACH_ITS_OWN}")
+    # a policy without the year that it starts from stands beside the base, and says what is missing
+    page.get_by_label("Tick 2050", exact=True).uncheck()
+    titled("2050_walks and short_walks beside base")
+    page.locator(".rsince", has_text="2050_walks starts from 2050.").get_by_role("button", name="Tick it too").click()
+    titled(f"3 runs, {EACH_ITS_OWN}")
+
+
+def test_a_map_and_the_roads_are_of_the_run_that_it_stands_beside(future, page):
+    go(page, future, "results?base=base&runs=2050,2050_walks&show=map&of=2050_walks")
+    page.get_by_role("article", name="Map").get_by_text("2050_walks beside 2050").wait_for()
+    page.get_by_role("button", name="Roads and transit").click()
+    which, side = page.get_by_role("group", name="Which run"), page.locator(".cnet-side")
+    which.get_by_role("button", name="2050_walks").click()
+    page.get_by_role("button", name="Change from 2050").click()
+    side.get_by_text("\u221220% distance driven in AM").wait_for()
+    assert not page.get_by_text("other households than").count()
+    which.get_by_role("button", name="2050", exact=True).click()
+    side.get_by_text("+100% distance driven in AM").wait_for()
+    sees(page, "2050 has other households than base: 120 instead of 80.")
+
+
 def test_the_seeds_of_a_run_are_listed_when_it_is_the_one_shown(app, page, city):
     dashboard_city.seeds_of(city, "often", {0: city / "runs/base", 1: city / "runs/short_walks"})
     runs = page.get_by_role("region", name="Saved runs")
@@ -1421,23 +1496,22 @@ def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city)
 @pytest.mark.parametrize("look", ["chose", "could"])
 def test_the_results_keep_still_while_new_numbers_are_worked_out(app, page, look):
     """Else the answer moves what is under the mouse, and a click that it comes in the middle of is lost."""
-    tops = "(those) => [...document.querySelectorAll(those)].map((e) => e.getBoundingClientRect().top)"
     with held_back(page, r"/api/dashboard\?"):
         go(page, app, f"results?base=base&runs=short_walks&show={look}")
         sees(page, "Working out")
-        before = page.evaluate(tops, ".rlooks")
+        before = page.evaluate(TOPS, ".rlooks")
     page.locator(".cresult").wait_for()
-    assert page.evaluate(tops, ".rlooks") == before
+    assert page.evaluate(TOPS, ".rlooks") == before
     clear = page.get_by_role("button", name="Clear filters")
     with held_back(page, r"/api/dashboard\?"):
         page.get_by_label("Saved segment").select_option("low_income")
         clear.hover()
-        before = page.evaluate(tops, ".cwho, .cask, .cresult")
+        before = page.evaluate(TOPS, ".cwho, .cask, .cresult")
         page.mouse.down()
         sees(page, "Working out")
-        assert page.evaluate(tops, ".cwho, .cask, .cresult") == before
+        assert page.evaluate(TOPS, ".cwho, .cask, .cresult") == before
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
-    assert page.evaluate(tops, ".cwho, .cask, .cresult") == before
+    assert page.evaluate(TOPS, ".cwho, .cask, .cresult") == before
     page.mouse.up()
     clear.wait_for(state="detached")
 
