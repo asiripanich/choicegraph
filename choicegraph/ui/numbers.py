@@ -372,7 +372,7 @@ def take_back(
     rest of it stays, also when the revert takes project.yaml back whole. step, every: with the numbers of that step, or
     of any, which are in no list while it is out of the run: they go back to what they were before the app."""
     now, then, some = given(ws, loaded), given_then(ws, loaded, ws.session.original), set(some)
-    both, whole = dict.fromkeys((*now.own, *then.own)), every  # in the order of their files
+    both = dict.fromkeys((*now.own, *then.own))  # in the order of their files
     to: dict[Number, Entry | None] = {}
     for of in dict.fromkeys(n.of for n in both):
         pkg = loaded.declarations.packages[of[0]]
@@ -381,7 +381,6 @@ def take_back(
         its = [n for n in both if n.of == of]
         if csv.resolve() in loaded.files(ws):
             back = made_here or not _starters(ws, pkg, csv)
-            whole = whole and back
             to |= {n: then.own.get(n) if back else None for n in its if n in some}
             if back:  # a changed row that went with a row of the CSV comes back with it
                 again = _again(ws, pkg, csv, made)
@@ -393,8 +392,7 @@ def take_back(
     if not to and start is None:
         return made
     ends: dict[Number, Entry | None] = {**now.own, **to}
-    whole = whole and then.own.keys() <= ends.keys()  # but for one that is the starter's again, which stays so
-    as_then = whole or all(equal(_text(ends.get(n)), _text(then.own.get(n))) for n in both)
+    as_then = all(equal(_text(ends.get(n)), _text(then.own.get(n))) for n in both)
     files = [path for path in {top, *now.csvs, *then.csvs} if path.exists()]
     if as_then and all(ws.session.mine(path) in (None, read(path)) for path in files):  # nobody else wrote there
         mine = as_said(ws, loaded, then, start)

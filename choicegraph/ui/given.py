@@ -104,23 +104,37 @@ class NotAsRows(EditError):
 def given(ws: "Workspace", loaded: "_Loaded") -> Given:
     """What it says now."""
     if loaded.given is None:
-        loaded.given = _read(ws, loaded, _on_disk)
+        loaded.given = _read(ws, loaded, _said_in(_on_disk(ws.root / PROJECT)), _on_disk)
     return loaded.given
 
 
 def given_then(ws: "Workspace", loaded: "_Loaded", look: Callable[[Path], str | None]) -> Given:
     """What it said before the app (look: Session.original), or would say as the app alone left the files
     (Session.mine)."""
+    texts: dict[Path, str] = {}
 
     def text_of(path: Path) -> str | None:
         held = look(path)
-        return _on_disk(path) if held is None else plain(held)
+        return texts.get(path) or (_on_disk(path) if held is None else plain(held))
 
-    now, csvs = given(ws, loaded), [path for path in ws.session.files if path.suffix == ".csv"]
+    now, said = given(ws, loaded), _said_in(text_of(ws.root / PROJECT))
+    named = {csv_of(ws, entry) for entry in said.values()}
+    for model, entry in now.said.items():
+        path = csv_of(ws, entry)
+        if path in now.csvs and path not in named:  # the app named it: rows that someone else wrote in it were there
+            text = HEAD + (text_of(path) or "")
+            if rows_in(text)[1]:
+                said[model], texts[path] = _with_csv(said.get(model), path.relative_to(ws.root).as_posix()), text
+    csvs = [path for path in ws.session.files if path.suffix == ".csv"]
     same = all(text_of(path) == text for path, text in now.csvs.items())
-    if _said_in(text_of(ws.root / PROJECT)) == now.said and same and all(text_of(p) == _on_disk(p) for p in csvs):
+    if said == now.said and same and all(text_of(path) == _on_disk(path) for path in csvs):
         return now
-    return _read(ws, loaded, text_of, csvs)
+    return _read(ws, loaded, said, text_of, csvs)
+
+
+def _with_csv(entry: Any, name: str) -> Any:
+    """A model's entry of `coefficients:` that names this CSV too, beside the values it gives itself."""
+    return {FILE: name, **entry} if entry else name
 
 
 def _on_disk(path: Path) -> str | None:
@@ -145,12 +159,17 @@ def parents_rows(ws: "Workspace", loaded: "_Loaded") -> list[Named]:
 
 
 def _read(
-    ws: "Workspace", loaded: "_Loaded", text_of: Callable[[Path], str | None], beside: Collection[Path] = ()
+    ws: "Workspace",
+    loaded: "_Loaded",
+    said: dict[str, Any],
+    text_of: Callable[[Path], str | None],
+    beside: Collection[Path] = (),
 ) -> Given:
-    """beside: the models' own CSVs that text_of may give another text of than the disk."""
+    """said: what project.yaml has under `coefficients:`. text_of: the texts of the CSVs, and beside, those of the models
+    that may have another text there than on the disk."""
     top = ws.root / PROJECT
-    out, mine = Given(_said_in(text_of(top))), []
-    for model, entry in out.said.items():
+    out, mine = Given(said), []
+    for model, entry in said.items():
         path = csv_of(ws, entry)
         if path is not None and (text := text_of(path)) is not None:
             out.csvs[path] = text
@@ -262,7 +281,7 @@ def written(
     then, gives = _with(ws, loaded, want, models, tables)
     made = as_said(ws, loaded, then, next((c.after for c in others if c.path == top), None))
     after |= {c.path: None if c.after is None else plain(c.after) for c in made}
-    got = _read(ws, loaded, text_of, beside).own
+    got = _read(ws, loaded, _said_in(text_of(top)), text_of, beside).own
     if got.keys() != gives.keys() or not all(equal(got[n].text, text) for n, text in gives.items()):
         raise NotAsRows(f"{KEY}: in project.yaml cannot give this number to one model alone; change it in the files")
     return made
@@ -315,8 +334,7 @@ def _with(
         path = csv_of(ws, said.get(model))
         if path is None:
             path = unused(ws.root / KEY, model).resolve()
-            name = path.relative_to(ws.root).as_posix()
-            said[model] = {FILE: name, **said[model]} if said.get(model) else name
+            said[model] = _with_csv(said.get(model), path.relative_to(ws.root).as_posix())
             csvs[path] = HEAD
         added.setdefault(path, []).extend((names[numbers[0].name], index, text) for numbers, index, text in some)
         gives |= {n: text for numbers, _, text in some for n in numbers}
