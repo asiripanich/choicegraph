@@ -49,6 +49,9 @@ can change between releases, and no compatibility shims are kept.
 - In a model's table, a click on the number that Enter had opened put the caret in it, so typing 5 over 3.5401 gave 35.5401. The first click takes the whole number now.
 - **`choicegraph lint` checks a model with the numbers that `coefficients:` gives**, of project.yaml or of a scenario, as a run reads them. A nest's scale above that of the nest around it
   passed there, and stopped the run.
+- **The browser app has a Scenarios tab**: every scenario side by side in one sheet, a row for each constant, coefficient, skim, table or option that one of them changes. A cell is
+  typed in, and emptied to have the project's value again. Scenarios are made, copied, renamed and deleted there, and comments in their files stay. A scenario that a run
+  would not read says why ([Scenarios side by side](docs/ui-scenarios.md)).
 - **Every trip in a person's day shows its mode.** On the Households tab, **How** has a line for each mode that the person uses, with its icon at the left and its name on the
   line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
   no longer share their width with names ([One person](docs/ui-results.md#one-person)).

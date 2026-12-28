@@ -1,0 +1,74 @@
+# Scenarios side by side
+
+**The Scenarios tab of [the browser app](ui.md) is one sheet: a row for each thing that some scenario changes, and a column for each scenario.**
+So you see at a glance how your scenarios differ, and you type in a cell to change one. This page shows how to read the sheet, change it, and make a scenario.
+
+![Three scenarios side by side: dearer_driving has 25 for costPerMile, faster_transit reads the transit times 0.8 times, and work_on_the_train has another coef_ivt for work, which was just changed](ui-scenarios.png)
+
+**Coming from ActivitySim:** this is what you would find by comparing copies of a configs folder, without the copies.
+
+```{raw} html
+:file: _generated/showcase/video-scenarios-side-by-side.html
+```
+
+## Read it
+
+| You see | It means |
+|---|---|
+| **a number in a cell** | the scenario has this in place of the project's value, which is in the column **Project** |
+| **an empty cell** | the scenario leaves it as the project has it |
+| **times 1**, and 0.8 in a cell | a [skim that is read times a number](scenarios.md#scale-skims): here every time is 20% shorter |
+| `coef_ivt[*]` | all numbers of that coefficient, `coef_ivt[work]` only the one for work |
+| ▸ with **20 changed** | a model with many changed numbers: click to see its rows |
+| **From the calibration modes** | [`choicegraph calibrate`](calibration.md) keeps what it found as a scenario. **See it, and accept** opens its report |
+| **A run would not start** | what is wrong with the scenario's file |
+
+## Change a scenario
+
+- **Type in a cell** and press Enter. The number is saved at once, with *was 25* and **Undo** under it.
+- **Empty a cell** to have the project's value again.
+- **Click the words under a name** to say what the scenario is.
+- **Run it** opens the [Run tab](ui-run.md) with the scenario picked.
+
+A value that a run would not read is refused with the reason, and nothing is written.
+
+## Change something else
+
+**Change something else** lists what has no row yet: a constant, a coefficient of any model, a skim, the file of a table, the skim files or an option. Pick one, and type its new
+value in the new row.
+
+![The list under the sheet: the coefficients of tour_mode_choice with ivt in their name, one for each purpose, each with its number](ui-scenarios-add.png)
+
+For skims you can type a pattern, as `*_FAR` for every fare.
+
+## Make, copy, rename and delete
+
+**New scenario** asks for a name, and whether it starts as the project is or as another scenario. The other three are in the **⋯** menu of a column:
+
+| | What it does |
+|---|---|
+| **Copy it** | a new scenario with the same changes. The copy of a calibration's scenario is your own to edit |
+| **Rename it** | the file gets the new name, also in the [studies](studies.md) that run it |
+| **Delete it** | asks once more, and says which files go. Saved runs stay |
+
+**Revert all**, or **Undo** in the list of changes, brings back what you changed or deleted.
+
+## What it writes
+
+Each scenario is [a small file](scenarios.md#write-one), `scenarios/NAME.yaml`, and the sheet changes only the lines that you change. Comments stay.
+
+| You change | It is written to |
+|---|---|
+| a cell | the line of `scenarios/NAME.yaml` |
+| a coefficient that is in a CSV of the scenario | that row of `scenarios/NAME.csv` |
+| a scenario of a project that yours `extends:` | a copy in your own `scenarios/`, made at the first change |
+
+You can edit the files by hand while the app is open: the sheet follows.
+
+A [study](studies.md) is a file of its own, `studies/NAME.yaml`, and is not in the sheet.
+
+## Read next
+
+- [Scenarios](scenarios.md): every key of a scenario's file, and how to run and compare it on the command line.
+- [Run and calibrate in the app](ui-run.md): run a scenario.
+- [Results and households](ui-results.md): put the runs side by side.

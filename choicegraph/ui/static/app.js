@@ -1,7 +1,7 @@
 // The choicegraph ui page. Everything it shows comes from the server's JSON; it keeps no model of the project.
 // Left: every step in the order it runs (rail.js). Right: the open step (step.js), as one table, or the open loop
 // (loop.js), with the bar of what the project changes under it (changes.js). The Project screen, with the settings of every run,
-// is in project-screen.js, the Run screen, on the graph of the model, in run-screen.js, the Results screen in results.js, the
+// is in project-screen.js, the scenarios side by side in scenarios-screen.js, the Run screen, on the graph of the model, in run-screen.js, the Results screen in results.js, the
 // Households screen in households.js. The address says which screen is open and what is picked on it, so that Back, Forward and a
 // reload work.
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
@@ -15,11 +15,12 @@ import { PAGES, ProjectScreen } from "./project-screen.js";
 import { RunOrder } from "./rail.js";
 import { ResultsScreen } from "./results.js";
 import { RunScreen } from "./run-screen.js";
+import { ScenariosScreen } from "./scenarios-screen.js";
 import { StepPage } from "./step.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #project/PAGE (project-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP;
+// #project/PAGE (project-screen.js); #scenarios (scenarios-screen.js); #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP;
 // #calibration/NAME, which sets one up, a new one with no name; #results?... (compare-state.js),
 // #households/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // or a step: #package.step or #package.step|its file
@@ -33,6 +34,7 @@ function placeFromHash() {
   } catch (e) { parts = [""]; }  // cut short
   const [head, run, part, n, choice] = parts;
   if (head === "project") return { screen: "project", page: PAGES.some(([id]) => id === run) ? run : PAGES[0][0] };
+  if (head === "scenarios") return { screen: "scenarios" };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
   if (head === "calibration") return { screen: "calibration", name: run || "" };
@@ -90,7 +92,7 @@ function App() {
   };
 
   // ---- the address
-  const last = useRef({ project: "project", models: "", run: "run", results: "results", households: "households" });  // where each screen was
+  const last = useRef({ project: "project", models: "", scenarios: "scenarios", run: "run", results: "results", households: "households" });  // where each screen was
   const entry = useRef(history.state ? history.state.n : 0);  // the browser's entries are numbered, so that a Back can be refused
   const arrive = () => {
     const p = placeFromHash();
@@ -289,6 +291,8 @@ function App() {
   const bar = (group, idle) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} visit=${(page) => visit(`project/${page}`)} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page}`, "No changes. What you change here is saved at once.")} />`);
+  if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${(name) => { setForm({ ...form, scenario: name }); visit("run"); }}
+    report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${bar(null, "No changes. Type in a cell to change what a scenario says.")} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   return frame(html`<div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} counts=${changes.counts} />
@@ -312,7 +316,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span>
     <span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
-    <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("run", "Run")}${tab("results", "Results")}${tab("households", "Households")}</nav>
+    <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("households", "Households")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
       problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
   </header>`;

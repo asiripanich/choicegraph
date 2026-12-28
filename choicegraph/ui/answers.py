@@ -9,6 +9,8 @@
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
+    GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
+                             scenarios/numbers?model=   the coefficients that a row can be of (scenario_sheet.py)
     GET signature       changes when a file of the project changes; the page asks every two seconds
     GET changes         what the project changes in its models and steps, one change at a time (history.py)
     GET runs            the saved runs, the scenarios, and the run the app started (runner.py)
@@ -46,7 +48,7 @@ from collections.abc import Mapping
 from http import HTTPStatus
 
 from ..errors import ChoicegraphError
-from . import calibration_edit, calibration_setup, dashboard, households, network, pages
+from . import calibration_edit, calibration_setup, dashboard, households, network, pages, scenario_sheet
 from .workspace import Workspace
 
 
@@ -101,6 +103,12 @@ class Answers:
                 return ws.step(query.get("id", ""), query.get("file") or None)
             case "settings":
                 return pages.page(ws, query.get("page", ""))
+            case "scenarios":
+                return scenario_sheet.sheet(ws)
+            case "scenarios/problems":
+                return scenario_sheet.problems(ws)
+            case "scenarios/numbers":
+                return scenario_sheet.numbers(ws, query.get("model", ""))
             case "signature":
                 return {"signature": ws.signature()}
             case "changes":
