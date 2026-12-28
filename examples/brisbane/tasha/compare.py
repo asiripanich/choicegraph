@@ -1,8 +1,9 @@
-"""This model and today's, side by side with what the survey saw of homes that neither was calibrated to.
+"""This model and ../calibrated, side by side with what the survey saw of homes that neither was calibrated to.
 
-    uv run --extra aequilibrae python examples/brisbane/tasha/compare.py [--run NAME] [--today NAME]
+    uv run --extra aequilibrae python examples/brisbane/tasha/compare.py [--run NAME] [--beside NAME]
 
-Run both models first, and ../targets.py. It prints the two runs beside the third of the survey's households of 2025 and 2026 that was
+Run both models first, and ../targets.py. --beside is the run of ../calibrated, on the survey's travel times (`--flow models`), as here.
+It prints the two runs beside the third of the survey's households of 2025 and 2026 that was
 kept aside, and writes `compare.csv` in the run's folder: one row for each `measure` and `group`. It only compares.
 
 - How much people go out, how, how far and when, as in ../check.py.
@@ -24,7 +25,7 @@ sys.path.insert(0, str(HERE.parent))
 import check
 
 IN_CAR = ["DRIVEALONE", "SHARED2", "SHARED3"]
-SIDES = ["survey", "today", "tasha"]
+SIDES = ["survey", "calibrated", "tasha"]
 
 
 def cars_out(t: dict[str, pl.DataFrame]) -> pl.DataFrame:
@@ -111,11 +112,11 @@ def lived(runs: dict[str, Path]) -> pl.DataFrame:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--run", default="try", help="the name of a run of this project")
-    parser.add_argument("--today", default="today", help="the name of a run of ../calibrated")
+    parser.add_argument("--run", default="base", help="the name of a run of this project")
+    parser.add_argument("--beside", default="models", help="the name of a run of ../calibrated")
     parser.add_argument("--work", type=Path, default=HERE.parent / "work", help="the folder that ../build.py worked in")
     args = parser.parse_args()
-    runs = {"today": HERE.parent / "calibrated/runs" / args.today, "tasha": HERE / "runs" / args.run}
+    runs = {"calibrated": HERE.parent / "calibrated/runs" / args.beside, "tasha": HERE / "runs" / args.run}
     sides = {side: check.compare(run, args.work) for side, run in runs.items()}
     keep = [
         "tours a person a day",
@@ -125,23 +126,25 @@ def main() -> None:
         "middle distance of tours, km",
         "hour a trip leaves",
     ]
-    known = sides["today"].rename({"seen": "survey", "model": "today"})
+    known = sides["calibrated"].rename({"seen": "survey", "model": "calibrated"})
     known = known.join(
         sides["tasha"].select("measure", "group", tasha="model"), on=["measure", "group"], how="full", coalesce=True
     )
     known = known.filter(pl.col("measure").is_in(keep)).with_columns(pl.col(SIDES).fill_null(0.0))
-    far = check.gaps(runs["today"]).rename({"model": "today", "survey": "rest of the survey"})
+    far = check.gaps(runs["calibrated"]).rename({"model": "calibrated", "survey": "rest of the survey"})
     far = far.join(check.gaps(runs["tasha"]).select("summary", tasha="model"), on="summary")
     out = pl.concat([lived(runs), known.select("measure", "group", *SIDES)])
     out.write_csv(runs["tasha"] / "compare.csv", float_precision=5)
     far.write_csv(runs["tasha"] / "compare_gaps.csv", float_precision=5)
     for (name,), rows in out.group_by("measure", maintain_order=True):
-        print(f"\n{name:76}" + "".join(f"{s:>9}" for s in SIDES))
+        print(f"\n{name:76}" + "".join(f"{s:>12}" for s in SIDES))
         for row in rows.sort("measure", maintain_order=True).iter_rows():
-            print(f"  {row[1]:74}" + "".join(f"{x:9.3f}" for x in row[2:]))
-    print(f"\n{'how far from the third of the survey kept aside':56}{'rest of the survey':>20}{'today':>9}{'tasha':>9}")
+            print(f"  {row[1]:74}" + "".join(f"{x:12.3f}" for x in row[2:]))
+    print(
+        f"\n{'how far from the third of the survey kept aside':56}{'rest of the survey':>20}{'calibrated':>12}{'tasha':>12}"
+    )
     for name, *shares in far.iter_rows():
-        print(f"  {name:54}" + f"{shares[0]:20.1%}" + "".join(f"{x:9.1%}" for x in shares[1:]))
+        print(f"  {name:54}" + f"{shares[0]:20.1%}" + "".join(f"{x:12.1%}" for x in shares[1:]))
 
 
 if __name__ == "__main__":
