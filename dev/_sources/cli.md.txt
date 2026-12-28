@@ -116,7 +116,7 @@ Checks a project without its data. It exits with 1 when it finds a problem.
 | `--blocks` | also show the phase of each step in [a run in blocks](workers-memory-chunks.md#blocks-blocks), and what such a run cannot do |
 | `--calibration NAME` | also check [a calibration](calibration.md#2-check-it), print what it will do, and write its `parameters.csv`, a row for every cell that may move |
 | `--estimation NAME` | check [an estimation](estimation.md) and its survey project instead |
-| `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)) |
+| `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)). Without `--scenario`, a line names the scenarios that were not checked |
 
 What it checks:
 

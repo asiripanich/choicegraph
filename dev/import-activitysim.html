@@ -669,7 +669,7 @@ every step runs, as imported:</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, read as <code class="docutils literal notranslate"><span class="pre">c.name</span></code> (<a class="reference internal" href="#constants">below</a>)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">output_tables:</span></code> in <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>: the <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc">final tables</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">models/write_tables.yaml</span></code>: the <a class="reference internal" href="extensions/activitysim/final-tables.html"><span class="std std-doc">final tables</span></a>. The report names what ActivitySim adds. A logsum is one line: <code class="docutils literal notranslate"><span class="pre">destination_logsum:</span> <span class="pre">logsum(trip_destination)</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">write_trip_matrices.yaml</span></code> and its preprocessor</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">models/trip_matrices.yaml</span></code>: the same OMX files with the same matrix names</p></td>
@@ -923,8 +923,8 @@ then the matrices send a drive trip to its destination, and the report says so.<
 <tr class="row-even"><td><p>an empty Expression</p></td>
 <td><p>the row is left out, as in ActivitySim. The notes name it if it has a coefficient</p></td>
 </tr>
-<tr class="row-odd"><td><p>a column of your data that could be numbers or flags</p></td>
-<td><p>a flag beside <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code>|</code> and <code class="docutils literal notranslate"><span class="pre">~</span></code>; a number beside <code class="docutils literal notranslate"><span class="pre">+</span></code>, and everywhere if some row compares it with a number other than 0 or 1. <code class="docutils literal notranslate"><span class="pre">.astype(int)</span></code> leaves it as it is. Look at a row that adds up two columns of true and false: in pandas that is <code class="docutils literal notranslate"><span class="pre">or</span></code></p></td>
+<tr class="row-odd"><td><p>a column of your data that could hold fractions, whole numbers or flags</p></td>
+<td><p>the import looks in the data folder next to the configs and does as pandas does. Without the file, it takes the column for a flag beside <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code>|</code> and <code class="docutils literal notranslate"><span class="pre">~</span></code> and for a number beside <code class="docutils literal notranslate"><span class="pre">+</span></code>, and everywhere if some row compares it with a number other than 0 or 1</p></td>
 </tr>
 </tbody>
 </table>

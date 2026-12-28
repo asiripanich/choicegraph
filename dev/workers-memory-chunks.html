@@ -672,6 +672,8 @@ must bind every row at once says why in the <code class="docutils literal notran
 <p>Every draw depends only on the seed, the step and the chooser. So any number of blocks, any number of workers and any
 chunk size give the same choices (on 50,000 MTC households, 0 of 3,026,371 differ between one piece and 4 workers).
 Sums such as trip totals can differ in the last digit, from the order blocks are added.</p>
+<p>One thing can change them: a Python step of your own that works out a number from all the households, such as their mean income,
+gets that of its block. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and the run name such a line in a note, where the code shows it. <a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">Where to work it out instead</span></a>.</p>
 </section>
 </section>
 

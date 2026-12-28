@@ -578,7 +578,7 @@ probability that the run logged:</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.stops</span></code></p></td>
-<td><p>the stops, with each trip put back to the end of its leg first</p></td>
+<td><p>the stops, with each trip put back to the end of its leg first. The step must have run: a stop starts where the one before it ended, so a project stopped before the step is refused</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">activitysim.allocation</span></code></p></td>
 <td><p>one model for each number of people: <code class="docutils literal notranslate"><span class="pre">cg.model(&quot;vehicle_allocation_2&quot;)</span></code></p></td>

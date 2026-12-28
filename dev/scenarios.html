@@ -575,7 +575,7 @@ scenario's <code class="docutils literal notranslate"><span class="pre">skims:</
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">status</span> dearer_driving
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the changes, the coefficients too. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file it came from. <code class="docutils literal notranslate"><span class="pre">status</span></code>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the changes, the coefficients too. Without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code> it does not read the scenarios, and says so with their names. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file it came from. <code class="docutils literal notranslate"><span class="pre">status</span></code>
 says which steps an edit to the scenario made stale.</p>
 <p>The run is saved to <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving/</span></code>, unless <code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another name. <a class="reference internal" href="run-output.html#the-folder"><span class="std std-ref">Its <code class="docutils literal notranslate"><span class="pre">config/</span></code></span></a> keeps a copy of the
 scenario file and its CSVs, so you can edit the scenario and still read the old run.</p>
@@ -673,7 +673,8 @@ writes <code class="docutils literal notranslate"><span class="pre">runs/&lt;sce
 <ul class="simple">
 <li><p><strong>A table by zone</strong> is counted, not printed, because one zone holds few trips and moves the most by chance.</p></li>
 <li><p><strong>Rows are matched</strong> on the summary's group columns (<code class="docutils literal notranslate"><span class="pre">by:</span></code>, <code class="docutils literal notranslate"><span class="pre">within:</span></code>, <code class="docutils literal notranslate"><span class="pre">share_of:</span></code>, or a histogram's <code class="docutils literal notranslate"><span class="pre">lo</span></code> and <code class="docutils literal notranslate"><span class="pre">hi</span></code>). A group that only
-one run has counts 0 in the other. When one run has only numbers as labels and another has text such as <code class="docutils literal notranslate"><span class="pre">75+</span></code> too, a label
+one run has counts 0 in the other. A share of nobody has no value: when nobody walks in one of the runs, the shares of the walkers
+by hour (<code class="docutils literal notranslate"><span class="pre">within:</span> <span class="pre">[mode]</span></code>) are <code class="docutils literal notranslate"><span class="pre">-</span></code> there and in the change, and empty in the CSV. When one run has only numbers as labels and another has text such as <code class="docutils literal notranslate"><span class="pre">75+</span></code> too, a label
 <code class="docutils literal notranslate"><span class="pre">05</span></code> is shown as 5.</p></li>
 <li><p><strong>Vehicle distance</strong> needs <code class="docutils literal notranslate"><span class="pre">distance:</span></code> among the <a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">road assignment's</span></a> <code class="docutils literal notranslate"><span class="pre">links:</span></code> settings, and is in the unit
 of that column (miles on MTC's roads).</p></li>

@@ -574,7 +574,7 @@ merge by name.</p></li>
 parent took out brings it back.</p></li>
 <li><p><a class="reference internal" href="#changing-a-few-coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></a> apply number by number: the parent's first, yours over them, and a scenario's last. This also
 holds when they name different models that read the same CSV. The parent's changes to a model that you don't name count too.
-<code class="docutils literal notranslate"><span class="pre">tour_mode_choice:</span> <span class="pre">null</span></code> drops what the parent wrote under that name. Changes for a package that your project does not run are
+<code class="docutils literal notranslate"><span class="pre">tour_mode_choice:</span> <span class="pre">null</span></code> drops what the parent wrote under that name, and is an error when it wrote nothing. Changes for a package that your project does not run are
 an error; drop them with <code class="docutils literal notranslate"><span class="pre">null</span></code>.</p></li>
 </ul>
 </section>
