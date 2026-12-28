@@ -55,13 +55,13 @@ def test_a_formula_is_changed_at_its_line_and_undone(ws):
     assert made(ws, "set_formula", **same, says="") == ["-  walk: >-  # Near enough", "+  walk: >-"]
     # one that is written over two lines has no place for a comment, so it goes in a block with it
     spec = ws.root / SPEC
-    spec.write_text(spec.read_text().replace("  bike: od.dist <= 12\n", "  bike: od.dist\n    <= 12\n"))
+    spec.write_bytes(spec.read_bytes().replace(b"  bike: od.dist <= 12\n", b"  bike: od.dist\n    <= 12\n"))
     bike = formula("availability", "od.dist <= 12", was="od.dist <= 12", under="bike")
     assert made(ws, "set_formula", **bike, says="Not too far") == [
         "-  bike: od.dist", "-    <= 12", "+  bike: >-  # Not too far", "+    od.dist <= 12"
     ]  # fmt: skip
-    spec.write_text(
-        spec.read_text().replace("  bike: >-  # Not too far\n    od.dist <= 12\n", "  bike: od.dist <= 12\n")
+    spec.write_bytes(
+        spec.read_bytes().replace(b"  bike: >-  # Not too far\n    od.dist <= 12\n", b"  bike: od.dist <= 12\n")
     )
     (item,) = ws.changes()["groups"][0]["items"]
     assert item["name"] == "availability of walk"
