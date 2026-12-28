@@ -170,7 +170,7 @@ class Vocabulary:
     def __init__(self, names: "Names", words: Words, terms: Sequence[str]) -> None:
         self.names, self.words, self.terms = names, words, terms
         self.entities, self.raw = names.declared.entities, names.raw
-        self.read = {key.partition(".")[0] for key in names.found}  # the places that the spec reads already
+        self.read = {_head(key) for key in names.found}  # the places that the spec reads already
 
     # ------------------------------------------------------------------ whose data a name is
     @cached_property
@@ -253,9 +253,8 @@ class Vocabulary:
         """Say how each name that the spec reads shows in its formulas."""
         which = {p.name: p.which for p in self.places()}
         for key, found in self.names.found.items():
-            head, dot, _ = key.partition(".")
             found.whose = self.owner(found)
-            found.word = _and(self.word(key, found), which.get(head, "") if dot else "")
+            found.word = _and(self.word(key, found), which.get(_head(key), "") if "." in key else "")
             if column := self._source(found).column:
                 found.codes = self.codes(*column)
             elif found.parts or found.formula:
@@ -276,6 +275,10 @@ class Vocabulary:
         way = self._way(self.names.home, _path(self._path_of(found))[:-1]) if found.column is None else ()
         place = next((p for p in self.prepared if way and p.way == way), None)
         return _and(str(said or self.word(".".join(of), other, far + 1)), place.which if place else "")
+
+    def _word_of(self, name: str) -> str:
+        found = self.names.about(name)
+        return self.word(name, found) if found is not None else tidy(name)
 
     def _called(self, table: str, link: str) -> str:
         """What a link is called without what says that it is one: home_zone_id is home."""
@@ -416,7 +419,8 @@ class Vocabulary:
             "prepared": {"places": [_said(p) for p in prepared], "rows": rows},
             "own": self._own(),
             "each": self._each(skims),
-            "constants": constants,
+            "constants": [{**c, "word": self._word_of(f"c.{c['name']}")} for c in constants],
+            "keys": [str(k) for k in self.raw["keys"]] if isinstance(self.raw.get("keys"), dict) else [],
             "functions": [_short(name=n, sign=s, says=w, prepare=n in IN_PREPARE) for n, (s, w) in FUNCTIONS.items()],
         }
 
@@ -657,6 +661,11 @@ def tidy(name: str) -> str:
 def _one(table: str) -> str:
     """One row of a table, by its name: `households` is household."""
     return re.sub(r"ies$", "y", table) if table.endswith("ies") else re.sub(r"(?<=[^s])s$", "", table)
+
+
+def _head(name: str) -> str:
+    """What stands before the dot of a name: `od` of od.DIST and of od[alt].TOTIVT."""
+    return re.split(r"[.\[]", name, maxsplit=1)[0]
 
 
 def _path(text: str) -> list[str]:

@@ -255,8 +255,9 @@ class Names:
             return self._column(token.text, rest, None)
         if inside:
             return self._column(token.text, [head, *rest], part)
-        if head in SKIM_NS:
-            return self._keep(token.text, lambda: self._leg(head, token.text, rest[0]))
+        leg, each, _ = head.partition("[")
+        if leg in SKIM_NS:  # od[alt].TOTIVT: what each alternative reads there
+            return self._keep(token.text, lambda: self._leg(leg, token.text, None if each else rest[0]))
         if head in ("orig", "dest", "via"):
             return self._keep(token.text, lambda: self._zone(head, token.text, rest))
         if head == "logsum":
@@ -442,8 +443,6 @@ class Names:
     def _bare(self, name: str, part: Part | None, inside: bool) -> str | None:
         if inside:
             return self._column(f"chooser.{name}", [name], part)
-        if name in SKIM_NS:  # od[alt].TOTIVT: the leg, and what each alternative reads there
-            return self._keep(name, lambda: self._leg(name, name, None))
         at = self._at.get((ATTRIBUTES, name))
         if at:
             return self._keep(name, lambda: self._attribute(name, at))

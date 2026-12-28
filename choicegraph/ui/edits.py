@@ -2,7 +2,8 @@
 
     set_term     replace term i of the utilities with new text
     add_term     put a new term after term i (or at the end)
-                 either takes rows: too, those of the coefficients it names for the first time, written with it
+                 either takes rows: too, those of the coefficients it names for the first time, written with it, and
+                 name: the comment that says what the term is
     delete_term  take term i out
     set_cells    change cells of coefficient rows (value, or an alternative's column), all of them or none
     add_rows     add coefficient rows at the end of the CSV
@@ -283,8 +284,13 @@ def _split_comment(text: str) -> tuple[str, str]:
         return ""
 
     term = _QUOTE_OR_COMMENT.sub(take, text)
-    words = " ".join(" ".join(said).split())
-    return term, f"  # {words}" if words else ""
+    return term, _comment(" ".join(said))
+
+
+def _comment(words: str) -> str:
+    """The comment at the end of a line that says this: `  # why`, "" for nothing to say."""
+    words = " ".join(words.split()).lstrip("#").strip()
+    return f"  # {words}" if words else ""
 
 
 def _check_term(text: str) -> str:
@@ -327,9 +333,12 @@ def _indent(line: str) -> str:
     return line[: len(line) - len(line.lstrip())]
 
 
-def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: str | None) -> str:
+def edit_terms(
+    text: str, op: str, index: int | None, new: str | None, expect: str | None, name: str | None = None
+) -> str:
     """The spec's text with one term edit made. new: the term, and after a # the comment that names it; without one, a
-    changed term keeps its own. expect: the term's text as the page read it (refused if it changed)."""
+    changed term keeps its own. name: that comment on its own, "" for none; it wins. expect: the term's text as the page read
+    it (refused if it changed)."""
     key, items = _terms_of(text)
     lines = text.splitlines(keepends=True)
     spans = _term_spans(text, key, len(items))
@@ -343,11 +352,14 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
         raise EditError("the spec changed since the page read it; it has been read again")
     want = list(items)
     new, comment = _split_comment(new or "")
+    if name is not None:
+        comment = _comment(name)
     if op == "set_term":
         assert index is not None
         words = _check_term(new)
         first, last = spans[index]
-        comment = comment or item_comment(lines[first - 1 : last], items[index])
+        if name is None:
+            comment = comment or item_comment(lines[first - 1 : last], items[index])
         body = [s + "\n" for s in _item(_indent(lines[first - 1]), words, comment)]
         lines[first - 1 : last] = body
         want[index] = words
@@ -563,7 +575,7 @@ def plan_edit(op: str, spec: Path, csv_path: Path | None, pkg, project_root: Pat
         target = spec
 
         def edit(text: str) -> str:
-            return edit_terms(text, op, args.get("index"), args.get("text"), args.get("expect"))
+            return edit_terms(text, op, args.get("index"), args.get("text"), args.get("expect"), args.get("name"))
 
     elif op in ROW_OPS:
         if csv_path is None:
