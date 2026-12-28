@@ -413,7 +413,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="build-a-model-in-the-app">
 <h1>Build a model in the app<a class="headerlink" href="#build-a-model-in-the-app" title="Link to this heading">¶</a></h1>
-<p><strong>Change the rules, formulas and nests of a model, every setting of a step and what runs when, and add steps, without opening a file.</strong>
+<p><strong>Change the rules, formulas and nests of a model, every setting of a step, what the columns hold and what runs when, and add steps, without opening a file.</strong>
 This page is about the models of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>, whose first page shows how to read one, and change its numbers and terms.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-model.jpg"
@@ -542,6 +542,47 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 after: until then it has a mark in the run order. <strong>Undo</strong> takes the step out again, with the files that the app made for it.</p>
 <p>A step runs in the stage of the one it comes after. So one that is put after a step in a loop runs in each pass of the loop.</p>
 </section>
+<section id="tables-and-columns">
+<h2>Tables and columns<a class="headerlink" href="#tables-and-columns" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-tables.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/da79ac912043d57b5aa76dfd9fc4417076e7f2c4/videos/app-tables.mp4" aria-label="Video: Tables and columns, 0:47"></video>
+<figcaption><strong>Video, 0:47.</strong> Say what a column holds: its limits, its codes and its unit, and add a check that every row has to pass. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The table persons on the Project tab: the column age open, with its type, its limits and its unit, and 110 as the largest age, which was 120" src="_images/ui-tables.png" /></p>
+<p><strong>Tables and columns</strong>, on the <strong>Project</strong> tab, says what each column of a table holds. A run checks its inputs against it before the first model, and lint checks the
+formulas. Pick a table at the left, and a column to open its settings.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Under</p></th>
+<th class="head"><p>You set</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Columns</strong></p></td>
+<td><p>what a column holds (a whole number, a number, yes or no, text, or one of some codes), its limits, unit and meaning, and whether it may be empty</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Worked out by a formula</strong></p></td>
+<td><p><a class="reference internal" href="concepts/entities.html#entities"><span class="std std-ref">columns</span></a> that every model can read, such as <code class="docutils literal notranslate"><span class="pre">income_in_thousands</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Links</strong></p></td>
+<td><p><a class="reference internal" href="concepts/entities.html#links"><span class="std std-ref">which row of another table</span></a> each row belongs to</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Checks</strong></p></td>
+<td><p>a formula that every row should meet, and whether the run stops when one does not</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>Your region has other codes?</strong> Open the column, and change a code or what it means. Lint then finds the formulas that ask for a code that is gone.</p></li>
+<li><p><strong>Add</strong> a column, a formula, a link, a check or a table at the end of each part. One that you added has <strong>Delete</strong>, once nothing reads it.</p></li>
+<li><p><strong>A check of the starter</strong> that does not suit your data can be turned off: <strong>Not checked</strong>.</p></li>
+</ul>
+<p>Your project's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> gets only what is new or other than in the starter (<a class="reference internal" href="concepts/changing-a-project.html#package-files"><span class="std std-ref">how the two go together</span></a>).</p>
+</section>
 <section id="the-order-of-the-run">
 <h2>The order of the run<a class="headerlink" href="#the-order-of-the-run" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -630,6 +671,7 @@ the model would not load with is refused with the reason, and nothing is written
 <li><a class="reference internal" href="#options-and-nests">Options and nests</a></li>
 <li><a class="reference internal" href="#settings-of-a-step">Settings of a step</a></li>
 <li><a class="reference internal" href="#add-a-step">Add a step</a></li>
+<li><a class="reference internal" href="#tables-and-columns">Tables and columns</a></li>
 <li><a class="reference internal" href="#the-order-of-the-run">The order of the run</a></li>
 <li><a class="reference internal" href="#what-an-edit-writes">What an edit writes</a></li>
 </ul>

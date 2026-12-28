@@ -603,10 +603,24 @@ an error; drop them with <code class="docutils literal notranslate"><span class=
 found is used. So a project with its own <code class="docutils literal notranslate"><span class="pre">packages/activitysim/package.yaml</span></code> replaces that one file and keeps the parent's models.</p>
 <p>The files that a spec names (<code class="docutils literal notranslate"><span class="pre">coefficients:</span></code>, <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, <code class="docutils literal notranslate"><span class="pre">logsums:</span></code>, <code class="docutils literal notranslate"><span class="pre">files:</span></code>, a table of probabilities) are looked up the same way. To
 change one term, copy that one spec.</p>
-<p><code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> is the exception: the file of every folder is used, and each adds to the ones below it. So you add your region's
-columns to the extension's tables without a copy of its file, as the starters do in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/entities.yaml</span></code>. The keys
-must agree, and a column that two files declare must say the same in both. Columns, derived columns, links and checks are combined, and
-<code class="docutils literal notranslate"><span class="pre">lint</span></code> lists the columns that a file adds.</p>
+<p><code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> is the exception: the file of every folder is used, and each goes over the ones below it. So you add your region's
+columns to the extension's tables without a copy of its file, as the starters do in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/entities.yaml</span></code>.</p>
+<p>To change something that the starter says of a column, write that key alone. This lets people be 130 years old, gives <code class="docutils literal notranslate"><span class="pre">income</span></code> another unit, and ends a check:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">entities</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person_id</span><span class="w">                 </span><span class="c1"># always, and the same as below</span>
+<span class="w">    </span><span class="nt">attrs</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">age</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="nv">130</span><span class="p p-Indicator">}</span><span class="w">              </span><span class="c1"># still a whole number of years, 0 or more</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">household_id</span>
+<span class="w">    </span><span class="nt">attrs</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">income</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="nv">dollars</span><span class="p p-Indicator">,</span><span class="nt"> min</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}</span><span class="w">         </span><span class="c1"># null takes out what a file below says</span>
+<span class="w">    </span><span class="nt">checks</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">that</span><span class="p">:</span><span class="w"> </span><span class="nv">hhsize == count(members)</span><span class="p p-Indicator">,</span><span class="nt"> level</span><span class="p">:</span><span class="w"> </span><span class="nv">none</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># a check is known by its formula</span>
+</pre></div>
+</div>
+<p>A formula under <code class="docutils literal notranslate"><span class="pre">derived:</span></code> replaces the one below, and <code class="docutils literal notranslate"><span class="pre">null</span></code> takes it out. A link says its <code class="docutils literal notranslate"><span class="pre">to:</span></code> again beside what it changes. <code class="docutils literal notranslate"><span class="pre">lint</span></code> lists the columns
+that a file adds and changes. The browser app writes all of this under <a class="reference internal" href="../ui-model.html#tables-and-columns"><span class="std std-ref">Tables and columns</span></a>.</p>
 </section>
 <section id="constants-yaml">
 <span id="constantsyaml"></span><h3>constants.yaml<a class="headerlink" href="#constants-yaml" title="Link to this heading">¶</a></h3>

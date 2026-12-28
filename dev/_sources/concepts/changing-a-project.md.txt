@@ -143,10 +143,27 @@ found is used. So a project with its own `packages/activitysim/package.yaml` rep
 The files that a spec names (`coefficients:`, `sample:`, `logsums:`, `files:`, a table of probabilities) are looked up the same way. To
 change one term, copy that one spec.
 
-`entities.yaml` is the exception: the file of every folder is used, and each adds to the ones below it. So you add your region's
-columns to the extension's tables without a copy of its file, as the starters do in `packages/activitysim/entities.yaml`. The keys
-must agree, and a column that two files declare must say the same in both. Columns, derived columns, links and checks are combined, and
-`lint` lists the columns that a file adds.
+`entities.yaml` is the exception: the file of every folder is used, and each goes over the ones below it. So you add your region's
+columns to the extension's tables without a copy of its file, as the starters do in `packages/activitysim/entities.yaml`.
+
+To change something that the starter says of a column, write that key alone. This lets people be 130 years old, gives `income` another unit, and ends a check:
+
+```yaml
+entities:
+  persons:
+    key: person_id                 # always, and the same as below
+    attrs:
+      age: {max: 130}              # still a whole number of years, 0 or more
+  households:
+    key: household_id
+    attrs:
+      income: {unit: dollars, min: null}         # null takes out what a file below says
+    checks:
+      - {that: hhsize == count(members), level: none}   # a check is known by its formula
+```
+
+A formula under `derived:` replaces the one below, and `null` takes it out. A link says its `to:` again beside what it changes. `lint` lists the columns
+that a file adds and changes. The browser app writes all of this under [Tables and columns](../ui-model.md#tables-and-columns).
 
 ### constants.yaml
 

@@ -658,12 +658,13 @@ reports a spec or a formula that compares the column with any other value, such 
 <li><p><strong>checks</strong> are formulas that every row should meet. They are written like derived
 columns, so they can follow links and count related rows; put quotes around a formula
 that has a comma in it. <code class="docutils literal notranslate"><span class="pre">level:</span> <span class="pre">warn</span></code> reports and
-carries on; by default a check stops the run. A row where the formula has no value, because
+carries on; by default a check stops the run. <code class="docutils literal notranslate"><span class="pre">level:</span> <span class="pre">none</span></code> ends a check of the project that yours extends. A row where the formula has no value, because
 it reads a missing one, passes.</p></li>
 </ul>
 <p><a class="reference internal" href="../models/inputs.html#input-checks"><span class="std std-ref">The input checks</span></a> say when these run and what the
 report looks like. When two packages declare the same column, one can leave it
-bare; if both say what it holds, they must agree.</p>
+bare; if both say what it holds, they must agree. A project's own file <a class="reference internal" href="changing-a-project.html#package-files"><span class="std std-ref">goes over its
+starter's</span></a> instead, key by key.</p>
 </section>
 <section id="links-to-many-rows">
 <h3>Links to many rows<a class="headerlink" href="#links-to-many-rows" title="Link to this heading">¶</a></h3>

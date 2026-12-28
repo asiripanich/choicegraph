@@ -8,8 +8,10 @@ import { Steps } from "./shares.js";
 // the changes of this key, of those under it (not for a row that is exact), and of a whole that it is in, where this part of
 // it is another: changes is what the bar lists
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const changesOf = (row, changes) => changes.groups.flatMap((g) => g.items).filter((c) =>
-  c.key && c.file === row.file && !(row.exact && c.key.length > row.path.length) && (c.key.length >= row.path.length || !same(row.value, row.below)) && row.path.every((k, i) => i >= c.key.length || String(c.key[i]) === String(k)));
+// also: the names beside its own that the same control writes
+export const changesOf = (row, changes) => changes.groups.flatMap((g) => g.items).filter((c) =>
+  c.key && c.file === row.file && !(row.exact && c.key.length > row.path.length) && (c.key.length >= row.path.length || !same(row.value, row.below)) &&
+  [row.path, ...(row.also || []).map((k) => [...row.path.slice(0, -1), k])].some((path) => path.every((k, i) => i >= c.key.length || String(c.key[i]) === String(k))));
 
 // set(row, value) for rows that the server gives as a page: post sends an edit (app.js), and answers null when it was
 // refused; shown(page): the page as it reads after it. value left out: only the comment beside it changes ({note}). The next
@@ -38,22 +40,34 @@ export function Setting({ row, changes, set, undo, open }) {
   const mine = changesOf(row, changes);
   const [c] = mine;
   const whole = mine.some((x) => x.key.length < row.path.length);
-  const made = mine.some((x) => x.here), noted = mine.every((x) => x.kind === "note");
+  const noted = mine.every((x) => x.kind === "note");
   // what is picked again as it is without the key: the key goes, unless the file had it before the app
   const put = (v, picked) => set(row, picked && c && !whole && c.added && same(v, row.below) ? null : v);
   const note = (at) => html`<label class="snote"># <${Box} aria-label=${`The note beside ${row.name}`} placeholder=${at} value=${row.note} save=${(text) => set(row, undefined, { note: text })} /></label>`;
-  const drop = row.own && row.written && !(c && c.added);  // Undo takes a new one away
-  const steps = (row.used || []).filter((id) => id.includes(".")), others = (row.used || []).filter((id) => !id.includes("."));
   return html`<div class=${`srow${mine.length ? " ch" : ""}${row.first === false ? " under" : ""}`}>
     <div class="sname"><span class=${row.mono ? "mono" : ""}>${row.name}</span>
       ${row.own && row.first !== false && row.written ? note("what it is, and its unit") : row.about || row.key ? html`<small class=${row.about ? "" : "mono"}>${row.about || row.key}</small>` : null}</div>
     <div class="sctl"><${Control} control=${row.control} value=${row.value} text=${row.text} written=${row.written} edited=${mine.length && !noted} label=${row.name} save=${put} />
       ${row.written && row.note && !row.own ? note("") : null}</div>
-    <div class="ssays">${row.says}${steps.length ? html`Used by <${Steps} ids=${steps} open=${open} />${others.length ? ` and in ${others.join(", ")}` : ""}` : others.length ? `Used in ${others.join(", ")}` : row.used ? "No model reads it." : null}
+    <div class="ssays">${row.says}${row.used ? html`<${Readers} used=${row.used} open=${open} />` : null}
       ${row.warn ? html`<p class="warn">${row.warn}</p>` : null}</div>
-    <div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : whole ? wasIn(row) : wasOf(mine, made, row)}</span>
+    <${From} row=${row} mine=${mine} undo=${undo} set=${set} /></div>`;
+}
+
+// what reads it: steps, by their ids, and tables, which have a formula or a check that names it
+export function Readers({ used, open }) {
+  const steps = used.filter((id) => id.includes(".")), tables = used.filter((id) => !id.includes(".")).map((id) => id.replace(/^table /, ""));
+  const where = tables.length > 1 ? `tables ${tables.slice(0, -1).join(", ")} and ${tables.at(-1)}` : `table ${tables[0]}`;
+  return html`${steps.length ? html`Used by <${Steps} ids=${steps} open=${open} />${tables.length ? ` and in ${where}` : ""}` : tables.length ? `Used in ${where}` : "No model reads it."}`;
+}
+
+// where a value comes from, or what it was and Undo. mine: its changes
+export function From({ row, mine, undo, set }) {
+  const whole = mine.some((x) => x.key.length < row.path.length), made = mine.some((x) => x.here), noted = mine.every((x) => x.kind === "note");
+  const drop = row.own && row.written && !(mine[0] && mine[0].added);  // Undo takes a new one away
+  return html`<div class="sfrom">${mine.length ? html`<span class="was">${noted ? "note changed" : whole ? wasIn(row) : wasOf(mine, made, row)}</span>
         <button class="link" aria-label=${`Undo ${row.name}`} onClick=${() => whole ? set(row, "") : undo({ items: mine.map((x) => x.id), made_here: made })}>Undo</button>` : html`<span class=${row.written ? "own" : ""}>${row.from}</span>`}
-      ${drop ? html`<button class="link" aria-label=${`Delete ${row.name}`} disabled=${(row.used || []).length > 0} title=${(row.used || []).length ? "It is in use" : ""} onClick=${() => set(row, null)}>Delete</button>` : null}</div></div>`;
+      ${drop ? html`<button class="link" aria-label=${`Delete ${row.name}`} disabled=${(row.used || []).length > 0} title=${(row.used || []).length ? "It is in use" : ""} onClick=${() => set(row, null)}>Delete</button>` : null}</div>`;
 }
 
 // what Undo gives back: the value of before the app, or of when it started for one that had been changed before that too.
@@ -108,6 +122,7 @@ export function Control({ control: c, value, text = textOf(value), written = tru
   if (c.kind === "buttons") return group(c.choices, now, pick);
   if (c.kind === "ways") return html`<${Ways} control=${c} way=${now} ...${{ group, pick, written, edited, label, save, locked }} />`;
   if (c.kind === "said") return html`<span class="sm">${c.text}</span>`;  // nothing to choose, and what holds
+  if (c.kind === "codes") return html`<${Codes} pairs=${Array.isArray(value) ? value : []} label=${label} save=${save} locked=${locked} />`;
   if (c.kind === "names") return html`<${Names} control=${c} names=${value || []} label=${label} save=${save} locked=${locked} />`;
   if (c.kind === "list" && !c.free) return html`<select aria-label=${label} class=${edited ? "edited" : ""} disabled=${locked} value=${textOf(now)} onChange=${(e) => pick(c.choices[e.target.selectedIndex][0])}>${c.choices.map(([v, word]) => html`<option value=${textOf(v)}>${word}</option>`)}</select>`;
   if (c.kind === "list" || c.kind === "file") {
@@ -115,7 +130,7 @@ export function Control({ control: c, value, text = textOf(value), written = tru
     return html`${box(" left wide mono", { list: id })}<datalist id=${id}>${(c.choices || []).map((v) => Array.isArray(v) ? html`<option value=${v[0]}>${v[1]}</option>` : html`<option value=${v}></option>`)}</datalist>`;
   }
   if (c.kind === "number") return box("", { inputmode: "decimal" });
-  return box(` left${c.kind === "yaml" ? " mono" : ""}${c.wide || c.kind === "yaml" || c.kind === "ids" ? " wide" : ""}`);
+  return box(` left${c.kind === "yaml" ? " mono" : ""}${c.wide || c.kind === "yaml" || c.kind === "ids" ? " wide" : ""}`, c.kind === "text" && c.wide ? { "data-words": true } : {});
 }
 
 // One key with several forms, such as all, 1000, 10% or a list of ids: a button for each (a list for more than four), and
@@ -144,6 +159,17 @@ function Names({ control: c, names, label, save, locked }) {
   return html`${names.map((n) => html`<span class="sone mono">${n}<button aria-label=${`Take out ${n}`} disabled=${locked} onClick=${() => save(names.filter((x) => x !== n), true)}>×</button></span>`)}
     ${!c.choices ? html`<${Box} class="sbox left" aria-label=${`Add to ${label}`} placeholder="add a name" value="" save=${(t) => save([...names, t])} />` :
       left.length ? html`<select aria-label=${`Add to ${label}`} disabled=${locked} value="" onChange=${(e) => { if (e.target.value) save([...names, e.target.value], true); }}><option value="">Add…</option>${left.map((n) => html`<option value=${n}>${n}</option>`)}</select>` : null}`;
+}
+
+// The codes of a column, each with what it means. A new one is saved once its code is there
+function Codes({ pairs, label, save, locked }) {
+  const set = (i, j, text) => save(pairs.map((p, k) => k === i ? p.map((x, m) => m === j ? text : x) : p));
+  const row = (code, says, i) => html`<div class="scode" key=${`${i} ${code}`}>
+    <${Box} class="sbox" aria-label=${`${label}, code ${i + 1}`} value=${String(code)} save=${(t) => t ? set(i, 0, t) : false} />
+    <${Box} class="sbox left wide" aria-label=${`What ${code} means`} placeholder="what it means" value=${says} save=${(t) => set(i, 1, t)} />
+    <button class="link sm" aria-label=${`Take out ${code}`} disabled=${locked || pairs.length === 1} onClick=${() => save(pairs.filter((_, k) => k !== i))}>×</button></div>`;
+  return html`<div class="scodes">${pairs.map(([code, says], i) => row(code, says || "", i))}
+    <div class="scode" key="new"><${Box} class="sbox" aria-label=${`${label}, a new code`} placeholder="a code" value="" save=${(t) => t ? save([...pairs, [t, ""]]) : false} /></div></div>`;
 }
 
 // A row to write for something new: add is what its group can get more of (ui/pages.py). names: those that are taken
