@@ -4,9 +4,13 @@
 //     <${ZoneMap} zones frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
+// `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
+// have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
+//
 // Under them all lie the streets of OpenStreetMap, once somebody turns them on: streets.js, by the `globe` of the zones.
 //
-// A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none.
+// A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none. Where no zone has a place,
+// `zones.box` is what there is to see: [left, bottom, right, top].
 //
 // Two canvases lie on each other: the ground (the zones and the names of places) is drawn when the view or a colour changes, the
 // items of scene() also each time the clock ticks, without rendering anything in Preact.
@@ -67,7 +71,7 @@ function geometry(zones) {
   return measured.get(zones);
 }
 
-function measure({ ids, names, points, shapes }) {
+function measure({ ids, names, points, shapes, box: given }) {
   const n = ids.length, x = new Float64Array(n).fill(NaN), y = new Float64Array(n).fill(NaN), here = [], box = nowhere();
   for (let i = 0; i < n; i++) {
     if (!isPoint([points.x[i], points.y[i]])) continue;  // a zone that has no point is not drawn
@@ -86,7 +90,7 @@ function measure({ ids, names, points, shapes }) {
     grow(box, areas[i].box[0], areas[i].box[1]);
     grow(box, areas[i].box[2], areas[i].box[3]);
   }
-  const land = shapes && landOf(edges), all = here.length ? box : [-gap, -gap, gap, gap];
+  const land = shapes && landOf(edges), all = here.length ? box : given || [-gap, -gap, gap, gap];
   return { x, y, here, near, gap, areas, land, box: all, places: places(here, x, y, names) };
 }
 
@@ -226,17 +230,18 @@ function zoneAt(g, v, atX, atY) {
 }
 
 // ---------------------------------------------------------------------- the ground
-// small: the small map, which has room for the colours alone
-function drawZones(c, g, v, r, shade, small) {
+// small: the small map, which has room for the colours alone; plain: the land alone, under a network
+function drawZones(c, g, v, r, shade, small, plain) {
   const seen = inSight(g, v).map((i) => ({ i, fill: (shade && shade(i)) || null }));
   flat(c, r);
   c.fillStyle = g.areas ? AWAY : PLAIN;
   c.fillRect(0, 0, v.w + 1, v.h + 1);
-  if (g.areas) drawAreas(c, g, v, r, seen.filter(({ i }) => isArea(g, i)), small);
+  if (g.areas) drawAreas(c, g, v, r, seen.filter(({ i }) => isArea(g, i)), small, plain);
+  if (plain) return;
   drawCircles(c, g, v, r, seen.filter(({ i }) => !isArea(g, i)), small);
 }
 
-function drawAreas(c, g, v, r, seen, small) {
+function drawAreas(c, g, v, r, seen, small, plain) {
   const count = new Map();
   for (const { fill } of seen) count.set(fill, (count.get(fill) || 0) + 1);
   const common = [...count].reduce((a, b) => b[1] > a[1] ? b : a, [null, 0])[0];
@@ -251,7 +256,7 @@ function drawAreas(c, g, v, r, seen, small) {
     c.fill(g.areas[i].area, "evenodd");
     if (small) c.stroke(g.areas[i].area);  // no line of the land between two zones of one colour
   }
-  for (const { i, fill } of small ? [] : seen) {
+  for (const { i, fill } of small || plain ? [] : seen) {
     c.strokeStyle = !fill || fill === WHITE ? BORDER : "rgba(255,255,255,.8)";
     c.stroke(g.areas[i].borders);
   }
@@ -941,8 +946,10 @@ function start(box) {
     const words = planned.names.map((n) => Object.values(n).join()).join("|");
     if (whole || words !== written) {
       const c = ground.getContext("2d", { alpha: false });
-      drawZones(c, g, v, r, props.shade);
-      if (!streets()) drawNames(c, planned.names, !!props.shade);  // the streets have names of their own
+      drawZones(c, g, v, r, props.shade, false, !!props.lines);
+      const named = streets();  // the streets have names of their own
+      if (props.lines) props.lines.draw(c, v, r);
+      if (!named) drawNames(c, planned.names, !!props.shade || !!props.lines);
       drawScale();
       [whole, written] = [false, words];
     }
@@ -957,7 +964,7 @@ function start(box) {
     if (!props.streets || !props.zones.globe) return false;
     const c = ground.getContext("2d", { alpha: false }), { some, missing } = drawStreets(c, v, r, props.zones.globe);
     if (missing.length) asking = setTimeout(() => fetchTiles(missing, came), 120);
-    if (some && !props.shade) drawBorders(c, g, v, r);
+    if (some && !props.shade && !props.lines) drawBorders(c, g, v, r);
     if (some && props.shade) drawStreetsOnDark(c, g, v, r, props.shade, props.zones.globe);
     return some;
   }
@@ -1053,9 +1060,12 @@ function start(box) {
   // ---------------- the pointer
   const spot = (e) => { const b = top.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 
+  // the item at a pixel, or what the network has there
+  const met = (x, y, slack) => itemAt(hits, x, y, slack) || (props.lines ? props.lines.at(v, x, y, slack) : null);
+
   // what is said at the pointer, and whether a click does something
   function point() {
-    const [x, y] = pointer, item = itemAt(hits, x, y), zone = !item && (props.onZone || props.zoneSays) ? zoneAt(g, v, x, y) : -1;
+    const [x, y] = pointer, item = met(x, y, 0), zone = !item && (props.onZone || props.zoneSays) ? zoneAt(g, v, x, y) : -1;
     const says = (item ? item.says : zone >= 0 && props.zoneSays && props.zoneSays(zone)) || "", state = `${x} ${y} ${says}`;
     top.classList.toggle("zm-hand", !!(item ? item.go : zone >= 0 && props.onZone));
     if (state === shown) return;
@@ -1075,7 +1085,7 @@ function start(box) {
   }
 
   function click(x, y, touch) {
-    const item = itemAt(hits, x, y, touch ? 7 : 0);
+    const item = met(x, y, touch ? 7 : 0);
     if (item && item.go) return item.go();
     const zone = item || !props.onZone ? -1 : zoneAt(g, v, x, y);
     if (zone >= 0) return props.onZone(zone);
@@ -1182,7 +1192,7 @@ function start(box) {
       if (unclock) unclock();
       unclock = props.clock ? props.clock.on(() => ask(false)) : null;
     }
-    ask(was.zones !== props.zones || was.streets !== props.streets || was.shadeKey !== props.shadeKey || !was.shade !== !props.shade);
+    ask(was.zones !== props.zones || was.streets !== props.streets || was.shadeKey !== props.shadeKey || was.lines !== props.lines || !was.shade !== !props.shade);
   }
 
   function stop() {

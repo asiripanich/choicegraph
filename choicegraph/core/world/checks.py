@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ...errors import DataError, SpecError
+from ...errors import BlocksError, DataError, SpecError
 from ...narrow import widen_series
 from ..packages.columns import ColumnDecl
 from .links import household_links
@@ -28,19 +28,21 @@ if TYPE_CHECKING:
     from .store import World
 
 EXAMPLES = 5  # ids and values named per problem
+ELSEWHERE = "of another household, which another process holds"
 
 
 def check_inputs(
     world: World, elsewhere: Mapping[str, pl.Series] | None = None, empty: list[str] | None = None
 ) -> None:
-    """Raise DataError with every problem in the tables as they stand.
+    """Raise DataError with every problem in the tables as they stand, BlocksError when one piece would have none of them.
     Checks of level warn never stop a run; on their own they are a warning.
     elsewhere: the keys of the rows that other processes hold, by table. empty: what `empty_links` found, before the
     sample left out the rows that some links lead to."""
     errors, notes = problems(world, elsewhere)
     errors = [*(empty_links(world) if empty is None else empty), *errors]
     if errors:
-        raise DataError(_report(errors + [f"{n} (warning)" for n in notes]))
+        kind = BlocksError if all(ELSEWHERE in error for error in errors) else DataError
+        raise kind(_report(errors + [f"{n} (warning)" for n in notes]))
     if notes:
         warnings.warn(_report(notes), stacklevel=2)
 
@@ -107,8 +109,8 @@ def problems(world: World, elsewhere: Mapping[str, pl.Series] | None = None) -> 
                 there = lost[side].is_in(elsewhere[entity].implode())
                 if side == "target" and there.any():
                     errors.append(
-                        f"{link.id}: {_rows(int(there.sum()))} {'lead' if there.sum() > 1 else 'leads'} to {entity} of "
-                        f"another household, which another process holds, e.g. {decl.entities[link.source].key} "
+                        f"{link.id}: {_rows(int(there.sum()))} {'lead' if there.sum() > 1 else 'leads'} to {entity} "
+                        f"{ELSEWHERE}, e.g. {decl.entities[link.source].key} "
                         f"{_some(lost['source'].filter(there))}: run the project in one piece, with --blocks 1"
                     )
                 lost = lost.filter(~there)

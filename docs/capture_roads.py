@@ -1,0 +1,67 @@
+"""Take the two pictures of the roads and the transit lines that docs/ui-roads.md shows (docs/ui-roads.png and docs/ui-roads-link.png).
+
+    uv run --group browser --with pillow python docs/capture_roads.py PROJECT OUT_DIR [CHROMIUM]
+
+PROJECT is the whole Bay Area as examples/mtc_region/build.py makes it, with 50,000 households and other traffic, and with its runs `base` and
+`dearer_driving` (--scenario dearer_driving), and CHROMIUM a browser to use instead of Playwright's own. Nothing in the project changes.
+"""
+
+import sys
+import threading
+from pathlib import Path
+
+from PIL import Image
+from playwright.sync_api import Page, sync_playwright
+
+from choicegraph.ui.server import App
+from choicegraph.ui.workspace import Workspace
+
+ASKS = "results?base=base&runs=dearer_driving&show=roads"
+BAY = (0.52, 0.6)  # where the bay is on the map of the whole region, as shares of its width and height
+BRIDGE = "I-80 east, San Francisco"
+
+
+def picture(page: Page, path: Path) -> None:
+    """The part of the page from its row of looks down."""
+    page.mouse.move(0, 0)
+    page.wait_for_timeout(5000)  # the pictures of the streets
+    top, card = page.locator(".rlooks").bounding_box(), page.locator(".cmap").bounding_box()
+    assert top is not None and card is not None
+    clip = {
+        "x": card["x"] - 14,
+        "y": top["y"],
+        "width": card["width"] + 28,
+        "height": card["y"] + card["height"] - top["y"] + 14,
+    }
+    page.screenshot(path=path, clip=clip)
+    Image.open(path).convert("RGB").quantize(128, dither=Image.Dither.NONE).save(path, optimize=True)
+    print(f"{path.name}: {path.stat().st_size / 1000:.0f} kB")
+
+
+def main(project: Path, out: Path, chromium: str | None = None) -> None:
+    server = App(Workspace(project), token="pictures")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=chromium)
+        page = browser.new_page(viewport={"width": 1400, "height": 1060}, device_scale_factor=1.5)
+        page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#{ASKS}")
+        side = page.locator(".cnet-side")
+        side.get_by_role("listitem").first.wait_for(timeout=120_000)
+        page.get_by_role("button", name="Streets").click()
+        ground = page.locator(".zm-items").bounding_box()
+        assert ground is not None
+        page.mouse.move(ground["x"] + BAY[0] * ground["width"], ground["y"] + BAY[1] * ground["height"])
+        for _ in range(2):
+            page.mouse.wheel(0, -300)
+        picture(page, out / "ui-roads.png")
+        page.get_by_role("button", name="Streets").click()
+        side.get_by_role("button", name=BRIDGE).click()
+        page.locator(".cnet-table").wait_for()
+        picture(page, out / "ui-roads-link.png")
+        browser.close()
+    server.shutdown()
+    server.server_close()
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:4])

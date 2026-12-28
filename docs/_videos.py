@@ -122,6 +122,16 @@ VIDEOS = (
         "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
     ),
     Video(
+        "every-core",
+        "Every core, with nothing to set",
+        "1:07",
+        "workers-memory-chunks",
+        "A run looks at the cores, the memory and the households, and picks its blocks. What it saves, and how to overrule it.",
+        "Measured on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="3625bfb758f5aef2113ae4f56e321389cdfa4763",
+        section="#what-a-run-picks",
+    ),
+    Video(
         "blocks-per-step",
         "Choose the blocks for each step",
         "1:13",
@@ -375,6 +385,15 @@ VIDEOS = (
         "ui-map",
         "Each suburb in the colour of its change, on the streets of the city: who gained tours by bike, where they go, and what could be chance.",
         commit="cb4a94f15dc1fd2246b1b3cbaeb82a9ef7284e4f",
+        group="videos-app",
+    ),
+    Video(
+        "app-roads",
+        "See what the roads and transit lines carry",
+        "1:13",
+        "ui-roads",
+        "Every road of the Bay Area as wide as its traffic and as dark as it is full, every transit line by its riders, and what a scenario changes on them.",
+        commit="862067098652d5640fe7bd7c4c6a5250099a9e18",
         group="videos-app",
     ),
     Video(
