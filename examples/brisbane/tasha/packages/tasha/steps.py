@@ -137,12 +137,12 @@ def school_runs(step, tours: pl.DataFrame, who: pl.DataFrame) -> pl.DataFrame:
     parents = tours.filter(drives).select("household", "person", pl.col("mother").cast(pl.Int64)).unique()
     parents = parents.join(tours.filter("child"), on="household", how="semi").join(idle, on="household", how="left")
     parents = parents.sort("household", "mother", "person", descending=[False, True, False]).with_columns(
-        pl.col("idle").fill_null(0), turn=pl.int_range(pl.len()).over("household"), home=pl.col("household").rank("dense").cast(pl.Int64) - 1
-    )  # fmt: skip
-    one_does, there = (
-        np.zeros(len(parents), bool),
-        np.zeros(len(parents), np.int64),
-    )  # of a home, by its place among them
+        pl.col("idle").fill_null(0),
+        turn=pl.int_range(pl.len()).over("household"),
+        home=pl.col("household").rle_id().cast(pl.Int64),
+    )
+    one_does = np.zeros(len(parents), bool)  # of a home, by its place among them
+    there = np.zeros(len(parents), np.int64)
     u, home = draws(step, "school_runs", parents["person"].to_numpy(), 2), parents["home"].to_numpy()
     for turn in range((parents["turn"].max() or 0) + 1):
         at = np.flatnonzero(parents["turn"].to_numpy() == turn)

@@ -8,7 +8,7 @@ alternatives_from: own_alts
 files: {own_alts: own_activities_alternatives.csv}
 prepare:
   derived:
-    free: log(1 + max(840 - away, 0) / 60)      # hours left between seven and nine at night
+    hours_away: away / 60    # between seven and nine at night, for work, school and what several do together
     bound: num_mand > 0
     together: outings_together > 0
     parent: adult and household.num_school_children > 0
@@ -43,8 +43,9 @@ utilities:
 - p.second_social * (alt.social >= 2)
 - p.bound[ptype] * (chooser.bound * (alt.total - alt.business))
 - p.bound_discr * (chooser.bound * (alt.othdiscr + alt.social))
-- p.together * (chooser.together * alt.total)
-- p.free_time * ((chooser.bound or chooser.together) * chooser.free * alt.total)
+- p.together * ((chooser.together and not chooser.bound) * alt.total)
+- p.bound_together * ((chooser.together and chooser.bound) * alt.total)
+- p.hours_away * (chooser.hours_away * alt.total)
 - p.parent_escort * (chooser.parent * alt.escort)
 - p.parent_of_young_escort * (chooser.parent_of_young * alt.escort)
 - p.parent_other * ((chooser.parent or chooser.parent_of_young) * (alt.total - alt.escort))
@@ -61,7 +62,7 @@ utilities:
 - p.after_covid * (chooser.after_covid * alt.total)
 - p.reach_on_foot * (chooser.reach_on_foot * (alt.eatout + alt.shopping))
 labels:
-  free time: [free_time]
+  time left in the day: [hours_away]
   cars owned: [no_cars, few_cars]
   parents: [parent, parent_of_young]
   working at home: [home_worker, home_days]

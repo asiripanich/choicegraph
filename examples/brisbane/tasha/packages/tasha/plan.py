@@ -11,51 +11,19 @@ FOUR = 240  # the day begins at four in the morning, in minutes from midnight
 DAY = 420, 1260  # the part of it that the time left for other things is counted in: seven to nine at night
 QUARTERS = 96  # of an hour, from four to four
 STUDY = ["school", "univ"]
-DEAR = {
-    True: 1.1,
-    False: 3.0,
-}  # how many times the minutes of a driver count who leaves home only for a lift: to study, to other places
-LENGTHS = [
-    0,
-    3,
-    8,
-    13,
-    18,
-    25,
-    35,
-    50,
-    70,
-    100,
-    140,
-    200,
-    280,
-    400,
-    600,
-    900,
-]  # minutes that anything else takes, in bands
+# how many times the minutes of a driver count who leaves home only for a lift: to study, and to other places
+DEAR = {True: 1.1, False: 3.0}
+# minutes that anything else than work and school takes, in bands
+LENGTHS = [0, 3, 8, 13, 18, 25, 35, 50, 70, 100, 140, 200, 280, 400, 600, 900]
 EARLY = [390, 450, 495, 540, 600, 780]  # when work or school begins, in bands: when it ends depends on it
 PARTS = [540, 720, 900, 1080]  # and of anything else: before nine, to noon, to three, to six, later
 DAYS = ["work", "school", "none"]  # what else a person has that day
-WHERE = [
-    "there",
-    "back",
-    "before",
-    "after",
-    "alone",
-]  # on the way to work or school, on the way back, joined to an outing, by itself
+# on the way to work or school, on the way back, joined to an outing, by itself
+WHERE = ["there", "back", "before", "after", "alone"]
 IN_CAR = ["DRIVEALONE", "SHARED2", "SHARED3"]  # by how many are in the car
-MODES = [
-    "PARK_RIDE",
-    "KISS_RIDE",
-    "WALK_TRANSIT",
-    "SCHOOL_BUS",
-    "RIDEHAIL",
-    "SHARED3",
-    "SHARED2",
-    "DRIVEALONE",
-    "BIKE",
-    "WALK",
-]  # a tour's is the first of them on it
+# a tour's is the first of them on it
+MODES = ["PARK_RIDE", "KISS_RIDE", "WALK_TRANSIT", "SCHOOL_BUS", "RIDEHAIL",
+         "SHARED3", "SHARED2", "DRIVEALONE", "BIKE", "WALK"]  # fmt: skip
 SPELLS = ["trade", "office", "other", "mother", "part", "part mother", "work 1 of 2", "work 2 of 2",
           "care", "primary", "high", "tertiary", "school 2 of 2"]  # fmt: skip
 TRADE = ["construction", "manufacturing", "transport", "mining", "utilities", "agriculture", "wholesale"]
