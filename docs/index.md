@@ -47,8 +47,8 @@ in one log. Road assignment turns the trips into new skims, and the loop runs ag
 <summary>The same run as an interactive step graph</summary>
 
 The same run, step by step, as an interactive graph (the MTC example: which steps feed
-which, and the columns between them). Every saved run holds this page as `graph.html`, and
-[`choicegraph status`](cli.md#status) says which of its steps an edit made stale.
+which, and the columns between them). `choicegraph graph PROJECT -o page.html` makes this page for your project, and
+[`choicegraph status`](cli.md#status) says which steps of a saved run an edit made stale.
 
 <iframe src="graphs/mtc-loop.html" title="The step graph of the MTC example" loading="lazy"
   style="width:100%;height:560px;border:1px solid #ccc;border-radius:6px"></iframe>
