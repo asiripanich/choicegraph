@@ -57,7 +57,8 @@ OPS = {
     "set_column": "tables",
     **dict.fromkeys(("set_table", "set_skims"), "data_page"),
     **dict.fromkeys(
-        ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario"), "scenario_sheet"
+        ("set_cell", "new_scenario", "describe_scenario", "rename_scenario", "delete_scenario", "set_study"),
+        "scenario_sheet",
     ),
     **dict.fromkeys(("new_reaction", "new_result", "drop_reaction"), "reactions"),
 }
@@ -444,7 +445,7 @@ class Workspace:
                 "name": lp.name,
                 "first": lp.first,
                 "last": lp.last,
-                **{key: loops.shown(getattr(lp.settings, key), key) for key in loops.NAMES},
+                **{key: loops.shown(value, key) for key, value in loops.settings_of(lp.settings).items()},
                 "from": copied,
             }
             for lp in plan.loops

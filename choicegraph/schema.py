@@ -1103,26 +1103,43 @@ _RANGE = {
 _RANGES = {"type": "object", "additionalProperties": _RANGE}
 STUDY = obj(
     {
-        "description": described(STR, "the question the study answers"),
-        "runs": described({"type": "integer", "minimum": 1}, "how many draws to run, besides the project as it is"),
-        "scenarios": described({"type": "array", "items": STR}, "scenarios to run with the same draws too"),
-        "vary": obj(
-            {
-                "constants": described(_RANGES, "constants, by name; one number of a table as name[key]"),
-                "skims": described(_RANGES, "skims by name without the period (* any text, a|b either), by a percent"),
-                "coefficients": described(
-                    {"type": "object", "additionalProperties": _RANGES},
-                    "by model, its coefficients: a name for all its rows, or name[key/alternative]",
-                ),
-                "options": described(_RANGES, "options of the project, each with values:"),
-                "estimations": described(
-                    {"type": "array", "items": STR},
-                    "estimations whose coefficients are drawn together, by the errors of the fit",
-                ),
-            },
-            description="what varies from run to run, under the headings of a scenario file",
+        "description": described(STR, "the question the study answers", "The question"),
+        "runs": described(
+            {"type": "integer", "minimum": 1}, "how many draws to run, besides the project as it is", "Runs"
         ),
-        "keep": described({"enum": ["results", "runs"]}, "results (the default) keeps each run's results only"),
+        "scenarios": described(
+            {"type": "array", "items": STR}, "scenarios to run with the same draws too", "Scenarios"
+        ),
+        "vary": described(
+            obj(
+                {
+                    "constants": described(
+                        _RANGES, "constants, by name; one number of a table as name[key]", "Constants that vary"
+                    ),
+                    "skims": described(
+                        _RANGES,
+                        "skims by name without the period (* any text, a|b either), by a percent",
+                        "Skims that vary",
+                    ),
+                    "coefficients": described(
+                        {"type": "object", "additionalProperties": _RANGES},
+                        "by model, its coefficients: a name for all its rows, or name[key/alternative]",
+                        "Coefficients that vary",
+                    ),
+                    "options": described(_RANGES, "options of the project, each with values:", "Options that vary"),
+                    "estimations": described(
+                        {"type": "array", "items": STR},
+                        "estimations whose coefficients are drawn together, by the errors of the fit",
+                        "Estimations it draws from",
+                    ),
+                },
+            ),
+            "what varies from run to run, under the headings of a scenario file",
+            "What varies",
+        ),
+        "keep": described(
+            {"enum": ["results", "runs"]}, "results (the default) keeps each run's results only", "What to keep"
+        ),
     },
     ("runs", "vary"),
 )

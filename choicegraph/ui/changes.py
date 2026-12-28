@@ -397,7 +397,7 @@ def _yaml_changes(base: str, now: str, through: str | None) -> list[Difference]:
         if path[0] == "steps" and old is not None and isinstance(old.value, list) and isinstance(e.value, list):
             out += _step_changes(path, old.value, e.value)
         elif old is None or old.value != e.value:
-            out.append(Difference("entry", _dotted(path), _flow(old), _flow(e), path, where=path))
+            out.append(Difference("entry", _dotted(path), *_apart(old, e), path, where=path))
     out += [Difference("entry", _dotted(p), _flow(e), None, p, where=p) for p, e in a.items() if p not in b]
     terms_a, terms_b = held_a.terms, held_b.terms
     for slot in _slots(base, now, through):
@@ -558,6 +558,17 @@ def _flow(entry: _Entry | None) -> str | None:
     if entry is None:
         return None
     return one_line(entry.value) if isinstance(entry.value, str) else flow(entry.value)
+
+
+def _apart(old: _Entry | None, new: _Entry) -> tuple[str | None, str | None]:
+    """What an entry was and is. Of a list of rules only those that differ are said."""
+    if old is None or not all(isinstance(e.value, list) and all(isinstance(x, dict) for x in e.value) for e in (old, new)):  # fmt: skip
+        return _flow(old), _flow(new)
+    gone, came = ([x for x in a if x not in b] for a, b in ((old.value, new.value), (new.value, old.value)))
+    more = f"and {', '.join(map(flow, came))}" if came else f"{len(new.value)} of them"
+    return ", ".join(map(flow, gone)) or f"{len(old.value)} of them", ", ".join(
+        map(flow, came)
+    ) if gone and came else more
 
 
 def _yaml_without(base: str, now: str, back: list[Difference], through: str | None) -> str:

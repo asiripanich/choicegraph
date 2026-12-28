@@ -9,6 +9,7 @@
     move_members   put alternatives and nests in another nest ("": in none)
     add_nest       make a nest of some of those that stand together, at the scale of the nest around it
     delete_nest    take a nest out; what it holds goes to the nest around it
+    add_gain       what some members of a household gain by doing the same (interactions:), with a number of its own
 
 A formula is an entry of `availability:`, `attributes:` or `prepare: derived:`, or one of the few keys that hold a
 formula of their own (SINGLE). Each edit changes the lines of the entries it is about (step_edits.set_value). A spec
@@ -50,8 +51,10 @@ if TYPE_CHECKING:
 FORMULA_OPS = ("set_formula", "delete_formula")
 OPTION_OPS = ("add_option", "delete_option", "set_group", "delete_group")
 NEST_OPS = ("move_members", "add_nest", "delete_nest")
-OPS = (*FORMULA_OPS, *OPTION_OPS, *NEST_OPS)
+GAIN = "add_gain"
+OPS = (*FORMULA_OPS, *OPTION_OPS, *NEST_OPS, GAIN)
 SCALE = "mu"
+TOGETHER = "interactions"
 _NAME = re.compile(r"[^\W\d]\w*|\d+")
 MOVED_ON = "the spec changed since the page read it; it has been read again"
 
@@ -71,6 +74,8 @@ def plan(
     pkg, spec, csv = found
     before = plain(read(spec))
     raw = _mapping(before)
+    if op == GAIN:
+        return _gain(ws, loaded, label, found, raw, args)
     edit: Callable[[str], str] = {
         "set_formula": lambda text: set_formula(text, raw, args),
         "delete_formula": lambda text: delete_formula(text, raw, args),
@@ -464,3 +469,84 @@ def delete_nest(text: str, raw: dict, name: str) -> str:
         if n != name:
             out[n] = [x for m in members for x in (nests[name] if m == name else [m])]
     return _with_nests(text, raw, out)
+
+
+# ---------------------------------------------------------- what a group gains by doing the same
+def _gain(ws: "Workspace", loaded: "_Loaded", label: str, found: tuple, raw: dict, args: dict) -> list[Change]:
+    """One more rule of `interactions:`, for members of these types or for a whole group of so many, and its number."""
+    from . import numbers
+
+    pkg, spec, csv = found
+    rules = [r for r in raw.get(TOGETHER) or [] if isinstance(r, dict)]
+    alt = next((a for a in raw.get("member_alternatives") or [] if str(a) == str(args.get("alt"))), None)
+    if alt is None:
+        raise EditError(MOVED_ON)
+    if csv is None:
+        raise EditError("the model has no file of numbers: name one in Settings first")
+    rule, who = {"alt": alt, **_who(raw, args)}, sorted(map(str, args.get("types") or ()))
+    if any(_whose(r) == _whose(rule) for r in rules):
+        raise EditError("the model has a number for that already: change it in the table")
+    name = _name_of_gain(
+        rules, str(alt), who or ["all", str(rule["all_members"])], set(_names_in(ws, loaded, pkg, csv))
+    )
+    line = {**rule, "coef": name}
+    return [
+        own_change(spec, lambda text: _one_more(text, (TOGETHER,), line), pkg, ws.root),
+        *numbers.plan(
+            ws,
+            loaded,
+            label,
+            found,
+            "add_rows",
+            {"rows": [{"name": name, "index": "", "value": str(args.get("value"))}]},
+        ),
+    ]
+
+
+def _whose(rule: dict) -> tuple:
+    """What a rule is about, by the text of each: the choice, and who makes it."""
+    return str(rule.get("alt")), sorted(map(str, rule.get("types") or ())), str(rule.get("all_members"))
+
+
+def _who(raw: dict, args: dict) -> dict:
+    most, types = int(raw.get("max_cardinality", 3)), args.get("types")
+    if not types:
+        count = str(args.get("all") or "")
+        if not count.isdigit() or int(count) < 2:
+            raise EditError("say how many people: 2 or more")
+        return {"all_members": int(count)}
+    if not raw.get("member_type"):
+        raise EditError("the model does not say which column has the type of a member: set it in Settings first")
+    if len(types) > most:
+        raise EditError(f"at most {most} people here: Settings has the most members of one interaction")
+    return {"types": [_code(str(t)) for t in types]}
+
+
+def _names_in(ws: "Workspace", loaded: "_Loaded", pkg: "PackageDecl", csv: Path) -> Iterator[str]:
+    from . import numbers
+
+    yield from (r.name for r in numbers.rows_of(ws, loaded, pkg, csv)[1])
+
+
+def _name_of_gain(rules: list[dict], alt: str, who: list[str], taken: set[str]) -> str:
+    """The number's name, as the model names the others: coef_H_11 beside coef_H_12."""
+    others = (str(r.get("coef")).removeprefix("p.").partition(f"{r.get('alt')}_") for r in rules)
+    start = next((before for before, found, _ in others if found), "coef_")
+    joined = ("" if all(len(w) == 1 for w in who) else "_").join(who)
+    name = re.sub(r"\W", "_", f"{start}{alt}_{joined}")
+    return next(n for n in (name, *(f"{name}_{k}" for k in range(2, 1000))) if n not in taken)
+
+
+def _one_more(text: str, path: tuple[str, ...], item: dict) -> str:
+    """The text with one more item at the end of a list, on a line of its own when each of the others has one."""
+    held = _at(_mapping(text), path)
+    root = compose(text)
+    node = next((v for k, v in root.value if k.value == path[0]), None) if root is not None else None
+    if not held or node is None or node.flow_style:
+        return set_value(text, path, [*(held or []), item])
+    last = node.value[-1]
+    lines = text.splitlines(keepends=True)
+    at = last.end_mark.line + (1 if last.end_mark.column else 0)
+    if lines[at - 1][-1:] != "\n":
+        lines[at - 1] += "\n"
+    return "".join([*lines[:at], f"{' ' * node.start_mark.column}- {flow(item)}\n", *lines[at:]])
