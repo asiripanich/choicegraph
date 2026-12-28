@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import polars as pl
@@ -77,6 +78,20 @@ def test_a_run_gets_the_files_that_it_needs_and_of_the_saved_runs_only_its_own(t
     theirs.take(**said)
     assert (there / "runs" / "base" / "run.json").exists() and not (there / "b.yaml").exists()
     assert mine.changed() == theirs.changed() == {"files": {}, "gone": []}
+
+
+def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
+    root = tmp_path / "myregion"
+    files = {"project.yaml", "scenarios/a.yaml", "inputs/skims.omx", "inputs/zones.csv", "inputs/own/manifest.json"}
+    again = {"runs/base/run.json", "inputs/skims/manifest.json", "inputs/skims/skims.bin", ".choicegraph/kept"}
+    for name in files | again:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(name)
+    with zipfile.ZipFile(io.BytesIO(tab.zipped(root))) as whole:
+        assert set(whole.namelist()) == {
+            f"myregion/{name}" for name in files
+        }  # own: no OMX file makes that store again
+        assert whole.read("myregion/scenarios/a.yaml") == b"scenarios/a.yaml"
 
 
 # ---------------------------------------------------------------------------- the app and a run

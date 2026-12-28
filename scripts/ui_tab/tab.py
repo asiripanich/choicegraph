@@ -12,6 +12,8 @@ answers nothing meanwhile, and a run can't be stopped.
 A run gets the project's files as they are when it starts, without the other runs, and sends back those it writes, after each line of
 its progress (`Mirror`). It works in smaller pieces than elsewhere (`in_small_pieces`), which changes nothing that it chooses.
 worker.js holds one or the other, and page.js passes on what they say to each other.
+
+What a person changed leaves the tab as a zip of the project, for a choicegraph that is installed (`zipped`).
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ import os
 import sys
 import tarfile
 import time
+import zipfile
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime
@@ -37,6 +40,7 @@ Post = Callable[
 ]  # hands named things to the page: texts, numbers, and files as {path: (its bytes, when it was written)}
 STOPPED = 130  # the code of a command that Ctrl-C ended
 RUNS = "runs"  # the folder of the saved runs
+MADE_AGAIN = frozenset({RUNS, ".choicegraph", "__pycache__"})  # folders that no zip has: a run makes what is in them
 
 
 def unpack(stored: bytes, root: str, runs: bool) -> None:
@@ -47,6 +51,20 @@ def unpack(stored: bytes, root: str, runs: bool) -> None:
 
     with tarfile.open(fileobj=io.BytesIO(stored), mode="r:gz") as whole:
         whole.extractall(root, filter=wanted)
+
+
+def zipped(root: Path) -> bytes:
+    """The project as it is now, in a folder of its name, for a choicegraph on a computer. Without the runs, whose tables only a tab
+    reads (lacks.py), and without a skim store that has its OMX file beside it: the first run there makes the store again."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as whole:
+        for folder, inside, names in os.walk(root):
+            here = Path(folder)
+            stores = {p.stem for p in here.glob("*.omx") if (here / p.stem / "manifest.json").is_file()}
+            inside[:] = sorted(set(inside) - MADE_AGAIN - stores)
+            for name in sorted(names):
+                whole.write(here / name, root.name / (here / name).relative_to(root))
+    return out.getvalue()
 
 
 def in_small_pieces(rows: int = 2**13, mb: float = 32.0) -> None:
@@ -194,6 +212,11 @@ class App:
         if body is None:
             return self.answers.to_question(route, query)
         return self.answers.to_order(route, json.loads(body))
+
+    def zip(self) -> tuple[str, bytes]:
+        """The name of a file to download, and what is in it."""
+        root = self.runner.root
+        return f"{root.name}.zip", zipped(root)
 
 
 class _Told:
