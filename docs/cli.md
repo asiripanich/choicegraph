@@ -76,7 +76,8 @@ The output on this page is from the MTC example, most of it run on the whole reg
 
 ## Finding the project and the run
 
-- **A project** left out is the nearest folder, at or above this one, that holds a project.yaml.
+- **A project** left out is the nearest folder, at or above this one, that holds a project.yaml. Where there is none, `choicegraph ui` opens on
+  [a page that opens or makes one](ui-start.md).
 - **A run** is a folder or a name. A path that exists wins, else it is `runs/NAME` of that project. So `choicegraph explain
   base tour_mode_choice` and `choicegraph run --from base --name base2` work from inside the project.
 - One run of several seeds is `base/seed_3`, and one of a study `fares_and_fuel/base_007`.

@@ -209,6 +209,15 @@ VIDEOS = (
         "Made with the development version, December 2026",
     ),
     Video(
+        "policies",
+        "Test policies on a whole region",
+        "1:52",
+        "bay-area-policies",
+        "Close a bridge, charge cars downtown, build a rail line, move jobs and homes: six answers beside what a planner expected.",
+        "Runs of all 2.9 million households on a laptop with 36 GB of memory, December 2026",
+        commit="15bce1be94c535e5235124888b9fdacd3e34b0f6",
+    ),
+    Video(
         "brisbane",
         "A model of Brisbane, from open data",
         "2:54",
@@ -476,6 +485,15 @@ VIDEOS = (
         "Tick the project, two scenarios and a study. They run one after the other, and one click puts them side by side.",
         commit="0e693c02af3e911a481c8a0ae1c09f1da7fa02af",
         section="#start-a-run",
+        group="videos-app",
+    ),
+    Video(
+        "start-without-a-terminal",
+        "Start without a terminal",
+        "0:51",
+        "ui-start",
+        "Open a project, make one from a starter, or import one from ActivitySim: the app's first page does it.",
+        commit="da7d3b0e2719f93a155ab8286df5de913a6f957d",
         group="videos-app",
     ),
     Video(
