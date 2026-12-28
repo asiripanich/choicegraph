@@ -49,7 +49,7 @@ $ cd ..
 In Windows PowerShell 5.1, write `curl.exe` in place of `curl`.
 
 These are ActivitySim's files, under ActivitySim's licence. `choicegraph lint .` checks the
-project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in.
+project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in. [The browser app](ui-run.md#when-the-button-is-grey) runs it when you press **Get it**.
 
 ## 3. Run it
 

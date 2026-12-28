@@ -38,6 +38,9 @@ can change between releases, and no compatibility shims are kept.
   tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
   `report.json`, which holds all that it prints, and says on stderr which step it is at
   ([Check that it chooses the same](docs/import-check.md#in-the-browser-app)).
+- **The browser app gets missing input files.** **Get it** beside a command of `fetch:` runs it after one more question, says how much has come, and can be stopped. What a command
+  that stopped half way left can be removed, so that no run reads half a file. A command that installs a Python package is only shown
+  ([When the button is grey](docs/ui-run.md#when-the-button-is-grey)).
 - **`choicegraph schema` says in plain words what each key of a step and a model does**, for the editor that reads it.
 - **A step can be added in the browser app**: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
   no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
