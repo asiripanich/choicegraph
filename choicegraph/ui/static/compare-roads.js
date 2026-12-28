@@ -78,6 +78,8 @@ const rounded = (x) => x >= 100 ? whole(x) : x.toFixed(1);
 // a length on the map in words; "" where its unit is not known
 const distance = (long, unit) => unit === "metres" ? `${rounded(long / 1000)} km` : unit === "feet" ? `${rounded(long / 5280)} mi` : "";
 const percent = (x) => x === Infinity ? "new" : `${signed(x, Math.abs(x) >= 20 ? 0 : 1)}%`;
+// a period inside a sentence; a code, such as AM, stays as it is
+const during = (said) => said === said.toUpperCase() ? `in ${said}` : `in the ${said.toLowerCase()}`;
 const minutes = (m) => m < 1 ? `${Math.max(1, Math.round(60 * m))} seconds` : `${m.toFixed(1)} minutes`;
 
 // ---------------------------------------------------------------------- the screen
@@ -101,7 +103,7 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
   const compared = !!run && asks.see === "change", shown = run && (compared || asks.of === run) ? run : base;
   const measure = onLines ? "load" : "volume", kinds = useMemo(() => transit ? kindsOf(transit, base) : [], [transit]);
   const unit = view.own ? view.own.unit : ground.unit;
-  const words = { base, run, shown, compared, onLines, unit, when: time < 0 ? "over the whole day" : `in the ${view.periods[time].said.toLowerCase()}`, things: onLines ? "riders" : "vehicles" };
+  const words = { base, run, shown, compared, onLines, unit, when: time < 0 ? "over the whole day" : during(view.periods[time].said), things: onLines ? "riders" : "vehicles" };
   const zones = useMemo(() => view.own ? { ids: [], names: [], points: { x: [], y: [] }, shapes: null, credit: "", why: "", unplaced: "", ...view.own, box: it.its.box } : ground, [view, ground]);
 
   const [kind, ...rest] = asks.pick.split(":"), id = rest.join(":"), known = kind === "line" ? onLines : kind === (onLines ? "piece" : "link") && it.at.has(id);
@@ -155,7 +157,7 @@ function Card({ view, ground, base, run, wanted, others, asks, go, slot, anyway 
       <div class="cmap-list cnet-side">${known ? html`<section class="cnet-card" aria-label="What was picked"><button class="link sm cnet-close" onClick=${() => { setAim(null); go({ pick: "" }); }}>Close</button>
           ${card || (kind === "link" ? html`<${Road} ...${inside} />` : kind === "piece" ? html`<${Piece} ...${inside} />` : html`<${Line} ...${inside} />`)}</section>`
         : onLines ? html`<${BusyLines} ...${inside} kinds=${kinds} />` : html`<${FullRoads} ...${inside} />`}</div></div>
-      ${view.lost ? html`<p class="mut sm">Not on the map: ${whole(view.lost)} links or pieces of lines, whose ends the file of nodes does not have.</p>` : null}
+      ${view.lost ? html`<p class="mut sm">Not on the map: ${view.lost === 1 ? "1 link or piece of a line" : `${whole(view.lost)} links or pieces of lines`} with an end that the file of nodes does not have.</p>` : null}
       ${compared ? html`<p class="mut csmall">Part of a small change is chance, as the trips are those of the sampled households.</p>` : null}
     </article>`;
 }
