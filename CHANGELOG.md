@@ -34,6 +34,13 @@ can change between releases, and no compatibility shims are kept.
   start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
   the filters and segments, needs shapes or coordinates of the zones, has the **Streets** button of the Households map, and shows a run's own numbers when nothing stands beside it
   ([Where it changes, on a map](docs/ui-map.md)).
+- **See what every road and every transit line carries, on a map.** The Results tab of the browser app has a new part, **Roads and transit**, for runs that assign their
+  trips: a road is as wide as its vehicles and as dark as it is full, a transit line as wide as its riders, at each time of day or over the whole day, in one run or as the change from
+  the base. Beside the map are the longest full stretches, the busiest lines or the largest changes, and a click on a road or a line gives its numbers in both runs
+  ([The roads and the transit lines, on a map](docs/ui-roads.md)).
+- **`map:` in `project.yaml` takes `nodes:`**, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
+  roads needs it, and no run reads it. A column `name` in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
+  network write both.
 
 ## 0.4.0 (2026-12-28)
 

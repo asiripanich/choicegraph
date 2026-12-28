@@ -861,6 +861,7 @@ details.summary summary { cursor: pointer; }
 
 /* what the roads and the transit lines carry */
 .cnet-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+@media (min-width: 1001px) { .cnet-side { min-height: 640px; } }  /* as long as its list, so that the page stays where it is when a card takes its place */
 .cnet-side h3 { margin: 8px 0 0; }
 .cnet-side .link { align-self: flex-start; }
 .cnet-say { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
