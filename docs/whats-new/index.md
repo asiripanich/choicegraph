@@ -11,7 +11,7 @@ for each step](../_static/whats-new.svg)
 
 | Release | In one line |
 | --- | --- |
-| [**0.5**](0.5.md), not released yet | A range on every forecast. The browser app changes the numbers, rules, nests and options of a model, shows the time of each step on the graph and the mode of every trip in a person's day, and has one place for the results of one run or of many, with maps of where a scenario changes something and of what the roads and transit lines carry, for any ActivitySim region. A run uses every core with nothing set. Brisbane makes its own traffic. |
+| [**0.5**](0.5.md), not released yet | A range on every forecast. The browser app changes the numbers, rules, nests and options of a model, sets up and accepts a calibration, shows the time of each step on the graph and the mode of every trip in a person's day, and has one place for the results of one run or of many, with maps of where a scenario changes something and of what the roads and transit lines carry, for any ActivitySim region. A run uses every core with nothing set. Brisbane makes its own traffic. |
 | [**0.4**](0.4.md), 28 December 2026 | A map from the zone file that you have, with the streets under it, a model that runs inside a browser tab, blocks for each step, and repairs. |
 | [**0.3**](0.3.md), 27 December 2026 | A model of Brisbane from open data, a household's day on a map, and calibrations that say how far to trust them. |
 | [**0.2**](0.2.md), 26 December 2026 | Calibration, estimation, studies of uncertainty, a browser app, and `explain` in plain sentences. |
