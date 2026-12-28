@@ -8,11 +8,12 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Calibration } from "./calibration.js";
 import { api, coded, focusNow, Fold, sentence } from "./common.js";
+import { Working } from "./compare-asked.js";
 import { Beside, Decisions, NoBase, NoRuns, Numbers, Waiting, Wrong } from "./compare.js";
 import { Could, couldDecide, useCould } from "./compare-could.js";
 import { Who } from "./compare-filters.js";
 import { mapDecide, OnMap, useWhere } from "./compare-map.js";
-import { rankOf } from "./compare-numbers.js";
+import { rankOf, sameFilters } from "./compare-numbers.js";
 import { partsDecide, partsOpen, useParts, WhatDidWhat } from "./compare-parts.js";
 import { Tip } from "./compare-panels.js";
 import { OnRoads, useRoads } from "./compare-roads.js";
@@ -26,9 +27,9 @@ let asked = 0;  // the questions so far, which goes on when the screen is left a
 
 // summary(name): the page of a summary, "" for a new one.
 // visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
-// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there;
+// screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there; carryOn(run): the form there, to run only what changed since a run;
 // edits: {post}, for the settings that are changed here
-export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes, edits }) {
+export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn, edits }) {
   const state = readHash(hash);
   const shown = useRef([]);  // the runs that are asked for
   const { runs, saved, active, error: unlisted, look: readAgain } = useSavedRuns(shown);
@@ -140,6 +141,10 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const some = Object.keys(state.filters).length > 0;
   const wrong = fresh ? Object.entries(view.wrong) : [];
   const wait = !fresh && !failed && ready;
+  // Above the filters the last answer stays, dimmed, until the next one is there: if its rows went away and came back, the page
+  // would jump twice, and a click made at that moment would be lost.
+  const told = fresh || wait ? view : null;
+  const segment = !told || !some ? null : fresh ? view.segment : (view.segments.find((s) => sameFilters(s.filters, state.filters)) || {}).name;
 
   // another run is looked at in the same way, where it can be
   const only = (name) => { setListed(false); go({ ...alone(runs, name), none: false, look: counts || look === "how" || look === "roads" ? state.look : "", row: "" }); };
@@ -161,7 +166,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
 
   const decisions = view && counts && ready && view.panels.length && !wrong.length ? could ? couldDecide(view.panels, found.view) : map ? mapDecide(view.panels, where.view) : parts ? partsDecide(view.panels, did.view) : view.panels : null;
   const current = could ? decision || (found.view ? found.view.panel : "") : map ? state.open || (where.view ? where.view.panel : "") : parts ? partsOpen(did.view, state) : state.open;
-  const warned = counts && fresh ? Object.entries(view.warned) : [];
+  const warned = counts && told ? Object.entries(told.warned).filter(([name]) => fresh || ticked.includes(name)) : [];
   const numbers = view && counts && ready && !failed && !wrong.length;
   return html`<div class="cols compare">
     <aside class=${`rail folds${listed ? " shown" : ""}`} aria-label="Runs and decisions">
@@ -172,7 +177,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
     </aside>
     <main class="main" aria-busy=${wait}>
       ${there ? html`<div class="rtop">
-          <${Title} state=${state} view=${fresh && look === "chose" ? view : null} segment=${fresh && counts ? view.segment : null} columns=${columns} here=${here} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)}>
+          <${Title} state=${state} on=${look === "chose" && (fresh || wait)} view=${told} fresh=${fresh} segment=${counts ? segment : null} columns=${columns} here=${here} some=${some} question=${key} base=${run(state.base)} wrong=${wrong.length > 0} askSave=${() => setSaving(true)}>
             ${single && calibrated.length ? html`<button class="btn" onClick=${() => calibrate(((views[single] || {}).calibration || {}).name || single)}>Calibrate again</button>` : null}<//>
           ${single ? html`<${Facts} row=${folder(single)} />` : null}
           ${look === "how" ? null : html`<${Since} names=${ticked} views=${views} see=${() => go({ look: "how" })} />`}</div>
@@ -180,16 +185,16 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
       ${state.none ? html`<section class="ccard cstate"><h2>No run is ticked</h2><p class="mut">Tick a run in the list to see its results, or several to compare them.</p></section>`
         : gone.includes(state.base) ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another in the list.</p></section>`
         : ready || there ? null : runs.length ? html`<${NoBase} />` : noRuns}
-      ${look === "how" && there ? html`<${HowItRan} names=${ticked} studies=${ticked.filter(isStudy)} views=${views} size=${(n) => (folder(n) || {}).mb} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} open=${openStep} toRun=${toRun} seeTimes=${seeTimes} />` : null}
+      ${look === "how" && there ? html`<${HowItRan} names=${ticked} studies=${ticked.filter(isStudy)} views=${views} size=${(n) => (folder(n) || {}).mb} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} open=${openStep} toRun=${toRun} seeTimes=${seeTimes} carryOn=${(n) => (folder(n) || {}).places ? () => carryOn(n) : null} />` : null}
       ${look === "roads" ? html`<${OnRoads} base=${state.base} others=${networked} run=${onRoads} asks=${state} found=${roads} go=${go} slot=${(n) => state.places.indexOf(n)} anyway=${state.anyway.includes(onRoads)} />` : null}
       ${look === "calibration" ? html`<${Report} names=${calibrated} views=${views} open=${openStep} accepted=${accepted} compare=${single && beside(runs, single) ? report : null} />` : null}
-      ${warned.length ? html`<div class="cwarned" role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}
+      ${warned.length ? html`<div class=${fresh ? "cwarned" : "cwarned cdim"} inert=${!fresh} role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${map || parts} />` : null}
       ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>
         <div class="row-gap">${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}<button class="btn" onClick=${() => { setError(null); setAgain((n) => n + 1); }}>Try again</button></div></section>` : null}
-      ${wait && counts ? html`<${Waiting} first=${!view} />` : null}
+      ${!wait || !counts ? null : !view ? html`<${Waiting} />` : could || map || parts ? null : html`<${Working}>Working out the new numbers…<//>`}
       ${counts && wrong.length ? html`<${Wrong} wrong=${wrong} levels=${view.levels} filters=${state.filters} drop=${mend} />` : null}
       ${!numbers ? null : could ? html`<${Could} runs=${[state.base, ...here]} run=${lookedAt} asks=${state} found=${found} go=${go} some=${some} clear=${clear} />`
         : map ? html`<${OnMap} base=${state.base} runs=${mapped} run=${onMap} asks=${state} found=${where} panels=${view.panels} go=${go} some=${some} clear=${clear} />`
@@ -203,13 +208,14 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   </div>`;
 }
 
-// what is beside what, and the command that prints it. view: the answer while its numbers are shown; segment: the name of the filters
-function Title({ state, view, segment, columns, here, some, question, base, wrong, askSave, children }) {
+// what is beside what, and the command that prints it. on: the numbers that it prints are shown, or are on their way; view: the last
+// answer; fresh: it is the answer to this question; segment: the name of the filters
+function Title({ state, on, view, fresh, segment, columns, here, some, question, base, wrong, askSave, children }) {
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(null);
   const now = useRef(null);
   now.current = question;
-  const names = view && !wrong ? [...new Set(columns.map((c) => c.run))] : here;
+  const names = on && fresh && !wrong ? [...new Set(columns.map((c) => c.run))] : here;
   useEffect(() => { setSaved(null); setCopied(false); }, [question]);  // it stays while the same tables are shown
   const copy = async () => {
     try { await navigator.clipboard.writeText(view.command); setCopied(true); } catch (e) { setCopied(false); }
@@ -222,16 +228,19 @@ function Title({ state, view, segment, columns, here, some, question, base, wron
       say({ text: `Saved to ${out.saved.join(", ")}` });
     } catch (e) { say({ text: String(e.message || e), bad: true }); }
   };
-  const unnamed = view && some && !view.segment && !wrong;
+  const unnamed = on && view && some && !segment && !wrong;
+  // its row is there from the start: with "…" where no command was before, and not at all where no run could be put beside the base
+  const hoped = here.some((n) => !view || !(view.refused[n] || view.cannot[n]));
+  const command = !on || !here.length ? "" : fresh ? view.command : hoped ? columns.length && view.command || "…" : "";
   const whose = !names.length ? called(base) || state.base : base && base.study && names.join() === base.study ? base.study : "";  // a study with no other
   return html`<header class="ctitle">
     <div><h1>${whose ? whose : html`${names.length < 3 ? names.join(" and ") : `${names.length} runs`} <span>beside</span> ${called(base) || state.base}`}${segment ? html` <span>for</span> ${segment}` : null}</h1>
       ${unnamed ? html`<p class="sm cwarn">These filters have no name yet. <button class="link" onClick=${askSave}>Save these filters as a segment</button> to use them on the command line.</p>`
-        : view && view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command.split(" ").map((w) => w.startsWith("--") ? html`<span class="cflag">${w}</span> ` : `${w} `)}</span></span>
+        : command ? html`<p class=${`mut sm ccommand${fresh ? "" : " cdim"}`} inert=${!fresh}><span>The same numbers on the command line: <span class="mono">${command.split(" ").map((w) => w.startsWith("--") ? html`<span class="cflag">${w}</span> ` : `${w} `)}</span></span>
           <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
       ${saved ? html`<p class=${`sm ${saved.bad ? "error" : "csaved"}`} role="status">${saved.text}</p>` : null}</div>
     ${children}
-    ${here.length && view ? html`<button class="btn" disabled=${!columns.length || unnamed || wrong} title=${unnamed ? "Save the filters as a segment first" : null} onClick=${save}>Save these tables</button>` : null}
+    ${on && here.length ? html`<button class="btn" disabled=${!fresh || !columns.length || unnamed || wrong} title=${unnamed ? "Save the filters as a segment first" : null} onClick=${save}>Save these tables</button>` : null}
   </header>`;
 }
 

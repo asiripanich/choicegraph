@@ -15,7 +15,6 @@ WORK/run/
     skims/  ...
     world/  ...
     timetables.npz
-  graph.html
   progress.jsonl
   run.json
   run.log
