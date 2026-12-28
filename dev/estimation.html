@@ -270,6 +270,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and Explain</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
@@ -454,7 +455,8 @@ changes until you accept the values.</p>
 <p><strong>Coming from ActivitySim:</strong> one command writes the bundle and fits it, with no other tool. A project made by
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> already says which coefficients to fit. Both tools fitted ActivitySim's own example survey:
 <a class="reference internal" href="#beside-activitysim-s-own-tool">how close they are</a>.</p>
-<p>You make a small project of the survey and one file, <code class="docutils literal notranslate"><span class="pre">estimations/NAME/estimation.yaml</span></code>. Then four commands:</p>
+<p>You make a small project of the survey. Then set the estimation up <a class="reference internal" href="ui-estimate.html"><span class="std std-doc">in the browser app</span></a>, or write one file,
+<code class="docutils literal notranslate"><span class="pre">estimations/NAME/estimation.yaml</span></code>, and use four commands:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project <span class="na">--estimation</span> modes          <span class="c"># check it</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project                   <span class="c"># fit, and write a report</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> my_project <span class="na">--scenario</span> modes_estimated   <span class="c"># try the new values</span>
@@ -548,7 +550,7 @@ work out its <a class="reference internal" href="calibration-targets.html#target
 </section>
 <section id="name-the-models">
 <span id="2-name-the-models"></span><h3>2. Name the models<a class="headerlink" href="#name-the-models" title="Link to this heading">¶</a></h3>
-<p>In your project:</p>
+<p><a class="reference internal" href="ui-estimate.html"><span class="std std-doc">The app writes this file for you</span></a>. By hand, in your project:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># my_project/estimations/modes/estimation.yaml</span>
 <span class="nt">survey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../../../survey</span><span class="w">              </span><span class="c1"># from this file's folder</span>
 <span class="nt">models</span><span class="p">:</span>
@@ -1135,15 +1137,19 @@ Have the survey check for it, and the estimation stops with the tours' ids:</p>
 <td><p>cell of a coefficients file</p></td>
 <td><p>the value before and after</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">shares.csv</span></code></p></td>
+<td><p>alternative of a model</p></td>
+<td><p>how many chose it, and its share as observed, by the present values and by the fitted ones</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code></p></td>
 <td><p>number with a standard error</p></td>
 <td><p>how it goes with the others of its fit, for a <a class="reference internal" href="studies.html#coefficients-that-you-estimated"><span class="std std-ref">study</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fit.json</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fit.json</span></code></p></td>
 <td><p></p></td>
 <td><p>log-likelihoods, steps, whether each fit settled, and what the models were, for <code class="docutils literal notranslate"><span class="pre">--accept</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;model&gt;/</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;model&gt;/</span></code></p></td>
 <td><p></p></td>
 <td><p>the bundle it was fitted to</p></td>
 </tr>

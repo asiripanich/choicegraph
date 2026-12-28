@@ -270,6 +270,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-scenarios.html">Scenarios side by side</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-estimate.html">Estimate in the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
@@ -401,10 +402,9 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
 <span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
-<p><strong>A forecast says how sure it is. The browser app changes the numbers, rules, nests and options of a model and the settings of the project, puts every scenario in one
-sheet, sets a calibration up, runs the project and its scenarios in one go, and shows where the time of a run goes, one run or many side by side, where on the map a scenario changes something, what every road and transit line carries, and how every trip of a
-person's day was made, for any ActivitySim region.</strong> <strong>And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: what is on this page is on the main branch, and the
-<a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
+<p><strong>A forecast says how sure it is, and the browser app does the whole job: set a project up, change a model, compare scenarios, calibrate, estimate, run it all in one go and
+read the results on charts and maps, for any ActivitySim region. And Brisbane makes its own traffic.</strong> Version 0.5 is not released yet: what is on this page is on the main
+branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else is on its way.</p>
 <section id="a-range-on-every-forecast">
 <h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
 <p>Compare a scenario with its base, and every change shows how far chance could move it: in the terminal, in the files and in the browser app. One run of each
@@ -617,7 +617,7 @@ cell is as the project has it. Type in a cell and it is saved, or empty it to go
 <section id="set-up-a-calibration-with-no-file-to-write">
 <h2>Set up a calibration with no file to write<a class="headerlink" href="#set-up-a-calibration-with-no-file-to-write" title="Link to this heading">¶</a></h2>
 <p>Say what your model should match, and see at once how far it is: each row has the model's own share with a box for your target beside it. The app suggests which
-numbers may move, runs the calibration, and shows its report. One button makes the new numbers your model's own, and each can still be changed or undone.</p>
+numbers may move, runs the calibration, and one button makes the new numbers your model's own.</p>
 <div class="cg-clips">
 <figure class="cg-clip">
 <a href="../ui-run.html#set-one-up" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/729ed07a8226fb685c5a918f17c7390cca2f926b/videos/set-up-a-calibration.mp4" aria-label="Play the video: Set up a calibration in the browser, 1:09">
@@ -626,6 +626,18 @@ numbers may move, runs the calibration, and shows its report. One button makes t
 </div>
 <p><img alt="A new calibration: each mode of the tours to work with the share that the model gives now and a box with its target" src="../_images/ui-calibrate-new.png" /></p>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, <strong>Calibrate it</strong> and <strong>+ New calibration</strong>. <a class="reference internal" href="../ui-run.html#set-one-up"><span class="std std-ref">Set one up</span></a> says what each box does.</p>
+</section>
+<section id="fit-a-model-to-your-survey-and-see-what-changed">
+<h2>Fit a model to your survey, and see what changed<a class="headerlink" href="#fit-a-model-to-your-survey-and-see-what-changed" title="Link to this heading">¶</a></h2>
+<p>Pick a survey and a model, and one button finds the numbers that explain best what people chose, with how sure each one is.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-estimate.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/b30f98ba9cab8c961fa9088da75bcc2eafcfa72d/videos/fit-a-model-to-a-survey.mp4" aria-label="Play the video: Fit a model to a survey in the browser, 1:15">
+<img src="../_static/video/fit-a-model-to-a-survey.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Fit a model to a survey in the browser</strong> <span>1:15</span></figcaption></figure>
+</div>
+<p><img alt="The result of an estimation: how well the choices are explained before and after, the share of each mode, and each number with a band" src="../_images/ui-estimate-result.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, <strong>Estimate it</strong> and <strong>+ New estimation</strong> (<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="every-trip-s-mode">
 <span id="every-trips-mode"></span><h2>Every trip's mode<a class="headerlink" href="#every-trip-s-mode" title="Link to this heading">¶</a></h2>
@@ -851,6 +863,7 @@ said in the travel survey, to about a minute, and no number was moved to make it
 <li><a class="reference internal" href="#your-own-data-whatever-its-columns-are-called">Your own data, whatever its columns are called</a></li>
 <li><a class="reference internal" href="#scenarios-side-by-side">Scenarios side by side</a></li>
 <li><a class="reference internal" href="#set-up-a-calibration-with-no-file-to-write">Set up a calibration with no file to write</a></li>
+<li><a class="reference internal" href="#fit-a-model-to-your-survey-and-see-what-changed">Fit a model to your survey, and see what changed</a></li>
 <li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
 <li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
 <li><a class="reference internal" href="#change-the-rules-nests-and-options-of-a-model">Change the rules, nests and options of a model</a></li>
