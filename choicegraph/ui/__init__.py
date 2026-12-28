@@ -42,7 +42,9 @@ is a face on it, and nothing can be done only in the app.
     calibration_edit.py   every edit of a calibration's files, and accepting what one found
     estimation_setup.py   setting one up: the surveys beside the project, the models a survey can tell of, what a fit found
     estimation_edit.py    every edit of an estimation's file, and accepting what one found
-    estimating.py         starting, watching and stopping `choicegraph estimate` from the app
+    child.py              starting, watching and stopping a command that is no run: an estimation, a comparison
+    estimating.py         `choicegraph estimate` from the app
+    against.py            `choicegraph compare activitysim` from the app, and what the last one found
     summary_edit.py       what the page of a summary asks, its table while you choose, and every edit of it
     study_cells.py        a study as a column of the Scenarios sheet: the text of a range, and what typing it writes
     studying.py           a study on the Run screen: what it would run, and how far it is

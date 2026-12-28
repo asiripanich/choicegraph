@@ -22,6 +22,7 @@ import pytest
 import yaml
 
 import calibration_city
+import compared_project
 import dashboard_city
 import day_project
 import filecity
@@ -3435,3 +3436,25 @@ def test_a_change_that_is_too_small_to_name_is_not_said_to_be_none(app, page):
         go(page, app, "results?base=base&runs=short_walks")
         page.reload()
         said.get_by_text(says).wait_for()
+
+
+def test_the_project_against_an_activitysim_run_names_the_model_and_the_term(tmp_path, page):
+    compared_project.write_run(tmp_path / "asim")
+    project = compared_project.make(tmp_path / "p", compared_project.COEFFICIENTS.replace("0.3,0.5", "0.3,0.7"))
+    app = App(Workspace(project), 0, token="t0ken")
+    threading.Thread(target=app.serve_forever, daemon=True).start()
+    go(page, app, "against")
+    page.get_by_role("button", name="Browse: Output folder").click()
+    page.get_by_role("button", name="asim ActivitySim run").click()
+    page.get_by_role("button", name="Use this folder").and_(page.locator(":enabled")).click()
+    page.get_by_role("button", name="Check", exact=True).click()
+    page.get_by_role("heading", name="1 of 2 models choose what ActivitySim chose").wait_for()
+    page.get_by_role("row", name="free_parking").get_by_text("The same").wait_for()
+    page.get_by_role("row", name="auto_ownership_simulate").get_by_role("button").click()
+    page.get_by_role("heading", name="The first 10 that differ").wait_for()
+    page.get_by_role("button", name="See why the first ones differ").click()
+    page.get_by_role("row", name="b_size[alt] * chooser.size").first.get_by_text("0.7 × ").wait_for()
+    page.get_by_role("button", name="Open the model").click()
+    page.get_by_text("Click any number to edit it").wait_for()
+    app.shutdown()
+    app.server_close()
