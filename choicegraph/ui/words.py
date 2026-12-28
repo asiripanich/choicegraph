@@ -41,6 +41,8 @@ class Words:
     columns: dict[str, str] = field(default_factory=dict)  # table.column
     tables: dict[str, str] = field(default_factory=dict)  # a summary -> what it holds
     settings: dict[str, dict] = field(default_factory=dict)  # a step -> setting -> what it does
+    pills: dict[str, str] = field(default_factory=dict)  # a name in a formula -> the word or two it shows in there
+    whose: dict[str, dict] = field(default_factory=dict)  # a table -> {word, short, icon} for one row of it
     match: dict[str, dict] = field(default_factory=dict)  # a step -> a key of its table -> {says, options, warn}
 
     def name(self, value: str, *under: str) -> str:
@@ -61,14 +63,17 @@ class Words:
 
 
 def plain_name(name: str) -> str:
-    """A name as words: `coef_age_16_plus_asc` as `Age 16 plus constant`."""
-    said = re.sub(r"([a-z])([A-Z])", r"\1 \2", name).replace("_", " ")
+    """A name as words: `coef_age_16_plus_asc` as `Age 16 plus constant`. What is in capitals stays so: `origTNCWait` is
+    `Orig TNC wait`."""
+    said = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z]{2})(?=[A-Z][a-z])", " ", name).replace("_", " ")
     said = re.sub(r"\basc\b", "CONSTANT", _JARGON.sub(" ", said), flags=re.IGNORECASE)
     said = re.sub(r"\bhh\b", "household", said.replace("CONSTANT", "constant"))
     said = " ".join(said.split())
     if not said:
         return name
-    return said[0].upper() + (said[1:].lower() if not said.isupper() else said[1:])
+    if not said.isupper():
+        said = re.sub(r"[^\s-]+", lambda w: w[0] if len(w[0]) > 1 and w[0].isupper() else w[0].lower(), said)
+    return said[0].upper() + said[1:]
 
 
 def words_for(folders: Iterable[Path]) -> Words:
