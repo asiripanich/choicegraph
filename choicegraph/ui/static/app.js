@@ -7,7 +7,7 @@
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
-import { api, focusOn, GONE, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
+import { api, focusOn, GONE, keyOf, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
 import { writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
 import { ArrangePage, isRun } from "./arrange.js";
@@ -16,6 +16,7 @@ import { ExplainScreen } from "./households.js";
 import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
 import { PAGES, ProjectScreen } from "./project-screen.js";
+import { touch } from "./range.js";
 import { RunOrder } from "./rail.js";
 import { ResultsScreen } from "./results.js";
 import { EstimationPage } from "./estimate.js";
@@ -79,7 +80,7 @@ function idleWords(step, tab, loop, run, add) {
   if (tab !== "table" && tab !== "nests") return "No changes. Press Edit beside a formula to change it.";
   if (sheet && sheet.shape === "fixed") return `No changes. This part is read only here: it is written in ${model.file}.`;
   if (tab === "nests") return "No changes. Click a scale to edit it, or a nest to move it.";
-  return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : "No changes. Click any number or formula to edit it.";
+  return sheet && sheet.shape === "shares" ? "No changes. Click a Match by item to change it." : `No changes. Click any number or formula to edit it${touch.matches ? "" : ", or drag over several numbers"}.`;
 }
 
 function App() {
@@ -287,6 +288,21 @@ function App() {
     }
   }), []);
 
+  // the last edit of the open step's page is taken back whole, or made again: Ctrl+Z, unless a text is being typed, which has its own
+  const turns = useRef(Promise.resolve());  // one waits for the one before
+  const turn = useCallback((again) => { turns.current = turns.current.then(() => undo({ last: true, again })); }, []);
+  const turning = place.screen === "models" && isStep(where.id) && step && !step.error && !stopped ? { undo: step.undo, redo: step.redo, turn } : null;
+  useEffect(() => {
+    if (!turning) return;
+    const key = (e) => {
+      const name = keyOf(e), box = e.target.closest("input, textarea, select, [contenteditable]");
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || name !== "z" && (name !== "y" || e.metaKey) || box && !box.matches(".num:not([data-typed])")) return;
+      e.preventDefault();
+      turn(name === "y" || e.shiftKey);
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [Boolean(turning)]);
   useEffect(() => { if (project) document.title = `${project.name} · choicegraph`; }, [project && project.name]);
 
   if (error) return html`<div class="app"><div class="stopped"><h1>Could not read the project</h1><p class="error">${error}</p></div></div>`;
@@ -318,7 +334,7 @@ function App() {
     go=${(name) => visit(setUpAddress("summary", name))} see=${(run, name) => visit(`${resultsAddress(run)}${name ? `&open=${name}` : ""}`)} />`);
   const unread = project.error;
   const notices = html`${notice ? html`<div class="notice" role="alert"><span>${notice}</span><button class="link" onClick=${() => setNotice(null)}>Close</button></div>` : null}`;
-  const bar = (group, idle, says) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} step=${group} says=${says} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
+  const bar = (group, idle, says) => html`<${ChangeBar} changes=${unread ? NO_CHANGES : changes} turns=${turning} step=${group} says=${says} saving=${saving > 0} idle=${unread ? "What the project changes shows here once the file reads again." : idle} undo=${undo} />`;
   if (place.screen === "project") return frame(html`<${ProjectScreen} name=${place.page} file=${place.file} visit=${visit} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open}
     notices=${notices} bar=${bar(`page:${place.page.split("/")[0]}`, "No changes. What you change here is saved at once.")} />`);
   const runColumn = (c) => { setForm({ ...form, things: [`${c.kind}/${c.name}`], name: "", from: "", asked: true }); visit("run"); };  // a scenario or a study
@@ -338,7 +354,7 @@ function App() {
             unread ? null : html`<div class="stopped"><h1>${where.id.slice(5)}</h1><p class="error">The run has no loop of this name.</p></div>` :
           step && step.error && unread ? null : !step ? html`<p class="loading">Reading the step…</p>` :
           step.error ? html`<div class="stopped"><h1>${step.label || step.id || "Step"}</h1><p class="error">${step.error}</p></div>` :
-          html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} changes=${changes} showing=${setTab}
+          html`<${StepPage} key=${`${step.id}|${shownFile || ""}`} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} undo=${undo} turn=${turn} changes=${changes} showing=${setTab}
             seeGraph=${() => visit(runAddress(step.id))} />`}
         ${bar(where.id, idleWords(step, tab, isLoop(where.id), isRun(where.id), isAdd(where.id)))}
       </main>

@@ -239,6 +239,16 @@ def formulas(camera: Camera) -> None:
     camera.shoot("ui-nests-edit")
 
 
+def many_numbers(camera: Camera) -> None:
+    """Numbers that are chosen together, and what they would become."""
+    page = camera.page
+    camera.go("activitysim.auto_ownership")
+    page.get_by_role("textbox", name="2 drivers, 2 cars").click()
+    page.get_by_role("textbox", name="4 or more drivers, 4+ cars").click(modifiers=["Shift"])
+    page.get_by_label("Multiply by").fill("0.9")
+    camera.shoot("ui-many-numbers")
+
+
 def started(project: Path, run: str, step: str, times: int) -> None:
     """Wait until a run has started a step this many times."""
     progress = project / "runs" / run / "progress.jsonl"
@@ -331,7 +341,7 @@ def only_what_changed(camera: Camera, project: Path) -> None:
 
 
 def on_a_phone(camera: Camera, project: Path) -> None:
-    """A model, its steps and a run; and a term from the first letters of a name to its row in the table."""
+    """A model, its steps and a run; a term from the first letters of a name to its row in the table; and the keys of its numbers."""
     page = camera.page
     camera.serve(project)
     screens = []
@@ -355,9 +365,21 @@ def on_a_phone(camera: Camera, project: Path) -> None:
     page.get_by_role("option", name="is 1 or more").click()
     page.get_by_label("Name of the term").fill("Somebody works")
     page.get_by_role("button", name="Add", exact=True).click()
-    page.get_by_text("2 things changed").wait_for()
+    page.locator(".npad").wait_for()  # the keys for its number
     screens.append(camera.screen())
     camera.side_by_side("_static/ui-formula-phone", screens)
+    screens = []
+    camera.go("activitysim.auto_ownership", height=600)
+    page.get_by_role("textbox", name="4 or more drivers, 2 cars").tap()
+    screens.append(camera.screen())
+    page.locator(".row > .rn").nth(2).tap()
+    for key in ("Multiply by", "0", "Point", "9"):
+        page.locator(".npad").get_by_role("button", name=key, exact=True).tap()
+    screens.append(camera.screen())
+    page.get_by_role("button", name="All 4").tap()
+    page.locator(".npad").get_by_role("button", name="Undo").wait_for()
+    screens.append(camera.screen())
+    camera.side_by_side("_static/ui-many-numbers-phone", screens)
     page.goto("about:blank")
 
 
@@ -504,6 +526,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         kept.rename(project / "inputs")
         models(camera)
         formulas(camera)
+        many_numbers(camera)
         edits(camera)
         settings(camera, project)
         only_what_changed(camera, project)

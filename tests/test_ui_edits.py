@@ -12,7 +12,7 @@ import yaml
 import choicegraph
 from choicegraph.engine import load_coefficients
 from choicegraph.ui.changes import changes_between, without
-from choicegraph.ui.edits import EditError, edit_rows, edit_terms
+from choicegraph.ui.edits import EditError, edit_cells, edit_rows, edit_terms
 from choicegraph.ui.model import read_rows
 from choicegraph.ui.server import App
 from choicegraph.ui.step_edits import entry_value
@@ -164,6 +164,22 @@ def test_a_row_below_a_note_with_a_line_break_is_edited_as_any_other(tmp_path, n
     out = edit_rows(text, "set_cells", row.line, row.key, {"a": "-0.03"})
     assert out == text.replace("-0.02", "-0.03")
     assert without(text, out, ".csv", [c.id for c in changes_between(text, out, ".csv")]) == text
+
+
+def test_many_cells_are_set_at_once_or_none_of_them():
+    row = {"line": 3, "expect": "asc"}
+    cells = [{**row, "column": c, "value": v} for c, v in (("a", ""), ("b", "1.5"), ("c", "2"))]
+    cells.append({"line": 4, "expect": "b_cost", "column": "value", "was": "-0.5", "value": "-0.75"})
+    out = edit_cells(CSV, cells)
+    one_by_one = CSV
+    for cell in cells:
+        one_by_one = edit_cells(one_by_one, [cell])
+    assert out == one_by_one
+    assert out.splitlines() == [
+        "name,index,value,a,b,c,note", "# a comment", "asc,,,,1.5,2,", "b_cost,,-0.75,,,,per dollar",
+    ]  # fmt: skip
+    with pytest.raises(EditError, match="it is -0.5 now, not -0.4"):
+        edit_cells(CSV, [*cells[:3], {**cells[3], "was": "-0.4"}])
 
 
 def test_row_edits_that_cannot_be_made_are_refused():

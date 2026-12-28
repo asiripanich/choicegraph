@@ -54,8 +54,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
     POST estimate       start `choicegraph estimate` ({name}); {stop: true} stops it
-    POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true};
-                             open: {step, file}: answers that step again too
+    POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
+                             answers that step again too; {last: true, open}: the last edit of it, again: make that again
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
                              other, `choicegraph calibrate`, or `choicegraph find` ({find: {...}}); replace: the saved runs that they may replace. dry: only say the
                              commands, how many runs they make and which saved runs make way

@@ -159,6 +159,12 @@ export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); r
 // an example of a name, in capitals where the model's own options are
 export const inCase = (model, name) => model.options.length && model.options[0].code === model.options[0].code.toUpperCase() ? name.toUpperCase() : name;
 export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
+const APPLE = /Mac|iPhone|iPad/.test(navigator.platform || "");  // how a key is written there
+export const CTRL = APPLE ? "⌘" : "Ctrl+", SHIFT = APPLE ? "⇧" : "Shift+";
+// the key that was pressed: "Enter", or what it writes, in small letters. With Ctrl or ⌘ it is the key of a Latin keyboard: Ctrl and
+// the Z of a Thai one write ผ
+export const keyOf = ({ key, code, ctrlKey, metaKey }) => key.length > 1 ? key : !(ctrlKey || metaKey) || key < "\u007f" ? key.toLowerCase() :
+  /^Key[A-Z]$/.test(code) ? code[3].toLowerCase() : code === "Slash" ? "/" : key;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // words or pieces of the page as a sentence lists them: a, b and c
 export const and = (its) => its.flatMap((x, k) => k ? [k === its.length - 1 ? " and " : ", ", x] : [x]);

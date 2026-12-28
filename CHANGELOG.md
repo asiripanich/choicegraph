@@ -46,6 +46,10 @@ can change between releases, and no compatibility shims are kept.
   numbers of the model with their values, `hh.` what is known of the household, and a word every name that has it. A new term gets a number of its own at 0, and a misspelt name is
   underlined, with what it may be. Rules, attributes and prepared columns are written the same way. A project gives its own short words in `words.yaml`, under `pills:` and `whose:`
   ([Write a formula](docs/ui-model.md#write-a-formula)).
+- **Many numbers of a model change at once in the browser app.** They are chosen by dragging, with Shift, or by a row's number or a column's name, and then multiplied, added to, set
+  or filled, in the bar under the table or by typing `×0.9`. What is copied goes to a spreadsheet, and comes back to the rows and columns of its names. Ctrl+Z takes back the
+  last edit of a page as a whole. A phone has number keys with a minus
+  ([Change many numbers at once](docs/ui-model.md#change-many-numbers-at-once)).
 - **A new name for a term whose formula takes several lines was not saved** in the browser app.
 - **The order of the run is arranged in the browser app.** Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
   or out over its edge. Loops and flows are added and taken out there too. All of it is written to `run:` in project.yaml, each comment staying with its line
