@@ -286,7 +286,7 @@ class ModelStep(StepDecl):
     def _counts_divided(self, project: Project, partitioned: frozenset[str]) -> str:
         """That choosers every block holds whole (zones) count rows of tables that blocks divide, in prepare:; else ''."""
         decl, found = project.declarations, set()
-        for spec in specs_of(project._models.of(self)[0]):
+        for spec in specs_of(self.load()):
             prepare, chooser = getattr(spec, "prepare", None), getattr(spec, "choosers", "")
             if prepare is None or chooser in partitioned or chooser not in decl.entities:
                 continue
