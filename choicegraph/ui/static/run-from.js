@@ -19,7 +19,7 @@ export function StartAt({ runs, from, pick, keep, kept }) {
   const choice = (on, go, name, says, off) => html`<li><label><input type="radio" name="r-from" checked=${on} disabled=${off} onChange=${go} /><span><b>${name}</b><small>${says}</small></span></label></li>`;
   return html`<h4>What to run again</h4><ul class="r-ticks">
     ${choice(!from, () => pick(""), "Everything, from the beginning", "")}
-    ${choice(Boolean(from), () => pick(runs[0].name), "Only what changed", runs.length ? "the rest is taken from a saved run" : "no saved run kept places to carry on from", !runs.length)}</ul>
+    ${choice(Boolean(from), () => pick((runs.find((r) => r.outcome === "finished") || runs[0]).name), "Only what changed", runs.length ? "the rest is taken from a saved run" : "no saved run kept places to carry on from", !runs.length)}</ul>
     ${runs.length || kept ? null : html`<p class="r-hint">Have the next run keep them, and after an edit only the steps that it changes run again. <button class="g-link" onClick=${keep}>Keep places in the next run</button></p>`}`;
 }
 

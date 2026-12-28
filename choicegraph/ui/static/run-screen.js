@@ -60,6 +60,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const [stopping, setStopping] = useState(null);  // the name of the run that was told to stop, or "all"
   const [sent, setSent] = useState(0);
   const [quick, setQuick] = useState(false);
+  const [took, setTook] = useState(null);
   const data = useAnswer("runs", quick ? 1000 : 4000, sent, setError);
   const active = data && data.active.started ? data.active : null, going = Boolean(active && active.going);  // whether any is still to end
   const asked = active ? active.asked : [], left = toCome(asked).length;
@@ -75,7 +76,8 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const itself = active && (name === own || name === active.name);
   const mine = asked.find((r) => r.name === name.split("/")[0]);  // the shown one, among those that were asked for
   const told = useAnswer(data && name && !itself ? `progress?name=${encodeURIComponent(name)}` : null, live.includes(name) || mine && mine.state === "running" ? 1000 : 0, `${row && `${row.started} ${row.status}`} ${mine && mine.state}`, setError);
-  const run = itself ? active : told;
+  // what the form said of a run that carries on from another, until its folder says so itself
+  const run = itself ? took && !active.carried_on && active.running && active.name === took.name ? { ...active, carried_on: took } : active : told;
   const last = saved.find((r) => r.outcome === "finished" && r.name !== name && r.seconds != null);
   const before = useAnswer(run && run.running && last ? `progress?name=${encodeURIComponent(last.name)}` : null, 0, 0, setError);
   useEffect(() => { setView(null); setFollow(true); }, [name, run && run.running]);
@@ -149,7 +151,8 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const send = async (body, next) => {
     try {
       setError(null);
-      await api("run", body);
+      const now = await api("run", body);
+      setTook(body.from && ahead ? { run: body.from, after: ahead.after, name: now.name } : null);
       if (next) setForm(next);
       setAsks(false);
       see("", "");
