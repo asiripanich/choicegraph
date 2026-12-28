@@ -14,7 +14,7 @@ import pytest
 from choicegraph.cli import main
 from choicegraph.core.dashboard.board import Board
 from choicegraph.omx import write_omx
-from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _area, _bins, _group, _name_rows, _place
+from choicegraph.ui.dashboard import SUPERSEDED, Dashboard, _bins, _group, _name_rows, _place, area_said
 from choicegraph.ui.server import App
 from choicegraph.ui.words import Words
 from choicegraph.ui.workspace import Workspace
@@ -146,12 +146,16 @@ def test_places_and_areas_in_words():
         ("tours", "pnr_zone"): "Tour park-and-ride lot",
     }
     assert {at: _place(words, *at) for at in says} == says
-    assert [_area(words, 1, "1", "ring"), _area(words, 2, "2", "ring"), _area(words, "McDowall", "McDowall", "x")] == [
+    assert [
+        area_said(words, 1, "1", "ring"),
+        area_said(words, 2, "2", "ring"),
+        area_said(words, "McDowall", "McDowall", "x"),
+    ] == [
         "Inner",
         "2",
         "McDowall",
     ]
-    assert _area(words, 1, "North", "county") == "North"  # as the project says of its code
+    assert area_said(words, 1, "North", "county") == "North"  # as the project says of its code
 
 
 def test_groups_in_words():

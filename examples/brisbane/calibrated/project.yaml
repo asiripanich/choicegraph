@@ -1,11 +1,21 @@
 # The models of ../project with some of their constants moved, so that they do what the survey of 2025 and 2026 found.
 # calibrations/ says what was met and what could move. coefficients/ holds the moved constants and nothing else.
 extends: ../project
-skims: ../../project/inputs/skims.omx    # from calibrated/inputs/, which is there for these paths and stays empty
+run:
+  full:                          # everybody chooses, the cars go on the roads, and everybody chooses again with the new times
+    - loop:
+        name: demand_supply
+        max_iterations: 10
+        until: {demand_change: 0.01}   # the share of car trips that moved since the last pass
+        steps: [activitysim, aequilibrae.assign]
+    - activitysim.outputs
+  models: [activitysim]          # the models once, on the times there are: what a calibration repeats
+skims: [../../project/inputs/skims.omx, ../../project/inputs/other_traffic.omx]   # from calibrated/inputs/, which is there for these paths and stays empty
 inputs:
   zones: ../../project/inputs/zones
   households: ../../project/inputs/households
   persons: ../../project/inputs/persons
+  links: {file: ../../project/inputs/road_links}
 
 coefficients:
   trip_mode_choice: coefficients/trip_mode_choice.csv

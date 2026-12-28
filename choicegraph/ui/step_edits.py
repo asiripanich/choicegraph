@@ -206,7 +206,8 @@ def _rewritten(text: str, path: tuple, held: dict, want: dict, add: Any = None) 
                 edits.append((first - 1, last, written(first, last, start, want[key])))
         new = [k for k in want if k not in held]
         if new:
-            indent, end = " " * node.value[0][0].start_mark.column, max(last for _, last in kids.values())
+            indent, below = " " * node.value[0][0].start_mark.column, max(kids.values())
+            end = with_comments(text, below[0] - 1, below[1])[1]  # after the comments inside the last one
             if not lines[end - 1].endswith("\n"):
                 lines[end - 1] += "\n"
             for k in new:

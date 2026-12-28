@@ -1,0 +1,3 @@
+summaries:
+  cars:         {from: car_ownership, share_of: cars}
+  cars_by_zone: {from: car_ownership, share_of: cars, within: [zone]}

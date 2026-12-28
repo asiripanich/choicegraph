@@ -92,7 +92,9 @@ choicegraph graph . -o model.html
 | let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/stable/agent-skills.html): `choicegraph skills install` |
 | install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/stable/install.html) |
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/stable/mtc-loop.html) |
-| run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
+| bring your own ActivitySim configs | [Import](https://cg.amarin.dev/stable/import-activitysim.html): `choicegraph import activitysim` |
+| see what a policy changes | [Scenarios](https://cg.amarin.dev/stable/scenarios.html): `choicegraph compare` |
+| run a whole region on every core, in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): nothing to set, or `--memory 16` for a limit |
 | change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/stable/models/) |
 | make a model match what was observed | [Calibration](https://cg.amarin.dev/stable/calibration.html), [Estimation](https://cg.amarin.dev/stable/estimation.html) (experimental) |

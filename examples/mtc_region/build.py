@@ -128,11 +128,14 @@ def make_project(
     top["run"] = run  # a project's run: replaces its parent's whole, so it says the loop again
     times = round(scale, 4)
     if transit:  # the transit riders have no invented extra
-        top["steps"] = {f"aequilibrae.{s}": {"with": {"scale": times}} for s in ("assign", "transit_assign")}
+        top["steps"] = {
+            f"aequilibrae.{s}": {"with": {"scale": times}} for s in ("assign", "road_users", "transit_assign")
+        }
     else:  # the road assignments skim no lines, and the transit stage's steps are taken out
         top["steps"] = {
             "aequilibrae.free_flow": {"with": {"transit": None}},
             "aequilibrae.assign": {"with": {"scale": times, "transit": None}},
+            "aequilibrae.road_users": {"with": {"scale": times, "transit": None}},
             "aequilibrae.od_matrices.transit_trips": None,
             "aequilibrae.transit_assign": None,
         }
@@ -143,12 +146,12 @@ def make_project(
         shipped, models = (at / "packages" / "aequilibrae" / "models" for at in (loop, out))
         models.mkdir(parents=True)
         shutil.copyfile(HERE / "all_traffic.yaml", models / "all_traffic.yaml")
-        # the step that sums the trips, with the classes of that file too
-        road_trips = (shipped / "road_trips.yaml").read_text(encoding="utf-8")
-        (models / "road_trips.yaml").write_text(
-            road_trips.replace("classes.yaml#classes", "all_traffic.yaml#classes"), encoding="utf-8"
-        )
-        top["steps"]["aequilibrae.assign"]["with"]["classes"] = "all_traffic.yaml#classes"
+        for step in ("road_trips.yaml", "drivers.yaml"):  # that sum the trips, with the classes of that file too
+            said = (shipped / step).read_text(encoding="utf-8")
+            said = said.replace("classes.yaml#classes", "all_traffic.yaml#classes")
+            (models / step).write_text(said, encoding="utf-8")
+        for step in ("assign", "road_users"):
+            top["steps"][f"aequilibrae.{step}"]["with"]["classes"] = "all_traffic.yaml#classes"
     if calibrated:
         add_commute_terms(out / "packages" / "activitysim" / "models")
         if shadow_pricing == "expected":  # ActivitySim's methods can only fill each school to its share

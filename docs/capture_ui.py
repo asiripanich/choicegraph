@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
+"""Take the pictures of the browser app that docs/ui.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-run.md and docs/ui-results.md show (docs/ui*.png but those of the
 Results tab: docs/capture_compare.py takes most of them).
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
@@ -6,7 +6,7 @@ Results tab: docs/capture_compare.py takes most of them).
 DATA is the folder of ActivitySim's prototype_mtc data (land_use.csv, households.csv, persons.csv, skims.omx), and CHROMIUM a
 browser to use instead of Playwright's own. It makes a project `my_region` that extends the MTC starter, opens it in the app and
 clicks to each screen, so the pictures can be made again when the app changes. The runs of the Run tab are those of a copy of
-examples/mtc_small, whose inputs must be there (its README): three runs, about 5 minutes on 4 cores.
+examples/mtc_small, whose inputs must be there (its README): four runs, about 6 minutes on 4 cores.
 """
 
 import json
@@ -19,8 +19,11 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
+import polars as pl
 from playwright.sync_api import Page, sync_playwright
 
 from choicegraph.ui.server import App
@@ -51,10 +54,12 @@ class Camera:
     def __init__(self, page: Page, out: Path):
         self.page, self.out, self.address = page, out, ""
 
-    def serve(self, project: Path) -> None:
-        app = App(Workspace(project), 0, token="t0ken")
+    def serve(self, project: Path) -> Workspace:
+        workspace = Workspace(project)
+        app = App(workspace, 0, token="t0ken")
         threading.Thread(target=app.serve_forever, daemon=True).start()
         self.address = f"http://127.0.0.1:{app.port}/?token={app.token}#"
+        return workspace
 
     def go(self, place: str, height: int = 820) -> None:
         self.page.set_viewport_size({"width": 1360, "height": height})
@@ -121,6 +126,58 @@ def edits(camera: Camera) -> None:
     camera.shoot("ui-steps")
 
 
+OTHER_NAMES = {
+    "HHID": "hh_id", "TAZ": "home_taz", "PERSONS": "hh_size", "income": "hh_income", "workers": "n_workers", "VEHICL": "cars",
+    "HHT": "hh_type",
+}  # fmt: skip
+
+
+def settings(camera: Camera, project: Path) -> None:
+    """The pages of the Project tab, each with a change."""
+    page = camera.page
+    households = pl.read_csv(project / "inputs/households.csv").rename(OTHER_NAMES)
+    households.write_csv(project / "inputs/my_households.csv")
+    camera.go("project/data", height=800)
+    type_number(page, "File of Households", "my_households.csv")
+    page.get_by_role("button", name="Use the 6 that look right").click()
+    page.get_by_text("6 of 7 columns matched").wait_for()
+    page.evaluate("document.activeElement.blur()")
+    camera.shoot("ui-project-data")
+    page.get_by_role("button", name="Undo Households").click()
+    camera.go("project/constants", height=770)
+    type_number(page, "costPerMile", "21")
+    camera.shoot("ui-project")
+    camera.go("project/run", height=600)
+    page.get_by_role("button", name="Explicit error terms").click()
+    page.get_by_text("was Monte Carlo draws").wait_for()
+    camera.shoot("ui-project-run")
+    camera.go("project/keep", height=560)
+    page.get_by_role("button", name="The latest step").click()
+    page.get_by_text("was None", exact=True).wait_for()
+    camera.shoot("ui-project-keep")
+    camera.go("project/machine", height=930)
+    type_number(page, "Memory a run may use", "80%")
+    page.get_by_label("Households").first.select_option(label="A number")
+    camera.shoot("ui-project-machine")
+    camera.go("project/run")
+    page.get_by_label("Households", exact=True).last.fill("1000")
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Undo Households").wait_for()
+    camera.go("project/files/project.yaml", height=760)
+    page.get_by_role("button", name="Next change").click()
+    camera.shoot("ui-project-files")
+    page.get_by_role("button", name="Edit as text").click()
+    text = page.get_by_label("The text of project.yaml")
+    text.fill(text.input_value().replace("method: eet", "method: explicit"))
+    page.get_by_role("button", name="Check and save").click()
+    page.locator(".pbad").wait_for()
+    camera.shoot("ui-project-files-refused")
+    page.get_by_role("button", name="Cancel").click()
+    page.get_by_role("button", name="Show changes").click()
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_text("Everything is back as it was").wait_for()
+
+
 def formulas(camera: Camera) -> None:
     """The rest of a spec with its editors open: a rule, and what is picked among the nests."""
     page = camera.page
@@ -142,23 +199,34 @@ def formulas(camera: Camera) -> None:
 def started(project: Path, run: str, step: str, times: int) -> None:
     """Wait until a run has started a step this many times."""
     progress = project / "runs" / run / "progress.jsonl"
-    until = time.monotonic() + 240
+    until = time.monotonic() + 480
     while time.monotonic() < until:
         lines = progress.read_text(encoding="utf-8").splitlines() if progress.exists() else []
         events = [json.loads(line) for line in lines[: None if lines and lines[-1].endswith("}") else -1]]
         if sum(e["event"] == "start" and e["name"] == step for e in events) >= times:
             return
         time.sleep(0.005)
-    raise SystemExit(f"runs/{run} did not start {step} {times} times in 4 minutes")
+    raise SystemExit(f"runs/{run} did not start {step} {times} times in 8 minutes")
+
+
+@contextmanager
+def still(process: int) -> Iterator[None]:
+    """A run stands still while its picture is taken."""
+    os.killpg(process, signal.SIGSTOP)
+    try:
+        yield
+    finally:
+        os.killpg(process, signal.SIGCONT)
 
 
 def runs(camera: Camera, project: Path) -> None:
-    """The Run tab: before a run, during one in blocks, after it, a step that is picked, and a run that fails."""
+    """The Run tab: what to run, two runs that go one after the other, when they are over, a step that is picked, a run in blocks,
+    and one that fails."""
     page = camera.page
     shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", ".choicegraph"))
     text = (project / "project.yaml").read_text(encoding="utf-8")
     (project / "project.yaml").write_text(text.replace("{here}/../..", str(LOOP.parent.parent)), encoding="utf-8")
-    camera.serve(project)
+    runner = camera.serve(project).runner
     camera.go("run:", height=850)
     page.get_by_label("Most passes of loop demand_supply").wait_for()
     camera.shoot("ui-arrange")
@@ -169,22 +237,28 @@ def runs(camera: Camera, project: Path) -> None:
     page.get_by_label("Runs after").select_option("activitysim.free_parking")
     camera.shoot("ui-add-step")
     camera.go("run", height=850)
+    page.get_by_label("dearer_driving").check()
+    page.get_by_role("button", name="Start 2 runs").wait_for()
     camera.shoot("ui-run-form")
-    command(project, "run", ".", "--name", "base").wait()
-    going = command(project, "run", ".", "--name", "blocks", "--blocks", "4", "--workers", "2")
-    started(project, "blocks", "non_mandatory_tour_frequency", 7)  # by the third block, in the second pass
-    os.killpg(going.pid, signal.SIGSTOP)  # it stands still while the picture is taken
-    camera.go("run", height=850)
-    page.locator("[data-run=now]").first.wait_for()
-    camera.shoot("ui-run")
-    os.killpg(going.pid, signal.SIGCONT)
-    going.wait()
+    page.get_by_role("button", name="Start 2 runs").click()
+    started(project, "dearer_driving", "tour_mode_choice", 1)
+    with still(runner.job.proc.pid):
+        page.get_by_role("heading", name="1 of 2 done").wait_for()
+        camera.shoot("ui-run-asked")
+    page.get_by_role("heading", name="All 2 finished").wait_for(timeout=240_000)
     camera.go("run?of=base", height=850)
     page.get_by_role("heading", name="base finished").wait_for()
     camera.shoot("ui-run-done")
     camera.go("run/activitysim.tour_mode_choice?of=base", height=850)
     page.get_by_role("region", name="Its times").wait_for()
     camera.shoot("ui-graph")
+    going = command(project, "run", ".", "--name", "blocks", "--blocks", "4", "--workers", "2")
+    started(project, "blocks", "non_mandatory_tour_frequency", 7)  # by the third block, in the second pass
+    with still(going.pid):
+        camera.go("run", height=850)
+        page.locator("[data-run=now]").first.wait_for()
+        camera.shoot("ui-run")
+    going.wait()
     spec = project / "packages/activitysim/models" / SPEC.name
     spec.parent.mkdir(parents=True)
     few = SPEC.read_text(encoding="utf-8").replace("dest.HEREMPN > 0", "dest.HEREMPN > 50000")  # no zone has as many
@@ -194,6 +268,39 @@ def runs(camera: Camera, project: Path) -> None:
     camera.go("run?of=few_shops", height=850)
     page.get_by_role("heading", name="few_shops failed").wait_for()
     camera.shoot("ui-run-failed")
+
+
+FASTER = """description: trains and buses 20% quicker
+skims:
+  times:
+    '*_TOTIVT': 0.8
+"""
+PATIENT = """description: time on the way to work weighs less, as when people can work on the train
+coefficients:
+  tour_mode_choice:
+    coef_ivt[work]: -0.01
+"""
+
+
+def scenarios(camera: Camera, project: Path) -> None:
+    """The Scenarios tab: three side by side, what a new row can be of, and the same on a phone."""
+    page = camera.page
+    shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", ".choicegraph"))
+    (project / "scenarios/faster_transit.yaml").write_text(FASTER, encoding="utf-8")
+    (project / "scenarios/work_on_the_train.yaml").write_text(PATIENT, encoding="utf-8")
+    camera.serve(project)
+    camera.go("scenarios", height=640)
+    type_number(page, "coef_ivt[work] in work_on_the_train", "-0.008")
+    page.get_by_role("button", name="Undo coef_ivt[work] in work_on_the_train").wait_for()
+    page.get_by_role("heading", name="Scenarios").click()
+    camera.shoot("ui-scenarios")
+    page.get_by_role("button", name="Change something else").click()
+    page.get_by_role("button", name="A coefficient").click()
+    page.get_by_label("The model").select_option("tour_mode_choice")
+    page.get_by_label("Find", exact=True).fill("ivt")
+    page.get_by_role("button", name=re.compile("^coef_ivt")).click()
+    page.set_viewport_size({"width": 1360, "height": 860})
+    camera.shoot("ui-scenarios-add")
 
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
@@ -214,6 +321,8 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         models(camera)
         formulas(camera)
         edits(camera)
+        settings(camera, project)
+        scenarios(camera, folder / "bay_area")
         runs(camera, folder / "mtc_small")
         browser.close()
 

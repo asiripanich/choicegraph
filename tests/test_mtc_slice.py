@@ -152,6 +152,15 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
     riders = pl.read_parquet(project / "runs/base/outputs/aequilibrae/transit.parquet")
     walked = _final(project, "final_trips").filter(pl.col("trip_mode").str.starts_with("WALK_"))
     assert walked.height and riders["boardings"].sum() >= walked["number_of_participants"].sum() * 9.7486 * 0.99
+    # who uses them, from both blocks: each split has everybody who rides, and who drives but for a few that no kept load has there
+    outputs = project / "runs/base/outputs/aequilibrae"
+    roads = pl.read_parquet(outputs / "links.parquet")["volume"].sum()
+    for file, column, whole in (
+        ("road_users", "vehicles", roads),
+        ("transit_users", "boardings", riders["boardings"].sum()),
+    ):
+        users = pl.read_parquet(outputs / f"{file}.parquet").group_by("by").agg(pl.col(column).sum())
+        assert dict(users.iter_rows()) == pytest.approx({"income": whole, "purpose": whole}, rel=0.05)
     # the road assignment skimmed the lines on the roads it found, beside the road skims: the newest skim version
     newest = sorted((project / "runs/base/state/skims").glob("iter_*"))[-1]
     skims = SkimStore(newest)

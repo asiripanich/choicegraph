@@ -5,7 +5,8 @@
 SITE is the built html folder, PAGES the gh-pages checkout, NAME the folder to
 fill ("dev" or a release such as "0.1.0"). --stable also copies the site to
 "stable". Then versions.json (read by the version picker in every page) and the
-root redirect are rewritten.
+root redirect are rewritten. The site's address opens dev until 1.0 is released,
+and stable from then on.
 """
 
 from __future__ import annotations
@@ -44,13 +45,15 @@ def main() -> None:
         key=_release_key,
         reverse=True,
     )
-    names = [n for n in ("stable", "dev") if (args.pages / n).is_dir()] + releases
-    latest = "stable" if "stable" in names else "dev"
-    versions = [{"name": n, "label": f"{n} (latest release)" if n == "stable" else n} for n in names]
+    first = ("stable", "dev") if releases and _release_key(releases[0]) >= (1,) else ("dev", "stable")
+    names = [n for n in first if (args.pages / n).is_dir()] + releases
+    opens = names[0]
+    labels = {"stable": "stable (latest release)", "dev": "dev (not yet released)"}
+    versions = [{"name": n, "label": labels.get(n, n)} for n in names]
     (args.pages / "versions.json").write_text(json.dumps(versions, indent=1) + "\n", encoding="utf-8")
     (args.pages / "index.html").write_text(
-        f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={latest}/">'
-        f'<a href="{latest}/">choicegraph documentation</a>\n',
+        f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={opens}/">'
+        f'<a href="{opens}/">choicegraph documentation</a>\n',
         encoding="utf-8",
     )
     (args.pages / ".nojekyll").write_text("", encoding="utf-8")

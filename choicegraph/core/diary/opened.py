@@ -11,10 +11,10 @@ import polars as pl
 from ...errors import DataError, SpecError
 from ..dashboard.about import About
 from ..packages.decl import HOUSEHOLDS
+from ..panels.day_tables import Tables
 from ..panels.source import OfFolder, SkimsOfRun
 from ..project import Project
 from ..saved import runs
-from .tables import Tables
 
 
 class OpenRun:

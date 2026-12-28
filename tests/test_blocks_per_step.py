@@ -137,7 +137,8 @@ def test_the_blocks_of_a_step_change_nothing_that_a_run_is_compared_by(tmp_path)
     assert [s.settings() for s in one.steps] == [s.settings() for s in two.steps]
 
 
-def test_a_step_with_few_blocks_runs_fewer_at_once_when_they_would_not_fit(tmp_path):
+def test_a_step_with_few_blocks_runs_fewer_at_once_when_they_would_not_fit(tmp_path, monkeypatch):
+    monkeypatch.setattr(budget, "FIGURES", budget.figures("linux"))  # the numbers below, whatever the test runs on
     plan = plan_of(with_steps(tmp_path / "project", crowding=1, look_back=2))
     given = budget.Budget(16.0, "asked for", True)
     pick = budget.pick(2_000_000, given, plan=plan, blocks=16, at_once=4)

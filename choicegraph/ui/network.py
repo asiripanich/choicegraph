@@ -8,6 +8,7 @@ The numbers are core.dashboard.network's and the places core.diary.nodes', on th
 from __future__ import annotations
 
 import re
+import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import TYPE_CHECKING
@@ -15,15 +16,17 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..errors import ChoicegraphError, SpecError
-from .dashboard import Dashboard, plain_value
+from .dashboard import SUPERSEDED, Dashboard, area_said, areas_said, plain_value
 from .households import Households
 from .workspace import shorter
 
 if TYPE_CHECKING:
     import polars as pl
 
-    from ..core.dashboard.network import Net
+    from ..core.dashboard.homes import Used
+    from ..core.dashboard.network import Net, Users, Who
     from ..core.diary.nodes import Nodes
+    from ..core.saved.results import Results
 
 NAME = "name"  # the column of a link's or a line's name, in the file that fills its table
 LINKS, SEGMENTS = ("links", "link_id"), ("transit_segments", "segment_id")  # the tables of the network, and their keys
@@ -32,6 +35,8 @@ LINKS, SEGMENTS = ("links", "link_id"), ("transit_segments", "segment_id")  # th
 class Roads:
     def __init__(self, dashboard: Dashboard, households: Households) -> None:
         self.dashboard, self.households = dashboard, households
+        self._following = threading.Lock()  # held while it is worked out which trips use a road, which takes every core
+        self._newest: dict[str, int] = {}  # page -> the number of its latest question about homes
 
     # ------------------------------------------------------------------ questions
     def view(self, base: str, run: str, anyway: bool) -> dict:
@@ -54,6 +59,8 @@ class Roads:
             "periods": [{"name": p, "said": plain_value(words, p, p, "period")} for p in found.periods],
             "totals": found.totals,
             "why": "",
+            "splits": self._splits(network.averages(runs)),
+            "homes": self._can_follow(runs),
         }
         if found.roads is None and found.transit is None:
             return {**out, "why": f"{base} put no trips on roads or lines"}
@@ -77,18 +84,24 @@ class Roads:
 
     def at(self, base: str, run: str, anyway: bool, what: str, of: str) -> dict:
         """One of them alone. what, of: `link` and its number, `piece` and FROM-TO-TYPE, or `line` and its name."""
+        import polars as pl
+
         from ..core.dashboard import network
 
         runs, words = self.dashboard.board.on_network(base, run, anyway), self.dashboard._words()
         if what == "link":
-            return {"runs": network.road(runs, _number(of))}
+            link = _number(of)
+            who = network.who(runs, network.ROADS, pl.col("link_id") == link, "vehicles")
+            return {"runs": network.road(runs, link), "who": who}
         if what == "piece":
             start, end, kind = _piece(of)
             names = self._line_names()
             lines = network.lines_at(runs, start, end, kind)
+            here = (pl.col("from_node") == start) & (pl.col("to_node") == end) & (pl.col("type") == kind)
             return {
                 "type": plain_value(words, kind, kind, "type"),
                 "lines": [{"line": line, "name": names.get(line, line), "riders": by} for line, by in lines.items()],
+                "who": network.who(runs, network.TRANSIT, here, "load"),
             }
         found = network.line(runs, of) if what == "line" else None
         if found is None:
@@ -100,7 +113,152 @@ class Roads:
             "pieces": [f"{a}-{b}-{found.kind}" for a, b in found.ends],
             "boardings": found.boardings,
             "load": found.load,
+            "who": network.who(runs, network.TRANSIT, pl.col("line") == of, "boardings"),
         }
+
+    def who(self, base: str, run: str, anyway: bool, what: str, by: str, value: str) -> dict:
+        """One group on all the roads (what: roads), or on the pieces of the lines and on whole lines (transit): in each run and
+        period those that people of the run use, with the group's part, everybody's, and about how many sampled trips that is."""
+        from ..core.dashboard import network
+
+        if what not in (network.ROADS, network.TRANSIT):
+            raise SpecError(f"what: is roads or transit, not {what[:40]!r}")
+        found = network.group(self.dashboard.board.on_network(base, run, anyway), what, by, value)
+        return {
+            kind: {name: {p: _using(kind, u) for p, u in periods.items()} for name, periods in each.items()}
+            for kind, each in found.items()
+        }
+
+    def homes(
+        self,
+        run: str,
+        what: str,
+        of: str,
+        period: str,
+        zones: bool = False,
+        by: str = "",
+        page: str = "",
+        asked: int = 0,
+    ) -> dict:
+        """Where those live who use one road, one place on a line, or one line of a run (what, of: as `at` has them), in a period or over
+        the whole day ("all"), by larger areas or by the zones as they are:
+
+        by, areas      the column that puts the zones together ("": none), and those that can: {column, said, n}
+        zones          how many zones there are
+        ids, names     the zones that have some, or every area, and what the areas are called
+        of             {zones, area}: for each zone the place of its area in `ids`, -1 for none
+        groups         everybody first, then each group: {by, value, amount: a number for each of `ids`, sampled}
+        nowhere        everybody's in zones that are not among them
+
+        It takes seconds the first time. Only the newest question of a page is worked out: one before it stops."""
+        import polars as pl
+
+        from ..core.dashboard import homes
+        from ..core.dashboard.where import FULL
+
+        self._newest[page] = max(asked, self._newest.get(page, 0))
+        runs = self.dashboard.board.on_network(run)[run]
+        used = [_used(r, what, of) for r in runs]
+        when = [p for p in _periods(runs, what) if period in (p, "all")]
+        if not when:
+            raise SpecError(f"{run} has no period {period[:40]!r}")
+        found = []
+        for result, its in zip(runs, used, strict=True):
+            for each in when:
+                with self._following:
+                    of_period = homes.users(result, its, each, lambda: asked < self._newest[page])
+                if of_period is None:
+                    return SUPERSEDED
+                found.append(of_period)
+        table = pl.concat(found, how="diagonal_relaxed")
+        ids, areas = self.dashboard.board.zones(run)
+        among = None
+        if not zones and areas:
+            crowded = areas[0] if len(ids) > FULL else None
+            among = next((a for a in areas if a[0].column == by), crowded)
+        names = [c for c in table.columns if c not in (homes.ZONE, homes.AMOUNT, homes.SAMPLED)]
+        at = {zone: k if among is None else among[0].of[k] for k, zone in enumerate(ids)}
+        n = len(ids) if among is None else len(among[0].values)
+        place = np.array([at.get(z, -1) for z in table[homes.ZONE].to_list()], np.int64)
+        amount, sampled = (table[c].to_numpy() / k for c, k in ((homes.AMOUNT, len(runs)), (homes.SAMPLED, 1)))
+
+        def summed(its: np.ndarray) -> dict:
+            here = its & (place >= 0)
+            return {
+                "amount": np.bincount(place[here], amount[here], n),
+                "sampled": np.bincount(place[here], sampled[here], n),
+            }
+
+        groups = [{"by": "", "value": "", **summed(np.ones(table.height, bool))}]
+        for name in names:
+            for value in table[name].drop_nulls().unique().sort().to_list():
+                groups.append(
+                    {"by": name, "value": value, **summed((table[name] == value).fill_null(False).to_numpy())}
+                )
+        some = np.flatnonzero(groups[0]["amount"] > 0) if among is None else np.arange(n)
+        words = self.dashboard._words()
+        return {
+            "run": run,
+            "by": "" if among is None else among[0].column,
+            "areas": [{"column": a.column, "said": areas_said(words, a.column), "n": len(a.values)} for a, _ in areas],
+            "zones": len(ids),
+            "ids": [ids[k] for k in some] if among is None else among[0].values,
+            "names": None
+            if among is None
+            else [area_said(words, v, str(among[1].get(v, v)), among[0].column) for v in among[0].values],
+            "of": None if among is None else {"zones": ids, "area": among[0].of},
+            "groups": [
+                {
+                    **g,
+                    "amount": np.round(g["amount"][some], 1).tolist(),
+                    "sampled": np.round(g["sampled"][some], 1).tolist(),
+                }
+                for g in groups
+            ],
+            "nowhere": round(float(amount[place < 0].sum()), 1),
+        }
+
+    def _can_follow(self, runs: Mapping[str, Sequence[Results]]) -> dict[str, dict[str, bool]]:
+        """run -> roads and transit -> whether it can be told where the people on them live."""
+        from ..core.dashboard import homes, network
+
+        return {
+            name: {
+                what: all(homes.can(r, table) for r in each)
+                for what, table in ((network.ROADS, homes.LINKS), (network.TRANSIT, homes.SEGMENTS))
+            }
+            for name, each in runs.items()
+        }
+
+    def _splits(self, averages: Mapping[str, Mapping[str, Who]]) -> dict:
+        """How the trips on the roads and on the lines are split by who makes them, in words, with each group's share of all of
+        it: roads or transit -> [{by, said, values: [{value, said, share: {run: {period: share}}}]}]."""
+        words, columns = self.dashboard._words(), self._columns()
+        out = {}
+        for what, runs in averages.items():
+            splits: dict[str, dict[str, dict]] = {}
+            for run, bys in runs.items():
+                for by, values in bys.items():
+                    for value, share in values.items():
+                        splits.setdefault(by, {}).setdefault(value, {})[run] = share
+            out[what] = [
+                {
+                    "by": by,
+                    "said": plain_value(words, by, by),
+                    "values": [
+                        {"value": v, "said": plain_value(words, v, v, columns.get(by, by), by), "share": shares}
+                        for v, shares in _in_order(values)
+                    ],
+                }
+                for by, values in splits.items()
+            ]
+        return out
+
+    def _columns(self) -> dict[str, str]:
+        """The column that each name in by: stands for, as the project is now."""
+        now = self.dashboard.workspace.state().loaded
+        steps = [] if now is None else [s for p in now.declarations.packages.values() for s in p.steps]
+        return {name: str(column) for s in steps for name, column in (_by(s.options) or {}).items()}
 
     # ------------------------------------------------------------------ the map
     def _nodes(self, run: str) -> Nodes:
@@ -134,6 +292,52 @@ class Roads:
         if rows is None or not {"line", NAME} <= set(rows.columns):
             return {}
         return {str(line): str(name) for line, name in rows.select("line", NAME).unique("line").iter_rows() if name}
+
+
+def _periods(runs: Sequence[Results], what: str) -> list[str]:
+    """The periods that a run assigned trips in, to the roads or to the lines."""
+    tables = [r.links() if what == "link" else r.pieces() for r in runs]
+    return [str(p) for t in tables[:1] if t is not None for p in t["period"].unique(maintain_order=True).to_list()]
+
+
+def _used(run: Results, what: str, of: str) -> Used:
+    """What `homes` is asked about, as the run has it."""
+    import polars as pl
+
+    from ..core.dashboard import homes
+
+    if what == "link":
+        return homes.Used(homes.LINKS, "volume", (_number(of),))
+    if what == "piece":
+        start, end, kind = _piece(of)
+        here = (pl.col("from_node") == start) & (pl.col("to_node") == end) & (pl.col("type") == kind)
+    else:
+        here = pl.col("line") == of
+    pieces = run.pieces()
+    ids = [] if pieces is None else pieces.filter(here)["segment_id"].unique().sort().to_list()
+    if not ids:
+        raise SpecError(f"there is no {what[:40]} {of[:80]!r} in {run.name}")
+    return homes.Used(homes.SEGMENTS, "load" if what == "piece" else "boardings", tuple(ids))
+
+
+def _by(options: Mapping) -> dict | None:
+    by = options.get("by")
+    return by if isinstance(by, dict) else None
+
+
+def _in_order(values: Mapping[str, dict]) -> list[tuple[str, dict]]:
+    """Numbered groups by their number, others with the largest first."""
+    if all(re.fullmatch(r"-?[0-9]+", v) for v in values):
+        return sorted(values.items(), key=lambda at: int(at[0]))
+    return sorted(values.items(), key=lambda at: -next(iter(at[1].values())).get("all", 0.0))
+
+
+def _using(kind: str, users: Users) -> dict:
+    ids = users.ids.rows()
+    named = [str(i[0]) if kind != "pieces" else f"{i[0]}-{i[1]}-{i[2]}" for i in ids]
+    # a tenth of a vehicle, as a group is often a small part of a small road
+    numbers = {k: np.round(v, 1).tolist() for k, v in (("part", users.part), ("all", users.all))}
+    return {"id": named, **numbers, "sampled": np.floor(users.sampled + 1e-6).astype(int).tolist()}
 
 
 class _Drawn:
@@ -197,12 +401,26 @@ def _named(rows: pl.DataFrame | None, ids: Sequence[int]) -> dict:
 
 # --------------------------------------------------------------------------- the routes
 def ask(roads: Roads, route: str, query: Mapping[str, str]) -> dict | None:
-    """The answer to GET /api/network and /api/network/at; None for no such route."""
+    """The answer to GET /api/network, /api/network/at, /api/network/who and /api/network/homes; None for no such route."""
     asked = query.get("base", ""), query.get("run", ""), query.get("anyway") == "1"
     if route == "network":
         return roads.view(*asked)
     if route == "network/at":
         return roads.at(*asked, query.get("what", ""), query.get("of", ""))
+    if route == "network/who":
+        return roads.who(*asked, query.get("what", ""), query.get("by", ""), query.get("value", ""))
+    if route == "network/homes":
+        number = query.get("asked", "")
+        return roads.homes(
+            query.get("run", ""),
+            query.get("what", ""),
+            query.get("of", ""),
+            query.get("time", ""),
+            zones=query.get("zones") == "1",
+            by=query.get("by", ""),
+            page=query.get("page", ""),
+            asked=int(number) if number.isdigit() else 0,
+        )
     return None
 
 

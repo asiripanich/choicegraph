@@ -1,0 +1,11 @@
+# Who is on the roads. `modes` are the run's own, with the people in each car (`occupancy`), and `trips` name the matrices of other_traffic.omx, which
+# ../../../../traffic.py makes. The distances by car stay those of skims.omx: only the minutes change with the traffic.
+classes:
+  # one class for all, which halves the time: a toll keeps a truck away for as many minutes as a car, and the room that trucks take is off the
+  # roads' capacity (../../../../loads.py)
+  vehicle:
+    modes: [DRIVEALONE, SHARED2, SHARED3, RIDEHAIL]
+    occupancy: {SHARED2: 2, SHARED3: 3.33, RIDEHAIL: 1.55}   # as in the Bay Area example
+    trips: [OTHER_CARS, TRUCKS, SEMIS]
+    cost: toll    # in minutes
+    skims: {time: CAR_TIME}

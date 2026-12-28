@@ -8,3 +8,4 @@ od_matrices:
   destination: destination
   period: depart_period
   classes: classes.yaml#transit
+  by: {income: person.household.income_segment, purpose: primary_purpose}   # who rides each line

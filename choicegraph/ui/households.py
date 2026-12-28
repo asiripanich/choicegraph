@@ -1,4 +1,4 @@
-"""What the Households screen asks: one household of a saved run, its people's day, and every choice behind it.
+"""What the Explain screen asks: one household of a saved run, its people's day, and every choice behind it.
 
 What a household is, where its people are at each minute, how unusual each choice is and what it was made from is
 core.diary's; day.py and choice.py put it in plain words. This module keeps the last few runs open, so that the next

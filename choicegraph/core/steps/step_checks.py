@@ -665,6 +665,17 @@ class StepChecks:
             if col not in known:
                 self.report(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
 
+    def check_split(self, where: str, table: str, by: dict[str, str]) -> None:
+        """The columns and link paths that `by:` of an od_matrices step names."""
+        made = {name: self.known(name) for name in self.decl.entities}
+        for column in by.values():
+            tree = cexpr.parse(column)
+            self.touched.reads |= read_by(self.decl, table, tree)
+            if "." not in column:
+                self.check_columns(where, table, [column])
+            elif self.decl.resolve_path(table, column, made) is None:
+                self.report(f"{where}: by: link path {column!r} does not resolve")
+
     def draw_writes(self, c: Contract) -> list[str]:
         """Edges for what a step says it writes; the names it writes, a table's together, for the step's box."""
         held: dict[str, set[str]] = {ent: set(cols) for ent, cols in c.columns.items()}  # table -> columns and links
@@ -872,9 +883,11 @@ class StepChecks:
             self.report(f"{self.where} {taken}")
         columns = self.known(chooser)
         made = {**self.made, chooser: self.made.get(chooser, set()) | self.own.get(chooser, set())}
+        others = {table: known(self.decl, self.made, table) for table in self.decl.entities}  # what counted rows have
         for n, src in prep.derived.items():
             tree = cexpr.parse(src)
-            mine = {(chooser, c) for c in prep.columns}
+            # a bare name is the block's own column; a row that is counted, or that a link leads to, has the table's
+            mine = {(chooser, c) for c in cexpr.names(tree).intersection(prep.columns)}
             if n in cexpr.names(tree):
                 self.report(
                     f"{self.where} {model.name}: {self._line(n)}prepare {n} reads itself: it hides a column of "
@@ -883,8 +896,10 @@ class StepChecks:
             reads.reads |= read_by(self.decl, chooser, tree) - mine
             reads.read("skims", [name for name, _ in cexpr.skims_used(tree)])
             self.report(
-                *[f"{self.where} {model.name}: prepare {n} {p}" for p in self.decl.unknown_codes(chooser, tree)]
+                *[f"{self.where} {model.name}: prepare {n} {p}" for p in self.decl.unknown_codes(chooser, tree)],
             )
+            for p in self.decl.count_problems(chooser, tree, others):
+                self.report(f"{self.where} {model.name}: {self._line(n)}prepare {n}: {p}")
             for name in sorted(cexpr.names(tree) - columns):
                 self.report(
                     f"{self.where} {model.name}: {self._line(name)}prepare {n} reads {name!r}, "

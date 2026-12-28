@@ -72,7 +72,7 @@ such as a CSV that two models share.
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30}` ([below](#sampling-alternatives)) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
-| `labels` | what `choicegraph explain` and the Households tab of the browser app call the parts of the utility ([below](#labels)) |
+| `labels` | what `choicegraph explain` and the Explain tab of the browser app call the parts of the utility ([below](#labels)) |
 | `reasons` | whose reasons this model's choice log keeps, over `save: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](../concepts/choice-log.md#whose-reasons-are-kept)) |
 
 ## Attributes
@@ -120,7 +120,8 @@ A model with `alternatives_from:` has one utility for every alternative, so its
 values per chooser and alternative.
 
 :::{note}
-**Planned for the grammar:** `bands()` and `cut()`, and aggregates over related rows such as `count(members, worker)`.
+**Planned for the grammar:** `bands()` and `cut()`. An attribute can't count related rows, `count(members, worker)`: make that a column in
+[`prepare:`](prepare.md#the-prepare-block).
 :::
 
 ## Utilities
@@ -270,7 +271,7 @@ by each alternative's coefficient. Explain output names a term at each alternati
 
 ### Labels
 
-`choicegraph explain` and the [Households tab](../ui-results.md#households) name a part of the utility by its coefficient, such as `coef_ivt`. `labels:`
+`choicegraph explain` and the [Explain tab](../ui-results.md#explain) name a part of the utility by its coefficient, such as `coef_ivt`. `labels:`
 gives it plain words:
 
 ```yaml
