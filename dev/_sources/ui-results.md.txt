@@ -164,7 +164,7 @@ a model, or to explain a result.
 - **The panel** says what each person does at that time, and which choices were the least likely.
 - **Click a person** for their day alone, and a place or a trip to see why it was chosen.
 
-[The demo](demo.md) has nine households to click through. The family in these pictures is from an earlier run of [Brisbane](brisbane.md).
+[Try it in your browser](in-your-browser.md), with 5,000 households to click through. The family in these pictures is from an earlier run of [Brisbane](brisbane.md).
 
 **What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
 
@@ -208,7 +208,7 @@ A choice of **when** has a table of hours, and one of **how** a bar for each opt
 
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](models/inputs.md) it shows the day, but not why. A
 run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
-on what would have changed the choice. The demo has `method: eet`, and shows both.
+on what would have changed the choice. The project that [runs in your browser](in-your-browser.md) has `method: eet`, and shows both.
 
 ### Keys
 

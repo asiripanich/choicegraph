@@ -30,13 +30,13 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 ## Which one to use
 
-| | [The demo](demo.md) | In your browser | [Installed](install.md) |
-|---|---|---|---|
-| **Good for** | a first look | trying your own changes | your own region |
-| **Results** | prepared | worked out in the page | worked out on your computer |
-| **What you can change** | any number, and one change has a result | everything the app can change | everything |
-| **To start** | at once | about 40 MB, some 10 seconds | an install |
-| **One run of this example** | played back | about half a minute | about 10 seconds, after the first |
+| | In your browser | [Installed](install.md) |
+|---|---|---|
+| **Good for** | trying your own changes | your own region |
+| **Results** | worked out in the page | worked out on your computer |
+| **What you can change** | everything the app can change | everything |
+| **To start** | about 40 MB, some 10 seconds | an install |
+| **One run of this example** | about half a minute | about 10 seconds, after the first |
 
 ## What to know
 
