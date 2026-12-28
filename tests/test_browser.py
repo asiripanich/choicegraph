@@ -1482,6 +1482,34 @@ def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, pag
     assert len(page.evaluate("places")["Work"]) == 1
 
 
+def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app)
+    fold, steps = page.locator(".fold"), page.locator(".rail .step")
+    page.wait_for_selector(".head h1")
+    assert not steps.first.is_visible() and page.locator(".page").bounding_box()["width"] == 390
+    number = page.locator(".sheet .num").first.bounding_box()
+    assert number["x"] + number["width"] <= 390  # beside its name, with nothing scrolled
+
+    fold.click()
+    assert fold.get_attribute("aria-expanded") == "true" and not page.is_visible(".head h1")
+    name = steps.nth(1).locator(".sl").inner_text().replace("\u200b", "")  # where a long name may break
+    steps.nth(1).click()
+    page.wait_for_function("(name) => document.querySelector('.head h1')?.innerText === name", arg=name)
+    assert page.is_visible(".head h1") and not steps.first.is_visible()
+    sees(page, f"2 of {steps.count()}", ".fold")
+
+    go(page, app, "compare")
+    page.wait_for_selector(".fold")
+    page.wait_for_selector(".cdecisions .step", state="attached")
+    assert not page.is_visible(".cdecisions")
+    fold.click()
+    page.click(".cdecisions .step >> nth=0")
+    page.wait_for_selector(".cdecisions", state="hidden")
+    page.set_viewport_size({"width": 1200, "height": 800})
+    assert page.is_visible(".cdecisions") and not fold.is_visible()
+
+
 def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
     page.set_viewport_size({"width": 390, "height": 800})
     its = told(shaped, "household", id=WORKERS)

@@ -1,6 +1,6 @@
 // The steps in the order they run. A step is dragged to another place; a badge counts what the project changes in it.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { soft, stageName } from "./common.js";
+import { Fold, soft, stageName } from "./common.js";
 
 const DOTS = { model: "model", "own code": "own", code: "code" };
 
@@ -17,11 +17,13 @@ function LoopHead({ loop, current, changed, open }) {
 export function RunOrder({ order, current, open, stepEdit, counts }) {
   const [drag, setDrag] = useState(null);  // the step being dragged
   const [over, setOver] = useState(null);
+  const [shown, setShown] = useState(false);  // on a phone the steps are folded away until they are asked for (app.css)
   const list = useRef(null);
+  const pick = (id) => { setShown(false); open(id); };
   useEffect(() => {  // keep the open step in sight
     const row = list.current && list.current.querySelector('[aria-current="true"]');
     if (row) row.scrollIntoView({ block: "nearest" });
-  }, [current, order.steps.findIndex((s) => s.id === current)]);  // also when it was moved
+  }, [current, order.steps.findIndex((s) => s.id === current), shown]);  // also when it was moved
   // where a step can be dropped: anywhere in its package (a line of steps: in project.yaml), or in its stage
   // (a package.yaml the project owns, edited in place)
   const group = (s) => s.scope === "package" ? s.package : `${s.package}|${s.stage}`;
@@ -31,7 +33,7 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
   let loop = null;
   let inLoop = [];
   const flush = () => {
-    if (loop) items.push(html`<div class="loop" key=${`loop ${loop.name}`}><${LoopHead} loop=${loop} current=${current} changed=${counts[`loop:${loop.name}`]} open=${open} />${inLoop}</div>`);
+    if (loop) items.push(html`<div class="loop" key=${`loop ${loop.name}`}><${LoopHead} loop=${loop} current=${current} changed=${counts[`loop:${loop.name}`]} open=${pick} />${inLoop}</div>`);
     loop = null;
     inLoop = [];
   };
@@ -46,7 +48,7 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
     // a step dragged down lands after the one it is dropped on, a step dragged up before it
     const mark = over === s.id && fits ? drag.index < s.index ? " drop after" : " drop" : drag === s ? " dragging" : drag && !fits ? " nodrop" : "";
     out.push(html`<button class=${`step${mark}`}
-        data-kind=${DOTS[s.kind] || "matrices"} aria-current=${s.id === current ? "true" : "false"} onClick=${() => open(s.id)}
+        data-kind=${DOTS[s.kind] || "matrices"} aria-current=${s.id === current ? "true" : "false"} onClick=${() => pick(s.id)}
         title=${`${s.label}: ${s.kind}. Drag it to another place in its ${s.scope}.`} draggable="true"
         onDragStart=${(e) => { setDrag(s); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); }}
         onDragEnd=${() => { setDrag(null); setOver(null); }}
@@ -61,7 +63,9 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
   }
   flush();
   const out = order.taken_out || [];
-  return html`<aside class="rail" aria-label="Run order">
+  const at = order.steps.find((s) => s.id === current);
+  return html`<aside class=${`rail folds${shown ? " shown" : ""}`} aria-label="Run order">
+    <${Fold} name="Steps" at=${at ? `${at.number} of ${order.steps.length}` : ""} shown=${shown} show=${setShown} />
     <h2>Run order</h2>
     <p class="hint" role="status">${!drag ? "Click to open, drag to move." : drag.scope === "stage" ? `${drag.label} can move only inside ${stageName(drag.stage)}.` :
       several ? `${drag.label} can move only among the steps of ${drag.package}.` : "The line shows where it lands."}</p>

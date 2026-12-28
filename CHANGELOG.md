@@ -18,7 +18,8 @@ can change between releases, and no compatibility shims are kept.
 - **Run a model in your browser, with nothing to install and no server.** A page of the docs holds the whole browser app: change a number, run the 45 steps of the MTC
   example (25 zones, 5,000 households) in about half a minute, compare, and follow a household. Python runs in the page and nothing is sent anywhere
   ([Run a model in your browser](docs/in-your-browser.md)). On a phone the app and a run share one Python, to take less memory.
-- **The Run and Results screens of the browser app are one column on a phone.** The form that starts a run was squeezed between the run order and the saved runs.
+- **The browser app fits a phone.** The list of the steps on Models, and of the runs and decisions on Compare, folds into a bar that opens it, the numbers of a model
+  stand beside their names without scrolling, and Run and Results are one column.
 - **A chooser with no round number stops the run.** With `sequence: {rounds: tour_num}`, a tour whose `tour_num` was empty made no choice, and nothing said so. The
   message names the column and for how many it is empty. A chooser that the model's `filter:` leaves out may have none.
 - **`cg.model("trip_destination")` on a project stopped before that step is refused**, with what to do, as for the scheduling models. The second stop of a leg started
