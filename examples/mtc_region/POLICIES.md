@@ -8,8 +8,8 @@ transit lines in the loop?
 uv run python examples/mtc_region/build.py WORK --households all --calibrated --shadow-pricing --other-traffic --transit
 uv run python examples/mtc_region/policies.py WORK               # writes the scenarios and their input files
 cd WORK/project
-choicegraph run --name base --workers 4 --blocks 12              # once
-choicegraph run --scenario downtown_charge --workers 4 --blocks 12 --option save.state=false
+choicegraph run --name base --workers auto              # once
+choicegraph run --scenario downtown_charge --workers auto --option save.state=false
 choicegraph compare downtown_charge                              # every figure beside the base run
 python examples/mtc_region/check_policies.py WORK                # from the repository: "ok" or "LOOK" for each run that has finished
 ```
