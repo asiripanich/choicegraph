@@ -30,10 +30,10 @@ All the people need 8.0 GB of memory. With `--blocks 16` it is 4.9 GB.
 Its coefficients are the result of these lines, so you need them only after a change:
 
 ```bash
-uv run choicegraph estimate ways $P --accept          # then take, places and own
+uv run choicegraph estimate ways $P                   # once more with --accept to keep it. Then take, places and own
 uv run python $P/same_way.py                          # how often people come back the way they went
 uv run --extra aequilibrae --with access-parser==0.0.6 python $P/targets.py
-uv run choicegraph calibrate day $P --sample 20000    # then modes, each once more with --accept to keep it
+uv run choicegraph calibrate day $P --sample 20000    # once more with --accept to keep it. Then modes
 ```
 
 ## Known limits
