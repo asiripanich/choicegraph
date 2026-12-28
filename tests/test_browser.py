@@ -2370,7 +2370,7 @@ def test_the_keyboard_stays_in_a_box_while_a_new_scenario_is_made(app, page, cit
     with held_back(page, "/api/edit"):
         page.get_by_role("button", name="Make it").click()
         cell(page, "walk_limit", "short_walks").click()
-        page.keyboard.press("Control+a")
+        page.keyboard.press("ControlOrMeta+a")
         page.keyboard.type("1")
     cell(page, "walk_limit", "later").wait_for()
     page.wait_for_timeout(100)  # a frame or two
